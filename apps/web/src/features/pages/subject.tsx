@@ -141,6 +141,7 @@ import {
   ReadingDomainContext,
   ReadingOverviewTools,
   readingOverviewDomain,
+  projectReadingDocument,
   readingOverviewDocument,
   readingOverviewParts,
 } from './reading-overview';
@@ -1254,6 +1255,13 @@ export function SubjectPage({
   ]);
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
+  const softwareDocument = software
+    ? projectReadingDocument(
+        composition.remaining,
+        (node) =>
+          node.type !== 'Summary' && !platformRegistry.components.find(({ type }) => type === node.type)?.slots?.length,
+      )
+    : undefined;
   const softwareSummary =
     !software && softwareOverviewFacts
       ? composition.remaining.content.find(({ type }) => type === 'Summary')?.props.id
@@ -1673,7 +1681,7 @@ export function SubjectPage({
                   ),
                 })}
               >
-                <div className="flex w-full flex-col gap-8">
+                <div data-shell-layout={software ? 'wide' : undefined} className="flex w-full flex-col gap-8">
                   {gameOverview ? (
                     <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
                       <SubjectCommunityContext.Provider
@@ -2012,7 +2020,7 @@ export function SubjectPage({
                           >
                             {!software && !softwareSummary && softwareOverviewFacts}
                             <CompositionRender
-                              document={composition.remaining}
+                              document={softwareDocument ?? composition.remaining}
                               definitions={pageDefinitions}
                               components={pageComponents(framed)}
                               root={CompositionRoot}
@@ -2022,7 +2030,7 @@ export function SubjectPage({
                       </SubjectCommunityVerificationContext.Provider>
                     </SubjectCommunityContext.Provider>
                   </SubjectCommunityRefreshContext.Provider>
-                  {!peopleFamily && overview && !readingOverview && (
+                  {!software && !peopleFamily && overview && !readingOverview && (
                     <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
                   )}
                   {readingLayout ? (
@@ -2080,7 +2088,7 @@ export function SubjectPage({
                         </a>
                       )}
                     </ReadingOverviewTools>
-                  ) : (
+                  ) : !software ? (
                     <>
                       {overview && (readingLayout || !placesType(page.document.content, 'Sources')) && (
                         <SubjectSources />
@@ -2107,7 +2115,7 @@ export function SubjectPage({
                         </a>
                       )}
                     </>
-                  )}
+                  ) : null}
                 </div>
               </PageData>
             </PageHost>

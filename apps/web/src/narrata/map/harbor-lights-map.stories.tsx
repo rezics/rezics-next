@@ -198,6 +198,17 @@ export const AtlasWalk: Story = {
       expect(canvasElement.querySelector('[data-slot="narrata-node-preview"]')).toHaveTextContent(stormSignalTitle[0]),
     );
     await waitFor(() => expect(canvasElement.querySelectorAll('.narrata-map-edge-active').length).toBeGreaterThan(5));
+
+    const view = canvasElement.ownerDocument.defaultView!;
+    const before = signal.getBoundingClientRect();
+    const start = { clientX: before.x + before.width / 2, clientY: before.y + before.height / 2 };
+    const end = { clientX: start.clientX + 100, clientY: start.clientY - 30 };
+    await fireEvent.mouseDown(signal, { ...start, view, button: 0, buttons: 1 });
+    await fireEvent.mouseMove(view, { ...end, view, buttons: 1 });
+    await fireEvent.mouseUp(view, { ...end, view, button: 0 });
+    await waitFor(() => expect(signal.getBoundingClientRect().x).toBeCloseTo(before.x + 100));
+    await expect(page.queryByRole('dialog')).toBeNull();
+
     await userEvent.click(signal);
     const signalDetails = within(await dialog(stormSignalTitle[0]));
     await waitFor(() => expect(signalDetails.getByText('Wait for the waterline to fall')).toBeVisible());

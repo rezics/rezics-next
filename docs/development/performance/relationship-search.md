@@ -123,9 +123,18 @@ second allocation still had no Book view. It had completed 128 of 20,480 owner/h
 and one of six Books on its physical copy. All six Book homes already showed replay at head: the generation starts
 its replay checkpoint at the allocation's source cut, and population owns the data before that cut. The guest
 request returned `index_not_ready` in population bootstrap, before ranking. The tracked wall-time assertion
-was omitted only in the disposable correctness copy. The engine created G2 before deleting G1. The source
-observation that triggered the replacement remains unverified.
+was omitted only in the disposable correctness copy. The engine created G2 before deleting G1.
 [HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-correctness.log#L73)
+
+The traced repeat identified the replacement trigger. The ordinary worker allocated G1 with four owners before
+Community's authored Space tuple producer had published its native witness. Discovery emitted
+`retire-capability` once Space became ready. It then allocated G2 with five owners and restarted cold population.
+At 30 s, G2 had completed 2,176 of its 20,480 owner/home frontiers, with zero certified and no fixture Book visible.
+The independently observed retirement and replay inputs identify a cold lifecycle problem before ranking. A
+new deployment can establish the native producer before choosing its initial allocation. A compatible retained
+Book view can serve across a later rebuild while its existing source and disclosure fences still hold.
+[Worker trace](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-cold-transition.log#L74)
+· [Allocation witnesses](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-generation-timeline.jsonl)
 
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.

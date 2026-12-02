@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../utils';
 import { Button } from '../shadcn/button';
 import { NativeSelect, NativeSelectOption } from '../shadcn/native-select';
@@ -36,11 +36,12 @@ export function Gallery({
 }: {
   entries: readonly GalleryEntry[];
   messages: GalleryMessages;
-  navigation?: 'select' | 'numbered';
+  navigation?: 'select' | 'numbered' | 'carousel';
   /** Mount only the selected image, through the caller's admitted media reader. */
   renderImage: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
 }) {
   const [selected, setSelected] = useState<string>();
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const selectId = useId();
   const headingId = useId();
   const index = Math.max(
@@ -50,7 +51,122 @@ export function Gallery({
   const entry = entries[index];
 
   if (!entry) return <p className="text-sm text-muted-foreground">{messages.empty}</p>;
+  const media =
+    entry.kind === 'image' ? (
+      renderImage(entry)
+    ) : (
+      <GalleryVideoPlayer
+        key={galleryVideoKey(entry.source)}
+        source={entry.source}
+        title={entry.title}
+        messages={messages}
+        credit={entry.credit}
+      />
+    );
   const numbered = navigation === 'numbered';
+  if (navigation === 'carousel') {
+    const selectOffset = (offset: number) =>
+      setSelected(entries[(index + offset + entries.length) % entries.length]?.id);
+    return (
+      <section data-slot="gallery" aria-label={messages.label} className="min-w-0">
+        <div
+          data-slot="gallery-stage"
+          role="group"
+          aria-labelledby={headingId}
+          className="relative aspect-video max-h-[500px] w-full touch-pan-y"
+          onTouchStart={(event) => {
+            if (event.touches.length !== 1) {
+              touchStart.current = null;
+              return;
+            }
+            const touch = event.touches[0]!;
+            touchStart.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(event) => {
+            const start = touchStart.current;
+            touchStart.current = null;
+            const touch = event.changedTouches[0];
+            if (entries.length < 2 || !start || !touch) return;
+            const x = touch.clientX - start.x;
+            const y = touch.clientY - start.y;
+            if (Math.abs(x) < 44 || Math.abs(x) <= Math.abs(y)) return;
+            event.preventDefault();
+            const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+            selectOffset(x < 0 !== rtl ? 1 : -1);
+          }}
+          onTouchCancel={() => {
+            touchStart.current = null;
+          }}
+          onKeyDown={(event) => {
+            if (entries.length < 2 || !event.currentTarget.contains(event.target as Node)) return;
+            const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            event.preventDefault();
+            selectOffset((event.key === 'ArrowRight') !== rtl ? 1 : -1);
+          }}
+        >
+          <h2 id={headingId} lang={entry.lang} aria-live="polite" className="sr-only">
+            {entry.title}
+          </h2>
+          <div key={entry.id} className="absolute inset-0 mx-auto max-w-[1400px] p-4">
+            {media}
+          </div>
+          {entries.length > 1 && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={messages.previous}
+                className="absolute start-0 top-1/2 h-[78px] w-[62px] -translate-y-1/2"
+                onClick={() => selectOffset(-1)}
+              >
+                <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={messages.next}
+                className="absolute end-0 top-1/2 h-[78px] w-[62px] -translate-y-1/2"
+                onClick={() => selectOffset(1)}
+              >
+                <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
+              </Button>
+            </>
+          )}
+        </div>
+        {entries.length > 1 && (
+          <div
+            role="group"
+            aria-label={messages.choose}
+            data-slot="gallery-selector"
+            className="flex min-h-14 flex-wrap items-center justify-center"
+          >
+            {entries.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                lang={item.lang}
+                aria-label={item.title}
+                aria-pressed={item.id === entry.id}
+                className="grid h-11 w-6 cursor-pointer place-content-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                onClick={() => setSelected(item.id)}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-2.5 rounded-full',
+                    item.id === entry.id ? 'bg-primary' : 'bg-muted-foreground/40',
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   const controls =
     entries.length > 1 ? (
@@ -142,19 +258,7 @@ export function Gallery({
         <h2 id={headingId} lang={entry.lang} aria-live="polite" className="font-medium [overflow-wrap:anywhere]">
           {entry.title}
         </h2>
-        <div key={entry.id}>
-          {entry.kind === 'image' ? (
-            renderImage(entry)
-          ) : (
-            <GalleryVideoPlayer
-              key={galleryVideoKey(entry.source)}
-              source={entry.source}
-              title={entry.title}
-              messages={messages}
-              credit={entry.credit}
-            />
-          )}
-        </div>
+        <div key={entry.id}>{media}</div>
       </div>
       {numbered && controls}
     </section>

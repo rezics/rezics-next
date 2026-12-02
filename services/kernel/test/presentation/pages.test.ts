@@ -130,6 +130,7 @@ test('a page read answers presentation_not_ready until a profile is active', asy
       views: {
         overview: page(node('SubjectHeader', 'header'), node('MoreStatements', 'more')),
         details: page(node('MoreStatements', 'details')),
+        reviews: page(node('ReviewList', 'reviews', { paged: true })),
       },
     },
     bases: [
@@ -151,6 +152,26 @@ test('a page read answers presentation_not_ready until a profile is active', asy
     routes: [{ route: '/', document: page(node('Heading', 'home', { text: 'Home', level: 2 })) }],
   };
   await bootstrapProfile(pool, profile);
+});
+
+test('the configured Subject Reviews read acknowledges its native filter and guards other views', async () => {
+  const subject = await create('schema:Book', 'Review filter subject');
+  const reviewQuery = { q: '  1984 Afterword  ' };
+  const result = await read({ subject, view: 'reviews', reviewQuery });
+  expect(result.response.status, JSON.stringify(result.body)).toBe(200);
+  expect(result.body.reads.r0).toMatchObject({
+    status: 200,
+    body: { reviewQuery: { q: '1984 afterword' }, context: { kind: 'review' }, threads: [], next: null },
+  });
+
+  for (const target of [
+    { subject, view: 'discussion', reviewQuery },
+    { subject, reviewQuery },
+    { subject, view: 'reviews', reviewQuery: { q: '1984', body: true } },
+  ]) {
+    const denied = await read(target);
+    expect(denied.response.status, JSON.stringify(denied.body)).toBe(400);
+  }
 });
 
 test('a subject page resolves its type template and runs its reads in one round trip', async () => {
@@ -258,14 +279,14 @@ test('a subject without a type template falls back through its structural bases'
 test('a view target answers that view, falling back to the generic view, and lists the views a page defines', async () => {
   const id = await create('schema:Book', 'Viewed');
   const overview = await read({ subject: id });
-  expect(overview.body.views).toEqual(['overview', 'credits', 'details']);
+  expect(overview.body.views).toEqual(['overview', 'credits', 'reviews', 'details']);
   const same = await read({ subject: id, view: 'overview' });
   expect(same.body.document).toEqual(overview.body.document);
   const credits = await read({ subject: id, view: 'credits' });
   expect(credits.response.status).toBe(200);
   expect(credits.body.template).toEqual({ scope: 'type', key: 'schema:Book' });
   expect(credits.body.document).toEqual(templateViews(profile.types[0]!).credits);
-  expect(credits.body.views).toEqual(['overview', 'credits', 'details']);
+  expect(credits.body.views).toEqual(['overview', 'credits', 'reviews', 'details']);
   expect(Object.keys(credits.body.reads)).toEqual([]);
   const details = await read({ subject: id, view: 'details' });
   expect(details.body.template).toEqual({ scope: 'generic', key: null });

@@ -16,6 +16,8 @@ type DocumentImageProps = {
   inspectable?: boolean;
   feedHref?: string;
   occurrence?: DocumentImageOccurrence;
+  /** Fit the admitted pixels into a bounded carousel stage and move controls onto that stage. */
+  stage?: boolean;
 };
 
 /** Render only delivered derivative facts. The existing Worker route independently authorizes the bytes. */
@@ -35,6 +37,7 @@ function DocumentImageDisclosure({
   occurrence,
   inspectable = true,
   feedHref,
+  stage = false,
 }: DocumentImageProps) {
   const [phase, setPhase] = useState<'initial' | 'ready' | 'failed' | 'retrying'>('initial');
   const figure = useRef<HTMLElement | null>(null);
@@ -99,7 +102,10 @@ function DocumentImageDisclosure({
   };
   const picture =
     admitted && phase !== 'failed' ? (
-      <picture hidden={recovering} className={feedHref ? 'block size-full' : undefined}>
+      <picture
+        hidden={recovering}
+        className={stage ? 'flex size-full items-center justify-center' : feedHref ? 'block size-full' : undefined}
+      >
         {avif.length ? <source type="image/avif" srcSet={srcSet(avif)} sizes={sizes} /> : null}
         <img
           ref={track}
@@ -117,7 +123,13 @@ function DocumentImageDisclosure({
           aria-hidden={decorative || undefined}
           loading={recovering ? 'eager' : 'lazy'}
           decoding="async"
-          className={feedHref ? 'block size-full object-contain' : 'block h-auto max-w-full rounded-xl'}
+          className={
+            stage
+              ? 'block h-auto max-h-full w-auto max-w-full rounded-lg object-contain'
+              : feedHref
+                ? 'block size-full object-contain'
+                : 'block h-auto max-w-full rounded-xl'
+          }
           onLoad={(event) => settle(event.currentTarget, 'ready')}
           onError={(event) => settle(event.currentTarget, 'failed')}
         />
@@ -133,9 +145,11 @@ function DocumentImageDisclosure({
       aria-label={!available && !decorative ? unavailable : undefined}
       tabIndex={-1}
       className={
-        feedHref
-          ? 'm-0 min-w-0 space-y-1.5'
-          : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+        stage
+          ? 'relative m-0 size-full min-w-0 focus-visible:outline-2 focus-visible:outline-ring'
+          : feedHref
+            ? 'm-0 min-w-0 space-y-1.5'
+            : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >
       {admitted && phase !== 'failed' ? (
@@ -176,14 +190,16 @@ function DocumentImageDisclosure({
         </>
       ) : null}
       {available && image && inspectable ? (
-        <DocumentImageInspector image={image} alt={alt} locale={locale} onUnavailable={failInspection} />
+        <DocumentImageInspector image={image} alt={alt} locale={locale} onUnavailable={failInspection} stage={stage} />
       ) : null}
       {credit ? (
         <figcaption
           className={
-            feedHref
-              ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
-              : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
+            stage
+              ? 'absolute start-0 bottom-0 max-w-[80%] rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]'
+              : feedHref
+                ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
+                : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
           }
           aria-label={m.document_image_credit({}, options)}
         >
