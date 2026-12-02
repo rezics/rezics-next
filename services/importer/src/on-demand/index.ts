@@ -16,4 +16,4 @@ export {
   type WikidataPlaceRecord,
   type WikidataPlaceAcquisitionOptions,
 } from './wikidata-place.ts';
-export { submitPlaceProposal } from './place-proposal.ts';
+export { submitPlaceBoundary, submitPlaceProposal } from './place-proposal.ts';
