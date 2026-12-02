@@ -39,6 +39,8 @@ export type PublicPreparationOptions = {
 const publicationTurnsPerDelivery = 4;
 // Reserve time inside the delivery for the frontier commit and successor enqueue.
 const preparationHandoffMs = 1000;
+// The ordinary Discovery supervisor revisits the allocation on a 30-second cadence.
+const bookPublicationRetryWindowMs = 30_000;
 
 const databaseLifetimeOptions = {
   deadlineError: () => new SearchUnavailableError('Public preparation database deadline expired'),
@@ -132,25 +134,30 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     // No reservation/output/grant is created here: this is the producer's already-admitted job locator.
     await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
   }
-  async function attemptBookPublication(target: DiscoveryTarget, deadline: number, repairDeadline = deadline) {
-    if (paused || stopped || deadline <= Date.now()) return 'waiting';
-    let repairRequired = false;
+  function bookPublicationUnavailable(error: unknown) {
+    return (
+      error instanceof SearchUnavailableError || (error instanceof ProblemError && error.code === 'deadline_exceeded')
+    );
+  }
+  async function observeBookPublication(target: DiscoveryTarget, deadline: number) {
+    if (paused || stopped || deadline <= Date.now()) return { status: 'waiting' } as const;
     try {
-      const result = await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
-      if (result.status !== 'repair') return result.status;
-      repairRequired = true;
-      // Publication has released its transaction. Retain only the repair from its exact native proof.
-      if (!paused && !stopped && repairDeadline > Date.now())
-        await track(repairDeadline, () => enqueueRepair(result.job, repairDeadline));
-      return 'repair';
+      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
     } catch (error) {
-      if (
-        error instanceof SearchUnavailableError ||
-        (error instanceof ProblemError && error.code === 'deadline_exceeded')
-      )
-        return repairRequired ? 'repair' : 'waiting';
+      if (bookPublicationUnavailable(error)) return { status: 'waiting' } as const;
       throw error;
     }
+  }
+  async function attemptBookPublication(target: DiscoveryTarget, deadline: number, repairDeadline = deadline) {
+    const result = await observeBookPublication(target, deadline);
+    if (result.status === 'repair' && !paused && !stopped && repairDeadline > Date.now()) {
+      try {
+        await track(repairDeadline, () => enqueueRepair(result.job, repairDeadline));
+      } catch (error) {
+        if (!bookPublicationUnavailable(error)) throw error;
+      }
+    }
+    return result.status;
   }
   // The delayed successor carries its backoff through worker restarts. An observed change or actual
   // source progress resets it immediately. The persisted revision still owns the only delivery.
@@ -159,6 +166,41 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       reason,
       delayMs: locator.retry?.reason === reason ? Math.min(locator.retry.delayMs * 2, 30_000) : minimum,
     };
+  }
+  async function continueBookPublication(
+    record: PreparationRecord,
+    locator: Extract<PreparationLocator, { kind: 'repair' }>,
+    publication: NonNullable<typeof locator.bookView>,
+    deadline: number,
+  ) {
+    const result = await observeBookPublication(
+      publication.target,
+      Math.min(Date.now() + 3_000, deadline - preparationHandoffMs),
+    );
+    if (result.status === 'waiting') {
+      const retry = retryAfter(locator, 'book-publication');
+      const successor = Date.now() + retry.delayMs < publication.retryUntil ? { ...locator, retry } : null;
+      await store.advance(record, successor, retry.delayMs, deadline);
+      return;
+    }
+    if (result.status === 'repair') {
+      if (
+        result.job.job === locator.job.job &&
+        result.job.consumer.physicalTarget === locator.job.consumer.physicalTarget
+      ) {
+        // This delivery owns the canonical repair revision. Retaining it separately would share its lease.
+        const retry = retryAfter(locator, 'book-checkpoint');
+        await store.advance(
+          record,
+          { kind: 'repair', key: locator.key, job: result.job, retry },
+          retry.delayMs,
+          deadline,
+        );
+        return;
+      }
+      await enqueueRepair(result.job, deadline);
+    }
+    await store.advance(record, null, 0, deadline);
   }
   async function population(
     record: PreparationRecord,
@@ -406,6 +448,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             let next: string | undefined;
             if (record.locator.kind === 'population') {
               next = await population(record, record.locator, context.deadline, mayContinue);
+            } else if (record.locator.bookView) {
+              await continueBookPublication(record, record.locator, record.locator.bookView, context.deadline);
             } else {
               const mixed = record.locator.job.consumer.physicalTarget.startsWith(`${options.prefix}discovery-g`);
               const outcome = await options.runtime.repair(
@@ -420,15 +464,21 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                   return;
                 }
               }
-              const progress = outcome.status === 'progress';
-              const inline = progress && mayContinue(mixed);
+              const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
+              const inline = (outcome.status === 'progress' || bookView !== undefined) && mayContinue(mixed);
               const { retry: _prior, ...locator } = record.locator;
               const retry = 'reason' in outcome ? retryAfter(record.locator, outcome.reason) : undefined;
+              const completed = outcome.status === 'settled' || outcome.status === 'retired';
               const successor = await store.advance(
                 record,
-                outcome.status === 'settled' || outcome.status === 'retired'
-                  ? null
-                  : { ...locator, ...(retry && { retry }) },
+                bookView
+                  ? {
+                      ...locator,
+                      bookView: { target: bookView, retryUntil: Date.now() + bookPublicationRetryWindowMs },
+                    }
+                  : completed
+                    ? null
+                    : { ...locator, ...(retry && { retry }) },
                 retry?.delayMs ?? 0,
                 context.deadline,
                 inline,

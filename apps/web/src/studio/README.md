@@ -1,5 +1,23 @@
 # Studio
 
+## Device drafts
+
+An invited author can unlock device recovery for a private, editable Studio draft. Studio verifies the explicit
+`studio_device_drafts` account grant and the native draft before opening the recovery copy. The device holds the full
+working title, structured document and its media references. The encrypted record belongs to the verified account,
+authorization epoch, project, Post and exact starting revision. A confirmation indicates that the device write has
+settled. On this device an unlocked draft can continue in the shared Editor after connection loss. Its dedicated
+offline Studio page can reopen an enrolled copy using its local passphrase after the browser page closes.
+
+On reconnect Studio checks the grant and the exact draft again. It preserves the original read, the saved base,
+the authored working copy and the newly observed head. A newer native head enters the existing comparison flow.
+Observed denial quarantines the device copy. Another account or authorization epoch cannot inherit an unlock.
+An offline page can only act on the device copy and closes it when connectivity returns. A remote revocation first
+becomes observable when a current server check is possible.
+
+[Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. The shared verifier owns native
+browser evidence for disconnect, closed-page reopen, revision conflict, account switch and grant loss.
+
 `/studio` is the signed-in account workspace for private discussion drafts. It consumes the bounded Content
 own-drafts inventory, opens only an explicitly selected discussion opening, and uses the existing Studio editor,
 revision history and comparison. The inventory is account scoped; it does not imply project membership. Each page

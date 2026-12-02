@@ -14,6 +14,7 @@ import {
   type BrowserSession,
 } from './browser-state';
 import { readSessionState } from './state';
+import { deviceViewerObservationTime, observeDeviceDraftSession } from './device-draft-viewer';
 
 export { sessionCsrfToken } from './browser-state';
 
@@ -24,10 +25,21 @@ const readSession = createServerFn({ method: 'GET' }).handler(async () => {
   return { state, csrfToken, subject: subject ?? null };
 });
 
+async function readObservedSession(signal?: AbortSignal) {
+  const browser = typeof window !== 'undefined';
+  const observedAt = browser ? deviceViewerObservationTime() : 0;
+  const result = await readSession(signal ? { signal } : undefined);
+  if (browser && !signal?.aborted) {
+    if (result.state === 'signed-in' && result.subject) observeDeviceDraftSession(result.subject, observedAt);
+    else if (result.state === 'signed-out') observeDeviceDraftSession(null, observedAt);
+  }
+  return result;
+}
+
 export const sessionQuery = queryOptions({
   ...personalRead,
   queryKey: sessionQueryKey,
-  queryFn: () => readSession(),
+  queryFn: () => readObservedSession(),
   // The document owner checks the live session when this tab resumes or another Web document opens.
   staleTime: Infinity,
   gcTime: Infinity,
@@ -48,7 +60,7 @@ export function watchDocumentSession(client: QueryClient): () => void {
     if (query?.state.fetchStatus === 'fetching') await query.promise?.catch(() => {});
     if (controller.signal.aborted) return;
     const before = client.getQueryState(sessionQueryKey);
-    const session = await readSession({ signal: controller.signal }).catch(() => ({
+    const session = await readObservedSession(controller.signal).catch(() => ({
       state: 'unavailable' as const,
       subject: null,
       csrfToken: null,

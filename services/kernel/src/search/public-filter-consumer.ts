@@ -770,6 +770,7 @@ import {
 } from './discovery.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
+import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';
 
 const emptyConsumerCost = (): CustodyCost => ({
@@ -4373,6 +4374,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return 'advanced' in result && result.advanced ? progress() : m.unavailable('source_pending');
         if (!isDeepStrictEqual(result.covered, work.bootstrap.covered) || result.execution?.id !== work.execution)
           return m.unavailable('observation_lost');
+        const capture = result.definition.capture;
+        if (
+          config.discoveryTarget &&
+          config.registry &&
+          'representation' in capture &&
+          isBookFilterPopulationCapture(capture, config.registry, meaning.release)
+        ) {
+          const { prefix, generation, uuid, incarnation } = config.discoveryTarget;
+          return { status: 'settled' as const, job, cost: m.cost, bookView: { prefix, generation, uuid, incarnation } };
+        }
         return { status: 'settled' as const, job, cost: m.cost };
       }
       const original = { bootstrap: work.bootstrap.id, queried: q, execution: work.execution };
