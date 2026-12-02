@@ -16,8 +16,9 @@ import { MessagingStatus } from './status';
 import { useMessagingCommands, useMessagingCreationKey } from './commands';
 import { distinctById, useMessagingWindow } from './window';
 import type { MessagingCommand, MessagingPort, MessagingSearch } from './model';
-import type { MessagingDeliveryPage } from './realtime';
+import type { MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
+import { recoverActiveMessagingHistory } from './recover-history';
 import { useMessagingDelivery } from './use-delivery';
 
 const ConversationLink = createLink(ListRowLink);
@@ -53,29 +54,37 @@ export function MessagingWorkspace({
   });
   const cache = useQueryClient();
   const applyDelivery = useCallback(
-    async ({ page, refresh }: { page: MessagingDeliveryPage; refresh: boolean }, signal: AbortSignal) => {
+    async ({ page, refresh, recovering }: MessagingDeliveryUpdate, signal: AbortSignal) => {
       if (signal.aborted) return false;
       if (!refresh && page.changes.length === 0) return;
       const needsCurrentMembership = refresh || page.changes.some(({ kind }) => kind === 'conversations');
       const messageConversations = new Set(
         page.changes.flatMap((change) => (change.kind === 'message' ? [change.conversationId] : [])),
       );
+      const historyChanged = (conversation: string) => needsCurrentMembership || messageConversations.has(conversation);
+      if (deliveryPort && (refresh || recovering || page.hasMore)) {
+        await recoverActiveMessagingHistory(
+          cache,
+          [...scope, 'history'],
+          historyChanged,
+          deliveryPort.recoverHistory,
+          signal,
+        );
+        if (signal.aborted) return false;
+      }
       await cache.invalidateQueries(
         {
           queryKey: scope,
           predicate: ({ queryKey: [, , resource, conversation] }) => {
             if (resource === 'list' || resource === 'conversation') return true;
-            return (
-              resource === 'history' &&
-              (needsCurrentMembership || (typeof conversation === 'string' && messageConversations.has(conversation)))
-            );
+            return resource === 'history' && typeof conversation === 'string' && historyChanged(conversation);
           },
         },
         { cancelRefetch: false, throwOnError: true },
       );
       return !signal.aborted;
     },
-    [cache, scope],
+    [cache, deliveryPort, scope],
   );
   const delivery = useMessagingDelivery({
     port: deliveryPort ?? null,

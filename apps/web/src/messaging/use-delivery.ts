@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { followMessagingDelivery, type MessagingDeliveryPage } from './realtime';
+import { followMessagingDelivery, type MessagingDeliveryUpdate } from './realtime';
 import type { browserMessagingDeliveryPort } from './realtime-port';
 
 type Port = ReturnType<typeof browserMessagingDeliveryPort>;
@@ -14,7 +14,7 @@ export function useMessagingDelivery({
   notificationTitle,
 }: {
   port: Port | null;
-  apply(input: { page: MessagingDeliveryPage; refresh: boolean }, signal: AbortSignal): Promise<boolean | void>;
+  apply(input: MessagingDeliveryUpdate, signal: AbortSignal): Promise<boolean | void>;
   closed(): void;
   notificationTitle: string;
 }) {

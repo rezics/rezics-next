@@ -12,7 +12,8 @@ An outgoing message and its retry use the captured membership ID, body and clien
 
 One private Web visit opens the native change feed and keeps its own applied cursor. Committed message, membership
 and read changes refresh the corresponding inbox, membership and loaded history through their native readers.
-Reconnect resumes from the applied cursor and resets the active view if that position expired. Background
+Reconnect resumes from the applied cursor. The open conversation follows its last loaded message forward through
+at most 512 missed messages and reloads its current view after a reset or a longer gap. Background
 reconciliation paces fallback reads with the size of the loaded window. The newest message advances the viewer's
 private read marker when it becomes visible in the foreground.
 

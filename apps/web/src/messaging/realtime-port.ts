@@ -4,6 +4,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../session/client';
 import { csrfTokenMatches } from '../session/csrf';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
+import { messagingId, type Message, type Page } from './model';
 import type { MessagingDeliveryPage } from './realtime';
 
 type DeliveryRead = { after: string | null; wait: boolean };
@@ -53,6 +54,14 @@ function preferenceInput(value: unknown) {
   const envelope = record(value);
   if (typeof envelope.enabled !== 'boolean') throw new Error('Invalid Messaging notification preference');
   return { subject: subjectOf(envelope), enabled: envelope.enabled };
+}
+
+function recoveryInput(value: unknown) {
+  const envelope = record(value);
+  const conversationId = messagingId(envelope.conversationId);
+  const after = messagingId(envelope.after);
+  if (!conversationId || !after) throw new Error('Invalid Messaging recovery anchor');
+  return { subject: subjectOf(envelope), conversationId, after };
 }
 
 function result<T>(native: NativeResult<T>): Result<T> {
@@ -118,6 +127,22 @@ const writePreference = createServerFn({ method: 'POST' })
     ),
   );
 
+const readRecoveryHistory = createServerFn({ method: 'GET' })
+  .validator(recoveryInput)
+  .handler(({ data }): Promise<Result<Page<Message>>> =>
+    withMessagingSession(data.subject, async (client, signal) => {
+      const native = result(
+        await client.messaging.conversations({ conversationId: data.conversationId }).messages.get({
+          query: { after: data.after },
+          fetch: { signal },
+        }),
+      );
+      return native.kind === 'ready'
+        ? { kind: 'ready', data: { items: native.data.items, next: native.data.nextCursor } }
+        : native;
+    }),
+  );
+
 export function browserMessagingDeliveryPort(subject: string, csrfToken: string) {
   const headers = { 'X-CSRF-Token': csrfToken };
   return {
@@ -126,6 +151,9 @@ export function browserMessagingDeliveryPort(subject: string, csrfToken: string)
     },
     setNotificationPreference(enabled: boolean, signal: AbortSignal) {
       return writePreference({ data: { subject, enabled }, headers, signal });
+    },
+    recoverHistory(conversationId: string, after: string, signal: AbortSignal) {
+      return readRecoveryHistory({ data: { subject, conversationId, after }, headers, signal });
     },
   };
 }

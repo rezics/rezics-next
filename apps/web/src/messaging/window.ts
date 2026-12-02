@@ -3,7 +3,7 @@ import type { Page, Result } from './model';
 
 const refreshInterval = 10_000;
 
-type WindowPage<T extends Page<unknown>> = { cursor: string | null; result: Result<T> };
+export type WindowPage<T extends Page<unknown>> = { cursor: string | null; result: Result<T> };
 
 export function useMessagingWindow<T extends Page<unknown>>(
   key: readonly unknown[],

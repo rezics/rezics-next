@@ -13,6 +13,8 @@ export type MessagingDeliveryPage = {
   notificationsEnabled: boolean;
 };
 
+export type MessagingDeliveryUpdate = { page: MessagingDeliveryPage; refresh: boolean; recovering: boolean };
+
 type DeliveryRead = { after: string | null; wait: boolean };
 type DeliveryResult =
   | { kind: 'ready'; data: MessagingDeliveryPage }
@@ -21,10 +23,7 @@ type DeliveryResult =
 type DeliveryReader = {
   signal: AbortSignal;
   read(input: DeliveryRead, signal: AbortSignal): Promise<DeliveryResult>;
-  apply(
-    input: { page: MessagingDeliveryPage; refresh: boolean },
-    signal: AbortSignal,
-  ): boolean | void | Promise<boolean | void>;
+  apply(input: MessagingDeliveryUpdate, signal: AbortSignal): boolean | void | Promise<boolean | void>;
   closed(kind: 'closed' | 'denied'): void;
   notify?(change: MessageChange): void;
 };
@@ -92,7 +91,7 @@ export async function followMessagingDelivery({ read, apply, closed, notify, sig
     const refresh = after === null || page.reset;
     if (refresh || page.changes.length || notificationsEnabled !== page.notificationsEnabled) {
       try {
-        if ((await apply({ page, refresh }, signal)) === false) {
+        if ((await apply({ page, refresh, recovering }, signal)) === false) {
           await retry();
           continue;
         }
