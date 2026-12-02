@@ -48,3 +48,9 @@ mounts `SoftwareReleaseFacts({ fields, locale, realm })`. On Application Release
 `SoftwareReleaseHistory({ history, firstHref, cursor, locale, realm })`. Supply the mounted subject and native
 reader authorization, the canonical same-Context release-history href without a cursor, and the existing realm
 address when applicable. Keep the tab/view heading in composition.
+
+A built-in paged inverse RelationGroups host can use
+`projectSoftwareReleaseHistory(section.body, { definitions, application, status, cursor, limit })` for each
+initial and continued window. Pass the native response body and the composed node's actual bound (12).
+The direct reader uses the same projection. The host can keep its installed node-bound cursor, heading,
+navigation and retry controls.
