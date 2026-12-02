@@ -1,15 +1,24 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
-import { noEffect, runCommand, type CommandAuthorization, type CommandTransaction } from '../../command/command.ts';
+import {
+  authoritativeTimeValue,
+  noEffect,
+  runCommand,
+  type CommandAuthorization,
+  type CommandOutcome,
+  type CommandTransaction,
+} from '../../command/command.ts';
 import type { AccountActor } from '../../request/access.ts';
 import { derivedId, partitionOf, routeOf } from '../../route/route.ts';
 import {
   PlaceConflictError,
+  PlaceInputError,
   PlaceNotFoundError,
   validatePlaceAdoption,
   validatePlaceProposal,
   validatePlaceRetirement,
   type PlaceAdoption,
+  type PlaceGeometrySource,
   type PlaceKind,
   type PlaceProposal,
   type PlaceRetirement,
@@ -18,9 +27,17 @@ import {
   type PlaceVersionRef,
 } from './contract.ts';
 import { replaceSearchKeys } from './store.ts';
-import { PLACE_IMPORT_PROPOSED, PLACE_SELECTION_CHANGED } from './events.ts';
+import {
+  validPlaceBoundary,
+  type PlaceBoundary,
+  type PlaceBoundaryCandidateRef,
+  type PlaceBoundaryProposal,
+  type PlaceGeometryValidator,
+} from './boundary-contract.ts';
+import { PLACE_BOUNDARY_PROPOSED, PLACE_IMPORT_PROPOSED, PLACE_SELECTION_CHANGED } from './events.ts';
 
 const CANDIDATE_NAMESPACE = 'a61cb986-6474-493d-bca0-3ce845e22fff';
+const BOUNDARY_NAMESPACE = '4b22b3c5-f3a5-4d93-95b1-b7bb115067be';
 const VERSION_NAMESPACE = '8534e673-80b4-4db3-be98-75019842045f';
 
 export type PlaceCommand = {
@@ -29,13 +46,14 @@ export type PlaceCommand = {
   idempotencyKey: string;
   digest: Uint8Array;
   deadline?: number;
+  record?: (outcome: CommandOutcome<unknown>) => void;
 };
 
 export type PlaceSubject = { type: string; redirect: string | null };
 export type PlaceWriteEvidence = {
   /** The native adapter checks current visibility and identity for this viewer. */
   inspectSubject(tx: CommandTransaction, subjectId: string): Promise<PlaceSubject | null>;
-  isSourceCurrent(tx: CommandTransaction, source: PlaceSource): Promise<boolean>;
+  isSourceCurrent(tx: CommandTransaction, source: PlaceGeometrySource): Promise<boolean>;
 };
 
 function options(input: PlaceCommand, subjectId: string, action: string, kind: string) {
@@ -124,7 +142,98 @@ export async function proposePlaceImport(
     );
     return { value: receipt, events: [{ type: PLACE_IMPORT_PROPOSED, subject: subjectId, data: receipt }] };
   });
+  command.record?.(result);
   return result.value;
+}
+
+export async function proposePlaceBoundary(
+  pool: Pool,
+  input: PlaceBoundaryProposal,
+  command: PlaceCommand,
+  evidence: PlaceWriteEvidence,
+  validateGeometry: PlaceGeometryValidator,
+): Promise<PlaceBoundaryCandidateRef> {
+  if (!validPlaceBoundary(input)) throw new PlaceInputError('Invalid administrative boundary evidence');
+  const { subjectId, boundary } = input;
+  const { source: sourceName, external_id, record_revision, digest } = boundary.source;
+  const boundaryCandidateId = derivedId(
+    BOUNDARY_NAMESPACE,
+    JSON.stringify([subjectId, sourceName, external_id, record_revision, digest]),
+    routeOf(subjectId)!,
+  );
+  await validateGeometry(boundary.geometry);
+  const receipt = { subjectId, boundaryCandidateId };
+  const result = await runCommand(
+    pool,
+    options(command, subjectId, 'geo:import', 'geo.place.propose_boundary'),
+    async (tx) => {
+      const subject = await evidence.inspectSubject(tx, subjectId);
+      if (!subject || subject.redirect || !['schema:AdministrativeArea', 'schema:City'].includes(subject.type))
+        throw new PlaceNotFoundError('Administrative subject is unavailable');
+      if (!(await evidence.isSourceCurrent(tx, boundary.source)))
+        throw new PlaceNotFoundError('Boundary source is unavailable');
+      const existing = await tx.query<{ snapshot: PlaceBoundary }>(
+        'SELECT snapshot FROM geo.gazetteer_boundary_candidate WHERE candidate_id = $1',
+        [boundaryCandidateId],
+      );
+      if (existing.rows[0]) {
+        if (!isDeepStrictEqual(boundary, existing.rows[0].snapshot))
+          throw new PlaceConflictError('Boundary record is already recorded with a different shape');
+        return noEffect(receipt);
+      }
+      await tx.query(
+        'INSERT INTO geo.gazetteer_boundary_candidate (candidate_id, subject_id, snapshot) VALUES ($1, $2, $3)',
+        [boundaryCandidateId, subjectId, boundary],
+      );
+      return { value: receipt, events: [{ type: PLACE_BOUNDARY_PROPOSED, subject: subjectId, data: receipt }] };
+    },
+  );
+  command.record?.(result);
+  return result.value;
+}
+
+async function selectBoundary(
+  tx: CommandTransaction,
+  evidence: PlaceWriteEvidence,
+  subjectId: string,
+  boundaryCandidateId: string,
+  place: PlaceSnapshot,
+): Promise<void> {
+  const { rows } = await tx.query<{ snapshot: PlaceBoundary }>(
+    'SELECT snapshot FROM geo.gazetteer_boundary_candidate WHERE candidate_id = $1 AND subject_id = $2',
+    [boundaryCandidateId, subjectId],
+  );
+  const boundary = rows[0]?.snapshot;
+  if (!boundary || !(await evidence.isSourceCurrent(tx, boundary.source)))
+    throw new PlaceNotFoundError('Boundary candidate is unavailable');
+  const { source, wikidataId } = boundary;
+  if (
+    (place.kind !== 'administrativeArea' && place.kind !== 'city') ||
+    wikidataId !== place.source.external_id ||
+    !place.japanMunicipalityCodes?.some(({ code }) => code.slice(0, 5) === source.external_id)
+  )
+    throw new PlaceConflictError('Administrative boundary has no matching municipality reference');
+
+  const recorded = (
+    await tx.query<{ wikidata_id: string; record_revision: string; digest: string }>(
+      'SELECT wikidata_id, record_revision, digest FROM geo.gazetteer_boundary_binding WHERE source = $1 AND external_id = $2',
+      [source.source, source.external_id],
+    )
+  ).rows[0];
+  if (
+    recorded &&
+    (recorded.wikidata_id !== wikidataId ||
+      recorded.record_revision > source.record_revision ||
+      (recorded.record_revision === source.record_revision && recorded.digest !== source.digest))
+  )
+    throw new PlaceConflictError('Boundary correspondence or source revision has changed');
+
+  await tx.query(
+    `INSERT INTO geo.gazetteer_boundary_binding (source, external_id, wikidata_id, record_revision, digest)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (source, external_id) DO UPDATE SET record_revision = EXCLUDED.record_revision, digest = EXCLUDED.digest`,
+    [source.source, source.external_id, wikidataId, source.record_revision, source.digest],
+  );
 }
 
 type Head = {
@@ -254,14 +363,17 @@ export async function adoptPlaceImport(
         throw new PlaceConflictError('Source revision is stale or conflicts with the recorded digest');
 
       const parents = await resolveParents(tx, evidence, input, snapshot);
-      if (geometry && !snapshot.points.some(({ claimId }) => claimId === geometry.claimId))
+      const pointClaim = geometry && 'claimId' in geometry ? geometry.claimId : null;
+      const boundaryCandidateId = geometry && 'boundaryCandidateId' in geometry ? geometry.boundaryCandidateId : null;
+      if (pointClaim && !snapshot.points.some(({ claimId }) => claimId === pointClaim))
         throw new PlaceConflictError('Selected geometry is absent from the cited observation');
+      if (boundaryCandidateId) await selectBoundary(tx, evidence, subjectId, boundaryCandidateId, snapshot);
       const versionId = derivedId(VERSION_NAMESPACE, transactionId, routeOf(subjectId)!);
       const generation = (BigInt(current?.generation ?? '0') + 1n).toString();
       await tx.query(
         `INSERT INTO geo.gazetteer_version
-       (version_id, subject_id, candidate_id, previous_version_id, generation, selected_at, parents, geometry_version_id, parent_claims, geometry_claim_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)`,
+       (version_id, subject_id, candidate_id, previous_version_id, generation, selected_at, parents, geometry_version_id, parent_claims, geometry_claim_id, boundary_candidate_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)`,
         [
           versionId,
           subjectId,
@@ -272,7 +384,8 @@ export async function adoptPlaceImport(
           parents,
           geometry ? versionId : null,
           JSON.stringify(input.parents),
-          geometry?.claimId ?? null,
+          pointClaim,
+          boundaryCandidateId,
         ],
       );
       await tx.query(
@@ -293,6 +406,7 @@ export async function adoptPlaceImport(
       return { value: { subjectId, versionId }, events: [selectionEvent(subjectId, before, versionId)] };
     },
   );
+  command.record?.(result);
   return result.value;
 }
 
@@ -344,5 +458,6 @@ export async function retirePlace(
       };
     },
   );
+  command.record?.(result);
   return result.value;
 }
