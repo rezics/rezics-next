@@ -229,6 +229,7 @@ if (process.argv.includes('--content-registration')) {
         'content.notice-retention.partition',
         'content.board-slow.recovery',
         'content.board-slow.retention',
+        'content.publication-frequency.retention',
         'content.erasePostRevisions',
         KNOWLEDGE_LIFECYCLE_RESTORE_WORKFLOW,
       ]),
@@ -250,6 +251,7 @@ if (process.argv.includes('--content-registration')) {
       'content_account_upload_index',
       'content_report_locator_installation',
       'content_moderation_directory',
+      'content_publication_frequency',
       'content_conversation_activity',
       'content_board_thread',
       'content_report_target',
@@ -362,6 +364,14 @@ if (process.argv.includes('--content-registration')) {
         automaticBackfill: false,
       },
       {
+        scheduleName: 'content.publication-frequency.retention.hourly',
+        workflowName: 'content.publication-frequency.retention',
+        schedule: '0 * * * *',
+        queueName: 'maintenance',
+        cronTimezone: 'UTC',
+        automaticBackfill: false,
+      },
+      {
         scheduleName: 'content.feedRetention',
         workflowName: 'content.feedRetentionSweep',
         schedule: '0 * * * *',
@@ -381,6 +391,7 @@ if (process.argv.includes('--content-registration')) {
         'content.notice-retention.page',
         'content.board-slow.recovery.page',
         'content.board-slow.retention.page',
+        'content.publication-frequency.retention.page',
       ]),
     );
     expect(absenceLines(full.output)).toEqual([]);
