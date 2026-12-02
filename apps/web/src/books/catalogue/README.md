@@ -49,6 +49,13 @@ regains focus if it is still readable and the reader has not moved focus. A with
 can return to the result status. Editing the ISBN or submitting again clears the return bookmark. No result
 labels, candidate list or private draft data enter history state or either destination address.
 
+The [mounted catalogue test](../../../tests/book-library-catalogue.test.tsx) opens a fixture Edition from the
+localized Books route and uses browser history through the shared preview navigation. It verifies that Books
+remounts, the resolver receives a fresh request before any rows return, and the same Edition link regains focus
+after the fixture labels and row order change. It also follows the exact Add Copy address and repeats Back
+after dropping the selected Edition from the fixture response. The surviving row stays on Books, the removed
+Edition has no links, and focus moves to the result status.
+
 ### Deferred ISBN return acceptance
 
 Extend the [installed Book catalogue journey](../../../tests/native/book-catalogue-journey.host.test.ts) with
@@ -66,10 +73,9 @@ the installed anonymous resolver. Keep the Book catalogue's browser and native r
    back-forward cache enabled and record whether `pageshow.persisted` was true for that run. When both rows are
    withdrawn, verify the empty result takes focus if the reader has not moved it.
 
-Use the [mounted catalogue composition](../../../tests/book-library-catalogue.test.tsx) to exercise a delayed
-return read. Replace the ISBN before it settles and ensure the retired response cannot update the new input or
-navigate. A fresh explicit submission with one complete match still opens its exact Edition. These checks are
-specified for the dev verifier in the source-first batch.
+Extend the mounted catalogue test with an edit while a delayed return read is pending. The retired response
+must leave the new input and current address intact. A fresh explicit submission with one complete match
+still opens its exact Edition.
 
 ## Personal Library handoff
 
