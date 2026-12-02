@@ -17,18 +17,11 @@ type Props = {
 export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
   const full = reading.comparisonIds.length >= CREATOR_SALE_COMPARISON_LIMIT;
   return (
-    <ul
-      aria-label={m.creator_review_rows()}
-      className="divide-y divide-border rounded-lg border bg-card text-card-foreground"
-    >
+    <ul aria-label={m.creator_review_rows()} className="divide-y divide-border">
       {sales.map((sale) => {
         const selected = reading.comparisonIds.includes(sale.orderId);
         return (
-          <ListRow
-            key={sale.orderId}
-            data-settlement={sale.settlement}
-            className="min-w-0 space-y-3 rounded-none border-0 bg-transparent px-4 py-4 sm:px-5"
-          >
+          <ListRow key={sale.orderId} data-settlement={sale.settlement} className="min-w-0 space-y-3 py-4">
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
               <h2
                 id={`sale-title-${sale.orderId}`}

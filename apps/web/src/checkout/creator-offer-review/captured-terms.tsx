@@ -117,9 +117,7 @@ export function CapturedOfferTerms({
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_licence_label({}, { locale })}</dt>
           <dd className="space-y-2 text-sm leading-relaxed">
-            <p className="whitespace-pre-wrap break-words rounded-md border p-3 [overflow-wrap:anywhere]">
-              {terms.source.licence}
-            </p>
+            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{terms.source.licence}</p>
             <p className="text-muted-foreground">{m.creator_inspect_licence_meaning({}, { locale })}</p>
           </dd>
         </div>
@@ -164,7 +162,7 @@ export function CapturedOfferReferences({
 }) {
   const terms = offer.contentEdition;
   return (
-    <details className="min-w-0 rounded-lg border px-4">
+    <details className="min-w-0 border-t border-border pt-2">
       <NativeDisclosureSummary
         id={summaryId}
         className="cursor-pointer content-center font-medium underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

@@ -130,7 +130,7 @@ function Failure({ page, retry }: { page: Exclude<Page<unknown>, { state: 'ready
 }
 function IdentityLink({ account, management = true }: { account: Identity | null; management?: boolean }) {
   return account ? (
-    <div className="flex min-w-0 flex-col items-start gap-1 rounded-lg border bg-muted/30 px-4 py-3">
+    <div className="flex min-w-0 flex-col items-start gap-1">
       {management || account.handle ? (
         <a
           className={`${linkClass} break-words text-base font-semibold sm:text-lg`}
@@ -346,7 +346,7 @@ export function ManagedAccountsPage({
             field="organizationsCursor"
             cursors={cursors}
           />
-          <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+          <div className="border-t border-border pt-4">
             {create ? (
               <a className={actionClass} href={create}>
                 {m.managed_create_organization()}
@@ -412,10 +412,7 @@ export function AccountManagementPage({
                 : m.managed_human_identity()}
           </ContentSectionDescription>
         </ContentSectionHeader>
-        <ContentSectionBody
-          data-slot="account-management-identity"
-          className="grid min-w-0 gap-4 rounded-xl border bg-muted/40 p-4 sm:p-5"
-        >
+        <ContentSectionBody data-slot="account-management-identity" className="grid min-w-0 gap-4">
           {value.account.handle ? (
             <a
               className={`${linkClass} text-base font-semibold sm:text-lg`}
@@ -435,7 +432,7 @@ export function AccountManagementPage({
             </p>
           ) : null}
           {value.relation ? (
-            <div className="min-w-0 space-y-2 rounded-lg border border-border/70 bg-background/70 p-3 sm:p-4">
+            <div className="min-w-0 space-y-2 border-t border-border pt-3">
               <ContentItemHeading level={3} className="font-medium">
                 {m.managed_operator_title()}
               </ContentItemHeading>
@@ -500,7 +497,7 @@ export function AccountManagementPage({
             <ContentItemHeading level={2}>{m.managed_changes_title()}</ContentItemHeading>
           </ContentSectionTitle>
         </ContentSectionHeader>
-        <ContentSectionBody className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4 text-sm text-muted-foreground sm:p-5">
+        <ContentSectionBody className="space-y-4 text-sm text-muted-foreground">
           <div className="space-y-2">
             <a className={actionClass} href={managedAccountHref(`/${getLocale()}/settings`, value.account.id)}>
               {m.managed_options()}
@@ -558,7 +555,7 @@ function AutomationEntries({ issuer }: { issuer: string | null }) {
           </ContentItemHeading>
         </ContentSectionTitle>
       </ContentSectionHeader>
-      <ContentSectionBody className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-4 sm:p-5">
+      <ContentSectionBody className="space-y-3">
         <p className="text-sm text-muted-foreground">{m.managed_actions_selection()}</p>
         <nav aria-label={m.managed_automation_title()} className={actionGroupClass}>
           {create ? (

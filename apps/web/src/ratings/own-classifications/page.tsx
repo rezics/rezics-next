@@ -174,12 +174,12 @@ export function OwnClassificationsWorkspace({
                 : m.own_classifications_sparse({}, options)}
             </p>
           ) : null}
-          <ol key={generation} className="space-y-3" aria-label={m.own_classifications_title({}, options)}>
+          <ol key={generation} className="divide-y divide-border" aria-label={m.own_classifications_title({}, options)}>
             {admitted.items.map((row) => {
               const pair = classificationPair(row);
               const expanded = selected === row;
               return (
-                <li key={pair} className="min-w-0 space-y-3 rounded-xl border p-4 wrap-anywhere">
+                <li key={pair} className="min-w-0 space-y-3 py-4 wrap-anywhere">
                   {row.state === 'available' ? (
                     <>
                       <p className="font-semibold">{row.subject.label ?? m.subject_value_unlabelled({}, options)}</p>

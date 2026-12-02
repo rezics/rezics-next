@@ -28,7 +28,7 @@ export function SubjectOfferInspection({
       id={reading.id}
       data-offer-inspection=""
       aria-labelledby={`${reading.id}-heading`}
-      className="min-w-0 space-y-6 rounded-xl border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-6"
+      className="min-w-0 space-y-6 border-t border-border pt-5 [overflow-wrap:anywhere]"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();

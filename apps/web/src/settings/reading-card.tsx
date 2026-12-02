@@ -415,10 +415,7 @@ function ReadingPreview({ ids, draft, confirmed }: { ids: string; draft: Reading
   const draftPreview = !sameReading(draft, confirmed);
   const values = draftPreview ? draft : confirmed;
   return (
-    <figure
-      className="min-w-0 max-w-full rounded-xl border border-border bg-card p-4 sm:p-5"
-      aria-labelledby={`${ids}-preview`}
-    >
+    <figure className="min-w-0 max-w-full rounded-xl bg-muted/40 p-4 sm:p-5" aria-labelledby={`${ids}-preview`}>
       <figcaption id={`${ids}-preview`} className="min-w-0 max-w-full text-base font-semibold wrap-anywhere">
         {m.settings_reading_preview_legend()}
       </figcaption>
@@ -430,7 +427,7 @@ function ReadingPreview({ ids, draft, confirmed }: { ids: string; draft: Reading
         {draftPreview ? m.settings_reading_preview_draft() : m.settings_reading_preview_confirmed()}
       </p>
       <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-start">
-        <article className="min-w-0 rounded-lg border border-border/70 bg-background p-3 sm:p-4">
+        <article className="min-w-0">
           <p className="min-w-0 max-w-full font-medium wrap-anywhere">{m.settings_reading_preview_title()}</p>
           <p className="mt-1 min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere">
             {m.settings_reading_preview_summary()}
@@ -636,7 +633,7 @@ export function ReadingCard({
         {choicesReady ? (
           <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(18rem,0.92fr)] lg:items-start lg:gap-6">
             <div className="min-w-0 space-y-4">
-              <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+              <div className="min-w-0">
                 <FieldGroup className="min-w-0 gap-6">
                   <FieldSet className="min-w-0">
                     <FieldLegend id={`${ids}-spoilers`} className="max-w-full wrap-anywhere">
@@ -718,7 +715,7 @@ export function ReadingCard({
                     </FieldLabel>
                   ) : (
                     <FieldSet
-                      className="min-w-0 rounded-lg border border-border bg-background p-3"
+                      className="min-w-0"
                       aria-describedby={`${ids}-suitability-text ${ids}-suitability-availability`}
                     >
                       <FieldLegend id={`${ids}-suitability-title`} className="max-w-full wrap-anywhere">
@@ -800,9 +797,7 @@ export function ReadingCard({
           <div
             aria-live="polite"
             className={`min-h-5 min-w-0 max-w-full text-sm text-muted-foreground wrap-anywhere ${
-              state.phase === 'saving' || state.phase === 'saved'
-                ? 'rounded-md border border-border bg-muted/40 px-3 py-2'
-                : ''
+              state.phase === 'saving' || state.phase === 'saved' ? 'rounded-md bg-muted/40 px-3 py-2' : ''
             }`}
           >
             {state.phase === 'saving' ? m.settings_saving() : null}

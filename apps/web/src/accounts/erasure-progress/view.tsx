@@ -137,7 +137,7 @@ export function ErasureProgressView({
               </ContentSectionDescription>
             </ContentSectionHeader>
             <ContentSectionBody className="flex flex-col gap-5">
-              <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <section aria-labelledby={participantsId} className="flex min-w-0 flex-col gap-2">
                   <h3 id={participantsId} className="font-medium">
                     {m.erasure_participants()}
@@ -179,7 +179,7 @@ export function ErasureProgressView({
                   <dd>{value.completedAt ? date(value.completedAt) : m.erasure_not_reported()}</dd>
                 </div>
               </dl>
-              <details aria-live="off" className="rounded-lg border p-4">
+              <details aria-live="off" className="border-t border-border pt-4">
                 <NativeDisclosureSummary className="cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
                   {m.erasure_details()}
                 </NativeDisclosureSummary>

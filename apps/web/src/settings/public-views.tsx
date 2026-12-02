@@ -68,11 +68,11 @@ export function PublicViewsCard({
         </ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-5" aria-busy={busy}>
-        <div className="max-w-3xl overflow-hidden rounded-lg border">
+        <div className="max-w-3xl">
           {profile ? (
-            <div className="divide-y">
+            <div className="divide-y divide-border">
               {(['posts', 'reviews', 'collections', 'realms'] as const).map((view) => (
-                <label key={view} htmlFor={`${ids}-${view}`} className="block w-full cursor-pointer px-3 py-2">
+                <label key={view} htmlFor={`${ids}-${view}`} className="block w-full cursor-pointer py-2">
                   <Field orientation="horizontal">
                     <FieldContent className="min-w-0 flex-1">
                       <FieldTitle className="whitespace-normal break-words">{viewLabels[view]}</FieldTitle>
@@ -90,7 +90,7 @@ export function PublicViewsCard({
                 </label>
               ))}
               {profile.kind === 'organization' ? (
-                <label htmlFor={`${ids}-speakers`} className="block w-full cursor-pointer px-3 py-2">
+                <label htmlFor={`${ids}-speakers`} className="block w-full cursor-pointer py-2">
                   <Field orientation="horizontal">
                     <FieldContent className="min-w-0 flex-1">
                       <FieldTitle className="whitespace-normal break-words">{m.settings_public_speakers()}</FieldTitle>

@@ -373,7 +373,7 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
           </div>
         ) : (
           <>
-            <div className="min-w-0 rounded-md border p-4 sm:p-5">
+            <div className="min-w-0">
               <div className="min-w-0 space-y-4 sm:max-w-sm">
                 <AccountRenameLink
                   context={isCurrent() ? (props.renameAccount ?? null) : null}
@@ -406,7 +406,7 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
                 ) : null}
               </div>
             </div>
-            <div className="min-w-0 space-y-3 rounded-md border p-4 sm:p-5">
+            <div className="min-w-0 space-y-3 border-t border-border pt-4">
               <p id={`${id}-security`} className="text-sm text-muted-foreground">
                 {m.settings_account_safety_text()}
               </p>
@@ -425,7 +425,7 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
                 </p>
               )}
             </div>
-            <div className="min-w-0 rounded-md border p-4 sm:p-5">
+            <div className="min-w-0">
               <AccountSignOut props={props} id={id} actionClass={actionClass} />
             </div>
             <Separator />

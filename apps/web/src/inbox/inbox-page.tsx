@@ -1258,7 +1258,7 @@ export function ViewerInboxPage({
       data-response-status={operationState?.failure.status ?? ''}
       data-response-code={operationState?.failure.code ?? ''}
       data-retry-after={operationState?.failure.retryAfter}
-      className="rounded-lg border border-border p-5"
+      className="border-t border-border pt-5"
     >
       <p className="text-muted-foreground">
         {operationState?.state === 'closed'

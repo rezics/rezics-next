@@ -18,11 +18,7 @@ export function CreatorOfferWorkspacePanel({
   ariaLabelledby?: string;
 }) {
   return (
-    <div
-      role={role}
-      aria-labelledby={ariaLabelledby}
-      className={`min-w-0 rounded-2xl border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-6 ${className}`}
-    >
+    <div role={role} aria-labelledby={ariaLabelledby} className={`min-w-0 [overflow-wrap:anywhere] ${className}`}>
       {children}
     </div>
   );

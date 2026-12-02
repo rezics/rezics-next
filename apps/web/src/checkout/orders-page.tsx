@@ -46,12 +46,11 @@ export function OrdersPage({
     page.orders.length === 0 ? (
       <EmptyState
         density="compact"
-        className="border border-border"
         title={continuation || page.next ? m.orders_page_empty() : m.orders_empty()}
         description={m.orders_empty_hint()}
       />
     ) : (
-      <ul className="divide-y rounded-xl border border-border bg-card text-card-foreground">
+      <ul className="divide-y divide-border">
         {page.orders.map((order) => (
           <ContentItem
             key={order.id}
@@ -62,7 +61,6 @@ export function OrdersPage({
             data-order-id={order.id}
             data-settlement={order.settlement}
             data-entitlement={order.entitlementId ?? ''}
-            className="min-w-0 p-4"
             trailing={
               <p className="min-w-0 break-words text-lg font-semibold tabular-nums sm:max-w-56">
                 <span className="sr-only">{m.order_recorded_price()}</span>
@@ -76,11 +74,11 @@ export function OrdersPage({
             metadata={
               <dl className="grid min-w-0 w-full grid-cols-[fit-content(42%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm break-words">
                 <dt className="text-muted-foreground">{m.orders_status_label()}</dt>
-                <dd className="min-w-0 text-card-foreground">{settlementLabel(order.settlement)}</dd>
+                <dd className="min-w-0">{settlementLabel(order.settlement)}</dd>
                 <dt className="text-muted-foreground">{m.orders_entitlement_label()}</dt>
-                <dd className="min-w-0 text-card-foreground">{entitlementLabel(order)}</dd>
+                <dd className="min-w-0">{entitlementLabel(order)}</dd>
                 <dt className="text-muted-foreground">{m.order_ordered_at()}</dt>
-                <dd className="min-w-0 text-card-foreground">
+                <dd className="min-w-0">
                   <time dateTime={order.createdAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(order.createdAt))}
                   </time>

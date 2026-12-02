@@ -44,11 +44,7 @@ export function CreatorStatementAddressRecovery(props: RecoveryProps) {
     });
 
   return (
-    <section
-      className="max-w-4xl min-w-0 space-y-6 rounded-xl border bg-card p-5 text-card-foreground"
-      role="alert"
-      aria-labelledby="creator-statement-address-heading"
-    >
+    <section className="max-w-4xl min-w-0 space-y-6" role="alert" aria-labelledby="creator-statement-address-heading">
       <PageHeading id="creator-statement-address-heading">{m.creator_statement_address_title()}</PageHeading>
       {props.kind === 'list' ? (
         <AddressChoice

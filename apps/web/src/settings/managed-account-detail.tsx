@@ -29,8 +29,7 @@ import {
 
 // These controls grow with localized labels instead of clipping at the shared button height.
 const recoveryButtonClassName = 'h-auto max-w-full shrink whitespace-normal wrap-anywhere text-center min-h-7';
-const statusCardClassName =
-  'min-w-0 max-w-full rounded-lg border bg-muted/20 px-4 py-3 text-sm text-muted-foreground wrap-anywhere';
+const statusClassName = 'min-w-0 max-w-full py-3 text-sm text-muted-foreground wrap-anywhere';
 
 function identityName(account: ManagementIdentity | null) {
   return account
@@ -258,12 +257,12 @@ export function ManagedAccountDetailCard({
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-5 sm:space-y-6">
         {waiting ? (
-          <p className={statusCardClassName} role="status">
+          <p className={statusClassName} role="status">
             {m.settings_retry_wait()}
           </p>
         ) : null}
         {state.pending || (reader && !detail && !state.failure) ? (
-          <p className={statusCardClassName} role="status">
+          <p className={statusClassName} role="status">
             {m.settings_managed_detail_loading()}
           </p>
         ) : null}
@@ -278,10 +277,7 @@ export function ManagedAccountDetailCard({
         {detail && reader ? (
           <>
             <div className={`grid min-w-0 gap-4 ${detail.operator ? 'md:grid-cols-2' : ''}`}>
-              <section
-                className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-                aria-label={m.managed_target_title()}
-              >
+              <section className="min-w-0 space-y-3" aria-label={m.managed_target_title()}>
                 <h3 className="text-base font-semibold">{m.managed_target_title()}</h3>
                 <Identity account={detail.account} accountId={detail.account.id} initials={initials} />
                 <p className="text-sm text-muted-foreground">
@@ -302,10 +298,7 @@ export function ManagedAccountDetailCard({
                 <AccountStaffLinks accountId={detail.account.id} />
               </section>
               {detail.operator ? (
-                <section
-                  className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-                  aria-label={m.managed_operator_title()}
-                >
+                <section className="min-w-0 space-y-3" aria-label={m.managed_operator_title()}>
                   <h3 className="text-base font-semibold">{m.managed_operator_title()}</h3>
                   <Identity account={detail.operator} accountId={detail.operator.id} initials={initials} />
                   <p className="text-sm text-muted-foreground">{m.managed_operator_text()}</p>
@@ -314,7 +307,7 @@ export function ManagedAccountDetailCard({
             </div>
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
               <section
-                className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+                className="min-w-0 space-y-4 border-t border-border pt-4"
                 aria-label={m.managed_holders_title()}
                 aria-busy={members.pending}
               >
@@ -323,7 +316,7 @@ export function ManagedAccountDetailCard({
                   <p className="text-sm text-muted-foreground">{m.managed_holders_text()}</p>
                 </div>
                 {members.pending ? (
-                  <p className={statusCardClassName} role="status">
+                  <p className={statusClassName} role="status">
                     {m.settings_managed_detail_loading()}
                   </p>
                 ) : null}
@@ -338,7 +331,7 @@ export function ManagedAccountDetailCard({
                   />
                 ) : null}
                 {members.page?.state === 'denied' ? (
-                  <p className={statusCardClassName} role="status">
+                  <p className={statusClassName} role="status">
                     {m.managed_holders_denied()}
                   </p>
                 ) : members.page ? (
@@ -360,7 +353,7 @@ export function ManagedAccountDetailCard({
                         ))}
                       </ul>
                     ) : (
-                      <p className={statusCardClassName}>{m.managed_no_holders()}</p>
+                      <p className={statusClassName}>{m.managed_no_holders()}</p>
                     )}
                     {!members.failure ? (
                       <Paging
@@ -375,7 +368,7 @@ export function ManagedAccountDetailCard({
                 ) : null}
               </section>
               <section
-                className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+                className="min-w-0 space-y-4 border-t border-border pt-4"
                 aria-label={m.managed_operated_title()}
                 aria-busy={responsibilities.pending}
               >
@@ -384,7 +377,7 @@ export function ManagedAccountDetailCard({
                   <p className="text-sm text-muted-foreground">{m.managed_responsibility_text()}</p>
                 </div>
                 {responsibilities.pending ? (
-                  <p className={statusCardClassName} role="status">
+                  <p className={statusClassName} role="status">
                     {m.settings_managed_detail_loading()}
                   </p>
                 ) : null}
@@ -399,7 +392,7 @@ export function ManagedAccountDetailCard({
                   />
                 ) : null}
                 {responsibilities.page === null ? (
-                  <p className={statusCardClassName} role="status">
+                  <p className={statusClassName} role="status">
                     {m.settings_managed_responsibilities_unavailable()}
                   </p>
                 ) : responsibilities.page ? (
@@ -421,7 +414,7 @@ export function ManagedAccountDetailCard({
                         ))}
                       </ul>
                     ) : (
-                      <p className={statusCardClassName}>{m.managed_no_responsibilities()}</p>
+                      <p className={statusClassName}>{m.managed_no_responsibilities()}</p>
                     )}
                     {!responsibilities.failure ? (
                       <Paging
@@ -437,7 +430,7 @@ export function ManagedAccountDetailCard({
                 <p className="border-t pt-3 text-sm text-muted-foreground">{m.settings_managed_observation()}</p>
               </section>
             </div>
-            <div className="min-w-0 space-y-4 rounded-xl border bg-muted/20 p-4 sm:p-5">
+            <div className="min-w-0 space-y-4 border-t border-border pt-4">
               <ManagedAccountActions
                 accountId={detail.account.id}
                 nativeAccountKind={detail.account.kind}

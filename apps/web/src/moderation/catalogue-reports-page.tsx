@@ -160,7 +160,7 @@ export function CatalogueReportsView({
           </nav>
           {selected ? (
             <div className="min-w-0 space-y-4">
-              <article className="min-w-0 rounded-2xl border p-4 sm:p-6" aria-label={m.moderation_queue_submission()}>
+              <article className="min-w-0" aria-label={m.moderation_queue_submission()}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-lg font-semibold">{m.moderation_queue_submission()}</h2>
@@ -295,7 +295,7 @@ export function CatalogueReportsView({
               </article>
               {page.command ? (
                 <section
-                  className="min-w-0 rounded-2xl border p-4 sm:p-6"
+                  className="min-w-0 rounded-2xl bg-muted/40 p-4 sm:p-6"
                   aria-label={actionLabel(page.command.input.action)}
                 >
                   <h2 className="text-lg font-semibold">{actionLabel(page.command.input.action)}</h2>
@@ -355,10 +355,7 @@ export function CatalogueReportsView({
                       {m.moderation_queue_refresh()}
                     </Button>
                   ) : null}
-                  <ModerationDisclosure
-                    label={m.moderation_queue_submission()}
-                    className="mt-5 rounded-xl border px-4 py-3"
-                  >
+                  <ModerationDisclosure label={m.moderation_queue_submission()} className="mt-5">
                     <dl className="mt-4 grid gap-3 text-sm">
                       <div>
                         <dt className="font-medium">{m.moderation_reason_label()}</dt>

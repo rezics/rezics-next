@@ -105,7 +105,7 @@ export function QuestionManagementInspection({
   onHeading?: (node: HTMLHeadingElement | null) => void;
 }) {
   return (
-    <section className="space-y-4 rounded-2xl border p-4 sm:p-6" aria-labelledby="realm-question-selected-heading">
+    <section className="space-y-4" aria-labelledby="realm-question-selected-heading">
       <h2 ref={onHeading} tabIndex={-1} id="realm-question-selected-heading" className="text-xl font-semibold">
         {m.home_presentation_question_information()}
       </h2>
@@ -608,7 +608,7 @@ export function QuestionManagementContent({
             question={page.selected.question}
             {...(onSelectedHeading ? { onHeading: onSelectedHeading } : {})}
           />
-          <section className="space-y-4 rounded-2xl border p-4 sm:p-6" aria-labelledby="realm-question-history-heading">
+          <section className="space-y-4 border-t border-border pt-5" aria-labelledby="realm-question-history-heading">
             <h2
               ref={onHistoryHeading}
               tabIndex={-1}
@@ -629,9 +629,9 @@ export function QuestionManagementContent({
                         : m.realm_question_history_empty()}
                   </p>
                 ) : null}
-                <ol className="space-y-3">
+                <ol className="divide-y divide-border">
                   {history.page.labels.map((item) => (
-                    <li key={item.labelRevision} className="rounded-xl border p-3">
+                    <li key={item.labelRevision} className="py-3">
                       <p className="break-words font-medium">{item.label}</p>
                       <p className="text-sm text-muted-foreground">
                         {m.realm_question_management_caption_revision({ revision: String(item.labelRevision) })}
@@ -681,10 +681,7 @@ export function QuestionManagementContent({
           </section>
 
           {page.selected.actions.caption && onCaption ? (
-            <section
-              className="space-y-4 rounded-2xl border p-4 sm:p-6"
-              aria-labelledby="realm-question-caption-heading"
-            >
+            <section className="space-y-4 border-t border-border pt-5" aria-labelledby="realm-question-caption-heading">
               {!captionOpen ? (
                 <Button
                   ref={captionButton}
@@ -769,7 +766,7 @@ export function QuestionManagementContent({
 
           {page.selected.actions.lifecycle && onLifecycle ? (
             <section
-              className="space-y-4 rounded-2xl border p-4 sm:p-6"
+              className="space-y-4 border-t border-border pt-5"
               aria-labelledby="realm-question-lifecycle-heading"
             >
               <h2 id="realm-question-lifecycle-heading" className="text-xl font-semibold">

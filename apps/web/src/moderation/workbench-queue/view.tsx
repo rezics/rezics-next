@@ -128,7 +128,7 @@ function CaseRow({
   return (
     <li
       id={item.kind === 'report' ? `workbench-case-${encodeURIComponent(item.id)}` : undefined}
-      className="min-w-0 space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+      className="min-w-0 space-y-3 py-4"
     >
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0 space-y-3">
@@ -306,7 +306,7 @@ export function WorkbenchView({
           aria-label={m.moderation_directory_heading()}
           className="grid min-w-0 gap-5 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)] lg:items-start"
         >
-          <div className="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
+          <div className="min-w-0">
             {scope.kind !== 'none' ? (
               <Button
                 type="button"
@@ -321,7 +321,7 @@ export function WorkbenchView({
             ) : null}
             <ManualModerationScope search={search} onSearch={onSearch} {...(isCurrent ? { isCurrent } : {})} />
           </div>
-          <div className="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
+          <div className="min-w-0">
             <ModerationDirectory
               page={page.directory}
               search={search}
@@ -337,7 +337,7 @@ export function WorkbenchView({
           className="grid min-w-0 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-8"
           aria-label={m.moderation_workbench_heading()}
         >
-          <aside className="min-w-0 space-y-5 rounded-xl border bg-card p-4 sm:p-5 lg:sticky lg:top-4 lg:self-start">
+          <aside className="min-w-0 space-y-5 lg:sticky lg:top-4 lg:self-start">
             {scope.kind !== 'none' ? (
               <Button
                 type="button"
@@ -520,7 +520,7 @@ export function WorkbenchView({
               ) : (
                 <>
                   {selection && boardId && onAction ? (
-                    <div className="mb-4 rounded-xl border bg-muted/20 p-4">
+                    <div className="mb-4 rounded-xl bg-muted/40 p-4">
                       <WorkbenchSelection
                         controller={selection}
                         boardId={boardId}
@@ -530,7 +530,7 @@ export function WorkbenchView({
                       />
                     </div>
                   ) : null}
-                  <ul key={identity} className="min-w-0 space-y-3">
+                  <ul key={identity} className="min-w-0 divide-y divide-border">
                     {page.cases.map((item, index) => (
                       <CaseRow
                         key={`${item.kind}:${item.id}`}

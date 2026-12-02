@@ -10,7 +10,7 @@ export function CreatorOfferRowOverview({ offer }: { offer: CreatorOffer }) {
       <NativeDisclosureSummary className="cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.creator_inspect_row_terms()}
       </NativeDisclosureSummary>
-      <div className="min-w-0 space-y-4 rounded-lg border p-3 text-sm leading-relaxed">
+      <div className="min-w-0 space-y-4 text-sm leading-relaxed">
         <p className="font-medium">{m.creator_inspect_row_basis({ revision: offer.revision })}</p>
         {terms === null ? (
           <>

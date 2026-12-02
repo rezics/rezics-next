@@ -58,7 +58,7 @@ export function HostedReleaseSelectionView({
       <p className="max-w-prose">{copy.choices}</p>
       <p className="max-w-prose">{copy.duplicates}</p>
       {pending?.kind === 'append' ? (
-        <div className="space-y-2 rounded-lg border p-4">
+        <div className="space-y-2 border-t border-border pt-4">
           <p>{copy.pending}</p>
           <dl>
             <dt>{copy.batch}</dt>
@@ -117,7 +117,7 @@ export function HostedReleaseSelectionView({
                   </div>
                 </div>
               ) : null}
-              <ul className="min-w-0 divide-y rounded-lg border px-3">
+              <ul className="min-w-0 divide-y divide-border">
                 {outline.page.items.map((item, index) => (
                   <li
                     key={`${item.occurrenceId}:${index}`}

@@ -148,12 +148,11 @@ export function EntitlementsPage({
       ) : page.data.entitlements.length === 0 ? (
         <EmptyState
           density="compact"
-          className="border border-border"
           title={continuation || page.data.next ? m.entitlements_page_empty() : m.entitlements_empty()}
           description={m.entitlements_empty_hint()}
         />
       ) : (
-        <ul className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+        <ul className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]">
           {page.data.entitlements.map((record) => {
             const { subject, cover } = subjectCover(
               locale,

@@ -417,7 +417,7 @@ export function NativeDraftComposer({
       </details>
       {submission ? (
         <section
-          className="studio-stack min-w-0 rounded-lg border border-border bg-card p-4"
+          className="studio-stack min-w-0 border-t border-border pt-4"
           aria-label={m.studio_native_submitted({}, options)}
           aria-live="polite"
         >

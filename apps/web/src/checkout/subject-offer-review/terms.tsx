@@ -135,7 +135,7 @@ export function OfferTermsReading({
           {m.subject_choice_target_meaning({}, { locale })}
         </p>
       </div>
-      <details className="min-w-0 rounded-lg border px-4">
+      <details className="min-w-0 border-t border-border pt-2">
         <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.subject_choice_money_references({}, { locale })}
         </NativeDisclosureSummary>

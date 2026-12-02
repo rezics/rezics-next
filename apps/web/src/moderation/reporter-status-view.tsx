@@ -53,7 +53,7 @@ export function ReporterStatusPage(
       aria-labelledby="reporter-status-heading"
       aria-busy={'state' in props && props.state === 'loading'}
     >
-      <div className="space-y-7 rounded-2xl border bg-card p-4 sm:p-6 lg:p-8">
+      <div className="space-y-7">
         <div className="border-b pb-5">
           <a
             href={props.returnHref ?? localizeHref('/inbox')}
@@ -386,7 +386,7 @@ export function ReporterStatusView({
   }[report.target.kind]();
   return (
     <article className="space-y-8 break-words" aria-labelledby="reporter-status-heading">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border bg-muted/20 p-4 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-4">
           <h1 id="reporter-status-heading" tabIndex={-1} className={statusHeading}>
             {m.reporter_status_heading()}
@@ -450,7 +450,7 @@ export function ReporterStatusView({
           </li>
         </ol>
       </section>
-      <section aria-labelledby="reporter-status-submission" className="space-y-6 rounded-xl border p-4 sm:p-6">
+      <section aria-labelledby="reporter-status-submission" className="space-y-6 border-t border-border pt-5">
         <ContentItemHeading id="reporter-status-submission" level={2} className="text-xl font-semibold">
           {m.reporter_status_submission()}
         </ContentItemHeading>
@@ -469,7 +469,7 @@ export function ReporterStatusView({
           </p>
         </div>
       </section>
-      <section className="space-y-3 rounded-xl border bg-muted/20 p-4 sm:p-6" aria-labelledby="reporter-status-target">
+      <section className="space-y-3 border-t border-border pt-5" aria-labelledby="reporter-status-target">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ContentItemHeading id="reporter-status-target" level={2} className="text-lg font-semibold">
             {m.reporter_status_target()}

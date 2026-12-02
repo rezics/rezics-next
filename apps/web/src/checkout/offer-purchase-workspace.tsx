@@ -66,7 +66,7 @@ export function OfferPurchaseWorkspace({
 
         <section
           aria-labelledby={`${panelId}-price`}
-          className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          className="min-w-0 space-y-2 rounded-xl bg-muted/40 p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1"
         >
           <h2
             id={`${panelId}-price`}

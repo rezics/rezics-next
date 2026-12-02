@@ -12,7 +12,7 @@ import { OfferObservedRevision, OfferReviewLink, OfferTermsReading } from './ter
 
 function DifferenceFact({ label, value, locale }: { label: string; value: SuppliedDifference; locale: Locale }) {
   return (
-    <div className="min-w-0 space-y-1 rounded-lg border p-3">
+    <div className="min-w-0 space-y-1">
       <dt className="font-medium">{label}</dt>
       <dd className="text-sm text-muted-foreground">
         {value === 'same'
@@ -121,7 +121,7 @@ function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; s
             ? m.subject_choice_same_edition({}, { locale })
             : m.subject_choice_different_editions({}, { locale })}
       </p>
-      <details className="min-w-0 rounded-lg border px-4">
+      <details className="min-w-0 border-t border-border pt-2">
         <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.subject_choice_differences_meaning({}, { locale })}
         </NativeDisclosureSummary>
@@ -158,7 +158,7 @@ function ComparisonOperand({
   return (
     <article
       aria-labelledby={titleId}
-      className="min-w-0 space-y-5 rounded-xl border p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-5 border-t border-border pt-4 [overflow-wrap:anywhere]"
       data-offer-comparison-operand={position}
     >
       <header className="min-w-0 space-y-3">
@@ -217,7 +217,7 @@ export function SubjectOfferComparison({
       id={reading.id}
       aria-labelledby={`${reading.id}-heading`}
       data-offer-comparison=""
-      className="min-w-0 space-y-6 rounded-xl border bg-card p-4 text-card-foreground sm:p-6"
+      className="min-w-0 space-y-6 border-t border-border pt-5"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();

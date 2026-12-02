@@ -157,7 +157,6 @@ export function CreatorStatementPage({
                   {page.lines.lines.length === 0 ? (
                     <EmptyState
                       density="compact"
-                      className="border border-border bg-card"
                       headingLevel={3}
                       role="status"
                       title={
@@ -168,7 +167,7 @@ export function CreatorStatementPage({
                       description={m.statements_lines_empty()}
                     />
                   ) : (
-                    <ul className="min-w-0 space-y-2">
+                    <ul className="min-w-0 divide-y divide-border">
                       {page.lines.lines.map((line) => (
                         <li key={line.balanceTransactionId} className="min-w-0">
                           <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">

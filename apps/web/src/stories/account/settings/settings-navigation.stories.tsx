@@ -44,7 +44,12 @@ function Example({
       <SectionsNavigation sections={sections} admission={pending ? 'unknown' : 'available'} />
       <div className="space-y-8">
         {sections.map((section) => (
-          <section key={section.id} id={section.id} tabIndex={-1} className="scroll-mt-6 rounded-lg border p-4">
+          <section
+            key={section.id}
+            id={section.id}
+            tabIndex={-1}
+            className="scroll-mt-6 space-y-2 border-t border-border pt-4"
+          >
             <h2 className="font-medium">{section.label}</h2>
             {section.status ? <p>{section.status}</p> : null}
           </section>

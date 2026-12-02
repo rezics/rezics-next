@@ -78,7 +78,7 @@ function GrantValue({
   state?: string;
 }) {
   return (
-    <section aria-label={label} className="min-w-0 rounded-lg border p-3">
+    <section aria-label={label} className="min-w-0 border-t border-border pt-3">
       <h4 className="font-semibold">{label}</h4>
       {state === 'active' ? <p>{m.access_active()}</p> : null}
       {state === 'scheduled' ? <p>{m.access_scheduled()}</p> : null}
@@ -142,7 +142,7 @@ export function GrantReview({
   const proposedValid = change.valid;
 
   return (
-    <section aria-labelledby="access-review-heading" className="space-y-4 rounded-xl border bg-background p-4 sm:p-6">
+    <section aria-labelledby="access-review-heading" className="space-y-4 rounded-xl bg-muted/40 p-4 sm:p-6">
       <header className="space-y-1">
         <h3 id="access-review-heading" className="text-lg font-semibold">
           {m.access_review_title()}
@@ -187,7 +187,7 @@ export function GrantReview({
             state={grant.state}
           />
         ) : (
-          <section aria-label={m.access_review_current()} className="rounded-lg border p-3">
+          <section aria-label={m.access_review_current()} className="border-t border-border pt-3">
             <h4 className="font-semibold">{m.access_review_current()}</h4>
             <p>{m.access_review_no_current()}</p>
           </section>

@@ -60,7 +60,7 @@ function ConnectedReportEntry() {
 
   return (
     <QueryClientProvider client={client}>
-      <article className="mx-auto flex max-w-2xl flex-col gap-4 rounded-2xl border p-6">
+      <article className="mx-auto flex max-w-2xl flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="font-heading text-xl">A shared reading</h1>

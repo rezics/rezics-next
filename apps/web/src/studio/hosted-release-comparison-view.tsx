@@ -106,7 +106,7 @@ export function HostedReleaseComparisonView({
       {comparison.kind === 'failed' ? <p role="alert">{stale ? copy.stale : copy.failed}</p> : null}
       {comparison.kind === 'ready' ? (
         comparison.page.items.length ? (
-          <ul className="min-w-0 divide-y rounded-lg border px-3">
+          <ul className="min-w-0 divide-y divide-border">
             {comparison.page.items.map((item, index) => (
               <li key={`${item.occurrenceId}:${item.language ?? ''}:${index}`} className="min-w-0 space-y-2 py-3">
                 <ChangeRow item={item} locale={locale} />

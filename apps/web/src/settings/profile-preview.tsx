@@ -104,7 +104,7 @@ export function ProfilePreview({
         role="region"
         aria-labelledby={headingId}
         hidden={!open}
-        className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 sm:p-6"
+        className="min-w-0 rounded-2xl bg-muted/40 p-4 sm:p-6"
       >
         <div className="min-w-0 space-y-4 font-sans text-foreground">
           <header className="min-w-0 space-y-2">
@@ -132,12 +132,12 @@ export function ProfilePreview({
               ) : null}
               {links.length ? (
                 <nav aria-label={m.settings_profile_preview_links()} className="min-w-0">
-                  <ul className="grid min-w-0 gap-2 sm:grid-cols-2">
+                  <ul className="min-w-0 divide-y divide-border">
                     {links.slice(0, 5).map((link, index) => {
                       const label = link.label.trim() || m.settings_profile_link_row({ number: index + 1 });
                       const valid = safePreviewLink(link);
                       return (
-                        <li key={`${index}:${link.url}`} className="min-w-0 rounded-xl border border-border/60 p-3">
+                        <li key={`${index}:${link.url}`} className="min-w-0 py-2">
                           {valid ? (
                             <a
                               href={link.url}

@@ -66,15 +66,15 @@ export function RevisionSummary({ selected, current }: { selected: StudioRevisio
   ].filter((row) => row.show);
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-lg border border-border">
-      <h4 id={headingId} className="flex min-w-0 items-start gap-2 px-3 py-2.5 text-sm font-medium">
+    <section aria-labelledby={headingId} className="min-w-0">
+      <h4 id={headingId} className="flex min-w-0 items-start gap-2 py-2.5 text-sm font-medium">
         <GitCompareArrowsIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{m.studio_comparison_heading({}, options)}</span>
       </h4>
       {rows.length ? (
         <ul className="divide-y divide-border border-t border-border text-sm">
           {rows.map(({ label, icon: Icon, amount }) => (
-            <li key={label} className="flex min-w-0 items-start gap-2 px-3 py-2">
+            <li key={label} className="flex min-w-0 items-start gap-2 py-2">
               <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
               {amount === undefined ? null : (
@@ -84,7 +84,7 @@ export function RevisionSummary({ selected, current }: { selected: StudioRevisio
           ))}
         </ul>
       ) : (
-        <p className="border-t border-border px-3 py-2 text-sm text-muted-foreground">
+        <p className="border-t border-border py-2 text-sm text-muted-foreground">
           {m.studio_comparison_same({}, options)}
         </p>
       )}

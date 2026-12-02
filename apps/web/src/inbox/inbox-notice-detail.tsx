@@ -83,7 +83,7 @@ export function InboxNoticeDetailView({
     <main aria-labelledby="inbox-notice-heading" className="min-h-screen w-full bg-background">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
         <InboxNoticeBackLink selection={selection} cursor={cursor} kind={kind} />
-        <article className="grid min-w-0 gap-6 rounded-xl border border-border p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:gap-10">
+        <article className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:gap-10">
           <div className="min-w-0 wrap-anywhere">
             <header className="max-w-prose">
               <p className="text-sm font-medium text-muted-foreground">{m.inbox_notice_detail_heading()}</p>
@@ -136,10 +136,7 @@ export function InboxNoticeDetailView({
 
           <div className="min-w-0 space-y-5">
             {acknowledgement}
-            <section
-              aria-label={m.inbox_notice_destination()}
-              className="grid min-w-0 content-start gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:p-5"
-            >
+            <section aria-label={m.inbox_notice_destination()} className="grid min-w-0 content-start gap-3">
               <h2 className="text-base font-semibold wrap-anywhere">{m.inbox_notice_destination()}</h2>
               {destination ? (
                 <a
