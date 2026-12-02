@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { collectionSharedMemberAddress } from '../../subject/collection-return';
 import { subjectHref } from '../../subject/subject-href';
@@ -39,6 +40,7 @@ export function CollectionGuideStart({ page, layout }: { page: SharedCollectionM
           {page.collection.title}
         </a>
       </h1>
+      <h2 className="sr-only">{m.library_collection_members()}</h2>
       <CollectionReadMembers
         key={page.member.id}
         members={members}
