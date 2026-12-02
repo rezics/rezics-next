@@ -41,6 +41,7 @@ import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import { communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import {
   atlasReviewExamples,
+  atlasReviewPopulation,
   bookFixtureReviewQuery,
   bookReviewReaderAuthor,
   matchingBookReviews,
@@ -122,13 +123,15 @@ export const bookDiscussionTitles = [
 ];
 function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) {
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
-  return (kind === 'review' ? bookReviewTitles : bookDiscussionTitles).map(
+  const examples = id === book.id ? atlasReviewPopulation : atlasReviewExamples;
+  return (kind === 'review' ? examples.map(({ title }) => title) : bookDiscussionTitles).map(
     (title, index): ReturnType<typeof communityThread> => {
       const author = kind === 'review' ? (id === book.id && index < 2 ? 1 - index : index) : 0;
       const base = withBookReviewAuthor(communityThread(kind, false, subject), author);
-      const example = kind === 'review' ? atlasReviewExamples[index] : undefined;
-      const threadId = bookId((kind === 'review' ? 1000 : 1100) + index);
-      const createdAt = example ? `2026-10-${24 - index}T00:00:00.000Z` : base.createdAt;
+      const example = kind === 'review' ? examples[index] : undefined;
+      const addedId = index < atlasReviewExamples.length ? undefined : 3000 + index * 3;
+      const threadId = bookId(addedId ?? (kind === 'review' ? 1000 : 1100) + index);
+      const createdAt = example ? new Date(Date.UTC(2026, 9, 24 - index)).toISOString() : base.createdAt;
       const row: ReturnType<typeof communityThread> = {
         ...base,
         id: threadId,
@@ -139,7 +142,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           ? { card: { ...base.card, presentation: { ...base.card.presentation, spoiler: true } } }
           : {}),
         firstPost: {
-          id: bookId((kind === 'review' ? 1200 : 1300) + index),
+          id: bookId(addedId === undefined ? (kind === 'review' ? 1200 : 1300) + index : addedId + 1),
           threadId,
           route: 1,
           authorId: base.authorId,
@@ -152,7 +155,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           createdAt,
           revisedAt: null,
           mediaIds: [],
-          revisionId: bookId((kind === 'review' ? 1400 : 1500) + index),
+          revisionId: bookId(addedId === undefined ? (kind === 'review' ? 1400 : 1500) + index : addedId + 2),
           body: fromPlainText(
             example?.text ??
               `${title} We are comparing passages from the original and the revised edition. Please identify your edition and mark spoilers for readers who have not reached the final festival.`,
