@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS geo.location (
 CREATE INDEX IF NOT EXISTS geo_location_shape ON geo.location USING gist (shape);
 CREATE INDEX IF NOT EXISTS geo_location_point ON geo.location USING gist (point);
 CREATE INDEX IF NOT EXISTS geo_location_shape_geography ON geo.location USING gist ((shape::public.geography));
+CREATE INDEX IF NOT EXISTS geo_location_valid_from ON geo.location (valid_from) WHERE valid_from IS NOT NULL;
+CREATE INDEX IF NOT EXISTS geo_location_valid_until ON geo.location (valid_until) WHERE valid_until IS NOT NULL;
 
 -- Index the actual polygon parts. An antimeridian MultiPolygon's combined box can span the entire world.
 CREATE TABLE IF NOT EXISTS geo.location_part (

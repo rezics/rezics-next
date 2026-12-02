@@ -114,6 +114,7 @@ import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
 import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
+import { referenceRepairNavigationContext } from './reference-repair-selection';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
@@ -135,7 +136,8 @@ function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress)
   return `${path}?${search}`;
 }
 function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
-  if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new')) return pathname;
+  if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new'))
+    return referenceRepairNavigationContext({ pathname, search });
   const child = parseKnowledgeChildNoteAddress(search);
   if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
   const subject = parseKnowledgePrivateSubjectSearch(search);
@@ -2267,6 +2269,7 @@ function PrivateKnowledgeEditor({
                   backlinks: {
                     admission: access.backlinks ?? 'unavailable',
                     ownedAdmission: access.listNotebooks,
+                    repairAdmission: access.revise,
                     ...operations.backlinks,
                   },
                 }
