@@ -1,6 +1,7 @@
 import { useId, type ComponentType } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { websiteSignInHref } from '../session/return-target';
 
 export type SpaceFollowSession = 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
 
@@ -34,7 +35,7 @@ export function SpaceFollowSection({
           nativeButton={false}
           variant="outline"
           className="min-h-11 sm:min-h-9"
-          render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} />}
+          render={<a href={websiteSignInHref(returnTo)} />}
         >
           {m.search_space_sign_in()}
         </Button>

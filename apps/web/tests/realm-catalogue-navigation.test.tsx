@@ -167,12 +167,12 @@ const communityRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([communityRoute]);
 let router: ReturnType<typeof makeRouter>;
-function makeRouter() {
+function makeRouter(initialHref: string) {
   return createRouter({
     routeTree,
     parseSearch,
     stringifySearch,
-    history: createMemoryHistory({ initialEntries: ['/en/spaces/reading'] }),
+    history: createMemoryHistory({ initialEntries: [initialHref] }),
     defaultPendingMinMs: 0,
   });
 }
@@ -191,7 +191,7 @@ function render() {
     </Context.Provider>,
   );
 }
-async function mount(value = page(), signedIn = false) {
+async function mount(value = page(), signedIn = false, initialHref = '/en/spaces/reading') {
   setBrowserLocale('en');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(
@@ -199,7 +199,7 @@ async function mount(value = page(), signedIn = false) {
     signedIn ? actor : { state: 'signed-out', subject: null, csrfToken: null },
   );
   current = { page: value, locale: 'en', epoch: 1 };
-  router = makeRouter();
+  router = makeRouter(initialHref);
   await router.load();
   host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
@@ -307,6 +307,38 @@ test('production composition keeps the shelves and rating link distinct and hand
   expect(browse().href).toContain(encodeURIComponent(id(2)));
   expect(currentPreset?.scope?.id).toBe(id(2));
   expect(searchOverlayAt(router.state.location.publicHref)).toBeUndefined();
+});
+
+test('closing a directly opened Book search returns to the addressed community shelf', async () => {
+  const shelf = '/en/spaces/reading?node=publications&cursor=shelf%2Btwo';
+  await mount(page(), false, shelf + '#search-filters?q=Prince&type=schema%3ABook');
+  const panel = host.querySelector<HTMLElement>('[data-search-overlay-panel]')!;
+  expect(formRequest()).toMatchObject({ query: 'Prince', type: 'schema:Book' });
+  const close = panel.querySelector<HTMLButtonElement>(`button[aria-label="${m.header_search_close()}"]`)!;
+  await act(async () => {
+    close.click();
+    await tick();
+  });
+  expect(router.state.location.publicHref).toBe(shelf);
+  expect(host.querySelector('[data-search-overlay-panel]')).toBeNull();
+});
+
+test('Escape returns a search launched from a community section to its original anchor', async () => {
+  const section = '/en/spaces/reading?node=publications#realm-published-heading';
+  await mount(page(), false, section);
+  await query('Prince');
+  await act(async () => {
+    expect(cancelled(form(), 'submit')).toBe(true);
+    await tick();
+  });
+  expect(host.querySelector('[data-search-overlay-panel]')).not.toBeNull();
+  await act(async () => {
+    field().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await tick();
+  });
+  expect(router.state.location.publicHref).toBe(section);
+  expect(host.querySelector('[data-search-overlay-panel]')).toBeNull();
+  expect(host.querySelector('#realm-published-heading')).not.toBeNull();
 });
 
 test('bounded navigation is independent of 1/6/12 supplied publications and does not start a read', async () => {

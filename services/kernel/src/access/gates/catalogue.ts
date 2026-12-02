@@ -34,6 +34,13 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const PAYMENT_METHODS_GATE = 'payment_methods';
+export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
+export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
+export const LAUNCHER_RELEASE_HANDOFF_GATE = 'launcher_release_handoff';
+export const GEO_READ_GATE = 'geo_read';
+export const GEO_IMPORT_GATE = 'geo_import';
+export const GEO_MANAGE_GATE = 'geo_manage';
 
 /** Studio admissions borrow the ordinary action scope and require the exact Global account grant. */
 export const studioFeatureGates = new Map([
@@ -41,15 +48,26 @@ export const studioFeatureGates = new Map([
   ['studio_book_import', 'thread:create'],
 ]);
 
+export function isGeoExposureGroup(group: string): boolean {
+  return group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE;
+}
+
 /** Grant-only groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
     studioFeatureGates.has(group) ||
+    group === PAYMENT_METHODS_GATE ||
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
+    group === 'profile_search' ||
+    group === DEVICE_AUTHORIZATION_GATE ||
+    group === 'content_favorites' ||
+    group === 'knowledge_collaboration' ||
+    group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
-    group === CHECKIN_SPACE_XP_GATE
+    group === CHECKIN_SPACE_XP_GATE ||
+    isGeoExposureGroup(group)
   );
 }
 
@@ -238,6 +256,7 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
     if (
       context.pool !== config.pool ||
       !isExposureGroup(group) ||
+      (operation === 'open' && (isGeoExposureGroup(group) || group === PAYMENT_METHODS_GATE)) ||
       typeof key !== 'string' ||
       key.length < 1 ||
       key.length > 255 ||

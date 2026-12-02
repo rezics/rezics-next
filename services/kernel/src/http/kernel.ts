@@ -83,7 +83,10 @@ import { realmReadEligibility } from '../community/access-capabilities.ts';
 import { systemClock } from '../clock.ts';
 import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
+import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../commerce/buyer-payment-method-routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
+import { geoRoutes } from '../geo/routes.ts';
+import { composeGeoReader, type KernelGeoDependencies } from '../composition/geo.ts';
 import { economySpotRoutes, type SpotAccessPort } from '../economy/spot-routes.ts';
 import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auction-routes.ts';
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
@@ -146,6 +149,7 @@ import type { Pool } from 'pg';
 import { createWorkClient, type WorkClient } from '../work/client.ts';
 import { bindExecutionContract } from '../command/execution-contract.ts';
 import { workExecutionPort } from '../work/selected-runtime.ts';
+import { profileContributionSearchRoutes } from '../search/profile-activity-http.ts';
 import { recentSearchRoutes } from '../search/recent-searches.ts';
 import { searchRoutes } from '../search/http/routes.ts';
 import type { SearchService as SearchRuntime } from '../search/service-scope.ts';
@@ -222,8 +226,10 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   /** Real wall time for request deadlines; defaults to the system clock at composition. */
   deadlineNow?: () => number;
   commerce?: CommerceDependencies;
+  buyerPaymentMethods?: BuyerPaymentMethodsRail;
   achievementNode?: string;
   economy?: EconomyWalletPort;
+  geo?: KernelGeoDependencies;
   economySpot?: SpotAccessPort;
   economyMarket?: EconomyMarketPort;
   economyAuction?: EconomyAuctionPort;
@@ -684,6 +690,24 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(dependencies.content?.readConsent === undefined ? {} : { readConsent: dependencies.content.readConsent }),
     ...(dependencies.commerce === undefined ? {} : { commerce: dependencies.commerce }),
   });
+  buyerPaymentMethodRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+    ...(dependencies.buyerPaymentMethods === undefined ? {} : { rail: dependencies.buyerPaymentMethods }),
+  });
+  geoRoutes(
+    app as unknown as ReturnType<typeof createApp>,
+    dependencies.geo &&
+      composeGeoReader({
+        ...dependencies.geo,
+        pool: dependencies.pool,
+        routeKey: dependencies.routeKey,
+        cursorKeys: tokens,
+        clock,
+        access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+      }),
+  );
   economyRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
@@ -990,6 +1014,12 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     access: () => resolveAccess({ actions: actionCatalogue(community), realmRoleReader }),
     tokens,
     workClient,
+  });
+  profileContributionSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    clock,
+    contentAccess: () => contentDependencies.access,
   });
   recentSearchRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1337,6 +1367,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof footprintRoutes> &
+  ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &
   ReturnType<typeof viewerActionsRoutes> &
   RatingHttpApp &
@@ -1368,7 +1399,9 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof searchRoutes> &
   ReturnType<typeof payoutRoutes> &
   ReturnType<typeof commerceRoutes> &
+  ReturnType<typeof buyerPaymentMethodRoutes> &
   ReturnType<typeof economyRoutes> &
+  ReturnType<typeof geoRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
   ReturnType<typeof economyAuctionRoutes> &

@@ -34,14 +34,29 @@ unverified canonical HTTPS link can be sent directly to the test app with a pack
 ordinary HTTPS link needs the `rezics.com` Digital Asset Links association for the installed signing certificate.
 Verify that association separately with `adb shell pm get-app-links com.rezics.mobile`.
 
+## Shared Subject and Collection links
+
+Build the Android debug package with `-PrezicsSharedLinks=true` to register these routes on the existing activity.
+The Website deployment also sets `NATIVE_SHARED_LINKS_ENABLED=true` to allow their system-browser sign-in.
+The ordinary HTTPS App Link requires Digital Asset Links verification for the installed signing certificate.
+The debug scheme can exercise Android routing against an isolated Website.
+
+The supported links are localized Subject detail URLs with an exact ID and an optional slug, and localized
+Collection detail URLs with an exact ID. Subject links can carry an exact `realm` selector. Collection links can
+carry `layout=grid` or `layout=list`. Android forwards the accepted address to the existing Web Router. A warm
+reopen of the current address rereads it so the Web route applies current access. Android Back follows WebView
+history and skips the internal sign-in documents. Signed-out and revoked access use the shared Web route states.
+External Web navigation with a user gesture opens outside the WebView.
+
 ## System-browser sign-in
 
 The existing Web sign-in link for a frozen Book opens in a system-browser Custom Tab. The app sends the current safe reader
 path, a random attempt and an S256 challenge. Android Keystore protects the pending verifier across an app restart.
 The Website's existing confidential OAuth client remains in charge of authentication. The handoff needs the matching Web BFF, which redirects the system browser to the configured HTTPS
 `/auth/mobile/return` App Link. Android accepts its most recent unexpired attempt and submits the opaque grant and
-local verifier through a same-origin form on the exact hosted reader document. The Website sets its own HttpOnly session cookie and
-redirects to the stored exact reader path. Returning without the callback cancels the pending attempt.
+local verifier through a same-origin form. Book uses the exact hosted reader document. Shared detail links use a
+fixed same-origin preparation document. The Website sets its own HttpOnly session cookie and redirects to the stored
+exact address. Returning without the callback cancels the pending attempt.
 
 An isolated HTTPS callback witness requires a matching Web BFF origin and an Android App Link association.
 

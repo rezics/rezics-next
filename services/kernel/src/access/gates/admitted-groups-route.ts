@@ -14,6 +14,11 @@ const standaloneOperations = new Set([
   'realm.create',
   'provider_review.list',
   'knowledge_document.public_export',
+  'content_favorite.list',
+  'content_favorite.states',
+  'content_favorite.save',
+  'content_favorite.update',
+  'content_favorite.remove',
 ]);
 
 const scopedLibraryLabelOperations = new Set([
@@ -83,7 +88,9 @@ export function admittedGroupsRoutes(
         const scopedAccountOperation =
           actor.kind === 'account' &&
           actor.scopes.includes(action) &&
-          (scopedKnowledgeOperation || scopedLibraryLabelOperations.has(operationId));
+          (scopedKnowledgeOperation ||
+            scopedLibraryLabelOperations.has(operationId) ||
+            operationId.startsWith('payment_method.'));
         if (standaloneOperations.has(operationId) || scopedAccountOperation) admitted.add(operationId);
       }
       return { admitted: [...admitted].sort() };

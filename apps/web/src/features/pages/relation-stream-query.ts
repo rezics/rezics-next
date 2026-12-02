@@ -16,6 +16,7 @@ import { validatePageNode, validatePageRealm, validateViewCursor } from './view-
 import type { Section } from './overview';
 import { relationRetryAfter, sectionFailure } from './relation-retry-admission';
 import { isRecord } from './shared';
+import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 
 export type RelationGroupRequest = {
   subject: string;
@@ -77,8 +78,9 @@ export async function readRelationGroup(
   const plan = planReads(platformRegistry, loaded.page.document as CompositionDocument, pageContext(loaded.page));
   const key = plan.nodes[input.node];
   const read = key ? plan.reads[key] : undefined;
-  const result = key ? loaded.page.reads[key] : undefined;
   if (!read || (read.kind !== 'links' && read.kind !== 'relations')) return sectionFailure(400);
+  const enriched = await enrichVisualNovelCharacters(client, loaded.page, input.locale, authorization, signal);
+  const result = key ? enriched.reads[key] : undefined;
   return result?.status === 200 && isRecord(result.body)
     ? { ok: true, read, body: result.body }
     : sectionFailure(result?.status, relationRetryAfter(result?.headers));

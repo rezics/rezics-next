@@ -50,6 +50,14 @@ const nativeRegistrations = new WeakMap<
 >();
 const nativeOperators = new WeakMap<NativeContentSystem, ContentCredential>();
 const nativeGrantors = new WeakMap<NativeContentSystem, ContentCredential>();
+const nativeAuthHandlers = new WeakMap<NativeContentSystem, (request: Request) => Promise<Response>>();
+
+/** Send an exact request through the real Auth host, including its account workflows. */
+export function callNativeContentAuth(system: NativeContentSystem, request: Request): Promise<Response> {
+  const handler = nativeAuthHandlers.get(system);
+  if (!handler) throw new TypeError('Native content system has no Auth host');
+  return handler(request);
+}
 
 /** Platform governance credential used only by native fixture composition. */
 export function nativeOperator(system: NativeContentSystem): ContentCredential {
@@ -650,6 +658,7 @@ async function createNativeContentSystemWithOptions(
     nativeRegistrations.set(system, (input) => host!.workflows.register(input));
     nativeOperators.set(system, governance);
     nativeGrantors.set(system, grantor);
+    nativeAuthHandlers.set(system, (request) => host!.handler(request));
     registerAccountDeletionRuntime(system, deletion);
     return system;
   } catch (error) {

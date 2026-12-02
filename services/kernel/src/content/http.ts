@@ -7,8 +7,10 @@ import { mediaRoutes } from './media-routes.ts';
 import { contentDeclaration } from './register.ts';
 import { hostedChapterRoutes } from './hosted-chapters-routes.ts';
 import { knowledgeRoutes } from './knowledge-routes.ts';
+import { knowledgeCollaborationRoutes } from './knowledge-collaboration-routes.ts';
 import { revisionDisclosureRoutes } from './revision-disclosure-routes.ts';
 import { NATIVE_CONTENT_ACTIONS } from './actions.ts';
+import { favoriteRoutes } from './favorite-routes.ts';
 
 /** Explicit operands for Content's HTTP surface. The trusted kernel composition constructs each object; no
  * route reads the environment, the network, a UUID source or a clock by itself. */
@@ -29,6 +31,8 @@ export function mountContentHttp(
   const chapters = hostedChapterRoutes(contentRoutes(searched, dependencies.content), dependencies.content);
   const knowledge = knowledgeRoutes(chapters, dependencies.content);
   const content = revisionDisclosureRoutes(knowledge, dependencies.content);
+  knowledgeCollaborationRoutes(knowledge, dependencies.content);
+  favoriteRoutes(content as unknown as Parameters<typeof favoriteRoutes>[0], dependencies.content);
   noticeRoutes(content as unknown as Parameters<typeof noticeRoutes>[0], dependencies.notice);
   subjectReactionRoutes(app, dependencies.content);
   const media = mediaRoutes(content as unknown as Parameters<typeof mediaRoutes>[0], dependencies.media);
@@ -38,8 +42,10 @@ export function mountContentHttp(
 /** The route surface Content contributes to the kernel's composed type. */
 export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof hostedChapterRoutes> &
+  ReturnType<typeof favoriteRoutes> &
   ReturnType<typeof revisionDisclosureRoutes> &
   ReturnType<typeof knowledgeRoutes> &
+  ReturnType<typeof knowledgeCollaborationRoutes> &
   ReturnType<typeof noticeRoutes> &
   ReturnType<typeof subjectReactionRoutes> &
   ReturnType<typeof mediaRoutes>;

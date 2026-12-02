@@ -6,9 +6,11 @@ import { viewerExposureLifetime, viewerExposureQuery, type ExposureReadState } f
 
 /** The site's gated operations. Controls name an operation; OpenAPI owns its group. */
 export const operationGroups = {
+  'search.profile_contributions': 'profile_search',
   'knowledge_document.public_export': 'knowledge_document.public_export',
   'knowledge_document.own_export': 'knowledge_document.own_export',
   'knowledge_document.copy': 'knowledge_document.copy',
+  'knowledge_notebook.collaboration': 'knowledge_collaboration',
   'knowledge_notebook.owned_list': 'knowledge_notebook.owned_list',
   'knowledge_notebook.outline': 'knowledge_notebook.outline',
   'knowledge_notebook.metadata': 'knowledge_notebook.metadata',
@@ -33,6 +35,11 @@ export const operationGroups = {
   'provider_review.list': 'provider_review.list',
   'agent_verification.request': 'agent_verification',
   'agent_verification.withdraw': 'agent_verification',
+  'content_favorite.list': 'content_favorite.list',
+  'content_favorite.states': 'content_favorite.states',
+  'content_favorite.save': 'content_favorite.save',
+  'content_favorite.update': 'content_favorite.update',
+  'content_favorite.remove': 'content_favorite.remove',
   'account.collections': 'collections',
   'collection.list': 'collections',
   'collection.create': 'collections',
@@ -82,12 +89,15 @@ export const operationGroups = {
   'library_mal.preview': 'library_portability',
   'library_vndb.preview': 'library_portability',
   'offer.get': 'purchases',
+  'launcher.create_handoff': 'launcher_release_handoff',
   'offer.list': 'selling',
   'commerce_sale.list': 'commerce_sale.list',
   'payout_statement.list': 'selling',
   'order.create': 'purchases',
   'order.get': 'purchases',
   'order.list': 'purchases',
+  'payment_method.list': 'payment_method.list',
+  'payment_method.begin': 'payment_method.begin',
   'entitlement.get': 'purchases',
   'progress_session.list': 'reading_progress',
   'progress_session.create': 'reading_progress',
@@ -199,6 +209,7 @@ const previewClient = new QueryClient();
 export function useOperationAdmission(
   operation: ExposureOperation,
   documentAdmitted?: readonly string[],
+  refreshWhenActive = false,
 ): OperationAdmission {
   const client = useContext(QueryClientContext) ?? previewClient;
   const hydrated = useSyncExternalStore(
@@ -213,7 +224,11 @@ export function useOperationAdmission(
   const publicQuery = useQuery({ ...anonymousQuery, enabled: hydrated && admission.state === 'signed-out' }, client);
   const observation = admission.state === 'signed-in' ? admission.observation : undefined;
   const viewerQuery = useQuery(
-    { ...viewerExposureQuery(observation), enabled: hydrated && observation !== undefined },
+    {
+      ...viewerExposureQuery(observation),
+      enabled: hydrated && observation !== undefined,
+      ...(refreshWhenActive ? ({ refetchOnWindowFocus: 'always', refetchOnReconnect: 'always' } as const) : {}),
+    },
     client,
   );
   // A private document may supply its operation proof for the HTML and the matching hydration render.

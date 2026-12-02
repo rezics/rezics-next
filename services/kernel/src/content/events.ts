@@ -54,6 +54,7 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.thread.reading-position.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.favorite.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.own-drafts.repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.board.slow-mode.changed.v1': Type.Object(
@@ -96,6 +97,10 @@ export function CONTENT_EVENTS() {
         ),
         'com.rezics.content.knowledge.notebook.renamed.v1': Type.Object(
           { notebookId: UUID, metadataRevisionId: UUID },
+          { additionalProperties: false },
+        ),
+        'com.rezics.content.knowledge.collaborator.changed.v1': Type.Object(
+          { notebookId: UUID },
           { additionalProperties: false },
         ),
         'com.rezics.content.knowledge.document.created.v1': Type.Object(
