@@ -248,7 +248,7 @@ export function PostActions({
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
   reportEntry?: ReportEntry;
-  /** An admitted feed-row destination; detail callers keep their existing local target anchor. */
+  /** The admitted share destination for this target. */
   canonicalHref?: string;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
