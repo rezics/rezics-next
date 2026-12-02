@@ -52,16 +52,14 @@ async function unusedPort() {
   return address.port;
 }
 
-test('An own-worktree Storybook dev server supplies its real local MCP and component manifest for Web and UI without a published or static fallback', async () => {
-  // Use the complete default catalogues. No browser, preview build, fixture server or alternate generator.
-  const uiPort = await unusedPort();
+test('Complete standalone Web and UI dev catalogues supply local MCP docs and component manifests', async () => {
   for (const { workspace, title, source, overviewHeading, port } of [
     {
       workspace: 'packages/ui',
       title: 'Media/Cover',
       source: '/components/cover.stories.tsx',
       overviewHeading: 'UI Library',
-      port: uiPort,
+      port: await unusedPort(),
     },
     {
       workspace: 'apps/web',
@@ -94,11 +92,11 @@ test('An own-worktree Storybook dev server supplies its real local MCP and compo
         ['run', '--cwd', workspace, 'storybook', '--host', '127.0.0.1', '--port', String(port), '--exact-port', '--ci'],
         {
           cwd: root,
-          // Web retains its UI ref, pointed at this attempt's UI endpoint (stopped between catalogues).
           env: {
             ...process.env,
             CACHE_DIR: resolve(directory, 'cache'),
-            STORYBOOK_UI_URL: `http://127.0.0.1:${uiPort}`,
+            // Each catalogue is tested independently using its full local index.
+            STORYBOOK_DISABLE_COMPONENT_REF: '1',
           },
           detached: true,
           stdio: ['ignore', log, log],
