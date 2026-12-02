@@ -1,3 +1,6 @@
+import type { SubjectRead } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import release from '../../kernel/recorded/definitions-release.json';
 import type { ZonePageResponse, ZonePageTarget, ZonePublic } from '../appearance';
 
 /** Synthetic gated development preview, deferred from official-site and public-release claims. */
@@ -100,7 +103,7 @@ function slot(id: string, name: string) {
   return { type: 'Slot', props: { id, name, children: [] } };
 }
 
-function homeDocument(copy: string) {
+function homeDocument(copy: string): CompositionDocument {
   return {
     root: { props: {} },
     content: [
@@ -214,6 +217,46 @@ function subjectDocument(subject: BookCandidateSubject) {
   };
 }
 
+export function readBookCandidateSubject(id: string, view?: string) {
+  const book = bookSubjects.find((candidate) => candidate.id === id);
+  if (!book || (view && view !== 'overview')) return;
+  const document: CompositionDocument = {
+    root: { props: {} },
+    content: [{ type: 'SubjectHeader', props: { id: 'work' } }, ...subjectDocument(book).content],
+  };
+  const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } } as const;
+  const { descriptions, labels, type } = book;
+  const body: SubjectRead = {
+    subject: {
+      id,
+      type,
+      labels,
+      descriptions,
+      aliases: {},
+      statements: {},
+      sourceRecords: [],
+      revision: 1,
+      release: release.digest,
+      context: context.id,
+      resolution: {},
+      relationCounts: {},
+    },
+    related: {},
+    account: null,
+    summary: null,
+  };
+  const key = planReads(platformRegistry, document, { subject: id, context }).nodes['work']!;
+  return {
+    subject: id,
+    context,
+    views: ['overview'],
+    profile: 'book',
+    template: { scope: 'type', key: type },
+    document,
+    reads: { [key]: { status: 200, body } },
+  };
+}
+
 function publicPage(
   id: string,
   templateKey: string,
@@ -269,10 +312,18 @@ function homeState(state: BookCandidateState): CandidateRead {
       'Gated development preview: this sparse source response contains one fictional book work with no author, publication date or word count recorded.',
   };
   const subjects = state === 'admitted' ? bookSubjects : state === 'sparse' ? [bookSubjects[2]!] : [];
+  const document = homeDocument(copyByState[state]);
+  const key = planReads(platformRegistry, document, { subject: null }).nodes['works']!;
   return {
     kind: 'page',
-    response: publicPage(BOOK_CANDIDATE_ZONE_IDS[state], '', homeDocument(copyByState[state]), {
-      works: { items: subjects },
+    response: publicPage(BOOK_CANDIDATE_ZONE_IDS[state], '', document, {
+      [key]: {
+        status: 200,
+        body: {
+          subjects: subjects.map(({ id, labels, type }) => ({ id, labels, type, summary: null })),
+          next: null,
+        },
+      },
     }),
   };
 }

@@ -1,3 +1,4 @@
+import type { ZonePageResponse } from '../../zones/appearance';
 import type { CompositionDocument, CompositionNode, ZoneConfiguration } from '@rezics/composition';
 
 export const archiveName = 'Siltglass Archive';
@@ -722,3 +723,25 @@ export const zoneConfiguration = {
 } satisfies ZoneConfiguration;
 
 export const configuredViews = new Map(configuredPages.map(({ route, view }) => [route, view]));
+
+export const archiveZone = {
+  id: archivePath.split('/').at(-1)!,
+  revision: '1',
+  labels: zoneConfiguration.labels,
+  primaryLanguage: zoneConfiguration.primaryLanguage,
+  visibility: 'public',
+  appearance: {},
+  navigation: zoneConfiguration.pages.map(({ route }) => ({ route })),
+} satisfies ZonePageResponse['zone'];
+
+export function readSiltglassPage(route: string): ZonePageResponse | undefined {
+  const page = zoneConfiguration.pages.find((candidate) => candidate.route === route);
+  if (!page) return;
+  return {
+    zone: { ...archiveZone, headerMode: zoneConfiguration.headerMode },
+    document: page.document,
+    template: { scope: 'route', key: route },
+    profile: 'storybook:siltglass-archive',
+    reads: {},
+  };
+}
