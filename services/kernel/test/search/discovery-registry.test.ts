@@ -4,7 +4,11 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import assert from 'node:assert/strict';
 import release from '../../../../packages/definitions/release/rezics.json';
 import subjectsMapping from '../../db/search/indices/subjects.json';
-import { bookFilterPopulationPlan, defaultHomeDiscoveryPlan } from '../../src/search/discovery-candidate-coverage.ts';
+import {
+  bookFilterPopulationPlan,
+  defaultHomeDiscoveryPlan,
+  isBookFilterPopulationCapture,
+} from '../../src/search/discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import {
@@ -117,6 +121,12 @@ test('Book filter dependencies are stable across query operands and differ from 
       { release: bundledRelease, digest: bundledDigest },
       compileDiscoveryCapture(plan, registry, bundledRelease),
     );
+  const matchesBook = (plan: typeof book) =>
+    isBookFilterPopulationCapture(compileDiscoveryCapture(plan, registry, bundledRelease), registry, bundledRelease);
+  expect(matchesBook(book)).toBe(true);
+  expect(matchesBook(home)).toBe(false);
+  expect(matchesBook(visitor)).toBe(false);
+  expect(matchesBook({ ...book, text: visitor.text })).toBe(false);
   const bookKeys = dependencies(book);
   const homeKeys = dependencies(home);
   const bookOrder = { kind: 'order', order: 'relevance' } as const;

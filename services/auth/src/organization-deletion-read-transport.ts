@@ -4,6 +4,7 @@ import {
   ORGANIZATION_DELETION_MAX_DISPLAY_NAME_LENGTH,
   ORGANIZATION_DELETION_MAX_HANDLE_LENGTH,
   ORGANIZATION_DELETION_MAX_SESSION_PROOF_ID_LENGTH,
+  isInteractiveAuthenticationMethods,
   type OrganizationDeletionResponse,
   type SessionProof,
 } from '@rezics/auth-contract';
@@ -75,8 +76,7 @@ export function organizationDeletionCaller(proof: SessionProof): boolean {
     proof.client_id === AUTH_PAGE_OPERATION_CLIENT_ID &&
     proof.scope.length === 1 &&
     proof.scope[0] === AUTH_PAGE_OPERATION_SCOPES.delete[0] &&
-    proof.amr.length === 1 &&
-    (proof.amr[0] === 'pwd' || proof.amr[0] === 'pop')
+    isInteractiveAuthenticationMethods(proof.amr)
   );
 }
 export function organizationDeletionReadTransport(

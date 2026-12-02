@@ -180,6 +180,8 @@ export function DynamicRuleResultsReview({
           <ResultsResponse page={page} basisState={acceptedMeaning(visible.page).state} />
           <DynamicRuleReview
             filter={visible.page.rule.filter}
+            geo={visible.page.rule.geo}
+            sort={visible.page.rule.sort}
             stage="saved"
             current={ruleReviewReleaseFromChoices(visible.page.choices)}
             accepted={acceptedMeaning(visible.page)}

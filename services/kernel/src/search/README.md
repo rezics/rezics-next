@@ -147,6 +147,33 @@ Subject search, facet and suggestion entry copy bounded public request JSON (que
 and cursors) before the first await so later caller mutation cannot change the admitted invocation or continuation
 binding. Live Access, read-context and release objects stay by identity.
 
+## Profile contribution search
+
+`POST /v1/accounts/{accountId}:searchContributions` requires the viewer's explicit `profile_search`
+platform grant and current Search read authorization. The request supplies the profile's current canonical
+`handle`, `view` (`posts`, `comments`, or `discussion`), and up to 256 characters of literal `text`.
+`comments` can omit text to browse replies. Optional `realmId` selects one currently readable Realm.
+`limit` is 1–20 and defaults to 20. A former handle or mismatched account/handle pair returns not found.
+
+Accounts observes the exact current handle and `publicViews.posts` together before seeking candidates and
+after Content disclosure. A withdrawn view returns `{ hits: [], next: null }`, including for its owner and
+when a previous cursor is supplied. The Search grant does not grant visibility to a Thread, Post or Realm.
+Content supplies its [author index](../content/README.md#author-items), current text predicate and native
+thread, post, board, and Realm disclosure checks. Posts returns opening posts, Comments returns replies, and
+Discussion returns discussion threads. Review openings belong to the separate
+Reviews view governed by its own public preference.
+
+Search checks at most 80 keyed candidates and reads one extra locator to detect possible continuation.
+It orders native results by creation time descending and item ID ascending. Literal terms match the current
+authored body using Content's text configuration, including the title for an opening. A marked revision uses
+the authorized spoiler-free document projection to match visible text. Ordinary result and lookahead checks
+reuse retained Content metadata without loading document bodies. The response carries only the currently
+disclosed title, date and original thread, post, revision and place identifiers. It is
+private and never stored. No aggregate count, facet, or claim about the number of remaining matches is
+returned. Sparse pages can have an encrypted continuation when more candidates may need checking. Each
+cursor binds the viewer, exact account, current handle, query, view, Realm selection, page size and author
+partition epoch. A changed binding or stale cursor requires restarting traversal.
+
 ## Review-backed question admission
 
 The mixed request parser now recognizes the closed `{ratingQuestion:{id:UUID}}` leaf. It counts every

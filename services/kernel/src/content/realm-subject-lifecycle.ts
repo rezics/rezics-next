@@ -1,3 +1,4 @@
+import { readConceptSubjectIds } from '../semantic/identity-adapters/read.ts';
 import { memoizedValue } from '../memoized.ts';
 import { jsonParameter } from '../database/json.ts';
 import { createHash } from 'node:crypto';
@@ -125,6 +126,7 @@ type ThreadState = Readonly<{
   board: string;
   kind: 'discussion' | 'review';
   subjects: readonly string[];
+  version: CandidateVersion;
   active: boolean;
 }>;
 type IdentityRow = Readonly<{
@@ -284,22 +286,24 @@ async function postThread(pool: Pool, post: string, deadline: number): Promise<s
 
 async function readThreadState(pool: Pool, thread: string, deadline: number): Promise<ThreadState | null> {
   const route = realmSubjectRoute(thread);
-  const result = await realmSubjectHome(pool, route, deadline, false, async (client) =>
-    client.query<{
-      thread: string;
-      opening: string | null;
-      board: string;
-      kind: 'discussion' | 'review';
-      thread_visibility: string;
-      thread_availability: string;
-      post_visibility: string | null;
-      post_availability: string | null;
-      post_deleted_at: string | null;
-      revision: string | null;
-      subjects: string[] | null;
-      revision_availability: string | null;
-    }>(
-      `SELECT t.thread_id AS thread,t.first_post_id AS opening,t.board_id AS board,t.kind,
+  const observed = await realmSubjectHome(pool, route, deadline, false, async (client, version) => ({
+    version,
+    rows: (
+      await client.query<{
+        thread: string;
+        opening: string | null;
+        board: string;
+        kind: 'discussion' | 'review';
+        thread_visibility: string;
+        thread_availability: string;
+        post_visibility: string | null;
+        post_availability: string | null;
+        post_deleted_at: string | null;
+        revision: string | null;
+        subjects: string[] | null;
+        revision_availability: string | null;
+      }>(
+        `SELECT t.thread_id AS thread,t.first_post_id AS opening,t.board_id AS board,t.kind,
         t.visibility AS thread_visibility,t.availability AS thread_availability,
         p.visibility AS post_visibility,p.availability AS post_availability,p.deleted_at::text AS post_deleted_at,
         r.revision_id AS revision,r.subject_ids AS subjects,r.availability AS revision_availability
@@ -308,10 +312,11 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
        LEFT JOIN content.revision r ON r.route=t.route AND r.thread_id=t.thread_id
          AND r.post_id=p.post_id AND r.revision_id=p.head_revision_id
        WHERE t.route=$1 AND t.thread_id=$2`,
-      [route, thread],
-    ),
-  );
-  const row = result.rows[0];
+        [route, thread],
+      )
+    ).rows,
+  }));
+  const row = observed.rows[0];
   if (!row?.opening || !row.revision || !row.subjects) return null;
   const boardRoute = realmSubjectRoute(row.board);
   const board = await realmSubjectHome(pool, boardRoute, deadline, false, async (client) =>
@@ -333,6 +338,7 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
     board: row.board,
     kind: row.kind,
     subjects: row.subjects,
+    version: observed.version,
     active:
       purposeMatches &&
       row.thread_visibility === 'published' &&
@@ -470,7 +476,12 @@ export function createRealmSubjectLifecycle(input: {
     await candidates.initialize(native.realm, deadline);
     if (!(await candidates.fence(native.realm, thread, source, deadline))) return;
     for (const part of chunks(originals, 100)) {
-      const mappings = await input.readIdentityMappings(pool, part);
+      const [mappings, concepts] = await Promise.all([
+        input.readIdentityMappings(pool, part),
+        native.active && native.kind === 'discussion'
+          ? readConceptSubjectIds(pool, part, deadline)
+          : Promise.resolve(new Set<string>()),
+      ]);
       for (const [index, original] of part.entries()) {
         const { terminal, identityEpoch } = mappings[index]!;
         const candidate: RealmSubjectCandidate = {
@@ -484,6 +495,7 @@ export function createRealmSubjectLifecycle(input: {
           board: native.board,
           kind: native.kind,
           active: native.active && native.subjects.includes(original),
+          publicConcept: concepts.has(original) && native.subjects.includes(original),
         };
         await candidates.write(candidate, source, 'live', deadline);
       }
@@ -529,18 +541,36 @@ export function createRealmSubjectLifecycle(input: {
       );
       return { state: 'done', after: null };
     }
-    const { terminal, identityEpoch } = (await input.readIdentityMappings(pool, [work.original]))[0]!;
+    const [mappings, concepts] = await Promise.all([
+      input.readIdentityMappings(pool, [work.original]),
+      readConceptSubjectIds(pool, [work.original], deadline),
+    ]);
+    const { terminal, identityEpoch } = mappings[0]!;
     for (const row of rows.rows) {
-      const threadRoute = realmSubjectRoute(row.thread);
-      const version = await realmSubjectHome(pool, threadRoute, deadline, false, async (_client, current) => current);
-      if (!(await candidates.fence(row.realm, row.thread, version, deadline))) continue;
+      const native = await readThreadState(pool, row.thread, deadline);
+      // The opening's own lifecycle event qualifies any new source revision. An
+      // identity repair may change the type at the exact revision it observed.
+      if (
+        !native ||
+        native.realm !== row.realm ||
+        native.board !== row.board ||
+        native.opening !== row.opening ||
+        native.revision !== row.revision
+      )
+        continue;
+      if (!(await candidates.fence(row.realm, row.thread, native.version, deadline))) continue;
       await candidates.write(
         {
           ...row,
           terminal,
           identityEpoch,
+          publicConcept:
+            native.active &&
+            native.kind === 'discussion' &&
+            native.subjects.includes(row.original) &&
+            concepts.has(row.original),
         },
-        version,
+        native.version,
         'live',
         deadline,
       );

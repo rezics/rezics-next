@@ -12,8 +12,8 @@ A Zone has its own routed identity and lifecycle, and its reads require current 
 source. See the shared [identity, publication and routed presentation boundary](architecture.md#content-identity-publication-and-routed-presentation).
 This document owns the first public Zone resource, lifecycle and page-read contract under [scope](scope.md)
 and [deletion](deletion.md).
-The eight `packages/definitions/presentation/*/zone.json` starters are inert input data. They instantiate
-nothing until a person submits a create command; subsequent definition releases never rewrite a Zone.
+The `packages/definitions/presentation/*/zone.json` starters are inert input data. A person instantiates
+a starter through the ordinary create command. Subsequent definition releases preserve the saved Zone.
 
 A Zone can use its ordinary home document as a list-first or analysis-first entry. A list-first
 Zone can link from its admitted page navigation to a separately configured analysis page under the
@@ -72,6 +72,29 @@ That response is not supported dynamic behavior; the full native dynamic journey
 opening. Existing native grant administration handles the exact gate action; this internal branch is not a
 separate mounted operation in visibleOperations or OpenAPI. Static routes keep the ordinary platform
 filtering and original schemas. No public request switch or Source option selects a privilege.
+
+### Geographic TypeLists
+
+A configured route can set a shared Search geographic window and order on its TypeList. After current Zone
+disclosure and `zone_sources` admission, the native reader requires the viewer's `geo:read` scope and an explicit
+per-account `gate:geo_read` grant. The read uses the existing principal, deadline and pinned Zone definition release.
+An exact conjunction applies the list's declared type and filter, the union of its released saved scopes, and the
+geographic window. Search owns ranking, including radius distance order, and settles the complete page before
+returning a continuation. The continuation binds the configured route, current revisions, list and viewer.
+The Zone reader checks the saved route and Geo grant again before disclosing the page. Responses use private
+no-store semantics.
+
+A geographic page has one distinct source-backed list and may include ordinary non-list components. Its scope
+contains at least one saved catalogue predicate and its Zone has zero Collection mounts. Create and Configure
+validate these source requirements. Withholding all scopes makes the list unavailable. TypeList narrows one
+list; the full Zone membership and direct Subject target still follow the Zone's saved source union.
+
+The [Cities configuration](../packages/definitions/presentation/city/zone.json) orders cities in a Tokyo-area
+viewport by name. The [Music venues configuration](../packages/definitions/presentation/music/zone.json) orders
+venues in a 12 km radius around central Tokyo by distance. Both use [released scopes](../packages/definitions/filters/geo.yaml)
+and the common TypeList renderer. A Zone map can resolve the slot's disclosed Subject IDs with the shared Geo batch
+reader and use only locations whose selected version matches the version disclosed with the list row. The page carries
+the configured window, and the saved-scope identifiers stay in the native Zone reader.
 
 ### Source-dependent page admission cost
 

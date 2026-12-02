@@ -1,5 +1,5 @@
 import { enrollResourceRecordSources } from '../semantic/record-purge-custody.ts';
-import { platformRegistry, validateZoneConfiguration } from '@rezics/composition';
+import { planReads, platformRegistry, validateZoneConfiguration } from '@rezics/composition';
 import {
   authoritativeTimeValue,
   principalCommandIdentity,
@@ -101,7 +101,7 @@ function denied(ports: ZoneResourceAccessPort, error: unknown): never {
 function validateConfiguration(
   configuration: ZoneConfigureInput['configuration'],
   release: NonNullable<Awaited<ReturnType<typeof activeRelease>>>,
-  duplicate = false,
+  options: { duplicate?: boolean; hasMounts?: boolean } = {},
 ) {
   const violations = validateZoneConfiguration(platformRegistry, configuration, {
     filters: new Set(Object.keys(release.release.filters ?? {})),
@@ -109,13 +109,26 @@ function validateConfiguration(
   const reserved = configuration.pages.flatMap((page, index) =>
     page.route.split('/')[0] === 'subjects' ? [{ pointer: `/pages/${index}/route`, code: 'invalid' as const }] : [],
   );
-  const errors = [...violations, ...reserved];
+  const geographic = violations.length
+    ? []
+    : configuration.pages.flatMap(({ document }, index) => {
+        const plan = planReads(platformRegistry, document, { subject: null });
+        const lists = Object.values(plan.reads).filter((read) => read.kind === 'search' || read.kind === 'members');
+        const hasGeo = lists.some((read) => read.kind === 'search' && read.body.geo !== undefined);
+        return hasGeo && (lists.length !== 1 || !configuration.scope.length || options.hasMounts)
+          ? [{ pointer: `/pages/${index}/document`, code: 'invalid' as const }]
+          : [];
+      });
+  const errors = [...violations, ...reserved, ...geographic];
   if (!errors.length) return;
-  if (duplicate && errors.some(({ pointer }) => pointer !== '/primaryLanguage' && !pointer.startsWith('/labels/')))
+  if (
+    options.duplicate &&
+    errors.some(({ pointer }) => pointer !== '/primaryLanguage' && !pointer.startsWith('/labels/'))
+  )
     throw new ProblemError('conflict');
   throw new ProblemError('invalid_request', {
     errors: errors.map(({ pointer, code }) => ({
-      pointer: duplicate ? pointer : `/configuration${pointer}`,
+      pointer: options.duplicate ? pointer : `/configuration${pointer}`,
       code: code === 'limit' ? 'out_of_range' : 'invalid_format',
     })),
   });
@@ -134,7 +147,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
   ): Promise<PreparedConfiguration> {
     const release = await activeRelease(pool);
     if (!release) throw new ProblemError('semantic_not_ready');
-    validateConfiguration(body.configuration, release);
+    validateConfiguration(body.configuration, release, { hasMounts: body.mounts.length > 0 });
     // Existing owning read API supplies current Collection state and native Access, with the caller's actor.
     // Each source checkout is released before the Zone command partition is entered. No source facts are cached.
     const sources = [];
@@ -313,7 +326,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
             const configuration = duplicateLayout(row, request.input);
             const release = await activeRelease(tx);
             if (!release) throw new ProblemError('semantic_not_ready');
-            validateConfiguration(configuration, release, true);
+            validateConfiguration(configuration, release, { duplicate: true });
             input = { configuration, visibility: 'private', mounts: [] };
             releaseDigest = release.digest;
           } else {

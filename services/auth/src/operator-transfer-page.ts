@@ -2,6 +2,7 @@ import {
   isOperatorPageId,
   isOperatorPageVersion,
   managementOperationProfile,
+  isInteractiveAuthenticationMethods,
   type SessionProof,
 } from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
@@ -138,8 +139,7 @@ function transferProfile(proof: SessionProof) {
     proof.client_id === profile.client_id &&
     proof.scope.length === 1 &&
     proof.scope[0] === profile.scope[0] &&
-    proof.amr.length === 1 &&
-    (proof.amr[0] === 'pwd' || proof.amr[0] === 'pop')
+    isInteractiveAuthenticationMethods(proof.amr)
   );
 }
 function errorStatus(error: unknown) {
