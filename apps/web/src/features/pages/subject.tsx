@@ -1230,7 +1230,7 @@ export function SubjectPage({
       : undefined;
   const readingCommunity = (
     <>
-      {read && (
+      {read && readingDomain && (
         <WorkRatingSourcesProvider subjectId={read.subject.id} locale={locale} domain={readingDomain} realm={realm}>
           <WorkRatings
             key={JSON.stringify([read.subject.id, realm, locale])}
