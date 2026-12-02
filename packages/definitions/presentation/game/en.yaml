@@ -4,6 +4,14 @@ types:
   wd:Q209163: 'add-on'
 properties:
   schema:gamePlatform: game platform
+  rezics:gameMinimumSystemRequirements: minimum system requirements
+  rezics:gameRecommendedSystemRequirements: recommended system requirements
+  rezics:gameRequirementOperatingSystem: operating system
+  rezics:gameRequirementArchitecture: architecture
+  rezics:gameRequirementProcessor: processor
+  rezics:gameRequirementGraphics: graphics
+  rezics:gameRequirementMemory: memory
+  rezics:gameRequirementStorage: storage
   schema:gtin: GTIN
   wdt:P2899: minimum age
   wdt:P31: instance of
@@ -98,6 +106,8 @@ libraryProfiles:
         owned: 'Owned'
 propertyDescriptions:
   schema:gamePlatform: 'A platform Concept on which the game or release runs; a language qualifier can preserve the platform-language association.'
+  rezics:gameMinimumSystemRequirements: 'Name the platform for this exact release. Add the known components as qualifiers and cite the source.'
+  rezics:gameRecommendedSystemRequirements: 'Name the platform for this exact release. Add the known components as qualifiers and cite the source.'
   schema:gtin: "The release's Global Trade Item Number as 8, 12, 13 or 14 digits without separators."
   wdt:P2899: "Minimum age associated with the release's rating, as a nonnegative whole-number quantity in years (wd:Q577)."
   wdt:P31: 'A release-type Concept, such as complete, partial or trial; not the catalogue Type of the subject.'
