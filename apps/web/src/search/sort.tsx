@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { SearchLoaderDeps } from './search-params';
 import { discoverySearchHref, searchFormFields } from './search-params';
 import { useId } from 'react';
@@ -165,9 +166,9 @@ export function SearchSort({
         {m.search_sort_submit_button({}, messageLocale)}
       </Button>
       <details className="min-w-0 self-center text-sm text-muted-foreground open:col-span-2 sm:col-span-3">
-        <summary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
           {m.search_reader_rating_help_title({}, messageLocale)}
-        </summary>
+        </NativeDisclosureSummary>
         <p id={populationHelpId} className="mt-2 max-w-prose px-2">
           {m.search_population_help({}, messageLocale)}
         </p>

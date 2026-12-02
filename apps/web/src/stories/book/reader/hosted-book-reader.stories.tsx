@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import { useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import {
   HostedBookVisitView,
   parseHostedBookSearch,
   hostedBookSubjectHref,
+  hostedBookSearch,
   type HostedBookVisit,
 } from '../../../books/reader/route';
 import { readHostedDiscovery } from '../../../books/reader/discovery';
@@ -35,9 +36,17 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/app-shell';
 import { PatternStory } from '../../page';
+import { AccountPassageBookmarks } from '../../../books/reader/account-passage-bookmarks';
+import { DevicePassageBookmarks } from '../../../books/reader/device-passage-bookmarks-panel';
+import { HostedBookDiscussion } from '../../../books/reader/discussion';
+import { DownloadedBookChapters } from '../../../books/reader/downloaded-chapters';
+import { offlineChapterHref } from '../../../books/reader/native-offline';
+import { passageBookmarkChapterOf } from '../../../books/reader/passage-bookmarks';
+import { storyPassageBookmarks, storyReader, translatedChapterSource } from './hosted-book-reader-fixtures';
 
 type SavedReading = { address: BookChapterAddress; title: string };
-type CheckpointState = 'none' | 'saved' | 'unavailable';
+type CheckpointState = 'none' | 'saved' | 'withheld' | 'unavailable';
+type ChapterTools = 'complete' | 'recover';
 type JourneyProps = {
   state?: IllustrativeBookState;
   chapter?: boolean;
@@ -45,6 +54,8 @@ type JourneyProps = {
   checkpoint?: CheckpointState;
   startAtRoot?: boolean;
   replaceAdmission?: boolean;
+  chapterTools?: ChapterTools;
+  shortChapter?: boolean;
 };
 
 function IllustrativeCheckpoint({
@@ -63,6 +74,7 @@ function IllustrativeCheckpoint({
   open: (address: BookChapterAddress) => void;
 }) {
   const [unavailable, setUnavailable] = useState(initialState === 'unavailable');
+  const withheld = initialState === 'withheld';
   const [notice, setNotice] = useState<'saved' | 'cleared' | null>(null);
   const locale = getLocale();
   const options = { locale };
@@ -91,23 +103,39 @@ function IllustrativeCheckpoint({
         locale={locale}
         chapter={page.kind === 'chapter'}
         saved={!unavailable && saved !== null}
-        withheld={false}
+        withheld={withheld}
+        {...(withheld
+          ? {
+              publicContentsHref: hostedBookAddressHref(
+                {
+                  kind: 'contents',
+                  publication: page.address.publication,
+                  selection: null,
+                  parentOccurrenceId: null,
+                  cursor: null,
+                },
+                locale,
+              ),
+            }
+          : {})}
         resume={!unavailable && saved && href ? { href, title: saved.title } : null}
         message={
           unavailable
             ? m.book_reader_progress_unavailable({}, options)
-            : notice === 'saved'
-              ? m.book_reader_checkpoint_saved({}, options)
-              : notice === 'cleared'
-                ? m.book_reader_checkpoint_cleared({}, options)
-                : saved
-                  ? null
-                  : m.book_reader_checkpoint_none({}, options)
+            : withheld
+              ? null
+              : notice === 'saved'
+                ? m.book_reader_checkpoint_saved({}, options)
+                : notice === 'cleared'
+                  ? m.book_reader_checkpoint_cleared({}, options)
+                  : saved
+                    ? null
+                    : m.book_reader_checkpoint_none({}, options)
         }
         busy={false}
         blocked={false}
         isCurrent={current}
-        {...(!unavailable && page.kind === 'chapter'
+        {...(!unavailable && !withheld && page.kind === 'chapter'
           ? {
               save: () => {
                 if (!current()) return;
@@ -170,6 +198,10 @@ function IllustrativeProgress({ current }: { current: () => boolean }) {
   );
 }
 
+const dismissDeviceReopen = () => undefined;
+const storyBookmarkOrigin = { subjectId: illustrativeBookIds.post, cursor: null };
+const storyViewer = { kind: 'session', subject: storyReader } as const;
+
 function BookJourney({
   state = 'nested',
   chapter = false,
@@ -177,12 +209,21 @@ function BookJourney({
   checkpoint = 'none',
   startAtRoot = false,
   replaceAdmission = false,
+  chapterTools,
+  shortChapter = false,
 }: JourneyProps) {
   const [runtime] = useState(() => {
-    const book = createIllustrativeHostedBook(state, true);
+    const book = createIllustrativeHostedBook(state, !shortChapter);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
-    return { book, client, navigation: createHostedBookNavigation() };
+    client.setQueryData(
+      ['session'],
+      chapterTools
+        ? { state: 'signed-in', subject: storyReader, csrfToken: 'story-csrf-token' }
+        : { state: 'signed-out', subject: null, csrfToken: null },
+    );
+    const source = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
+    const bookmarks = storyPassageBookmarks(chapterTools === 'recover');
+    return { book, client, source, bookmarks, navigation: createHostedBookNavigation() };
   });
   const [address, setAddress] = useState<BookAddress | null>(() =>
     chapter ? null : runtime.book.contents(state === 'nested' || startAtRoot ? null : illustrativeBookIds.nested),
@@ -190,6 +231,7 @@ function BookJourney({
   runtime.navigation.bind(getLocale());
   const [contentsReturn, setContentsReturn] = useState<BookContentsAddress | null>(null);
   const [saved, setSaved] = useState<SavedReading | null>(null);
+  const [discussion, setDiscussion] = useState<string>();
   const [focusOnRead, setFocusOnRead] = useState<HostedBookReaderProps['focusOnRead']>();
   useEffect(() => {
     let current = true;
@@ -213,7 +255,10 @@ function BookJourney({
     [runtime],
   );
   return (
-    <PatternStory visitor="Signed Out" path={`/books/${illustrativeBookIds.catalogue}/read`}>
+    <PatternStory
+      visitor={chapterTools ? 'Signed In' : 'Signed Out'}
+      path={`/books/${illustrativeBookIds.catalogue}/read`}
+    >
       <QueryClientProvider client={runtime.client}>
         <AppShell communities={null}>
           <div className="min-w-0">
@@ -231,7 +276,7 @@ function BookJourney({
             {address ? (
               <HostedBookReader
                 address={address}
-                source={runtime.book.source}
+                source={runtime.source}
                 readingIdentity={runtime.book}
                 locale={getLocale()}
                 hrefForAddress={(target, origin) =>
@@ -250,30 +295,76 @@ function BookJourney({
                   setAddress(target);
                 }}
                 {...(focusOnRead ? { focusOnRead } : {})}
-                {...(checkpoint === 'unavailable'
+                {...(chapterTools || checkpoint === 'unavailable'
                   ? {
                       renderProgress: (_page: BookChapterPage, current: () => boolean) => (
                         <IllustrativeProgress current={current} />
                       ),
                     }
                   : {})}
-                renderCheckpoint={(page, current) => (
-                  <IllustrativeCheckpoint
-                    page={page}
-                    current={current}
-                    initialState={checkpoint}
-                    saved={saved}
-                    setSaved={setSaved}
-                    open={(target) => {
-                      setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
-                      setAddress(target);
-                    }}
-                  />
-                )}
+                {...(chapterTools
+                  ? {
+                      renderDiscussion: (page: BookChapterPage, current: () => boolean) => (
+                        <HostedBookDiscussion
+                          address={page.address}
+                          origin={storyBookmarkOrigin}
+                          locale={getLocale()}
+                          viewer={storyViewer}
+                          isCurrent={current}
+                          navigate={(href) => {
+                            setDiscussion(href);
+                          }}
+                        />
+                      ),
+                    }
+                  : {})}
+                renderCheckpoint={(page, current, position) => {
+                  const chapter = chapterTools && page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+                  return (
+                    <>
+                      <IllustrativeCheckpoint
+                        page={page}
+                        current={current}
+                        initialState={checkpoint}
+                        saved={saved}
+                        setSaved={setSaved}
+                        open={(target) => {
+                          setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
+                          setAddress(target);
+                        }}
+                      />
+                      {chapter && page.kind === 'chapter' ? (
+                        <>
+                          <AccountPassageBookmarks
+                            chapter={chapter}
+                            transport={runtime.bookmarks}
+                            viewer={storyReader}
+                            locale={getLocale()}
+                            isCurrent={current}
+                            position={position}
+                          />
+                          <DevicePassageBookmarks
+                            chapter={chapter}
+                            page={page}
+                            viewer={storyReader}
+                            locale={getLocale()}
+                            isCurrent={current}
+                            position={position}
+                            takeReopen={dismissDeviceReopen}
+                            reopen={() => {
+                              /* This fixture starts within the current exact chapter. */
+                            }}
+                          />
+                        </>
+                      ) : null}
+                    </>
+                  );
+                }}
               />
             ) : (
               <p role="status">{m.book_reader_loading()}</p>
             )}
+            {discussion ? <a href={discussion}>{m.subject_discussion()}</a> : null}
             {replaceAdmission && (
               <Button variant="outline" onClick={() => runtime.book.replace()}>
                 Replace publication / target / viewer admission
@@ -293,7 +384,7 @@ const meta = {
   parameters: { layout: 'fullscreen', readerJourney: false },
   render: (args) => (
     <BookJourney
-      key={`${args.state}:${args.chapter}:${args.direct}:${args.checkpoint}:${args.startAtRoot}`}
+      key={`${args.state}:${args.chapter}:${args.direct}:${args.checkpoint}:${args.startAtRoot}:${args.chapterTools}:${args.shortChapter}`}
       {...args}
     />
   ),
@@ -378,8 +469,180 @@ export const ExactChapter: Story = {
     await expect(reader).toHaveAttribute('data-reading-mode', 'pinned');
   },
 };
-export const SavedContinue: Story = { args: { checkpoint: 'saved' } };
+export const SavedContinue: Story = {
+  args: { checkpoint: 'saved' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const summary = (await canvas.findByText(m.book_reader_checkpoint_details(), { selector: 'summary' }))!;
+    const clear = within(summary.parentElement!).getByText(m.book_reader_checkpoint_clear());
+    await userEvent.click(summary);
+    await expect(summary).toHaveFocus();
+    await expect(clear).toBeVisible();
+    await userEvent.click(summary);
+    await expect(clear).not.toBeVisible();
+    await userEvent.click(summary);
+    await expect(clear).toBeVisible();
+    await userEvent.click(summary);
+    await expect(clear).not.toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeVisible();
+  },
+};
+
+function summaryFor(canvas: HTMLElement, label: string) {
+  const withinCanvas = within(canvas);
+  return withinCanvas.findByText(label).then((text) => text.closest('summary')!);
+}
+
+export const ChapterReadingTools: Story = {
+  args: { chapter: true, chapterTools: 'complete', checkpoint: 'saved' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
+    const article = canvas.getByRole('article');
+    await expect(article).toHaveTextContent('Before leaving');
+    await expect(canvas.getByRole('button', { name: m.reader_find_open() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.subject_discussion() })).toBeVisible();
+
+    const settings = await summaryFor(canvasElement, m.book_reader_display_settings());
+    const language = await summaryFor(canvasElement, m.book_reader_language_heading());
+    const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
+    const device = await summaryFor(canvasElement, m.book_reader_bookmarks_device_only());
+    const progress = await summaryFor(canvasElement, m.book_reader_progress_review());
+    for (const summary of [settings, language, account, device, progress]) {
+      await expect(summary).toBeVisible();
+      await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
+      await expect(summary.parentElement).not.toHaveAttribute('open');
+    }
+
+    await userEvent.click(account);
+    const accountPanel = within(account.parentElement!);
+    const empty = await accountPanel.findByText(m.book_reader_bookmarks_empty());
+    await waitFor(() => expect(empty).toBeVisible());
+    await userEvent.click(account);
+    await expect(account.parentElement).not.toHaveAttribute('open');
+
+    await userEvent.click(device);
+    const draft = within(device.parentElement!).getByRole('textbox', { name: m.book_reader_bookmarks_name() });
+    await userEvent.type(draft, 'Light across the notebook');
+    await userEvent.click(device);
+    await expect(device).toHaveFocus();
+    await expect(draft).not.toBeVisible();
+    await userEvent.click(device);
+    await expect(draft).toHaveValue('Light across the notebook');
+    await userEvent.click(device);
+
+    await userEvent.click(language);
+    await expect(await within(language.parentElement!).findByText('Les volets de l’observatoire')).toBeVisible();
+    await userEvent.click(language);
+    await userEvent.click(progress);
+    const amount = within(progress.parentElement!).getByRole('textbox', { name: m.library_progress_amount() });
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '16');
+    await userEvent.click(progress);
+    await userEvent.click(progress);
+    await expect(amount).toHaveValue('16');
+    await userEvent.click(progress);
+    await expect(canvas.getByRole('article')).toBe(article);
+  },
+};
+
+export const IndependentToolRecovery: Story = {
+  args: { chapter: true, chapterTools: 'recover', checkpoint: 'withheld', shortChapter: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const shortChapter = await canvas.findByRole('article');
+    await expect(shortChapter).toHaveTextContent('The keeper opened the eastern shutters.');
+    await expect(canvas.getByText(m.book_reader_checkpoint_withheld())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeNull();
+    const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
+    await userEvent.click(account);
+    const accountPanel = within(account.parentElement!);
+    const unavailable = await accountPanel.findByText(m.feed_action_unavailable());
+    await waitFor(() => expect(unavailable).toBeVisible());
+    await userEvent.click(account);
+    await expect(shortChapter).toBeVisible();
+    const language = await summaryFor(canvasElement, m.book_reader_language_heading());
+    await userEvent.click(language);
+    const panel = within(language.parentElement!);
+    await expect(await panel.findByText(m.book_reader_language_unavailable())).toBeVisible();
+    await expect(shortChapter).toBeVisible();
+    await userEvent.click(panel.getByRole('button', { name: m.book_reader_language_retry() }));
+    await userEvent.click(await panel.findByText('Les volets de l’observatoire'));
+    await canvas.findByRole('heading', { level: 1, name: 'Les volets de l’observatoire' });
+    const translation = canvas.getByRole('article');
+    await expect(translation).toHaveAttribute('lang', 'fr');
+    await expect(translation).toHaveTextContent('Un trait de lumière a traversé le carnet.');
+  },
+};
 export const IndependentCheckpointFailure: Story = { args: { chapter: true, checkpoint: 'unavailable' } };
+function ExampleDownloads({ unavailable }: { unavailable: boolean }) {
+  const [installed, setInstalled] = useState(false);
+  const locale = getLocale();
+  useEffect(() => {
+    const previous = Object.getOwnPropertyDescriptor(window, 'Capacitor');
+    let active = true;
+    let bridge: object | undefined;
+    const book = createIllustrativeHostedBook();
+    void book.chapter().then((chapter) => {
+      if (!active) return;
+      const href = offlineChapterHref({
+        catalogueId: chapter.publication.id,
+        locale,
+        search: hostedBookSearch(chapter),
+      })!;
+      const chapters = [{ href, publicationTitle: 'The keeper of the eastern sky', chapterTitle: 'Dawn / 黎明' }];
+      let failed = unavailable;
+      bridge = {
+        isNativePlatform: () => true,
+        Plugins: {
+          RezicsOfflineBook: {
+            readExactChapter: async () => ({ state: 'online' }),
+            listExactChapters: async () => {
+              if (failed) {
+                failed = false;
+                throw new Error('Illustrative storage unavailable');
+              }
+              return { chapters };
+            },
+            removeExactChapter: async (input: { href: string }) => {
+              if (input.href === href) chapters.length = 0;
+            },
+          },
+        },
+      };
+      Object.defineProperty(window, 'Capacitor', { configurable: true, value: bridge });
+      setInstalled(true);
+    });
+    return () => {
+      active = false;
+      if (Object.getOwnPropertyDescriptor(window, 'Capacitor')?.value !== bridge) return;
+      if (previous) Object.defineProperty(window, 'Capacitor', previous);
+      else Reflect.deleteProperty(window, 'Capacitor');
+    };
+  }, [locale, unavailable]);
+  return installed ? <DownloadedBookChapters locale={locale} /> : null;
+}
+
+export const DownloadedChapterRecovery: Story = {
+  render: () => <ExampleDownloads unavailable />,
+  play: async ({ canvasElement }) => {
+    const summary = await summaryFor(canvasElement, m.book_reader_offline_downloads());
+    const list = within(summary.parentElement!);
+    await userEvent.click(summary);
+    await expect(await list.findByText(m.feed_action_unavailable())).toBeVisible();
+    await userEvent.click(summary);
+    await expect(summary.parentElement).not.toHaveAttribute('open');
+    await userEvent.click(summary);
+    await expect(await list.findByRole('link', { name: 'Dawn / 黎明' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('bodySha256='),
+    );
+    await userEvent.click(summary);
+    await expect(summary).toHaveFocus();
+    await expect(summary.parentElement).not.toHaveAttribute('open');
+  },
+};
+
 export const SparseContinuation: Story = { args: { state: 'sparse' } };
 export const LongContents: Story = {
   name: 'Contents with 243 chapters',

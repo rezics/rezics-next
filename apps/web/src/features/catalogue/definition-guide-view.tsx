@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useQuery } from '@tanstack/react-query';
 import type { PropertyDefinition } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
@@ -53,9 +54,7 @@ const linkClassName = buttonVariants({
   variant: 'link',
   className: 'h-auto min-h-7 max-w-full justify-start whitespace-normal text-start',
 });
-// Keep native summary display and its disclosure marker, including keyboard activation.
-const summaryClassName =
-  'max-w-full cursor-pointer whitespace-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const summaryClassName = 'min-h-11 min-w-11 max-w-full content-center whitespace-normal';
 
 type GuideFocusIntent = {
   opener: HTMLElement;
@@ -234,7 +233,9 @@ function Constraints({
                   <Meaning values={release.types[target]?.labels} locale={locale} />
                   {(changed || !definitionText(release.types[target]?.labels, locale).text) && (
                     <details className="text-sm">
-                      <summary className={summaryClassName}>{m.guide_identifier({}, o)}</summary>
+                      <NativeDisclosureSummary className={summaryClassName}>
+                        {m.guide_identifier({}, o)}
+                      </NativeDisclosureSummary>
                       <code className="break-all">{target}</code>
                     </details>
                   )}
@@ -261,7 +262,9 @@ function Constraints({
                       : (unitSymbols[unit] ?? m.guide_unknown_unit({}, o))}
                   {unit !== '1' && unit !== '*' && (
                     <details className="text-sm text-muted-foreground">
-                      <summary className={summaryClassName}>{m.guide_identifier({}, o)}</summary>
+                      <NativeDisclosureSummary className={summaryClassName}>
+                        {m.guide_identifier({}, o)}
+                      </NativeDisclosureSummary>
                       <code className="break-all">{unit}</code>
                     </details>
                   )}
@@ -330,9 +333,9 @@ function Constraints({
               return (
                 <ContentItemFrame key={id} as="div" className="min-w-0 p-3">
                   <details className="min-w-0">
-                    <summary className={summaryClassName}>
+                    <NativeDisclosureSummary className={summaryClassName}>
                       {qualifier ? <Meaning values={qualifier.labels} locale={locale} /> : <code>{id}</code>}
-                    </summary>
+                    </NativeDisclosureSummary>
                     {qualifier && (
                       <div className="mt-3 space-y-3">
                         <Meaning values={qualifier.descriptions} locale={locale} />
@@ -423,7 +426,7 @@ function ComparisonField({
             )}
           </p>
           <details className="text-sm text-muted-foreground">
-            <summary className={summaryClassName}>{m.guide_identifier({}, o)}</summary>
+            <NativeDisclosureSummary className={summaryClassName}>{m.guide_identifier({}, o)}</NativeDisclosureSummary>
             <code className="break-all">{property}</code>
           </details>
         </>
@@ -960,7 +963,7 @@ function ActiveGuide({
       {descriptor && release && type && !invalidAddressProperty && (
         <section className="space-y-5">
           <details className="text-sm text-muted-foreground">
-            <summary className={summaryClassName}>{m.guide_active({}, o)}</summary>
+            <NativeDisclosureSummary className={summaryClassName}>{m.guide_active({}, o)}</NativeDisclosureSummary>
             <p className="mt-2 break-all">
               {m.guide_digest({}, o)}: <code>{descriptor.releaseDigest}</code>
             </p>
@@ -1000,7 +1003,9 @@ function ActiveGuide({
                   {field.disclosure === 'sourceOrConsent' ? m.guide_consent({}, o) : m.guide_references({}, o)}
                 </p>
                 <details className="text-sm text-muted-foreground">
-                  <summary className={summaryClassName}>{m.guide_identifier({}, o)}</summary>
+                  <NativeDisclosureSummary className={summaryClassName}>
+                    {m.guide_identifier({}, o)}
+                  </NativeDisclosureSummary>
                   <code className="break-all">{property}</code>
                 </details>
                 <a
@@ -1193,7 +1198,7 @@ export function DefinitionGuideContent({
       {read?.ok && release && (
         <>
           <details className="text-sm text-muted-foreground">
-            <summary className={summaryClassName}>{m.guide_pinned({}, o)}</summary>
+            <NativeDisclosureSummary className={summaryClassName}>{m.guide_pinned({}, o)}</NativeDisclosureSummary>
             <p className="mt-2 break-all">
               {m.guide_digest({}, o)}: <code>{release.digest}</code>
             </p>
@@ -1279,7 +1284,9 @@ export function DefinitionGuideContent({
                       {field.disclosure === 'sourceOrConsent' ? m.guide_consent({}, o) : m.guide_references({}, o)}
                     </p>
                     <details className="text-sm text-muted-foreground">
-                      <summary className={summaryClassName}>{m.guide_identifier({}, o)}</summary>
+                      <NativeDisclosureSummary className={summaryClassName}>
+                        {m.guide_identifier({}, o)}
+                      </NativeDisclosureSummary>
                       <code className="break-all">{property}</code>
                     </details>
                     <CompareCurrentLink address={{ ...address, type: selected, property }} locale={locale} />

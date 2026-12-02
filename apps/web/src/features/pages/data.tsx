@@ -1,4 +1,6 @@
 import { ReadingDomainContext } from './reading-overview';
+import { FactRow, FactRows, FactValue } from './fact-rows';
+import { BookOverviewLead, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { ReadingDate } from './reading-date';
@@ -20,7 +22,7 @@ import { type CoverRatio } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { TypeList, TypeListContext } from './type-list';
 import type { TypeListTarget } from './type-list-model';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useMemo, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
@@ -39,6 +41,9 @@ import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
 import { SubjectPageCover } from './subject-page-cover';
 import { SubjectArtwork, SubjectArtworkBoundary, SubjectArtworkDisclosure } from '../catalogue/subject-artwork/view';
+import { GameLeadFacts } from '../catalogue/game-reader/reading/presentation';
+import { SoftwareOverview, SoftwareOverviewLead } from '../catalogue/software-overview/view';
+import type { SoftwareOverviewReading } from '../catalogue/software-overview/model';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
 import { StatementCorrectionLink } from '../catalogue/statement-editor-link';
 import {
@@ -54,6 +59,9 @@ import {
   type EditionTranslatorScope,
 } from '../catalogue/credit-inspection/edition-translator';
 import { LiteraryStatus } from '../catalogue/literary-reader/sections';
+import { creditAssertion } from '../catalogue/credit-inspection/model';
+import { editionTranslatorReturn } from '../catalogue/credit-inspection/destinations';
+import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
   bindDisclosedClassificationAssociation,
   disclosedClassificationAssociations,
@@ -126,8 +134,13 @@ type Options = {
   frame: Frame;
   labels: ValueLabels;
   overview?: boolean;
+  detailsHref?: string | undefined;
   naturalDates?: boolean;
   literaryOverview?: boolean;
+  software?: SoftwareOverviewReading | undefined;
+  gameLead?: ReturnType<typeof pageText> | undefined;
+  bookLead?: { body: ReactNode; primaryAction: ReactNode; edition: boolean } | undefined;
+  propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
 };
@@ -164,6 +177,14 @@ const PageContext = createContext<{
   agentHeader: boolean;
   sources: Sources | null;
   link: PageLink;
+  gameLead?: { summaryId: string; text: string };
+  software?: {
+    detailsHref?: string | undefined;
+    reading: SoftwareOverviewReading;
+    summaryId: string;
+    related: Related;
+    reader: Reader;
+  };
 }>({
   locale: 'en',
   messages: {
@@ -181,7 +202,6 @@ const PageContext = createContext<{
   sources: null,
   link: PlainLink,
 });
-const listClass = 'space-y-5 in-data-[density=compact]:space-y-3';
 
 export function usePageLocale(): string {
   return useContext(PageContext).locale;
@@ -262,10 +282,17 @@ export function PublicationOverlayView({
   );
 }
 
-type Creator = { id: string; name: string; node: ReactNode };
+type Creator = {
+  id: string;
+  name: string;
+  node: ReactNode;
+  role?: { text: string; lang?: string | undefined };
+};
 
 /** The properties that name a subject's principal creators, in the order the first one present is used. */
 const CREATOR_PROPERTIES = ['schema:author', 'schema:creator', 'schema:director', 'schema:musicBy'];
+const BOOK_FACT_PROPERTIES = ['wdt:P179', 'wdt:P7937', 'schema:keywords', 'schema:wordCount', 'schema:character'];
+const BOOK_EDITION_FACT_PROPERTIES = ['schema:keywords', 'schema:numberOfPages', 'schema:isbn'];
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
 const MAX_CREATORS = 4;
 const SOURCE_TAG_WEIGHT_PROPERTIES = new Set(['rezics:sourceTagWeight', 'rezics:sourceTagWeightMetric']);
@@ -275,8 +302,108 @@ function foldName(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+function bookCreators(read: SubjectRead, options: Options): Creator[] {
+  const { locale, reader, editionTranslator, propertyLabels } = options;
+  const label = (id: string) =>
+    pageText(Object.hasOwn(read.related, id) ? read.related[id]?.labels : undefined, locale);
+  return bookCreditProperties.flatMap((property) => {
+    const translatorScope = property === editionTranslatorProperty ? editionTranslator : undefined;
+    if (translatorScope && translatorScope.state !== 'admitted') return [];
+    const all = (Object.hasOwn(read.subject.statements, property) ? read.subject.statements[property] : []) as Stmt[];
+    const statements = read.subject.relationCounts ? all : bestRank(all);
+    const propertyLabel = label(property);
+    const releasedLabels =
+      propertyLabels && Object.hasOwn(propertyLabels, property) ? propertyLabels[property]?.labels : undefined;
+    const defaultRole = fieldLabel(propertyLabel.text ? propertyLabel : pageText(releasedLabels, locale), locale);
+    return statements.flatMap((statement) => {
+      if (
+        statement.rank === 'deprecated' ||
+        statement.property.data_type !== 'wikibase-item' ||
+        statement.value.type !== 'value' ||
+        typeof statement.value.content !== 'string' ||
+        spoilerLevel(statement) > reader.spoilerLevel
+      )
+        return [];
+      const target = statement.value.content;
+      const related = Object.hasOwn(read.related, target) ? read.related[target] : undefined;
+      const name = pageText(related?.labels, locale).text;
+      if (!name) return [];
+      const role = statement.qualifiers.find(
+        ({ property }) => property.id === 'wdt:P3831' && property.data_type === 'wikibase-item',
+      )?.value;
+      const selectedRole = role?.type === 'value' && typeof role.content === 'string' ? label(role.content) : undefined;
+      let link = options.link;
+      if (translatorScope) {
+        const { subject } = read;
+        const credit = creditAssertion({
+          subject: subject.id,
+          statement: statement.id,
+          property,
+          assertion: statement,
+        });
+        if (!credit) return [];
+        const visit = editionTranslatorReturn(
+          { id: subject.id, context: subject.context, label: pageText(subject.labels, locale).text },
+          credit,
+          translatorScope.digest,
+          locale,
+          translatorScope.realm,
+          translatorScope.context,
+        );
+        const Link = options.link;
+        link = ({ href, ...props }) => <Link {...props} href={withSubjectVisitReturn(href, visit.address, locale)} />;
+      }
+      return [
+        {
+          id: statement.id,
+          name,
+          node: itemLink(related?.redirect ?? target, related?.labels, { ...options, link }),
+          role: selectedRole?.text ? selectedRole : defaultRole,
+        },
+      ];
+    });
+  });
+}
+
+function BookByline({ creators }: { creators: Creator[] }) {
+  const groups: { role: Creator['role']; members: Creator[] }[] = [];
+  for (const creator of creators) {
+    const current = groups.at(-1);
+    if (current && current.role?.text === creator.role?.text && current.role?.lang === creator.role?.lang)
+      current.members.push(creator);
+    else groups.push({ role: creator.role, members: [creator] });
+  }
+  return (
+    <ul
+      data-slot="subject-creators"
+      className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm font-medium lg:justify-start"
+    >
+      {groups.map(({ role, members }) => (
+        <li key={members[0]!.id} className="min-w-0 wrap-anywhere">
+          {members.map(({ id, node }, index) => (
+            <Fragment key={id}>
+              {index > 0 && ', '}
+              {node}
+            </Fragment>
+          ))}
+          {role?.text && (
+            <>
+              {' '}
+              <span lang={role.lang} className="font-normal text-muted-foreground">
+                ({role.text})
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, options: Options) {
   const { subject, summary } = read;
+  const software = options.software?.subject === subject.id ? options.software : undefined;
+  const gameLead = options.subject === subject.id ? options.gameLead : undefined;
   const original = originalLanguage(subject);
   const selected = options.contentLanguage ? pickText(subject.labels, options.contentLanguage, original) : undefined;
   const label = selected?.text
@@ -301,7 +428,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
     ...coverSubject(subject.id, title, summary, subject.type),
     ...(creators[0] ? { byline: creators[0].name } : {}),
   };
-  const cover = (size: 'sm' | 'lg') => (
+  const cover = (size: 'sm' | 'md' | 'lg') => (
     <SubjectPageCover
       subject={coverFor}
       cover={coverOf(summary)}
@@ -314,12 +441,61 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
       openLabel={m.subject_cover_open({ title }, { locale: options.locale as never })}
       closeLabel={m.subject_cover_close({}, { locale: options.locale as never })}
       locale={options.locale}
-      ratio={options.frame.ratio ?? '5:7'}
-      {...(size === 'lg' ? { priority: true } : { decorative: true })}
+      ratio={software ? '1:1' : (options.frame.ratio ?? '5:7')}
+      {...(software || size === 'lg' ? { priority: true } : { decorative: true })}
     />
   );
   const facts = [options.frame.typeLabel, date].filter(Boolean);
   const literary = options.literaryOverview && options.subject === subject.id;
+  if (literary && options.bookLead) {
+    return (
+      <BookOverviewLead
+        identity={
+          <>
+            <h1
+              lang={label.lang}
+              className="font-work-title text-4xl leading-[1.05] font-semibold tracking-tight text-balance wrap-anywhere sm:text-5xl lg:text-[3.35rem]"
+            >
+              {title}
+            </h1>
+            {quiet && (
+              <p lang={quiet.lang} className="text-sm wrap-anywhere text-muted-foreground">
+                {quiet.text}
+              </p>
+            )}
+            {creators.length > 0 && <BookByline creators={creators} />}
+            {facts.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                <MetaLine items={facts} />
+              </p>
+            )}
+            <WorkRatingHeadline locale={options.locale} />
+          </>
+        }
+        cover={
+          <>
+            <div className="w-28 sm:w-36 lg:hidden">{cover('md')}</div>
+            <div className="hidden lg:block">{cover('lg')}</div>
+          </>
+        }
+        actions={
+          <>
+            {options.bookLead.primaryAction}
+            {options.headerActions}
+          </>
+        }
+      >
+        {options.bookLead.body}
+        <SubjectPurchaseSlot
+          context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+          region="public"
+        />
+        <CharacterRelationshipsSlot
+          context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale, label: title }}
+        />
+      </BookOverviewLead>
+    );
+  }
   return (
     <div
       id="subject-identity"
@@ -336,8 +512,14 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         )}
       >
         <div className={cn('shrink-0 sm:row-span-2', literary && 'sm:pt-1')}>
-          <div className="sm:hidden">{cover('sm')}</div>
-          <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
+          {software ? (
+            cover('sm')
+          ) : (
+            <>
+              <div className="sm:hidden">{cover('sm')}</div>
+              <div className={cn('hidden sm:block', literary ? 'w-36 lg:w-44' : 'w-60')}>{cover('lg')}</div>
+            </>
+          )}
         </div>
         <div
           data-slot="subject-identity"
@@ -382,6 +564,13 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
             </p>
           )}
           {options.subject === subject.id && <WorkRatingHeadline locale={options.locale} />}
+          {gameLead && (
+            <p lang={gameLead.lang} className="max-w-prose text-sm text-pretty wrap-anywhere">
+              {gameLead.text}
+            </p>
+          )}
+          {software && <SoftwareOverviewLead reading={software} locale={options.locale} />}
+          <GameLeadFacts />
         </div>
         <div
           data-slot="subject-primary-actions"
@@ -624,13 +813,13 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       );
       const wholeStatement = (read.subject.type === 'schema:Recipe' || !!translator) && gated;
       return [
-        <dd
+        <FactValue
           key={statement.id}
           {...(read.subject.type === 'schema:Recipe' && !gated
             ? { 'data-recipe-current-statement': statement.id }
             : {})}
           tabIndex={read.subject.type === 'schema:Recipe' ? -1 : undefined}
-          className="min-w-0 space-y-2 [overflow-wrap:anywhere] sm:col-start-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-ring [&_a]:focus-visible:outline-offset-2"
+          className="space-y-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center"
         >
           {statement.value.type === 'value' && statement.property.data_type === 'media' ? (
             <>
@@ -691,27 +880,26 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
               {actions}
             </>
           )}
-        </dd>,
+        </FactValue>,
       ];
     });
     if (!values.length && !blocked) continue;
     groups.set(
       property,
-      <div
+      <FactRow
         key={property}
-        className="grid min-w-0 gap-y-2 border-b border-border/60 pb-5 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-x-6 in-data-[density=compact]:pb-3"
+        label={fieldLabel(label, options.locale).text || options.messages.unlabelled}
+        labelLang={label.lang}
+        href={options.overview && options.subject === read.subject.id && !blocked ? options.detailsHref : undefined}
       >
-        <dt lang={label.lang} className="min-w-0 font-semibold [overflow-wrap:anywhere]">
-          {fieldLabel(label, options.locale).text || options.messages.unlabelled}
-        </dt>
         {blocked ? (
-          <dd className="sm:col-start-2">
+          <FactValue>
             <LiteraryStatus state={blocked} locale={options.locale} />
-          </dd>
+          </FactValue>
         ) : (
           values
         )}
-      </div>,
+      </FactRow>,
     );
   }
   const keywords = TAG_PROPERTIES.flatMap((property) =>
@@ -774,10 +962,10 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ) : null}
     </>
   ) : null;
-  const creators = (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(
-    0,
-    MAX_CREATORS,
-  );
+  const creators =
+    options.bookLead && options.subject === read.subject.id
+      ? bookCreators(read, options)
+      : (named[CREATOR_PROPERTIES.find((property) => named[property]?.length) ?? ''] ?? []).slice(0, MAX_CREATORS);
   const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
   return {
     header: subjectHeader(read, creators, date, options),
@@ -858,7 +1046,11 @@ export function PageData({
   relations = {},
   directions,
   headerActions,
+  bookLead,
   readingView,
+  software,
+  detailsHref,
+  gameLead,
   contentLanguage,
   artworkSource,
   children,
@@ -905,9 +1097,13 @@ export function PageData({
   directions?: ReleasedRelationDirectionResult[];
   /** Subject-only actions placed alongside the title in its header. */
   headerActions?: ReactNode;
+  bookLead?: Options['bookLead'];
   contentLanguage?: string;
   /** Only Overview bounds fact previews; Details retains every admitted value. */
   readingView?: string;
+  software?: SoftwareOverviewReading | undefined;
+  gameLead?: ReturnType<typeof pageText> | undefined;
+  detailsHref?: string | undefined;
   /** The authentic caller source retires non-cover image state even when metadata is identical. */
   artworkSource?: object;
   children?: ReactNode;
@@ -923,6 +1119,20 @@ export function PageData({
     ...(continuation ? { continuation } : {}),
   });
   const shown = new Set(shownProperties(composition));
+  const primaryStatements = nodesOfType(composition.content, 'Statements')[0];
+  const templateFacts = primaryStatements?.props.properties;
+  const bookFacts =
+    bookLead && primaryStatements && Array.isArray(templateFacts)
+      ? [
+          ...new Set([
+            ...templateFacts.slice(0, 8),
+            ...(bookLead.edition ? BOOK_EDITION_FACT_PROPERTIES : BOOK_FACT_PROPERTIES).filter(
+              (property) => !shown.has(property),
+            ),
+          ]),
+        ]
+      : undefined;
+  if (bookFacts) for (const property of bookFacts) shown.add(property);
   const resolved = { ...subjectMessages, ...messages };
   const labels: ValueLabels = {
     spoilerShow: resolved.spoilerShow,
@@ -944,8 +1154,13 @@ export function PageData({
     frame: { ...(typeLabel ? { typeLabel } : {}), ...(ratio ? { ratio } : {}) },
     labels,
     overview: readingView === 'overview',
+    detailsHref,
     naturalDates: readingDomain !== undefined,
     literaryOverview: readingDomain === 'book',
+    software,
+    gameLead,
+    bookLead,
+    propertyLabels,
     ...(headerActions ? { headerActions } : {}),
   };
   const prepared = new Map<string, PreparedRead>();
@@ -1019,19 +1234,16 @@ export function PageData({
     planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
   )[0];
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
-  const firstStatements = nodesOfType(composition.content, 'Statements')[0];
+  const firstStatements = primaryStatements;
+  const firstSummary = nodesOfType(composition.content, 'Summary')[0];
   const aboutRead = firstStatements ? nodes.get(firstStatements.id) : undefined;
   const about =
-    (!readingDomain || readingDomain === 'book') &&
-    firstStatements &&
-    nodesOfType(composition.content, 'Summary').length > 0
+    (!readingDomain || readingDomain === 'book') && firstStatements && firstSummary
       ? {
           statements: firstStatements.id,
           facts: statementList(
             aboutRead,
-            options.overview && Array.isArray(firstStatements.props.properties)
-              ? firstStatements.props.properties.slice(0, 8)
-              : firstStatements.props.properties,
+            bookFacts ?? (options.overview && Array.isArray(templateFacts) ? templateFacts.slice(0, 8) : templateFacts),
             'subject-facts',
           ),
           tags: readingDomain ? null : (aboutRead?.tags ?? null),
@@ -1140,6 +1352,20 @@ export function PageData({
                   agentHeader: profile !== undefined,
                   sources,
                   link,
+                  ...(gameLead && firstSummary
+                    ? { gameLead: { summaryId: firstSummary.id, text: gameLead.text } }
+                    : {}),
+                  ...(software && firstSummary && overviewRelated
+                    ? {
+                        software: {
+                          reading: software,
+                          summaryId: firstSummary.id,
+                          related: overviewRelated,
+                          reader,
+                          detailsHref,
+                        },
+                      }
+                    : {}),
                   ...(zoneRatio ? { ratio: zoneRatio } : {}),
                 }}
               >
@@ -1186,17 +1412,27 @@ function SubjectHeader(props: Record<string, unknown>) {
   return useContext(PageContext).agentHeader ? null : (read?.header ?? null);
 }
 
+function SubjectSummary(props: Record<string, unknown>) {
+  const { software, gameLead, locale } = useContext(PageContext);
+  if (gameLead && gameLead.summaryId === props.id)
+    return <overview.Summary {...props} descriptionLead={gameLead.text} />;
+  if (!software || software.summaryId !== props.id) return <overview.Summary {...props} />;
+  const { reading, related, reader, detailsHref } = software;
+  const lead = reading.description.text.trim().split(/\r?\n\s*\r?\n/, 1)[0];
+  return (
+    <SoftwareOverview reading={reading} locale={locale} related={related} reader={reader} detailsHref={detailsHref}>
+      <overview.Summary {...props} descriptionLead={lead && lead.length <= 160 ? lead : undefined} />
+    </SoftwareOverview>
+  );
+}
+
 /** The rows of the named properties the subject holds, in the order the template names them. */
 function statementList(read: PreparedRead | undefined, properties: unknown, slot: string): ReactNode {
   const named = Array.isArray(properties) ? properties : [];
   const groups = named.flatMap((property) =>
     typeof property === 'string' && read?.groups?.has(property) ? [read.groups.get(property)] : [],
   );
-  return groups.length ? (
-    <dl data-slot={slot} className={listClass}>
-      {groups}
-    </dl>
-  ) : null;
+  return groups.length ? <FactRows data-slot={slot}>{groups}</FactRows> : null;
 }
 
 function Statements(props: Record<string, unknown>) {
@@ -1208,7 +1444,7 @@ function Statements(props: Record<string, unknown>) {
 
 function MoreStatements(props: Record<string, unknown>) {
   const groups = useNodeRead(props.id)?.more;
-  return groups?.length ? <dl className={listClass}>{groups}</dl> : null;
+  return groups?.length ? <FactRows>{groups}</FactRows> : null;
 }
 
 export const dataComponents = {
@@ -1218,7 +1454,7 @@ export const dataComponents = {
   AccountPosts: accounts.AccountPosts,
   AccountThreads: accounts.AccountThreads,
   AccountCollections: accounts.AccountCollections,
-  Summary: overview.Summary,
+  Summary: SubjectSummary,
   RelationGroups: overview.RelationGroups,
   OutgoingRelations: overview.OutgoingRelations,
   Appearances: overview.Appearances,

@@ -49,8 +49,13 @@ Use `FileDropzone` from `@rezics/ui/file-dropzone` for a native file field that 
 Supply localized instructions and drop errors, a field label, and the accepted types. The caller owns file reads,
 validation for submission, and upload. The native input carries the selected files for both interactions.
 
-Use `NativeDisclosure` from `@rezics/ui/native-disclosure` for inline details that need to work before hydration.
-The browser handles summary activation and the expanded state. Hosts provide the label and panel content.
+Use `NativeTextDisclosure` from `@rezics/ui/native-disclosure` for an excerpt that can be read in full on the same
+page. Supply the excerpt, the admitted full text and localized “Read more” and “Show less” labels. The browser
+handles activation, focus and the open state before hydration. Use `NativeDisclosureSummary` inside an existing
+`details` to preserve its attributes and handlers, with localized open and close labels or its existing specific
+action. `NativeDisclosure` supplies the bordered panel for a specific action. Use `DisclosureLabels` inside a button
+with `aria-expanded` when the caller owns the open state. A row that leads to a full view uses a link with an end
+chevron.
 
 Fixed-choice fields and toolbar selectors default to `Select` from `@rezics/ui/shadcn/select`. Use a labelled
 `SelectTrigger`, `SelectValue`, and `SelectItem`s inside a `SelectGroup`. For a form, use `Field` and `FieldLabel`

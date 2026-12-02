@@ -12,6 +12,7 @@ import {
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { KernelClient } from '@rezics/client';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
@@ -25,6 +26,7 @@ import {
   isClassicBookSubject,
 } from '../fixtures/classic-books';
 import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { bookReviewReaderAuthor, chamberReviewExamples, withBookReviewAuthor } from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
 import { recordedBookState } from './library-entry-states';
@@ -133,18 +135,29 @@ const comments = {
 
 const openingThreads = classicBooks.flatMap((book) => {
   const subject = { id: book.id, label: book.title.en! };
-  return (['review', 'discussion'] as const).map((kind, index) => {
-    const row = communityThread(kind, false, subject);
-    const id = classicFixtureId(book.id, 500 + index);
-    const title = kind === 'review' ? bookComments[book.key]![0] : `Reading ${subject.label} together`;
-    const text =
-      kind === 'review'
-        ? bookComments[book.key]![1]
-        : 'Which scene would you bring to a first reading-group meeting, and which edition are you reading?';
-    const vote =
-      kind === 'review' && book.key === 'dream-of-the-red-chamber'
-        ? { questionId: classicFixtureId(book.id, 540), units: 17, revision: 1 }
-        : null;
+  const chamber = book.key === 'dream-of-the-red-chamber';
+  const [title, text] = bookComments[book.key]!;
+  const entries = [
+    { kind: 'review' as const, title, text, units: chamber ? 17 : null, ids: [500, 510, 520], author: 0 },
+    {
+      kind: 'discussion' as const,
+      title: `Reading ${subject.label} together`,
+      text: 'Which scene would you bring to a first reading-group meeting, and which edition are you reading?',
+      units: null,
+      ids: [501, 511, 521],
+      author: 0,
+    },
+    ...(chamber
+      ? chamberReviewExamples.map((example, index) => {
+          const firstId = 2000 + index * 3;
+          return { kind: 'review' as const, ...example, ids: [firstId, firstId + 1, firstId + 2], author: index + 1 };
+        })
+      : []),
+  ];
+  return entries.map(({ kind, title, text, units, ids, author }) => {
+    const row = withBookReviewAuthor(communityThread(kind, false, subject), author);
+    const id = classicFixtureId(book.id, ids[0]!);
+    const vote = units === null ? null : { questionId: classicFixtureId(book.id, 540), units, revision: 1 };
     return {
       ...row,
       id,
@@ -180,9 +193,9 @@ const openingThreads = classicBooks.flatMap((book) => {
         : {}),
       firstPost: {
         ...row.firstPost,
-        id: classicFixtureId(book.id, 510 + index),
+        id: classicFixtureId(book.id, ids[1]!),
         threadId: id,
-        revisionId: classicFixtureId(book.id, 520 + index),
+        revisionId: classicFixtureId(book.id, ids[2]!),
         body: fromPlainText(text, 'blocks'),
         licence: 'CC0-1.0',
         voteCitation: vote,
@@ -191,14 +204,23 @@ const openingThreads = classicBooks.flatMap((book) => {
   });
 });
 
-function threadPage(id: string, kind: CommunityKind, place: string) {
+function threadPage(id: string, kind: CommunityKind, place: string, limit: number, cursor?: string) {
+  const rows =
+    place === PAGE_GLOBAL_CONTEXT
+      ? openingThreads.filter((thread) => thread.kind === kind && thread.subjectIds.includes(id))
+      : [];
+  const prefix = `classic:${id}:threads:${kind}:${place}:`;
+  const requested = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : NaN;
+  const offset = cursor
+    ? Number.isSafeInteger(requested) && requested > 0
+      ? Math.min(requested, rows.length)
+      : rows.length
+    : 0;
   return communityThreadPage(
     kind,
     { id, label: classicSummary(id).label.value },
-    place === PAGE_GLOBAL_CONTEXT
-      ? openingThreads.filter((thread) => thread.kind === kind && thread.subjectIds.includes(id))
-      : [],
-    null,
+    rows.slice(offset, offset + limit),
+    offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
     place,
   );
 }
@@ -228,7 +250,8 @@ export async function classicBookPage({ target, languages, continuation }: PageI
   const read = await pageSubjectRead(id, locale, target.realm);
   const type = read.subject.type;
   const template = { type, bases: release.types[type]!.bases };
-  const resolved = resolveView(profile, template, target.view ?? 'overview');
+  const view = target.view ?? 'overview';
+  const resolved = resolveView(profile, template, view);
   if (!resolved) return;
   const context: NonNullable<SubjectPageData['context']> = target.realm
     ? { id: target.realm, population: { kind: 'realm', id: target.realm, title: 'World Literature' } }
@@ -236,6 +259,7 @@ export async function classicBookPage({ target, languages, continuation }: PageI
   const plan = planReads(platformRegistry, resolved.document, {
     subject: id,
     context,
+    ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
     ...(continuation ? { continuation } : {}),
   });
   const selected = continuation ? plan.nodes[continuation.node] : undefined;
@@ -268,7 +292,10 @@ export async function classicBookPage({ target, languages, continuation }: PageI
     } else if (selected && selected !== key) {
       reads[key] = { status: 204, body: null };
     } else if (descriptor.kind === 'subjectThreads') {
-      reads[key] = { status: 200, body: threadPage(id, descriptor.threadKind, descriptor.place) };
+      reads[key] = {
+        status: 200,
+        body: threadPage(id, descriptor.threadKind, descriptor.place, descriptor.limit, descriptor.cursor),
+      };
     } else if (descriptor.kind === 'collections') {
       reads[key] = { status: 200, body: { collections: [], count: { value: 0, exact: true }, next: null } };
     }
@@ -430,6 +457,8 @@ export const routes: FakeRoute[] = [
             id,
             query.get('kind') === 'review' ? 'review' : 'discussion',
             query.get('place') ?? PAGE_GLOBAL_CONTEXT,
+            Math.max(1, Math.min(24, Number(query.get('limit')) || 6)),
+            query.get('cursor') ?? undefined,
           ),
         };
       const limit = Math.max(1, Math.min(24, Number(query.get('limit')) || 12));
@@ -454,7 +483,7 @@ export const routes: FakeRoute[] = [
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(thread, [], [{ ...communityAuthor, avatar: null }]);
+      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
       page.conversationActivity = comments;
       if (request.headers.has('authorization')) {
         page.viewer = { kind: 'account', id: storyAccountId() };

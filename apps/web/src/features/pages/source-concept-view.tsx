@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -582,7 +583,7 @@ function ConceptVisitView({
         <div className="space-y-6">
           <section className="space-y-2">
             <details className="space-y-2">
-              <summary className={linkClass}>{m.concept_visit_identity({}, o)}</summary>
+              <DisclosureSummary className={linkClass}>{m.concept_visit_identity({}, o)}</DisclosureSummary>
               <label className="block">
                 {m.concept_explore_identity({}, o)}
                 <Input

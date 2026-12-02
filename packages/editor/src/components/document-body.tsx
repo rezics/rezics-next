@@ -530,7 +530,10 @@ export function DocumentBody({
                 return (
                   <li key={label}>
                     <details open={expanded} onToggle={(event) => toggleFootnote(label, event.currentTarget.open)}>
-                      <summary id={target} className="cursor-pointer">
+                      <summary
+                        id={target}
+                        className="cursor-pointer list-none underline underline-offset-4 [&::-webkit-details-marker]:hidden"
+                      >
                         {resolved.footnote ?? 'Footnote'} {label}
                       </summary>
                       {expanded ? (

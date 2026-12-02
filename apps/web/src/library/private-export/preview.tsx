@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -39,7 +40,9 @@ export function ExportRecordPreview({
 
   return (
     <details className="rounded-lg border" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className={`${actionClass} cursor-pointer font-medium`}>{m.library_export_preview_rows()}</summary>
+      <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
+        {m.library_export_preview_rows()}
+      </LibraryDisclosureSummary>
       {open && (
         <div className="min-w-0 space-y-4 px-4 pb-4 text-sm">
           <p className="text-muted-foreground">{m.library_export_preview_help()}</p>

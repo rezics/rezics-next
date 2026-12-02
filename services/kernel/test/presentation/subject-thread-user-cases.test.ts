@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import {
+  LITERARY_REVIEW_PREVIEW_LIMIT,
   PAGE_GLOBAL_CONTEXT,
   planReads,
   platformRegistry,
@@ -58,10 +59,11 @@ function page(persona: DiscoveryPersona, view?: string, continuation?: PageConti
     ...(continuation ? { continuation } : {}),
   });
 }
-function leaves(response: HttpResponse) {
+function leaves(response: HttpResponse, overview = false) {
   expect(response.status, JSON.stringify(response.body)).toBe(200);
   const plan = planReads(platformRegistry, response.body.document as CompositionDocument, {
     subject,
+    literaryReviewPreview: overview,
     ...(response.body.continuation ? { continuation: response.body.continuation as PageContinuation } : {}),
   });
   return { plan, reads: object(response.body.reads) };
@@ -106,7 +108,8 @@ beforeAll(async () => {
   const initiallyVisible: Record<Kind, string[]> = { discussion: [], review: [] };
   for (const kind of kinds) {
     const discussions = kind === 'discussion' ? await board(concept.id, kind) : undefined;
-    for (let index = 0; index < 7; index++) {
+    const count = kind === 'review' ? LITERARY_REVIEW_PREVIEW_LIMIT + 1 : 7;
+    for (let index = 0; index < count; index++) {
       const boardId = discussions ?? (await board(concept.id, kind));
       const thread = await contribution(boardId, kind, `Public ${kind} ${index}`);
       expected[kind].push(text(thread.id));
@@ -162,8 +165,9 @@ afterAll(async () => {
 test('anonymous and editor subject pages contain the same currently disclosed discussion and review previews as the real standalone subject-thread route', async () => {
   for (const persona of ['anonymous', 'editor'] as const) {
     const response = await page(persona);
-    const { plan, reads } = leaves(response);
+    const { plan, reads } = leaves(response, true);
     for (const kind of kinds) {
+      const limit = kind === 'review' ? LITERARY_REVIEW_PREVIEW_LIMIT : 6;
       const binding = Object.entries(plan.reads).find(
         ([, read]) => read.kind === 'subjectThreads' && read.threadKind === kind,
       );
@@ -174,21 +178,21 @@ test('anonymous and editor subject pages contain the same currently disclosed di
         id: subject,
         place: PAGE_GLOBAL_CONTEXT,
         threadKind: kind,
-        limit: 6,
+        limit,
       });
-      const owner = await standalone(persona, kind);
+      const owner = await standalone(persona, kind, undefined, limit);
       const composed = object(reads[key]);
       expect(composed.status).toBe(owner.status);
       const body = object(composed.body);
       expect(body.threads).toEqual(owner.body.threads);
-      expect(threads(owner)).toHaveLength(6);
+      expect(threads(owner)).toHaveLength(limit);
       // Cursors carry their native issuance time. Consume the exact returned token from each response,
       // rather than normalizing it or treating tokens minted by independent requests as byte-identical.
       const next = text(body.next);
-      const final = await standalone(persona, kind, next, 6, subject, text(response.headers.get(SESSION_HEADER)));
+      const final = await standalone(persona, kind, next, limit, subject, text(response.headers.get(SESSION_HEADER)));
       expect(threads(final)).toHaveLength(1);
       expect(final.body.next).toBeNull();
-      const ownerFinal = await standalone(persona, kind, text(owner.body.next));
+      const ownerFinal = await standalone(persona, kind, text(owner.body.next), limit);
       expect(final.status).toBe(ownerFinal.status);
       expect(final.body).toEqual(ownerFinal.body);
     }
@@ -215,6 +219,7 @@ test('public subject thread previews continue through the owner cursor and conce
         )!;
         const body = object(object(reads[binding[0]]).body);
         if (!Array.isArray(body.threads)) throw new Error('Expected composed native threads');
+        expect(body.threads).toHaveLength(step === 0 ? 6 : expected[kind].length - 6);
         seen.push(...body.threads.map((thread) => text(object(thread).id)));
         const wire = JSON.stringify(response.body);
         for (const withheld of concealed) expect(wire).not.toContain(withheld);
@@ -228,12 +233,12 @@ test('public subject thread previews continue through the owner cursor and conce
         const continued = leaves(response);
         const leaf = object(continued.reads[continued.plan.nodes[node]!]);
         expect(leaf.status).toBe(owner.status);
-        // Seven real contributions make this native continuation terminal, so the entire DTO matches exactly.
+        // Both populations make the native continuation terminal, so the entire DTO matches exactly.
         expect(leaf.body).toEqual(owner.body);
         expect(owner.body.next).toBeNull();
       }
-      expect(seen).toHaveLength(7);
-      expect(new Set(seen).size).toBe(7);
+      expect(seen).toHaveLength(expected[kind].length);
+      expect(new Set(seen).size).toBe(expected[kind].length);
       expect([...seen].sort()).toEqual([...expected[kind]].sort());
       expect(cursors.size).toBe(1);
     }

@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -118,7 +119,9 @@ function ComparisonContext({ sales }: { sales: readonly CreatorSale[] }) {
   const settlementCount = new Set(sales.map((sale) => sale.settlement)).size;
   return (
     <details className="min-w-0 rounded-lg border p-4">
-      <summary className="cursor-pointer font-medium">{m.creator_review_comparison_context()}</summary>
+      <NativeDisclosureSummary className="cursor-pointer font-medium">
+        {m.creator_review_comparison_context()}
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 pt-4">
         <p className="text-sm text-muted-foreground">{m.creator_review_comparison_context_hint()}</p>
         <dl className="grid min-w-0 gap-4 sm:grid-cols-2">

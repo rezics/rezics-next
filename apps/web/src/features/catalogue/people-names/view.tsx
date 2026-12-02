@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -92,9 +93,9 @@ export function PeopleNamesView({
       {!retired && returnStatus === 'changed' && <p role="status">{m.work_names_return_changed({}, o)}</p>}
       {!retired && returnStatus === 'restart' && <p role="status">{m.work_names_return_restart({}, o)}</p>}
       <details open={restored?.expanded ?? (returnStatus === 'changed' || returnStatus === 'restart')}>
-        <summary ref={summary} className={control}>
+        <NativeDisclosureSummary ref={summary} className={control}>
           {kind === 'work' ? m.work_names_title({}, o) : m.people_names_open({}, o)}
-        </summary>
+        </NativeDisclosureSummary>
         {retired ? (
           <p role="status">{m.people_names_retired({}, o)}</p>
         ) : names.state !== 'ready' ? (
@@ -273,7 +274,7 @@ function NameGroup({
       data-name-page={offset / PEOPLE_NAME_ROW_WINDOW}
       open={restored?.open}
     >
-      <summary
+      <NativeDisclosureSummary
         ref={(element) => {
           summary.current = element;
           return focusTargets?.group(group.language)(element);
@@ -283,7 +284,7 @@ function NameGroup({
         <span lang={group.language} dir="auto">
           {languageName(group.language, group.language) ?? group.language}
         </span>
-      </summary>
+      </NativeDisclosureSummary>
       <ul className="space-y-3 py-3" lang={group.language} dir="auto">
         {group.names.slice(offset, offset + PEOPLE_NAME_ROW_WINDOW).map((name) => (
           <li key={name.text} className="min-w-0 space-y-1">

@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { progressView, type ProgressLabelInput } from '../progress-label';
@@ -32,9 +33,7 @@ export function ReceivedProgress({ progress, locale }: { progress: ProgressLabel
         {view?.text ?? m.library_received_reading_value_unavailable()}
       </p>
       <details className="min-w-0 rounded-lg bg-muted/30 p-3">
-        <summary className="flex cursor-pointer items-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.library_labels_reading_details()}
-        </summary>
+        <LibraryDisclosureSummary className="text-sm">{m.library_labels_reading_details()}</LibraryDisclosureSummary>
         <p id={descriptionId} className="pb-3 text-sm text-muted-foreground">
           {m.library_received_reading_session_observation()}
         </p>

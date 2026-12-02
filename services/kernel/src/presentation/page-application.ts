@@ -1,6 +1,7 @@
 import canonicalize from 'canonicalize';
 import {
   documentRead,
+  literaryReaderType,
   MAX_PAGE_COST,
   PageContinuationError,
   PageReadLimitError,
@@ -699,6 +700,7 @@ async function answerPage(
     release: import('@rezics/filter').FilterRelease | undefined;
     bookCatalogue?: import('../search/http/catalogue-search.ts').BookCatalogueReader;
     continuationOnlyLists: boolean;
+    literaryReviewPreview?: boolean;
     execution: PageExecution;
     session: { ring: PageExecution['tokens']; scope: string };
     digest: string;
@@ -745,6 +747,7 @@ async function answerPage(
       return planReads(platformRegistry, input.resolved.document, {
         subject: input.subject,
         account: input.account,
+        ...(input.literaryReviewPreview ? { literaryReviewPreview: true } : {}),
         ...(input.context ? { context: input.context } : {}),
         ...(input.board ? { board: input.board } : {}),
         ...(input.continuation ? { continuation: input.continuation } : {}),
@@ -1295,6 +1298,11 @@ async function readConfiguredPage(
       ? { bookCatalogue: execution.bookCatalogue.open(definitionRelease, lifetime.signal) }
       : {}),
     continuationOnlyLists: !('subject' in target) || !target.view || target.view === 'overview',
+    literaryReviewPreview:
+      !!subject &&
+      'subject' in target &&
+      (target.view ?? 'overview') === 'overview' &&
+      literaryReaderType(subject.type, definitionRelease?.release.types[subject.type]?.bases),
     execution,
     session,
     digest: active.digest,

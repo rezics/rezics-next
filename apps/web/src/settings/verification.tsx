@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -120,7 +121,9 @@ function CommandDetails({ failure }: { failure: VerificationFailure }) {
   const requestId = boundedDiagnosticId(failure.requestId);
   return (
     <details>
-      <summary className={verificationSummaryClassName}>{m.settings_verification_command_details()}</summary>
+      <NativeDisclosureSummary className={verificationSummaryClassName}>
+        {m.settings_verification_command_details()}
+      </NativeDisclosureSummary>
       <div className="space-y-2 break-words">
         <p>{m.settings_verification_read_error({ status: failure.status })}</p>
         {code ? <p>{m.settings_verification_diagnostic_code({ code })}</p> : null}
@@ -659,7 +662,9 @@ export function VerificationCard({
             </p>
             {state.failure ? (
               <details>
-                <summary className={verificationSummaryClassName}>{m.settings_verification_read_details()}</summary>
+                <NativeDisclosureSummary className={verificationSummaryClassName}>
+                  {m.settings_verification_read_details()}
+                </NativeDisclosureSummary>
                 <p>{m.settings_verification_read_error({ status: state.failure.status })}</p>
               </details>
             ) : null}
@@ -832,7 +837,9 @@ export function VerificationCard({
               ) : null}
               {state.attempt.kind === 'request' ? (
                 <details>
-                  <summary className={verificationSummaryClassName}>{m.settings_verification_original()}</summary>
+                  <NativeDisclosureSummary className={verificationSummaryClassName}>
+                    {m.settings_verification_original()}
+                  </NativeDisclosureSummary>
                   <div className="space-y-2 break-words">
                     <p className="whitespace-pre-wrap">{state.attempt.input.statement}</p>
                     <ul>
@@ -846,9 +853,9 @@ export function VerificationCard({
                 </details>
               ) : boundedDiagnosticId(state.attempt.requestId) ? (
                 <details>
-                  <summary className={verificationSummaryClassName}>
+                  <NativeDisclosureSummary className={verificationSummaryClassName}>
                     {m.settings_verification_withdraw_details()}
-                  </summary>
+                  </NativeDisclosureSummary>
                   <p className="break-all">{state.attempt.requestId}</p>
                 </details>
               ) : null}

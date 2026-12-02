@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -163,9 +164,9 @@ export function ReadingOccurrence({
             </div>
           </dl>
           <details className="min-w-0 border-t">
-            <summary className="cursor-pointer content-center rounded px-1 text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <LibraryDisclosureSummary className="rounded px-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
               {m.library_diary_review_details()}
-            </summary>
+            </LibraryDisclosureSummary>
             <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
               <p className="text-sm">{m.library_diary_review_read_only()}</p>
               <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">

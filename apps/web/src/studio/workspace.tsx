@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useCallback,
   useEffect,
@@ -883,7 +884,7 @@ function StudioWorkbenchVisit({
             </section>
           ) : null}
           <details className="studio-technical">
-            <summary>{copy.workDetails}</summary>
+            <NativeDisclosureSummary>{copy.workDetails}</NativeDisclosureSummary>
             <p>{m.studio_workspace_private_help({}, options)}</p>
           </details>
         </fieldset>

@@ -136,9 +136,9 @@ async function observeLayout(canvasElement: HTMLElement, protectedBoard = false)
   for (const article of wrapper.querySelectorAll('article')) {
     const view = within(article);
     await expect(view.getByRole('heading', { level: 1, name: m.board_directory_heading() })).toBeVisible();
-    await expect(
-      view.getByText(m.board_directory_subject({ title: contribution.subjectTitle }), { exact: true }),
-    ).toBeVisible();
+    const preview = article.querySelector('[data-disclosure-preview]')!;
+    await expect(preview).toBeVisible();
+    await expect(preview.textContent).toBe(m.board_directory_subject({ title: contribution.subjectTitle }));
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
     for (const control of article.querySelectorAll<HTMLElement>('a, button')) {
       const rect = control.getBoundingClientRect();
@@ -195,6 +195,32 @@ async function observeContribution(canvasElement: HTMLElement, purpose: BoardDir
 
 export const LongReviewTitles: Story = {
   play: async ({ canvasElement }) => observeContribution(canvasElement, 'reviews'),
+};
+
+export const LongSubjectContext: Story = {
+  args: { state: 'empty' },
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const summary = (await canvas.findByText(m.literary_reader_read_more())).closest('summary')!;
+    const details = summary.parentElement!;
+    const preview = details.previousElementSibling!;
+    const full = within(details).getByText(m.board_directory_subject({ title: contribution.subjectTitle }));
+
+    await expect(full).not.toBeVisible();
+    summary.focus();
+    await expect(summary).toHaveFocus();
+    await expect(getComputedStyle(summary).listStyleType).toBe('none');
+    await userEvent.click(summary);
+    await expect(summary).toHaveAccessibleName(m.literary_reader_show_less());
+    await expect(summary).toHaveFocus();
+    await expect(preview).not.toBeVisible();
+    await expect(full).toBeVisible();
+    await userEvent.click(summary);
+    await expect(summary).toHaveAccessibleName(m.literary_reader_read_more());
+    await expect(preview).toBeVisible();
+    await expect(full).not.toBeVisible();
+    await expect(args.onRead).not.toHaveBeenCalled();
+  },
 };
 export const LongDiscussionTitlesRtl: Story = {
   args: { purpose: 'discussion', direction: 'rtl' },

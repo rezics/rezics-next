@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useCallback, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -48,7 +49,9 @@ function ArticleDestination({
           <bdi>{presentation?.destinationLabel ?? m.studio_article_unnamed_destination({}, options)}</bdi>
         </p>
         <details>
-          <summary className={control}>{m.studio_article_destination_id({}, options)}</summary>
+          <NativeDisclosureSummary className={control}>
+            {m.studio_article_destination_id({}, options)}
+          </NativeDisclosureSummary>
           <code>{snapshot.boardId}</code>
         </details>
       </div>
@@ -59,7 +62,9 @@ function ArticleDestination({
         </p>
         {presentation?.licenceLabel !== undefined ? (
           <details>
-            <summary className={control}>{m.studio_article_licence_value({}, options)}</summary>
+            <NativeDisclosureSummary className={control}>
+              {m.studio_article_licence_value({}, options)}
+            </NativeDisclosureSummary>
             <code>{snapshot.licence}</code>
           </details>
         ) : null}
@@ -78,7 +83,7 @@ function ArticleOperands({
   const options = { locale: getLocale() };
   return (
     <details className="min-w-0 [overflow-wrap:anywhere]">
-      <summary className={control}>{m.studio_article_references({}, options)}</summary>
+      <NativeDisclosureSummary className={control}>{m.studio_article_references({}, options)}</NativeDisclosureSummary>
       <p className="studio-help">{m.studio_article_references_help({}, options)}</p>
       {(
         [

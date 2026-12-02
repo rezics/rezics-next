@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { cn } from '@rezics/ui/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -597,9 +598,7 @@ function PublicationIntentView({
       details={
         ready ? (
           <details className="max-w-prose text-sm text-muted-foreground" data-publication-details>
-            <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {m.library_publication_details()}
-            </summary>
+            <LibraryDisclosureSummary>{m.library_publication_details()}</LibraryDisclosureSummary>
             <div className="space-y-2 pt-2">
               <p>{m.library_publication_description()}</p>
               <p>{m.library_publication_canonical()}</p>

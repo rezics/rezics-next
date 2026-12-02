@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -32,9 +33,9 @@ export { RuleEditLink } from './saved-query-results';
 function TechnicalDetails({ label, children, id }: { label: string; children: ReactNode; id?: string }) {
   return (
     <details id={id} className="min-w-0 text-sm">
-      <summary className="cursor-pointer content-center rounded-md text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <LibraryDisclosureSummary className="rounded-md text-muted-foreground">
         {m.catalogue_technical_details()} · {label}
-      </summary>
+      </LibraryDisclosureSummary>
       <div className="flex min-w-0 flex-col gap-2 pt-2">{children}</div>
     </details>
   );
@@ -983,9 +984,9 @@ function RuleForm({
                       extension={extension}
                     />
                     <details className="text-sm">
-                      <summary className="cursor-pointer content-center rounded-md text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                      <LibraryDisclosureSummary className="rounded-md text-muted-foreground">
                         {m.search_reader_condition_limits_title()}
-                      </summary>
+                      </LibraryDisclosureSummary>
                       <p className="text-muted-foreground">{m.search_reader_condition_limits()}</p>
                     </details>
                   </FieldGroup>

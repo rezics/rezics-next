@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useMemo, type MouseEventHandler } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ExportManifest, ExportOmissionKey } from './contract';
@@ -98,7 +99,9 @@ export function ExportReady({
         </dl>
       </section>
       <details className="rounded-lg border">
-        <summary className={`${actionClass} cursor-pointer font-medium`}>{m.library_export_inspect_manifest()}</summary>
+        <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
+          {m.library_export_inspect_manifest()}
+        </LibraryDisclosureSummary>
         <div className="h-auto space-y-5 px-4 pb-4 text-sm [overflow-wrap:anywhere]">
           <ul className="space-y-2">
             <li>{m.library_export_manifest_identity({ value: manifest.exportId })}</li>

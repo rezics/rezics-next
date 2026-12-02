@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useEffect,
   useId,
@@ -10,7 +11,6 @@ import {
 } from 'react';
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
-import { ChevronDownIcon } from 'lucide-react';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -375,14 +375,10 @@ export function NativeDraftComposer({
                   ? m.studio_workspace_unsaved({}, options)
                   : m.studio_workspace_private_draft({}, options)}
       </p>
-      <details className="group min-w-0 rounded-lg border border-border bg-card">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 [overflow-wrap:anywhere]">{m.studio_native_metadata({}, options)}</span>
-          <ChevronDownIcon
-            aria-hidden
-            className="size-4 shrink-0 text-muted-foreground group-open:rotate-180 motion-safe:transition-transform"
-          />
-        </summary>
+      <details className="min-w-0 rounded-lg border border-border bg-card">
+        <NativeDisclosureSummary className="min-h-10 content-center px-4 py-2.5 text-sm font-medium [overflow-wrap:anywhere]">
+          {m.studio_native_metadata({}, options)}
+        </NativeDisclosureSummary>
         <FormFields className="border-t border-border px-4 py-4">
           <Field className="min-w-0 gap-2 sm:col-span-2">
             <FieldLabel htmlFor={`${id}-licence`}>{m.own_drafts_licence({}, options)}</FieldLabel>

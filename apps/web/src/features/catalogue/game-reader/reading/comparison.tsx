@@ -3,7 +3,9 @@ import { m } from '../../../../paraglide/messages.js';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
 import { GameFact } from './evidence';
-import { action } from './controls';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { GameFactRow } from './presentation';
+import { FactRows } from '../../../pages/fact-rows';
 
 type WorkReleaseCardView = Extract<
   NonNullable<GameReaderReady['workReleaseCards']>,
@@ -48,8 +50,10 @@ export function WorkReleaseComparison({
   ];
   return (
     <details className="mt-4 min-w-0 space-y-3 border-t border-border pt-3" data-slot="work-release-comparison">
-      <summary className={`${action} cursor-pointer font-medium`}>{m.game_reader_compare_title({}, o)}</summary>
-      <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <NativeDisclosureSummary className="min-h-7 py-1 text-sm font-medium">
+        {m.game_reader_compare_title({}, o)}
+      </NativeDisclosureSummary>
+      <FactRows>
         {groups.map((group) => {
           const fields = group.properties.map((property) => card.fields[property]);
           const available = fields.filter((field) => field.state === 'available');
@@ -65,39 +69,36 @@ export function WorkReleaseComparison({
             ),
           ];
           return (
-            <div key={group.id} className="min-w-0 rounded-md border border-border bg-muted/30 p-3">
-              <dt className="font-medium">{group.label}</dt>
-              <dd className="mt-2 min-w-0 space-y-3">
-                {available.flatMap((field) =>
-                  field.statements.map((statement) => (
-                    <GameFact
-                      key={statement.id}
-                      statement={statement}
-                      page={page}
-                      related={related}
-                      locale={locale}
-                      date={statement.property.id === 'schema:datePublished'}
-                      link={link}
-                      compact={compact}
-                    />
-                  )),
-                )}
-                {states.map((state) => (
-                  <p key={state} className={available.length ? 'text-sm text-muted-foreground' : undefined}>
-                    {state === 'unavailable'
-                      ? m.game_reader_compare_field_unavailable({}, o)
-                      : state === 'withheld'
-                        ? m.game_reader_compare_withheld({}, o)
-                        : state === 'missing'
-                          ? m.game_reader_compare_missing({}, o)
-                          : m.game_reader_compare_unsupported({}, o)}
-                  </p>
-                ))}
-              </dd>
-            </div>
+            <GameFactRow key={group.id} label={group.label}>
+              {available.flatMap((field) =>
+                field.statements.map((statement) => (
+                  <GameFact
+                    key={statement.id}
+                    statement={statement}
+                    page={page}
+                    related={related}
+                    locale={locale}
+                    date={statement.property.id === 'schema:datePublished'}
+                    link={link}
+                    compact={compact}
+                  />
+                )),
+              )}
+              {states.map((state) => (
+                <p key={state} className={available.length ? 'text-sm text-muted-foreground' : undefined}>
+                  {state === 'unavailable'
+                    ? m.game_reader_compare_field_unavailable({}, o)
+                    : state === 'withheld'
+                      ? m.game_reader_compare_withheld({}, o)
+                      : state === 'missing'
+                        ? m.game_reader_compare_missing({}, o)
+                        : m.game_reader_compare_unsupported({}, o)}
+                </p>
+              ))}
+            </GameFactRow>
           );
         })}
-      </dl>
+      </FactRows>
     </details>
   );
 }

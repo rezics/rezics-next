@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -119,7 +120,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
   const contextId = `${instance}-context`;
   const documentId = `${instance}-document`;
   const summaryClassName =
-    'list-item list-inside max-w-full cursor-pointer whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+    'max-w-full cursor-pointer whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const referenceClassName =
     'min-w-0 rounded-sm break-all select-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const previewControlClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -227,9 +228,9 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
           {m.presentation_preview_help({}, o)}
         </p>
         <details className="min-w-0 text-sm">
-          <summary className={`${summaryClassName} text-muted-foreground`}>
+          <DisclosureSummary className={`${summaryClassName} text-muted-foreground`}>
             {m.presentation_editor_resolver_details({}, o)}
-          </summary>
+          </DisclosureSummary>
           <p className="mt-2 text-muted-foreground wrap-anywhere">{m.presentation_preview_precedence({}, o)}</p>
         </details>
       </header>
@@ -339,9 +340,9 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
             />
           </div>
           <details className="min-w-0 rounded-lg border border-border p-3">
-            <summary className={`${summaryClassName} font-medium`}>
+            <DisclosureSummary className={`${summaryClassName} font-medium`}>
               {m.presentation_editor_preview_details({}, o)}
-            </summary>
+            </DisclosureSummary>
             <dl className="mt-3 grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
               <dt id={headId} className="text-muted-foreground wrap-anywhere">
                 {m.presentation_preview_head({}, o)}
@@ -391,9 +392,9 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
             </p>
           </details>
           <details className="min-w-0 rounded-lg border border-border p-3">
-            <summary id={documentId} className={`${summaryClassName} font-medium`}>
+            <DisclosureSummary id={documentId} className={`${summaryClassName} font-medium`}>
               {m.presentation_preview_document({}, o)}
-            </summary>
+            </DisclosureSummary>
             <pre
               tabIndex={0}
               aria-labelledby={documentId}

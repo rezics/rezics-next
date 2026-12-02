@@ -9,6 +9,13 @@ For a complete product structure, use the [reference-led design guide](reference
 
 ## Shared interface components
 
+Use the installed shared component for each standard control. Put any missing standard behavior in its owning
+shared component and reuse it in product routes and Storybook. A feature supplies its content, labels, state and
+destinations through that component.
+
+Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
+Use a link for a different page or view. A trailing chevron can mark that destination.
+
 1. **Find the interaction.** Describe each substantial region in the reader's terms, such as browsing a shelf of
    works or refining a result list. Search the [Storybook catalogue](storybook.md), shared UI and Web feature
    code. Inspect routes that serve the same task, including ones that use different names. Compare what people

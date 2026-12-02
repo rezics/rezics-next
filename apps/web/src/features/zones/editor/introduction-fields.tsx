@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   MAX_ZONE_INTRODUCTION_LENGTH,
   UI_LOCALES,
@@ -62,9 +63,9 @@ export function ZoneIntroductionFields({
         </p>
         {field(primaryLanguage)}
         <details>
-          <summary className="w-fit cursor-pointer rounded-sm text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="w-fit cursor-pointer rounded-sm text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
             {m.zone_name_translations({}, options)}
-          </summary>
+          </NativeDisclosureSummary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {UI_LOCALES.filter((language) => language !== primaryLanguage).map(field)}
           </div>

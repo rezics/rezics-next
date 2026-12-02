@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CreateTermsReview } from './create-terms-review';
 import { candidateContext } from '../pages/visit-host-port';
 import { subjectHref } from '../../subject/subject-href';
@@ -963,7 +964,9 @@ function MangaCreate({
                     </ContentItemHeading>
                     <p role="alert">{m.correction_stale({}, o)}</p>
                     <details>
-                      <summary className="cursor-pointer">{m.catalogue_creation_technical_details({}, o)}</summary>
+                      <NativeDisclosureSummary className="cursor-pointer">
+                        {m.catalogue_creation_technical_details({}, o)}
+                      </NativeDisclosureSummary>
                       <pre className="mt-2 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 font-mono text-xs">
                         {mangaRetiredAssertionSnapshot(row)}
                       </pre>
@@ -1012,7 +1015,9 @@ function MangaCreate({
                     <p>{error.instruction}</p>
                     {error.instruction.includes(m.correction_error_uneditable({}, o)) && (
                       <details>
-                        <summary>{m.catalogue_creation_technical_details({}, o)}</summary>
+                        <NativeDisclosureSummary>
+                          {m.catalogue_creation_technical_details({}, o)}
+                        </NativeDisclosureSummary>
                         <code>{failure.errors![index]!.pointer}</code>
                       </details>
                     )}
@@ -1160,9 +1165,9 @@ function MangaCreateReviewView({
                   </p>
                 )}
                 <details open>
-                  <summary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     {m.catalogue_creation_technical_details({}, o)}
-                  </summary>
+                  </NativeDisclosureSummary>
                   <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 font-mono text-xs">
                     {JSON.stringify(statement, null, 2)}
                   </pre>

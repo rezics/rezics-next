@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { createRequire } from 'node:module';
 import { act, createElement as h, useState, type ReactNode } from 'react';
 import { sealFacts, stageFact, type FactCommand, type FactDraft } from '../src/features/catalogue/subject-facts';
@@ -489,6 +491,50 @@ test('the Edition date author repairs a rejected draft and explicitly reviews a 
   });
 }, 15_000);
 
+test('Fact rows give the complete destination and each value link their own accessible keyboard stop', async () => {
+  await mounted(async ({ host, render }) => {
+    const { FactRow, FactRows, FactValue } = await import('../src/features/pages/fact-rows');
+    const realm = '00000000-0000-4000-8000-00000000d117';
+    const full = `/en/subjects/00000000-0000-4000-8000-00000000d114/work/editions?realm=${realm}`;
+    const related = `/en/subjects/00000000-0000-4000-8000-00000000d115/edition?realm=${realm}`;
+    const publisher = '/en/subjects/00000000-0000-4000-8000-00000000d116/publisher';
+    const user = userEvent.setup({ document: host.ownerDocument });
+    await render(
+      <FactRows>
+        <FactRow label="Éditions" labelLang="fr" href={full}>
+          <FactValue>First publication in 1946</FactValue>
+          <FactValue>
+            <a href={related}>First edition</a>
+          </FactValue>
+        </FactRow>
+        <FactRow label="Publisher">
+          <FactValue>
+            <a href={publisher}>First publisher</a>
+          </FactValue>
+        </FactRow>
+      </FactRows>,
+    );
+
+    const rows = [...host.querySelectorAll<HTMLElement>('dl > div')];
+    const fullLink = within(rows[0]!).getByRole('link', { name: 'Éditions' });
+    const editionLink = within(rows[0]!).getByRole('link', { name: 'First edition' });
+    const publisherLink = within(rows[1]!).getByRole('link', { name: 'First publisher' });
+    expect(fullLink.getAttribute('href')).toBe(full);
+    expect(editionLink.getAttribute('href')).toBe(related);
+    expect(publisherLink.getAttribute('href')).toBe(publisher);
+    expect(fullLink.closest('dt')?.lang).toBe('fr');
+    expect(fullLink.querySelector('[data-slot="fact-row-chevron"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(rows[1]!.querySelector('[data-slot="fact-row-chevron"]')).toBeNull();
+    expect([...rows[0]!.children].map((child) => child.tagName)).toEqual(['DT', 'DD', 'DD']);
+    expect(host.querySelector('a a, a button, details, [aria-expanded], [role="button"]')).toBeNull();
+
+    for (const link of [fullLink, editionLink, publisherLink]) {
+      await user.tab();
+      expect(host.ownerDocument.activeElement).toBe(link);
+    }
+  });
+});
+
 test('Selected evidence keeps special assertions, ordered qualifiers and every reference part visible', async () => {
   await mounted(async ({ host, render }) => {
     const { SelectedFacts } = await import('../src/features/catalogue/subject-facts-view');
@@ -530,6 +576,9 @@ test('Selected evidence keeps special assertions, ordered qualifiers and every r
     );
     expect(items[1]!.textContent).toContain(m.subject_value_unknown());
     expect(items[2]!.textContent).toContain(m.subject_value_none());
+    const qualifierRows = [...items[2]!.querySelectorAll('[data-slot="fact-rows"] > [data-slot="fact-row"]')];
+    expect(qualifierRows).toHaveLength(2);
+    expect(qualifierRows.every((row) => !row.querySelector('dt a, [data-slot="fact-row-chevron"]'))).toBe(true);
     expect(
       [...items[2]!.querySelectorAll('dd [lang]')].map((part) => [part.getAttribute('lang'), part.textContent]),
     ).toEqual([
