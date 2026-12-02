@@ -7,6 +7,11 @@ Decision: Owner-wide progress discovery follows `(started_at DESC, session_id AS
 
 Decision: Inclusive request pricing counts every statement, plan row/block, and wire byte on the authenticated Kernel pool; fixture seeding and suite shutdown are accounted separately.
 
+The Library destination selector opens the account's Reading progress index at the localized
+`/library/progress` address for signed-in readers admitted to `progress_session.list`. On phones the selector
+shares the existing row with pinned Collections. An exact record returns to its index selection. The account
+index links back to Library when the reader can list entries and to Home otherwise.
+
 ## Native read
 
 `GET /v1/progressSessionDiscovery` accepts optional `subjectId`, `state`, `mode`, `profileId`, `limit`, and `cursor`

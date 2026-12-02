@@ -1,12 +1,10 @@
 import type { MouseEventHandler, ReactNode } from 'react';
-import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import { ExportAction, actionClass } from './controls';
+import { LibraryReturnLink } from '../library-return-link';
+import { ExportAction } from './controls';
 import { exportTerminalLabel } from './meaning';
 import type { ExportStage } from './controller';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 function Shell({ children }: { children: ReactNode }) {
   return (
@@ -39,18 +37,6 @@ export function ExportUnavailable({ denied }: { denied?: boolean }) {
       <p role="status">{denied ? m.library_export_denied() : m.library_export_unavailable()}</p>
       <LibraryReturnLink />
     </Shell>
-  );
-}
-
-export function LibraryReturnLink() {
-  const canOpenLibrary = useOperation('library_entry.list');
-  return (
-    <a
-      href={localizeHref(canOpenLibrary ? '/library' : '/')}
-      className={buttonVariants({ variant: 'link', className: actionClass })}
-    >
-      {canOpenLibrary ? m.library_export_return_library() : m.status_home()}
-    </a>
   );
 }
 

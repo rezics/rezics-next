@@ -13,7 +13,7 @@ import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
-import { LibraryNavigation } from './library-nav';
+import { CurrentLibraryNavigation } from './library-nav';
 import { PinControl } from './pin-control';
 import { matchesPinsOrigin, type LibraryPinsRead } from './pins-read';
 import { useLibraryReadOrigin, type AcceptedPinsOrigin } from './pins-current';
@@ -402,7 +402,7 @@ export function MineCollectionsPageView({
         ) : null}
       </header>
       {page.signedIn ? (
-        <LibraryNavigation
+        <CurrentLibraryNavigation
           current="collections"
           pins={pins}
           collections={loaded ? navigationCollections : []}

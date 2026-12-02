@@ -3,6 +3,7 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import { progressDecimalIssue } from './progress-decimal-input';
 import { ProgressDecimalInput } from './progress-decimal-input-field';
 import { progressAddressIssue, progressIndexAddress } from './progress-address';
+import { LibraryReturnLink } from './library-return-link';
 import { ProgressAddressCorrection } from './progress-address-correction';
 import { Exposure, useOperation } from '../kernel/exposure';
 import { viewerExposureQuery } from '../kernel/viewer-exposure';
@@ -213,18 +214,29 @@ const progressOperations = [
   'progress_session.abandon',
 ] as const;
 
-/** Mounted by the real route: loader provenance is authority only for SSR/initial hydration. */
-export function CurrentViewerProgressIndexPage({
-  loader,
-  requested,
-  returnSelection,
-  sourceReturnTo,
-}: {
+type CurrentViewerProgressIndexProps = {
   loader: CurrentViewerProgressIndex;
   requested: { subjectId?: string; state?: string; mode?: string; profileId?: string; cursor?: string };
   returnSelection?: ProgressIndexReturnSelection | undefined;
   sourceReturnTo?: string | undefined;
-}) {
+};
+
+export function CurrentViewerProgressIndexPage(props: CurrentViewerProgressIndexProps) {
+  return (
+    <>
+      {!props.requested.subjectId && <LibraryReturnLink />}
+      <CurrentViewerProgressIndexContent {...props} />
+    </>
+  );
+}
+
+/** Mounted by the real route: loader provenance is authority only for SSR/initial hydration. */
+function CurrentViewerProgressIndexContent({
+  loader,
+  requested,
+  returnSelection,
+  sourceReturnTo,
+}: CurrentViewerProgressIndexProps) {
   const renderedSession = useSession();
   const client = useQueryClient();
   const router = useRouter();

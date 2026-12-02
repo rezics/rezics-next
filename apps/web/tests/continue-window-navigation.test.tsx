@@ -65,7 +65,7 @@ const readContinueEntries = mock(async (input: { data: { cursor?: unknown } }) =
 mock.module('../src/kernel/exposure', () => ({ prepareExposure: async () => {}, useOperation: () => true }));
 mock.module('../src/session/guard', () => ({ requireSignedIn: async () => {} }));
 mock.module('../src/library/pins-current', () => ({ useCurrentLibraryNavigation: () => ({ data: undefined }) }));
-mock.module('../src/library/library-nav', () => ({ LibraryNavigation: () => null }));
+mock.module('../src/library/library-nav', () => ({ CurrentLibraryNavigation: () => null }));
 mock.module('../src/library/hosted-checkpoint-books', () => ({ HostedCheckpointBooks: () => null }));
 mock.module('../src/library/continue-read', () => ({ readContinueEntries }));
 mock.module('../src/shell/head-context', () => ({

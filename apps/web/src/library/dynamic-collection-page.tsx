@@ -10,7 +10,7 @@ import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynam
 import type { DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
 import { PinControlView, usePinControlActions } from './pin-control';
-import { LibraryNavigation } from './library-nav';
+import { CurrentLibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
 import { CollectionReadActions, CollectionReadMembers } from './collection-reading';
@@ -295,7 +295,7 @@ function DynamicCollectionPageLifetime({
       : null;
   return (
     <div className="w-full min-w-0 space-y-6 text-foreground">
-      <LibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
+      <CurrentLibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
       <article className="w-full min-w-0 space-y-6 text-foreground">
         <CollectionHeader
           collection={current}
