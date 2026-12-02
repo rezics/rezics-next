@@ -40,6 +40,7 @@ export const Route = createFileRoute('/threads/$id')({
           ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
         },
         deps.boardReturn,
+        deps.pollReturn,
       );
       caller.assertReadCurrent();
       caller.retireFromRouteChange();

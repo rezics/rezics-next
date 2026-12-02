@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { bindGlobalReadPreparation } from './global-read-preparation.ts';
 import { platformGateChecks, preparedReadTimes } from './read-bindings.ts';
 
@@ -75,6 +76,7 @@ export type AccessConfig = KernelAccessConfig & { auth?: AuthenticationConfig };
 /** Fixed native checks without mounted routes; call sites are listed in the Access README. */
 export const INTERNAL_ACTIONS: ActionCatalogue = new Map([
   ['gate:any', { anonymous: false }],
+  [`gate:${ACCOUNT_AUTHENTICATOR_GATE}`, { anonymous: false }],
   ['account:manage', { anonymous: false }],
   ['account:delete', { anonymous: false, replay: 'self-account-read' }],
   ['account:assign_reserved_handle', { anonymous: false }],

@@ -295,6 +295,8 @@
         "services/kernel/src/access/shared-history.ts",
         "services/kernel/src/access/derived-access.ts",
         "services/kernel/src/access/gates/admission.ts",
+        "services/kernel/src/access/gates/catalogue.ts",
+        "services/kernel/src/access/gates/messaging-admission.ts",
         "services/kernel/src/access/account-share.sql",
         "services/kernel/src/access/account-share.ts",
         "services/kernel/src/access/account-public-read.sql",
@@ -1047,6 +1049,20 @@
       "postgresPaths": ["services/kernel/src/footprint/**"]
     },
     {
+      "id": "kernel-messaging",
+      "kind": "adapter",
+      "owner": "messaging",
+      "paths": ["services/kernel/src/messaging/**", "services/kernel/db/messaging/**"],
+      "publicEntries": [
+        "services/kernel/src/messaging/contract.ts",
+        "services/kernel/src/messaging/retention.ts",
+        "services/kernel/src/messaging/store.ts"
+      ],
+      "allowedDependencies": [],
+      "capabilities": ["site-messaging"],
+      "postgresPaths": ["services/kernel/src/messaging/**"]
+    },
+    {
       "id": "kernel-platform",
       "kind": "adapter",
       "owner": "platform",
@@ -1166,6 +1182,7 @@
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
+        "kernel-messaging",
         "kernel-library-contract",
         "kernel-memoized",
         "kernel-rating",
@@ -1226,6 +1243,7 @@
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
+        "kernel-messaging",
         "kernel-platform",
         "kernel-rating",
         "kernel-search",

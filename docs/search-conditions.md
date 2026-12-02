@@ -186,7 +186,7 @@ population. Each future owner declares applicability before admission; undefined
 
 Catalogue Search accepts a closed `geo: {window}` operand alongside its existing filter. A window is a viewport,
 radius, containing point, intersecting Earth GeoJSON region, or readable administrative Subject. Administrative
-membership requires the current adopted immediate `schema:containedInPlace` relation and a disclosed location
+membership requires the current immediate parent adopted by the geographic directory and a disclosed location
 for the result. It has independent meaning from a GeoJSON intersection. The saved rule and URL use the same
 normalized operand capped at 16 KiB. [Geo query rules and coordinate limits](geo.md#earth-api)
 

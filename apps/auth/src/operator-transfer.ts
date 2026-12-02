@@ -9,7 +9,12 @@ import {
 } from '@rezics/auth-contract';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
-import { submitSignIn } from './sign-in-transport';
+import {
+  inlineFactorResult,
+  submitInlineAuthentication,
+  type InlineAuthenticationProof,
+  type InlineFactorResult,
+} from './inline-reauthentication';
 import type { AuthPostResult } from './api';
 import { loadAccountSession, type AccountSessionResult } from './account-operations';
 import { managementOperationProfile } from '@rezics/auth-contract';
@@ -489,21 +494,18 @@ export async function submitTransferAttempt(
  * descriptor/key/ref stay saved and a second, explicit confirmation is required. */
 export async function reauthenticateTransfer(
   accountId: string,
-  email: string,
-  password: string,
+  proof: InlineAuthenticationProof,
   isCurrent: () => boolean = () => true,
   signal?: AbortSignal,
-): Promise<TransferFailure | null> {
+): Promise<TransferFailure | InlineFactorResult | null> {
   const current = await loadAccountSession(signal);
   if (current.kind !== 'ready' || current.accountId !== accountId)
     return { kind: 'failure', reason: 'account-changed' };
   if (!isCurrent()) return { kind: 'failure', reason: 'unavailable' };
-  const result = await submitSignIn(
-    '/signin',
-    { email, password, ...OPERATOR_MANAGEMENT_PROFILE },
-    OPERATOR_MANAGEMENT_PROFILE,
-  );
+  const result = await submitInlineAuthentication(proof, OPERATOR_MANAGEMENT_PROFILE);
   if (!isCurrent()) return { kind: 'failure', reason: 'unavailable' };
+  const factor = inlineFactorResult(result, proof);
+  if (factor) return factor;
   if (!result.ok) return failure(result);
   return boundSession(accountId, signal);
 }

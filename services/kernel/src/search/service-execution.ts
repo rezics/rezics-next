@@ -1032,18 +1032,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       };
       if ((filter || hitOptions.properties) && !current)
         throw new ProblemError('semantic_not_ready', { headers: { 'retry-after': '1' } });
-      const area = geoCriteria?.window.kind === 'administrativeArea' ? geoCriteria.window.subjectId : undefined;
-      const includedIn: FilterDocument | undefined =
-        area === undefined ? undefined : { statement: { property: 'schema:containedInPlace', in: [area] } };
-      const catalogueCriteria: SearchFilterDocument | undefined =
-        includedIn === undefined
-          ? filter
-          : filter === undefined
-            ? includedIn
-            : { and: 'and' in filter ? [...filter.and, includedIn] : [filter, includedIn] };
       const admitted = await admitQuery(
         text,
-        catalogueCriteria,
+        filter,
         current ?? undefined,
         request.population !== undefined,
         spoilerThreshold,

@@ -11,9 +11,11 @@ export function StepUpHistoryNotice({ history }: { history: StepUpHistory }) {
       ? m.auth_step_up_return_unknown()
       : history === 'acknowledged'
         ? m.auth_step_up_return_acknowledged()
-        : history === 'refused'
-          ? m.auth_step_up_return_refused()
-          : m.auth_step_up_return_unsent();
+        : history === 'second-factor'
+          ? m.auth_factor_challenge_interrupted()
+          : history === 'refused'
+            ? m.auth_step_up_return_refused()
+            : m.auth_step_up_return_unsent();
   return <AuthNotice role="status">{message}</AuthNotice>;
 }
 
