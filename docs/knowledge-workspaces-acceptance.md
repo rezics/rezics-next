@@ -161,6 +161,20 @@ PublicExport, OwnExport, CopyReview, Copied, StructureChanged and Unavailable; i
 eight locales. These authored fixtures do not substitute for native authorization/source-withdrawal, mounted
 return, visual/accessibility or promoted-revision proof.
 
+### Authoring restore and notebook backup
+
+1. An explicitly granted author exports a saved document, previews the downloaded bytes in an owned notebook,
+   confirms the exact preview, and opens the new private document in the ordinary editor. A changed envelope,
+   changed canonical body, unsupported version, malformed reference manifest or stale placement is refused.
+2. A newly registered account with the exact grant and no notebooks restores a bounded author's backup from
+   its private Knowledge index. Verify the outline order and nesting, regenerated identities, remapped live
+   and exact citations including block anchors, and ordinary disclosure for external citations. The original
+   owner, an anonymous reader and a caller with only the wildcard grant have no authority over the result.
+3. Retry an ambiguous confirmation with the exact request and key. Verify that the same receipt identifies the
+   only created result. Changing the reviewed file under the same key conflicts. Malformed or oversized
+   backups and rejected writes leave no partial notebook. A restored document has one private saved revision
+   and inherits no publication selection, source grant or media claim.
+
 ### Audience, lists and cache equivalence
 
 One endpoint may return public facts, public contributions and A's private attachments. Prove audience handling for
