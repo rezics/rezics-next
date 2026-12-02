@@ -149,8 +149,15 @@ function TagHierarchyRow({ row, workId }: { row: WorkTagSourceRow; workId: WorkT
               {label}
             </a>
             {spoiler !== null && (
-              <sup data-slot="work-tag-source-spoiler" title={spoiler} className="ms-0.5 text-muted-foreground">
-                <span aria-hidden="true">{spoiler === 'Minor spoiler' ? 'sp' : 'sp!'}</span>
+              <sup
+                data-slot="work-tag-source-spoiler"
+                title={spoiler}
+                className={cn(
+                  'ms-0.5 text-muted-foreground',
+                  spoiler === 'Major spoiler' && 'font-semibold text-destructive',
+                )}
+              >
+                <span aria-hidden="true">S</span>
                 <span className="sr-only">{spoiler}</span>
               </sup>
             )}
