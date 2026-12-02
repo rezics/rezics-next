@@ -2,6 +2,7 @@ import { Type, type Static } from 'typebox';
 import { Check } from 'typebox/schema';
 import type { BatchCommand, BatchStatement } from '@rezics/definitions/bulk';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { isTargetSlottedClassification } from '@rezics/definitions/contract';
 import { ImportTransportError, type MediaVariantDecision, type ReviewedSubjectRead } from '../../api/import-client.ts';
 import { GLOBAL_CONTEXT } from '../../api/public-bulk-client.ts';
 import { observePersonIdentity, personIdentityForSource } from './showcase-person-identity.ts';
@@ -14,8 +15,11 @@ import type { ShowcaseRelationSlot } from './showcase-publication-contract.ts';
 export function relationSlot(statement: BatchStatement): ShowcaseRelationSlot | undefined {
   const relation = bundledRelease.properties[statement.property.id]?.relation;
   const target = statement.value.type === 'value' ? statement.value.content : undefined;
-  // Classification uses the property slot except for the released Person occupation relation.
-  if (!relation || (relation.group === 'classification' && statement.property.id !== 'wdt:P106')) return;
+  if (
+    !relation ||
+    (relation.group === 'classification' && !isTargetSlottedClassification(statement.property.id, relation))
+  )
+    return;
   if (typeof target !== 'string' || !nativeUuid.test(target)) return;
   const qualifier = statement.qualifiers?.find(({ property }) => property.id === relation.slotKey);
   const key = qualifier?.value.type === 'value' ? qualifier.value.content : undefined;
