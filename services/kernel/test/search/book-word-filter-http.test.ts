@@ -451,6 +451,17 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(expanded[0]).toBe(missingCount.id);
     await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, withNewBook);
 
+    const readSelectedParent = async () => {
+      const { rows } = await fixture.inspect<{ registration: string; bootstrap: string }>(
+        `SELECT registration,bootstrap::text FROM search.discovery_book_view
+         WHERE partition_no=0 AND prefix=$1 AND release_digest=$2 AND generation=$3`,
+        [prefix, fixture.release.digest, selected.generation],
+      );
+      return rows[0];
+    };
+    const parentBeforeWithdrawal = await readSelectedParent();
+    expect(parentBeforeWithdrawal).toBeDefined();
+    const survivors = expanded.filter((id) => id !== edge.id);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     // A worker shutdown closes its dependency gates. Restart through normal worker boot.
     await native.backgroundWork('paused');
@@ -467,10 +478,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(await visibleOn(selected.index, [edge.id])).toBe(1);
       const current = await send(10);
       if (current.response.status === 200) {
-        exactHits(
-          page(current, selected.generation).hits,
-          expanded.filter((id) => id !== edge.id),
-        );
+        exactHits(page(current, selected.generation).hits, survivors);
       } else {
         expect([
           [503, 'index_not_ready'],
@@ -483,10 +491,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       await native.backgroundWork('running');
     }
     try {
-      await afterPublication(
-        'Normal publication never restored the complete current page',
-        expanded.filter((id) => id !== edge.id),
-      );
+      await afterPublication('Normal publication never restored the complete current page', survivors);
+      expect(await readSelectedParent()).toEqual(parentBeforeWithdrawal);
+      exactHits(page(await send(10, undefined, 'editor'), selected.generation).hits, survivors);
     } catch (error) {
       try {
         await diagnosePublication('withdrawal');
