@@ -86,8 +86,15 @@ export async function readPlaceGeometryPins(
 ): Promise<Set<string>> {
   if (exactVersions.length > PLACE_LOOKUP_MAX_LIMIT) throw new RangeError('Too many place geometry references');
   if (!exactVersions.length) return new Set();
-  const ids = exactVersions.map((ref) => ref.subjectId);
-  const versions = exactVersions.map((ref) => ref.versionId);
+  const requested = new Map<string, string | null>();
+  for (const { subjectId, versionId } of exactVersions) {
+    const previous = requested.get(subjectId);
+    requested.set(subjectId, previous === undefined || previous === versionId ? versionId : null);
+  }
+  const readableRequests = [...requested].filter((entry): entry is [string, string] => entry[1] !== null);
+  if (!readableRequests.length) return new Set();
+  const ids = readableRequests.map(([subjectId]) => subjectId);
+  const versions = readableRequests.map(([, versionId]) => versionId);
   const readPins = () =>
     withBoundedReadConnection(pool, deadline, async (client) =>
       client.query<{ subject_id: string; version_id: string; geometry_version_id: string; source: PlaceSource }>(
