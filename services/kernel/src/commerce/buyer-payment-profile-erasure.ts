@@ -1,0 +1,80 @@
+import type { Pool } from 'pg';
+import { noEffect, runCommand } from '../command/command.ts';
+import { withConnection } from '../database/pool.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { paymentProfileScope, type BuyerPaymentMethodsRail } from './buyer-payment-methods.ts';
+import removeMethods from './erasure-payment-methods.sql';
+import removeProfile from './erasure-payment-profile-delete.sql';
+import readProfile from './erasure-payment-profile-read.sql';
+import recordProviderErased from './erasure-payment-profile-record.sql';
+import removeSetups from './erasure-payment-setups.sql';
+
+async function deleteProviderCustomer(
+  rail: BuyerPaymentMethodsRail,
+  scope: ReturnType<typeof paymentProfileScope>,
+  knownCustomerId: string | null,
+): Promise<'deleted' | 'pending' | 'provider_unavailable'> {
+  try {
+    const customerId = knownCustomerId ?? (await rail.provider.findPaymentProfileCustomer(scope))?.customerId;
+    // An armed operation may have reached Stripe. Search absence and a request still in flight
+    // are indistinguishable, so erasure needs positive evidence for the exact Customer.
+    if (!customerId) return 'pending';
+    await rail.provider.deletePaymentProfileCustomer({ ...scope, customerId });
+    return 'deleted';
+  } catch {
+    return 'provider_unavailable';
+  }
+}
+
+/** One bounded page under the committed Account erasure barrier. */
+export async function eraseBuyerPaymentProfile(
+  pool: Pool,
+  accountId: string,
+  rail: BuyerPaymentMethodsRail,
+): Promise<'more' | 'done' | 'pending' | 'provider_unavailable'> {
+  const route = routeOf(accountId);
+  if (route === null) throw new TypeError('Invalid payment profile erasure account');
+  const key = { route, buyer_account_id: accountId, provider_namespace: rail.providerNamespace };
+  const profile = await withConnection(pool, (client) => readProfile.run(client, key));
+  if (!profile) return 'done';
+
+  if (!profile.providerErased && profile.firstAttemptAt !== null) {
+    const scope = paymentProfileScope(key, profile);
+    const deleted = await deleteProviderCustomer(rail, scope, profile.customerId);
+    if (deleted !== 'deleted') return deleted;
+  }
+
+  const result = await runCommand<'more' | 'done' | 'pending'>(
+    pool,
+    {
+      partition: partitionOf(route),
+      basis: {
+        actorAccountId: '00000000-0000-8000-8000-000000000001',
+        clientId: 'internal-commerce-erasure',
+        requestedBy: null,
+      },
+    },
+    async (tx) => {
+      const current = await readProfile.run(tx, key);
+      if (!current) return noEffect('done');
+      if (
+        current.profileRevision !== profile.profileRevision ||
+        current.firstAttemptAt !== profile.firstAttemptAt ||
+        (!current.providerErased && current.customerId !== profile.customerId)
+      )
+        return noEffect('pending');
+      if (!current.providerErased)
+        await recordProviderErased.run(tx, { ...key, profile_revision: current.profileRevision });
+
+      const changed = (value: 'more' | 'done') => ({
+        value,
+        events: [{ type: 'com.rezics.commerce.payment_profile.updated.v1', subject: current.profileRevision, data: {} }],
+      });
+      if ((await removeMethods.run(tx, key)).length === 100) return changed('more');
+      if ((await removeSetups.run(tx, key)).length === 100) return changed('more');
+      await removeProfile.run(tx, { ...key, profile_revision: current.profileRevision });
+      return changed('done');
+    },
+  );
+  return result.value;
+}
