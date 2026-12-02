@@ -2,11 +2,12 @@ import { Pool } from 'pg';
 import { dropTestDatabase } from './drop-test-database.ts';
 
 /** Clone the migrated fixture without connecting to its source or leaving a live session on it. */
-export async function openIsolatedDatabase() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated Kernel test database');
-  const url = new URL(process.env.DATABASE_URL);
+export async function openIsolatedDatabase(source: 'DATABASE_URL' | 'GEO_TEST_DATABASE_URL' = 'DATABASE_URL') {
+  const address = process.env[source];
+  if (!address) throw new Error(`${source} must name the test database template`);
+  const url = new URL(address);
   const template = decodeURIComponent(url.pathname.slice(1));
-  if (!template) throw new Error('DATABASE_URL must name the migrated Kernel test database');
+  if (!template) throw new Error(`${source} must name the test database template`);
   const name = `kernel_test_${crypto.randomUUID().replaceAll('-', '')}`;
   const postgres = new URL(url);
   postgres.pathname = '/postgres';

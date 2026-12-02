@@ -204,8 +204,6 @@ test('only adoption exposes names, postal addresses and geometry of the selected
     f.adopt(candidate, null, { parents: [{ claimId: parentClaim, subjectId: incorrectParent }], geometry }),
   ).rejects.toBeInstanceOf(PlaceConflictError);
   await expect(f.adopt(candidate, null, { parents, geometry: { claimId: parentClaim } })).rejects.toBeInstanceOf(
-    PLACE_IMPORT_PROPOSED,
-    PLACE_SELECTION_CHANGED,
     PlaceConflictError,
   );
   const adoption = { ...candidate, expectedVersionId: null, parents, geometry };
@@ -253,8 +251,6 @@ test('updates compare source and selection versions and require explicit corresp
   await expect(f.adopt(conflicting, revised.versionId)).rejects.toBeInstanceOf(PlaceConflictError);
   const correction = await f.propose(corrected, snapshot('Q830004', '712', 'Corrected Location'));
   await expect(f.adopt(correction, null, { previousSourceSubjectId: original })).rejects.toBeInstanceOf(
-    PLACE_IMPORT_PROPOSED,
-    PLACE_SELECTION_CHANGED,
     PlaceConflictError,
   );
   const retirement = {
@@ -288,8 +284,6 @@ test('merge, split and withdrawal remove current matches and retain retired evid
     transition: { kind: 'merge', successorId: survivor },
   } as const;
   await expect(retirePlace(pool, merge, f.command('geo:manage', original, merge), f.write)).rejects.toBeInstanceOf(
-    PLACE_IMPORT_PROPOSED,
-    PLACE_SELECTION_CHANGED,
     PlaceConflictError,
   );
   f.subjects.set(original, { type: 'schema:Place', redirect: survivor });
