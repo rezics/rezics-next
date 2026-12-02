@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { PageStory, pageReady } from './page';
 import { visualNovelZoneIds } from '../zones/candidates/visual-novel';
 
@@ -25,7 +26,7 @@ function routePath(zoneId: string, route = ''): string {
 }
 
 async function readZone(zoneId: string, route = ''): Promise<Response> {
-  return fetch(`/api/zones/${zoneId}:readPage`, {
+  return fetch(`${storyKernelOrigin}/v1/zones/${zoneId}:readPage`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ target: { route } }),

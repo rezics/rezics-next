@@ -62,17 +62,17 @@ export const AdmittedFictionalPreview: Story = {
     const main = within(canvasElement).getByRole('main');
     await within(main).findByRole('heading', { name: 'Books' });
     await within(main).findByRole('link', {
-      name: 'The Archive of Quiet Stars',
+      name: /^The Archive of Quiet Stars/,
     });
-    await within(main).findByRole('link', { name: 'Salt Beneath the Orchard' });
+    await within(main).findByRole('link', { name: /^Salt Beneath the Orchard/ });
     const winter = await within(main).findByRole('link', {
-      name: 'The Mapmaker’s Winter',
+      name: /^The Mapmaker’s Winter/,
     });
     const href = winter.getAttribute('href');
     const subjectPath = new URL(href ?? '', window.location.href).pathname;
-    await expect(href).toMatch(new RegExp(`/subjects/${BOOK_CANDIDATE_SUBJECT_IDS.winter}(?:$|[?#])`));
-    await expect(subjectPath).toMatch(new RegExp(`/subjects/${BOOK_CANDIDATE_SUBJECT_IDS.winter}$`));
-    await expect(subjectPath).not.toContain(`/zones/${BOOK_CANDIDATE_ZONE_IDS.admitted}/subjects/`);
+    await expect(subjectPath).toMatch(
+      new RegExp(`/zones/${BOOK_CANDIDATE_ZONE_IDS.admitted}/subjects/${BOOK_CANDIDATE_SUBJECT_IDS.winter}$`),
+    );
 
     await userEvent.click(winter);
     await within(canvasElement).findByRole('heading', { name: 'The Mapmaker’s Winter' });
@@ -82,7 +82,7 @@ export const AdmittedFictionalPreview: Story = {
         link instanceof HTMLAnchorElement &&
         new URL(link.href, window.location.href).pathname.endsWith(`/zones/${BOOK_CANDIDATE_ZONE_IDS.admitted}`),
     );
-    if (!returnLink) throw new Error('The canonical Subject page lost its Books Zone visit context.');
+    if (!returnLink) throw new Error('The routed Subject page lost its Books Zone visit context.');
     await userEvent.click(returnLink);
     await within(canvasElement).findByRole('heading', { name: 'Books' });
   },
@@ -137,7 +137,7 @@ export const Sparse: Story = {
     const main = within(canvasElement).getByRole('main');
     await within(main).findByRole('heading', { name: 'Books' });
     await within(main).findByText(/one fictional book work with no author, publication date or word count recorded/i);
-    await within(main).findByRole('link', { name: 'The Mapmaker’s Winter' });
+    await within(main).findByRole('link', { name: /^The Mapmaker’s Winter/ });
   },
 };
 

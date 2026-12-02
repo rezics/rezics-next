@@ -1,17 +1,19 @@
 import type { ZoneHeaderMode } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
-import { Link, useLocation, type AnyRouter, type LinkComponentProps } from '@tanstack/react-router';
+import { Link, useLocation, useMatches, type AnyRouter, type LinkComponentProps } from '@tanstack/react-router';
 import { ArrowRight, BookOpen, ChevronRight, Compass, History, MapPin, Users } from 'lucide-react';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { StoryPagePresentation } from '../../../.storybook/route-root';
 import { localizeHref } from '../../paraglide/runtime.js';
 import type { DiscoveryPage } from '../../search/discovery';
-import { PageStory, type PageStoryContext } from '../page';
+import { PageStory, type PageStoryContext, type PreparePageFixture } from '../page';
+import type { ZonePageRouteOutcome } from '../../zones/zone-read';
 import type { SecondaryCrumb } from '../../shell/secondary-navigation';
 import { ZoneShell } from '../../zones/zone-shell';
 import {
   archiveName,
   archivePath,
+  archiveZone,
   cataloguePath,
   categories,
   categoryIds,
@@ -34,6 +36,7 @@ import {
   groups,
   groupsIn,
   orderedCharacters,
+  readSiltglassPage,
   readingPath,
   seriesPath,
   seriesSummary,
@@ -142,16 +145,6 @@ function prepareArchiveCatalogueSearch() {
     globalThis.fetch = previous;
   };
 }
-const archiveZone = {
-  id: archivePath.split('/').at(-1)!,
-  revision: '1',
-  labels: zoneConfiguration.labels,
-  primaryLanguage: zoneConfiguration.primaryLanguage,
-  visibility: 'public' as const,
-  appearance: {},
-  navigation: zoneConfiguration.pages.map(({ route }) => ({ route })),
-};
-
 function ArchiveLink(props: LinkComponentProps<'a', AnyRouter, string, string, string, ''>) {
   return <Link<AnyRouter, string, string> activeOptions={{ exact: true }} {...props} />;
 }
@@ -181,11 +174,20 @@ function archiveTrail(path: string): SecondaryCrumb[] {
 function SiltglassPresentation({ children }: { children: ReactNode }) {
   const path = useLocation({ select: (location) => location.pathname });
   const { headerMode, catalogueSearch } = useContext(ArchivePresentation);
+  const routed = useMatches({
+    select: (matches) => matches.at(-1)?.loaderData as ZonePageRouteOutcome | undefined,
+  });
   const menu = useMemo(() => siltglassMenu(path), [path]);
-  const view =
-    path === archivePath || path.startsWith(`${archivePath}/`)
-      ? configuredViews.get(path.slice(archivePath.length + 1))
-      : undefined;
+  const route =
+    path === archivePath || path.startsWith(`${archivePath}/`) ? path.slice(archivePath.length + 1) : undefined;
+  const savedPage = routed?.kind === 'page' && routed.page.zone.id === archiveZone.id ? routed.page : undefined;
+  if (
+    route !== undefined &&
+    savedPage &&
+    JSON.stringify(savedPage.document) !== JSON.stringify(readSiltglassPage(route)?.document)
+  )
+    return children;
+  const view = route === undefined ? undefined : configuredViews.get(route);
   const entry = records.find((item) => entryPath(item.id) === path);
   let page: ReactNode;
   if (view) page = <ConfiguredPage view={view} />;
@@ -195,7 +197,7 @@ function SiltglassPresentation({ children }: { children: ReactNode }) {
   return (
     <div lang="en" className="min-w-0">
       <ZoneShell
-        zone={{ ...archiveZone, headerMode }}
+        zone={savedPage?.zone ?? { ...archiveZone, headerMode }}
         locale="en"
         menu={menu}
         branding={{ avatar: northSill, artwork: headerArtwork }}
@@ -976,20 +978,28 @@ export function SiltglassEncyclopedia({
   headerMode = zoneConfiguration.headerMode,
   catalogueSearch = false,
   onReady,
+  visitor = 'Signed Out',
+  prepareFixture,
+  previewNewTabs = false,
 }: {
   initialPath?: string;
   headerMode?: ZoneHeaderMode;
   catalogueSearch?: boolean;
   onReady?: (context: PageStoryContext) => void | (() => void);
+  visitor?: 'Signed In' | 'Signed Out';
+  prepareFixture?: PreparePageFixture;
+  previewNewTabs?: boolean;
 }) {
+  const prepare = prepareFixture ?? (catalogueSearch ? prepareArchiveCatalogueSearch : undefined);
   return (
     <StoryPagePresentation value={SiltglassPresentation}>
       <ArchivePresentation value={{ headerMode, catalogueSearch }}>
         <PageStory
-          visitor="Signed Out"
+          visitor={visitor}
           path={initialPath}
+          previewNewTabs={previewNewTabs}
           {...(onReady ? { onReady } : {})}
-          {...(catalogueSearch ? { prepareFixture: prepareArchiveCatalogueSearch } : {})}
+          {...(prepare ? { prepareFixture: prepare } : {})}
         />
       </ArchivePresentation>
     </StoryPagePresentation>
