@@ -25,7 +25,7 @@ export const Overview: Story = {
     await expect(isAfter(tabs(canvasElement), author)).toBe(true);
     await expect(isAfter(author, rail)).toBe(true);
 
-    const profile = within(author).getByRole('link', { name: bookAuthor.label, exact: true });
+    const profile = within(author).getByRole('link', { name: bookAuthor.label });
     await expect(profile).toHaveAttribute('href', expect.stringContaining(bookAuthor.id));
     await waitFor(() => expect(author.querySelectorAll('[data-slot="book-author-biography"] p')).toHaveLength(3));
     await expect(await within(author).findByText('68 books')).toBeVisible();

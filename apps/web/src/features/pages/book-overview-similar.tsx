@@ -28,7 +28,6 @@ export function BookOverviewSimilar({ node }: { node: string }) {
   const state = useOverview(node);
   if (!state) return null;
   if (!state.section?.ok) return <OutgoingRelations id={node} property={similarBookProperty} />;
-  if (state.section.read.kind !== 'relations') return null;
   const { section, value } = state;
   const items = statementItems(section, similarBookProperty, 12, value)?.items;
   const unique = new Map<string, Item>();
