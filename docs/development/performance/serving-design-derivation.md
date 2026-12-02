@@ -91,10 +91,24 @@ fleet, engine, reranking and suggestion timings answer different questions from 
 with exact continuation and live authorization while durable creates run on host A.
 [Live-shop browser study](https://aqurate.ai/en/blog/how-fast-is-ecommerce-site-search-we-tested-6-vendors-on-55-live-shops)
 
-Open Library illustrates the domain response contract without publishing a latency benchmark. Its
-Solr-backed response supplies Work and Edition fields for several books in one page. Archive availability
-is an explicit extra request operand. It distinguishes edition language preference from a language filter.
-[Open Library Search API](https://openlibrary.org/dev/docs/api/search)
+Open Library and Wellcome Collection are the closest references for catalogue reads. Open Library assembles
+Work, Edition, author and redirect inputs on its publication path and serves Work and Edition fields from
+Solr in the same page. The updater polls every 5 s and sends a batch at 100 updates or 60 s. Wellcome
+builds multilingual title and contributor fields in its pipeline, applies genre and date filters in the
+catalogue API, and reads live authenticated item status from the owning system. Their public pagination
+uses page numbers or offsets. The published contracts give no comparable latency percentile or guarantee
+of exact continuation across a withdrawal.
+[Open Library publishing](https://docs.openlibrary.org/advanced/solr.html#expected-behavior-and-timings) ·
+[Open Library Search API](https://openlibrary.org/dev/docs/api/search) ·
+[Wellcome query structure](https://docs.wellcomecollection.org/catalogue-api/search/current_queries/works) ·
+[Wellcome API](https://developers.wellcomecollection.org/api/catalogue) ·
+[Wellcome current item status](https://github.com/wellcomecollection/catalogue-api#usage)
+
+Delivery Hero reports an end-to-end service p95 of about 100 ms for its production catalogue search after
+moving to OpenSearch. It keeps an indexed product catalogue for lexical retrieval and routes the
+separate vector retrieval by market. The reported boundary ends at the service, with browser time and
+REZICS's current authorization, exact cursor and Create commitments outside it.
+[Delivery Hero search report](https://aws.amazon.com/blogs/big-data/transforming-search-at-delivery-hero-a-migration-journey-to-opensearch-service-with-radial-search/)
 
 For the ordinary Book interaction, measure from the user's submitted title or filter edit to a complete,
 clickable, correctly ranked page. The initial engineering target is p95 at or below 200 ms for the first
@@ -134,15 +148,60 @@ publisher once and have readers check the compact exact receipt and current guar
 [Native withdrawal control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-withdrawal-parent-native-d9dbbc68e1af.log) ·
 [Rejected full repair](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-reconcile-current-7bb57451beb3.log)
 
+The local receipt path at `da3eb4b5931e` attaches one settled withdrawal through handoff, START,
+FINAL and restore. Its PostgreSQL controls include a 50-result page spanning 50 homes. They leave
+ordinary HTTP recovery and full-page accounting open. The admitted Book shape accepts 64 distinct
+tag literals, and the four roles charge the same 1,000-key HTTP request meter. With `t` tag literals,
+capture charges at least `66 + 4t`, handoff `79 + 4t`, and each of START and FINAL `100 + 4t`.
+Those roles alone charge `345 + 16t`, already 1,001 at 41 tags and 1,369 at 64, before other
+admission, returned candidates or refill. The receipt path is evidence for a narrow recovery
+shape. The repeated tag proof cannot serve the full admitted family.
+[Book request gate](../../../services/kernel/src/search/discovery-request.ts) ·
+[Source role charges](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
+[Population role charges](../../../services/kernel/src/semantic/public-filter-coverage-population.ts) ·
+[Page meter](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+For wider recovery, bind validated literal dependencies to a Semantic-owned version at capture.
+Before each subsequent release point, compare the version using a fixed point read. When it moves,
+admit only an exact bounded set of intervening changes proven disjoint from the request dependencies.
+Tag visibility, type, redirects and owner movement must all advance or invalidate that authority
+where they can change the proof. Keep the active Definitions release and Search copy identity as
+separate guards. The existing nontransactional canonical sequence can advance before its writer
+commits. The title input revision covers subject and redirect writes but needs independent owner
+movement and erasure authority. A transactional cut must cover all sources used by the tag
+visibility read. First compare a 64-tag page with an unrelated tag edit and a relevant redirect
+injected between START and FINAL. Require the complete exact page within its original work limit
+for the unrelated edit and a current proof or safe restart for the relevant one. A global version
+that forces every reader to restart on every unrelated edit is a useful control for invalidation
+correctness and an inadequate steady-state serving design.
+
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
 and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
 candidate validation, detail composition and FINAL. A warm title trace made 109 PostgreSQL submissions
-for one successful hit. The first paired observations should isolate fixed validation and response
-assembly on small pages. Include one paired engine replay with profiling on
-and off, since the installed mixed reader requests the Profile API for every ranked batch. Keep exact
-order, match evidence and examined-work accounting while evaluating the profiler's cost. Change the
-largest measured interval first and rerun the same bounded comparison before commissioning another
-full load window. [Warm Search trace](relationship-search.md) ·
+for one successful hit. The installed compound HTTP trace at `ffd68346bb5a5` is a separate sample.
+The first exact page took 681.51 ms, and its split pages took 293.69 and 213.78 ms. Allocation to
+CAPTURE was 143.28 ms, CAPTURE to QUERY was 222.62 ms and QUERY to emitted FINAL was 255.29 ms,
+including candidate checks and presentation. Even if the last interval took zero time and every
+other interval stayed fixed, the first HTTP sample would still take 426.22 ms before browser work.
+Neither sample establishes today's percentile or a measured improvement.
+[Compound stage receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/continuation.md#measured-request-stages-and-an-immutable-release-read-removed) ·
+[Warm Search trace](relationship-search.md)
+
+The first paired page should record registration and Source admission, PIT attach and engine wall time,
+owner candidate and card reads, final currentness and HTTP response separately. In the browser, use the
+two actual Book query forms and record page release and the additional request for refinement options.
+Use one successful singleton and one multi-result first page with a tie at the cursor boundary. Capture
+the same findings during a subsequent ordinary publication, including response refusals and retries.
+Compare the absolute foreground savings against the whole first-page gap. A code change confined to a
+single short stage cannot account for that gap. The current structural candidates are reuse of the
+publisher's ready view in admission and page-sized reads of current identity, relations and card facts
+under the required owner observations. Stage evidence should decide which cut to implement next.
+
+Include a paired engine replay with profiling on and off, since the installed mixed reader requests
+the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work
+accounting in production until there is an equivalent justified charge. Change the largest measured
+avoidable interval first and rerun the same bounded comparison before another full load window.
+[Browser refinement boundary](relationship-search.md#physical-activation-and-book-readiness) ·
 [Mixed ranked dispatch](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [OpenSearch profiling cost and exclusions](https://docs.opensearch.org/latest/api-reference/search-apis/profile/)
 
