@@ -1996,7 +1996,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -2639,6 +2639,28 @@ CREATE TABLE content.erasure_fence (
     closed_at timestamp with time zone,
     CONSTRAINT erasure_fence_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT erasure_fence_closed_at_check CHECK (((closed_at IS NULL) OR isfinite(closed_at)))
+);
+
+
+--
+-- Name: favorite; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.favorite (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    favorite_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid,
+    note text,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    ranked_at timestamp with time zone NOT NULL,
+    CONSTRAINT favorite_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
+    CONSTRAINT favorite_note_check CHECK ((char_length(note) <= 1000)),
+    CONSTRAINT favorite_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
+    CONSTRAINT favorite_time_check CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(ranked_at) AND (updated_at >= created_at) AND (ranked_at >= created_at)))
 );
 
 
@@ -4687,9 +4709,11 @@ CREATE TABLE content.notice (
     report_id uuid,
     source_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
+    geo_context jsonb,
     CONSTRAINT notice_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
     CONSTRAINT notice_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
-    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'moderation_decision'::text]))),
+    CONSTRAINT notice_geo_context_check CHECK ((((kind = 'geo_subscription'::text) AND (geo_context IS NOT NULL) AND (jsonb_typeof(geo_context) = 'object'::text)) OR ((kind <> 'geo_subscription'::text) AND (geo_context IS NULL)))),
+    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
     CONSTRAINT notice_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -4721,7 +4745,7 @@ CREATE TABLE content.notice_finalization (
     sent boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,
     CONSTRAINT notice_finalization_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
-    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text]))),
+    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'geo_subscription'::text]))),
     CONSTRAINT notice_finalization_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -6147,6 +6171,22 @@ ALTER TABLE ONLY content.edition_publication
 
 ALTER TABLE ONLY content.erasure_fence
     ADD CONSTRAINT erasure_fence_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: favorite favorite_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.favorite
+    ADD CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id);
+
+
+--
+-- Name: favorite favorite_route_account_id_thread_id_post_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.favorite
+    ADD CONSTRAINT favorite_route_account_id_thread_id_post_id_key UNIQUE NULLS NOT DISTINCT (route, account_id, thread_id, post_id);
 
 
 --
@@ -7773,6 +7813,20 @@ CREATE INDEX conversation_notice_mute_due_idx ON content.conversation_notice_mut
 --
 
 CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_mute USING btree (route, unmuted_at, account_id, thread_id) WHERE (unmuted_at IS NOT NULL);
+
+
+--
+-- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, created_at, favorite_id);
+
+
+--
+-- Name: favorite_ranked_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, ranked_at, favorite_id);
 
 
 --

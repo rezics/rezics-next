@@ -8,6 +8,7 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Accounts and platform gates](accounts.md)
 - [Semantic catalogue and Zones](semantic.md)
 - [Search and composition](search.md)
+- [Geo](geo.md) — closed by default behind individual account grants
 - [Content and communities](content.md)
 - [Subject-connected knowledge workspaces](knowledge-workspaces.md) — Content owns the coordinating contract
 - [Commerce](commerce.md) — closed; inactive by default

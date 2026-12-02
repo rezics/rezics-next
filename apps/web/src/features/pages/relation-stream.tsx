@@ -36,6 +36,8 @@ import {
 import { StreamHeading, type StreamHeadingLevel } from './view-heading';
 import { workCastAdmitted, WORK_VOICE_PROPERTY } from '../catalogue/work-cast/model';
 import { WorkCastWindow, type WorkCastNavigation } from '../catalogue/work-cast/view';
+import { VisualNovelCharacters } from './visual-novel-characters/view';
+import { characterProperty, visualNovelCharacterRows, visualNovelType } from './visual-novel-characters/model';
 
 let nextRelationIncarnation = 0;
 let nextSectionIncarnation = 0;
@@ -744,6 +746,23 @@ function StreamState({
           creditVisit={currentCreditVisit}
           navigation={castNavigation}
           {...(evidenceVisit ? { itemVisit: evidenceVisit } : {})}
+        />
+      ) : view === 'characters' &&
+        value.subjectType === visualNovelType &&
+        visiblePage?.ok &&
+        visiblePage.read.kind === 'relations' &&
+        visiblePage.read.property === characterProperty &&
+        !visibleError ? (
+        <VisualNovelCharacters
+          characters={(level) => visualNovelCharacterRows(items, visiblePage, value, level)}
+          locale={value.locale}
+          reader={value.reader}
+          link={value.link}
+          empty={
+            <p role="status">
+              {cursor ? m.public_read_sparse({}, options) : m.subject_relation_empty_page({}, options)}
+            </p>
+          }
         />
       ) : items.length ? (
         <CoverList
