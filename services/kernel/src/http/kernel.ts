@@ -76,6 +76,8 @@ import { exposureRoutes } from '../access/gates/routes.ts';
 import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { readPublicIdentityObservations } from '../access/account-data.ts';
 import { achievementRoutes } from '../achievement/routes.ts';
+import { messagingRoutes } from './messaging.ts';
+import { messagingDeliveryRoutes } from './messaging-delivery.ts';
 import { createNativeAchievementProfilePublicationReader } from '../achievement/post-observation-native.ts';
 import { createRealmMembership } from '../community/membership.ts';
 type RealmParticipationCheck = ReturnType<CommunityDeclaration['createParticipation']>;
@@ -738,6 +740,12 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       pool: dependencies.pool,
       testFunding: dependencies.economyTestFunding,
     });
+  messagingRoutes(app as unknown as ReturnType<typeof createApp>, dependencies.pool, tokens);
+  messagingDeliveryRoutes(app as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    tokens,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   let achievementProfilePublication: ReturnType<typeof createNativeAchievementProfilePublicationReader> | undefined;
   achievementRoutes(app as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
@@ -1408,6 +1416,8 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof achievementRoutes> &
+  ReturnType<typeof messagingRoutes> &
+  ReturnType<typeof messagingDeliveryRoutes> &
   ReturnType<typeof contributionProgressRoutes> &
   ReturnType<typeof checkInRoutes> &
   ReturnType<typeof economyPredictionRoutes> &

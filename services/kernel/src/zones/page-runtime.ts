@@ -3,7 +3,10 @@ import {
   planReads,
   platformRegistry,
   readCost,
+  type CompositionDocument,
+  type GeoTypeListRead,
   type PageRead as CompositionPageRead,
+  type PageReadPlan,
 } from '@rezics/composition';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
 import canonicalize from 'canonicalize';
@@ -17,7 +20,7 @@ import { PageReadBudget, preparePageRead, readPage, type PageRead } from '../pre
 import { observeComposedSlot, uniqueCanonicalRows } from '../search/index.ts';
 import type { Actor } from '../request/access.ts';
 import { validateHitOptions } from '../search/hits.ts';
-import { activeRelease } from '../semantic/definitions.ts';
+import { activeRelease, readRelease } from '../semantic/definitions.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
 import { decodeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -34,6 +37,9 @@ import {
 } from './membership.ts';
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneReplayPosition } from './union.ts';
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
+import { readZoneGeoList, zoneGeoTypeList, zoneNativeListCount } from './geo-list.ts';
+
+type SelectedZonePage = Awaited<ReturnType<ReturnType<typeof requireZoneResourceRuntime>['reads']['page']>>;
 
 /** Match `readPage`'s search canonical form so Zone-restricted results cannot leak into a global TypeList dispatch. */
 export function zoneObservedReadKey(descriptor: PageRead, languages?: readonly string[]): string {
@@ -49,6 +55,7 @@ async function zoneTypeListMembership(
 ): Promise<ZoneMembership | { status: 404; body: { code: 'not_found' } }> {
   const { descriptor, ...base } = input;
   if (descriptor.kind === 'search') {
+    if (descriptor.body.geo !== undefined) return zoneUnavailable();
     return createZoneMembership(dependencies, {
       ...base,
       order: descriptor.body.sort,
@@ -107,6 +114,102 @@ async function zoneTypeListMembership(
       const match = await streams[0].member(id, pending);
       return { ...match, source: 0 };
     },
+  };
+}
+
+async function composeZoneGeoPage(input: {
+  dependencies: ZoneSourceDependencies & { tokens: KeyRing };
+  request: Parameters<typeof composeZonePage>[1];
+  selected: SelectedZonePage;
+  profile: string;
+  route: string;
+  document: CompositionDocument;
+  plan: PageReadPlan;
+  list: [key: string, descriptor: GeoTypeListRead];
+  languages: readonly string[] | undefined;
+}) {
+  const { dependencies, request, selected, profile, route, document, plan, list, languages } = input;
+  const [listKey, descriptor] = list;
+  const { actor, deadline, id } = request;
+  const admitGeo = () =>
+    admitGroup({
+      pool: dependencies.pool,
+      access: () => dependencies.access,
+      actor,
+      group: 'geo_read',
+      clientAction: 'geo:read',
+      deadline,
+      clock: dependencies.clock,
+    });
+  await admitGeo();
+  if (zoneNativeListCount(plan) !== 1 || !selected.sources.scopes.length || selected.sources.mounts.length)
+    return zoneUnavailable();
+  const consumer = zoneDigest({ id, profile, route, sources: selected.sources, descriptor });
+  const cursor = new URL(request.request.url).searchParams.get('cursor');
+  const release = await readRelease(dependencies.pool, selected.sources.releaseDigest);
+  if (!release) return zoneUnavailable();
+  const budget = new PageReadBudget();
+  budget.admit(
+    Object.keys(plan.reads).length,
+    Object.values(plan.reads).reduce((sum, read) => sum + readCost(read), 0),
+  );
+  budget.charge(readCost(descriptor));
+  const session = {
+    ring: dependencies.tokens,
+    scope: actor.kind === 'account' ? `account:${actor.accountId}` : 'anonymous',
+  };
+  const page = await readPage({
+    dispatch: request.dispatch,
+    incoming: request.request,
+    reads: Object.fromEntries(Object.entries(plan.reads).filter(([key]) => key !== listKey)),
+    session,
+    budget,
+    ...(languages ? { languages } : {}),
+  });
+  const result = await readZoneGeoList(dependencies, {
+    actor,
+    deadline,
+    at: selected.time,
+    sources: selected.sources,
+    release,
+    descriptor,
+    consumer,
+    ...(cursor ? { cursor } : {}),
+    ...(languages ? { languages } : {}),
+    async revalidate() {
+      const current = await requireZoneResourceRuntime(dependencies).reads.page(actor, id, route, deadline);
+      if (!isDeepStrictEqual(current.sources, selected.sources) || !isDeepStrictEqual(current.document, document))
+        return zoneUnavailable();
+      if ((await presentationApplication().activeProfile(dependencies.pool))?.digest !== profile)
+        return zoneUnavailable();
+      await admitGroup({
+        pool: dependencies.pool,
+        access: () => dependencies.access,
+        actor,
+        group: 'zone_sources',
+        clientAction: request.clientAction,
+        deadline,
+        clock: dependencies.clock,
+      });
+      await admitGeo();
+    },
+  });
+  const observedResult = observeComposedSlot(descriptor, { status: 200, body: result });
+  if (!observedResult) return zoneUnavailable();
+  page.results[listKey] = observedResult;
+  requireAccessDeadline(deadline);
+  const value: ZonePageResponse = {
+    profile,
+    template: { scope: 'route', key: route },
+    document,
+    reads: page.results,
+    zone: selected.zone,
+  };
+  return {
+    status: 200 as const,
+    value,
+    component: selected.component,
+    components: page.session ? (decodeSession(dependencies.tokens, session.scope, page.session) ?? []) : [],
   };
 }
 
@@ -183,6 +286,21 @@ async function composeZonePage(
       component: current.component,
       components: [],
     };
+  }
+  if (route !== null && document && plan) {
+    const geo = zoneGeoTypeList(plan);
+    if (geo)
+      return composeZoneGeoPage({
+        dependencies,
+        request: input,
+        selected,
+        profile: active.digest,
+        route,
+        document,
+        plan,
+        list: geo,
+        languages,
+      });
   }
   const session = {
     ring: dependencies.tokens,
@@ -289,7 +407,11 @@ async function composeZonePage(
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (descriptor.kind !== 'search' && descriptor.kind !== 'members') continue;
     budget.charge(readCost(descriptor));
-    work.select(key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
+    work.select(
+      key,
+      descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
+      readCost(descriptor),
+    );
     const preparedMembership = await zoneTypeListMembership(dependencies, {
       actor: input.actor,
       at: selected.time,
@@ -344,7 +466,11 @@ async function composeZonePage(
       if (preparation.replay) return zoneUnavailable();
       // A retained locator can cease to be readable. Only the native current verdict can repair it;
       // missing summary evidence itself says nothing about membership or exhaustion.
-      work.select(read.key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
+      work.select(
+        read.key,
+        descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
+        readCost(descriptor),
+      );
       const prior = zoneDigest(read.position);
       if (!(await revalidateZoneUnion(read.membership, read.position)) && zoneDigest(read.position) !== prior) {
         return {
@@ -432,7 +558,11 @@ async function composeZonePage(
   // Recheck retained rows after ordinary reads and before cursor publication. Unknown final work can itself advance.
   for (const read of prepared) {
     const descriptor = plan.reads[read.key]!;
-    work.select(read.key, descriptor.kind === 'search' ? descriptor.body.sort : 'id', readCost(descriptor));
+    work.select(
+      read.key,
+      descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
+      readCost(descriptor),
+    );
     const prior = zoneDigest(read.position);
     if (!(await revalidateZoneUnion(read.membership, read.position))) {
       if (preparation.replay || zoneDigest(read.position) === prior) return zoneUnavailable();

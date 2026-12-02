@@ -82,6 +82,7 @@ export function requestParams(data: SearchRequestParams): SearchLoaderDeps {
     ...(data.condition ? { condition: data.condition } : {}),
     cursor: data.cursor,
     sort: data.sort,
+    ...(data.geo ? { geo: data.geo } : {}),
     kinds: data.kinds,
     languages: data.languages,
     filter: data.filter,
@@ -182,7 +183,7 @@ async function readSearch(
       ].slice(0, 4)
     : [];
   const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
-  const roster = release ? refinementProperties(release, refinementTypes) : [];
+  const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
   const bookRequest = bookCatalogueSearchRequest(queryState, languages);
   let refinementRequests: ReturnType<typeof scopedRefinementRequests> | undefined;
   if (bookRequest === null) {
@@ -213,7 +214,7 @@ async function readSearch(
         if (realmRatingUnavailable) return { recovery: { status: 'unavailable' } as SearchRecoveryState };
         if (bookRequest) return readSearchOutcome(bookRequest, sendSearch, signal, 'subjects');
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
-        if (realmCatalogue) {
+        if (realmCatalogue || data.geo) {
           const request = {
             ...realmSearchRequest(queryState, adapters.requestLanguages(data.locale)),
             ...(properties.length ? { properties } : {}),
@@ -239,7 +240,7 @@ async function readSearch(
   const applicability =
     discovery?.status === 'ready'
       ? discovery.page.applicability
-      : realmCatalogue && outcome?.recovery.status === 'ready'
+      : (realmCatalogue || data.geo) && outcome?.recovery.status === 'ready'
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)
         : undefined;
   const eligibleFacets = applicableRefinementProperties(roster, applicability).filter(

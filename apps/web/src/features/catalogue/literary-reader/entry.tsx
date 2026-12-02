@@ -357,6 +357,7 @@ export function LiteraryReaderEntry({
       factsHref={factsHref ?? undefined}
       retired={readingRetired}
       recoveryHref={recoveryHref}
+      workReturn={selectionLost ? undefined : returnTo}
       sourcesHref={sourcesHref}
       shelfType={descriptorState === 'released' && grain ? work.type : undefined}
       scopeText={m.literary_grain_scope({}, o)}

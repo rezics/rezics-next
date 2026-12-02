@@ -5,6 +5,28 @@ type StoryContext = { visitor: Visitor; url: string; accountId?: string | undefi
 
 type StoryGlobals = typeof globalThis & { __rezicsStoryContext?: StoryContext };
 
+const defaultCsrfToken = 'story-csrf-token';
+const serverRequestCsrfToken = 'AAAAAAAAAAAAAAAAAAAAAA';
+let simulateServerRequests: object | undefined;
+let activeServerRequest: Request | undefined;
+
+/** Opt in to the browser request method, headers and CSRF session for a mounted page fixture. */
+export function prepareStoryServerRequests(): () => void {
+  const fixture = {};
+  simulateServerRequests = fixture;
+  return () => {
+    if (simulateServerRequests === fixture) simulateServerRequests = undefined;
+  };
+}
+
+export function storySessionCsrfToken(): string {
+  return simulateServerRequests ? serverRequestCsrfToken : defaultCsrfToken;
+}
+
+export function storyServerOrigin(): string | undefined {
+  return simulateServerRequests ? window.location.origin : undefined;
+}
+
 export function setStoryRequestContext(context: StoryContext): void {
   (globalThis as StoryGlobals).__rezicsStoryContext = context;
 }
@@ -73,7 +95,7 @@ export function requestForStory(input?: RequestInfo | URL, init?: RequestInit): 
 }
 
 /** The story route handlers run in the browser against the Storybook request context. */
-export function createServerFn() {
+export function createServerFn({ method = 'GET' }: { method?: 'GET' | 'POST' } = {}) {
   let validate: ((input: unknown) => unknown) | undefined;
   const chain = {
     validator(next: (input: unknown) => unknown) {
@@ -82,12 +104,23 @@ export function createServerFn() {
     },
     handler<T extends (...args: never[]) => unknown>(handler: T): T {
       return ((input?: unknown) => {
+        const supplied = input as { headers?: HeadersInit; signal?: AbortSignal } | undefined;
+        const previous = activeServerRequest;
         let result: unknown;
-        if (validate && input && typeof input === 'object' && 'data' in input) {
-          const supplied = input as { data: unknown };
-          result = handler({ ...supplied, data: validate(supplied.data) } as never);
-        } else {
-          result = handler((input ?? {}) as never);
+        try {
+          if (simulateServerRequests) {
+            const headers = new Headers(supplied?.headers);
+            if (method === 'POST') headers.set('Origin', window.location.origin);
+            activeServerRequest = requestForStory(undefined, { method, headers, signal: supplied?.signal ?? null });
+          }
+          if (validate && input && typeof input === 'object' && 'data' in input) {
+            result = handler({ ...input, data: validate(input.data) } as never);
+          } else {
+            result = handler((input ?? {}) as never);
+          }
+        } finally {
+          // Each handler captures its own Request before awaiting session or network work.
+          activeServerRequest = previous;
         }
         return Promise.resolve(result).then((value) => {
           const context = (globalThis as StoryGlobals).__rezicsStoryContext;
@@ -111,7 +144,7 @@ export function createServerFn() {
             return {
               ...value,
               state: context.visitor === 'Signed In' ? 'signed-in' : 'signed-out',
-              csrfToken: context.visitor === 'Signed In' ? 'story-csrf-token' : null,
+              csrfToken: context.visitor === 'Signed In' ? storySessionCsrfToken() : null,
             };
           }
           return value;
@@ -139,11 +172,11 @@ export function createIsomorphicFn() {
 }
 
 export function getRequest(): Request {
-  return requestForStory();
+  return activeServerRequest ?? requestForStory();
 }
 
 export function getRequestHeader(name: string): string | null {
-  return requestForStory().headers.get(name);
+  return getRequest().headers.get(name);
 }
 
 // Browser stories have no HTTP response to read or mutate.
