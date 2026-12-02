@@ -321,7 +321,12 @@ function GameWindow({
     : undefined;
   const renderField = (field: GameReaderField) =>
     page && (
-      <GameFactRow key={field.property} field={field} locale={locale}>
+      <GameFactRow
+        key={field.property}
+        property={field.property}
+        label={field.label.text || m.subject_value_unlabelled({}, o)}
+        labelLang={field.label.lang ?? undefined}
+      >
         {!field.statements.length ? <p>{m.release_fidelity_date_absent({}, o)}</p> : null}
         {field.statements.map((statement) => (
           <div key={statement.id} className="min-w-0">

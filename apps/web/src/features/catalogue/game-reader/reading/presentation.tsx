@@ -4,7 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
 import type { WorkReadingLink } from '../../work-reading-port';
 import { spoilerLevel } from '../../../pages/shared';
-import type { GameReaderField, GameReaderReady } from '../model';
+import type { GameReaderReady } from '../model';
 import { GameFactValue } from './evidence';
 
 export type GameDestinations = {
@@ -44,7 +44,12 @@ export function GameLeadFactRows({
   return (
     <dl className={gameFactListClass} data-slot="game-lead-facts">
       {preview.map((field) => (
-        <GameFactRow key={field.property} field={field} locale={locale}>
+        <GameFactRow
+          key={field.property}
+          property={field.property}
+          label={field.label.text || m.subject_value_unlabelled({}, { locale: locale as never })}
+          labelLang={field.label.lang ?? undefined}
+        >
           <ul className="flex min-w-0 flex-wrap gap-x-3 gap-y-1" role="list">
             {field.statements.map((statement) => (
               <li key={statement.id} className="min-w-0">
@@ -68,21 +73,23 @@ export function GameLeadFactRows({
 export const gameFactListClass = 'min-w-0 divide-y divide-border rounded-lg border border-border';
 
 export function GameFactRow({
-  field,
-  locale,
+  label,
+  labelLang,
+  property,
   children,
 }: {
-  field: GameReaderField;
-  locale: string;
+  label: string;
+  labelLang?: string | undefined;
+  property?: string;
   children: ReactNode;
 }) {
   return (
     <div
-      data-property={field.property}
+      data-property={property}
       className="grid min-w-0 gap-1 px-3 py-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-x-4 sm:px-4"
     >
-      <dt className="text-sm font-medium text-muted-foreground" lang={field.label.lang ?? undefined}>
-        {field.label.text || m.subject_value_unlabelled({}, { locale: locale as never })}
+      <dt className="text-sm font-medium text-muted-foreground" lang={labelLang}>
+        {label}
       </dt>
       <dd className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">{children}</dd>
     </div>
