@@ -38,9 +38,37 @@ the actual work, series or Edition identity and directed bibliography windows. S
 become Content's authored chapter table of contents. Missing creator or publication context is not hydrated here.
 
 An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
-Semantic Edition resolver. A complete single match opens the exact canonical Edition. Distinct matches
-remain selectable. A reader can send a deliberately chosen Edition to the existing private copy draft
-with only its Subject ID. The draft owns editing, cancellation and submission.
+Semantic Edition resolver. A complete single match from an explicit submission opens the exact canonical
+Edition. Distinct matches remain selectable. A reader can send a deliberately chosen Edition to the existing
+private copy draft with only its Subject ID. The draft owns editing, cancellation and submission.
+
+Following an Edition or Add Copy link in the same tab saves the normalized ISBN and chosen Edition ID on the
+Books history entry. Return after a document rebuild or back-forward cache restore runs the same anonymous
+resolver once and renders its current matches as a list, including a complete single result. The chosen row
+regains focus if it is still readable and the reader has not moved focus. A withdrawn row drops out and focus
+can return to the result status. Editing the ISBN or submitting again clears the return bookmark. No result
+labels, candidate list or private draft data enter history state or either destination address.
+
+### Deferred ISBN return acceptance
+
+Extend the [installed Book catalogue journey](../../../tests/native/book-catalogue-journey.host.test.ts) with
+two distinct publicly readable Editions that share one valid ISBN. Use the normal localized `/books` route and
+the installed anonymous resolver. Keep the Book catalogue's browser and native receipts on the same source.
+
+1. Submit the ISBN, observe both exact rows, and open one canonical Edition. Force a new Books document on Back
+   with back-forward cache disabled. Verify the document changed, one new read carries the normalized ISBN,
+   both currently permitted rows render, the chosen row regains focus, and the Books URL stays current.
+2. Repeat through the other row's **Add Copy** link with a signed-in reader. Verify the existing copy draft
+   receives exactly that Edition ID. Leave without saving and force the same Books reconstruction on Back.
+3. Leave through a candidate again, then withdraw that Edition from the native public ISBN result before Back.
+   Verify the fresh resolver and reconstructed page return only the surviving row, Browser Back stays on Books,
+   and the withdrawn row provides neither an Edition link nor a copy action. Repeat the return with
+   back-forward cache enabled and record whether `pageshow.persisted` was true for that run.
+
+Use the [mounted catalogue composition](../../../tests/book-library-catalogue.test.tsx) to exercise a delayed
+return read. Replace the ISBN before it settles and ensure the retired response cannot update the new input or
+navigate. A fresh explicit submission with one complete match still opens its exact Edition. These checks are
+specified for the dev verifier in the source-first batch.
 
 ## Personal Library handoff
 
@@ -65,9 +93,9 @@ union of private rows.
 
 ## Capability and integration boundaries
 
-The initial entry performs three finite definition metadata reads in parallel. An ISBN submission adds one
-bounded native lookup. Following a destination uses its installed Search or Library application and transport.
-The entry keeps no private payloads and makes no background catalogue requests.
+The initial entry performs three finite definition metadata reads in parallel. An ISBN submission or return
+bookmark adds one bounded native lookup. Following a destination uses its installed Search or Library application
+and transport. The entry keeps no private payloads and makes no background catalogue requests.
 Source readiness, native search/facet execution and private Library capabilities remain their owners' decisions.
 
 Route-tree and Paraglide message generation belong to integration; source declarations are provided without generated
