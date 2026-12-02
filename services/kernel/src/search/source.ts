@@ -108,6 +108,8 @@ export type IndexedSubject = {
 export type SubjectSnapshot = {
   partition: number;
   position: bigint;
+  /** Active home epoch retained by the published Book terms reader. */
+  epoch?: number;
   subjects: IndexedSubject[];
   /** Complete creator projections are attached only by the private index-input read. */
   creditSearch?: ReadonlyMap<string, CreditSearchIndexProjection>;
@@ -115,9 +117,13 @@ export type SubjectSnapshot = {
 
 export const SUBJECT_CANDIDATE_BATCH = 256;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
+export type BookSourcePositions = ReadonlyMap<number, Readonly<{ epoch: number; position: bigint }>>;
 export type SubjectAnchorSnapshot = Readonly<{
   partition: number;
   position: bigint;
+  epoch?: number;
+  /** Every position since this point was a standalone canonical generation notification. */
+  bookUnchangedSince?: bigint;
   subjects: readonly SubjectAnchor[];
 }>;
 
@@ -132,7 +138,11 @@ export interface SubjectSource {
   /** Unknown ids are omitted. Every id must route to `partition`. */
   read(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
   /** Exact current identity and source position, without presentation or ranking data. */
-  readAnchors?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+  readAnchors?(
+    ids: readonly string[],
+    deadline?: number,
+    bookPositions?: BookSourcePositions,
+  ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
   /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
   readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
   /** Current Book names, text, language and word count. Positive tags require separate live relation evidence. */

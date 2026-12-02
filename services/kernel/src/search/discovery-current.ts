@@ -671,11 +671,22 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       // if its candidate anchors changed after the first current-source snapshot.
       const keys = selectedSemantic.map(({ key }) => key);
       const ids = [...new Set(keys.map(({ id }) => id))];
+      const homes = partitioned(keys);
+      const bookPositions = new Map<number, { epoch: number; position: bigint }>();
+      if (context.initialBookTerms) {
+        for (const partition of homes.keys()) {
+          const before = context.initialBookTerms.get(partition);
+          if (before && before.epoch !== undefined)
+            bookPositions.set(partition, { epoch: before.epoch, position: before.position });
+        }
+      }
       const readAnchors = ids.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
       const finalAnchors = readAnchors
-        ? await input.admitHomeRead(() => readAnchors(ids, context.deadline))
+        ? await input.admitHomeRead(() =>
+            readAnchors(ids, context.deadline, bookPositions.size ? bookPositions : undefined),
+          )
         : undefined;
-      if (readAnchors && finalAnchors?.size !== partitioned(keys).size) unavailable();
+      if (readAnchors && finalAnchors?.size !== homes.size) unavailable();
       await readCandidateHomes(
         keys,
         async (partition, group) => {
@@ -686,7 +697,11 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
             : await readSubjectHome(source, partition, ids);
           const baseline = snapshots.get(partition)!;
-          if (position !== baseline.position) {
+          const epoch = bookPositions.get(partition)?.epoch;
+          const sameBookHome = epoch !== undefined && anchors?.epoch === epoch;
+          const continuationOnly =
+            sameBookHome && position > baseline.position && anchors?.bookUnchangedSince === baseline.position;
+          if ((epoch !== undefined && !sameBookHome) || (position !== baseline.position && !continuationOnly)) {
             context.observeSubjectRefusal?.('subject_home_position_changed');
             throw new SearchOperationError('search_restart_required');
           }

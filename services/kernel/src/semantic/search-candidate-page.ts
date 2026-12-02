@@ -3,15 +3,18 @@ import type { Pool, PoolClient } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
   SUBJECT_CANDIDATE_BATCH,
+  type BookSourcePositions,
   type IndexedSubject,
   type SubjectSnapshot,
   type SubjectSource,
 } from '../search/source.ts';
+import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_CONTINUATION } from './canonical-generation-events.ts';
 import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
@@ -37,6 +40,7 @@ type CandidateHeader = {
   redirect: string | null;
   securityRevision: string;
 };
+type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
 
 function candidateSubject(row: CandidateHeader): IndexedSubject {
   return {
@@ -132,7 +136,7 @@ async function readCandidateContent(
 /** Read the first Book predicate on the already admitted identity and Access snapshot. */
 export async function readBookFilterTermsOnIdentitySnapshot(
   client: PoolClient,
-  headers: readonly (CandidateHeader & { sourcePosition: string })[],
+  headers: readonly (CandidateHeader & { sourcePosition: string; epoch: number })[],
   meaning: string,
   routeKey: Uint8Array,
 ): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
@@ -149,8 +153,8 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     const partition = partitionOf(row.route);
     const position = BigInt(row.sourcePosition);
     const prior = snapshots.get(partition);
-    if (prior && prior.position !== position) return null;
-    const snapshot = prior ?? { partition, position, subjects: [] };
+    if (prior && (prior.position !== position || prior.epoch !== row.epoch)) return null;
+    const snapshot = prior ?? { partition, position, epoch: row.epoch, subjects: [] };
     const subject = candidateSubject(row);
     snapshot.subjects.push(subject);
     snapshots.set(partition, snapshot);
@@ -168,6 +172,7 @@ export function searchCandidatePage(
     input: readonly string[],
     properties: readonly string[] | undefined,
     deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+    bookPositions?: BookSourcePositions,
   ) {
     if (input.length > SUBJECT_CANDIDATE_BATCH) throw new RangeError('Subject candidate batch exceeds 256 keys');
     const ids = [...new Set(input)];
@@ -177,7 +182,7 @@ export function searchCandidatePage(
       return route;
     });
     const homes = [...new Set(routes.map(partitionOf))];
-    if (!ids.length) return new Map<number, { partition: number; position: bigint; subjects: IndexedSubject[] }>();
+    if (!ids.length) return new Map<number, CandidateSnapshot>();
     const inherited = currentReadSnapshot(pool);
     const result = await withReadTransaction(
       pool,
@@ -195,15 +200,21 @@ export function searchCandidatePage(
           header && one
             ? new Map([[one.home, header]])
             : new Map((await readPartitions(client, homes)).map((row) => [row.partitionNo, row]));
-        const snapshots = new Map(
+        const advances: ProjectionSuffix[] = [];
+        const snapshots = new Map<number, CandidateSnapshot>(
           homes.map((partition) => {
             const row = partitions.get(partition);
             if (!row || row.position === null) throw new CommandUnavailableError('fenced', partition);
             if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
-            return [
-              partition,
-              { partition, position: BigInt(row.position), subjects: [] as IndexedSubject[] },
-            ] as const;
+            const position = BigInt(row.position);
+            const snapshot: CandidateSnapshot = { partition, position, subjects: [] };
+            const before = bookPositions?.get(partition);
+            if ((before || properties === bookFilterProperties) && 'epoch' in row) {
+              snapshot.epoch = row.epoch;
+              if (before && row.writeState === 'active' && row.epoch === before.epoch && position > before.position)
+                advances.push({ partition, epoch: row.epoch, after: before.position, through: position });
+            }
+            return [partition, snapshot];
           }),
         );
         const headers = header
@@ -224,7 +235,27 @@ export function searchCandidatePage(
           snapshots.get(partitionOf(row.route))!.subjects.push(subject);
           subjects.set(subject.id, subject);
         }
-        if (!properties || !headers.length) return { snapshots } as const;
+        if (!properties || !headers.length) {
+          // Standalone recovery commands only announce an already committed generation or
+          // emit the inventory cursor. Erasure always emits its own event in the same envelope.
+          if (
+            advances.length &&
+            (await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
+              envelopes.every(({ partition, events }) => {
+                const [event] = events;
+                if (events.length !== 1 || !event || event.subject !== undefined) return false;
+                // The log has already validated each typed payload against its registered schema.
+                if (event.type === CANONICAL_GENERATION_CONTINUATION)
+                  return (event.data as { after: number }).after === partition;
+                if (event.type === CANONICAL_GENERATION_COMMITTED)
+                  return (event.data as { partition: number }).partition === partition;
+                return false;
+              }),
+            ))
+          )
+            for (const { partition, after } of advances) snapshots.get(partition)!.bookUnchangedSince = after;
+          return { snapshots } as const;
+        }
 
         // Relational names require the complete relation reader and its fences.
         const runtime = routeKey && (await activeRelease(client));
@@ -246,14 +277,16 @@ export function searchCandidatePage(
     return result?.snapshots ?? null;
   }
 
-  const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline) => {
-    const result = (await read(ids, undefined, deadline))!;
+  const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline, bookPositions) => {
+    const result = (await read(ids, undefined, deadline, bookPositions))!;
     return new Map(
-      [...result].map(([partition, { position, subjects }]) => [
+      [...result].map(([partition, { position, epoch, bookUnchangedSince, subjects }]) => [
         partition,
         {
           partition,
           position,
+          ...(epoch === undefined ? {} : { epoch }),
+          ...(bookUnchangedSince === undefined ? {} : { bookUnchangedSince }),
           subjects: subjects.map(({ id, type, visibility, redirect, securityRevision }) => ({
             id,
             type,

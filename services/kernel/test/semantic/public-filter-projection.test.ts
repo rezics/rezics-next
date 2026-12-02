@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { releaseDigest } from '@rezics/definitions';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
+import { runCommand } from '../../src/command/command.ts';
+import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
+import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-generation-delivery.ts';
+import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/canonical-generation-events.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
@@ -31,6 +35,51 @@ import {
   snak,
   statement,
 } from './support/public-filter-source.ts';
+
+test('native Book card anchors ignore only complete standalone publication notifications', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const id = await f.create('schema:Book');
+    const home = partitionOf(routeOf(id)!);
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {
+      throw new Error('Book selection must already be ready');
+    });
+    const first = (await reader.readBookFilterCandidates([id]))!.get(home)!;
+    const before = new Map([[home, { epoch: first.epoch!, position: first.position }]]);
+    let suffixReads = 0;
+    const read = () =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, _values, dispatch) {
+            if (sql === readProjectionSuffix.sql) suffixReads++;
+            return dispatch();
+          },
+        },
+        async () => (await reader.readAnchors([id], readContext().deadline, before)).get(home)!,
+      );
+    const stable = await read();
+    expect(stable.position).toBe(first.position);
+    expect(stable.epoch).toBe(first.epoch);
+    expect(suffixReads).toBe(0);
+    await runCommand(f.db.pool, { partition: home }, async (tx) => ({
+      value: null,
+      events: await canonicalGenerationAnnouncement(tx, home, false),
+    }));
+    const continuation = { type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } };
+    await runCommand(f.db.pool, { partition: home }, async () => ({ value: null, events: [continuation] }));
+    const continued = await read();
+    expect(continued).toEqual({ ...stable, position: first.position + 2n, bookUnchangedSince: first.position });
+    expect(suffixReads).toBe(1);
+    await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw the Book card' });
+    const withdrawn = await read();
+    expect(withdrawn.position).toBeGreaterThan(continued.position);
+    expect(withdrawn.bookUnchangedSince).toBeUndefined();
+    expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
+  } finally {
+    await f.close();
+  }
+});
 
 test('native Book keyword any-of gives the same current witness without probing every literal', async () => {
   const f = await fixture({ bookSearchFacets: true });

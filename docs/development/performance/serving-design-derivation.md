@@ -426,6 +426,20 @@ repeat the expensive path and cannot distinguish these cases.
 [Exact summary observation](../../../services/kernel/src/semantic/subject-reading-application.ts) ·
 [Exact disclosure tests](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts)
 
+The card recheck can now distinguish a canonical-generation recovery notification from a domain
+mutation. It retains the Source home epoch alongside the original Book terms. On a home advance,
+the native reader examines one bounded, complete interval in the same snapshot as the card
+anchors. It accepts only standalone announcements of an already committed generation and scan
+continuations for that exact home. Stable homes need no outbox read. An epoch change, birth,
+revision, erasure, incomplete interval or unknown event still refuses the old card window. This
+exception covers the interval of the home check. FINAL still runs against the original PIT and
+Source coverage. That coverage checks privacy reductions and recorded population changes.
+It does not establish that a first positive word-count adoption in an unreturned home records
+such a change. Exercise that case at the retained page's pre-FINAL rendezvous before broadening
+the exception. The two original 409 receipts still do not identify their advancing command.
+[Bounded interval proof](../../../services/kernel/src/semantic/search-candidate-page.ts) ·
+[Pre-FINAL rendezvous](../../../services/kernel/src/search/discovery-service.ts)
+
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still
 reads current privacy heads, original and terminal privacy points and the whole-query change witness.

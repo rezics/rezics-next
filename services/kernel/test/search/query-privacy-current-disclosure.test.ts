@@ -543,6 +543,41 @@ test('ordinary Discovery text rechecks current values and the accepted Subject a
   await expect(read(current)).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
+test('published Book cards retain only an epoch-bound proof of an unrelated home advance', async () => {
+  const live = book(1, { labels: [{ language: 'en', value: 'Public book' }] });
+  const mounted = registry([live]);
+  const owner = mounted.entries.find((entry) => entry.owner === 'semantic')!;
+  if (owner.owner !== 'semantic') throw new Error('Expected Subject owner');
+  const partition = subjectPartition(live.id);
+  const initialBookTerms = new Map([[partition, { partition, position: 3n, epoch: 1, subjects: [live] }]]);
+  const candidate = hit(1);
+  let final: SubjectAnchorSnapshot = { partition, position: 3n, epoch: 1, subjects: [live] };
+  owner.source.read = unused;
+  owner.source.readAnchors = async (ids, _deadline, original) => {
+    expect(ids).toEqual([live.id]);
+    expect(original?.get(partition)).toEqual({ epoch: 1, position: 3n });
+    return new Map([[partition, final]]);
+  };
+  const read = () =>
+    currentDiscoveryCandidates(mounted, [candidate], undefined, bundledRelease, {
+      ...context,
+      initialBookTerms,
+      textQuery: parseText('Public'),
+      currentTextProjection: 'terms',
+      currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('Public')),
+    });
+  const stable = await read();
+  expect([...stable.keys()]).toEqual([candidate]);
+  final = { ...final, position: 4n, bookUnchangedSince: 3n };
+  expect(await read()).toEqual(stable);
+  final = { ...final, bookUnchangedSince: 2n };
+  await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
+  final = { ...final, bookUnchangedSince: 3n, epoch: 2 };
+  await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
+  final = { ...final, epoch: 1, subjects: [{ ...live, visibility: 'hidden', securityRevision: 2 }] };
+  await expect(read()).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
 test('primary membership reobserves the live Subject owner after hydration instead of replaying its initial snapshot', async () => {
   const row = book(1);
   let reads = 0;
