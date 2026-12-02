@@ -216,7 +216,7 @@ export const CommunityReviewFilter: Story = {
     const input = await controls().findByRole('searchbox', { name: m.subject_book_review_search() });
     await userEvent.type(input, 'ending room{Enter}');
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.subject_reviews_empty())).toBeVisible();
+    await expect(await canvas.findByText(m.search_no_results())).toBeVisible();
     await userEvent.click(controls().getByText(m.search_filters(), { exact: true }));
     await userEvent.click(controls().getByRole('link', { name: m.subject_book_review_any_criterion() }));
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
