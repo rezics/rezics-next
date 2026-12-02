@@ -1,10 +1,12 @@
 import { Link, createLink, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { ArrowLeft, MessageCircle, Plus, Users } from 'lucide-react';
 import { ListRowLink } from '@rezics/ui/list-row';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Label } from '@rezics/ui/shadcn/label';
+import { Switch } from '@rezics/ui/shadcn/switch';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { MessagingDirectory } from './directory';
@@ -14,6 +16,9 @@ import { MessagingStatus } from './status';
 import { useMessagingCommands, useMessagingCreationKey } from './commands';
 import { distinctById, useMessagingWindow } from './window';
 import type { MessagingCommand, MessagingPort, MessagingSearch } from './model';
+import type { MessagingDeliveryPage } from './realtime';
+import type { browserMessagingDeliveryPort } from './realtime-port';
+import { useMessagingDelivery } from './use-delivery';
 
 const ConversationLink = createLink(ListRowLink);
 
@@ -23,12 +28,14 @@ export function MessagingWorkspace({
   search,
   conversationId,
   closed,
+  deliveryPort,
 }: {
   port: MessagingPort;
   locale: Locale;
   search: MessagingSearch;
   conversationId?: string | undefined;
   closed: () => void;
+  deliveryPort?: ReturnType<typeof browserMessagingDeliveryPort> | null;
 }) {
   const [scope] = useState(() => ['messaging', crypto.randomUUID()] as const);
   const list = useMessagingWindow([...scope, 'list'], port.list);
@@ -45,6 +52,32 @@ export function MessagingWorkspace({
     refetchInterval: 10_000,
   });
   const cache = useQueryClient();
+  const applyDelivery = useCallback(
+    async ({ page, refresh }: { page: MessagingDeliveryPage; refresh: boolean }, signal: AbortSignal) => {
+      if (signal.aborted) return false;
+      if (!refresh && page.changes.length === 0) return;
+      const needsCurrentMembership = refresh || page.changes.some(({ kind }) => kind === 'conversations');
+      const messageConversations = new Set(
+        page.changes.flatMap((change) => (change.kind === 'message' ? [change.conversationId] : [])),
+      );
+      await cache.invalidateQueries(
+        {
+          queryKey: scope,
+          predicate: ({ queryKey }) =>
+            queryKey[2] !== 'history' || needsCurrentMembership || messageConversations.has(String(queryKey[3])),
+        },
+        { cancelRefetch: false, throwOnError: true },
+      );
+      return !signal.aborted;
+    },
+    [cache, scope],
+  );
+  const delivery = useMessagingDelivery({
+    port: deliveryPort ?? null,
+    apply: applyDelivery,
+    closed,
+    notificationTitle: m.nav_messages({}, { locale }),
+  });
   const navigate = useNavigate();
   const router = useRouter();
   const [retired, setRetired] = useState(() => new Set<string>());
@@ -199,6 +232,9 @@ export function MessagingWorkspace({
           loadMore={list.hasMore ? () => void list.more() : undefined}
           loadingMore={list.loadingMore}
         />
+        {delivery.notificationsEnabled === null ? null : (
+          <BrowserAlertChoice enabled={delivery.notificationsEnabled} update={delivery.updateNotifications} />
+        )}
       </div>
       <div
         className={
@@ -315,6 +351,51 @@ export function MessagingWorkspace({
           <EmptyState title={m.messaging_page_select()} icon={<MessageCircle />} density="compact" />
         )}
       </div>
+    </div>
+  );
+}
+
+function BrowserAlertChoice({
+  enabled,
+  update,
+}: {
+  enabled: boolean;
+  update(enabled: boolean): Promise<'ready' | 'closed' | 'blocked' | 'unavailable'>;
+}) {
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<'blocked' | 'unavailable' | null>(null);
+
+  async function change(next: boolean) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const outcome = await update(next);
+      if (outcome === 'blocked' || outcome === 'unavailable') setProblem(outcome);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-2 border-t border-border pt-3">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id}>{m.messaging_browser_notifications()}</Label>
+        <Switch
+          id={id}
+          checked={enabled}
+          disabled={busy}
+          aria-describedby={problem ? `${id}-status` : undefined}
+          onCheckedChange={(next) => void change(next)}
+        />
+      </div>
+      {problem ? (
+        <p id={`${id}-status`} role="status" className="text-sm text-muted-foreground">
+          {problem === 'blocked'
+            ? m.messaging_browser_notifications_blocked()
+            : m.messaging_browser_notifications_failed()}
+        </p>
+      ) : null}
     </div>
   );
 }

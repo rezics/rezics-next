@@ -10,6 +10,7 @@ import {
 import { messagingSearch } from '../messaging/model';
 import { MessagingWorkspace } from '../messaging/page';
 import { browserMessagingPort } from '../messaging/port';
+import { browserMessagingDeliveryPort } from '../messaging/realtime-port';
 import { MessagingStatus } from '../messaging/status';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -47,6 +48,10 @@ function MessagesRoutePage() {
 
   const port = useMemo(
     () => (observer && credential ? browserMessagingPort(observer.subject, credential) : null),
+    [credential, observer],
+  );
+  const deliveryPort = useMemo(
+    () => (observer && credential ? browserMessagingDeliveryPort(observer.subject, credential) : null),
     [credential, observer],
   );
 
@@ -92,6 +97,7 @@ function MessagesRoutePage() {
       conversationId={conversationId}
       search={search}
       port={port}
+      deliveryPort={deliveryPort}
       locale={getLocale()}
       closed={closed}
     />

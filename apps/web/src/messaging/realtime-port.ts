@@ -8,6 +8,23 @@ import type { MessagingDeliveryPage } from './realtime';
 
 type DeliveryRead = { after: string | null; wait: boolean };
 type Result<T> = { kind: 'ready'; data: T } | { kind: 'closed' | 'denied' | 'invalid' | 'unavailable' };
+type NativeResult<T> = { status: number; data: T | null; error: { value: unknown } | null };
+type FetchOptions = { fetch: { signal: AbortSignal } };
+type DeliveryRoutes = {
+  changes: {
+    get(
+      options: FetchOptions & { query: { after?: string; wait: 'true' | 'false' } },
+    ): Promise<NativeResult<MessagingDeliveryPage>>;
+  };
+  notificationPreference: {
+    put(body: { enabled: boolean }, options: FetchOptions): Promise<NativeResult<{ enabled: boolean }>>;
+  };
+};
+
+/** Use the mounted delivery contract while the whole-Kernel declarations are being refreshed. */
+function deliveryRoutes(client: KernelClient): DeliveryRoutes {
+  return (client as unknown as { messaging: DeliveryRoutes }).messaging;
+}
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Messaging delivery input');
@@ -38,7 +55,7 @@ function preferenceInput(value: unknown) {
   return { subject: subjectOf(envelope), enabled: envelope.enabled };
 }
 
-function result<T>(native: { status: number; data: T | null; error: { value: unknown } | null }): Result<T> {
+function result<T>(native: NativeResult<T>): Result<T> {
   if (!native.error && native.data !== null) return { kind: 'ready', data: native.data };
   if (native.status === 401 || isPlatformClosedProblem(native.status, native.error?.value)) return { kind: 'closed' };
   if (native.status === 403 || native.status === 404) return { kind: 'denied' };
@@ -82,7 +99,7 @@ const readChanges = createServerFn({ method: 'GET' })
   .handler(({ data }): Promise<Result<MessagingDeliveryPage>> =>
     withMessagingSession(data.subject, async (client, signal) =>
       result(
-        await client.messaging.changes.get({
+        await deliveryRoutes(client).changes.get({
           query: {
             ...(data.after === null ? {} : { after: data.after }),
             wait: data.wait ? 'true' : 'false',
@@ -97,7 +114,7 @@ const writePreference = createServerFn({ method: 'POST' })
   .validator(preferenceInput)
   .handler(({ data }) =>
     withMessagingSession(data.subject, async (client, signal) =>
-      result(await client.messaging.notificationPreference.put({ enabled: data.enabled }, { fetch: { signal } })),
+      result(await deliveryRoutes(client).notificationPreference.put({ enabled: data.enabled }, { fetch: { signal } })),
     ),
   );
 

@@ -10,10 +10,15 @@ header to the Web binding. Kernel rechecks the exact grant and conversation auth
 persistent messaging storage. A changed session, platform denial or replaced membership retires private view state.
 An outgoing message and its retry use the captured membership ID, body and client message ID.
 
-An inbox or history window uses native cursors and renders only the pages the reader opened. Background reconciliation
-paces page reads with the size of the loaded window. An open conversation additionally revalidates its current
-membership on a fixed interval. The newest message advances the viewer's private read marker when it becomes visible
-in the foreground. Polling also provides recovery when delivery signals are unavailable.
+One private Web visit opens the native change feed and keeps its own applied cursor. Committed message, membership
+and read changes refresh the corresponding inbox, membership and loaded history through their native readers.
+Reconnect resumes from the applied cursor and resets the active view if that position expired. Background
+reconciliation paces fallback reads with the size of the loaded window. The newest message advances the viewer's
+private read marker when it becomes visible in the foreground.
+
+The optional browser alert uses a generic Messaging title and starts disabled. Enabling the setting requests
+permission from the browser. The workspace suppresses alerts for replayed messages and refreshes the shared
+account preference across devices.
 
 The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README.md) owns API, membership and
 message retention behavior. [Page stories](../../../../docs/development/page-stories.md#appswebsrcroutesmessagestsx) exercise
