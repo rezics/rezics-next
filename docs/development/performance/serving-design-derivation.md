@@ -106,6 +106,13 @@ contracts cover different pagination and withdrawal behavior from the REZICS cur
 [Wellcome API](https://developers.wellcomecollection.org/api/catalogue) ·
 [Wellcome current item status](https://github.com/wellcomecollection/catalogue-api#usage)
 
+Wikimedia reports that 98.1% of its simple weighted-tag requests reached the server-side
+250 ms threshold in the published observation. It tracks serving latency, availability and
+streaming index update lag separately. Its old availability denominator excluded requests shed
+before the search cluster, and its site lag reports a batch median. Count shed requests as
+failed user actions here and time individual Books through first exact visibility. Include
+publication age and restart recovery alongside interactive Search. [Wikimedia Search SLO](https://wikitech.wikimedia.org/wiki/SLO/Search)
+
 Canals publishes indexed catalogue fields through an incremental enrichment pipeline and applies live
 stock, price and availability in the query's ranking stage. This provides a production example of
 preparing stable catalogue work once and joining a narrow set of live facts per query. REZICS also
@@ -722,6 +729,18 @@ refill, rotation and close within budget. An unrelated write must preserve the p
 A newly eligible predecessor on the same physical index must trigger the existing recovery
 outcome, and withdrawal must stop disclosure at once. Run the focused owner and staged ledgers
 before requesting any installed comparison window.
+
+Separate the next decision into two comparisons. First compare allocation and Source admission
+on the same ready physical generation, recording each native checkout and engine call through PIT
+attachment. Use the committed allocation reuse as the control. Then compare the native FINAL
+owner observation using that same PIT. Have it consume the publisher's verified coverage baseline
+and a bounded exact change proof in one observation, alongside the current authority and returned
+card dependencies. The publisher's settled key stamps are inputs to that proof. They still need
+a complete interval, pinned scoring semantics and a decision for every change that could move the
+ranked prefix. Replace overlapping foreground work before enabling the new guard. The stable wide
+two-window page, PIT rotation and close must fit the existing limit. An unrelated concurrent edit
+must leave the page usable. A newly eligible higher-ranked Book must trigger the correct page or
+existing recovery, and a withdrawal must immediately withhold disclosure.
 
 The usual catalogue design also permits a simpler policy: hold positive membership fixed through a
 PIT traversal and expose new positives through a fresh search, while revocations still take effect

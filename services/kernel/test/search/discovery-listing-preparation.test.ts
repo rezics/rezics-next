@@ -1,0 +1,155 @@
+import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import type { Pool } from 'pg';
+import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
+import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
+import {
+  discoveryBulkBody,
+  discoveryDocumentActions,
+  discoveryIndexDefinition,
+} from '../../src/search/discovery-documents.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import type { DiscoveryKey } from '../../src/search/discovery.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
+import type { SubjectListingSource, SubjectSnapshot } from '../../src/search/source.ts';
+
+const id = '018f0000-0000-7000-8000-00a000000001';
+const partition = 10;
+const position = 9_007_199_254_740_997n;
+const book: DiscoveryKey = { owner: 'semantic', kind: 'schema:Book', route: 160, id };
+const oldKind: DiscoveryKey = { ...book, kind: 'schema:Person' };
+const keys = [oldKind, book];
+const target = { prefix: 'listing-', generation: 1, uuid: 'index-uuid', incarnation: 'incarnation' };
+const index = target.prefix + 'discovery-g1';
+const snapshot: SubjectSnapshot = {
+  partition,
+  position,
+  subjects: [
+    {
+      id,
+      type: book.kind,
+      visibility: 'visible',
+      redirect: null,
+      securityRevision: 1,
+      labels: [{ language: 'en', value: 'FIRST Book' }],
+      aliases: [],
+      descriptions: [],
+      statements: [],
+    },
+  ],
+};
+const noRead = async (): Promise<never> => {
+  throw new Error('Unexpected owner read');
+};
+const registry = createDiscoveryRegistry({
+  release: bundledRelease,
+  semantic: {
+    source: { read: async () => snapshot, readForIndex: async () => snapshot, count: noRead },
+    hydrate: noRead,
+    icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+  },
+  accounts: {
+    source: { read: noRead, count: noRead, page: noRead },
+    hydrate: noRead,
+    labels: { en: 'Accounts' },
+    icon: 'account',
+  },
+});
+
+function engine(onAnalyze: () => Promise<void>): OpenSearch {
+  return {
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      const [method, path, body] = args;
+      if (method === 'GET' && path === `/${index}/_mapping`)
+        return { status: 200, body: { [index]: { mappings: discoveryIndexDefinition().mappings } } as T };
+      expect([method, path, body]).toEqual([
+        'POST',
+        `/${index}/_analyze`,
+        { normalizer: 'name_key', text: ['FIRST Book'] },
+      ]);
+      await onAnalyze();
+      return {
+        status: 200,
+        body: { tokens: [{ token: 'first book', position: 0, start_offset: 0, end_offset: 10 }] } as T,
+      };
+    },
+    async bulk() {
+      throw new Error('Preparation must not submit writes');
+    },
+  };
+}
+
+test('ordinary Discovery starts name analysis while listing is outstanding and drains both on failure', async () => {
+  const listed = Promise.withResolvers<Map<string, number>>();
+  const analysisStarted = Promise.withResolvers<void>();
+  const analyzed = Promise.withResolvers<void>();
+  const listingFailure = new Error('listing failed');
+  const search = engine(async () => {
+    analysisStarted.resolve();
+    await analyzed.promise;
+    throw new Error('analyze failed');
+  });
+  const connect = () => {
+    throw new Error('A failed preparation must not acquire writer custody');
+  };
+  const listing: SubjectListingSource = {
+    read: async (home, ids) => {
+      expect([home, ids]).toEqual([partition, [id]]);
+      return listed.promise;
+    },
+  };
+  const projection = createDiscoveryProjection({
+    pool: { connect } as unknown as Pool,
+    search,
+    registry,
+    listing,
+    target,
+  });
+  const ordinary = projection.project(partition, keys, position);
+  let failed = false;
+  void ordinary.catch(() => {
+    failed = true;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      analysisStarted.promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Discovery waited for listing before starting analysis')), 1_000);
+      }),
+    ]);
+    listed.reject(listingFailure);
+    await Bun.sleep(0);
+    expect(failed).toBe(false);
+    analyzed.resolve();
+    await expect(ordinary).rejects.toBe(listingFailure);
+  } finally {
+    clearTimeout(timer);
+    listed.resolve(new Map());
+    analyzed.resolve();
+    await ordinary.catch(() => {});
+  }
+});
+
+test('Discovery preparation preserves exact serial bulk bytes for both listed and unlisted Books', async () => {
+  const search = engine(async () => {});
+  const pool = { query: async () => ({ rows: [{ kind: oldKind.kind }] }) } as unknown as Pool;
+  for (const counts of [new Map([[id, 4]]), new Map<string, number>()]) {
+    const listing = { read: async () => counts };
+    const projection = createDiscoveryProjection({ pool, search, registry, listing, target });
+    const actual = await projection.prepareRepair(id, position);
+    const expected = await prepareBoundedSortKeys(
+      search,
+      index,
+      discoveryDocumentActions(registry, { owner: 'semantic', snapshot }, keys, counts),
+    );
+    expect(actual).toMatchObject([
+      { op: 'delete', version: position },
+      { op: 'index', version: position, document: { id, public_collection_count: counts.get(id) ?? 0 } },
+    ]);
+    expect(discoveryBulkBody(registry, index, actual)).toBe(discoveryBulkBody(registry, index, expected));
+  }
+  const listing = { read: async () => new Map([[id, -1]]) };
+  const projection = createDiscoveryProjection({ pool, search, registry, listing, target });
+  await expect(projection.prepareRepair(id, position)).rejects.toThrow('Invalid Subject discovery document');
+});

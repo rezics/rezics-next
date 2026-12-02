@@ -610,6 +610,7 @@ export function createDiscoveryProjection(options: {
     atLeast: bigint,
   ): Promise<DiscoveryIndexAction[]> {
     await checkDocumentMapping();
+    const index = discoveryIndexName(target.prefix, target.generation);
     const ids = [...new Set(chunk.map(({ id }) => id))];
     let actions: DiscoveryIndexAction[];
     if (owner === 'accounts') {
@@ -649,10 +650,6 @@ export function createDiscoveryProjection(options: {
       if (!subject || subject.owner !== 'semantic') throw new Error('Subject source is required');
       const snapshot = await readCreditIndexSnapshot(subject.source, partition, ids);
       validateObservation(snapshot, partition, ids, atLeast, true);
-      const counts = await listing.read(
-        partition,
-        snapshot.subjects.filter((row) => row.visibility === 'visible' && row.redirect === null).map(({ id }) => id),
-      );
       const kinds = new Map<string, Set<string>>();
       for (const key of chunk) {
         const requested = kinds.get(key.id) ?? new Set();
@@ -663,10 +660,43 @@ export function createDiscoveryProjection(options: {
         ...snapshot,
         subjects: snapshot.subjects.filter((row) => kinds.get(row.id)?.has(row.type)),
       };
-      actions = discoveryDocumentActions(registry, { owner, snapshot: keyedSnapshot }, chunk, counts);
+      const visible = (row: (typeof snapshot.subjects)[number]) =>
+        row.visibility === 'visible' && row.redirect === null;
+      const [counts, prepared] = await Promise.allSettled([
+        Promise.resolve().then(async () => {
+          const observed = await listing.read(
+            partition,
+            snapshot.subjects.filter(visible).map(({ id }) => id),
+          );
+          const values = new Map<string, number>();
+          for (const row of keyedSnapshot.subjects) {
+            if (!visible(row)) continue;
+            const count = observed.get(row.id) ?? 0;
+            if (!Number.isSafeInteger(count) || count < 0) throw new TypeError('Invalid Subject discovery document');
+            values.set(row.id, count);
+          }
+          return values;
+        }),
+        Promise.resolve().then(() =>
+          prepareBoundedSortKeys(
+            search,
+            index,
+            discoveryDocumentActions(registry, { owner, snapshot: keyedSnapshot }, chunk, new Map()),
+          ),
+        ),
+      ]);
+      // Drain both independent reads before returning. Keep the count at its existing position
+      // in the serialized document so a replay prepares the same body and fingerprint.
+      if (counts.status === 'rejected') throw counts.reason;
+      if (prepared.status === 'rejected') throw prepared.reason;
+      for (const action of prepared.value) {
+        if (action.op === 'index' && action.document.owner === 'semantic')
+          action.document.public_collection_count = counts.value.get(action.document.id) ?? 0;
+      }
+      return prepared.value;
     }
     // Both owner families use the same native ICU normalizer and normalized512/missing-last rule.
-    return prepareBoundedSortKeys(search, discoveryIndexName(target.prefix, target.generation), actions);
+    return prepareBoundedSortKeys(search, index, actions);
   }
   async function applyActions<Action extends AnyDiscoveryIndexAction, Key extends DiscoveryDocumentKey>(
     actions: readonly Action[],

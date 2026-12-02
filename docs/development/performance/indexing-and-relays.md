@@ -236,6 +236,16 @@ Extending the same representation to 32 counters also preserves four logical val
 
 ### Ordinary Book publication and the cost of delayed enrollment
 
+Ordinary Discovery now overlaps the independent collection-count read and physical name
+normalization after validating its Subject snapshot. Both reads finish before writer custody,
+intent or bulk dispatch. A gated local check allows analysis to begin while listing is held,
+then verifies that a failed listing drains the engine read before returning its error. A second
+check compares exact serialized bulk lines for nonzero and default-zero counts and an old-kind
+deletion. The scope is preparation on a working publisher. The historical ACK-to-visible and
+queue receipts do not price this removed serial wait.
+[Discovery preparation](../../../services/kernel/src/search/account-discovery.ts) ·
+[Gated and byte-equivalence checks](../../../services/kernel/test/search/discovery-listing-preparation.test.ts)
+
 The two retained November 25 local workloads have 1,025 and 2,473 native Book births. Every Book has a live ordinary Subject and Discovery root in the archived G3 read indexes, matching the lane's own retained native version and home, with both birth checkpoints covered. The higher-rate workload's public probe recorded two failed probe Creates and two acknowledged Books still unseen at its 30 s horizon. These observations answer different operational questions. The engine and native archives preserve a later state and do not share a timed snapshot. [Per-Book shard and native comparison](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/publication-coverage/README.md)
 
 The ordinary writer also records its enrollment and settlement coordinates. For all 3,498 Books, both resolve to the expected same-home writer-change envelope and the retained visible transaction matches settlement. On the 1,025-Book cohort, median transaction-start spacing from birth to retained enrollment was **71.818 s**, and from enrollment to retained settlement **0.378 s**. On the 2,473-Book cohort the medians were **226.718 s** and **0.376 s**. Spacing includes time spent off CPU, and a writer record can be overwritten on later enrollment. These metrics do not identify first visibility, oldest queue age, pure HTTP time or a cause of scheduler delay. The record at a physical source coordinate is often a control event with no named Subject. Its position cannot count a Book's edits. [Coordinate proof, clock and distributions](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/publication-coverage/timeline/result.json) · [Enrollment overwrite rules](../../../services/kernel/src/search/identity-epoch-participant-enroll.sql)
