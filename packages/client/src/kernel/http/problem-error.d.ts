@@ -365,6 +365,11 @@ export declare const PROBLEMS: {
         readonly title: 'Unsupported Query';
         readonly retryable: false;
     };
+    readonly geo_cohort_limit: {
+        readonly status: 422;
+        readonly title: 'Geographic Cohort Limit Exceeded';
+        readonly retryable: false;
+    };
 };
 export type ProblemCode = keyof typeof PROBLEMS;
 export type FieldErrorCode = 'required' | 'unknown_field' | 'invalid_type' | 'invalid_format' | 'out_of_range' | 'unsupported';

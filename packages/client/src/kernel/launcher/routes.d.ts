@@ -243,9 +243,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             loader: "fabric";
                                         };
                                         artifact: {
-                                            url: string;
                                             size: number;
                                             sha256: string;
+                                            url: string;
                                         };
                                         requires: {
                                             packageId: string;
@@ -265,9 +265,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
                                         };
                                         artifacts: {
-                                            url: string;
                                             size: number;
                                             sha256: string;
+                                            url: string;
                                             platform: "linux" | "win32";
                                             arch: "arm64" | "x64";
                                         }[];
@@ -370,9 +370,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             loader: "fabric";
                                         };
                                         artifact: {
-                                            url: string;
                                             size: number;
                                             sha256: string;
+                                            url: string;
                                         };
                                         requires: {
                                             packageId: string;
@@ -392,9 +392,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                             license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
                                         };
                                         artifacts: {
-                                            url: string;
                                             size: number;
                                             sha256: string;
+                                            url: string;
                                             platform: "linux" | "win32";
                                             arch: "arm64" | "x64";
                                         }[];
@@ -473,6 +473,222 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
             packages: {
                 ":packageId": {
                     releases: {
+                        ":releaseId": {
+                            handoff: {
+                                post: {
+                                    body: {
+                                        subjectId: string;
+                                        version: string;
+                                    };
+                                    params: {
+                                        packageId: string;
+                                        releaseId: string;
+                                    };
+                                    query: unknown;
+                                    headers: unknown;
+                                    response: {
+                                        200: {
+                                            ticket: string;
+                                        };
+                                        400: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        401: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        403: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        404: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        413: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                        422: Response | {
+                                            type: 'validation';
+                                            code: 'validation';
+                                            title: 'Validation Error';
+                                            status: 422;
+                                            detail?: string;
+                                            on: string;
+                                            found?: unknown;
+                                            property?: string;
+                                            expected?: unknown;
+                                            errors?: {
+                                                message?: string;
+                                                [key: string]: unknown;
+                                            }[];
+                                        };
+                                        503: Response | {
+                                            type: unknown;
+                                            title: unknown;
+                                            status: number;
+                                            code: unknown;
+                                            retryable: unknown;
+                                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                            request_id: string;
+                                            detail: unknown;
+                                            errors: unknown;
+                                        };
+                                    };
+                                    error: never;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        launcher: {
+            handoff: {
+                resolve: {
+                    post: {
+                        body: {
+                            packageId: string;
+                            releaseId: string;
+                            subjectId: string;
+                            ticket: string;
+                        };
+                        params: {};
+                        query: unknown;
+                        headers: unknown;
+                        response: {
+                            200: {
+                                version: string;
+                                artifacts: {
+                                    size: number;
+                                    sha256: string;
+                                    platform: "linux" | "win32";
+                                    arch: "arm64" | "x64";
+                                }[];
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            413: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        launcher: {
+            packages: {
+                ":packageId": {
+                    releases: {
                         post: {
                             body: {
                                 package: {
@@ -496,9 +712,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         loader: "fabric";
                                     };
                                     artifact: {
-                                        url: string;
                                         size: number;
                                         sha256: string;
+                                        url: string;
                                     };
                                     requires: {
                                         packageId: string;
@@ -518,9 +734,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
                                     };
                                     artifacts: {
-                                        url: string;
                                         size: number;
                                         sha256: string;
+                                        url: string;
                                         platform: "linux" | "win32";
                                         arch: "arm64" | "x64";
                                     }[];
@@ -547,9 +763,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         loader: "fabric";
                                     };
                                     artifact: {
-                                        url: string;
                                         size: number;
                                         sha256: string;
+                                        url: string;
                                     };
                                     requires: {
                                         packageId: string;
@@ -569,9 +785,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
                                     };
                                     artifacts: {
-                                        url: string;
                                         size: number;
                                         sha256: string;
+                                        url: string;
                                         platform: "linux" | "win32";
                                         arch: "arm64" | "x64";
                                     }[];
@@ -589,9 +805,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         loader: "fabric";
                                     };
                                     artifact: {
-                                        url: string;
                                         size: number;
                                         sha256: string;
+                                        url: string;
                                     };
                                     requires: {
                                         packageId: string;
@@ -611,9 +827,9 @@ export declare function launcherDistributionRoutes(app: ReturnType<typeof create
                                         license: "Apache-2.0" | "BSD-2-Clause" | "BSD-3-Clause" | "GPL-3.0-only" | "GPL-3.0-or-later" | "ISC" | "MIT" | "MPL-2.0";
                                     };
                                     artifacts: {
-                                        url: string;
                                         size: number;
                                         sha256: string;
+                                        url: string;
                                         platform: "linux" | "win32";
                                         arch: "arm64" | "x64";
                                     }[];

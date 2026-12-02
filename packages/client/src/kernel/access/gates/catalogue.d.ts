@@ -7,7 +7,19 @@ export declare const GLOBAL_CONTEXT: Resource;
 export { isExposureGroup };
 export declare const CHECKIN_GLOBAL_XP_GATE = "checkin_global_xp";
 export declare const CHECKIN_SPACE_XP_GATE = "checkin_space_xp";
-/** Private reward and contribution groups require the account's exact platform grant. */
+export declare const KNOWLEDGE_COLLABORATION_GATE = "knowledge_collaboration";
+export declare const KNOWLEDGE_PORTABILITY_GATE = "knowledge_portability";
+export declare const PAYMENT_METHODS_GATE = "payment_methods";
+export declare const DEVICE_AUTHORIZATION_GATE = "device_authorization";
+export declare const DEVICE_AUTHORIZATION_GATE_ACTION: "gate:device_authorization";
+export declare const LAUNCHER_RELEASE_HANDOFF_GATE = "launcher_release_handoff";
+export declare const GEO_READ_GATE = "geo_read";
+export declare const GEO_IMPORT_GATE = "geo_import";
+export declare const GEO_MANAGE_GATE = "geo_manage";
+/** Studio admissions borrow the ordinary action scope and require the exact Global account grant. */
+export declare const studioFeatureGates: Map<string, string>;
+export declare function isGeoExposureGroup(group: string): boolean;
+/** Grant-only groups require the account's exact platform grant. */
 export declare function requiresExplicitExposureGrant(group: string): boolean;
 export declare function gateAuthorityActions(group: string): readonly string[];
 export declare function readExplicitExposureGrant(client: AccessClient, group: string, accountId: string, at?: string): Promise<boolean>;
@@ -15,6 +27,7 @@ export type ExposureState = {
     open: boolean;
     at: string;
 };
+export declare function requireExposurePartition(client: AccessClient, home: number): Promise<void>;
 /**
  * Read a bounded page of temporal openings with its Global partition witness.
  * The caller owns the native time through the end of the snapshot.

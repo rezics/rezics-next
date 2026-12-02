@@ -37,6 +37,8 @@ export declare function checkHits<NativeHit extends Hit>(source: SubjectSource, 
     conceptFilter?: ConceptFilterExecution;
     /** Return aligned three-valued matches for bounded internal preparation. */
     includeOutcomes?: boolean;
+    /** A ranked candidate superset can consume an authoritatively false predicate. */
+    allowDefiniteRelationNonmatches?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
     /** The caller's text and presentation use only the catalogue term projection. */

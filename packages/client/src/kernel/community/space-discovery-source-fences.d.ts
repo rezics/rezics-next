@@ -40,6 +40,14 @@ export type SpaceDiscoveryTupleWitness = Readonly<{
     cut: string | null;
     tuples: readonly SourceFenceTuple[];
 }>;
+/** A competing tuple owner makes an opportunistic authored registration unnecessary. */
+export declare class SpaceTupleProducerConflictError extends TypeError {
+}
+export declare function readSpaceDiscoveryTupleProducer(pool: Pool): Promise<{
+    generation: string;
+    cut: string;
+    complete: boolean;
+} | null>;
 /** Search registers one explicit, complete source census before its per-Space witnesses can be accepted. */
 export declare function registerSpaceDiscoveryTupleProducer(pool: Pool, input: Readonly<{
     generation: string;

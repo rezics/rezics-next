@@ -35,15 +35,20 @@ export declare function ZonePublicSchema(): import("typebox").TObject<{
         route: import("typebox").TString;
     }>>;
 }>;
-/** The body accepted by a future Zone page-read command. */
 export declare function ZonePageRequestSchema(): import("typebox").TObject<{
     target: TUnion<[import("typebox").TObject<{
         route: import("typebox").TString;
     }>, import("typebox").TObject<{
         subject: import("typebox").TString;
-        view: TOptional<TUnion<[TLiteral<"overview">, TLiteral<"editions">, TLiteral<"contents">, TLiteral<"characters">, TLiteral<"appearances">, TLiteral<"credits">, TLiteral<"works">, TLiteral<"relations">, TLiteral<"posts">, TLiteral<"reviews">, TLiteral<"discussion">, TLiteral<"lists">, TLiteral<"collections">, TLiteral<"details">]>>;
+        view: TOptional<TUnion<[TLiteral<"overview">, TLiteral<"gallery">, TLiteral<"requirements">, TLiteral<"releases">, TLiteral<"editions">, TLiteral<"contents">, TLiteral<"characters">, TLiteral<"appearances">, TLiteral<"credits">, TLiteral<"works">, TLiteral<"relations">, TLiteral<"posts">, TLiteral<"reviews">, TLiteral<"discussion">, TLiteral<"lists">, TLiteral<"collections">, TLiteral<"details">]>>;
     }>]>;
     languages: TOptional<import("typebox").TArray<import("typebox").TString>>;
+    geoClusters: TOptional<import("typebox").TObject<{
+        viewport: import("typebox").TTuple<[import("typebox").TNumber, import("typebox").TNumber, import("typebox").TNumber, import("typebox").TNumber]>;
+        zoom: import("typebox").TInteger;
+        limit: TOptional<import("typebox").TInteger>;
+        cursor: TOptional<import("typebox").TString>;
+    }>>;
 }>;
 /** The existing common page response with a top-level public Zone shell. */
 export declare function ZonePageResponseSchema(): import("typebox").TObject<{

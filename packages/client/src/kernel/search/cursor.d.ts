@@ -3,6 +3,7 @@ import type { PublicFilterConsumerJob, PublicFilterQueriedObservation } from './
 import type { SearchConsumedWindow, SearchFrontier, SearchWindowWork } from './useful-page.ts';
 import type { RatingCursorContext } from './rating-cursor.ts';
 import type { TypeCollectionRankContinuation } from './type-collection-rank.ts';
+import type { SearchGeoObservation } from './geo-contract.ts';
 export type SearchCursorBinding = {
     operation: string;
     request: unknown;
@@ -33,7 +34,7 @@ export type RetainedSearchContinuation = Readonly<{
     frontier: SearchFrontier;
     rating?: RatingCursorContext;
 }>;
-export declare function encodeRetainedSearchCursor(ring: KeyRing, binding: SearchCursorBinding, generation: number, continuation: RetainedSearchContinuation, now?: number): Promise<string>;
+export declare function encodeRetainedSearchCursor(ring: KeyRing, binding: SearchCursorBinding, generation: number, continuation: RetainedSearchContinuation, now?: number, geo?: SearchGeoObservation): Promise<string>;
 export declare function encodeTypeCollectionRankCursor(ring: KeyRing, binding: SearchCursorBinding, generation: number, continuation: TypeCollectionRankContinuation, release: string, now: number): Promise<string>;
 export declare function typeCollectionRankContinuation(after: readonly SearchSortValue[]): (TypeCollectionRankContinuation & Readonly<{
     release: string;

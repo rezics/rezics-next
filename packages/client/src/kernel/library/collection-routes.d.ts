@@ -8987,7 +8987,8 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     coverMediaId?: string | null;
                     membershipKind: "dynamic";
                     rule: {
-                        filter: unknown;
+                        filter?: unknown;
+                        geo?: unknown;
                         sort?: string;
                         source?: {
                             kind: "owner";
@@ -10778,8 +10779,9 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                         response: {
                             200: {
                                 rule: {
-                                    filter: unknown;
-                                    sort: "id";
+                                    filter?: unknown;
+                                    geo?: unknown;
+                                    sort: "distance" | "id";
                                     source: {
                                         kind: "owner";
                                     } | {
@@ -10882,7 +10884,8 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                 rule: {
                     put: {
                         body: {
-                            filter: unknown;
+                            filter?: unknown;
+                            geo?: unknown;
                             sort?: string;
                             source?: {
                                 kind: "owner";
@@ -12329,6 +12332,172 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         note: string | null;
                                         addedAt: string;
                                     }[];
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                403: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                409: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        collections: {
+            ":collectionId": {
+                members: {
+                    ":memberId": {
+                        get: {
+                            body: unknown;
+                            params: {
+                                collectionId: string;
+                                memberId: string;
+                            };
+                            query: unknown;
+                            headers: unknown;
+                            response: {
+                                200: {
+                                    collection: {
+                                        id: string;
+                                        title: string;
+                                        revision: number;
+                                    };
+                                    member: {
+                                        id: string;
+                                        subjectId: string;
+                                        note: string | null;
+                                        addedAt: string;
+                                        subject: {
+                                            id: string;
+                                            type: string;
+                                            types: string[];
+                                            label: {
+                                                value: string;
+                                                language: string;
+                                            } | null;
+                                            creativeWork: boolean;
+                                            cover: {
+                                                media: string;
+                                                width: number;
+                                                height: number;
+                                                placeholder: {
+                                                    thumbhash: string;
+                                                    color: string;
+                                                };
+                                                variants: {
+                                                    format: "avif" | "webp";
+                                                    width: number;
+                                                }[];
+                                                focalPoint: {
+                                                    x: number;
+                                                    y: number;
+                                                } | null;
+                                                credit: {
+                                                    rightsHolder: string;
+                                                    via: {
+                                                        name: string;
+                                                        url: string;
+                                                    };
+                                                    license: string;
+                                                    obligations: string[];
+                                                };
+                                            } | null;
+                                        };
+                                        facts: Record<string, ({
+                                            kind: "item";
+                                            id: string;
+                                            labels: Record<string, string>;
+                                        } | {
+                                            kind: "time";
+                                            year: number;
+                                            month?: number;
+                                            day?: number;
+                                        } | {
+                                            kind: "quantity";
+                                            amount: number;
+                                            unit: string;
+                                        } | {
+                                            kind: "code";
+                                            value: string;
+                                        })[]>;
+                                    };
                                 };
                                 400: Response | {
                                     type: unknown;

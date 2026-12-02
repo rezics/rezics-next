@@ -162,6 +162,117 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
 } & {
     v1: {
         economy: {
+            "transfer-recipient": {
+                get: {
+                    body: unknown;
+                    params: {};
+                    query: {
+                        handle: string;
+                    };
+                    headers: unknown;
+                    response: {
+                        200: {
+                            id: string;
+                            handle: string;
+                            displayName: string | null;
+                        };
+                        400: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        401: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        403: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        404: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        409: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        422: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        429: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                        503: Response | {
+                            type: unknown;
+                            title: unknown;
+                            status: number;
+                            code: unknown;
+                            retryable: unknown;
+                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            request_id: string;
+                            detail: unknown;
+                            errors: unknown;
+                        };
+                    };
+                    error: never;
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        economy: {
             wallets: {
                 ":assetId": {
                     get: {
@@ -300,6 +411,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
                                     entries: {
                                         position: string;
                                         operationId: string;
+                                        transactionId?: string;
                                         relatedOperationId?: string;
                                         kind: "capture" | "chargeback" | "credit_expiry" | "deposit" | "expire" | "issue" | "redeem" | "release" | "reserve" | "transfer" | "withdrawal" | "withdrawal_refusal" | "withdrawal_return";
                                         postedDelta: string;
@@ -423,6 +535,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
                                     200: {
                                         position: string;
                                         operationId: string;
+                                        transactionId?: string;
                                         relatedOperationId?: string;
                                         kind: "capture" | "chargeback" | "credit_expiry" | "deposit" | "expire" | "issue" | "redeem" | "release" | "reserve" | "transfer" | "withdrawal" | "withdrawal_refusal" | "withdrawal_return";
                                         postedDelta: string;
@@ -673,6 +786,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
         }>;
         200: import("typebox").TObject<{
             operationId: import("typebox").TString;
+            transactionId: import("typebox").TString;
         }>;
     };
     detail: {
@@ -785,6 +899,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
         };
         200: {
             operationId: string;
+            transactionId: string;
         };
     }>;
     problem: import("elysia").SelectiveProblem<{
@@ -878,6 +993,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
         };
         200: {
             operationId: string;
+            transactionId: string;
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
@@ -1006,6 +1122,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
             }>;
             200: import("typebox").TObject<{
                 operationId: import("typebox").TString;
+                transactionId: import("typebox").TString;
             }>;
         };
         detail: {
@@ -1067,9 +1184,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
     };
     readonly authorize: (resource: Resource, permit?: import("../http/admission.ts").AdmissionYield) => Promise<AccessCheck>;
     readonly authorizeCommand: (resource: Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
-}) => Promise<Readonly<{
-    operationId: string;
-}>>, {
+}) => Promise<import("./contract.ts").WalletTransferReceipt>, {
     params: import("typebox").TObject<{
         assetId: import("typebox").TString;
     }>;
@@ -1195,6 +1310,7 @@ export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
         }>;
         200: import("typebox").TObject<{
             operationId: import("typebox").TString;
+            transactionId: import("typebox").TString;
         }>;
     };
     detail: {

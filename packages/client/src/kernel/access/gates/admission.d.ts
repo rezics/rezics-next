@@ -4,6 +4,7 @@ import type { AccessWorkAccounting } from '../work.ts';
 import type { Pool } from 'pg';
 import type { Access, AccessClient, AccessContext, Actor } from '../../request/access.ts';
 import { type MountedRoute } from '../../http/request.ts';
+export declare function exposureClientScope(actor: Actor, group: string | undefined, action: string): boolean;
 /** Use the same native per-account gate proof for request and operation discovery. */
 export declare function authorizeExposureGroup(input: {
     access: Access;

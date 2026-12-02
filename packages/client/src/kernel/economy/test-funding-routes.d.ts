@@ -15,12 +15,18 @@ type FundingIntentView = Readonly<{
     amount: string;
     phase: FundingPhase;
     reversedAmount: string;
+    transactionId: string | null;
 }>;
 export interface EconomyTestFundingPort {
+    readAsset(input: Request): Promise<{
+        id: string;
+        scale: number;
+    }>;
     begin(input: Request & {
         operationId: string;
         direction: FundingDirection;
         amount: string;
+        assetId?: string;
     }): Promise<{
         intentId: string;
     }>;
@@ -66,11 +72,122 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
     v1: {
         economy: {
             "test-funding": {
+                asset: {
+                    get: {
+                        body: unknown;
+                        params: {};
+                        query: unknown;
+                        headers: unknown;
+                        response: {
+                            200: {
+                                id: string;
+                                scale: number;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            409: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            429: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        economy: {
+            "test-funding": {
                 intents: {
                     post: {
                         body: {
                             direction: "deposit" | "withdrawal";
                             amount: string;
+                            assetId?: string;
                         };
                         params: {};
                         query: unknown;
@@ -321,6 +438,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
             phase: import("typebox").TUnion<[import("typebox").TLiteral<"awaiting_hold">, import("typebox").TLiteral<"ready">, import("typebox").TLiteral<"submitted">, import("typebox").TLiteral<"unknown">, import("typebox").TLiteral<"refused">, import("typebox").TLiteral<"confirmed">, import("typebox").TLiteral<"reversed">]>;
             reversedAmount: import("typebox").TString;
             assetId: import("typebox").TString;
+            transactionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         }>;
     };
     detail: {
@@ -438,6 +556,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
             phase: "awaiting_hold" | "confirmed" | "ready" | "refused" | "reversed" | "submitted" | "unknown";
             reversedAmount: string;
             assetId: string;
+            transactionId: string | null;
         };
     }>;
     problem: import("elysia").SelectiveProblem<{
@@ -536,6 +655,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
             phase: "awaiting_hold" | "confirmed" | "ready" | "refused" | "reversed" | "submitted" | "unknown";
             reversedAmount: string;
             assetId: string;
+            transactionId: string | null;
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
@@ -662,6 +782,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
                 phase: import("typebox").TUnion<[import("typebox").TLiteral<"awaiting_hold">, import("typebox").TLiteral<"ready">, import("typebox").TLiteral<"submitted">, import("typebox").TLiteral<"unknown">, import("typebox").TLiteral<"refused">, import("typebox").TLiteral<"confirmed">, import("typebox").TLiteral<"reversed">]>;
                 reversedAmount: import("typebox").TString;
                 assetId: import("typebox").TString;
+                transactionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             }>;
         };
         detail: {
@@ -725,6 +846,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
     amount: string;
     phase: FundingPhase;
     reversedAmount: string;
+    transactionId: string | null;
 }>>, {
     params: import("typebox").TObject<{
         intentId: import("typebox").TString;
@@ -849,6 +971,7 @@ export declare function economyTestFundingRoutes(app: ReturnType<typeof createAp
             phase: import("typebox").TUnion<[import("typebox").TLiteral<"awaiting_hold">, import("typebox").TLiteral<"ready">, import("typebox").TLiteral<"submitted">, import("typebox").TLiteral<"unknown">, import("typebox").TLiteral<"refused">, import("typebox").TLiteral<"confirmed">, import("typebox").TLiteral<"reversed">]>;
             reversedAmount: import("typebox").TString;
             assetId: import("typebox").TString;
+            transactionId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         }>;
     };
     detail: {

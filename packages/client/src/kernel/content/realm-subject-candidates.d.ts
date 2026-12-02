@@ -15,6 +15,7 @@ export type RealmSubjectCandidate = Readonly<{
     board: string;
     kind: 'discussion' | 'review';
     active: boolean;
+    publicConcept?: boolean;
 }>;
 export type RealmSubjectCoverage = Readonly<{
     generation: string;
@@ -48,6 +49,7 @@ export declare function createRealmSubjectCandidates(pool: Pool): {
         board: string;
         kind: 'discussion' | 'review';
         active: boolean;
+        publicConcept?: boolean;
     }>[]>;
     page(realm: string, after: CandidateKey | null, subject: string | null, limit: number, deadline: number): Promise<Readonly<{
         realm: string;
@@ -60,5 +62,6 @@ export declare function createRealmSubjectCandidates(pool: Pool): {
         board: string;
         kind: 'discussion' | 'review';
         active: boolean;
+        publicConcept?: boolean;
     }>[]>;
 };
