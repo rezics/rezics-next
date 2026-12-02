@@ -1,6 +1,7 @@
 import type { PersonalLibraryEntry } from './entries-read';
 import { matchesShelfLabelIntent, type ShelfLabelIntent, type ShelfLabelOutcome } from './shelf-selection';
 import type { LabelAssignment, LibraryLabelSummary } from './subject-labels.ts';
+import type { ShelfLabelTarget } from './shelf-label-selection';
 
 export type ShelfLabelKind = 'assign' | 'unassign';
 export type ShelfLabelResult = Pick<ShelfLabelOutcome, 'status' | 'reason'>;
@@ -8,11 +9,45 @@ export type ShelfLabelRequest = {
   id: string;
   kind: ShelfLabelKind;
   label: Pick<LibraryLabelSummary, 'id' | 'name'>;
-  targets: { entry: ShelfLabelIntent['entry']; title: string }[];
+  targets: readonly { entry: ShelfLabelIntent['entry']; title: string }[];
 };
 export type ShelfAssignmentRead =
   | { ok: true; assignment: LabelAssignment | null }
   | { ok: false; reason: 'closed' | 'signed-out' | 'unavailable' };
+export type ShelfLabelEntryVersion = Pick<ShelfLabelIntent['entry'], 'subjectId' | 'revision' | 'incarnationId'>;
+
+export function matchesShelfLabelEntry(expected: ShelfLabelEntryVersion, observed: ShelfLabelEntryVersion): boolean {
+  return (
+    observed.subjectId === expected.subjectId &&
+    observed.revision === expected.revision &&
+    (observed.incarnationId ?? null) === (expected.incarnationId ?? null)
+  );
+}
+
+/** Read only the selected source windows, with at most four current reads in flight. */
+export async function reviewShelfLabelTargets(
+  targets: readonly ShelfLabelTarget[],
+  current: () => boolean,
+  readPage: (cursor: string | null) => Promise<readonly ShelfLabelEntryVersion[] | null>,
+): Promise<string[] | undefined> {
+  const cursors = [...new Set(targets.map(({ cursor }) => cursor))];
+  const observed = new Map<string | null, readonly ShelfLabelEntryVersion[]>();
+  for (let index = 0; index < cursors.length; index += 4) {
+    if (!current()) return undefined;
+    const batch = cursors.slice(index, index + 4);
+    const pages = await Promise.allSettled(batch.map(readPage));
+    if (!current()) return undefined;
+    for (const [offset, result] of pages.entries())
+      if (result.status === 'fulfilled' && result.value) observed.set(batch[offset]!, result.value);
+  }
+  return targets
+    .filter(
+      ({ cursor, entry }) =>
+        typeof entry.incarnationId === 'string' &&
+        observed.get(cursor)?.some((row) => matchesShelfLabelEntry(entry, row)),
+    )
+    .map(({ entry }) => entry.subjectId);
+}
 
 /** Copy identity values before any await; later selections and refreshed rows cannot retarget this request. */
 export function captureShelfLabelEntry(entry: PersonalLibraryEntry): ShelfLabelIntent['entry'] {
@@ -30,7 +65,7 @@ export async function executeShelfLabelRequest(
   request: ShelfLabelRequest,
   controls: {
     isCurrent: () => boolean;
-    entry: (subjectId: string) => PersonalLibraryEntry | undefined;
+    entry: (subjectId: string) => ShelfLabelIntent['entry'] | undefined;
     readAssignment: (subjectId: string, labelId: string) => Promise<ShelfAssignmentRead>;
     mutate: (intent: ShelfLabelIntent) => Promise<ShelfLabelResult>;
     record: (subjectId: string, result: ShelfLabelResult) => void;

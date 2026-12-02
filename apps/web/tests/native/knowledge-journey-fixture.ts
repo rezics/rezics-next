@@ -154,11 +154,54 @@ async function kernelJson<T>(
   return (body ? JSON.parse(body) : {}) as T;
 }
 
+async function prepareCollaboration(
+  stack: NativeWebStack,
+  alice: KnowledgeJourneyAccount,
+  bob: KnowledgeJourneyAccount,
+): Promise<{ bobHandle: string }> {
+  const accountPath = `/v1/accounts?ids=${encodeURIComponent(bob.accountId)}`;
+  const { accounts } = await kernelJson<{ accounts: { id: string; handle: string | null }[] }>(
+    await stack.kernel(accountPath, {}, 'editor'),
+    'setup',
+    'GET /v1/accounts for the collaboration recipient',
+    200,
+  );
+  const bobHandle = accounts.find((account) => account.id === bob.accountId)?.handle;
+  if (!bobHandle) throw new Error('Native Bob account has no public handle for the collaboration invitation');
+
+  for (const [persona, account] of [
+    ['alice', alice],
+    ['bob', bob],
+  ] as const) {
+    await kernelJson<unknown>(
+      await stack.kernel(
+        '/v1/grants',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+          body: JSON.stringify({
+            resource: { route: 0, id: '00000000-0000-8000-8000-000000000000' },
+            subject: { kind: 'account', id: account.accountId },
+            actions: ['gate:knowledge_collaboration'],
+            valid: '(,)',
+          }),
+        },
+        'governor',
+      ),
+      'setup',
+      `POST /v1/grants for ${persona} Knowledge collaboration`,
+      201,
+    );
+  }
+  return { bobHandle };
+}
+
 export type KnowledgeJourneyFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
   alice: KnowledgeJourneyAccount;
   bob: KnowledgeJourneyAccount;
+  collaboration?: { bobHandle: string };
   subject: KnowledgeJourneySubject;
   evidence: KnowledgeJourneyEvidence;
   createHref: string;
@@ -236,7 +279,9 @@ export type KnowledgeJourneyFixture = {
   close(): Promise<void>;
 };
 
-export async function startKnowledgeJourneyFixture(): Promise<KnowledgeJourneyFixture> {
+export async function startKnowledgeJourneyFixture({
+  collaboration = false,
+}: { collaboration?: boolean } = {}): Promise<KnowledgeJourneyFixture> {
   const stack = await startNativeWebStack();
   let auth: NativeAuthStack | undefined;
   try {
@@ -250,12 +295,14 @@ export async function startKnowledgeJourneyFixture(): Promise<KnowledgeJourneyFi
       throw new Error(`Native stack activated ${active.digest}; expected bundled release ${bundledDigest}`);
 
     const [alice, bob] = await Promise.all([stack.authPersona('alice'), stack.authPersona('bob')]);
+    const collaborationSetup = collaboration ? await prepareCollaboration(stack, alice, bob) : undefined;
     auth = await startAuthStack(stack);
     const fixture: KnowledgeJourneyFixture = {
       stack,
       auth,
       alice,
       bob,
+      ...(collaborationSetup ? { collaboration: collaborationSetup } : {}),
       subject: { id: '', type: knowledgeJourneyCharacterType, label: knowledgeJourneyText.character },
       evidence: { stage: 'setup' },
       createHref: '',

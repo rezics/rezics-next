@@ -5637,6 +5637,20 @@ CREATE INDEX scope_preparation_due ON search.scope_preparation USING btree (pref
 
 
 --
+-- Name: scope_preparation_geo_expiry; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX scope_preparation_geo_expiry ON search.scope_preparation USING btree (partition_no, prefix, expires_at, scope_id) WHERE ((definition ->> 'kind'::text) = 'geo-page'::text);
+
+
+--
+-- Name: scope_preparation_geo_owner; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX scope_preparation_geo_owner ON search.scope_preparation USING btree (partition_no, prefix, ((definition ->> 'owner'::text)), expires_at, scope_id) WHERE (((definition ->> 'kind'::text) = 'geo-page'::text) AND (state = 'ready'::text));
+
+
+--
 -- Name: scope_preparation_ordered_page; Type: INDEX; Schema: search; Owner: -
 --
 
