@@ -2006,7 +2006,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         response: {
           200: withHeaders(subjectThreadsResponse(), sessionHeader()),
           ...readFailures(),
-          400: problemSchema('invalid_request', 'invalid_cursor'),
+          400: t.Union([problemSchema('invalid_request'), problemSchema('invalid_cursor')]),
         },
         detail: {
           operationId: 'subject_threads.list',
