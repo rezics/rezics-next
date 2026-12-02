@@ -1,5 +1,10 @@
 import type { Pool } from 'pg';
-import { managementOperationProfile, type AuthSessionPort, type SessionProof } from '@rezics/auth-contract';
+import {
+  managementOperationProfile,
+  isInteractiveAuthenticationMethods,
+  type AuthSessionPort,
+  type SessionProof,
+} from '@rezics/auth-contract';
 import type { Access } from '../request/access.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
@@ -66,8 +71,7 @@ export function createOperatorOpeningPageAccess(deps: {
         if (
           human.client_id !== profile.client_id ||
           JSON.stringify(human.scope) !== JSON.stringify(profile.scope) ||
-          human.amr.length !== 1 ||
-          !['pwd', 'pop'].includes(human.amr[0]!)
+          !isInteractiveAuthenticationMethods(human.amr)
         )
           throw new AuthBindingDeniedError();
         const context = { pool: deps.pool, deadline };

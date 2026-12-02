@@ -39,8 +39,10 @@ drafts. Direction and language annotations describe the selected body rather tha
 
 Keep the language preference separate from the exact `BookSelection.body`. When creating a new chapter destination,
 use the explicit language, ordered preferred-language keys and declared default through Content's native selection.
-Render its actual language and selected title. Outline, previous/next and browser navigation preserve that preference
-while admitting the chosen exact address. Changing the control explicitly selects a new body address; refresh,
+Render its selected title. The Reading label describes the body on screen. Mark the selected preference when its
+control is visible, including Automatic. An exact body link without a preference leaves every choice unmarked.
+Outline, previous/next and browser navigation preserve the preference while admitting the chosen exact address.
+Changing the control explicitly selects a new body address; refresh,
 preference changes and later publication/draft edits never silently replace a pinned body. A revoked or concealed
 pinned alternative is unavailable, and its private language metadata is absent from choices. Missing preferences may
 fall back only while creating a new selection, with the actual served language reported.

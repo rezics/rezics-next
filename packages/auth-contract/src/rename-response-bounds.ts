@@ -16,7 +16,7 @@ const skeleton = {
     kind: 'actor',
     authnEpoch: Number.MIN_SAFE_INTEGER,
     authTime: Number.MIN_SAFE_INTEGER,
-    amr: ['pwd'],
+    amr: ['pwd', 'otp', 'mfa'],
   },
   profile: { id: '', kind: 'actor', handle: 'a'.repeat(64) },
   authActions: { state: 'ready', operations: [] },
