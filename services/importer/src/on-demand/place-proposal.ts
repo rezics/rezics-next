@@ -3,19 +3,23 @@ import { isObject, isSubjectId, OnDemandInputError, RECORD_BYTE_LIMIT } from './
 import type { SubmitOptions } from './proposal.ts';
 import type { WikidataPlaceRecord } from './wikidata-place.ts';
 
-type PlaceProposalReceipt = { kind: 'proposed-awaiting-review'; subjectId: string; candidateId: string };
 type PlaceProposalFailure = { kind: 'refused' | 'delivery-unknown'; status?: number };
+type Receipt<Field extends string> = { kind: 'proposed-awaiting-review'; subjectId: string } & Record<Field, string>;
 
-export async function submitPlaceProposal(
-  input: { subjectId: string; snapshot: WikidataPlaceRecord; idempotencyKey: string },
+async function submitGeometryImport<const Field extends 'candidateId' | 'boundaryCandidateId'>(
+  input: { subjectId: string; idempotencyKey: string },
+  record: { snapshot: WikidataPlaceRecord } | { boundary: unknown },
+  method: 'propose' | 'proposeBoundary',
+  field: Field,
   options: SubmitOptions,
-): Promise<PlaceProposalReceipt | PlaceProposalFailure> {
-  const { subjectId, snapshot, idempotencyKey } = input;
-  if (!isSubjectId(subjectId) || !isObject(snapshot))
-    throw new OnDemandInputError('Expected an explicit REZICS Subject UUID and a prepared Wikidata place snapshot.');
+): Promise<Receipt<Field> | PlaceProposalFailure> {
+  const { subjectId, idempotencyKey } = input;
+  const payload = 'snapshot' in record ? record.snapshot : record.boundary;
+  if (!isSubjectId(subjectId) || !isObject(payload))
+    throw new OnDemandInputError('Expected an explicit REZICS Subject UUID and a prepared geographic snapshot.');
   if (typeof idempotencyKey !== 'string' || !/^[\x20-\x7e]{1,255}$/u.test(idempotencyKey) || !idempotencyKey.trim())
     throw new OnDemandInputError('Expected a non-empty idempotency key of at most 255 printable ASCII characters.');
-  const body = JSON.stringify({ subjectId, snapshot });
+  const body = JSON.stringify({ subjectId, ...record });
   if (Buffer.byteLength(body) > RECORD_BYTE_LIMIT) throw new OnDemandInputError('Place proposal exceeds 1 MiB.');
   const origin = URL.parse(options.apiOrigin);
   if (!origin) throw new OnDemandInputError('Expected a REZICS API origin.');
@@ -27,7 +31,7 @@ export async function submitPlaceProposal(
     ...(options.fetch && { fetch: options.fetch }),
   });
   try {
-    const result = await fetch(new URL('/v1/geo/places:propose', origin), {
+    const result = await fetch(new URL(`/v1/geo/places:${method}`, origin), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(idempotencyKey) },
       body,
@@ -38,10 +42,25 @@ export async function submitPlaceProposal(
       return { kind: refused ? 'refused' : 'delivery-unknown', status: result.status };
     }
     const receipt: unknown = await result.json();
-    return isObject(receipt) && receipt.subjectId === subjectId && isSubjectId(receipt.candidateId)
-      ? { kind: 'proposed-awaiting-review', subjectId, candidateId: receipt.candidateId }
-      : { kind: 'delivery-unknown', status: 201 };
+    if (!isObject(receipt) || receipt.subjectId !== subjectId || !isSubjectId(receipt[field]))
+      return { kind: 'delivery-unknown', status: 201 };
+    const candidate = { [field]: receipt[field] } as Record<Field, string>;
+    return { kind: 'proposed-awaiting-review', subjectId, ...candidate };
   } catch {
     return { kind: 'delivery-unknown' };
   }
+}
+
+export function submitPlaceProposal(
+  input: { subjectId: string; snapshot: WikidataPlaceRecord; idempotencyKey: string },
+  options: SubmitOptions,
+) {
+  return submitGeometryImport(input, { snapshot: input.snapshot }, 'propose', 'candidateId', options);
+}
+
+export function submitPlaceBoundary(
+  input: { subjectId: string; boundary: unknown; idempotencyKey: string },
+  options: SubmitOptions,
+) {
+  return submitGeometryImport(input, { boundary: input.boundary }, 'proposeBoundary', 'boundaryCandidateId', options);
 }

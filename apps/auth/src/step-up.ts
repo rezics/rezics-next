@@ -6,13 +6,16 @@ import {
 } from './organization-delete-step-up';
 import { loadAccountSession } from './account-operations';
 import {
+  accountOperationProfile,
   accountOperationSessionMatches,
   selectAccountOperationStepUp,
   pendingAccountOperationMatches,
 } from './account-operation-step-up';
 import { passkeySignInFailure, signInWithPasskey } from './passkeys';
-import { signIn, signInForAccountOperation, signInTarget, signInResult, type SignInResult } from './sign-in';
-import { submitSignIn } from './sign-in-transport';
+import { SIGN_IN_CLIENT_ID, SIGN_IN_SCOPE, signInTarget, signInResult, type SignInResult } from './sign-in';
+import { submitSignIn, submitSignInFactor, type SignInChallenge } from './sign-in-transport';
+import type { SignInProfile } from '@rezics/auth-contract';
+import type { AuthenticatorMethod } from './authenticator-code-field';
 import { m } from './paraglide/messages.js';
 import {
   loadManagementSession,
@@ -139,10 +142,13 @@ async function retainedReturn(
 }
 
 // A null message is a dismissed passkey prompt, which stays silent.
-export type StepUpOutcome = { ok: true; target: string } | { ok: false; message: string | null };
+export type StepUpOutcome =
+  | { ok: true; target: string }
+  | { ok: false; message: string | null; challenge?: SignInChallenge; restart?: boolean };
 export type StepUpAttemptObserver = {
   onDispatch?: () => void;
   onAcknowledged?: () => void;
+  onFactorRequired?: () => void;
   onRefused?: () => void;
 };
 
@@ -159,8 +165,8 @@ function observeResult(
   observer?: StepUpAttemptObserver,
 ): void {
   if (result.ok) notify(observer?.onAcknowledged);
-  else if (result.reason === 'credentials' || result.reason === 'suspended' || result.reason === 'rate-limited')
-    notify(observer?.onRefused);
+  else if (result.reason === 'second-factor') notify(observer?.onFactorRequired);
+  else if (result.reason !== 'unavailable' && result.reason !== 'cancelled') notify(observer?.onRefused);
 }
 
 function passkeyCurrentCheck(isCurrent: () => boolean, observer?: StepUpAttemptObserver): () => boolean {
@@ -180,6 +186,8 @@ export function stepUpFailure(result: Exclude<SignInResult, { ok: true }>): stri
   if (result.reason === 'credentials' || result.reason === 'suspended')
     return failureMessage(401, 'authentication_denied', null);
   if (result.reason === 'rate-limited') return failureMessage(429, 'rate_limited', result.retryAfter);
+  if (result.reason === 'factor-invalid') return m.auth_factor_code_invalid();
+  if (result.reason === 'factor-expired') return m.auth_factor_challenge_expired();
   return failureMessage(503, 'unavailable', null);
 }
 
@@ -188,7 +196,16 @@ function securityStepUp(query: string): boolean {
   return targets.length === 1 && targets[0] === '/security' && signInTarget(query) === '/security';
 }
 
-export async function confirmStepUp(
+function credentialFailure(result: Exclude<SignInResult, { ok: true }>): StepUpOutcome {
+  if (result.reason === 'second-factor') return { ok: false, message: null, challenge: result.challenge };
+  return {
+    ok: false,
+    message: stepUpFailure(result),
+    ...(result.reason === 'factor-expired' ? { restart: true } : {}),
+  };
+}
+
+export function confirmStepUp(
   email: string,
   password: string,
   query: string,
@@ -196,45 +213,58 @@ export async function confirmStepUp(
   isCurrent = () => true,
   observer?: StepUpAttemptObserver,
 ): Promise<StepUpOutcome> {
+  return authenticateStepUp(query, origin, isCurrent, observer, async (profile) =>
+    signInResult(await submitSignIn('/signin', { email, password, ...profile }, profile)),
+  );
+}
+
+export function completeStepUpFactor(
+  challenge: SignInChallenge,
+  method: AuthenticatorMethod,
+  code: string,
+  query: string,
+  origin: string,
+  isCurrent: () => boolean,
+  observer?: StepUpAttemptObserver,
+): Promise<StepUpOutcome> {
+  return authenticateStepUp(query, origin, isCurrent, observer, async (profile) =>
+    signInResult(await submitSignInFactor(challenge, method, code, profile), true),
+  );
+}
+
+async function authenticateStepUp(
+  query: string,
+  origin: string,
+  isCurrent: () => boolean,
+  observer: StepUpAttemptObserver | undefined,
+  authenticate: (profile: SignInProfile) => Promise<SignInResult>,
+): Promise<StepUpOutcome> {
   const management = selectManagementOperationStepUp(query);
   if (management.kind === 'invalid') return { ok: false, message: m.auth_account_operation_failure() };
-  if (management.kind === 'management') {
+  if (management.kind === 'management' || management.kind === 'review') {
+    const profile = managementOperationProfile(management.kind === 'management' ? management.pending.kind : 'rename');
     notify(observer?.onDispatch);
-    const profile = managementOperationProfile(management.pending.kind);
-    const result = signInResult(await submitSignIn('/signin', { email, password, ...profile }, profile));
+    const result = await authenticate(profile);
     if (!isCurrent()) return { ok: false, message: null };
     observeResult(result, observer);
-    if (!result.ok) return { ok: false, message: stepUpFailure(result) };
-    return managementReturn(management.pending, origin, isCurrent);
-  }
-  if (management.kind === 'review') {
-    notify(observer?.onDispatch);
-    const profile = managementOperationProfile('rename');
-    const result = signInResult(await submitSignIn('/signin', { email, password, ...profile }, profile));
-    if (!isCurrent()) return { ok: false, message: null };
-    observeResult(result, observer);
-    if (!result.ok) return { ok: false, message: stepUpFailure(result) };
-    return renameReviewReturn(management.pending, origin, isCurrent);
+    if (!result.ok) return credentialFailure(result);
+    return management.kind === 'management'
+      ? managementReturn(management.pending, origin, isCurrent)
+      : renameReviewReturn(management.pending, origin, isCurrent);
   }
   const selection = selectStepUp(query);
   if (selection.kind === 'invalid') return { ok: false, message: m.auth_account_operation_failure() };
+  const profile =
+    selection.kind === 'operation' || selection.kind === 'organization-delete'
+      ? accountOperationProfile(selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind)
+      : securityStepUp(query)
+        ? managementOperationProfile('security')
+        : { client_id: SIGN_IN_CLIENT_ID, scope: SIGN_IN_SCOPE };
   notify(observer?.onDispatch);
-  let result: SignInResult;
-  if (selection.kind === 'operation' || selection.kind === 'organization-delete') {
-    result = await signInForAccountOperation(
-      email,
-      password,
-      selection.kind === 'organization-delete' ? 'delete' : selection.pending.kind,
-    );
-  } else if (securityStepUp(query)) {
-    const profile = managementOperationProfile('security');
-    result = signInResult(await submitSignIn('/signin', { email, password, ...profile }, profile));
-  } else {
-    result = await signIn(email, password);
-  }
+  const result = await authenticate(profile);
   if (!isCurrent()) return { ok: false, message: null };
   observeResult(result, observer);
-  if (!result.ok) return { ok: false, message: stepUpFailure(result) };
+  if (!result.ok) return credentialFailure(result);
   if (selection.kind === 'operation' || selection.kind === 'organization-delete') {
     return retainedReturn(query, selection, origin, isCurrent);
   }
@@ -257,6 +287,7 @@ export async function confirmStepUpWithPasskey(
     if (!isCurrent()) return { ok: false, message: null };
     observeResult(result, observer);
     if (result.ok) return managementReturn(management.pending, origin, isCurrent);
+    if (result.reason === 'second-factor') return credentialFailure(result);
     return { ok: false, message: result.reason === 'cancelled' ? null : passkeySignInFailure(result) };
   }
   if (management.kind === 'review') {
@@ -267,6 +298,7 @@ export async function confirmStepUpWithPasskey(
     if (!isCurrent()) return { ok: false, message: null };
     observeResult(result, observer);
     if (result.ok) return renameReviewReturn(management.pending, origin, isCurrent);
+    if (result.reason === 'second-factor') return credentialFailure(result);
     return { ok: false, message: result.reason === 'cancelled' ? null : passkeySignInFailure(result) };
   }
   const selection = selectStepUp(query);
@@ -291,5 +323,6 @@ export async function confirmStepUpWithPasskey(
     return { ok: true, target: signInTarget(query, origin) };
   }
   if (result.reason === 'cancelled') return { ok: false, message: null };
+  if (result.reason === 'second-factor') return credentialFailure(result);
   return { ok: false, message: passkeySignInFailure(result) };
 }

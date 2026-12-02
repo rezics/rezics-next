@@ -1,11 +1,14 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
+import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
 import { discoveryPhysicalTargetMatches } from './indices.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
+import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 
 type PublishedBook = DiscoveryTarget & {
   releaseHead: number;
@@ -76,4 +79,36 @@ export async function readBookReadiness(pool: Pool, search: OpenSearch, prefix: 
       releaseDigest: selected.releaseDigest,
     } as const;
   });
+}
+
+/** Re-attest the selected original on explicit restore admission. */
+export async function recoverBookReadiness(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  deadline: number,
+  enqueueRepair: (job: PublicFilterConsumerJob) => Promise<void>,
+) {
+  const selected = await withBoundedReadConnection(pool, deadline, (db) => readPublishedBook(db, prefix));
+  if (!selected) return { status: 'waiting', reason: 'missing-view' } as const;
+
+  let result: Awaited<ReturnType<typeof publishBookViewAtCheckpoint>>;
+  try {
+    result = await publishBookViewAtCheckpoint(pool, search, selected, selected, deadline, selected);
+  } catch (error) {
+    if (
+      error instanceof SearchUnavailableError ||
+      error instanceof OpenSearchError ||
+      (error instanceof ProblemError && error.code === 'deadline_exceeded')
+    )
+      return { status: 'waiting', reason: 'current-proof' } as const;
+    throw error;
+  }
+
+  if (result.repair) {
+    await enqueueRepair(result.repair);
+    return { status: 'waiting', reason: 'repair-queued' } as const;
+  }
+  if (!result.published) return { status: 'waiting', reason: 'current-proof' } as const;
+  return readBookReadiness(pool, search, prefix, deadline);
 }

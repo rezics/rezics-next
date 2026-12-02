@@ -50,6 +50,7 @@ import {
 import { createOperatorCommands, OperatorDeniedError } from './operator.ts';
 import { createRecoveryCompletion } from './recovery-completion.ts';
 
+import { createAuthenticatorAccess } from './authenticator-access.ts';
 import { createAuthBindings, AuthBindingDeniedError } from './auth-bindings.ts';
 import { bindAuthErasureAcknowledgement } from '@rezics/auth';
 import { createAuthHostManagement } from './auth-host-management.ts';
@@ -118,6 +119,7 @@ export type NativeAccountBindingsConfig = {
     AuthRecoveryPort & {
       internal: {
         verifyWebsiteSessionInvalidation?(input: unknown): boolean;
+        verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
         verifyDeviceSessionInvalidation?(input: unknown): boolean;
       };
     };
@@ -417,6 +419,12 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
     }),
     canUseDeviceAuthorization: createDeviceAuthorizationAdmission(pool),
     ...barriers.trustedAccess,
+    authenticator: createAuthenticatorAccess({
+      pool,
+      access,
+      actions,
+      verify: async (input) => (await config.auth().internal.verifyAuthenticatorFloor?.(input)) === true,
+    }),
     ...(proofs.emailChange
       ? createEmailChangeBarrierCapabilities({
           lifecycle: internalLifecycle,

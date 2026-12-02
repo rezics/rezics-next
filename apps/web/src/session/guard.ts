@@ -47,6 +47,7 @@ const signedInPaths = [
   /^\/platform\/accounts(?:\/|$)/,
   /^\/platform\/exposure(?:\/|$)/,
   /^\/platform\/staff\/?$/,
+  /^\/geo\/annotations\/?$/,
   /^\/creator\/statements(?:\/|$)/,
   /^\/creator\/sales(?:\/|$)/,
   /^\/creator\/offers(?:\/|$)/,

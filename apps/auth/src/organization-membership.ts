@@ -1,7 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 import * as contract from '@rezics/auth-contract';
 import { sendAccountOperation } from './account-operation-command';
-import { submitSignIn } from './sign-in-transport';
+import {
+  inlineFactorResult,
+  submitInlineAuthentication,
+  type InlineAuthenticationProof,
+  type InlineFactorResult,
+} from './inline-reauthentication';
 import { readJsonBounded } from './private-auth-json';
 import { parseAccountSession } from './account-session';
 import { trustedSecurityResponseConfiguration } from './security-response-config';
@@ -523,25 +528,26 @@ export async function submitMembership(
  */
 export async function reauthenticateMembership(
   command: MembershipCommand,
-  email: string,
-  password: string,
+  proof: InlineAuthenticationProof,
   isActive: () => boolean = () => true,
-): Promise<boolean> {
+): Promise<boolean | InlineFactorResult> {
   if (!isActive()) return false;
   const saved = readMembershipCommand();
   if (!saved || saved === 'invalid' || JSON.stringify(saved) !== JSON.stringify(command)) return false;
-  return reauthenticateMembershipSession(command.accountId, email, password, isActive);
+  return reauthenticateMembershipSession(command.accountId, proof, isActive);
 }
 export async function reauthenticateMembershipSession(
   accountId: string,
-  email: string,
-  password: string,
+  proof: InlineAuthenticationProof,
   isActive: () => boolean = () => true,
-): Promise<boolean> {
+): Promise<boolean | InlineFactorResult> {
   const profile = membershipProfile();
   if (!isActive() || !profile) return false;
-  const response = await submitSignIn('/signin', { email, password, ...profile }, profile);
-  if (!isActive() || !response.ok) return false;
+  const response = await submitInlineAuthentication(proof, profile);
+  if (!isActive()) return false;
+  const factor = inlineFactorResult(response, proof);
+  if (factor) return factor;
+  if (!response.ok) return false;
   const session = await loadAccountSession();
   return isActive() && membershipSessionMatches(session, accountId);
 }

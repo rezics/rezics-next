@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';
 import canonicalize from 'canonicalize';
@@ -34,6 +35,7 @@ export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
 export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const KNOWLEDGE_PORTABILITY_GATE = 'knowledge_portability';
 export const PAYMENT_METHODS_GATE = 'payment_methods';
 export const DEVICE_AUTHORIZATION_GATE = 'device_authorization';
 export const DEVICE_AUTHORIZATION_GATE_ACTION = `gate:${DEVICE_AUTHORIZATION_GATE}` as const;
@@ -55,6 +57,7 @@ export function isGeoExposureGroup(group: string): boolean {
 /** Grant-only groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
+    group === ACCOUNT_AUTHENTICATOR_GATE ||
     studioFeatureGates.has(group) ||
     group === PAYMENT_METHODS_GATE ||
     group === 'economy' ||
@@ -70,6 +73,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_SPACE_XP_GATE ||
+    group === KNOWLEDGE_PORTABILITY_GATE ||
     isGeoExposureGroup(group)
   );
 }
@@ -97,7 +101,7 @@ export async function readExplicitExposureGrant(
 
 export type ExposureState = { open: boolean; at: string };
 
-async function requireOpeningPartition(client: AccessClient, home: number) {
+export async function requireExposurePartition(client: AccessClient, home: number) {
   const partition = await readPartition(client, home);
   if (!partition) throw new CommandUnavailableError('overloaded', home);
   if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', home, partition.movedTo);
@@ -119,7 +123,7 @@ export async function readExposureGroups(
   remaining(deadline);
   if (!groups.length) return [];
   const open = await withManagementReadSnapshot(pool, deadline, async (client) => {
-    await requireOpeningPartition(client, partitionOf(GLOBAL_CONTEXT.route));
+    await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
     const rows = await openGroups.run(client, { groups: [...groups], at });
     const opened = new Set<string>();
     for (const row of rows) {
@@ -181,7 +185,7 @@ export async function readExposure(
                 throw new CommandUnavailableError('moved', input.partition_no, target.movedTo);
               }
             } else {
-              await requireOpeningPartition(bounded, input.partition_no);
+              await requireExposurePartition(bounded, input.partition_no);
             }
           }
           const input = { group, at: instant };
@@ -259,7 +263,8 @@ export function createExposureCommands(config: { pool: Pool; clock: () => Date }
     if (
       context.pool !== config.pool ||
       !isExposureGroup(group) ||
-      (operation === 'open' && (isGeoExposureGroup(group) || group === PAYMENT_METHODS_GATE)) ||
+      (operation === 'open' &&
+        (isGeoExposureGroup(group) || group === ACCOUNT_AUTHENTICATOR_GATE || group === PAYMENT_METHODS_GATE)) ||
       typeof key !== 'string' ||
       key.length < 1 ||
       key.length > 255 ||

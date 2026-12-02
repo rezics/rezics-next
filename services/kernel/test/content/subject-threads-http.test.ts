@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { documentText, fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { ReviewVoteCitation } from '../../src/content/model.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
@@ -75,6 +75,7 @@ async function thread(
     openingVisibility?: string;
     placeId?: string;
     title?: string;
+    document?: DocumentSnapshot;
     citations?: readonly ReviewVoteCitation[];
   },
 ) {
@@ -82,7 +83,8 @@ async function thread(
   const postId = newId(threadRoute);
   const revisionId = newId(threadRoute);
   const threadAuthorId = options.kind === 'review' ? newId(threadRoute) : authorId;
-  const body = Buffer.from(JSON.stringify(fromPlainText(`Thread ${id}`)));
+  const document = options.document ?? fromPlainText(`Thread ${id}`);
+  const body = Buffer.from(JSON.stringify(document));
   await db.admin.query('BEGIN');
   try {
     await db.admin.query(
@@ -118,7 +120,7 @@ async function thread(
         postId,
         revisionId,
         body,
-        `Thread ${id}`,
+        documentText(document),
         [subjectId],
         boardId,
         options.citations === undefined ? null : JSON.stringify(options.citations),
@@ -374,7 +376,7 @@ test('anonymous six-review previews use the production deadline and retain their
   expect(final.next).toBeNull();
 });
 
-test('title and exact cited criterion search retain the bounded Subject frontier and current disclosure', async () => {
+test('review text and cited criteria retain the bounded Subject frontier and current disclosure', async () => {
   const subjectId = await subject();
   const selectedBoard = await board(subjectId, 'published', null, 'reviews');
   const otherBoard = await board(subjectId, 'published', null, 'reviews');
@@ -392,9 +394,13 @@ test('title and exact cited criterion search retain the bounded Subject frontier
   const criterion = { questionId: ratingQuestionId, revision: 1, units: 10 };
   const add = (boardId: string, second: number, fields: Partial<Parameters<typeof thread>[2]>) =>
     thread(subjectId, boardId, { kind, activityAt: `2026-10-27T02:00:0${second}.000Z`, title, ...fields });
-  const bodyOnly = await add(selectedBoard, 8, { title: 'Another title', citations: [criterion] });
-  await add(privateBoard, 7, { citations: [criterion] });
-  await add(selectedBoard, 6, { openingVisibility: 'taken_down', citations: [criterion] });
+  const bodyOnly = await add(selectedBoard, 8, {
+    title: 'Another title',
+    document: fromMarkdown('A **unique passage** >!concealed passage!< about an inlet.'),
+    citations: [criterion],
+  });
+  const concealedBoard = await add(privateBoard, 7, { citations: [criterion] });
+  const concealedOpening = await add(selectedBoard, 6, { openingVisibility: 'taken_down', citations: [criterion] });
   await add(selectedBoard, 5, { citations: [standard] });
   const match = await add(otherBoard, 4, { citations: [standard, criterion] });
 
@@ -414,9 +420,14 @@ test('title and exact cited criterion search retain the bounded Subject frontier
     expect(mismatch.response.status).toBe(400);
     expect(mismatch.body.code).toBe('invalid_cursor');
   }
-  const body = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: bodyOnly }));
+  const body = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: 'UNIQUE PASSAGE', ratingQuestionId }));
   expect(body.response.status).toBe(200);
-  expect(body.body).toMatchObject({ threads: [], next: null });
+  expect(body.body.threads.map((row: { id: string }) => row.id)).toEqual([bodyOnly]);
+  for (const hidden of ['concealed passage', 'passage about an inlet', concealedBoard, concealedOpening]) {
+    const result = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: hidden }));
+    expect(result.response.status).toBe(200);
+    expect(result.body).toMatchObject({ threads: [], next: null });
+  }
 
   await db.admin.query('UPDATE rating.question SET revision = revision + 1 WHERE id = $1', [ratingQuestionId]);
   const oldCriterion = await get(path(subjectId, { ...query, cursor }));

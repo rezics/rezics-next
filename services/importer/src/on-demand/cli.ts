@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { acquireSource, decodeRecord, readRecordFile } from './acquire.ts';
 import { OnDemandInputError } from './input.ts';
 import { lookupEditionsByIsbn } from './lookup.ts';
-import { submitPlaceProposal } from './place-proposal.ts';
+import { submitPlaceBoundary, submitPlaceProposal } from './place-proposal.ts';
 import { acquireWikidataPlace, readWikidataPlace, type WikidataPlaceRecord } from './wikidata-place.ts';
 import {
   parsePreparedCitedProposal,
@@ -20,6 +20,7 @@ const help = `Usage: bun services/importer/src/on-demand/cli.ts COMMAND [options
   submit  --api ORIGIN --proposal PATH
   place-acquire --item QID [--languages en,ja] [--file PATH]
   place-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
+  place-boundary-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
 
 Acquire reads one UTF-8 record up to 1 MiB and returns text, citation, record ID and SHA-256.
 Lookup returns exact Edition choices. Pass the chosen REZICS Subject UUID to prepare.
@@ -38,6 +39,7 @@ const commands = {
   submit: ['api', 'proposal'],
   'place-acquire': ['item', 'languages', 'file'],
   'place-submit': ['api', 'subject', 'snapshot', 'key'],
+  'place-boundary-submit': ['api', 'subject', 'snapshot', 'key'],
 } as const;
 
 type Command = keyof typeof commands;
@@ -130,16 +132,21 @@ export async function runOnDemandCli(argv: readonly string[], options: CliOption
         const text = decodeRecord(await readRecordFile(required('file'), options.signal));
         return json(readWikidataPlace({ externalId, text, ...selection }));
       }
-      case 'place-submit': {
+      case 'place-submit':
+      case 'place-boundary-submit': {
         const apiOrigin = required('api');
         const subjectId = required('subject');
         const idempotencyKey = required('key');
         const token = accountToken();
-        const snapshot = (await readJson(required('snapshot'), options.signal)) as WikidataPlaceRecord;
-        const output = await submitPlaceProposal(
-          { subjectId, snapshot, idempotencyKey },
-          { apiOrigin, token: async () => token, ...requestOptions },
-        );
+        const snapshot = await readJson(required('snapshot'), options.signal);
+        const transport = { apiOrigin, token: async () => token, ...requestOptions };
+        const output =
+          command === 'place-submit'
+            ? await submitPlaceProposal(
+                { subjectId, snapshot: snapshot as WikidataPlaceRecord, idempotencyKey },
+                transport,
+              )
+            : await submitPlaceBoundary({ subjectId, boundary: snapshot, idempotencyKey }, transport);
         return json(output, output.kind === 'proposed-awaiting-review' ? 0 : 1);
       }
       default:

@@ -125,6 +125,14 @@ No source document body is fetched while browsing backlinks. The mounted history
 test cover exact operands, bounded traversal, draft retention and retirement. The Kernel scenario covers cross-notebook
 citation and copy, independent historical selections, scoped continuation, unauthorized reads and source trash.
 
+Each reference result offers a repair link when the current owner can revise. The link carries a visit token.
+The exact source revision, digest, reference ID and backlink target stay in an in-memory handoff bound to the
+current session, exposure observation and locale. The repair view verifies the saved edge and compares its target
+with a newly inspected exact replacement. Saving rereads the replacement and the current source, then sends the
+existing conditional revision command with only the selected manifest target changed. The body, role, source
+anchor and other references stay intact. A changed source or HTTP 412 requires selecting the reference again
+from Backlinks. An uncertain command retries the original key and payload.
+
 ## Private document lifecycle
 
 The private document URL reads native lifecycle metadata before opening the existing editor. The signed-in viewer
