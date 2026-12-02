@@ -64,6 +64,8 @@ Start UI first and check that `/iframe.html` and `/index.json` respond before st
 `/manifests/components.json` before asking Web for composed docs. In a composed MCP response,
 use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager's
 `ui_` prefix is for composed browser URLs. UI's own CLI, MCP and index use the original story ID.
+If a composed read times out while extracting Web metadata, read `/manifests/components.json` directly to
+verify local metadata readiness. For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`.
 
 Use **Measure** and **Outline** for layout inspection, the **Accessibility** panel and vision filter for
 accessibility review, and **Interactions** to inspect play steps. UI Docs show example source next to each
