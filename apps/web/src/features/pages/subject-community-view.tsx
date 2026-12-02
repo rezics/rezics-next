@@ -537,9 +537,11 @@ export function SubjectCommunityRegion({
           <p>
             {next
               ? m.subject_community_continue({}, options)
-              : review
-                ? m.subject_reviews_empty({}, options)
-                : m.subject_threads_empty({}, options)}
+              : bookReviews && region.request?.reviewQuery
+                ? m.search_no_results({}, options)
+                : review
+                  ? m.subject_reviews_empty({}, options)
+                  : m.subject_threads_empty({}, options)}
           </p>
         </div>
       )}
