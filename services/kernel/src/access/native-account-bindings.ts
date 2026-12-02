@@ -50,6 +50,7 @@ import {
 import { createOperatorCommands, OperatorDeniedError } from './operator.ts';
 import { createRecoveryCompletion } from './recovery-completion.ts';
 
+import { createAuthenticatorAccess } from './authenticator-access.ts';
 import { createAuthBindings, AuthBindingDeniedError } from './auth-bindings.ts';
 import { bindAuthErasureAcknowledgement } from '@rezics/auth';
 import { createAuthHostManagement } from './auth-host-management.ts';
@@ -114,7 +115,12 @@ export type NativeAccountBindingsConfig = {
   /** Deferred access permits Auth to consume trustedAccess during construction. */
   auth: () => AuthSessionPort &
     AuthCredentialPort &
-    AuthRecoveryPort & { internal: { verifyWebsiteSessionInvalidation?(input: unknown): boolean } };
+    AuthRecoveryPort & {
+      internal: {
+        verifyWebsiteSessionInvalidation?(input: unknown): boolean;
+        verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
+      };
+    };
   proofs: NativeAccountBindingProofs;
 };
 
@@ -403,6 +409,12 @@ export function createNativeAccountBindings(config: NativeAccountBindingsConfig)
       },
     }),
     ...barriers.trustedAccess,
+    authenticator: createAuthenticatorAccess({
+      pool,
+      access,
+      actions,
+      verify: async (input) => (await config.auth().internal.verifyAuthenticatorFloor?.(input)) === true,
+    }),
     ...(proofs.emailChange
       ? createEmailChangeBarrierCapabilities({
           lifecycle: internalLifecycle,

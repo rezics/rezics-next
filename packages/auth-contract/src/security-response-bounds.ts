@@ -114,7 +114,7 @@ export function securityResponseByteBudgets(scopeLimit: number, selectedLimit = 
       scope: scopes,
       authn_epoch: 17,
       auth_time: 17,
-      amr: array(1, s(15)),
+      amr: array(3, s(15)),
     }),
     passkeys: securityFixedResponseByteBudgets.passkeys,
     registrationPage: securityFixedResponseByteBudgets.registrationPage,

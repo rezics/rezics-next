@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';
 import canonicalize from 'canonicalize';
@@ -38,6 +39,7 @@ export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
 /** Private reward and contribution groups require the account's exact platform grant. */
 export function requiresExplicitExposureGrant(group: string): boolean {
   return (
+    group === ACCOUNT_AUTHENTICATOR_GATE ||
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||

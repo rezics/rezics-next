@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { hasNativeRealmGrantCommands, type createGrantCommands } from './grant-commands.ts';
 import type { Pool } from 'pg';
 import { realmReadEligibility } from '../community/access-capabilities.ts';
@@ -108,8 +109,11 @@ export async function readResourceGrants(
         })
       : undefined;
     const roleIds = [...new Set([...(template.owner ? [template.owner] : []), ...template.standing])];
-    const gateActions =
-      global && deps.routes ? mountedExposureCatalogue(deps.routes).groups.map((group) => `gate:${group}`) : [];
+    const gateActions = global
+      ? [ACCOUNT_AUTHENTICATOR_GATE, ...(deps.routes ? mountedExposureCatalogue(deps.routes).groups : [])].map(
+          (group) => `gate:${group}`,
+        )
+      : [];
     const actionIds = [
       ...new Set([
         ...roleIds.flatMap((id) => [...(catalogue.roles.get(id) ?? [])]),

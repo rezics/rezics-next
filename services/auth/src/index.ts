@@ -339,6 +339,7 @@ export interface AuthService {
     resolveRecoveryEstablishment(reference: unknown): Promise<RecoveryEstablishmentEvidence | null>;
     /** Exact object presented by a live native Website invalidation callback. */
     verifyWebsiteSessionInvalidation(input: unknown): boolean;
+    verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
     /** Trusted server composition only; the exact native human proof is live only
      * during this instance's trusted authorization callbacks. Never persist it or its JWT. */
     accessTokenForProof(proof: SessionProof): Promise<string>;
@@ -359,6 +360,8 @@ export interface AuthService {
     ): Promise<T>;
     /** One native expiry batch, at most 1000 rows; scheduled by the Auth host. */
     pruneExpiredVerifications(): Promise<number>;
+    /** One bounded expiry batch per authenticator setup and sign-in challenge. */
+    pruneExpiredAuthenticatorArtifacts?(): Promise<number>;
     redriveEmailChanges?(): Promise<number>;
     /** Bounded deployment disposition only; no coverage or participant acknowledgement. */
     scrubMetadataConfiguration(store: MetadataConfigurationStore): Promise<MetadataScrubPage>;
