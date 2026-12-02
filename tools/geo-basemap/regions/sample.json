@@ -1,0 +1,31 @@
+{
+  "snapshot": {
+    "id": "protomaps-20260507",
+    "url": "https://build.protomaps.com/20260507.pmtiles",
+    "etag": "\"41b6f9d3fd12fe1d9f583a1f5094265e-505\"",
+    "bytes": 135525204784
+  },
+  "regions": [
+    {
+      "id": "japan",
+      "title": "Japan overview",
+      "bounds": [122.85, 20.3, 154.05, 45.65],
+      "minZoom": 0,
+      "maxZoom": 7
+    },
+    {
+      "id": "taipei",
+      "title": "Taipei",
+      "bounds": [121.42, 24.96, 121.66, 25.19],
+      "minZoom": 0,
+      "maxZoom": 14
+    },
+    {
+      "id": "tokyo",
+      "title": "Tokyo and Hachiōji",
+      "bounds": [139.24, 35.58, 139.87, 35.79],
+      "minZoom": 0,
+      "maxZoom": 14
+    }
+  ]
+}

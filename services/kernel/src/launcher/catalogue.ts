@@ -184,6 +184,27 @@ export function getLauncherRelease(config: ReadConfig, packageId: string, releas
   });
 }
 
+export function readLauncherHandoffRelease(
+  config: ReadConfig,
+  {
+    packageId,
+    releaseId,
+    subjectId,
+    version,
+  }: { packageId: string; releaseId: string; subjectId: string; version: string },
+  deadline: number,
+) {
+  return read(config, deadline, async (db) => {
+    const row = await packageRead.run(db, { id: packageId });
+    if (!row || row.kind !== 'native-game' || row.subject_id !== subjectId) throw concealed();
+    const [pkg] = await mapPackages(db, [row]);
+    if (pkg?.subjectId !== subjectId) throw concealed();
+    const release = await readLauncherRelease(db, packageId, releaseId);
+    if (!release || !('artifacts' in release) || release.version !== version) throw concealed();
+    return release;
+  });
+}
+
 export function listLauncherReleases(
   config: ReadConfig,
   packageId: string,

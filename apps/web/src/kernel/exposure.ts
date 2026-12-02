@@ -87,6 +87,7 @@ export const operationGroups = {
   'library_mal.preview': 'library_portability',
   'library_vndb.preview': 'library_portability',
   'offer.get': 'purchases',
+  'launcher.create_handoff': 'launcher_release_handoff',
   'offer.list': 'selling',
   'commerce_sale.list': 'commerce_sale.list',
   'payout_statement.list': 'selling',

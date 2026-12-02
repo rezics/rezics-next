@@ -4,6 +4,8 @@ import type {
   Instance,
   InstalledOverlayExtension,
   LauncherApi,
+  LauncherReleaseActivation,
+  LauncherReleaseActivationResult,
   LocalInstanceInput,
   MinecraftCustomJava,
   MinecraftWorld,
@@ -113,6 +115,12 @@ export type DesktopApi = Omit<
     instanceId?: string,
   ): Promise<boolean>;
   installOpenSourceRelease(review: ReleaseRef & { revision: string }, attemptId: string): Promise<Instance | false>;
+  resolveReleaseActivation(activation: LauncherReleaseActivation): Promise<LauncherReleaseActivationResult>;
+  installReleaseActivation(
+    activation: LauncherReleaseActivation,
+    revision: string,
+    attemptId: string,
+  ): Promise<Instance | false>;
   cancelPackageInstall(attemptId: string): Promise<boolean>;
   listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
   reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
@@ -188,6 +196,7 @@ export type DesktopApi = Omit<
   onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
   onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
   onLaunchReportChanged(listener: (instanceId: string) => void): () => void;
+  onReleaseActivation(listener: (activation: LauncherReleaseActivation) => void): () => void;
   onInstalledChanged(listener: (archivedInstanceIds?: readonly string[]) => void): () => void;
   onSaveHistoryChanged(listener: (instanceId: string) => void): () => void;
   onModFolderChanged(listener: (instanceId: string) => void): () => void;
@@ -205,6 +214,7 @@ export type DesktopRpc = Omit<
   | 'onPackageInstallProgress'
   | 'onAutomaticBackup'
   | 'onLaunchReportChanged'
+  | 'onReleaseActivation'
   | 'onInstalledChanged'
   | 'onSaveHistoryChanged'
   | 'onModFolderChanged'
@@ -221,6 +231,7 @@ export const minecraftPreparationChannel = 'rezics-launcher:minecraft-preparatio
 export const packageInstallProgressChannel = 'rezics-launcher:package-install-progress';
 export const automaticBackupChannel = 'rezics-launcher:automatic-backup';
 export const launchReportChangedChannel = 'rezics-launcher:launch-report-changed';
+export const releaseActivationChannel = 'rezics-launcher:release-activation';
 export const installedChangedChannel = 'rezics-launcher:installed-changed';
 export const saveHistoryChangedChannel = 'rezics-launcher:save-history-changed';
 export const modFolderChangedChannel = 'rezics-launcher:mod-folder-changed';
