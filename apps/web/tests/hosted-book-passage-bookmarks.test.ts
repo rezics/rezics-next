@@ -1,9 +1,12 @@
+import { documentParagraphs } from '@rezics/document';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { createCheckpointPosition } from '../src/books/reader/checkpoint-position';
+import { createCheckpointPosition, matchesCheckpointChapter } from '../src/books/reader/checkpoint-position';
 import { createPassageReopen } from '../src/books/reader/passage-reopen';
-import { readChapterPassageBookmarks } from '../src/books/reader/passage-bookmarks';
-import type { BookChapterPage } from '../src/books/reader/source';
+import { createIllustrativeHostedBook } from '../src/books/reader/illustrative-source';
+import { quotationSha256 } from '../src/knowledge/quotation-location';
+import { passageBookmarkChapterOf, readChapterPassageBookmarks } from '../src/books/reader/passage-bookmarks';
+import type { BookChapterAddress, BookChapterPage } from '../src/books/reader/source';
 
 const id = (value: number) => `00000000-0000-7000-8000-${String(value).padStart(12, '0')}`;
 const chapter = {
@@ -45,6 +48,46 @@ test('reader-private bookmark rows stay bound to the exact released chapter and 
       chapter,
     ),
   ).toBeNull();
+});
+
+test('the Chapter Reading Tools fixture reopens a saved exact quotation after reload', async () => {
+  const initial = createIllustrativeHostedBook('nested', true);
+  const address = await initial.chapter();
+  const read = async (fixture: typeof initial, selected: BookChapterAddress) => {
+    const result = await fixture.source.read(
+      { address: selected, locale: 'en', limit: 40, ancestorLimit: 24 },
+      new AbortController().signal,
+    );
+    if (result.state !== 'ready' || result.page.kind !== 'chapter')
+      throw new Error('Expected the exact fixture chapter');
+    return result.page;
+  };
+  const page = await read(initial, address);
+  const passages = documentParagraphs(page.body.document);
+  const excerpt = 'notebook';
+  expect(passages.filter(({ text }) => text.includes(excerpt)).length).toBeGreaterThan(1);
+  const passage = passages.find(({ text }) => text.includes('A notebook without corrections'))!;
+  const saved = {
+    ...passageBookmarkChapterOf(page)!,
+    documentPosition: { blockId: passage.id, offset: 0 as const },
+    quotation: {
+      offset: passage.text.indexOf(excerpt),
+      length: excerpt.length,
+      sha256: await quotationSha256(excerpt),
+    },
+  };
+  expect(saved.quotation.offset).toBeGreaterThanOrEqual(0);
+
+  const reloaded = createIllustrativeHostedBook('nested', true);
+  expect((await reloaded.ready).exactDocument).toEqual((await initial.ready).exactDocument);
+  const reopened = await read(reloaded, await reloaded.chapter());
+  expect(matchesCheckpointChapter(saved, reopened)).toBe(true);
+  const retained = documentParagraphs(reopened.body.document).find(({ id }) => id === saved.documentPosition.blockId)!;
+  expect(retained.text).toContain('A notebook without corrections');
+  const { offset, length, sha256 } = saved.quotation;
+  const selected = retained.text.slice(offset, offset + length);
+  expect(selected).toBe(excerpt);
+  expect(await quotationSha256(selected)).toBe(sha256);
 });
 
 function pageFor(release = chapter.publicationRevisionId, occurrence = chapter.occurrenceId): BookChapterPage {

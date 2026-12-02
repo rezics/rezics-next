@@ -58,6 +58,50 @@ const snapshot = (content: DocumentSnapshot['doc']['content']): DocumentSnapshot
   doc: { type: 'doc', content },
 });
 
+test('DocumentBody leaves paragraphs and their ancestors selectable in reader markup', () => {
+  const document = snapshot([
+    {
+      type: 'heading',
+      attrs: { id: 'heading', level: 2 },
+      content: [{ type: 'text', text: 'Reading tools' }],
+    },
+    {
+      type: 'blockquote',
+      attrs: { id: 'quote' },
+      content: [
+        {
+          type: 'bulletList',
+          attrs: { id: 'list' },
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  attrs: { id: 'paragraph', lang: 'fr' },
+                  content: [{ type: 'text', text: 'Le carnet' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  const html = renderToStaticMarkup(
+    createElement(DocumentBody, {
+      document,
+      headingAttributes: () => ({ id: 'reader-heading', tabIndex: -1, ref: () => {} }),
+    }),
+  );
+
+  expect(html).toMatch(/<h2[^>]*id="reader-heading"[^>]*>Reading tools<\/h2>/);
+  expect(html).toContain('<blockquote data-block-id="quote">');
+  expect(html).toContain('<ul data-block-id="list">');
+  expect(html).toContain('<p data-block-id="paragraph" lang="fr">Le carnet</p>');
+  expect(html).not.toContain('draggable=');
+});
+
 test('DocumentBody links references to an accessible, initially closed footnote disclosure', () => {
   const document = snapshot([
     {

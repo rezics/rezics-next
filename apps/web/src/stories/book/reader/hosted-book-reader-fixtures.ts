@@ -4,9 +4,9 @@ import {
   type PassageBookmark,
   type PassageBookmarkChapter,
 } from '../../../books/reader/passage-bookmarks';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { fromPlainText } from '@rezics/document';
 import {
-  illustrativeBookIds as ids,
+  createIllustrativeBookBody,
   type createIllustrativeHostedBook,
 } from '../../../books/reader/illustrative-source';
 import { readHostedBook } from '../../../books/reader/native-mapper';
@@ -54,15 +54,13 @@ export function translatedChapterSource(
   const title = 'Les volets de l’observatoire';
   const translated = Promise.all([book.chapter(), book.ready]).then(async ([first, { api }]) => {
     const text = 'Mireille a ouvert les volets de l’observatoire. Un trait de lumière a traversé le carnet.';
-    const bytes = new TextEncoder().encode(serializeDocument(fromPlainText(text)));
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const exact = {
-      postId: 'ac000000-0000-4000-8000-000000000012',
-      revisionId: 'ac000000-0000-4000-8000-000000000013',
-      sha256: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(''),
-    };
+    const { exact, exactDocument } = await createIllustrativeBookBody(
+      fromPlainText(text),
+      'ac000000-0000-4000-8000-000000000012',
+      'ac000000-0000-4000-8000-000000000013',
+    );
     const address = { ...first, selection: { ...first.selection, body: exact, bodyLanguage: language } };
-    return { api, first, address, bytes };
+    return { api, first, address, exactDocument };
   });
   let fail = failFirstList;
   return {
@@ -71,7 +69,7 @@ export function translatedChapterSource(
       if (request.address.kind !== 'chapter' || request.address.selection.bodyLanguage !== language)
         return book.source.read(request, signal);
       const observed = book.source.getSnapshot();
-      const { api, address, bytes } = await translated;
+      const { api, address, exactDocument } = await translated;
       const translatedApi = {
         ...api,
         body: async (id: string, occurrence: string, query: Parameters<typeof api.resolve>[2]) => {
@@ -96,15 +94,9 @@ export function translatedChapterSource(
                 ...original.value.occurrence,
                 title,
                 selectedLanguage: language,
-                target: { ...selected, threadId: ids.thread },
+                target: { ...selected, threadId: original.value.occurrence.target.threadId },
               },
-              document: {
-                encoding: 'base64' as const,
-                canonicalBytes: btoa(String.fromCharCode(...bytes)),
-                sha256: selected.sha256,
-                authorId: ids.author,
-                licence: 'CC-BY-4.0',
-              },
+              document: exactDocument,
             },
           };
         },

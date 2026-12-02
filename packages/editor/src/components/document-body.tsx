@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { DocumentSpoiler } from './document-spoiler.tsx';
 import { Prose } from './prose.tsx';
-import { documentExtensions } from './document-extensions.ts';
+import { documentReadingExtensions } from './document-extensions.ts';
 import { safeDocumentUrl } from './document-url.ts';
 import { safeAlignment, safeHeadingLevel } from './document-style.ts';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -346,7 +346,7 @@ export function DocumentBody({
   const visibleBlocks = (document.doc.content ?? []).filter((node) => node.type !== 'footnoteDefinition');
   const hasVisibleBlocks = visibleBlocks.length > 0;
   const renderedContent = renderToReactElement({
-    extensions: documentExtensions,
+    extensions: documentReadingExtensions,
     content: {
       type: 'doc',
       content: hasVisibleBlocks ? visibleBlocks : [{ type: 'paragraph' }],
@@ -362,7 +362,6 @@ export function DocumentBody({
                   `h${safeHeadingLevel(node.attrs.level)}`,
                   {
                     ...authoredBlockAttributes(node),
-                    draggable: 'true',
                     ...attributes,
                   },
                   children,
