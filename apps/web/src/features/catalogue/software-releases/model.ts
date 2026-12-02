@@ -35,7 +35,13 @@ export type SoftwareFacts = {
 };
 export type SoftwareCurrent =
   | { state: 'none' | 'withheld' | 'unavailable' }
-  | { state: 'current'; release: SoftwareDestination; designation: SoftwareFact; version?: SoftwareFact };
+  | {
+      state: 'current';
+      release: SoftwareDestination;
+      designation: SoftwareFact;
+      version?: SoftwareFact;
+      date?: SoftwareFact;
+    };
 export type SoftwareHistory =
   | { state: 'unsupported' | 'withheld' | 'unavailable' | 'preparing' | 'restart' }
   | {
@@ -104,7 +110,7 @@ function destination(id: string, text: Text): SoftwareDestination | undefined {
 
 /** Candidate history, media rights and application licenses never fill missing release facts. */
 export function projectSoftwareFacts(
-  read: SubjectRead,
+  read: Pick<SubjectRead, 'subject' | 'related'> & { account?: SubjectRead['account'] },
   definitions: Definitions,
   locale: string,
 ): SoftwareFacts | undefined {
@@ -179,11 +185,13 @@ export async function readSoftwareCurrentRelease(
     const release = destination(current.id, pickText(target.subject.labels, locale));
     if (!release) return { state: 'withheld' };
     const version = singleton(definitions, target.subject, softwareVersion, 'string');
+    const date = singleton(definitions, target.subject, softwareReleaseDate, 'time');
     return {
       state: 'current',
       release,
       designation: fact(current.statement),
       ...(version ? { version: fact(version) } : {}),
+      ...(date ? { date: fact(date) } : {}),
     };
   } catch {
     options.signal?.throwIfAborted();

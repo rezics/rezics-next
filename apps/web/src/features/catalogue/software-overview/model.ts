@@ -5,6 +5,9 @@ import type { subjectBody } from '../../pages/subject-read';
 import { publicPublicationStatements } from '../../pages/subject-metadata';
 import { bestRank, fieldLabel, pageText, webUrl, type Stmt } from '../../pages/shared';
 import { isA } from '../release-fidelity/model';
+import { timePresentation } from '../../../subject/time-presentation';
+import { projectSoftwareFacts } from '../software-releases/model';
+import { projectSubjectGallery } from '../subject-gallery/model';
 import { canonicalMediaId } from '../subject-artwork/read';
 
 const application = 'schema:SoftwareApplication';
@@ -21,13 +24,15 @@ export type SoftwareOverviewReading = {
   title: Text;
   description: Text;
   artwork: Field;
+  gallery?: { subject: ComposedRead['subject']; definitions: NonNullable<SubjectPageData['catalogue']>['definitions'] };
   links: Field[];
+  quickFacts: { label: Text; value: string; dateTime?: string; dateValue?: unknown }[];
   website: string | undefined;
 };
 
 /** Only ordinary application Subjects use the catalogue reader. Account and work/release views keep their owners. */
 export function softwareOverviewReading(
-  page: Pick<SubjectPageData, 'account' | 'catalogue'>,
+  page: Pick<SubjectPageData, 'account' | 'catalogue' | 'softwareCurrent'>,
   read: ComposedRead,
   locale: string,
   reader: Reader = defaultReader,
@@ -55,6 +60,10 @@ export function softwareOverviewReading(
   // If labels are unavailable, the exact base type still has the existing standard image and URL projections.
   const baseField = (property: string, datatype: string) =>
     allowed(property, datatype) || (!type && subject.type === application);
+  const galleryImages = projectSubjectGallery({ subject, definitions, reader, locale }).filter(
+    (entry) => entry.kind === 'image',
+  );
+  const mediaIds = new Set(galleryImages.map(({ mediaId }) => mediaId));
   const media = baseField(image, 'media')
     ? bestRank(subject.statements[image] ?? []).filter(
         (statement) =>
@@ -62,7 +71,8 @@ export function softwareOverviewReading(
           statement.property.data_type === 'media' &&
           statement.value.type === 'value' &&
           canonicalMediaId(statement.value.content) &&
-          statement.value.content !== summary?.cover?.media,
+          statement.value.content !== summary?.cover?.media &&
+          !mediaIds.has(statement.value.content),
       )
     : [];
 
@@ -73,6 +83,42 @@ export function softwareOverviewReading(
     );
     return statements.length ? [{ property, label: label(property), statements }] : [];
   };
+  const fields = definitions ? projectSoftwareFacts(read, definitions, locale) : undefined;
+  const current = page.softwareCurrent?.state === 'current' ? page.softwareCurrent : undefined;
+  const licenses = fields?.licenses.filter((license) => license.sources.length);
+  const license = licenses?.length === 1 ? licenses[0]?.value : undefined;
+  const date = current?.date?.value;
+  const published = date?.type === 'value' ? timePresentation(date.content, locale) : undefined;
+  const quickFacts: SoftwareOverviewReading['quickFacts'] = [];
+  if (
+    fields?.labels.version.text &&
+    current?.version?.value.type === 'value' &&
+    typeof current.version.value.content === 'string'
+  ) {
+    quickFacts.push({
+      label: { ...fields.labels.version, lang: fields.labels.version.lang ?? undefined },
+      value: current.version.value.content,
+    });
+  }
+  if (
+    date?.type === 'value' &&
+    fields?.labels.date.text &&
+    published?.state === 'supported' &&
+    published.structuredDate
+  ) {
+    quickFacts.push({
+      label: { ...fields.labels.date, lang: fields.labels.date.lang ?? undefined },
+      value: published.text,
+      dateTime: published.structuredDate,
+      dateValue: date.content,
+    });
+  }
+  if (fields?.labels.license.text && license?.type === 'value' && typeof license.content === 'string') {
+    quickFacts.push({
+      label: { ...fields.labels.license, lang: fields.labels.license.lang ?? undefined },
+      value: license.content,
+    });
+  }
   const websites = field(url);
   const website = websites[0]?.statements[0]?.value;
   return {
@@ -80,6 +126,8 @@ export function softwareOverviewReading(
     title: pageText(subject.labels, locale, original),
     description: pageText(subject.descriptions, locale, original),
     artwork: { property: image, label: label(image), statements: media },
+    ...(galleryImages.length ? { gallery: { subject, definitions } } : {}),
+    quickFacts,
     links: [...websites, ...field(sameAs)],
     website:
       websites[0]?.statements.length === 1 &&
