@@ -1338,8 +1338,6 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             ? cursor!.after.slice(2)
             : undefined
           : cursor?.after;
-      const geographicCohort =
-        geo && !distanceOrder ? await readGeoCut(() => sourceRequest(() => searchGeoCohort(geo))) : undefined;
       const directGeo = geo !== undefined;
 
       const cursorIndexUuid = cursor?.ok ? cursor.indexUuid : undefined;
@@ -1445,6 +1443,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (directIndexUuid !== undefined && (await readDirectIndex()) !== directIndexUuid)
           throw new ProblemError('search_restart_required');
       };
+      // The Search cut must cover the native changes that could alter this early spatial restriction.
+      const geographicCohort =
+        geo && !distanceOrder ? await readGeoCut(() => sourceRequest(() => searchGeoCohort(geo))) : undefined;
       const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
       const format = await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
       if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
@@ -1986,6 +1987,13 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 .digest('hex')
             : undefined;
         let settleGeoPage: (() => Promise<void>) | undefined;
+        async function assertCurrentGeoAuthority() {
+          if (!geo) return;
+          // A home can become unreadable without moving the indexed outbox position.
+          // A retained frontier also covers exclusions that this request has not read again.
+          if ((await executedIdentity(deadline)) !== identityEpoch || !(await sourceRequest(() => geo.current())))
+            throw new ProblemError('search_restart_required');
+        }
         type NativeGeoPage = {
           exhausted: boolean;
           values: IndexedSubject[];
@@ -2006,7 +2014,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 if (clusterRead && overflow) throw indexNotReady();
                 await assertDirectIndex();
                 await assertCurrentRelease();
-                if (!(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+                await assertCurrentGeoAuthority();
                 const owner = createHash('sha256').update(principal).digest('hex');
                 const saved = await sourceRequest(() =>
                   scopePreparation.saveGeoPage(geoScope, owner, record, progress, deadline),
@@ -2097,7 +2105,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               await assertDirectIndex();
               await assertCurrentRelease();
               if (settleGeoPage) await sourceRequest(settleGeoPage);
-              if (!(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+              await assertCurrentGeoAuthority();
             });
           // A filled window witnesses one additional admitted hit. Its full checked batch,
           // including the lookahead and any retained locators, participates in the final proof.
@@ -2349,7 +2357,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           composedBookCurrent('releaseCurrent', bookPage, JSON.stringify(releaseBinding), assertCurrentRelease)) ??
           assertCurrentRelease());
         if (settleGeoPage) await sourceRequest(settleGeoPage);
-        if (geo && !(await sourceRequest(() => geo.current()))) throw new ProblemError('search_restart_required');
+        await assertCurrentGeoAuthority();
         if (terminal && !(await sourceRequest(terminal.finish))) throw indexNotReady();
         published = true;
         return response;
