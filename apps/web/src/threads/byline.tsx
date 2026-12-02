@@ -30,6 +30,7 @@ export function Byline({
   revisedAt,
   now,
   showAuthor = true,
+  showTime = true,
   size = 'default',
   className,
   children,
@@ -40,6 +41,7 @@ export function Byline({
   revisedAt?: string | null | undefined;
   now: string;
   showAuthor?: boolean;
+  showTime?: boolean;
   size?: 'default' | 'sm';
   className?: string;
   locale?: string;
@@ -108,25 +110,29 @@ export function Byline({
               )}
             </span>
           ) : null}
-          {showAuthor ? (
+          {showAuthor && showTime ? (
             <span aria-hidden="true" className="mx-1.5">
               ·
             </span>
           ) : null}
-          <MetaLine
-            className="inline text-xs"
-            items={[
-              <time dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
-                {timeText(createdAt, now, locale)}
-              </time>,
-              revisedAt && new Date(revisedAt).getTime() > new Date(createdAt).getTime() ? (
-                <time dateTime={revisedAt} title={fullDateTime(revisedAt, locale)}>
-                  {m.thread_post_edited({}, options)}
-                </time>
-              ) : null,
-              children,
-            ]}
-          />
+          {(showTime || children) && (
+            <MetaLine
+              className="inline text-xs"
+              items={[
+                showTime && (
+                  <time dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
+                    {timeText(createdAt, now, locale)}
+                  </time>
+                ),
+                showTime && revisedAt && new Date(revisedAt).getTime() > new Date(createdAt).getTime() ? (
+                  <time dateTime={revisedAt} title={fullDateTime(revisedAt, locale)}>
+                    {m.thread_post_edited({}, options)}
+                  </time>
+                ) : null,
+                children,
+              ]}
+            />
+          )}
         </span>
       </p>
     </div>
