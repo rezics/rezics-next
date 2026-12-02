@@ -17,7 +17,8 @@ at `pages-books-catalogue--anonymous-browse`.
 
 The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
 owns attendance, XP grants and correction disclosure. The routed synthetic stories share the same IDs at
-`desktop1280` and `phone390`. Built-index and browser acceptance are pending.
+`desktop1280` and `phone390`. The published catalogue at `6ddf311b184c` indexed every ID below.
+Browser acceptance is pending.
 
 | State | Viewer | CSF export | Story ID |
 | --- | --- | --- | --- |
@@ -68,6 +69,21 @@ source IDs apply at desktop and phone widths. Builds and browser acceptance are 
 | Shared `/settings#display` and `/settings#search`, Editor save and Search operator toggle | apps/web/src/stories/account/preferences/settings-reading.stories.tsx#EditorAccountPreference, apps/web/src/stories/account/preferences/settings-reading.stories.tsx#SearchOperatorPreference | `pages-settings-reading-and-display--editor-account-preference`, `pages-settings-reading-and-display--search-operator-preference` |
 | Shared `/settings#account`, find, restore and exact replay for a withdrawn catalogue proposal | apps/web/src/stories/account/settings/proposal-recovery.stories.tsx#Ready, apps/web/src/stories/account/settings/proposal-recovery.stories.tsx#Restore, apps/web/src/stories/account/settings/proposal-recovery.stories.tsx#RetryRestore | `pages-account-settings-proposal-recovery--ready`, `pages-account-settings-proposal-recovery--restore`, `pages-account-settings-proposal-recovery--retry-restore` |
 | Web `/search/history`, synced results, empty and confirmed single removal | apps/web/src/stories/discover/search/search-history-page.stories.tsx#SyncedHistory, apps/web/src/stories/discover/search/search-history-page.stories.tsx#Empty, apps/web/src/stories/discover/search/search-history-page.stories.tsx#RemoveOne | `pages-discover-search-history--synced-history`, `pages-discover-search-history--empty`, `pages-discover-search-history--remove-one` |
+
+## Reader, authoring and admitted Search entries
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Auth `/signup`, registration advice, field validation, pending submission, verification retry and acknowledged creation | apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#Ready, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#FieldErrors, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#CreationPending, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#VerificationFailure, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#CreationAcknowledged, apps/auth/src/stories/account/sign-up/sign-up-entry.stories.tsx#AdviceRetry | `pages-account-sign-up--ready`, `pages-account-sign-up--field-errors`, `pages-account-sign-up--creation-pending`, `pages-account-sign-up--verification-failure`, `pages-account-sign-up--creation-acknowledged`, `pages-account-sign-up--advice-retry` |
+| Web `/drafts`, private inventory, empty, exact resume retry and viewer mismatch | apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#Inventory, apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#Empty, apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#ResumeRecovery, apps/web/src/stories/community/drafts/own-drafts-route.stories.tsx#ViewerMismatch | `pages-community-own-drafts--inventory`, `pages-community-own-drafts--empty`, `pages-community-own-drafts--resume-recovery`, `pages-community-own-drafts--viewer-mismatch` |
+| Shared `/settings#display`, Library type discovery and unsaved layout draft | apps/web/src/stories/account/preferences/settings-shelf-defaults.stories.tsx#TypeLayoutDraft | `pages-account-settings-shelf-defaults--type-layout-draft` |
+| Web `/books/$id/read`, direct publication selection and resuming an exact member checkpoint | apps/web/src/stories/book/reader/installed-reader.stories.tsx#PublicationSelection, apps/web/src/stories/book/reader/installed-reader.stories.tsx#ContinueReading | `pages-book-installed-reader--publication-selection`, `pages-book-installed-reader--continue-reading` |
+| Web `/knowledge/new`, Subject chooser and signed-out return with the exact Subject | apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#ChooseSubject, apps/web/src/stories/content/knowledge/knowledge-create-entry.stories.tsx#SignedOutHandoff | `pages-knowledge-create-entry--choose-subject`, `pages-knowledge-create-entry--signed-out-handoff` |
+| Web `/search/characters`, default platform closure | apps/web/src/stories/discover/search/character-search-entry.stories.tsx#Closed | `pages-discover-character-search--closed` |
+
+Shelf writes and signed-in Knowledge creation remain open in routed coverage. The closed Character Search story
+covers the current refusal. Admitted Character and Release Search coverage depends on current-reader binding in
+their installed Web producers. Build and browser acceptance for the entries above are pending.
 
 ## Subject Sources visit
 

@@ -2,9 +2,10 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import type { HostedOwnedBook } from '../src/studio/hosted-contract';
+import { hostedOwnerBookHref } from '../src/studio/hosted-inventory';
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import { HostedReleasePreparationVisit, type ReleaseTransport } from '../src/studio/hosted-release-preparation';
-import { createReleaseCommand } from '../src/studio/hosted-release-preparation-native';
+import { createReleaseCommand, releaseUnknown } from '../src/studio/hosted-release-preparation-native';
 import type { ReleaseProgress, ReleaseRequest } from '../src/studio/hosted-release-preparation-contract';
 import { releaseCopy } from '../src/studio/hosted-release-preparation-copy';
 import { installPostReadingDom } from './post-reading-dom';
@@ -12,6 +13,8 @@ import { installPostReadingDom } from './post-reading-dom';
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { getByRole, queryByRole } = await import('@testing-library/dom');
+const { createReadingHistory } = await import('../src/shell/reading-history');
+const { HostedReleasePreparationEntry } = await import('../src/studio/hosted-release-preparation-entry');
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
 afterAll(() => dom.restore());
 const id = (n: number) => `00000000-0000-8000-8000-12ab${String(n).padStart(8, '0')}`;
@@ -98,6 +101,105 @@ function session() {
     listeners,
   };
 }
+
+test('the mounted preparation keeps its reviewed Start through its own route update and replays the lost reply', async () => {
+  const { source } = session();
+  const started = Promise.withResolvers<void>();
+  const loseReply = Promise.withResolvers<void>();
+  const calls: { input: ReleaseRequest; signal: AbortSignal; csrf: string }[] = [];
+  const native: ReleaseTransport = {
+    readOwn: async () => ({ ok: true, value: owner }),
+    command: async (input, signal, csrf) => {
+      calls.push({ input: structuredClone(input), signal, csrf });
+      if (calls.length === 1) {
+        started.resolve();
+        await loseReply.promise;
+        return releaseUnknown();
+      }
+      return { ok: true, value: progress(input.stageId) };
+    },
+  };
+  const props = { source, accountId: owner.viewer.accountId, csrfToken: 'csrf', locale: 'en' as const, native };
+  const book = `${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`;
+  const previous = { href: window.location.href, state: window.history.state };
+  window.history.replaceState(null, '', book);
+  const history = createReadingHistory(window);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const render = () => {
+    const location = new URL(history.location.href, window.location.origin);
+    root.render(
+      location.pathname === '/studio' ? (
+        <HostedReleasePreparationEntry
+          key={history.location.state.__TSR_key}
+          {...props}
+          owner={structuredClone(owner)}
+          history={history}
+          stageId={location.searchParams.get('stageId')}
+        />
+      ) : null,
+    );
+  };
+  const actions: string[] = [];
+  const stop = history.subscribe(({ action }) => {
+    actions.push(action.type);
+    render();
+  });
+  const button = (name: string) => getByRole(container, 'button', { name });
+  try {
+    await act(render);
+    await act(() => button(releaseCopy.en.confirm).click());
+    await act(async () => {
+      button(releaseCopy.en.start).click();
+      await started.promise;
+    });
+    const first = calls[0]!;
+    const located = `${book}&stageId=${first.input.stageId}`;
+    expect(history.location.href).toBe(located);
+    expect(actions).toEqual(['REPLACE']);
+    expect(calls).toHaveLength(1);
+    expect(first.input).toMatchObject({
+      kind: 'start',
+      expectedViewer: owner.viewer,
+      body: {
+        mode: 'whole',
+        expectedRevisionId: owner.item.headRevisionId,
+        expectedPublicationId: owner.item.publicationId,
+      },
+    });
+    expect(first.signal.aborted).toBe(false);
+    getByRole(container, 'heading', { name: releaseCopy.en.reviewed });
+
+    await act(() => loseReply.resolve());
+    await act(() => button(releaseCopy.en.retry).click());
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.input).toEqual(first.input);
+    expect(calls[1]!.csrf).toBe(first.csrf);
+    expect(actions).toEqual(['REPLACE']);
+    button(releaseCopy.en.resume);
+
+    const other = id(80);
+    await act(() => window.history.replaceState(window.history.state, '', `${book}&stageId=${other}`));
+    expect(calls.at(-1)!.input).toMatchObject({ kind: 'progress', stageId: other, expectedViewer: owner.viewer });
+    expect(queryByRole(container, 'heading', { name: releaseCopy.en.reviewed })).toBeNull();
+    await act(() => window.history.replaceState(window.history.state, '', '/'));
+    await act(() => window.history.replaceState(window.history.state, '', located));
+    expect(calls.at(-1)!.input).toMatchObject({
+      kind: 'progress',
+      stageId: first.input.stageId,
+      expectedViewer: owner.viewer,
+    });
+    expect(queryByRole(container, 'heading', { name: releaseCopy.en.reviewed })).toBeNull();
+  } finally {
+    loseReply.resolve();
+    stop();
+    await act(() => root.unmount());
+    container.remove();
+    history.destroy();
+    window.history.replaceState(previous.state, '', previous.href);
+  }
+});
 
 test('native transport replays a lost step, remount resumes its stage, pause bounds work, and seal leaves the old release current', async () => {
   const identity = session();
