@@ -72,8 +72,9 @@ external-store snapshots for standalone ReviewList/ThreadList mounts, returning 
 server reads until a subscription fires. Selection changes go through Commerce's shared
 `useSyncExternalStoreWithSelector` on that same store. Origin away is fenced by sourceCurrent/isCurrent, never by pairing
 that fence into getSnapshot. Fetching, invalidation and equal successful source replacement retire the old reading before
-a queued click can use it. Unrelated cache keys supply no authority. Standalone lists without a source observation key
-treat equal descriptors as one visit.
+a queued click can use it. Account exposure applies to reader-bound sources. A signed-in browser can load an
+anonymous public composition whose rows and continuation stay available through exposure refreshes. Standalone
+lists without a source observation key treat equal descriptors as one visit.
 
 The exact showcase `community.source.subjectId` / `community.board.id` pair is passed in the Subject URL as `board`.
 An explicit Global Board read prepares the current viewer just like a Realm read; ordinary unselected public reads

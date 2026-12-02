@@ -55,6 +55,7 @@ export function LiteraryReaderEntry({
   selectedStreamDirection,
   viewer = null,
   compactContents = false,
+  pageOwnsTitle = false,
 }: {
   work: Subject;
   related?: Related;
@@ -75,6 +76,7 @@ export function LiteraryReaderEntry({
   selectedStreamDirection?: 'forward' | 'inverse' | undefined;
   viewer?: string | null;
   compactContents?: boolean;
+  pageOwnsTitle?: boolean;
 }) {
   const overview = useOverview('');
   const value = overview?.value;
@@ -352,6 +354,7 @@ export function LiteraryReaderEntry({
       locale={locale}
       view={presentationView}
       composed={matching === true}
+      pageOwnsTitle={pageOwnsTitle}
       compactContents={compactContents}
       editionHref={editionHref ?? undefined}
       factsHref={factsHref ?? undefined}

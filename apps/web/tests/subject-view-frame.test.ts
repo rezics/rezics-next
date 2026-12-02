@@ -15,11 +15,14 @@ import {
   subjectFrame,
   SubjectViewPage as SubjectViewPageContent,
 } from '../src/features/pages/subject-frame.tsx';
+import { subjectBody } from '../src/features/pages/subject-read';
+import { bookShowcasePage } from '../src/kernel/fake/book-showcase';
+import { book, bookEditions, bookRealm } from '../src/kernel/fixtures/book-showcase';
 import type { SubjectPageData } from '../src/features/pages/subject.tsx';
 import type { ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
 import { subjectTabs } from '../src/features/pages/views.ts';
 import { defaultReader } from '../src/subject/reader.ts';
-import { withPageVisitHost } from './helpers/subject-render';
+import { renderSubject, withPageVisitHost } from './helpers/subject-render';
 
 const SubjectViewPage = withPageVisitHost(SubjectViewPageContent);
 
@@ -195,6 +198,27 @@ test('every subject view URL renders the compact subject header: xs cover, title
   }
   expect(pages.at(-1)).toMatch(/<h1[^>]*>Relations<\/h1>/);
   expect(pages.at(-1)).toContain('>5</span>');
+});
+
+test('a Realm Book editions view owns its page heading and retains the native edition link', async () => {
+  const overview = bookShowcasePage(book.id, 'overview', { realm: bookRealm });
+  const page = bookShowcasePage(book.id, 'editions', { realm: bookRealm });
+  const html = await renderSubject(
+    createElement(SubjectViewPageContent, {
+      page,
+      detailIdentity: subjectBody(overview),
+      locale: 'en',
+      messages,
+      view: 'editions',
+      frame: frameFor(overview, 'editions'),
+      label: labels.names.editions,
+      renderJsonLd: false,
+    }),
+    `/en/subjects/${book.id}/${slug(book.label)}/editions?realm=${bookRealm}`,
+  );
+  expect(html.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/g)).toEqual([expect.stringMatching(/>Editions<\/h1>/)]);
+  expect(html).toContain(bookEditions[2]!.id);
+  expect(html).toContain(`realm=${bookRealm}`);
 });
 
 test('every subject view renders the same sticky view tabs as the overview with the current view marked active', async () => {

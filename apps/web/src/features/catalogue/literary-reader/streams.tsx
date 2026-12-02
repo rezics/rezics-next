@@ -68,7 +68,7 @@ export function LiteraryStreams({
                 <span className="text-muted-foreground">{directionLabel}</span>
                 {current && <span className="text-foreground">{m.literary_grain_stream_selected({}, o)}</span>}
               </a>
-              {state !== 'ready' && (
+              {state !== 'ready' && (current || native.status !== 204) && (
                 <div className="px-3 pt-1">
                   <LiteraryStatus state={state} locale={locale} />
                 </div>

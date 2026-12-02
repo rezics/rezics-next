@@ -86,6 +86,7 @@ export function LiteraryReader({
   view = 'overview',
   composed = false,
   compactContents = false,
+  pageOwnsTitle = false,
   children,
 }: {
   identity: LiteraryWorkIdentity;
@@ -102,6 +103,7 @@ export function LiteraryReader({
   view?: LiteraryView;
   composed?: boolean;
   compactContents?: boolean;
+  pageOwnsTitle?: boolean;
   children?: ReactNode;
 }) {
   const section = useRef<HTMLElement>(null);
@@ -160,7 +162,7 @@ export function LiteraryReader({
           id="literary-reader-title"
           tabIndex={-1}
           lang={(!composed || compactContents) && !retired ? identity.title.lang : undefined}
-          className={compactContents && !retired ? 'sr-only focus:not-sr-only' : style.heading}
+          className={(pageOwnsTitle || compactContents) && !retired ? 'sr-only focus:not-sr-only' : style.heading}
         >
           {headingText}
         </h2>
