@@ -127,6 +127,7 @@ export function KnowledgeReferenceList({
   inspect = publicInspector,
   privateTargets = false,
   inspectable = true,
+  embedded = false,
 }: {
   body: DocumentSnapshot;
   references?: readonly KnowledgeReference[] | undefined;
@@ -134,6 +135,8 @@ export function KnowledgeReferenceList({
   inspect?: ReferenceInspector | undefined;
   privateTargets?: boolean;
   inspectable?: boolean;
+  /** An enclosing landmark already identifies this embedded reference preview. */
+  embedded?: boolean;
 }) {
   const copy = referenceCopy(locale);
   const heading = useId();
@@ -218,7 +221,7 @@ export function KnowledgeReferenceList({
   }
   if (!references.length) return null;
   return (
-    <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={heading}>
+    <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby={embedded ? undefined : heading}>
       <h3 id={heading} className="text-base font-semibold">
         {copy.title} ({references.length}/64)
       </h3>

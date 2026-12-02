@@ -474,6 +474,7 @@ export function KnowledgeReferenceAuthoring({
               locale={locale}
               inspect={inspect}
               privateTargets={!!inspect}
+              embedded
             />
           </aside>
         ) : null}
