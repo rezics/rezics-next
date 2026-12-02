@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import {
   Select,
   SelectContent,
@@ -18,6 +19,9 @@ import type { SubjectReference } from '../subject-ref';
 const unknownStateValue = '__library_unknown_received_state__';
 const reviewCurrentValue = '__library_review_received_state__';
 const removeStateValue = '__library_remove_received_state__';
+
+export const bookActionClassName =
+  'relative h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 py-0 ps-3 pe-12 text-center after:pointer-events-none after:absolute after:inset-y-0 after:end-11 after:border-s after:border-current/20 [&>svg:last-child]:pointer-events-none [&>svg:last-child]:absolute [&>svg:last-child]:end-3.5 [&>svg:last-child]:text-current';
 
 export type EntryStateBasis = {
   subjectId: string;
@@ -110,6 +114,7 @@ type Props = {
 type SelectChoice = { value: string; label: string; disabled?: boolean };
 
 function LibraryStateSelect({
+  bookLayout,
   disabled,
   busy,
   entry,
@@ -122,6 +127,7 @@ function LibraryStateSelect({
   onReviewCurrent,
   control,
 }: {
+  bookLayout: boolean;
   disabled: boolean;
   busy: boolean;
   entry: SubjectSlotEntry | null;
@@ -148,7 +154,7 @@ function LibraryStateSelect({
   const value = selectedState ? (knownState ? selectedState : unknownStateValue) : null;
 
   return (
-    <div ref={control} data-entry-state-control className="min-w-0 max-w-full">
+    <div ref={control} data-entry-state-control className={cn('min-w-0 max-w-full', bookLayout && 'w-full')}>
       <Select
         disabled={disabled}
         items={choices.map(({ value: choice, label }) => ({ value: choice, label }))}
@@ -163,10 +169,21 @@ function LibraryStateSelect({
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
           data-entry-state-trigger
-          className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          data-book-action={bookLayout ? 'state' : undefined}
+          className={
+            bookLayout
+              ? cn(
+                  bookActionClassName,
+                  'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground data-[size=default]:h-11 dark:hover:bg-primary/85',
+                )
+              : 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]'
+          }
         >
           {busy ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
-          <SelectValue placeholder={m.library_subject_add()} />
+          <SelectValue
+            className={bookLayout ? 'justify-center text-center' : undefined}
+            placeholder={m.library_subject_add()}
+          />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           {choices.map((choice) => (
@@ -479,12 +496,16 @@ export function SubjectEntryStateReview({
     lifetime.current('library_entry.get', 'library_entry.put');
 
   return (
-    <div data-library-entry data-entry-state-review className="flex min-w-0 max-w-full flex-wrap items-start gap-2">
+    <div
+      data-library-entry
+      data-entry-state-review
+      className={cn('flex min-w-0 max-w-full flex-wrap items-start gap-2', bookLayout && 'w-full')}
+    >
       {draft && stage === 'review' ? (
         <section
           aria-labelledby={headingId}
           data-entry-state-review-card
-          className="h-auto min-w-0 max-w-2xl basis-full rounded-md border border-border p-3 [overflow-wrap:anywhere]"
+          className="h-auto min-w-0 max-w-2xl basis-full rounded-md bg-muted/40 p-3 [overflow-wrap:anywhere]"
         >
           <h3 ref={heading} id={headingId} tabIndex={-1} className="m-0 text-sm font-semibold">
             {m.library_entry_review_heading()}
@@ -535,6 +556,7 @@ export function SubjectEntryStateReview({
       {!draft || stage === 'edit' ? (
         <>
           <LibraryStateSelect
+            bookLayout={bookLayout}
             disabled={disabled || busy || uncertain || saving}
             busy={busy || saving}
             entry={entry}

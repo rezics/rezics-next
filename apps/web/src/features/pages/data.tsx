@@ -139,7 +139,7 @@ type Options = {
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  bookLead?: { body: ReactNode; primaryAction: ReactNode; edition: boolean } | undefined;
+  bookLead?: { body: ReactNode; edition: boolean } | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
@@ -478,12 +478,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
             <div className="hidden lg:block">{cover('lg')}</div>
           </>
         }
-        actions={
-          <>
-            {options.bookLead.primaryAction}
-            {options.headerActions}
-          </>
-        }
+        actions={options.headerActions}
       >
         {options.bookLead.body}
         <SubjectPurchaseSlot

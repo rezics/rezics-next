@@ -16,6 +16,17 @@ destinations through that component.
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
 Use a link for a different page or view. A trailing chevron can mark that destination.
 
+## Presentation surfaces
+
+Use page typography, spacing and alignment for ordinary content. Use a flat feed with row dividers for repeated
+content or a shared surface color for a standalone preview such as a parental guide. Presentation cards have
+no enclosing outline. Keep borders that communicate the boundary or state of an input, an actionable control,
+a selection, a focus indicator or a data table. Keep section and row separators where they help scanning.
+
+Review the actual mounted phone and desktop layouts when arranging controls together. Align their text,
+spacing and hit targets with the shared control sizes. For a reference-derived interaction, verify the
+visual order and geometry of the visible controls on the matched viewport.
+
 1. **Find the interaction.** Describe each substantial region in the reader's terms, such as browsing a shelf of
    works or refining a result list. Search the [Storybook catalogue](storybook.md), shared UI and Web feature
    code. Inspect routes that serve the same task, including ones that use different names. Compare what people

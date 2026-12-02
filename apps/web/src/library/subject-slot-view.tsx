@@ -1,4 +1,5 @@
-import { ChevronDown, ListPlus } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
@@ -37,6 +38,7 @@ import type {
 } from './subject-slot';
 import {
   SubjectEntryStateReview,
+  bookActionClassName,
   captureEntryStateBasis,
   entryStateBasisMatches,
   type EntryStateConflictIntent,
@@ -1759,9 +1761,7 @@ function SubjectLibrarySlotView({
     <section
       ref={slotSection}
       aria-label={m.library_subject_heading()}
-      className={
-        bookLayout ? 'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2' : 'flex flex-wrap items-center gap-2'
-      }
+      className={bookLayout ? 'grid min-w-0 w-full gap-3' : 'flex flex-wrap items-center gap-2'}
     >
       {undoReceipt && data.entryAvailable ? (
         <div
@@ -1802,7 +1802,7 @@ function SubjectLibrarySlotView({
             method="get"
             action={action}
             onSubmit={(event) => event.preventDefault()}
-            className="flex flex-wrap items-center gap-2"
+            className={bookLayout ? 'min-w-0 w-full' : 'flex flex-wrap items-center gap-2'}
           >
             <input type="hidden" name="subjectId" value={subject.id} />
             {entry ? <input type="hidden" name="revision" value={entry.revision} /> : null}
@@ -1952,9 +1952,23 @@ function SubjectLibrarySlotView({
             title={m.library_subject_add_collection()}
             closeOnNavigation
             trigger={
-              <Button data-add-to-collection type="button" variant={bookLayout ? 'ghost' : 'outline'}>
-                {bookLayout && <ListPlus aria-hidden="true" className="size-4" />}
-                {m.library_subject_add_collection()}
+              <Button
+                data-add-to-collection
+                data-book-action={bookLayout ? 'collection' : undefined}
+                type="button"
+                variant="outline"
+                className={
+                  bookLayout
+                    ? `${bookActionClassName} border-primary bg-background text-primary hover:bg-primary/5 aria-expanded:bg-primary/5`
+                    : undefined
+                }
+              >
+                {bookLayout ? (
+                  <span className="min-w-0 truncate">{m.library_subject_add_collection()}</span>
+                ) : (
+                  m.library_subject_add_collection()
+                )}
+                {bookLayout && <ChevronDown aria-hidden="true" className="size-4" />}
               </Button>
             }
             entries={[]}
@@ -2001,13 +2015,11 @@ function SubjectLibrarySlotView({
       {bookLayout
         ? hasLibraryOptions && (
             <details data-slot="book-library-options" className="group/library relative min-w-0 max-w-full">
-              <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground marker:content-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              <NativeDisclosureSummary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground no-underline hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                 {m.library_subject_more_options()}
                 <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/library:rotate-180" />
-              </summary>
-              <div className="mt-1 grid min-w-0 gap-3 rounded-md border border-border bg-background p-3">
-                {libraryOptions}
-              </div>
+              </NativeDisclosureSummary>
+              <div className="mt-1 grid min-w-0 gap-3 rounded-md bg-muted/40 p-3">{libraryOptions}</div>
             </details>
           )
         : libraryOptions}

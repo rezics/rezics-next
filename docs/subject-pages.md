@@ -29,6 +29,9 @@ determines the order of information. Each family reuses its existing release, co
   view navigation arrives. About the author presents the first admitted author in the native author order below
   the tabs. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the tabs. Narrow screens use document flow for the same content and actions.
+  Present the Library state and collection actions as two aligned controls with the same width and height.
+  Use the theme's primary fill for Library state and its outline treatment for the collection action. Link to
+  hosted reading alongside the other reading destinations.
 - **Screen.** Lead with identity and the admitted rating, media, synopsis and principal credits. Give the admitted cast,
   episodes, community and full facts their own regions and existing destinations.
 - **Game.** Lead with admitted media, a short description, release and platform information, principal credits and
@@ -48,8 +51,8 @@ indicator unless it has a destination. In-place reading expansion uses visible a
 Show less, with a keyboard-accessible control and an intact rich body. Leading arrow or triangle markers do not
 serve as disclosure controls.
 
-A standalone content preview can use a card when it has its own heading and destination. A parental guide
-preview is one example.
+A standalone content preview with its own heading and destination can use a separate surface color.
+A parental guide preview is one example.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
 omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep

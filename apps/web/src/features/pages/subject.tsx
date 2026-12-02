@@ -39,7 +39,6 @@ import { MangaProfileEntry } from '../catalogue/manga-profile-entry';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { LiteraryReaderEntry } from '../catalogue/literary-reader/entry';
 import { EditionCitationExport } from '../catalogue/literary-reader/edition-citation-export';
-import { HostedBookSubjectReaderLink } from '../../books/reader/link';
 import { literaryGrain, literaryReaderType } from '../catalogue/literary-reader/model';
 import { literaryAddress } from '../catalogue/literary-reader/navigation';
 import { recipePublicationReading } from './recipe-publication/model';
@@ -1270,7 +1269,7 @@ export function SubjectPage({
     <LiteraryOverviewDestinations
       anchor
       source={page}
-      hostedReader={!bookTop}
+      hostedReader
       shelfType={literaryDefinitions ? literarySubject.type : undefined}
       subject={literarySubject.id}
       label={subjectPageTitle(page, locale)}
@@ -1283,20 +1282,6 @@ export function SubjectPage({
   const bookLead = bookParts
     ? {
         edition: bookEdition,
-        primaryAction: literarySubject && (
-          <HostedBookSubjectReaderLink
-            subjectId={literarySubject.id}
-            locale={locale}
-            workReturn={literaryAddress({
-              id: literarySubject.id,
-              label: subjectPageTitle(page, locale),
-              locale,
-              view: 'overview',
-              realm,
-              context: page.context,
-            })}
-          />
-        ),
         body: (
           <>
             <CompositionRender
