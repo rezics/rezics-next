@@ -22,6 +22,7 @@ public final class MainActivity extends BridgeActivity {
     private static final String READER_STATE = "readerPath";
     private static final String RETRY_QUERY = "?retry=1";
     private static final long GRANT_WAIT_MS = 60_000;
+    private static final Uri BROWSER_SELECTOR_URI = Uri.parse("https://rezics.invalid/");
     private static final String SUBMIT_HANDOFF_FORM = """
         ((documentUrl, prepare, action, attempt, grant, verifier) => {
             if (location.href !== documentUrl || document.readyState !== 'complete') return false;
@@ -163,8 +164,13 @@ public final class MainActivity extends BridgeActivity {
             }
         });
 
-        if (signInReturn) completeSignIn(launchIntent, true);
-        else handoff.clear();
+        if (signInReturn) {
+            completeSignIn(launchIntent, true);
+        } else if (openUnhandledSharedLink(launchIntent)) {
+            finish();
+        } else {
+            handoff.clear();
+        }
     }
 
     @Override
@@ -185,7 +191,10 @@ public final class MainActivity extends BridgeActivity {
             return;
         }
         String path = launchPath(intent);
-        if (path == null) return;
+        if (path == null) {
+            openUnhandledSharedLink(intent);
+            return;
+        }
         handoff.clear();
         clearCompletion();
         setIntent(intent);
@@ -357,11 +366,23 @@ public final class MainActivity extends BridgeActivity {
         return intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getDataString() : null;
     }
 
+    private boolean openUnhandledSharedLink(Intent intent) {
+        String href = viewHref(intent);
+        if (!links.isSharedWebsiteFallback(href)) return false;
+        Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(href)).addCategory(Intent.CATEGORY_BROWSABLE);
+        // Resolve a generic HTTPS handler; deliver the original address without resolving our App Link again.
+        browser.setSelector(new Intent(browser).setData(BROWSER_SELECTOR_URI));
+        return launchBrowser(browser);
+    }
+
     private boolean startBrowser(Uri url, boolean signIn) {
         Intent browser = signIn
             ? new CustomTabsIntent.Builder().setShowTitle(true).build().intent
             : new Intent(Intent.ACTION_VIEW);
-        browser.setData(url).addCategory(Intent.CATEGORY_BROWSABLE);
+        return launchBrowser(browser.setData(url).addCategory(Intent.CATEGORY_BROWSABLE));
+    }
+
+    private boolean launchBrowser(Intent browser) {
         try {
             startActivity(browser);
             return true;
