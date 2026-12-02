@@ -82,6 +82,7 @@ export function LiteraryReader({
   grainLabel,
   scopeText,
   recoveryHref,
+  workReturn,
   view = 'overview',
   composed = false,
   compactContents = false,
@@ -97,6 +98,7 @@ export function LiteraryReader({
   grainLabel?: ReactNode;
   scopeText?: string;
   recoveryHref?: string;
+  workReturn?: string | undefined;
   view?: LiteraryView;
   composed?: boolean;
   compactContents?: boolean;
@@ -204,7 +206,7 @@ export function LiteraryReader({
           </div>
           <footer className="min-w-0 space-y-4 border-t border-border pt-5 sm:pt-6">
             <nav aria-label={m.literary_reader_title({}, o)} className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <HostedBookSubjectReaderLink subjectId={identity.id} locale={locale} />
+              <HostedBookSubjectReaderLink subjectId={identity.id} locale={locale} workReturn={workReturn} />
               {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
               {editionHref && view !== 'editions' && (
                 <a className={style.link} href={editionHref}>

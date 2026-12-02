@@ -1,7 +1,9 @@
 package com.rezics.mobile;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -115,6 +117,19 @@ public final class SharedLinksTest {
             ORIGIN + COLLECTION + "?layout=grid&layout=list",
             ORIGIN + COLLECTION + "?realm=" + REALM_ID
         );
+    }
+
+    @Test
+    public void handsUnadmittedOwnedWebsiteRoutesBackToAndroid() {
+        String companion = SUBJECT + "/title/sources";
+        assertNull(enabled.hostedPath(PUBLIC_ORIGIN + companion));
+        assertTrue(enabled.isSharedWebsiteFallback(PUBLIC_ORIGIN + companion));
+        assertTrue(enabled.isSharedWebsiteFallback(ORIGIN + COLLECTION + "#member"));
+        assertFalse(enabled.isSharedWebsiteFallback(PUBLIC_ORIGIN + SUBJECT_WITH_REALM));
+        assertFalse(enabled.isSharedWebsiteFallback(PUBLIC_ORIGIN + BOOK));
+        assertFalse(enabled.isSharedWebsiteFallback("https://outside.example" + companion));
+        assertFalse(enabled.isSharedWebsiteFallback(DEBUG_ORIGIN + companion));
+        assertFalse(new MobileLinks(ORIGIN).isSharedWebsiteFallback(PUBLIC_ORIGIN + companion));
     }
 
     @Test

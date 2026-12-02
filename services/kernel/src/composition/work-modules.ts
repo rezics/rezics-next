@@ -1,3 +1,4 @@
+import { geoWorkModule } from './geo-runtime.ts';
 import { composeRatingDependencies } from './rating.ts';
 import { installRatingVoteSemantic } from './rating-votes.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
@@ -5,6 +6,7 @@ import { contributionErasureWorkModule } from '../incentive/contribution-erasure
 import { checkInErasureWorkModule } from '../incentive/check-in-erasure.ts';
 import { createInitiatorRestorer } from '../access/durable-initiator.ts';
 import { erasureWorkModule } from '../access/erasure.ts';
+import { messagingRetentionWorkModule } from './messaging.ts';
 import { achievementErasureWorkModule } from '../achievement/erasure-work.ts';
 import { sharedHistoryWorkModule } from '../history/application/index.ts';
 import { createAccountsWorkModule } from '../access/membership-work.ts';
@@ -144,6 +146,7 @@ export function createKernelWorkModules(
     accountsWorkModule(community, sessionRevocation, realmConsent),
     erasureWorkModule,
     achievementErasureWorkModule,
+    messagingRetentionWorkModule,
     contributionErasureWorkModule,
     checkInErasureWorkModule,
     sharedHistoryWorkModule,
@@ -152,6 +155,7 @@ export function createKernelWorkModules(
     economyOwnerWorkModule,
     economyTestFundingWorkModule,
     libraryWorkModule,
+    geoWorkModule,
     community.work,
     semanticWorkModule,
     searchWorkModule,

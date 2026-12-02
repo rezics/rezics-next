@@ -1,4 +1,9 @@
-import { RENAME_PAGE_MAX_ACTIONS, RENAME_PAGE_MAX_ID_LENGTH, type SessionProof } from '@rezics/auth-contract';
+import {
+  RENAME_PAGE_MAX_ACTIONS,
+  RENAME_PAGE_MAX_ID_LENGTH,
+  type InteractiveAuthenticationMethod,
+  type SessionProof,
+} from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
 import { closedProfile, isExactRenameProfile } from './account-profile-read-transport.ts';
 import { readJsonObject, TransportDenied } from './account-operations-transport.ts';
@@ -37,7 +42,7 @@ type RenamePageBody =
         kind: 'actor';
         authnEpoch: number;
         authTime: number;
-        amr: ('pwd' | 'pop')[];
+        amr: InteractiveAuthenticationMethod[];
       };
       profile: { id: string; kind: 'actor'; handle: string | null };
       authActions:
@@ -110,7 +115,7 @@ function closePage(value: unknown, accountId: string, human: SessionProof): Rena
       kind: 'actor',
       authnEpoch: human.authn_epoch,
       authTime: human.auth_time,
-      amr: [...human.amr] as ('pwd' | 'pop')[],
+      amr: [...human.amr] as InteractiveAuthenticationMethod[],
     },
     profile,
     authActions,

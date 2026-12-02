@@ -1,6 +1,7 @@
 import { ResultEmptyState } from '../search/result-empty-state';
-import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -38,14 +39,21 @@ export function HostedCheckpointBooks(props: Props) {
 function CurrentHostedCheckpointBooks(props: Props) {
   const application = useLibraryApplication();
   const client = useQueryClient();
+  const router = useRouter();
   const observer = useMemo(() => application.recoveryObservation(client), [application, client]);
   const controller = useMemo(() => new HostedCheckpointWindow(observer, props.locale, read), [observer, props.locale]);
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   useLayoutEffect(() => controller.start(), [controller]);
+  const captureFocusScope = useCallback(() => {
+    const identity = observer.read().identity;
+    const location = router.history.location;
+    return () => observer.read().identity === identity && router.history.location === location;
+  }, [observer, router, controller]);
   return (
     <HostedCheckpointBooksView
       {...props}
       snapshot={snapshot}
+      captureFocusScope={captureFocusScope}
       actions={{
         next: () => controller.next(snapshot),
         previous: () => controller.previous(snapshot),
@@ -58,6 +66,14 @@ function CurrentHostedCheckpointBooks(props: Props) {
 }
 
 type Actions = { next: () => void; previous: () => void; first: () => void; retry: () => void; refresh: () => void };
+type CaptureFocusScope = () => () => boolean;
+type FocusIntent = {
+  action: keyof Actions;
+  from: HostedCheckpointWindowSnapshot;
+  origin: HTMLElement;
+  scope: CaptureFocusScope;
+  current: () => boolean;
+};
 
 /** Titles come only from the native available metadata branch; withheld rows have no link operands. */
 export function HostedCheckpointBooksView({
@@ -65,9 +81,13 @@ export function HostedCheckpointBooksView({
   bookHref,
   snapshot,
   actions,
-}: Props & { snapshot: HostedCheckpointWindowSnapshot; actions?: Actions }) {
+  captureFocusScope,
+}: Props & { snapshot: HostedCheckpointWindowSnapshot; actions?: Actions; captureFocusScope?: CaptureFocusScope }) {
   const options = { locale };
   const { result } = snapshot;
+  const section = useRef<HTMLElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const focusIntent = useRef<FocusIntent | null>(null);
   const message =
     result.state === 'loading'
       ? m.library_hosted_loading({}, options)
@@ -83,8 +103,63 @@ export function HostedCheckpointBooksView({
   const empty = result.state === 'loaded' && result.items.length === 0;
   const continuation = result.state === 'loaded' && (snapshot.cursor !== null || result.nextCursor !== null);
   const recoverable = result.state === 'loaded' || result.state === 'unavailable' || result.state === 'stale';
+
+  useLayoutEffect(() => {
+    const intent = focusIntent.current;
+    const host = section.current;
+    if (!intent || !host) return;
+    const { activeElement, body } = host.ownerDocument;
+    // Removing the activating button can briefly return focus to the body.
+    const removedTrigger = activeElement === body && !intent.origin.isConnected;
+    const ownsFocus = activeElement === intent.origin || removedTrigger;
+    if (intent.scope !== captureFocusScope || !intent.current() || !ownsFocus) {
+      focusIntent.current = null;
+      return;
+    }
+    if (snapshot === intent.from) return;
+    if (snapshot.busy) {
+      intent.origin = host;
+      if (activeElement !== host) host.focus({ preventScroll: true });
+      return;
+    }
+    focusIntent.current = null;
+    if (!recoverable) return;
+    const preferred = result.state === 'unavailable' ? 'retry' : result.state === 'stale' ? 'first' : intent.action;
+    const control =
+      navigation.current?.querySelector<HTMLButtonElement>(
+        `button[data-books-action="${preferred}"]:not([disabled])`,
+      ) ?? navigation.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+    (control ?? host).focus();
+  }, [captureFocusScope, recoverable, result.state, snapshot]);
+
+  const actionProps = (action: keyof Actions) => ({
+    disabled: snapshot.busy,
+    'data-books-action': action,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      const origin = event.currentTarget;
+      focusIntent.current =
+        event.detail === 0 && origin === origin.ownerDocument.activeElement && captureFocusScope
+          ? { action, from: snapshot, origin, scope: captureFocusScope, current: captureFocusScope() }
+          : null;
+      actions?.[action]();
+    },
+  });
+
   return (
-    <section aria-labelledby="library-hosted-books" aria-busy={snapshot.busy} className="space-y-4">
+    <section
+      ref={section}
+      aria-labelledby="library-hosted-books"
+      aria-busy={snapshot.busy}
+      tabIndex={-1}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget !== event.currentTarget &&
+          (event.target === event.currentTarget || event.relatedTarget !== null)
+        )
+          focusIntent.current = null;
+      }}
+      className="space-y-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+    >
       <SectionHeading id="library-hosted-books">{m.library_hosted_title({}, options)}</SectionHeading>
       <p className="max-w-prose text-sm text-muted-foreground">{m.library_hosted_help({}, options)}</p>
       <div aria-live="polite" aria-atomic="true">
@@ -115,29 +190,29 @@ export function HostedCheckpointBooksView({
         </ul>
       ) : null}
       {actions && recoverable ? (
-        <nav aria-label={m.library_hosted_title({}, options)} className="flex flex-wrap gap-2">
+        <nav ref={navigation} aria-label={m.library_hosted_title({}, options)} className="flex flex-wrap gap-2">
           {snapshot.previous ? (
-            <Button variant="outline" size="sm" disabled={snapshot.busy} onClick={actions.previous}>
+            <Button variant="outline" size="sm" {...actionProps('previous')}>
               {m.library_continue_previous_window({}, options)}
             </Button>
           ) : null}
           {result.state === 'loaded' && result.nextCursor !== null ? (
-            <Button variant="outline" size="sm" disabled={snapshot.busy} onClick={actions.next}>
+            <Button variant="outline" size="sm" {...actionProps('next')}>
               {m.library_next_page({}, options)}
             </Button>
           ) : null}
           {snapshot.first ? (
-            <Button variant="outline" size="sm" disabled={snapshot.busy} onClick={actions.first}>
+            <Button variant="outline" size="sm" {...actionProps('first')}>
               {m.library_continue_address_newest({}, options)}
             </Button>
           ) : null}
           {result.state === 'unavailable' ? (
-            <Button variant="outline" size="sm" disabled={snapshot.busy} onClick={actions.retry}>
+            <Button variant="outline" size="sm" {...actionProps('retry')}>
               {m.library_hosted_retry({}, options)}
             </Button>
           ) : null}
           {result.state === 'loaded' ? (
-            <Button variant="ghost" size="sm" disabled={snapshot.busy} onClick={actions.refresh}>
+            <Button variant="ghost" size="sm" {...actionProps('refresh')}>
               {m.library_hosted_refresh({}, options)}
             </Button>
           ) : null}

@@ -1,0 +1,38 @@
+# Messaging delivery
+
+A granted account opens `GET /v1/messaging/changes` without a cursor, then loads the native conversation list
+and active history. The response gives the head as an opaque account-bound cursor. Send that cursor as `after`
+on the next call. Apply every locator and its refresh before advancing the device's stored cursor. An aborted
+request leaves that cursor available for retry. Devices carry independent cursors and share the account's native
+read marker.
+
+A page contains at most 32 ordered changes. `message` carries the conversation and committed message IDs,
+`read` refreshes the account's current unread state for a conversation, and `conversations` refreshes the inbox
+and the open conversation's authority. Refresh bodies, membership, and unread counts through the ordinary
+Messaging routes. On reconnect, use the last loaded message ID as the conversation's `after` anchor and continue
+through its forward pages. The change feed can replay the newest 512 positions. When it returns `reset: true` or a
+cursor becomes invalid after key retirement, renew the feed cursor and reload the inbox and history through the
+native endpoints. A request with `hasMore: true` can resume immediately.
+
+`wait=true` holds an empty request for up to 850 ms before one fresh read. The process holds at most 64 waits,
+with at most four per account. A full slot pool returns the current empty page. Clients pace empty retries and
+back off after a transport or service failure. A wait holds neither a database connection nor a normal admission
+permit. Both reads use the request's existing deadline. The held request reauthenticates the credential before
+its second read. The page and the current exact platform grant share one database snapshot. Stop the consumer
+and discard displayed private state on an authentication or platform-grant refusal. Resolve revoked or replaced
+membership through the affected conversation's current native response.
+
+The native mutation appends one locator per affected recipient in the source transaction. Each recipient's
+sorted head lock serializes positions through commit across conversations. Replay of an existing send and a
+read marker that stays at the same position leave the feed unchanged. A history locator records its membership
+ID. The read checks that ID against the current active membership and advances its scanned cursor past hidden
+entries. A departing member receives only an inbox refresh. An open connection has no queued message bodies.
+Erasure deletes the recipient's head, preference and bounded change rows after removing the recipient's
+memberships.
+
+Optional browser alerts start disabled. `PUT /v1/messaging/notificationPreference` updates the viewer's
+`enabled` setting. A message locator advises a generic alert only for an opted-in recipient while an incoming
+message remains unread. A Web consumer may show an alert on a fresh live update when the browser has permission.
+Deduplicate by committed message ID and suppress alerts during buffered catch-up. Notification and cursor
+acknowledgements leave the native read marker alone. Browser notifications do not carry the message body or
+sender identity.

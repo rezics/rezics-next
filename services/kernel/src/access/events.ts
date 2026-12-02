@@ -319,6 +319,10 @@ export function ACCESS_EVENTS() {
           { accountId: identity },
           { additionalProperties: false },
         ),
+        'com.rezics.access.authenticator-floor-advanced.v1': Type.Object(
+          { accountId: identity },
+          { additionalProperties: false },
+        ),
         'com.rezics.access.device-session-floor-advanced.v1': Type.Object(
           { accountId: identity },
           { additionalProperties: false },

@@ -300,11 +300,39 @@ credentials changes neither its kind nor its identity. [Better Auth configuratio
 [credential effects][credential-effects] and [Auth session hooks][auth-service] implement this boundary.
 
 The credential contract includes passwords, passkeys, TOTP with backup codes and account-owned keys used through
-`private_key_jwt`, available to either kind of actor. The base implements passwords and public keys for actors,
-but [passkeys.ts][passkeys] and [credential-effects.ts][credential-effects] currently restrict passkeys to a
-human's own account, and [better-auth.ts][better-auth] installs no TOTP/backup-code facility. Passkeys use
-`rp.id = rezics.com` with verified user presence/verification; operational details are in
-[Passkeys and credential freshness][auth-passkeys].
+`private_key_jwt`, available to either kind of actor. Passkeys currently require a human's own account and verified
+user presence and verification for `rp.id = rezics.com`. [Passkeys and credential freshness][auth-passkeys]
+
+### Phone authenticator and backup codes
+
+Auth keeps one verified authenticator and at most one pending setup per account. The service requires an exact direct
+`gate:account_authenticator` Global grant for setup, management and interactive factor verification. The account must
+also hold its ordinary `account:manage` authority through a consented client to manage the factor. An admitted
+ordinary sign-in shows the Security step-up action without exposing factor status. Security shows the management
+controls to the signed-in owner once the security profile and native management permission are current. The Auth API
+accepts the interactive session of either actor kind. Operator openings and account-owned signing keys retain their
+independent credential paths.
+
+Setup shows a QR code and a manual key for a phone authenticator. The new six-digit code confirms the exact staged key
+for the reviewed account, session and factor generation. Replacement requires a code from the current authenticator
+before staging the new one. Confirmation displays ten backup codes once. Rotation accepts a current authenticator code
+and replaces the whole backup set. Disabling accepts a current authenticator code and removes the factor and backup set.
+Enable, replacement and removal advance the native Access authentication floor before the Auth transaction commits
+and retire all existing sessions. If the floor advances but Auth cannot commit, the previous factor state survives and
+the owner signs in against that state to make a new attempt.
+
+Better Auth verifies the primary password or passkey before Auth returns a five-minute opaque challenge. Auth keeps
+the original actor, client, scopes, factor generation, Access floor and presented session binding. A challenge cannot
+establish any session, refresh freshness or carry token authority by itself. The same completion boundary serves
+sign-in and step-up. Backup verification removes one keyed code digest in the same Auth transaction that consumes the
+challenge and establishes the session. TOTP verification accepts a one-step clock skew on either side and consumes the
+counter across the account, including setup confirmation and management. A previously accepted time step cannot be used
+again. Verification also shares the actor's five-attempt, five-minute budget across methods, sessions and peers. Native
+peer limiting uses the trusted transport address. Setup keys and backup codes go only in private no-store replies.
+Completed MFA records the verified primary followed by `otp` and `mfa` with the completion time in the native session.
+[Native authenticator evidence](goals/accounts.capabilities.md#phone-authenticator-and-backup-codes)
+
+### Credential freshness and recovery
 
 Passkey label rename binds the reviewed human account and exact credential ID, changes only the label, and preserves
 sessions and the authentication floor. Its bounded acknowledgement confirms only the submitted label; a deliberate

@@ -13,6 +13,22 @@ All eight locale, phone390/desktop1280 and light/dark globals apply. Native acce
 The illustrated Books Zone index is `apps/web/src/stories/zones/books.stories.tsx#Index`
 at `pages-books-catalogue--anonymous-browse`.
 
+## apps/web/src/routes/check-in.tsx
+
+The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
+owns attendance, XP grants and correction disclosure. The routed synthetic stories share the same IDs at
+`desktop1280` and `phone390`. Built-index and browser acceptance are pending.
+
+| State | Viewer | CSF export | Story ID |
+| --- | --- | --- | --- |
+| Eligible for attendance and a separate XP claim | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#Eligible | `pages-account-check-in--eligible` |
+| Already checked in and claimed | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#CheckedIn | `pages-account-check-in--checked-in` |
+| Award and both correction reasons | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#RecentXpActivity | `pages-account-check-in--recent-xp-activity` |
+| Independent Global and Space state | Member with both XP grants | apps/web/src/stories/account/check-in/check-in.stories.tsx#SiteAndSpace | `pages-account-check-in--site-and-space` |
+| Attendance and history denied | Signed-in viewer denied in both scopes | apps/web/src/stories/account/check-in/check-in.stories.tsx#Denied | `pages-account-check-in--denied` |
+| Space attendance available with its XP gate closed | Member with Global XP grant only | apps/web/src/stories/account/check-in/check-in.stories.tsx#SpaceXpNotGranted | `pages-account-check-in--space-xp-not-granted` |
+| Read and attendance request recovery | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#Retry | `pages-account-check-in--retry` |
+
 ## Content routes
 
 - `/favorites` uses the shared Favorites list in `apps/web/src/stories/community/favorites/private-favorites.stories.tsx#PrivateList`
@@ -39,6 +55,19 @@ See [Storybook for web and UI](storybook.md) for review catalogue rules and the 
 `/economy/market?panel=auctions` with a selected test item and an admitted bidder. It covers review of a sealed bid
 and receipt recovery after an interrupted response. The [Economy capability evidence](../goals/economy.capabilities.md)
 links the native settlement, mounted permissions and installed-client checks.
+
+## Installed Account, Search and Settings journeys
+
+The following entries exercise the installed page components with synthetic sessions and responses. The same
+source IDs apply at desktop and phone widths. Builds and browser acceptance are pending.
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Web `/my/footprints`, timeline, empty, unavailable read and exact correction replay | apps/web/src/stories/account/footprints/footprints.stories.tsx#Timeline, apps/web/src/stories/account/footprints/footprints.stories.tsx#Empty, apps/web/src/stories/account/footprints/footprints.stories.tsx#RetryRead, apps/web/src/stories/account/footprints/footprints.stories.tsx#RetryCorrection | `pages-account-footprints--timeline`, `pages-account-footprints--empty`, `pages-account-footprints--retry-read`, `pages-account-footprints--retry-correction` |
+| Auth `/step-up`, current advice, retry, credential refusal and interrupted confirmation | apps/auth/src/stories/account/security/step-up-entry.stories.tsx#SignedIn, apps/auth/src/stories/account/security/step-up-entry.stories.tsx#AdviceUnavailable, apps/auth/src/stories/account/security/step-up-entry.stories.tsx#AdviceRetry, apps/auth/src/stories/account/security/step-up-entry.stories.tsx#CredentialRefusal, apps/auth/src/stories/account/security/step-up-entry.stories.tsx#InterruptedConfirmation | `pages-account-step-up--signed-in`, `pages-account-step-up--advice-unavailable`, `pages-account-step-up--advice-retry`, `pages-account-step-up--credential-refusal`, `pages-account-step-up--interrupted-confirmation` |
+| Shared `/settings#display` and `/settings#search`, Editor save and Search operator toggle | apps/web/src/stories/account/preferences/settings-reading.stories.tsx#EditorAccountPreference, apps/web/src/stories/account/preferences/settings-reading.stories.tsx#SearchOperatorPreference | `pages-settings-reading-and-display--editor-account-preference`, `pages-settings-reading-and-display--search-operator-preference` |
+| Shared `/settings#account`, find, restore and exact replay for a withdrawn catalogue proposal | apps/web/src/stories/account/settings/proposal-recovery.stories.tsx#Ready, apps/web/src/stories/account/settings/proposal-recovery.stories.tsx#Restore, apps/web/src/stories/account/settings/proposal-recovery.stories.tsx#RetryRestore | `pages-account-settings-proposal-recovery--ready`, `pages-account-settings-proposal-recovery--restore`, `pages-account-settings-proposal-recovery--retry-restore` |
+| Web `/search/history`, synced results, empty and confirmed single removal | apps/web/src/stories/discover/search/search-history-page.stories.tsx#SyncedHistory, apps/web/src/stories/discover/search/search-history-page.stories.tsx#Empty, apps/web/src/stories/discover/search/search-history-page.stories.tsx#RemoveOne | `pages-discover-search-history--synced-history`, `pages-discover-search-history--empty`, `pages-discover-search-history--remove-one` |
 
 ## Subject Sources visit
 

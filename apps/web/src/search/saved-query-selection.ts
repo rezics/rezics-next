@@ -1,4 +1,5 @@
 import { FilterError, parseFilter, type FilterDocument } from '@rezics/filter';
+import { parseGeoSearchCriteria, type GeoSearchCriteria } from '@rezics/geo-contract';
 import { searchFilterWithScope } from './advanced-scope';
 import type { SearchLoaderDeps } from './search-params';
 
@@ -10,7 +11,7 @@ export type SavedQuerySource = Readonly<{ kind: 'owner' | 'catalogue' }>;
 export type SavedQueryIssue = { key: string; reason: 'invalid' | 'unrepresentable' };
 export type SavedQuerySelection =
   | { state: 'empty' }
-  | { state: 'admitted'; filter: FilterDocument; sort: 'id'; source: SavedQuerySource }
+  | ({ state: 'admitted' } & SavedQueryBasis)
   | { state: 'invalid'; issues: SavedQueryIssue[] };
 
 export type SavedQueryInput = {
@@ -19,15 +20,19 @@ export type SavedQueryInput = {
   search?: string | URLSearchParams;
   invalid?: boolean;
   source?: SavedQuerySource;
+  geo?: GeoSearchCriteria;
+  sort?: 'id' | 'distance';
+};
+
+type SavedQueryBasis = {
+  filter?: FilterDocument;
+  geo?: GeoSearchCriteria;
+  sort: 'id' | 'distance';
+  source: SavedQuerySource;
 };
 
 /** One-use, in-memory handoff. It has no server or browser-storage instance. */
-export type SavedQueryHandoff = {
-  viewerId: string;
-  filter: FilterDocument;
-  sort: 'id';
-  source: SavedQuerySource;
-};
+export type SavedQueryHandoff = { viewerId: string } & SavedQueryBasis;
 
 function hasPresence(filter: FilterDocument): boolean {
   if ('owner' in filter && 'presence' in filter.owner) return true;
@@ -90,18 +95,23 @@ export function admitSavedQuerySelection(input: SavedQueryInput): SavedQuerySele
     }
   }
   if (issues.length) return { state: 'invalid', issues };
-  if (!clauses.length) return { state: 'empty' };
-
-  const combined = clauses.length === 1 ? clauses[0]! : { and: clauses };
+  if (!clauses.length && !input.geo) return { state: 'empty' };
   try {
     const source = input.source ?? { kind: 'owner' as const };
     if (source.kind !== 'owner' && source.kind !== 'catalogue')
       return { state: 'invalid', issues: [{ key: 'source', reason: 'invalid' }] };
-    const filter = parseFilter(combined);
+    const geo = input.geo ? parseGeoSearchCriteria(input.geo) : undefined;
+    const sort = input.sort ?? 'id';
+    if (geo && source.kind !== 'catalogue')
+      return { state: 'invalid', issues: [{ key: 'geo', reason: 'unrepresentable' }] };
+    if (sort !== 'id' && (sort !== 'distance' || geo?.window.kind !== 'radius'))
+      return { state: 'invalid', issues: [{ key: 'sort', reason: 'unrepresentable' }] };
+    const filter = clauses.length ? parseFilter(clauses.length === 1 ? clauses[0]! : { and: clauses }) : undefined;
     return {
       state: 'admitted',
-      filter: source.kind === 'owner' ? withPresence(filter) : filter,
-      sort: 'id',
+      ...(filter ? { filter: source.kind === 'owner' ? withPresence(filter) : filter } : {}),
+      ...(geo ? { geo } : {}),
+      sort,
       source,
     };
   } catch {
@@ -140,12 +150,20 @@ export function createSavedQueryHandoffStore() {
   return {
     write(value: SavedQueryHandoff): boolean {
       const source = handoffSource(value.source);
-      if (!value.viewerId || value.sort !== 'id' || !source) return false;
+      if (!value.viewerId || !source) return false;
       try {
+        const geo = value.geo ? parseGeoSearchCriteria(value.geo) : undefined;
+        if (
+          (!value.filter && !geo) ||
+          (geo && source.kind !== 'catalogue') ||
+          (value.sort !== 'id' && (value.sort !== 'distance' || geo?.window.kind !== 'radius'))
+        )
+          return false;
         pending = {
           viewerId: value.viewerId,
-          filter: parseFilter(value.filter),
-          sort: 'id',
+          ...(value.filter ? { filter: parseFilter(value.filter) } : {}),
+          ...(geo ? { geo } : {}),
+          sort: value.sort,
           source,
         };
         return true;
@@ -202,11 +220,12 @@ export function searchSavedQuerySelection(state: SearchLoaderDeps | undefined): 
     }
     for (const [property, range] of Object.entries(state.ranges ?? {}))
       clauses.push(parseFilter({ statement: { property, range } }));
-    if (state.kinds?.length) clauses.push(parseFilter({ kind: { in: state.kinds } }));
-    if (!clauses.length) return { state: 'empty' };
-    const document = clauses.length === 1 ? clauses[0]! : { and: clauses };
+    if (state.kinds?.length) clauses.push(parseFilter({ [state.geo ? 'type' : 'kind']: { in: state.kinds } }));
+    const document = clauses.length === 1 ? clauses[0]! : clauses.length ? { and: clauses } : undefined;
     return admitSavedQuerySelection({
-      document: parseFilter(document),
+      ...(document ? { document: parseFilter(document) } : {}),
+      ...(state.geo ? { geo: state.geo } : {}),
+      sort: state.sort === 'distance' ? 'distance' : 'id',
       source: { kind: 'catalogue' },
     });
   } catch (error) {

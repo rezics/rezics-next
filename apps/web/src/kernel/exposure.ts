@@ -6,10 +6,18 @@ import { viewerExposureLifetime, viewerExposureQuery, type ExposureReadState } f
 
 /** The site's gated operations. Controls name an operation; OpenAPI owns its group. */
 export const operationGroups = {
+  'search.profile_contributions': 'profile_search',
   'knowledge_document.public_export': 'knowledge_document.public_export',
   'knowledge_document.own_export': 'knowledge_document.own_export',
   'knowledge_document.copy': 'knowledge_document.copy',
-  'knowledge_notebook.collaboration': 'knowledge_collaboration',
+  'knowledge_document.restore_preview': 'knowledge_document.restore_preview',
+  'knowledge_document.restore_from_export': 'knowledge_document.restore_from_export',
+  'knowledge_notebook.backup': 'knowledge_notebook.backup',
+  'knowledge_notebook.restore_preview': 'knowledge_notebook.restore_preview',
+  'knowledge_notebook.restore_from_backup': 'knowledge_notebook.restore_from_backup',
+  'knowledge_notebook.collaboration': 'knowledge_notebook.collaboration',
+  'knowledge_document.collaboration_revise': 'knowledge_document.collaboration_revise',
+  'knowledge_document.collaboration_compare': 'knowledge_document.collaboration_compare',
   'knowledge_notebook.owned_list': 'knowledge_notebook.owned_list',
   'knowledge_notebook.outline': 'knowledge_notebook.outline',
   'knowledge_notebook.metadata': 'knowledge_notebook.metadata',
@@ -31,6 +39,8 @@ export const operationGroups = {
   'knowledge_document.select_publication': 'knowledge_document.select_publication',
   'subject.create': 'subject.create',
   'realm.create': 'realm.create',
+  'realm.thread_tags': 'realm_thread_tags',
+  'thread.list_polls': 'community_poll_directory',
   'provider_review.list': 'provider_review.list',
   'agent_verification.request': 'agent_verification',
   'agent_verification.withdraw': 'agent_verification',
@@ -64,6 +74,8 @@ export const operationGroups = {
   'follow.delete': 'personal_library',
   'follow.get': 'personal_library',
   'follow.put': 'personal_library',
+  'geo.query': 'geo_read',
+  'geo.place_candidate': 'geo_manage',
   'rating.own_votes_page': 'personal_library',
   'classification_ballot.own_page': 'personal_library',
   'library_entry.list': 'personal_library',
@@ -154,21 +166,26 @@ const closedResult: ExposureResult = { state: 'unavailable', admitted: closed };
 
 /** Both in-flight and failed anonymous reads share the same one-minute isolate entry. */
 let anonymous: { expires: number; pending: Promise<ExposureResult> } | undefined;
-export const readAdmittedResult = createServerOnlyFn(async (authorization?: string): Promise<ExposureResult> => {
-  const { kernelClient } = await import('./client');
-  try {
-    const result = await kernelClient().platform.exposure.get({
-      ...(authorization ? { headers: { authorization } } : {}),
-      fetch: { signal: AbortSignal.timeout(2_000) },
-    });
-    if (!result.error && result.status === 200 && Array.isArray(result.data?.admitted))
-      return { state: 'ready', admitted: result.data.admitted };
-    if (result.status === 401 || result.status === 403) return { state: 'denied', admitted: closed };
-    return closedResult;
-  } catch {
-    return closedResult;
-  }
-});
+export const readAdmittedResult = createServerOnlyFn(
+  async (authorization?: string, studioFeature?: string): Promise<ExposureResult> => {
+    const { kernelClient } = await import('./client');
+    try {
+      const result = await kernelClient().platform.exposure.get({
+        headers: {
+          ...(authorization ? { authorization } : {}),
+          ...(studioFeature ? { 'x-rezics-studio-feature': studioFeature } : {}),
+        },
+        fetch: { signal: AbortSignal.timeout(2_000) },
+      });
+      if (!result.error && result.status === 200 && Array.isArray(result.data?.admitted))
+        return { state: 'ready', admitted: result.data.admitted };
+      if (result.status === 401 || result.status === 403) return { state: 'denied', admitted: closed };
+      return closedResult;
+    } catch {
+      return closedResult;
+    }
+  },
+);
 export const readAdmitted = createServerOnlyFn(
   async (authorization?: string): Promise<string[]> => (await readAdmittedResult(authorization)).admitted as string[],
 );

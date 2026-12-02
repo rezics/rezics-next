@@ -7,7 +7,10 @@ import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
 import { passkeysSupported } from '../passkeys';
-import { confirmStepUp, confirmStepUpWithPasskey } from '../step-up';
+import { completeStepUpFactor, confirmStepUp, confirmStepUpWithPasskey, type StepUpOutcome } from '../step-up';
+import type { AuthenticatorMethod } from '../authenticator-code-field';
+import type { SignInChallenge } from '../sign-in-transport';
+import { AuthenticatorChallengeView } from '../authenticator-challenge-view';
 import { useStepUpAdvice, useStepUpReturnReview, type StepUpHistory } from '../step-up-return';
 import { StepUpReturnView, StepUpHistoryNotice } from '../step-up-return-view';
 import { ErrorAlert } from '../alert';
@@ -17,7 +20,9 @@ const emailId = 'step-up-email';
 const passwordId = 'step-up-password';
 
 function clearStepUpFields() {
-  for (const field of document.querySelectorAll<HTMLInputElement>('#step-up-email, #step-up-password'))
+  for (const field of document.querySelectorAll<HTMLInputElement>(
+    '#step-up-email, #step-up-password, [data-auth-factor-challenge] input',
+  ))
     field.value = '';
 }
 
@@ -88,7 +93,8 @@ function StepUpPage() {
   const clearForm = useRef<() => void>(() => {});
   const remember = useCallback((next: StepUpHistory, unresolvedBefore = unresolvedRef.current) => {
     if (next === 'unknown') unresolvedRef.current = true;
-    else if (next === 'refused' || next === 'acknowledged') unresolvedRef.current = unresolvedBefore;
+    else if (next === 'refused' || next === 'acknowledged' || next === 'second-factor')
+      unresolvedRef.current = unresolvedBefore;
     const value = unresolvedRef.current ? 'unknown' : next;
     historyRef.current = value;
     setHistory(value);
@@ -159,6 +165,8 @@ function StepUpForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
+  const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
+  const challengeRef = useRef<SignInChallenge | null>(null);
   const [message, setMessage] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -197,7 +205,8 @@ function StepUpForm({
     () =>
       journey.isCurrent() &&
       !journey.completed &&
-      (history === 'unknown' || Boolean(emailValue.current.trim() || passwordValue.current || confirming.current)),
+      (history === 'unknown' ||
+        Boolean(emailValue.current.trim() || passwordValue.current || confirming.current || challengeRef.current)),
     [history, journey],
   );
   const blocker = useBlocker({
@@ -211,6 +220,8 @@ function StepUpForm({
   const clearSecrets = useCallback(() => {
     emailValue.current = '';
     passwordValue.current = '';
+    challengeRef.current = null;
+    setChallenge(null);
     setEmail('');
     setPassword('');
     confirming.current = false;
@@ -308,7 +319,8 @@ function StepUpForm({
       returnStatus.current?.focus();
       return;
     }
-    if (emailError) emailInput.current?.focus();
+    if (challenge) document.querySelector<HTMLInputElement>('[data-auth-factor-challenge] input')?.focus();
+    else if (emailError) emailInput.current?.focus();
     else if (passwordError) document.getElementById(passwordId)?.focus();
     else emailInput.current?.focus();
   };
@@ -330,6 +342,7 @@ function StepUpForm({
       onDispatch: () => remember('unknown', unresolvedBefore),
       onAcknowledged: () => remember('acknowledged', unresolvedBefore),
       onRefused: () => remember('refused', unresolvedBefore),
+      onFactorRequired: () => remember('second-factor', unresolvedBefore),
     };
   };
 
@@ -350,7 +363,7 @@ function StepUpForm({
   }
 
   async function submitPasskey() {
-    if (!page?.actions.authenticate || !page.methods.passkey || !passkeys) return;
+    if (challengeRef.current || !page?.actions.authenticate || !page.methods.passkey || !passkeys) return;
     const completion = journey.begin('passkey');
     if (!completion) return;
     const observer = observerForAttempt();
@@ -362,22 +375,12 @@ function StepUpForm({
     setEmailError('');
     setPasswordError('');
     const outcome = await confirmStepUpWithPasskey(completion.query, completion.origin, completion.isCurrent, observer);
-    if (!completion.finish(outcome.ok)) return;
-    if (outcome.ok) {
-      if (blockerRef.current.status === 'blocked') blockerRef.current.reset();
-      window.location.assign(outcome.target);
-      return;
-    }
-    confirming.current = false;
-    advice.retry();
-    setPending(false);
-    setPasskeyPending(false);
-    if (outcome.message) setMessage(outcome.message);
+    finishAuthentication(completion, outcome);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!page?.actions.authenticate || !page.methods.password) return;
+    if (challengeRef.current || !page?.actions.authenticate || !page.methods.password) return;
     if (pending && !passkeyPending) return;
     const invalidEmail = !email.trim() || Boolean(emailInput.current?.validity.typeMismatch);
     const invalidPassword = !password;
@@ -402,6 +405,16 @@ function StepUpForm({
       completion.isCurrent,
       observer,
     );
+    finishAuthentication(completion, outcome);
+  }
+
+  function cancelChallenge() {
+    challengeRef.current = null;
+    setChallenge(null);
+    setMessage('');
+  }
+
+  function finishAuthentication(completion: { finish: (success: boolean) => boolean }, outcome: StepUpOutcome) {
     if (!completion.finish(outcome.ok)) return;
     passwordValue.current = '';
     setPassword('');
@@ -411,9 +424,37 @@ function StepUpForm({
       return;
     }
     confirming.current = false;
-    advice.retry();
     setPending(false);
+    setPasskeyPending(false);
+    if (outcome.challenge) {
+      challengeRef.current = outcome.challenge;
+      setChallenge(outcome.challenge);
+    } else if (!challengeRef.current || outcome.restart || outcome.message === m.auth_failure_unavailable()) {
+      cancelChallenge();
+      advice.retry();
+    }
     setMessage(outcome.message ?? '');
+  }
+
+  async function submitFactor(method: AuthenticatorMethod, code: string) {
+    const challenge = challengeRef.current;
+    if (!challenge) return;
+    const completion = journey.begin('password');
+    if (!completion) return;
+    const observer = observerForAttempt();
+    setPending(true);
+    confirming.current = true;
+    setMessage('');
+    const outcome = await completeStepUpFactor(
+      challenge,
+      method,
+      code,
+      completion.query,
+      completion.origin,
+      completion.isCurrent,
+      observer,
+    );
+    finishAuthentication(completion, outcome);
   }
 
   return (
@@ -440,6 +481,13 @@ function StepUpForm({
             }}
             onContinue={() => void continueFromReview()}
             onAuthenticate={startFresh}
+          />
+        ) : challenge ? (
+          <AuthenticatorChallengeView
+            pending={pending}
+            message={message}
+            onSubmit={(method, code) => void submitFactor(method, code)}
+            onCancel={cancelChallenge}
           />
         ) : (
           <>

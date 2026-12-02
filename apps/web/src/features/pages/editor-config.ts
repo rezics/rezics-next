@@ -90,6 +90,9 @@ function displayName(locale: string): string {
 function objectChoices(schema: Schema): boolean {
   return schema['~kind'] === 'Union' && !!schema.anyOf?.length && schema.anyOf.every(closedObject);
 }
+function optionalJsonInput(schema: Schema): boolean {
+  return schema['~kind'] === 'PublicFilter' || schema['~kind'] === 'GeoSearch';
+}
 
 function integerBounds(schema: Schema): { lower: number; upper: number } {
   const lower = Math.max(
@@ -105,7 +108,7 @@ function integerBounds(schema: Schema): { lower: number; upper: number } {
 }
 
 function fieldFor(schema: Schema, component: string, prop: string, locale = 'en'): Record<string, unknown> {
-  if (schema['~kind'] === 'PublicFilter') return { type: 'textarea' };
+  if (optionalJsonInput(schema)) return { type: 'textarea' };
   const values = enumeration(schema);
   if (values !== null) {
     return {
@@ -276,9 +279,9 @@ function transformValue(
   path: (string | number)[],
   localizedValues: Record<string, unknown>,
 ): unknown {
-  if (schema['~kind'] === 'PublicFilter' || objectChoices(schema)) {
+  if (optionalJsonInput(schema) || objectChoices(schema)) {
     if (direction === 'from') return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-    if (schema['~kind'] === 'PublicFilter' && value === '') return undefined;
+    if (optionalJsonInput(schema) && value === '') return undefined;
     if (typeof value !== 'string') return value;
     try {
       return JSON.parse(value);
@@ -338,7 +341,7 @@ function transformNode(
     for (const [prop, propSchema] of Object.entries(schemaProperties(schema))) {
       if (Object.hasOwn(props, prop)) {
         props[prop] = transformValue(props[prop], propSchema, direction, [prop], localizedValues);
-        if (propSchema['~kind'] === 'PublicFilter' && props[prop] === undefined) delete props[prop];
+        if (optionalJsonInput(propSchema) && props[prop] === undefined) delete props[prop];
       }
     }
   }

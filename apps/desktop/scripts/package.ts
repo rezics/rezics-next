@@ -36,6 +36,8 @@ await build({
       'package.json',
       '.temp/app/main.mjs',
       '.temp/app/preload.cjs',
+      '.temp/app/offline-book-preload.cjs',
+      '.temp/app/offline-reader/**/*',
       '.temp/app/shell.html',
       '.temp/app/shell.css',
       '.temp/app/shell.js',

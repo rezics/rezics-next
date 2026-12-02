@@ -225,6 +225,14 @@ test('viewer exposure retires each mounted reader observation without leaking or
     expect(operationIsAdmitted('library_entry.restore', ['library_entry.restore'])).toBe(true);
     expect(operationIsAdmitted('library_label.list', ['library_label.list'])).toBe(true);
     expect(operationIsAdmitted('commerce_sale.list', ['commerce_sale.list'])).toBe(true);
+    const collaboration = 'knowledge_notebook.collaboration';
+    const revise = 'knowledge_document.collaboration_revise';
+    const compare = 'knowledge_document.collaboration_compare';
+    expect(operationIsAdmitted(collaboration, ['knowledge_collaboration'])).toBe(false);
+    expect(operationIsAdmitted(collaboration, [collaboration])).toBe(true);
+    expect(operationIsAdmitted(revise, [collaboration])).toBe(false);
+    expect(operationIsAdmitted(compare, [collaboration, revise])).toBe(false);
+    expect(operationIsAdmitted(compare, [collaboration, revise, compare])).toBe(true);
 
     window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
     const domGlobals = {

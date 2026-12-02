@@ -1,4 +1,8 @@
-import { managementOperationProfile, type SessionProof } from '@rezics/auth-contract';
+import {
+  managementOperationProfile,
+  isInteractiveAuthenticationMethods,
+  type SessionProof,
+} from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
 import { readJsonObject, TransportDenied, type AccountOperationAccess } from './account-operations-transport.ts';
 
@@ -17,8 +21,7 @@ function managementHuman(proof: SessionProof) {
     proof.client_id === profile.client_id &&
     proof.scope.length === 1 &&
     proof.scope[0] === profile.scope[0] &&
-    proof.amr.length === 1 &&
-    (proof.amr[0] === 'pwd' || proof.amr[0] === 'pop')
+    isInteractiveAuthenticationMethods(proof.amr)
   );
 }
 function closedState(value: OperatorTransferState, subjectAccountId: string): OperatorTransferState {

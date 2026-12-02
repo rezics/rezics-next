@@ -1,13 +1,23 @@
 import { securityResponseLimits as limits, securityResponseByteBudgets } from './security-response-bounds';
 
 export type SignInProfile = Readonly<{ client_id: string; scope: readonly string[] }>;
+export type InteractiveAuthenticationMethod = 'pwd' | 'pop' | 'otp' | 'mfa';
+
+export function isInteractiveAuthenticationMethods(value: unknown): value is InteractiveAuthenticationMethod[] {
+  return (
+    Array.isArray(value) &&
+    (value[0] === 'pwd' || value[0] === 'pop') &&
+    (value.length === 1 || (value.length === 3 && value[1] === 'otp' && value[2] === 'mfa'))
+  );
+}
+
 export type SignInProof = {
   account_id: string;
   client_id: string;
   scope: string[];
   authn_epoch: number;
   auth_time: number;
-  amr: ('pwd' | 'pop')[];
+  amr: InteractiveAuthenticationMethod[];
 };
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const exact = (v: Record<string, unknown>, keys: string[]) =>
@@ -16,7 +26,13 @@ const id = (v: unknown): v is string => typeof v === 'string' && v.length > 0 &&
 const number = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
 /** Native normalizes submitted scopes by deduplicating and sorting, never by catalogue union. */
-export function parseSignInProof(v: unknown, profile: SignInProfile, method: 'pwd' | 'pop'): SignInProof | null {
+export function parseSignInProof(
+  v: unknown,
+  profile: SignInProfile,
+  method: 'pwd' | 'pop' | readonly string[],
+): SignInProof | null {
+  const methods = typeof method === 'string' ? [method] : [...method];
+  if (!isInteractiveAuthenticationMethods(methods)) return null;
   const scope = [...new Set(profile.scope)].sort();
   if (
     !record(v) ||
@@ -30,8 +46,8 @@ export function parseSignInProof(v: unknown, profile: SignInProfile, method: 'pw
     !number(v.authn_epoch) ||
     !number(v.auth_time) ||
     !Array.isArray(v.amr) ||
-    v.amr.length !== 1 ||
-    v.amr[0] !== method
+    v.amr.length !== methods.length ||
+    !methods.every((entry, index) => (v.amr as unknown[])[index] === entry)
   )
     return null;
   return {
@@ -40,7 +56,7 @@ export function parseSignInProof(v: unknown, profile: SignInProfile, method: 'pw
     scope,
     authn_epoch: v.authn_epoch,
     auth_time: v.auth_time,
-    amr: [method],
+    amr: methods,
   };
 }
 
@@ -75,6 +91,7 @@ export function parseSignInOptions(v: unknown, plugin = false): SignInOptions | 
 export function parseSignInError(v: unknown, status: number): string | null {
   if (!record(v)) return null;
   if (exact(v, ['error']) && v.error === 'authentication_denied' && status !== 200) return v.error;
+  if (status === 403 && exact(v, ['error']) && v.error === 'platform_closed') return v.error;
   if (status === 429 && exact(v, ['error']) && v.error === 'rate_limited') return v.error;
   if (status === 429 && exact(v, ['code']) && v.code === 'rate_limited') return v.code;
   if (
