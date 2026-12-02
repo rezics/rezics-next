@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { createHash } from 'node:crypto';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createNativeEconomyTestFunding } from '../../src/composition/economy-test-funding.ts';
@@ -19,9 +20,15 @@ const nativeSender = newId(0x6205);
 const nativeReceiver = newId(0x6206);
 const receiptOwner = newId(0x6207);
 const receiptReader = newId(0x6208);
+const nativeSenderHandle = 'wallet-native-sender';
+const nativeReceiverHandle = 'wallet-native-receiver';
+const formerReceiverHandle = 'wallet-former-receiver';
+const ordinaryHandle = 'wallet-ordinary-account';
 const assetId = 'test-credit';
 const walletsPath = '/v1/economy/wallets';
 const walletPath = `${walletsPath}/${assetId}`;
+const recipientPath = '/v1/economy/transfer-recipient';
+const mockTransactionId = crypto.randomUUID();
 const bookId = `http:${crypto.randomUUID()}`;
 const issuer = 'https://auth.economy.test';
 const audience = 'https://api.rezics.test';
@@ -57,7 +64,7 @@ const economy: EconomyWalletPort = {
   },
   async transfer(input) {
     calls.push({ method: 'transfer', input });
-    return { kind: 'ok', value: { operationId: input.operationId } };
+    return { kind: 'ok', value: { operationId: input.operationId, transactionId: mockTransactionId } };
   },
 };
 
@@ -78,7 +85,7 @@ let receiptReaderToken: string;
 let receiptTransferOnlyToken: string;
 let closeBroadAdmission: (() => Promise<void>) | undefined;
 
-function request(path: string, token?: string, recipientId?: string, kernel = app) {
+function request(path: string, token?: string, recipientId?: string, kernel = app, amount = '9007199254740993') {
   return kernel.handle(
     new Request(`http://kernel.test${path}`, {
       method: recipientId === undefined ? 'GET' : 'POST',
@@ -91,7 +98,7 @@ function request(path: string, token?: string, recipientId?: string, kernel = ap
               'idempotency-key': JSON.stringify('economy-transfer'),
             }),
       },
-      ...(recipientId === undefined ? {} : { body: JSON.stringify({ recipientId, amount: '9007199254740993' }) }),
+      ...(recipientId === undefined ? {} : { body: JSON.stringify({ recipientId, amount }) }),
     }),
   );
 }
@@ -103,6 +110,23 @@ async function addGrant(accountId: string, action: string) {
      VALUES (0, $1, $2, 'identity', $3, '(,)', $4)`,
     [GLOBAL_CONTEXT.id, accountId, action, Bun.randomUUIDv7()],
   );
+}
+
+async function claimHandle(accountId: string, handle: string, displayName: string) {
+  await db.admin.query('UPDATE access.account SET handle=$3, display_name=$4 WHERE route=$1 AND account_id=$2', [
+    routeOf(accountId),
+    accountId,
+    handle,
+    displayName,
+  ]);
+  await db.admin.query(
+    "INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id) VALUES ($1,$2,$3,'active',$3)",
+    [handleRoute(handle), handle, accountId],
+  );
+}
+
+function handleRoute(handle: string) {
+  return createHash('sha256').update(handle).digest().readUInt16BE(0);
 }
 
 beforeAll(async () => {
@@ -130,6 +154,15 @@ beforeAll(async () => {
       [routeOf(id), id],
     );
   }
+  await claimHandle(nativeSender, nativeSenderHandle, 'Native Sender');
+  await claimHandle(nativeReceiver, nativeReceiverHandle, 'Native Receiver');
+  await claimHandle(ordinary, ordinaryHandle, 'Ordinary Account');
+  await db.admin.query(
+    `INSERT INTO access.handle_claim
+      (route, normalized_handle, account_id, state, reserved_until, former_until, transaction_id)
+     VALUES ($1,$2,$3,'reserved',now() + interval '1 day',now() + interval '1 day',$3)`,
+    [handleRoute(formerReceiverHandle), formerReceiverHandle, nativeReceiver],
+  );
   [senderToken, readOnlyToken, ordinaryToken, nativeSenderToken, nativeReceiverToken, nativeTransferOnlyToken] =
     await Promise.all([
       sign(sender, scopes),
@@ -232,7 +265,7 @@ test('Economy admission, discovery and replay require the exact current account 
   }
   const transferred = await request(transferPath, senderToken, receiver);
   expect(transferred.status).toBe(200);
-  expect(await transferred.json()).toEqual({ operationId: 'economy-transfer' });
+  expect(await transferred.json()).toEqual({ operationId: 'economy-transfer', transactionId: mockTransactionId });
 
   await db.admin.query(
     "DELETE FROM access.resource_grant WHERE route = 0 AND resource_id = $1 AND subject_id = $2 AND action = 'gate:economy'",
@@ -255,7 +288,7 @@ test('Economy admission, discovery and replay require the exact current account 
   ]);
 });
 
-test('a private wallet transfer persists exact units and can be replayed through the native API', async () => {
+test('an admitted account finds a recipient, transfers exact units once and each participant reads their receipt', async () => {
   await addGrant(nativeSender, grant);
   await addGrant(nativeReceiver, grant);
   expect(await ledger.provisionAsset({ id: assetId, scale: 0, transferable: true })).toMatchObject({ kind: 'ok' });
@@ -268,12 +301,35 @@ test('a private wallet transfer persists exact units and can be replayed through
     }),
   ).toMatchObject({ kind: 'ok' });
 
-  const transferPath = `${walletPath}/transfers`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const transfer = await request(transferPath, nativeSenderToken, nativeReceiver, nativeApp);
-    expect(transfer.status).toBe(200);
-    expect(await transfer.json()).toEqual({ operationId: 'economy-transfer' });
+  // Resolve the recipient by their current exact handle before using their account identity in the command.
+  const lookUp = (handle: string, token = nativeSenderToken) =>
+    request(`${recipientPath}?handle=${encodeURIComponent(handle)}`, token, undefined, nativeApp);
+  const match = await lookUp(nativeReceiverHandle.toUpperCase());
+  expect(match.status).toBe(200);
+  expect(match.headers.get('cache-control')).toBe('private, no-store');
+  const recipient = (await match.json()) as { id: string };
+  expect(recipient).toEqual({ id: nativeReceiver, handle: nativeReceiverHandle, displayName: 'Native Receiver' });
+  expect((await lookUp(nativeReceiverHandle, ordinaryToken)).status).toBe(403);
+  expect((await lookUp(nativeSenderHandle, nativeReceiverToken)).status).toBe(403);
+  for (const handle of [ordinaryHandle, 'missing-wallet-recipient', nativeSenderHandle, formerReceiverHandle]) {
+    const unavailable = await lookUp(handle);
+    expect(unavailable.status).toBe(404);
+    expect(await unavailable.json()).toMatchObject({ code: 'not_found' });
   }
+
+  // Recover the same receipt after an exact replay. Changed operands under the key conflict.
+  const transferPath = `${walletPath}/transfers`;
+  const send = (amount?: string) => request(transferPath, nativeSenderToken, recipient.id, nativeApp, amount);
+  const transfer = await send();
+  expect(transfer.status).toBe(200);
+  const receipt = (await transfer.json()) as { transactionId: string };
+  expect(receipt).toEqual({ operationId: 'economy-transfer', transactionId: expect.any(String) });
+  const replay = await send();
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toEqual(receipt);
+  const conflict = await send('9007199254740992');
+  expect(conflict.status).toBe(422);
+  expect(await conflict.json()).toMatchObject({ code: 'idempotency_conflict' });
   const senderWallet = await request(walletPath, nativeSenderToken, undefined, nativeApp);
   expect(senderWallet.status).toBe(200);
   expect(await senderWallet.json()).toMatchObject({ posted: '12', available: '12' });
@@ -284,13 +340,51 @@ test('a private wallet transfer persists exact units and can be replayed through
     pending: '0',
     available: '9007199254740993',
   });
-  const statement = await request(`${walletPath}/statement`, nativeReceiverToken, undefined, nativeApp);
+  const { transactionId } = receipt;
+  const statementPath = `${walletPath}/statement`;
+  const receiptPath = `${statementPath}/${transactionId}`;
+  const read = (path: string, token: string) => request(path, token, undefined, nativeApp);
+
+  // Each participant can use their statement to open the matching side of the original journal entry.
+  const debit = await read(receiptPath, nativeSenderToken);
+  expect(debit.status).toBe(200);
+  expect(await debit.json()).toMatchObject({
+    transactionId,
+    operationId: 'economy-transfer',
+    kind: 'transfer',
+    postedDelta: '-9007199254740993',
+    heldDelta: '0',
+  });
+  const statement = await read(statementPath, nativeReceiverToken);
   expect(statement.status).toBe(200);
   const { entries, next } = await statement.json();
   expect(entries).toHaveLength(1);
-  expect(entries[0]).toMatchObject({ kind: 'transfer', postedDelta: '9007199254740993' });
+  expect(entries[0]).toMatchObject({
+    transactionId,
+    kind: 'transfer',
+    postedDelta: '9007199254740993',
+    heldDelta: '0',
+  });
   expect(entries[0].operationId).not.toBe('economy-transfer');
   expect(next).toBeNull();
+  const credit = await read(receiptPath, nativeReceiverToken);
+  expect(credit.status).toBe(200);
+  expect(await credit.json()).toEqual(entries[0]);
+  expect((await read(receiptPath, nativeTransferOnlyToken)).status).toBe(403);
+
+  // Removing the recipient's direct grant closes their receipt and prevents another replay by the sender.
+  await db.admin.query(
+    "DELETE FROM access.resource_grant WHERE route = 0 AND resource_id = $1 AND subject_id = $2 AND action = 'gate:economy'",
+    [GLOBAL_CONTEXT.id, nativeReceiver],
+  );
+  try {
+    expect((await lookUp(nativeReceiverHandle)).status).toBe(404);
+    expect((await send()).status).toBe(404);
+    expect((await read(receiptPath, nativeReceiverToken)).status).toBe(403);
+    expect((await read(receiptPath, nativeSenderToken)).status).toBe(200);
+  } finally {
+    await addGrant(nativeReceiver, grant);
+  }
 });
 
 test('signed wallet discovery pages native positions and pending-only assets without exposing other owners or controls', async () => {

@@ -5,9 +5,15 @@ import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { marketSearch, walletSearch, type EconomyDestination } from './address';
+import { isMarketId, isWalletRecipientHandle, marketSearch, walletSearch, type EconomyDestination } from './address';
 import { readCommand, type CommandOutcome } from './commands';
 import { readEconomy, runEconomyCommand, type EconomyPage } from './native';
+import {
+  readWalletFundingIntent,
+  readWalletRecipient,
+  type FundingReadOutcome,
+  type WalletRecipientResult,
+} from './wallet-actions';
 
 function inputRecord(input: unknown) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid Economy request');
@@ -66,4 +72,28 @@ export const commitEconomyCommand = createServerFn({ method: 'POST' })
     } catch (error) {
       return { kind: error instanceof Response && error.status === 403 ? 'denied' : 'uncertain' };
     }
+  });
+
+export const readEconomyTransferRecipient = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    if (!isWalletRecipientHandle(input.handle)) throw new Error('Invalid wallet recipient');
+    return { ...viewerInput(input), handle: input.handle };
+  })
+  .handler(async ({ data }): Promise<WalletRecipientResult> => {
+    const authorization = await currentAuthorization(data.subject);
+    if (!authorization) return { kind: 'denied' };
+    return readWalletRecipient(kernelClient(data.locale, authorization), data.handle);
+  });
+
+export const readEconomyFundingIntent = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    if (!isMarketId(input.intentId)) throw new Error('Invalid test funding reference');
+    return { ...viewerInput(input), intentId: input.intentId };
+  })
+  .handler(async ({ data }): Promise<FundingReadOutcome> => {
+    const authorization = await currentAuthorization(data.subject);
+    if (!authorization) return { kind: 'denied' };
+    return readWalletFundingIntent(kernelClient(data.locale, authorization), data.intentId);
   });

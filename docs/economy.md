@@ -37,6 +37,13 @@ movement identities across a lost claim. The lane migration admits matching open
 intake, using its retained destination identity. The production worker removes the synthetic schedule and leaves already
 queued synthetic work inert.
 
+In development, `GET /v1/economy/test-funding/asset` exposes the configured test asset and its scale under
+`wallet:test_funding`. The Wallet shows funding controls when that binding and the current account's operations are
+available. It reads available funds separately with `wallet:read`. The reviewed direction, asset and amount stay fixed
+across an uncertain response. The client supplies the reviewed asset to the existing intent command, which rejects a
+different current binding. A private progress link reopens the account's own intent. Confirmed intents carry the
+original journal transaction UUID, including after a reversal. Pending intents do not have a posting receipt.
+
 ## Book and wallet
 
 The configured book is the native home of an atomic transaction, its asset accounts, positions and holds. A wallet
@@ -51,6 +58,14 @@ existing wallet position or a positive pending deposit. Return the same posted, 
 values as the individual asset view. Page in ascending asset ID with a bounded exclusive continuation. The list
 includes a pending-only asset before its first credit and preserves zero positions with statement history.
 
+With `wallet:transfer`, the Wallet resolves one exact current handle through
+`GET /v1/economy/transfer-recipient`. It offers only active, explicitly admitted recipients other than the sender.
+The review fixes the selected account ID, asset ID and exact positive integer minor units. Confirmation uses
+`POST /v1/economy/wallets/:assetId/transfers`. An uncertain response retains the same operands and command key.
+Kernel rechecks both parties' direct grants on submission and replay. A successful result returns the command
+operation ID and shared journal transaction UUID. Both participants can open that UUID from their own private
+statement, which shows their signed delta. Other accounts cannot open either participant's receipt.
+
 Economic identities scope replay by business operation and authorized initiating principal. The same key and operands
 return the same outcome. A semantic change with the same key conflicts. The ledger verifies balanced groups and
 amount bounds before committing. Lock affected keys in a consistent order. Provider I/O and foreign owner work run
@@ -64,7 +79,7 @@ places keyboard focus on the updated section. Storybook's Wallet, Wallet Sparse,
 Pages use the private route with synthetic responses. The large population contains 241 assets and 257 statement
 entries for the selected asset, including varied denominations, long references and a partial final page.
 
-Spot settlement and related funding links open one exact Wallet receipt, independent of statement pagination.
+Transfer, Spot settlement and related funding links open one exact Wallet receipt, independent of statement pagination.
 `GET /v1/economy/wallets/:assetId/statement/:transactionId` uses the current `wallet:read` admission and returns only
 the transaction's entry for that book, asset and wallet owner. The link carries the journal transaction UUID. The
 receipt retains the operation ID displayed in a normal statement, including any distinct wallet command ID.

@@ -1,6 +1,7 @@
+import { pendingCommand } from '../../economy/commands';
 import type { WalletViewData } from '../../economy/native';
 import type { FakeRoute } from '../fake-modules';
-import { storyViewerId } from './identities';
+import { storyAccountId, storyViewerId } from './identities';
 
 type Balance = WalletViewData['directory']['balances'][number];
 type Entry = NonNullable<WalletViewData['statement']>['entries'][number];
@@ -100,7 +101,56 @@ function largeBalances(entries: Entry[]): Balance[] {
   ];
 }
 
-let active: { directory: Balance[]; statement: Entry[] } | undefined;
+export const walletTransferFixture = {
+  asset: primaryBalance.asset.id,
+  senderId: '0a300000-0000-4000-8000-000000000301',
+  recipient: {
+    id: '0a300000-0000-4000-8000-000000000302',
+    handle: 'wallet-recipient',
+    displayName: 'Wallet Recipient',
+  },
+  amount: '9007199254740993',
+  transactionId: walletFixtureTransaction(1),
+} as const;
+type TransferFixture = { viewer: string; operationId: string | undefined };
+let active: { directory: Balance[]; statement: Entry[]; transfer?: TransferFixture } | undefined;
+
+function transferEntry(operationId: string, postedDelta: string): Entry {
+  return {
+    operationId,
+    transactionId: walletTransferFixture.transactionId,
+    position: '1',
+    kind: 'transfer',
+    postedDelta,
+    heldDelta: '0',
+    recordedAt: '2026-11-22T07:24:10Z',
+  };
+}
+
+export function prepareWalletTransferFixture(actor: 'sender' | 'recipient') {
+  return () => {
+    const { senderId, recipient, amount, transactionId } = walletTransferFixture;
+    const incoming = actor === 'recipient';
+    const viewer = incoming ? recipient.id : senderId;
+    const storage = pendingCommand(viewer, 'transfer');
+    const clearPending = () => {
+      const command = storage.read();
+      if (command) storage.accept(command);
+    };
+    clearPending();
+    const posted = incoming ? amount : '9223372036854775807';
+    const fixture = {
+      directory: [{ ...primaryBalance, available: posted, posted, held: '0' }],
+      statement: incoming ? [transferEntry(transactionId, amount)] : [],
+      transfer: { viewer, operationId: undefined },
+    };
+    active = fixture;
+    return () => {
+      clearPending();
+      if (active === fixture) active = undefined;
+    };
+  };
+}
 
 export function prepareWalletFixture(population: Population) {
   return () => {
@@ -128,11 +178,64 @@ export const routes: FakeRoute[] = [
       if (!active || !request.headers.has('authorization')) return;
       const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
       const resource = resources[0];
-      if (resources.length !== 1 || resource?.type !== 'access.account' || resource.id !== storyViewerId) return;
+      const viewer = active.transfer?.viewer ?? storyViewerId;
+      if (resources.length !== 1 || resource?.type !== 'access.account' || resource.id !== viewer) return;
       return {
         status: 200,
-        resources: [{ ...resource, viewerActions: [{ action: 'wallet:read', operations: ['wallet.list'] }] }],
+        resources: [
+          {
+            ...resource,
+            viewerActions: [
+              { action: 'wallet:read', operations: ['wallet.list', 'wallet.read_statement_entry'] },
+              ...(viewer === walletTransferFixture.senderId
+                ? [{ action: 'wallet:transfer', operations: ['wallet.transfer', 'wallet.read_transfer_recipient'] }]
+                : []),
+            ],
+          },
+        ],
       };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/economy/transfer-recipient',
+    story: ({ request }) => {
+      const { senderId, recipient } = walletTransferFixture;
+      if (
+        active?.transfer?.viewer !== senderId ||
+        storyAccountId() !== senderId ||
+        !request.headers.has('authorization')
+      )
+        return;
+      const handle = new URL(request.url).searchParams.get('handle');
+      return handle === recipient.handle ? { status: 200, ...recipient } : { status: 404 };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/economy/wallets/${walletTransferFixture.asset}/transfers`,
+    story: async ({ request }) => {
+      const fixture = active;
+      const { senderId, recipient, amount, transactionId } = walletTransferFixture;
+      if (
+        fixture?.transfer?.viewer !== senderId ||
+        storyAccountId() !== senderId ||
+        !request.headers.has('authorization')
+      )
+        return;
+      const transfer = fixture.transfer;
+      const body = (await request.json()) as { recipientId?: string; amount?: string };
+      const key = request.headers.get('idempotency-key');
+      if (!key || body.recipientId !== recipient.id || body.amount !== amount) return { status: 400 };
+      if (transfer.operationId) {
+        return transfer.operationId === key ? { status: 200, operationId: key, transactionId } : { status: 422 };
+      }
+      transfer.operationId = key;
+      const balance = fixture.directory[0]!;
+      const posted = (BigInt(balance.posted) - BigInt(amount)).toString();
+      fixture.directory[0] = { ...balance, available: posted, posted };
+      fixture.statement.push(transferEntry(key, `-${amount}`));
+      return { status: 503 };
     },
   },
   {

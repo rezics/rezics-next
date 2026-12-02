@@ -1,6 +1,12 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
-import type { EconomyDestination, MarketSearch, WalletSearch } from './address';
+import {
+  isMarketId,
+  isWalletTransactionId,
+  type EconomyDestination,
+  type MarketSearch,
+  type WalletSearch,
+} from './address';
 import type { CommandOutcome, EconomyCommand } from './commands';
 
 const limit = 12;
@@ -8,6 +14,9 @@ const fetch = { cache: 'no-store', redirect: 'manual' } as const;
 
 export type EconomyAdmission = {
   wallet: boolean;
+  transfer?: boolean;
+  testFunding?: boolean;
+  beginTestFunding?: boolean;
   spot: boolean;
   items: boolean;
   buyItem: boolean;
@@ -53,6 +62,13 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
   );
   return {
     wallet: operations.has('wallet.list'),
+    ...(operations.has('wallet.transfer') && operations.has('wallet.read_transfer_recipient')
+      ? { transfer: true }
+      : {}),
+    ...(operations.has('wallet_test_funding.read_asset') && operations.has('wallet_test_funding.read')
+      ? { testFunding: true }
+      : {}),
+    ...(operations.has('wallet_test_funding.begin') ? { beginTestFunding: true } : {}),
     spot: operations.has('spot.list_instruments'),
     items: operations.has('market.read_listings'),
     buyItem: operations.has('market.buy'),
@@ -73,7 +89,17 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
   };
 }
 
-async function wallet(client: KernelClient, search: WalletSearch) {
+async function fundingAsset(client: KernelClient) {
+  try {
+    const asset = resultData(await client.economy['test-funding'].asset.get({ fetch }));
+    const balance = resultData(await client.economy.wallets({ assetId: asset.id }).get({ fetch }));
+    return { ...asset, available: balance.available };
+  } catch {
+    return null;
+  }
+}
+
+async function wallet(client: KernelClient, search: WalletSearch, canReadFunding: boolean) {
   const wallets = client.economy.wallets;
   const selected = search.asset ? wallets({ assetId: search.asset }) : null;
   const readStatement =
@@ -87,12 +113,13 @@ async function wallet(client: KernelClient, search: WalletSearch) {
       : selected.statement
           .get({ query: { limit, ...(search.before ? { before: search.before } : {}) }, fetch })
           .then(resultData));
-  const [directory, balance, statement] = await Promise.all([
+  const [directory, balance, statement, funding] = await Promise.all([
     wallets.get({ query: { limit, ...(search.after ? { after: search.after } : {}) }, fetch }).then(resultData),
     selected?.get({ fetch }).then(resultData) ?? null,
     readStatement,
+    canReadFunding ? fundingAsset(client) : null,
   ]);
-  return { directory, balance, statement };
+  return { directory, balance, statement, ...(funding ? { funding } : {}) };
 }
 
 async function spot(client: KernelClient, search: MarketSearch) {
@@ -188,7 +215,11 @@ export async function readEconomy(
     const allowed = await admission(client, subject);
     if (destination.kind === 'wallet') {
       if (!allowed.wallet) return { kind: 'denied' };
-      return { kind: 'wallet', admission: allowed, data: await wallet(client, destination.search) };
+      return {
+        kind: 'wallet',
+        admission: allowed,
+        data: await wallet(client, destination.search, !!allowed.testFunding),
+      };
     }
     if (destination.search.panel === 'prediction') {
       if (!allowed.prediction) return { kind: 'denied' };
@@ -221,15 +252,27 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
   try {
     const result = await sendCommand(client, command);
     if (!result.error && result.data) {
+      if (
+        command.kind === 'transfer' &&
+        'transactionId' in result.data &&
+        isWalletTransactionId(result.data.transactionId)
+      )
+        return { kind: 'accepted', id: result.data.transactionId };
+      if (command.kind === 'test-funding' && 'intentId' in result.data && isMarketId(result.data.intentId))
+        return { kind: 'accepted', id: result.data.intentId };
       if ('auctionId' in result.data) return { kind: 'accepted', id: result.data.auctionId };
       if ('tradeId' in result.data) return { kind: 'accepted', id: result.data.tradeId };
       if ('listingId' in result.data) return { kind: 'accepted', id: result.data.listingId };
       if ('orderId' in result.data) return { kind: 'accepted', id: result.data.orderId };
       if (command.kind === 'place-prediction') return { kind: 'accepted', id: command.market };
     }
+    if (result.status === 404 && command.kind === 'transfer') return { kind: 'denied', transferUnavailable: true };
     if (
       result.status === 404 &&
-      (command.kind === 'list-item' || command.kind === 'cancel-listing' || command.kind === 'list-auction')
+      (command.kind === 'list-item' ||
+        command.kind === 'cancel-listing' ||
+        command.kind === 'list-auction' ||
+        command.kind === 'test-funding')
     )
       return { kind: 'rejected' };
     if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
@@ -242,6 +285,21 @@ export async function runEconomyCommand(client: KernelClient, command: EconomyCo
 }
 
 function sendCommand(client: KernelClient, command: EconomyCommand) {
+  if (command.kind === 'transfer') {
+    return client.economy
+      .wallets({ assetId: command.asset })
+      .transfers.post(
+        { recipientId: command.recipientId, amount: command.amount },
+        { headers: { 'idempotency-key': JSON.stringify(command.key) }, fetch },
+      );
+  }
+  if (command.kind === 'test-funding') {
+    const { assetId, direction, amount, key } = command;
+    return client.economy['test-funding'].intents.post(
+      { assetId, direction, amount },
+      { headers: { 'idempotency-key': JSON.stringify(key) }, fetch },
+    );
+  }
   if (command.kind === 'list-auction') {
     return client.economy.market.auctions.post(
       {

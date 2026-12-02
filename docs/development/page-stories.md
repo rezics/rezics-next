@@ -69,6 +69,15 @@ See [Storybook for web and UI](storybook.md) for review catalogue rules and the 
 and receipt recovery after an interrupted response. The [Economy capability evidence](../goals/economy.capabilities.md)
 links the native settlement, mounted permissions and installed-client checks.
 
+## Private wallet actions
+
+At `/economy/wallet`, `apps/web/src/stories/commerce/economy/wallet-transfer.stories.tsx#SendAndRecoverReceipt`
+reviews a transfer, recovers a lost response and opens the debit receipt. `#ReadIncomingReceipt` opens the
+recipient's credit receipt with the wallet read scope. The Wallet funding section is illustrated by
+`apps/web/src/stories/commerce/economy/wallet-funding.stories.tsx#DepositReviewAndRetry`, `#ReviewWithdrawal`
+and `#ReopenWithdrawalReceipt`. The [Economy capability evidence](../goals/economy.capabilities.md) links the
+mounted API and scheduled worker scenarios.
+
 ## Installed Account, Search and Settings journeys
 
 The following entries exercise the installed page components with synthetic sessions and responses. The same

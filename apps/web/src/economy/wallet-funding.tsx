@@ -1,0 +1,333 @@
+import { FormActions, FormFields } from '@rezics/ui/form-layout';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { m } from '../paraglide/messages.js';
+import { isPositiveUnits, walletFundingSectionId, walletStatementEntryHref } from './address';
+import { formatEconomyAmount } from './amount';
+import { pendingCommand, type CommandOutcome, type FundingCommand } from './commands';
+import { EconomyFacts, EconomyLink, EconomyNotice } from './frame';
+import type { FundingReadOutcome } from './wallet-actions';
+
+type FundingDirection = FundingCommand['direction'];
+type FundingPhase = Extract<FundingReadOutcome, { kind: 'found' }>['intent']['phase'];
+type FundingAsset = { id: string; scale: number; available: string };
+
+type WalletFundingProps = {
+  subject: string;
+  locale: string;
+  asset: FundingAsset;
+  intentId?: string | undefined;
+  canSubmit: boolean;
+  submit: (command: FundingCommand) => Promise<CommandOutcome>;
+  readIntent: (intentId: string, signal: AbortSignal) => Promise<FundingReadOutcome>;
+  openIntent: (intentId: string) => void;
+  newIntentHref: string;
+  onSettled: () => void;
+};
+
+const directionLabels = { deposit: m.economy_deposit, withdrawal: m.economy_withdrawal };
+const phaseLabels: Record<FundingPhase, () => string> = {
+  awaiting_hold: m.economy_funding_awaiting_hold,
+  ready: m.economy_funding_ready,
+  submitted: m.economy_funding_submitted,
+  unknown: m.economy_funding_unknown,
+  refused: m.economy_funding_refused,
+  confirmed: m.economy_funding_confirmed,
+  reversed: m.economy_funding_reversed,
+};
+const requestMessages = {
+  denied: m.economy_denied,
+  conflict: m.economy_funding_conflict,
+  rejected: m.economy_command_rejected,
+  uncertain: m.economy_command_uncertain,
+  'storage-unavailable': m.economy_command_storage,
+};
+
+function settled(phase: FundingPhase) {
+  return phase === 'confirmed' || phase === 'refused' || phase === 'reversed';
+}
+
+function FundingProgress({
+  subject,
+  locale,
+  intentId,
+  canSubmit,
+  readIntent,
+  newIntentHref,
+  onSettled,
+}: Omit<WalletFundingProps, 'asset' | 'submit' | 'openIntent' | 'intentId'> & { intentId: string }) {
+  const visit = useId();
+  const previousPhase = useRef<FundingPhase | null>(null);
+  const { data, isError, isPending, isFetching, refetch } = useQuery({
+    queryKey: ['economy-test-funding', visit, subject, intentId],
+    queryFn: ({ signal }) => readIntent(intentId, signal),
+    gcTime: 0,
+    retry: false,
+    refetchInterval: ({ state }) => (state.data?.kind === 'found' && !settled(state.data.intent.phase) ? 5_000 : false),
+  });
+  const phase = data?.kind === 'found' ? data.intent.phase : null;
+
+  useEffect(() => {
+    if (!phase) return;
+    const prior = previousPhase.current;
+    previousPhase.current = phase;
+    if (settled(phase) && prior && phase !== prior) onSettled();
+  }, [onSettled, phase]);
+
+  if (isPending) return <p role="status">{m.economy_funding_loading()}</p>;
+  if (isError || !data || data.kind !== 'found') {
+    const failure = data?.kind === 'found' ? 'unavailable' : (data?.kind ?? 'unavailable');
+    return (
+      <div className="space-y-3">
+        <EconomyNotice kind={isError ? 'unavailable' : failure} retry={() => void refetch({ cancelRefetch: false })} />
+        {canSubmit && <EconomyLink href={newIntentHref}>{m.economy_funding_new()}</EconomyLink>}
+      </div>
+    );
+  }
+
+  const { intent } = data;
+  return (
+    <>
+      <EconomyFacts
+        entries={[
+          [m.economy_status(), <span role="status">{phaseLabels[intent.phase]()}</span>],
+          [m.economy_funding_direction(), directionLabels[intent.direction]()],
+          [m.economy_asset_minor_units({ asset: intent.assetId }), formatEconomyAmount(locale, intent.amount)],
+          ...(intent.reversedAmount === '0'
+            ? []
+            : ([
+                [
+                  m.economy_funding_reversed_amount(),
+                  m.economy_amount_and_asset({
+                    asset: intent.assetId,
+                    amount: formatEconomyAmount(locale, intent.reversedAmount),
+                  }),
+                ],
+              ] as const)),
+          [m.economy_funding_reference(), <code>{intent.intentId}</code>],
+        ]}
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isFetching}
+          onClick={() => void refetch({ cancelRefetch: false })}
+        >
+          {m.economy_refresh()}
+        </Button>
+        {intent.transactionId && (
+          <EconomyLink href={walletStatementEntryHref(locale, intent.assetId, intent.transactionId)}>
+            {m.economy_funding_receipt()}
+          </EconomyLink>
+        )}
+        {canSubmit && <EconomyLink href={newIntentHref}>{m.economy_funding_new()}</EconomyLink>}
+      </div>
+    </>
+  );
+}
+
+function FundingForm({
+  subject,
+  locale,
+  asset,
+  submit,
+  openIntent,
+}: Pick<WalletFundingProps, 'subject' | 'locale' | 'asset' | 'submit' | 'openIntent'>) {
+  const storageSubject = `${subject}:${asset.id}`;
+  const [retained, setRetained] = useState<FundingCommand | null>(() => {
+    const saved = pendingCommand(storageSubject, 'test-funding').read();
+    return saved?.assetId === asset.id ? saved : null;
+  });
+  const [direction, setDirection] = useState<FundingDirection>(retained?.direction ?? 'deposit');
+  const [amount, setAmount] = useState(retained?.amount ?? '');
+  const [reviewing, setReviewing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<keyof typeof requestMessages | null>(retained ? 'uncertain' : null);
+  const id = useId();
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const amountInput = useRef<HTMLInputElement>(null);
+  const focusAmount = useRef(false);
+  const inFlight = useRef(false);
+  const validAmount = isPositiveUnits(amount);
+  const withinBalance = direction === 'deposit' || !validAmount || BigInt(amount) <= BigInt(asset.available);
+  const issue =
+    amount && !validAmount
+      ? m.economy_funding_amount_invalid()
+      : !withinBalance
+        ? m.economy_funding_insufficient()
+        : null;
+
+  useEffect(() => {
+    if (reviewing) reviewHeading.current?.focus();
+    else if (focusAmount.current) {
+      amountInput.current?.focus();
+      focusAmount.current = false;
+    }
+  }, [reviewing]);
+
+  function review(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!validAmount || !withinBalance) return;
+    setStatus(null);
+    setReviewing(true);
+  }
+
+  async function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || (!retained && (!reviewing || !validAmount))) return;
+    const command: FundingCommand = retained ?? {
+      kind: 'test-funding',
+      assetId: asset.id,
+      direction,
+      amount,
+      key: crypto.randomUUID(),
+    };
+    const storage = pendingCommand(storageSubject, 'test-funding');
+    if (!storage.retain(command)) {
+      setStatus('storage-unavailable');
+      return;
+    }
+
+    inFlight.current = true;
+    setRetained(command);
+    setSending(true);
+    const result = await submit(command).catch(() => ({ kind: 'uncertain' }) as const);
+    inFlight.current = false;
+    setSending(false);
+    if (result.kind === 'accepted') {
+      storage.accept(command);
+      setRetained(null);
+      setReviewing(false);
+      setAmount('');
+      setStatus(null);
+      openIntent(result.id);
+      return;
+    }
+    setStatus(result.kind);
+    if (result.kind === 'uncertain' || result.kind === 'denied') return;
+    storage.accept(command);
+    setRetained(null);
+  }
+
+  const feedback = status && (
+    <p role="alert" className="text-sm">
+      {requestMessages[status]()}
+    </p>
+  );
+  if (reviewing || retained) {
+    return (
+      <form className="space-y-3" onSubmit={(event) => void confirm(event)}>
+        <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold">
+          {m.economy_funding_review()}
+        </h3>
+        <EconomyFacts
+          entries={[
+            [m.economy_funding_direction(), directionLabels[direction]()],
+            [m.economy_asset_minor_units({ asset: asset.id }), formatEconomyAmount(locale, amount)],
+            ...(direction === 'withdrawal'
+              ? ([
+                  [m.economy_available(), `${formatEconomyAmount(locale, asset.available, asset.scale)} ${asset.id}`],
+                ] as const)
+              : []),
+          ]}
+        />
+        <FormActions>
+          <Button size="sm" type="submit" disabled={sending}>
+            {sending ? m.economy_sending() : retained ? m.economy_retry() : m.economy_funding_confirm()}
+          </Button>
+          {!retained && (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={() => {
+                focusAmount.current = true;
+                setReviewing(false);
+                setStatus(null);
+              }}
+            >
+              {m.economy_funding_edit()}
+            </Button>
+          )}
+        </FormActions>
+        {feedback}
+      </form>
+    );
+  }
+
+  const directions = (['deposit', 'withdrawal'] as const).map((value) => ({ value, label: directionLabels[value]() }));
+  return (
+    <form className="space-y-3" onSubmit={review}>
+      <p className="text-sm text-muted-foreground">{m.economy_funding_details()}</p>
+      <FormFields>
+        <Field>
+          <FieldLabel htmlFor={`${id}-direction`}>{m.economy_funding_direction()}</FieldLabel>
+          <Select
+            name="direction"
+            required
+            items={directions}
+            value={direction}
+            onValueChange={(value) => {
+              if (value === 'deposit' || value === 'withdrawal') setDirection(value);
+            }}
+          >
+            <SelectTrigger id={`${id}-direction`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {directions.map(({ value, label }) => (
+                  <SelectItem value={value} key={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field data-invalid={!!issue}>
+          <FieldLabel htmlFor={`${id}-amount`}>{m.economy_asset_minor_units({ asset: asset.id })}</FieldLabel>
+          <Input
+            ref={amountInput}
+            id={`${id}-amount`}
+            name="amount"
+            inputMode="numeric"
+            required
+            maxLength={20}
+            value={amount}
+            onChange={(event) => setAmount(event.currentTarget.value)}
+            aria-invalid={!!issue}
+            aria-describedby={issue ? `${id}-issue` : undefined}
+          />
+          {issue && <FieldDescription id={`${id}-issue`}>{issue}</FieldDescription>}
+        </Field>
+      </FormFields>
+      <FormActions>
+        <Button size="sm" type="submit" disabled={!validAmount || !withinBalance}>
+          {m.economy_funding_review()}
+        </Button>
+      </FormActions>
+    </form>
+  );
+}
+
+export function WalletFunding(props: WalletFundingProps) {
+  if (!props.intentId && !props.canSubmit) return null;
+  return (
+    <section aria-labelledby={walletFundingSectionId} className="min-w-0 space-y-3">
+      <h2 id={walletFundingSectionId} tabIndex={-1} className="text-lg font-semibold">
+        {props.intentId ? m.economy_funding_progress() : m.economy_funding_heading()}
+      </h2>
+      {props.intentId ? (
+        <FundingProgress key={`${props.subject}/${props.intentId}`} {...props} intentId={props.intentId} />
+      ) : (
+        <FundingForm key={`${props.subject}/${props.asset.id}`} {...props} />
+      )}
+    </section>
+  );
+}
