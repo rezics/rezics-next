@@ -75,7 +75,7 @@ export class OfflineBookStore {
           await replaceFile(scope, path, record, beforeCommit);
           return;
         }
-        if (!previous && !available) {
+        if (previous === null && !available) {
           const info = await fileInfo(path);
           if (!info || info.isFile()) available = path;
         }
@@ -145,12 +145,21 @@ function fileInfo(path: string) {
   return lstat(path).catch(ignoreMissing);
 }
 
-async function readSlot(scope: Scope, path: string): Promise<StoredChapter | null> {
+// An unreadable regular slot may still hold a valid chapter. Scan the other slots and leave that file intact.
+async function readSlot(scope: Scope, path: string): Promise<StoredChapter | null | undefined> {
   if (!(await fileInfo(path))?.isFile()) return null;
-  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)).catch(
-    (error: unknown) => ((error as NodeJS.ErrnoException).code === 'ELOOP' ? undefined : ignoreMissing(error)),
-  );
-  if (!file) return null;
+  try {
+    return await readRegularSlot(scope, path);
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error)) throw error;
+    if (error.code === 'ENOENT' || error.code === 'ELOOP') return null;
+    if (error.code === 'EACCES' || error.code === 'EPERM' || error.code === 'EIO') return;
+    throw error;
+  }
+}
+
+async function readRegularSlot(scope: Scope, path: string): Promise<StoredChapter | null> {
+  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const info = await file.stat();
     const pathInfo = await fileInfo(path);
