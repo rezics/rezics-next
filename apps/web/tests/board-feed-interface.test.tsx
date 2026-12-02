@@ -153,8 +153,9 @@ test('native order, exact large counts and exact date operands survive long supp
   expect(markup).toContain('aria-label="Upvote 1,234,567,890,123"');
   expect(markup).toContain('aria-label="Downvote 1,234,567,890,130"');
   expect(markup).toContain('aria-label="-7"');
-  expect(markup).toContain(`aria-label="${m.feed_action_reply()} 987,654,321,012"`);
-  expect(markup).toContain(new Intl.NumberFormat('en', { notation: 'compact' }).format(987654321012));
+  const replyCount = new Intl.NumberFormat('en', { notation: 'compact' }).format(987654321012);
+  expect(markup).toContain(`aria-label="${m.feed_action_reply()} ${replyCount} (987,654,321,012)"`);
+  expect(markup).toContain(replyCount);
   expect(markup).toContain(`dateTime="${createdAt}"`);
   expect(markup).toContain(`dateTime="${lastActivityAt}"`);
   expect(markup).toContain(`title="${fullDateTime(createdAt, 'en')}"`);
