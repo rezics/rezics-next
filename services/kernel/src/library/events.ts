@@ -55,6 +55,7 @@ export const LIBRARY_EVENTS = {
         Type.Literal('entry'),
         Type.Literal('copy'),
         Type.Literal('follow'),
+        Type.Literal('geo_subscription'),
         Type.Literal('published_log'),
       ]),
       examined: Type.Integer({ minimum: 0, maximum: 100 }),
