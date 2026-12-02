@@ -36,7 +36,7 @@ export function CollectionPresentationSummary({
           </span>
         ) : null}
         <span
-          className="min-w-0 rounded-md border border-border px-3 py-1.5 [overflow-wrap:anywhere]"
+          className="min-w-0 rounded-md bg-muted px-3 py-1.5 [overflow-wrap:anywhere]"
           data-collection-kind={kind ?? 'mixed'}
         >
           {m.library_collection_kind({}, options)}: {kindLabel}

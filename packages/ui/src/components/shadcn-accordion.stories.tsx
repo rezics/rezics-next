@@ -39,7 +39,21 @@ export const Default: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('button', { name: 'Mark spoilers' });
+    const accordion = canvasElement.querySelector('[data-slot=accordion]')!;
+    const items = accordion.querySelectorAll('[data-slot=accordion-item]');
+    await expect(getComputedStyle(accordion).borderBottomWidth).toBe('0px');
+    await expect(getComputedStyle(items[0]!).borderBottomWidth).toBe('1px');
+    await expect(getComputedStyle(items[items.length - 1]!).borderBottomWidth).toBe('0px');
+
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.tab();
+    await expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      const { outlineOffset, outlineStyle, outlineWidth } = getComputedStyle(trigger);
+      expect(outlineOffset).toBe('-2px');
+      expect(outlineStyle).toBe('solid');
+      expect(outlineWidth).toBe('2px');
+    });
     await userEvent.click(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
     await expect(await canvas.findByText('Hide plot turns behind a spoiler tag.')).toBeVisible();
