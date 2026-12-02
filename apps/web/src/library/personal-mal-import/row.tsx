@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportChoice, ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId } from 'react';
@@ -484,12 +485,12 @@ export function MalRowReview({
         <p>{m.library_mal_not_vote()}</p>
         <p>{m.library_mal_not_session()}</p>
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer py-2 font-medium">{m.library_mal_notes_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_mal_notes_summary()}</LibraryDisclosureSummary>
           <p className="h-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{malValueLabel(row.notes)}</p>
           <p className="mt-2 text-sm text-muted-foreground">{m.library_mal_not_review()}</p>
         </details>
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer py-2 font-medium">{m.library_mal_retained_summary()}</summary>
+          <LibraryDisclosureSummary className="py-2">{m.library_mal_retained_summary()}</LibraryDisclosureSummary>
           <ul className="mt-2 space-y-2">
             <li>
               {m.library_mal_tags()}: {malValueLabel(row.tags)}

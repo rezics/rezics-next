@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
@@ -1970,9 +1971,7 @@ function CollectionPageLifetime({
                     open={transferToolsOpen}
                     onToggle={(event) => setTransferToolsOpen(event.currentTarget.open)}
                   >
-                    <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      {m.library_collection_move_selected()}
-                    </summary>
+                    <LibraryDisclosureSummary>{m.library_collection_move_selected()}</LibraryDisclosureSummary>
                     <div className="space-y-3 pt-3">
                       <CollectionMoveChooser
                         key={chooserEpoch}
@@ -2333,9 +2332,7 @@ function CollectionPageLifetime({
                   }}
                 >
                   <details className="min-w-0 border-t border-border pt-3" data-collection-presentation-settings>
-                    <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      {m.collection_choice_heading()}
-                    </summary>
+                    <LibraryDisclosureSummary>{m.collection_choice_heading()}</LibraryDisclosureSummary>
                     <div className="pt-3">
                       <CollectionPresentationFields
                         types={draftPage.presentationTypes}
@@ -2374,9 +2371,7 @@ function CollectionPageLifetime({
                     </div>
                   </details>
                   <details className="min-w-0 border-t border-border pt-3" data-collection-advanced-settings>
-                    <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      {m.collection_workbench_secondary()}
-                    </summary>
+                    <LibraryDisclosureSummary>{m.collection_workbench_secondary()}</LibraryDisclosureSummary>
                     <div className="space-y-4 pt-3">
                       <VisibilityField
                         onChange={(value) => {

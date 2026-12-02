@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -115,12 +116,9 @@ export function ReceivedAssignmentObservation({
           <ReceivedProgress progress={row.activeProgressSession ?? null} locale={locale} />
         </section>
         <details className="min-w-0 space-y-2 py-4" data-received-work-context>
-          <summary
-            id={contextId}
-            className="flex cursor-pointer items-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
+          <LibraryDisclosureSummary id={contextId}>
             {m.library_received_reading_work_context()}
-          </summary>
+          </LibraryDisclosureSummary>
           {context?.facts.length ? (
             <ShelfWorkContextView entry={row} locale={locale} isCurrent={isCurrent} />
           ) : (

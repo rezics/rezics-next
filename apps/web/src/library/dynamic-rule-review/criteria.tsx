@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { FilterDocument } from '@rezics/filter';
 import { memo, useMemo } from 'react';
 import type { LibraryProfile } from '@rezics/definitions';
@@ -87,9 +88,7 @@ function Basis({
   if (!basis) return null;
   return (
     <details className="min-w-0 rounded-md border border-border p-3" open={expanded || kind === 'original'}>
-      <summary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2">
-        {m.library_rule_review_saved_basis()}
-      </summary>
+      <LibraryDisclosureSummary>{m.library_rule_review_saved_basis()}</LibraryDisclosureSummary>
       <p className="my-2 text-sm text-muted-foreground">
         {kind === 'original' ? m.library_rule_review_original_basis() : m.library_rule_review_loaded_basis()}
       </p>
@@ -428,9 +427,9 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
         </ul>
       </div>
       <details className="min-w-0">
-        <summary className="cursor-pointer content-center underline underline-offset-4 focus-visible:outline-2">
+        <LibraryDisclosureSummary className="underline underline-offset-4">
           {m.saved_filter_review_exact()}
-        </summary>
+        </LibraryDisclosureSummary>
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
           {JSON.stringify(filter, null, 2)}
         </pre>

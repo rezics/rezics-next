@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Bookmark, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -200,18 +201,20 @@ export function DevicePassageBookmarks({
               : null;
   return (
     <>
-      <details
+      <NativeDisclosure
         ref={controls}
-        className="min-w-0 rounded-md border bg-background px-3 py-1"
+        className="rounded-md bg-background"
         onToggle={(event) => {
           if (event.currentTarget.open) void access();
         }}
+        label={
+          <span className="flex min-w-0 items-center gap-2">
+            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0">{m.book_reader_bookmarks_device_only({}, options)}</span>
+          </span>
+        }
       >
-        <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-          <Bookmark aria-hidden="true" className="size-4 shrink-0" />
-          {m.book_reader_bookmarks_device_only({}, options)}
-        </summary>
-        <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto py-2">
+        <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto">
           <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
             <label className="grid min-w-0 flex-1 gap-1 text-sm">
               {m.book_reader_bookmarks_name({}, options)}
@@ -307,7 +310,7 @@ export function DevicePassageBookmarks({
             <p className="text-sm text-muted-foreground">{m.book_reader_bookmarks_empty({}, options)}</p>
           ) : null}
         </div>
-      </details>
+      </NativeDisclosure>
       {message && (
         <p role="status" className="bg-background text-sm text-muted-foreground">
           {message}
