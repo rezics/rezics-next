@@ -1,0 +1,28 @@
+cities:
+  labels:
+    en: Cities
+    zh-Hant: 城市
+    zh-Hans: 城市
+    ja: 都市
+    ko: 도시
+    de: Städte
+    fr: Villes
+    es: Ciudades
+  filter:
+    type:
+      in:
+        - schema:City
+music-venues:
+  labels:
+    en: Music venues
+    zh-Hant: 音樂場館
+    zh-Hans: 音乐场馆
+    ja: 音楽会場
+    ko: 음악 공연장
+    de: Musikspielstätten
+    fr: Salles de concert
+    es: Recintos musicales
+  filter:
+    type:
+      in:
+        - schema:MusicVenue

@@ -1,18 +1,25 @@
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 const pmtilesPackage = 'pmtiles@4.5.0';
 const maxLatitude = 85.05112878;
 const tilePixels = 512;
 const headerBytes = 127;
+const glyphTemplate = '../fonts/{fontstack}/{range}.pbf';
+const sampleGlyphRanges = ['0-255', '19968-20223'];
 
-interface Region {
+interface Asset {
+  path: string;
+  bytes: number;
+  sha256: string;
+}
+
+interface Region extends Asset {
   id: string;
   bounds: [west: number, south: number, east: number, north: number];
   minZoom: number;
   maxZoom: number;
-  path: string;
-  bytes: number;
-  sha256: string;
+  stylePath: string;
 }
 
 interface Viewport {
@@ -55,7 +62,7 @@ function zoom(value: unknown): value is number {
 }
 
 function regionRecord(value: unknown, version: string): Region {
-  const { id, bounds, minZoom, maxZoom, path, bytes, sha256 } = object(value);
+  const { id, bounds, minZoom, maxZoom, path, stylePath, bytes, sha256 } = object(value);
   check(identifier(id), 'Invalid region ID');
   check(Array.isArray(bounds) && bounds.length === 4 && bounds.every(Number.isFinite), 'Invalid region bounds');
   const [west, south, east, north] = bounds as Region['bounds'];
@@ -65,9 +72,10 @@ function regionRecord(value: unknown, version: string): Region {
   );
   check(zoom(minZoom) && zoom(maxZoom) && minZoom <= maxZoom, 'Invalid region zoom range');
   check(path === `versions/${version}/regions/${id}.pmtiles`, 'Invalid immutable archive path');
+  check(stylePath === `versions/${version}/regions/${id}.style.json`, 'Invalid immutable style path');
   check(typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes >= headerBytes, 'Invalid archive length');
   check(typeof sha256 === 'string' && /^[a-f0-9]{64}$/.test(sha256), 'Invalid archive SHA-256');
-  return { id, bounds: [west, south, east, north], minZoom, maxZoom, path, bytes, sha256 };
+  return { id, bounds: [west, south, east, north], minZoom, maxZoom, path, stylePath, bytes, sha256 };
 }
 
 function cacheControl(response: Response, immutable: boolean): string {
@@ -109,7 +117,7 @@ async function readManifest(url: URL, expectedVersion?: string, immutable = fals
   cacheControl(response, immutable);
   const etag = strongEtag(response);
   const document: unknown = await response.json();
-  const { schemaVersion, version, regions } = object(document);
+  const { schemaVersion, version, regions, assets, sources, attribution } = object(document);
   check(schemaVersion === 1 && identifier(version), `Invalid manifest at ${url}`);
   check(
     !expectedVersion || version === expectedVersion,
@@ -121,13 +129,139 @@ async function readManifest(url: URL, expectedVersion?: string, immutable = fals
     new Set(parsedRegions.map(({ id }) => id)).size === parsedRegions.length,
     `Duplicate regions in manifest at ${url}`,
   );
-  return { version, regions: parsedRegions, document, etag };
+  const prefix = `versions/${version}/`;
+  check(Array.isArray(assets), `No assets in manifest at ${url}`);
+  const listedAssets = new Map<string, Asset>();
+  for (const value of assets as unknown[]) {
+    const { path, bytes, sha256 } = object(value);
+    check(
+      typeof path === 'string' &&
+        path.startsWith(prefix) &&
+        !listedAssets.has(path) &&
+        typeof bytes === 'number' &&
+        Number.isSafeInteger(bytes) &&
+        bytes >= 0 &&
+        typeof sha256 === 'string' &&
+        /^[a-f0-9]{64}$/u.test(sha256),
+      `Invalid or duplicate asset in manifest at ${url}`,
+    );
+    listedAssets.set(path, { path, bytes, sha256 });
+  }
+  const { fontstack } = object(object(sources).glyphs);
+  check(
+    typeof fontstack === 'string' &&
+      fontstack.trim() &&
+      !/[\\/\u0000-\u001f\u007f]/u.test(fontstack) &&
+      fontstack !== '.' &&
+      fontstack !== '..',
+    `Invalid glyph fontstack in manifest at ${url}`,
+  );
+  const { text, url: attributionUrl } = object(attribution);
+  check(
+    typeof text === 'string' &&
+      text.trim() &&
+      typeof attributionUrl === 'string' &&
+      attributionUrl.startsWith('https://'),
+    `Invalid attribution in manifest at ${url}`,
+  );
+  return {
+    version,
+    regions: parsedRegions,
+    document,
+    etag,
+    prefix,
+    assets: listedAssets,
+    fontstack,
+    text,
+    attributionUrl,
+  };
 }
 
 async function verifyNotModified(url: URL, etag: string, immutable: boolean): Promise<void> {
-  const response = await request(url, 304, { headers: { 'If-None-Match': etag } });
+  const response = await request(url, 304, { headers: { 'If-None-Match': etag, 'Accept-Encoding': 'identity' } });
   cacheControl(response, immutable);
   check(strongEtag(response) === etag, `Conditional ETag changed at ${url}`);
+}
+
+async function verifyAsset(
+  baseUrl: URL,
+  manifest: Awaited<ReturnType<typeof readManifest>>,
+  path: string,
+  mime: string,
+) {
+  const asset = manifest.assets.get(path);
+  check(asset && asset.bytes > 0, `Missing asset ${path} in manifest`);
+  const url = new URL(path.split('/').map(encodeURIComponent).join('/'), baseUrl);
+  const response = await request(url, 200, { headers: { 'Accept-Encoding': 'identity' } });
+  try {
+    const cache = cacheControl(response, true);
+    const etag = strongEtag(response);
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    check(contentType === mime, `Unexpected Content-Type at ${url}: ${contentType}`);
+    const encoding = response.headers.get('content-encoding');
+    check(!encoding || encoding.toLowerCase() === 'identity', `Unexpected wire encoding at ${url}`);
+    const length = response.headers.get('content-length');
+    check(!length || length === String(asset.bytes), `Asset length disagrees with the manifest at ${url}`);
+    const body = await response.arrayBuffer();
+    check(body.byteLength === asset.bytes, `Asset byte count disagrees with the manifest at ${url}`);
+    check(
+      createHash('sha256').update(new Uint8Array(body)).digest('hex') === asset.sha256,
+      `Asset SHA-256 disagrees with the manifest at ${url}`,
+    );
+    await verifyNotModified(url, etag, true);
+    return { body, evidence: { ...asset, etag, contentType, cacheControl: cache } };
+  } catch (error) {
+    if (!response.bodyUsed) await response.body?.cancel();
+    throw error;
+  }
+}
+
+async function verifyStyleAssets(baseUrl: URL, manifest: Awaited<ReturnType<typeof readManifest>>, regions: Region[]) {
+  const styles = [];
+  for (const region of regions) {
+    const { body, evidence } = await verifyAsset(baseUrl, manifest, region.stylePath, 'application/json');
+    const style = object(JSON.parse(new TextDecoder().decode(body)));
+    const sources = object(style.sources);
+    const source = object(sources.basemap);
+    check(
+      style.version === 8 &&
+        style.glyphs === glyphTemplate &&
+        style.sprite === undefined &&
+        Object.keys(sources).length === 1 &&
+        source.type === 'vector' &&
+        source.url === `pmtiles://./${region.id}.pmtiles` &&
+        source.tiles === undefined &&
+        isDeepStrictEqual(source.bounds, region.bounds) &&
+        source.minzoom === region.minZoom &&
+        source.maxzoom === region.maxZoom &&
+        typeof source.attribution === 'string' &&
+        source.attribution.includes(manifest.text) &&
+        source.attribution.includes(manifest.attributionUrl),
+      `Style disagrees with the release manifest at ${region.stylePath}`,
+    );
+    const layers = style.layers;
+    check(
+      Array.isArray(layers) &&
+        layers.some((layer: unknown) => {
+          const { type, layout } = object(layer);
+          if (type !== 'symbol' || !layout) return false;
+          const fonts = object(layout)['text-font'];
+          return Array.isArray(fonts) && fonts.includes(manifest.fontstack);
+        }),
+      `Style does not use the released ${manifest.fontstack} glyphs at ${region.stylePath}`,
+    );
+    styles.push({ region: region.id, ...evidence });
+  }
+
+  const glyphs = [];
+  for (const range of sampleGlyphRanges) {
+    const path = `${manifest.prefix}fonts/${manifest.fontstack}/${range}.pbf`;
+    const { body, evidence } = await verifyAsset(baseUrl, manifest, path, 'application/x-protobuf');
+    // The pinned MapLibre font files start with the Protobuf font-stack field.
+    check(new Uint8Array(body)[0] === 0x0a, `Expected a glyph stack in ${path}`);
+    glyphs.push({ range, ...evidence });
+  }
+  return { styles, glyphs };
 }
 
 async function readRange(
@@ -366,6 +500,8 @@ async function run(options: Options) {
     );
   }
   const priorArchives = new Map<string, { etag: string; region: Region }>();
+  const styleAssets = await verifyStyleAssets(options.url, active, regions);
+  const previousStyleAssets = previous ? await verifyStyleAssets(options.url, previous, previous.regions) : null;
   for (const region of previous?.regions ?? []) {
     const etag = await verifyArchive(new URL(region.path, options.url), region.bytes, false);
     priorArchives.set(region.id, { etag, region });
@@ -392,6 +528,8 @@ async function run(options: Options) {
     url: options.url.href,
     version: active.version,
     previousVersion: previous?.version ?? null,
+    styleAssets,
+    previousStyleAssets,
     priorArchives: [...priorArchives.values()].map(({ region, etag }) => ({ id: region.id, path: region.path, etag })),
     regions: reports,
   };
@@ -421,7 +559,7 @@ const help = `Usage: bun -i tools/geo-basemap/measure.ts --url BASE_URL [options
 
   --region ID                 Measure only this region. Repeat to select more.
   --expected-version VERSION  Require the active manifest to name this version.
-  --previous-version VERSION  Verify the prior immutable manifest and archives after a switch.
+  --previous-version VERSION  Verify the prior immutable manifest, archives, styles and glyphs after a switch.
   --viewport LABEL,LON,LAT,Z  Measure a custom center and integer zoom. Requires one region.
   --width PIXELS              Viewport width (default 1024).
   --height PIXELS             Viewport height (default 768).

@@ -122,7 +122,7 @@ export function refinementKey(context: {
   filter?: FilterDocument;
   scope?: SearchResourceScope;
   ratingPopulation?: string;
-  sort?: 'rating' | 'relevance';
+  sort?: 'rating' | 'relevance' | 'distance';
   mode?: 'personal' | 'public-anonymous';
 }) {
   return JSON.stringify({ ...context, scope: context.scope ?? null });

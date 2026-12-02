@@ -3,6 +3,7 @@ import {
   AUTOMATED_CREATION_PAGE_MAX_DISPLAY_NAME_LENGTH,
   AUTOMATED_CREATION_PAGE_MAX_HANDLE_LENGTH,
   AUTOMATED_CREATION_PAGE_MAX_ID_LENGTH,
+  isInteractiveAuthenticationMethods,
 } from '@rezics/auth-contract';
 import type { AuthService } from './index.ts';
 import { automatedCallerMatches } from './automated-account-transport.ts';
@@ -140,7 +141,7 @@ export function automatedOperatorTransport(
       const result = await service.internal.withFreshHuman(
         { headers: request.headers, fresh: false },
         async (human) => {
-          if (human.amr.length !== 1 || !['pwd', 'pop'].includes(human.amr[0]!)) throw new TransportDenied(403);
+          if (!isInteractiveAuthenticationMethods(human.amr)) throw new TransportDenied(403);
           const page = automatedCreationPage(
             await access.readAutomatedCreationPage({ human, operatorAccountId, deadline }),
             human,

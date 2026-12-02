@@ -19,6 +19,7 @@ export function LoginReturnView({ records, onDismiss }: { records: LoginReturnHi
     acknowledged: m.auth_login_return_acknowledged,
     refused: m.auth_login_return_refused,
     cancelled: m.auth_login_prompt_cancelled,
+    'second-factor': m.auth_factor_challenge_interrupted,
   };
   return (
     <AuthTaskSection aria-label={m.auth_login_return_heading()}>
@@ -31,7 +32,9 @@ export function LoginReturnView({ records, onDismiss }: { records: LoginReturnHi
                 ? m.auth_login_autofill()
                 : record.method === 'passkey'
                   ? m.auth_login_passkey()
-                  : m.auth_login_password()}
+                  : record.method === 'authenticator'
+                    ? m.auth_factor_heading()
+                    : m.auth_login_password()}
             </p>
             <p>{phases[record.phase]()}</p>
           </div>

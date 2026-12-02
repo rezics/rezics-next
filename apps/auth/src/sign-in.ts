@@ -1,7 +1,12 @@
 import { observeLogin, loginResultPhase, type LoginPhaseObserver } from './login-return';
 import type { AuthPostResult } from './api';
-import { submitSignIn } from './sign-in-transport';
-import { accountOperationProfile, type AccountOperationStepUpKind } from './account-operation-step-up';
+import {
+  submitSignIn,
+  submitSignInFactor,
+  type SignInChallenge,
+  type SignInTransportResult,
+} from './sign-in-transport';
+import type { AuthenticatorMethod } from './authenticator-code-field';
 
 // Keep the provisional Auth contract together until the issuer contract is confirmed.
 export const SIGN_IN_CLIENT_ID = 'login';
@@ -13,8 +18,9 @@ const DEFAULT_RETURN_PATH = '/security';
 
 export type SignInResult =
   | { ok: true }
-  | { ok: false; reason: 'credentials' | 'suspended' | 'unavailable' }
-  | { ok: false; reason: 'rate-limited'; retryAfter: string | null };
+  | { ok: false; reason: 'credentials' | 'suspended' | 'unavailable' | 'factor-expired' | 'factor-invalid' }
+  | { ok: false; reason: 'rate-limited'; retryAfter: string | null }
+  | { ok: false; reason: 'second-factor'; challenge: SignInChallenge };
 
 export async function signIn(email: string, password: string, onPhase?: LoginPhaseObserver): Promise<SignInResult> {
   observeLogin(onPhase, 'dispatched');
@@ -34,22 +40,38 @@ export async function signIn(email: string, password: string, onPhase?: LoginPha
   return result;
 }
 
-/** Reauthenticate for one fixed account operation profile. Callers cannot supply client IDs or scopes. */
-export async function signInForAccountOperation(
-  email: string,
-  password: string,
-  kind: AccountOperationStepUpKind,
+export async function completeSignInFactor(
+  challenge: SignInChallenge,
+  method: AuthenticatorMethod,
+  code: string,
+  onPhase?: LoginPhaseObserver,
 ): Promise<SignInResult> {
-  const profile = accountOperationProfile(kind);
-  return signInResult(await submitSignIn('/signin', { email, password, ...profile }, profile));
+  observeLogin(onPhase, 'dispatched');
+  const result = signInResult(
+    await submitSignInFactor(challenge, method, code, {
+      client_id: SIGN_IN_CLIENT_ID,
+      scope: SIGN_IN_SCOPE,
+    }),
+    true,
+  );
+  observeLogin(onPhase, loginResultPhase(result));
+  return result;
 }
 
 // `/signin` and `/signin/passkey` answer alike, so both reduce to the same result.
 export function signInResult(result: Extract<AuthPostResult, { ok: true }>): Extract<SignInResult, { ok: true }>;
-export function signInResult(result: Extract<AuthPostResult, { ok: false }>): Exclude<SignInResult, { ok: true }>;
-export function signInResult(result: AuthPostResult): SignInResult;
-export function signInResult(result: AuthPostResult): SignInResult {
+export function signInResult(
+  result: Extract<SignInTransportResult, { ok: false }>,
+  factor?: boolean,
+): Exclude<SignInResult, { ok: true }>;
+export function signInResult(result: AuthPostResult | SignInTransportResult, factor?: boolean): SignInResult;
+export function signInResult(result: AuthPostResult | SignInTransportResult, factor = false): SignInResult {
   if (result.ok) return { ok: true };
+  if ('challenge' in result) return { ok: false, reason: 'second-factor', challenge: result.challenge };
+  if (factor && result.status === 401 && result.code === 'invalid_authenticator_code')
+    return { ok: false, reason: 'factor-invalid' };
+  if (factor && [401, 409].includes(result.status) && result.code === 'authentication_denied')
+    return { ok: false, reason: 'factor-expired' };
   if (result.status === 401 && result.code === 'authentication_denied') return { ok: false, reason: 'credentials' };
   if (result.status === 429 && ['authentication_denied', 'rate_limited'].includes(result.code))
     return { ok: false, reason: 'rate-limited', retryAfter: result.retryAfter };

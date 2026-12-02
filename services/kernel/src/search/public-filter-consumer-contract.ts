@@ -135,6 +135,8 @@ export type PublicFilterConsumerRepair =
   | Readonly<{
       status: 'progress' | 'settled';
       job: PublicFilterConsumerJob;
+      /** The original background Book settlement can wake publication. */
+      bookView?: import('./account-discovery.ts').DiscoveryTarget;
       cost: PublicFilterCost;
     }>
   | PublicFilterConsumerUnavailable;

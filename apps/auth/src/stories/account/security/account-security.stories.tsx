@@ -5,6 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { initial, otherSessionsInitial } from './fixtures';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecuritySource } from '../../../security-reconciliation';
+import type { AuthenticatorTransport } from '../../../security-authenticator';
 import {
   AuthStory,
   authLocale,
@@ -295,3 +296,69 @@ export const OtherSessionsReview = {
     await waitFor(() => canvasElement.querySelector('[role="dialog"]'));
   },
 };
+
+const authenticatorSetup: AuthenticatorTransport = {
+  read: async () => ({ factorId: null, stepUpRequired: false }),
+  send: async (_target, _factorId, command) => {
+    const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+    if (command.path === 'setup')
+      return {
+        kind: 'setup',
+        enrollment: {
+          setupId: 'story-setup',
+          uri: `otpauth://totp/REZICS:reader?secret=${secret}&issuer=REZICS`,
+          secret,
+        },
+      };
+    if (command.path === 'confirm')
+      return {
+        kind: 'codes',
+        backup: {
+          codes: Array.from({ length: 10 }, (_, index) => `abcd-000${index}-ef01-2345-6789`),
+          reauthenticate: true,
+        },
+      };
+    return { kind: 'unknown' };
+  },
+};
+function AuthenticatorStory({ mode }: { mode: 'setup' | 'enabled' | 'step-up' }) {
+  const source: AuthenticatorTransport =
+    mode === 'setup'
+      ? authenticatorSetup
+      : {
+          ...authenticatorSetup,
+          read: async () => ({ factorId: 'story-factor', stepUpRequired: mode === 'step-up' }),
+        };
+  return (
+    <AuthStory>
+      <SecurityPage
+        identitySource={identitySource}
+        initial={initial}
+        inventorySource={emptyInventory}
+        securitySource={{ authenticator: source }}
+      />
+    </AuthStory>
+  );
+}
+export const AuthenticatorSetup = {
+  render: () => <AuthenticatorStory mode="setup" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_factor_enable()))).click();
+    const dialog = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"][data-open]'));
+    (await waitFor(() => button(dialog, m.auth_factor_enable()))).click();
+    await waitFor(() => dialog.querySelector('img'));
+  },
+};
+export const AuthenticatorBackupCodes = {
+  render: () => <AuthenticatorStory mode="setup" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await AuthenticatorSetup.play({ canvasElement });
+    const dialog = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"][data-open]'));
+    fill(await waitFor(() => dialog.querySelector<HTMLInputElement>('input')), '123456');
+    (await waitFor(() => button(dialog, m.auth_factor_verify()))).click();
+    await waitFor(() => button(dialog, m.auth_factor_copy_codes()));
+    if (dialog.querySelector('img')) throw new Error('The setup key remained after activation');
+  },
+};
+export const AuthenticatorEnabled = { render: () => <AuthenticatorStory mode="enabled" /> };
+export const AuthenticatorStepUp = { render: () => <AuthenticatorStory mode="step-up" /> };

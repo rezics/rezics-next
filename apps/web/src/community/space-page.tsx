@@ -8,6 +8,8 @@ import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-sect
 import { RealmCommunityBoards } from './realm-community/boards';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmCommunityTags } from './realm-community/tags';
+import { RealmCommunityPolls } from './realm-community/polls';
+import { useOperationAdmission } from '../kernel/exposure';
 import { RealmViewNavigation } from './realm-community/view-navigation';
 import { realmVisit, realmViewHref } from './realm-community/views';
 import { CommunitySectionNavigation } from './realm-community/navigation';
@@ -50,7 +52,7 @@ import { realmReadingReturn, realmReadingSelection, realmShelfReturn } from './r
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
-import { useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
+import { localizedSpaceHref, useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
 import { PostActions } from '../report/content-actions';
 
 export type { RealmShelfTransport } from './contract/visit';
@@ -685,6 +687,7 @@ function SpaceHome({
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
   const showViews = Boolean(visit && showCommunity);
   const currentView = showViews ? visit?.view : undefined;
+  const pollAdmission = useOperationAdmission('thread.list_polls');
   const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
   const scheduleHead = page.realm?.nativeSource?.realm.headRevisionId;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
@@ -714,12 +717,13 @@ function SpaceHome({
     ) : null;
   const { Follow: FollowTargetControl, ResourceAccess: ResourceAccessLink, Heading: PageHeading } = application;
   const coverSrc = application.coverSrc;
+  const participationReturn = showViews ? localizedSpaceHref(application.href, locale) : readingReturn;
   const participation = !spaceRemoved ? (
     <div className="flex min-w-0 flex-col items-stretch gap-5 sm:flex-row sm:flex-wrap sm:items-start">
       <SpaceFollowSection
         targetId={page.space.id}
         Follow={FollowTargetControl}
-        returnTo={readingReturn}
+        returnTo={participationReturn}
         locale={locale}
         session={followSession}
         showsRealm={Boolean(showCommunity)}
@@ -728,7 +732,7 @@ function SpaceHome({
         <RealmMembership
           realm={page.realm}
           spaceId={page.space.id}
-          returnTo={readingReturn}
+          returnTo={participationReturn}
           onCompleted={onRealmCompleted}
           sourceIdentity={nativeHomeSourceIdentity(page)}
           {...(nativeObservation ? { nativeObservation } : {})}
@@ -820,6 +824,7 @@ function SpaceHome({
           view={visit.view}
           path={visit.path}
           settings={Boolean(admitted)}
+          polls={currentReader && pollAdmission === 'available'}
           current={() => !lifetime || lifetime.current()}
         />
       ) : null}
@@ -861,6 +866,13 @@ function SpaceHome({
           </section>
         ) : null}
         {page.realm && showViews && currentView === 'tags' ? <RealmCommunityTags realm={page.realm} /> : null}
+        {page.realm && showViews && currentView === 'polls' ? (
+          <RealmCommunityPolls
+            realmId={page.realm.id}
+            admission={currentReader ? pollAdmission : 'denied'}
+            current={() => !lifetime || lifetime.current()}
+          />
+        ) : null}
         {page.realm &&
         !realmRemoved &&
         readable &&
