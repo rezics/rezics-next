@@ -320,6 +320,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
   let questionStatus = 200;
   let pointStatus = 200;
   let questionRevision = 1;
+  let pointLabel: string | undefined;
   let emptyQuestionPage = false;
   let oversizedQuestions = false;
   let repeatedQuestionCursor = false;
@@ -385,7 +386,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
           { code: pointStatus === 404 ? 'not_found' : 'permission_denied' },
           { status: pointStatus },
         );
-      return Response.json({ ...question, revision });
+      return Response.json({ ...question, revision, label: pointLabel ?? question.label });
     }
     if (url.pathname.startsWith('/v1/spaceAddresses/')) {
       expect(call.cache).toBe('no-store');
@@ -939,6 +940,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(host.textContent).toContain(m.home_questions_restart());
     questionStatus = 200;
     questionRevision = 3;
+    pointLabel = 'Current question point label';
     count = feedCalls().length;
     await click(m.home_questions_restart_action());
     expect(new URL(questionCalls().at(-1)!.url).searchParams.has('cursor')).toBe(false);
@@ -947,6 +949,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('spaceId')).toBe(homeStorySpace.spaceId);
     expect(query().has('cursor')).toBe(false);
     expect(host.textContent).toContain('Revision 3');
+    expect(questionControl().textContent).toContain(pointLabel);
+    pointLabel = undefined;
     emptyQuestionPage = true;
     await click(m.home_questions_next());
     expect(host.textContent).toContain(m.home_questions_empty());

@@ -205,30 +205,42 @@ export function createHomeQuestionChoices(
       status: snapshot.status === 'loading' ? (snapshot.page ? 'ready' : 'idle') : snapshot.status,
     };
   };
-  const select = async (question: HomeQuestion | undefined) => {
-    retire();
-    snapshot = { ...snapshot, selected: question, selection: question ? 'loading' : 'none', failure: undefined };
-    changed(question);
-    emit();
-    if (!question) return;
+  const readSelection = async (
+    id: string,
+    previous: HomeQuestion | undefined,
+    mode: 'select' | 'restore' | 'revalidate',
+  ): Promise<QuestionPointResult | undefined> => {
     const current = generation;
     const controller = new AbortController();
     selectedPending = controller;
+    snapshot = { ...snapshot, selected: previous, selection: 'loading', failure: undefined };
+    if (mode === 'select') changed(previous);
+    emit();
     let result: QuestionPointResult;
     try {
-      result = await point(question.id, controller.signal);
+      result = await point(id, controller.signal);
     } catch {
       result = { status: 'unavailable', code: 'dependency_unavailable' };
     }
     if (current !== generation || controller.signal.aborted) return;
+    if (result.status === 'ready' && result.question.id !== id)
+      result = { status: 'unavailable', code: 'invalid_question_response' };
     selectedPending = undefined;
     snapshot = {
       ...snapshot,
-      selected: result.status === 'ready' ? result.question : question,
+      selected: result.status === 'ready' ? result.question : previous,
       selection: result.status,
       failure: result.status === 'ready' ? undefined : result,
     };
-    changed(snapshot.selected, result);
+    if (mode !== 'restore') changed(snapshot.selected, result);
+    emit();
+    return result;
+  };
+  const select = async (question: HomeQuestion | undefined) => {
+    retire();
+    if (question) return readSelection(question.id, question, 'select');
+    snapshot = { ...snapshot, selected: undefined, selection: 'none', failure: undefined };
+    changed(undefined);
     emit();
   };
   return {
@@ -254,29 +266,7 @@ export function createHomeQuestionChoices(
         emit();
         return result;
       }
-      const current = generation;
-      const controller = new AbortController();
-      selectedPending = controller;
-      snapshot = { ...snapshot, selected: undefined, selection: 'loading', failure: undefined };
-      emit();
-      let result: QuestionPointResult;
-      try {
-        result = await point(id, controller.signal);
-      } catch {
-        result = { status: 'unavailable', code: 'dependency_unavailable' };
-      }
-      if (current !== generation || controller.signal.aborted) return;
-      if (result.status === 'ready' && result.question.id !== id)
-        result = { status: 'unavailable', code: 'invalid_question_response' };
-      selectedPending = undefined;
-      snapshot = {
-        ...snapshot,
-        selected: result.status === 'ready' ? result.question : undefined,
-        selection: result.status,
-        failure: result.status === 'ready' ? undefined : result,
-      };
-      emit();
-      return result;
+      return readSelection(id, undefined, 'restore');
     },
     retire() {
       retire();
@@ -309,13 +299,14 @@ export function createHomeQuestionChoices(
         status: result.status,
         ...(result.status === 'ready' ? { page: result.page } : {}),
       };
-      if (result.status === 'ready' && snapshot.selected) {
-        const observed = result.page.ratingQuestions.find((question) => question.id === snapshot.selected?.id);
-        if (observed && observed.revision !== snapshot.selected.revision) {
-          selectedPending?.abort();
-          selectedPending = undefined;
-          snapshot = { ...snapshot, selected: observed, selection: 'ready', failure: undefined };
-          changed(observed, { status: 'ready', question: observed });
+      const selected = snapshot.selection === 'ready' ? snapshot.selected : undefined;
+      if (result.status === 'ready' && selected) {
+        const newer = result.page.ratingQuestions.some(
+          (question) => question.id === selected.id && question.revision > selected.revision,
+        );
+        if (newer) {
+          await readSelection(selected.id, selected, 'revalidate');
+          return;
         }
       }
       emit();

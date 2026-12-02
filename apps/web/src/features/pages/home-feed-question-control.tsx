@@ -39,7 +39,9 @@ export function HomeFeedQuestionControl({
   );
   const visibleQuestions = [
     ...(retained ? [retained] : []),
-    ...values.map((question) => ({ id: question.id, label: question.label, question })),
+    ...values.map((question) =>
+      selection?.id === question.id ? selection : { id: question.id, label: question.label, question },
+    ),
   ];
   const showAll = snapshot.status !== 'idle' || !!selection;
   const messages = {

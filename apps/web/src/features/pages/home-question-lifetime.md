@@ -2,9 +2,10 @@
 
 Global Home owns one question-choice page and one independently selected question. The generated directory reader
 requests at most twenty entries and carries its opaque `next` value unchanged. A later page replaces the current
-choice page; absence from that page does not mean the selected identity was lost. The generated point reader runs
-only when a question is selected, restored or explicitly refreshed. It supplies the current label, grain, revision
-and scale shown for the selector.
+choice page; absence from that page does not mean the selected identity was lost. The generated point reader supplies
+the current label, grain, revision and scale shown for the selector. It runs on selection, restoration, explicit
+refresh, or when a directory page reports a newer revision of the ready selection. That observation requests one
+exact revalidation. An in-progress point read settles through its original request.
 
 The consumer uses the normally generated directory and point routes without handwritten declarations, casts or
 generator changes. Labels use native question text; grain, revision, scale and all control/error text have all eight
