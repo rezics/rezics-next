@@ -45,6 +45,12 @@ publish React notifications through this same observer without changing speciali
 
 Decision: outage recovery retains only a bounded, query-free local return path in a short-lived HttpOnly login cookie; callback credentials and private query state are never replayed. An indeterminate private route offers explicit session retry and safe sign-in with that same bounded path. Neither action admits a private loader until a current signed-in observation succeeds.
 
+Website sign-in selects the latest pending transaction with a short-lived HttpOnly cookie. The callback consumes the
+selected transaction only when its state and origin match and it is still live. The same Durable Object transaction
+checks the binding and removes the record and alarm. On consumption, the callback clears only that login's
+transaction-specific recovery hint. The selector expires or is overwritten by the next sign-in, so a delayed
+callback response cannot erase a newer pending login.
+
 Decision: Recent Search mounts `RecentSearchBinding` beside the Library application boundary. That host supplies the session observer, storage event source, clock and native Recent transport; the Search application does not read `session/query` or `session/browser-state` for this operation.
 
 ## Public module entry

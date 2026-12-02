@@ -6,6 +6,7 @@ import { matchesNativeHandoff, type NativeLoginBinding } from './native-handoff'
 
 export type Login = {
   kind: 'login';
+  origin: string;
   state: string;
   nonce: string;
   verifier: string;
@@ -49,12 +50,20 @@ export class SessionStore extends DurableObject<SessionEnv> {
     });
   }
 
-  async takeLogin(): Promise<Login | undefined> {
+  async takeLogin(state: string, origin: string): Promise<Login | undefined> {
     return this.ctx.storage.transaction(async (storage) => {
       const record = await storage.get<StoredRecord>('record');
+      if (
+        record?.kind !== 'login' ||
+        record.expiresAt <= Date.now() ||
+        record.state !== state ||
+        record.origin !== origin ||
+        (record.native && (record.native.origin !== origin || origin !== this.env.NATIVE_SIGN_IN_ORIGIN))
+      )
+        return undefined;
       await storage.delete('record');
       await storage.deleteAlarm();
-      return record?.kind === 'login' && record.expiresAt > Date.now() ? record : undefined;
+      return record;
     });
   }
 
