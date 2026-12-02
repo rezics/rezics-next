@@ -7,6 +7,7 @@ const testOnly = Type.Optional(Type.Literal(true));
 
 /** Closed, identifier-only data; state is read from the owning commerce partition. */
 export const COMMERCE_EVENTS = {
+  'com.rezics.commerce.payment_profile.updated.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.commerce.payout_statement.updated.v1': Type.Object({ statementId: id }, { additionalProperties: false }),
   'com.rezics.commerce.payout_statement.paid.v1': Type.Object({ statementId: id }, { additionalProperties: false }),
   'com.rezics.commerce.offer.created.v1': offer,

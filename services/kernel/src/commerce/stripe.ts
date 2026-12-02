@@ -4,12 +4,20 @@ import { deadlineFor } from '../request/deadline.ts';
 import { stripeTransport } from './stripe-transport.ts';
 import {
   admitPaymentProfileProviderScope,
+  paymentProfileCustomerLocator,
   paymentProfileCustomerRequest,
   paymentProfileCustomerResult,
+  paymentProfileCustomerSearch,
+  paymentProfileDeletedCustomer,
+  paymentProfileDetachRequest,
+  paymentProfileMethodAttachment,
+  paymentProfileMethodLocator,
+  paymentProfileMethodResult,
   paymentProfileSetupLocator,
   paymentProfileSetupRequest,
   paymentProfileSetupResult,
   paymentProfileSetupSecret,
+  paymentProfileSucceededMethod,
   type PaymentProfileProviderScope,
   type StripePaymentProfilePort,
 } from './payment-profile-provider.ts';
@@ -257,6 +265,33 @@ export function createStripePort(
         paymentProfileCustomerResult(scope, await stripe.customers.create(params, { idempotencyKey })),
       );
     },
+    async findPaymentProfileCustomer(scope) {
+      admitPaymentProfile(scope);
+      const params = paymentProfileCustomerSearch(scope);
+      return call(1, { params }, async (stripe) => {
+        const result = await stripe.customers.search(params);
+        evidence(
+          result.object === 'search_result' &&
+            result.has_more === false &&
+            Array.isArray(result.data) &&
+            result.data.length <= 1,
+          'payment profile customer search is ambiguous',
+        );
+        const customer = result.data[0];
+        return customer ? paymentProfileCustomerResult(scope, customer) : null;
+      });
+    },
+    async deletePaymentProfileCustomer(input) {
+      admitPaymentProfile(input);
+      const id = paymentProfileCustomerLocator(input);
+      return call(2, { id }, async (stripe) => {
+        const customer = await stripe.customers.retrieve(id);
+        if (paymentProfileDeletedCustomer(input, customer)) return;
+        paymentProfileCustomerResult(input, customer);
+        const deleted = await stripe.customers.del(id);
+        evidence(paymentProfileDeletedCustomer(input, deleted), 'payment profile customer remains available');
+      });
+    },
     async createPaymentProfileSetup(input) {
       admitPaymentProfile(input);
       const { params, idempotencyKey } = paymentProfileSetupRequest(input, config.clock());
@@ -282,7 +317,32 @@ export function createStripePort(
           'requires_action',
           'processing',
         ]);
-        return { setupIntentId, status: status === 'succeeded' || status === 'canceled' ? status : 'pending' };
+        if (status === 'succeeded')
+          return { setupIntentId, status, paymentMethodId: paymentProfileSucceededMethod(setup.payment_method) };
+        if (status === 'canceled') return { setupIntentId, status };
+        return {
+          setupIntentId,
+          status: 'pending',
+          clientSecret: paymentProfileSetupSecret(setupIntentId, setup.client_secret),
+        };
+      });
+    },
+    async observePaymentProfileMethod(input) {
+      admitPaymentProfile(input);
+      const id = paymentProfileMethodLocator(input);
+      return call(1, { id }, async (stripe) =>
+        paymentProfileMethodResult(input, await stripe.paymentMethods.retrieve(id)),
+      );
+    },
+    async detachPaymentProfileMethod(input) {
+      admitPaymentProfile(input);
+      const { id, idempotencyKey } = paymentProfileDetachRequest(input);
+      return call(2, { id, idempotencyKey }, async (stripe) => {
+        // A detached PaymentMethod cannot be reattached. A fresh read of the exact persisted method
+        // can recover a lost result without attempting a second provider mutation.
+        if (paymentProfileMethodAttachment(input, await stripe.paymentMethods.retrieve(id)) === 'detached') return;
+        const detached = await stripe.paymentMethods.detach(id, {}, { idempotencyKey });
+        evidence(paymentProfileMethodAttachment(input, detached) === 'detached', 'payment method remains attached');
       });
     },
     createCheckoutSession(request, idempotencyKey) {

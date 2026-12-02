@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createStripePort } from '../../src/commerce/stripe.ts';
+import { startFakeStripePaymentProfiles } from './support/fake-stripe-payment-profiles.ts';
 
 const now = new Date('2026-11-26T12:00:00.000Z');
 const scope = {
@@ -9,56 +10,16 @@ const scope = {
   firstAttemptAt: now.toISOString(),
   livemode: false as const,
 };
-const setup = {
-  ...scope,
-  customerId: 'cus_TestBuyer',
-  setupAttemptId: '33333333-3333-7333-8333-abcd33333333',
-  onSessionReuse: true as const,
-};
 
-test('the SDK sends only test customer and on-session setup operations with exact replay parameters', async () => {
-  const received: Array<{ path: string; method: string; key: string | null; body: Record<string, string> }> = [];
-  const metadata = {
-    rezics_profile_revision: scope.profileRevision,
-    rezics_profile_namespace: scope.providerNamespace,
-  };
-  let foreign = false;
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    async fetch(request) {
-      const path = new URL(request.url).pathname;
-      received.push({
-        path,
-        method: request.method,
-        key: request.headers.get('idempotency-key'),
-        body: Object.fromEntries(new URLSearchParams(await request.text())),
-      });
-      if (path === '/v1/customers' && request.method === 'POST') {
-        return Response.json({ id: setup.customerId, object: 'customer', livemode: false, metadata });
-      }
-      if (path === '/v1/setup_intents' || path === '/v1/setup_intents/seti_Test') {
-        return Response.json({
-          id: 'seti_Test',
-          object: 'setup_intent',
-          livemode: false,
-          customer: foreign ? 'cus_Foreign' : setup.customerId,
-          usage: 'on_session',
-          status: path === '/v1/setup_intents' ? 'requires_payment_method' : 'succeeded',
-          client_secret: 'seti_Test_secret_local',
-          metadata: { ...metadata, rezics_setup_attempt: setup.setupAttemptId },
-        });
-      }
-      return new Response(null, { status: 404 });
-    },
-  });
+test('the SDK recovers exact test setup, detach, and Customer deletion acknowledgements', async () => {
+  const fake = startFakeStripePaymentProfiles();
   try {
     const config = {
       apiKey: 'sk_test_fake',
       managedPayments: false,
       accountNamespace: scope.providerNamespace,
       host: '127.0.0.1',
-      port: server.port!,
+      port: fake.port,
       protocol: 'http' as const,
       maxNetworkRetries: 0,
       timeoutMs: 2_000,
@@ -72,41 +33,84 @@ test('the SDK sends only test customer and on-session setup operations with exac
         enableTestPaymentProfiles: true,
       }).createPaymentProfileCustomer(scope),
     ).rejects.toThrow('not available');
-    expect(received).toHaveLength(0);
+    expect(fake.requests).toHaveLength(0);
     const port = createStripePort({ ...config, enableTestPaymentProfiles: true });
-    expect(await port.createPaymentProfileCustomer(scope)).toEqual({ customerId: setup.customerId });
+    expect(await port.findPaymentProfileCustomer(scope)).toBeNull();
+
+    fake.loseNext('customer');
+    await expect(port.createPaymentProfileCustomer(scope)).rejects.toThrow('request outcome is unavailable');
+    const customer = (await port.findPaymentProfileCustomer(scope))!;
+    expect(await port.createPaymentProfileCustomer(scope)).toEqual(customer);
+    expect(fake.customers.size).toBe(1);
+    const setup = {
+      ...scope,
+      ...customer,
+      setupAttemptId: '33333333-3333-7333-8333-abcd33333333',
+      onSessionReuse: true as const,
+    };
+
+    fake.loseNext('setup');
+    await expect(port.createPaymentProfileSetup(setup)).rejects.toThrow('request outcome is unavailable');
     const first = await port.createPaymentProfileSetup(setup);
-    expect(await port.createPaymentProfileSetup(setup)).toEqual(first);
-    expect(received[2]).toEqual(received[1]);
-    expect(received[1]).toEqual({
-      path: '/v1/setup_intents',
-      method: 'POST',
-      key: `payment-profile:setup:${scope.providerNamespace}:${setup.setupAttemptId}`,
-      body: {
-        customer: setup.customerId,
-        usage: 'on_session',
-        'automatic_payment_methods[enabled]': 'true',
-        'metadata[rezics_profile_revision]': scope.profileRevision,
-        'metadata[rezics_profile_namespace]': scope.providerNamespace,
-        'metadata[rezics_setup_attempt]': setup.setupAttemptId,
-      },
+    expect(fake.setups.size).toBe(1);
+    const setupRequests = fake.requests.filter(({ path }) => path === '/v1/setup_intents');
+    expect(setupRequests).toHaveLength(2);
+    expect(setupRequests[0]).toEqual(setupRequests[1]);
+    expect(setupRequests[0]?.key).toBe(`payment-profile:setup:${scope.providerNamespace}:${setup.setupAttemptId}`);
+    expect(Object.fromEntries(setupRequests[0]!.params)).toEqual({
+      customer: customer.customerId,
+      usage: 'on_session',
+      'payment_method_types[0]': 'card',
+      'metadata[rezics_profile_revision]': scope.profileRevision,
+      'metadata[rezics_profile_namespace]': scope.providerNamespace,
+      'metadata[rezics_setup_attempt]': setup.setupAttemptId,
     });
-    expect(await port.observePaymentProfileSetup({ ...setup, setupIntentId: first.setupIntentId })).toEqual({
-      setupIntentId: first.setupIntentId,
-      status: 'succeeded',
-    });
-    foreign = true;
-    await expect(port.observePaymentProfileSetup({ ...setup, setupIntentId: first.setupIntentId })).rejects.toThrow(
+
+    const locator = { ...setup, setupIntentId: first.setupIntentId };
+    expect(await port.observePaymentProfileSetup(locator)).toEqual({ ...first, status: 'pending' });
+    const paymentMethodId = fake.succeedSetup(first.setupIntentId);
+    await expect(port.observePaymentProfileSetup({ ...locator, customerId: 'cus_Foreign' })).rejects.toThrow(
       'request outcome is unavailable',
     );
-    expect(received.map(({ path }) => path)).toEqual([
-      '/v1/customers',
-      '/v1/setup_intents',
-      '/v1/setup_intents',
-      '/v1/setup_intents/seti_Test',
-      '/v1/setup_intents/seti_Test',
-    ]);
+    expect(await port.observePaymentProfileSetup(locator)).toEqual({
+      setupIntentId: first.setupIntentId,
+      status: 'succeeded',
+      paymentMethodId,
+    });
+
+    const address = { ...scope, ...customer, paymentMethodId };
+    expect(await port.observePaymentProfileMethod(address)).toEqual({
+      status: 'attached',
+      brand: 'visa',
+      last4: '4242',
+      expMonth: 12,
+      expYear: 2040,
+    });
+    const removal = { ...address, removeAttemptId: '44444444-4444-7444-8444-abcd44444444' };
+    await expect(port.detachPaymentProfileMethod({ ...removal, customerId: 'cus_Foreign' })).rejects.toThrow(
+      'request outcome is unavailable',
+    );
+    expect(fake.requests.filter(({ path }) => path.endsWith('/detach'))).toHaveLength(0);
+    fake.loseNext('detach');
+    await expect(port.detachPaymentProfileMethod(removal)).rejects.toThrow('request outcome is unavailable');
+    await port.detachPaymentProfileMethod(removal);
+    expect(fake.requests.filter(({ path }) => path.endsWith('/detach'))).toHaveLength(1);
+    expect(await port.observePaymentProfileMethod(address)).toEqual({ status: 'detached' });
+
+    const erasure = { ...scope, ...customer };
+    await expect(
+      port.deletePaymentProfileCustomer({
+        ...erasure,
+        profileRevision: '55555555-5555-7555-8555-abcd55555555',
+      }),
+    ).rejects.toThrow('request outcome is unavailable');
+    expect(fake.requests.filter(({ method }) => method === 'DELETE')).toHaveLength(0);
+    fake.loseNext('delete');
+    await expect(port.deletePaymentProfileCustomer(erasure)).rejects.toThrow('request outcome is unavailable');
+    await port.deletePaymentProfileCustomer(erasure);
+    expect(fake.requests.filter(({ method }) => method === 'DELETE')).toHaveLength(1);
+    expect(await port.findPaymentProfileCustomer(scope)).toBeNull();
   } finally {
-    server.stop(true);
+    fake.stop();
   }
 });
