@@ -5,6 +5,7 @@ import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
 import { personalLibraryAddress, type PersonalLibraryAddress } from './personal-library-server';
 import type { EntriesWindowNavigation } from './entries-window-navigation';
 import { validateShelfSearch } from './shelf-params';
+import { shelfLabelPopulation } from './shelf-label-selection';
 
 type Operation = Parameters<typeof operationIsAdmitted>[0];
 const operations = [
@@ -28,6 +29,14 @@ const operations = [
   'library_entry_annotation_correction.confirm_item',
   'library_entry_annotation_correction.cancel',
 ] as const satisfies readonly Operation[];
+const labelSelectionOperations = [
+  'library_entry.list',
+  'progress_session.list',
+  'library_label.list',
+  'library_label.assign',
+  'library_label.unassign',
+  'library_label.assignment_list',
+] as const;
 export type ShelfOrigin = {
   current: () => boolean;
   viewer: () => string | null;
@@ -49,10 +58,13 @@ export function usePersonalShelfObservation(address: PersonalLibraryAddress, win
     let boundAddress = address;
     let bound = JSON.stringify(address);
     let actual = bound;
+    let actualLabelPopulation = JSON.stringify(shelfLabelPopulation(address));
     let locale = address.locale;
-    let previous: { actor: string; admitted: boolean[] } | undefined;
+    let previous: { actor: string; labelPopulation: string; labelSelection: string; admitted: boolean[] } | undefined;
     let value = {
       scope: 0,
+      labelPopulationScope: 0,
+      labelSelectionScope: 0,
       subject: null as string | null,
       versions: operations.map(() => 0),
       dispatch: operations.map(() => 0),
@@ -70,21 +82,34 @@ export function usePersonalShelfObservation(address: PersonalLibraryAddress, win
       }
       // A nonempty token rotation belongs to the same viewer; loss and subsequent restoration does not.
       const actor = JSON.stringify([subject, scoped.viewer, actual]);
+      const labelPopulation = JSON.stringify([subject, scoped.viewer, actualLabelPopulation]);
+      const labelSelection = JSON.stringify([
+        labelPopulation,
+        labelSelectionOperations.map((op) => {
+          const index = operations.indexOf(op);
+          return [scoped.granted[index], scoped.episodes[index]];
+        }),
+      ]);
       if (
         !previous ||
         previous.actor !== actor ||
+        previous.labelSelection !== labelSelection ||
         admitted.some((allowed, i) => allowed !== previous!.admitted[i]) ||
         scoped.episodes.some((v, i) => v !== value.versions[i]) ||
         scoped.dispatch.some((v, i) => v !== value.dispatch[i])
       ) {
         value = {
           scope: value.scope + (previous && previous.actor !== actor ? 1 : 0),
+          labelPopulationScope:
+            value.labelPopulationScope + (previous && previous.labelPopulation !== labelPopulation ? 1 : 0),
+          labelSelectionScope:
+            value.labelSelectionScope + (previous && previous.labelSelection !== labelSelection ? 1 : 0),
           subject,
           versions: scoped.episodes,
           dispatch: scoped.dispatch,
           admitted,
         };
-        previous = { actor, admitted };
+        previous = { actor, labelPopulation, labelSelection, admitted };
       }
       return value;
     };
@@ -103,6 +128,7 @@ export function usePersonalShelfObservation(address: PersonalLibraryAddress, win
         if (key === bound) return;
         bound = key;
         actual = key;
+        actualLabelPopulation = JSON.stringify(shelfLabelPopulation(next));
         locale = next.locale;
         read();
       },
@@ -132,10 +158,10 @@ export function usePersonalShelfObservation(address: PersonalLibraryAddress, win
           const shelf = parts.at(-1) === 'library' && parts.length <= 2;
           const input = validateShelfSearch(Object.fromEntries(url.searchParams));
           if (!shelf || input.label) windows?.leave();
-          actual =
-            shelf && !input.label
-              ? JSON.stringify(personalLibraryAddress(input, parts.length === 2 ? parts[0]! : locale))
-              : toLocation.publicHref;
+          const next =
+            shelf && !input.label ? personalLibraryAddress(input, parts.length === 2 ? parts[0]! : locale) : null;
+          actual = next ? JSON.stringify(next) : toLocation.publicHref;
+          actualLabelPopulation = next ? JSON.stringify(shelfLabelPopulation(next)) : toLocation.publicHref;
           changed();
         });
         return () => {

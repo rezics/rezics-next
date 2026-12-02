@@ -2595,8 +2595,10 @@ for one Global Context or Realm and one kind. `limit` is 1–20, default 20. Res
 newest first, with the indexed thread id as a stable tie-breaker. The signed keyset cursor binds the subject, place,
 kind, viewer and subject partition epoch. It does not use an offset or a count.
 
-For `kind=review`, `q` searches the published review title by literal case-insensitive substring after Unicode
-normalization. It never reads post body text as a search operand. `ratingQuestionId` selects the exact viewer-visible
+For `kind=review`, `q` matches a literal case-insensitive substring of the published title or current opening
+post after Unicode normalization. It tests authored text runs only after native disclosure. Spoiler spans, non-text
+inline content and block boundaries break a run. Link destinations, attachments, attributes, replies and
+superseded revisions are outside the searchable text. `ratingQuestionId` selects the exact viewer-visible
 criterion cited by the current published opening revision, including a secondary citation. The operands combine
 with AND. Content admits the question before enumeration and rechecks its authority and revision before returning.
 The result acknowledges the normalized filter as `reviewQuery`. The cursor binds the filter and selected question
@@ -2606,7 +2608,7 @@ advice for this Subject/place. Listing membership follows the Subject/place inde
 Matching uses the existing four-times-limit raw scan bound, so an empty window can have `next`. A returned window
 proves its displayed count only. Exact cross-page ranks or totals require a complete, stable population observed
 against current placement and audience authority. The live projection and activity cursor do not provide that
-observation. A body-search producer would additionally need a spoiler-aware text contract.
+observation. The body matcher reads the already-disclosed opening and does not enlarge the raw scan window.
 
 The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
@@ -4457,14 +4459,15 @@ Subjects. Replies, prose mentions, other Subject types, redirected references an
 supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
 The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
 Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
-The response may include a count for a fully examined tag group. Selection uses the exact tag and Realm, including
-when the tag is outside the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+Each directory tag reports a lower bound from currently disclosed discussion openings. The count carries no
+information about candidate exhaustion. Selection uses the exact tag and Realm, including when the tag is outside
+the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
 
 ### Cost for Realm discussion tags
 
 - Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
   exact Board and opening metadata, and current Realm and platform authority.
-- Bound: eight directory keys including lookahead, six count witnesses plus one lookahead per key, and twelve selected
+- Bound: eight directory keys including lookahead, seven count witnesses per key, and twelve selected
   discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
   disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
   never read.

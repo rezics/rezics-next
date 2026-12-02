@@ -20,6 +20,7 @@ import {
   reconcilePageDataDefinitions,
   pageDataDefinitionsEnvironment,
   firstPublicWebGrantorRegistration,
+  deviceWalkGrantorRegistration,
 } from './dev-stack.ts';
 import { StackFixtureLifetime } from './dev-stack-lifetime.ts';
 import { websiteRequestedScopes } from '../../../apps/web/src/session/website-scopes.ts';
@@ -38,6 +39,15 @@ test('Web fixture grants use a dedicated create-or-match client with only fixtur
       'exposure:open',
       'exposure:close',
     ],
+  });
+});
+
+test('device fixture grants use a dedicated client with native Global gate delegation scope', () => {
+  expect(deviceWalkGrantorRegistration()).toEqual({
+    clientId: 'rezics-dev-device-walk-grantor',
+    firstParty: true,
+    mode: 'create-or-match',
+    scopes: ['access:grant', 'gate:any'],
   });
 });
 

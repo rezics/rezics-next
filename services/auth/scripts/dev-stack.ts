@@ -250,6 +250,7 @@ export const localClientIds = {
   showcase: 'rezics-dev-showcase',
   semanticWalk: 'rezics-dev-semantic-walk',
   firstPublicWebGrantor: 'rezics-dev-first-public-web-grantor',
+  deviceWalkGrantor: 'rezics-dev-device-walk-grantor',
 } as const;
 /** Exact native scopes for the first-public catalogue and static Zone walk. Grants remain ordinary Access. */
 export function semanticWalkClientRegistration() {
@@ -323,6 +324,15 @@ export function firstPublicWebGrantorRegistration() {
     firstParty: true,
     mode: 'create-or-match' as const,
     scopes: ['access:grant', ...firstPublicWebOwnerActions, ...firstPublicWebExposureScopes],
+  };
+}
+
+export function deviceWalkGrantorRegistration() {
+  return {
+    clientId: localClientIds.deviceWalkGrantor,
+    firstParty: true,
+    mode: 'create-or-match' as const,
+    scopes: ['access:grant', 'gate:any'],
   };
 }
 
@@ -865,7 +875,7 @@ export async function assemble(options?: {
           postLogoutRedirectUris: [`${origins.web}/`],
           scopes: website.scopes,
         });
-        if (deviceAuthorizationWalk())
+        if (deviceAuthorizationWalk()) {
           await service.internal.registerClient({
             clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
             displayName: 'REZICS Launcher',
@@ -873,6 +883,8 @@ export async function assemble(options?: {
             scopes: [...DEVICE_AUTHORIZATION_SCOPES],
             mode: 'create-or-match',
           });
+          await service.internal.registerClient(deviceWalkGrantorRegistration());
+        }
         if (!ordinaryAuthWalk()) {
           await service.internal.registerClient({
             clientId: personaClient,
@@ -1120,6 +1132,7 @@ export async function provisionPersona(composition: Awaited<ReturnType<typeof as
       REZICS_DEV_PERSONA_ACCOUNT_KEY: resolve(directory, 'importer.jwk'),
       REZICS_DEV_PERSONA_ACCOUNT: person.accountId,
       REZICS_DEV_PERSONA_CLIENT: personaClient,
+      ...(deviceAuthorizationWalk() && { REZICS_DEV_DEVICE_GRANTOR_CLIENT: localClientIds.deviceWalkGrantor }),
       ...(developmentShowcaseWalk() && {
         REZICS_DEV_SHOWCASE_ACCOUNT_KEY: resolve(directory, 'importer.jwk'),
         REZICS_DEV_SHOWCASE_CLIENT: showcaseClient,

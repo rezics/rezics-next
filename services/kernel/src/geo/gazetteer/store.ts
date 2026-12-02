@@ -1,3 +1,4 @@
+import type { PlaceBoundary } from './boundary-contract.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { normalizePlaceKey, type PlaceAdoption, type PlaceSnapshot, type PlaceVersion } from './contract.ts';
 import type { LookupWindow, PlaceLookupPorts, TextPlaceMatch } from './lookup.ts';
@@ -9,14 +10,18 @@ export type SelectedRow = {
   snapshot: PlaceSnapshot;
   parents: string[];
   geometry_version_id: string | null;
+  boundary_source: PlaceBoundary['source'] | null;
+  boundary_citation: string | null;
 };
 
 export async function readCurrentRow(db: CommandTransaction, subjectId: string): Promise<SelectedRow | null> {
   const { rows } = await db.query<SelectedRow>(
-    `SELECT h.subject_id, h.version_id, v.candidate_id, c.snapshot, v.parents, v.geometry_version_id
+    `SELECT h.subject_id, h.version_id, v.candidate_id, c.snapshot, v.parents, v.geometry_version_id,
+            b.snapshot->'source' AS boundary_source, b.snapshot->>'citation' AS boundary_citation
      FROM geo.gazetteer_head h
      JOIN geo.gazetteer_version v USING(version_id)
-     JOIN geo.gazetteer_candidate c USING(candidate_id)
+     JOIN geo.gazetteer_candidate c ON c.candidate_id = v.candidate_id
+     LEFT JOIN geo.gazetteer_boundary_candidate b ON b.candidate_id = v.boundary_candidate_id
      WHERE h.subject_id = $1 AND h.retirement IS NULL`,
     [subjectId],
   );
@@ -133,5 +138,24 @@ export async function findTextPlaces(
       exact: row.exact,
     })),
     partial: rows.length > limit,
+  };
+}
+
+/** The exact shape and its evidence originate at the same adopted version. */
+export function selectedGeometry(place: PlaceSnapshot, pointId: string | null, boundary: PlaceBoundary | null) {
+  if (boundary)
+    return {
+      geometry: boundary.geometry,
+      accuracyMeters: boundary.accuracyMeters,
+      source: boundary.source,
+      citation: boundary.citation,
+    };
+  const point = place.points.find(({ claimId }) => claimId === pointId);
+  if (!point) return null;
+  return {
+    geometry: { type: 'Point' as const, coordinates: point.coordinates },
+    accuracyMeters: point.accuracyMeters,
+    source: place.source,
+    citation: place.citation,
   };
 }

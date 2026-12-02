@@ -215,11 +215,13 @@ function isEmailChangePath(value: string): value is keyof typeof emailChangeFiel
   return Object.hasOwn(emailChangeFields, value);
 }
 
-function recoveryAddress(body: Record<string, unknown>) {
-  fields(body, ['email']);
+function recoveryStartRequest(body: Record<string, unknown>): { email: string; continuation?: 'website' } {
+  fields(body, ['email', 'continuation']);
   const email = text(body.email).toLowerCase();
   if (email.length > 254 || !recoveryEmail.test(email)) throw new Denied(400);
-  return email;
+  const { continuation } = body;
+  if (continuation !== undefined && continuation !== 'website') throw new Denied(400);
+  return continuation ? { email, continuation } : { email };
 }
 function fields(body: Record<string, unknown>, names: string[]): void {
   if (Object.keys(body).some((key) => !names.includes(key))) throw new Denied(400);
@@ -494,21 +496,20 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     return result;
   }
   async function nativeAuthenticatorTransaction<T>(clientId: string, work: (connection: PoolClient) => Promise<T>) {
-    return withIssuance(clientId, async () => {
-      const connection = await database.connect();
-      try {
-        await connection.query('BEGIN');
-        await connection.query("SET LOCAL lock_timeout = '2s'");
-        const result = await work(connection);
-        await connection.query('COMMIT');
-        return result;
-      } catch (error) {
-        await connection.query('ROLLBACK');
-        throw error;
-      } finally {
-        connection.release();
-      }
-    });
+    const { adapter } = await getContext();
+    return withIssuance(clientId, () =>
+      runWithTransaction(adapter, async () => {
+        // The issuance proxy puts native adapter work and factor SQL on one
+        // connection. Better Auth's nested operations join this transaction.
+        const connection = await database.connect();
+        try {
+          await connection.query("SET LOCAL lock_timeout = '2s'");
+          return await work(connection);
+        } finally {
+          connection.release();
+        }
+      }),
+    );
   }
   async function requireAuthenticatorGrant(accountId: string, epoch: number, deadline: number) {
     if (!(await trustedAccess.authenticator?.admit(accountId, epoch, deadline)))
@@ -749,8 +750,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               if (!selected?.subjectId) throw new APIError('UNAUTHORIZED');
               const user = await ctx.context.internalAdapter.findUserById(selected.subjectId);
               if (!user) throw new APIError('UNAUTHORIZED');
-              // The session, its opening record and the opening's consent commit together or not at all.
-              await ctx.context.adapter.transaction(async () => {
+              // Session establishment joins an active ceremony transaction.
+              // A standalone operator opening owns its transaction here.
+              await runWithTransaction(ctx.context.adapter, async () => {
                 const session = await ctx.context.internalAdapter.createSession(user.id);
                 if (!session) throw new APIError('UNAUTHORIZED');
                 if (selected.opening) {
@@ -1460,7 +1462,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       account.authnEpoch <= 2147483647
     );
   }
-  async function deliverRecovery(email: string) {
+  async function deliverRecovery({ email, continuation }: ReturnType<typeof recoveryStartRequest>) {
     const found = await database.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [email]);
     const accountId = found.rows[0]?.id;
     if (
@@ -1482,7 +1484,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     const outcome = { failed: false };
     try {
       await recoveryBinding.run(
-        { accountId, epoch: account.authnEpoch, email },
+        { accountId, epoch: account.authnEpoch, email, ...(continuation ? { continuation } : {}) },
         () => getAuth().api.requestPasswordReset({ body: { email } }),
         outcome,
       );
@@ -1638,11 +1640,14 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     if (headers.has('authorization')) throw new Denied(403);
     fields(body, [...authenticatorSettings[path]]);
     const initial = await sessionProof(headers);
-    if (!interactiveSecuritySession(initial)) throw new Denied(403);
+    const hasSecurityScope = interactiveSecuritySession(initial);
+    if (!isInteractiveAuthenticationMethods(initial.amr) || (!hasSecurityScope && path !== '/authenticator/status'))
+      throw new Denied(403);
     const accountId = initial.account_id;
     const sessionId = proofSources.get(initial)!.id;
     const epoch = initial.authn_epoch;
     await requireAuthenticatorGrant(accountId, epoch, deadline);
+    if (!hasSecurityScope) return json({ account_id: accountId, session_id: sessionId, step_up_required: true });
     if (!(await trustedAccess.authenticator?.manage(initial, deadline))) throw new Denied(403);
     if (path === '/authenticator/status') {
       const factor = await authenticator.status(database, accountId);
@@ -3115,7 +3120,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           throw new Denied(403);
         // Validate before the attempt limit so a malformed address is not charged.
         if (url.pathname === '/recovery/start' && !attemptDispatch.getStore())
-          recoveryAddress(await bodyOf(new Request(request)));
+          recoveryStartRequest(await bodyOf(new Request(request)));
         const attemptPath = {
           '/signin': '/sign-in/email',
           '/signin/key': '/sign-in/email',
@@ -3204,9 +3209,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return json({}, 200);
         }
         if (url.pathname === '/recovery/start') {
-          const email = recoveryAddress(body);
+          const input = recoveryStartRequest(body);
           // Lookup, Access and delivery stay off this response. Failures are logged without the address.
-          void deliverRecovery(email).catch(() => {
+          void deliverRecovery(input).catch(() => {
             emitAuthDiagnostic('recovery_start_failed');
           });
           return recoveryJson(recoveryAcknowledgement);

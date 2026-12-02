@@ -88,6 +88,7 @@ export type {
 } from './public-filter-custody-contract.ts';
 export { observeComposedSlot, type ObservedSlotResult } from '../presentation/http/slot-observed.ts';
 export { uniqueCanonicalRows } from '../presentation/slot-bodies.ts';
+export { geoSearchPreparationNext } from './geo-execution.ts';
 
 import type { OpenSearch } from './opensearch.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';

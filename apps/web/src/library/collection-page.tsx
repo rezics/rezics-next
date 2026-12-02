@@ -40,6 +40,7 @@ import {
 import { CollectionHeader } from './collection-header';
 import { CollectionPrivateCopy } from './collection-private-copy-view';
 import { collectionPrivateCopyLabels } from './collection-private-copy-labels';
+import { privateFollowCountsHref } from './private-follow-counts-link';
 import { ResourceAccessLink } from '../accounts/resource-access/link';
 import { CollectionMembersStatus } from './collection-members-status';
 import {
@@ -279,6 +280,8 @@ function CollectionPageLifetime({
     Boolean(viewerId && session.csrfToken && current() && (sourceCurrent?.() ?? true)),
   );
   const updateAdmitted = admitsCollectionOperation(page.viewerActions, 'collection:update', 'collection.update');
+  const followCountsHref =
+    updateAdmitted && isCurrent() ? privateFollowCountsHref({ targetType: 'collection', targetId: page.id }) : null;
   // The editor also needs the loaded private metadata, independently of native action admission.
   const owner = updateAdmitted && page.visibility !== null && (page.memberState ?? 'ready') === 'ready';
   const ownerCurrent = owner && isCurrent();
@@ -1600,6 +1603,9 @@ function CollectionPageLifetime({
                           disabled: !hydrated || pending || editing || adding,
                         },
                       ]
+                    : []),
+                  ...(followCountsHref
+                    ? [{ type: 'link' as const, label: m.library_follow_counts_heading(), href: followCountsHref }]
                     : []),
                   ...pinActions.entries,
                   {

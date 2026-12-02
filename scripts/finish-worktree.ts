@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
-import { acquireDirectoryLease } from '../tools/goal/src/lease.ts';
+import { acquireDirectoryLease, acquireDirectoryLeaseWaiting, type DirectoryLease } from '../tools/goal/src/lease.ts';
 import { loadSettings } from '../tools/goal/src/settings.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 
@@ -262,7 +262,6 @@ function advancePrimary(root: string, expected: string, target: string) {
 function finishWorktree(name: string, retirementOnly: boolean) {
   const invocation = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
   const root = worktrees(invocation)[0]!.path;
-  if (!retirementOnly) requirePrimary(root);
   const valid = gitResult(root, ['check-ref-format', '--branch', name]);
   if (valid.status !== 0 || valid.stdout.trimEnd() !== name || protectedPrefixes.has(name.split('/')[0]!))
     throw new Error('Expected an unprotected local task branch name');
@@ -272,7 +271,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
   const branch = 'refs/heads/' + name;
   const taskState = join(root, '.temp', 'finish-worktree', createHash('sha256').update(branch).digest('hex'));
   const taskLease = acquireDirectoryLease(taskState + '.lease', settings.policy?.leases);
-  let trainLease: ReturnType<typeof acquireDirectoryLease> | undefined;
+  let trainLease: DirectoryLease | undefined;
   try {
     if (invocation !== root && git(invocation, 'symbolic-ref', 'HEAD').trim() !== branch)
       throw new Error('Run finish-worktree from the primary checkout or the nominated task worktree');
@@ -287,7 +286,11 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     if (retirementOnly && !localRetirement)
       throw new Error('--no-update-primary only retires tasks already published on dev without a remote task branch');
     if (!localRetirement)
-      trainLease = acquireDirectoryLease(join(settings.stateDirectory, 'train.lease'), settings.policy?.leases);
+      trainLease = acquireDirectoryLeaseWaiting(
+        join(settings.stateDirectory, 'train.lease'),
+        undefined,
+        settings.policy?.leases,
+      );
     let primaryTip = localRetirement ? undefined : requirePrimary(root);
     const live = localRetirement ?? fetchDev(root, branch);
     const approvedRemoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
@@ -295,11 +298,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     expectRemoteTask(live, remoteTip, branch);
     if (live.task !== undefined && !ancestor(root, live.task, approval.tip))
       throw new Error('Origin task branch differs from the approved source history: ' + branch);
-    if (
-      primaryTip !== undefined &&
-      !ancestor(root, primaryTip, live.dev) &&
-      !ancestor(root, primaryTip, approval.tip)
-    )
+    if (primaryTip !== undefined && !ancestor(root, primaryTip, live.dev) && !ancestor(root, primaryTip, approval.tip))
       throw new Error(
         'Primary dev has unpublished or divergent commits outside the nominated task; integrate and review them first',
       );

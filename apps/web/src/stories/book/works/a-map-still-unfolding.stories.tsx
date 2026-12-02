@@ -16,9 +16,10 @@ export const Home: Story = {
   render: () => <BookStory state="sparse" member={false} />,
   play: async (context) => {
     await atView(context, 'overview');
-    await expect(
-      await within(context.canvasElement).findByRole('heading', { level: 1, name: 'A Map Still Unfolding' }),
-    ).toBeVisible();
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'A Map Still Unfolding' })).toBeVisible();
+    await expect(canvas.queryByRole('region', { name: m.subject_about_author() })).toBeNull();
+    await expect(canvas.queryByRole('region', { name: 'Readers also enjoyed' })).toBeNull();
   },
 };
 
@@ -32,6 +33,11 @@ export const ShortSynopsis: Story = {
     const byline = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-creators"]')!);
     await expect(byline.getAllByRole('link')).toHaveLength(1);
     await expect(byline.getByRole('link', { name: bookAuthor.label })).toBeVisible();
+    const author = within(await canvas.findByRole('region', { name: m.subject_about_author() }));
+    await expect(author.getByRole('link', { name: bookAuthor.label })).toBeVisible();
+    await expect(await author.findByText('68 books')).toBeVisible();
+    await expect(author.queryByText(/followers/)).toBeNull();
+    await expect(author.queryByRole('button', { name: m.library_follow() })).toBeNull();
     await expect(canvas.getByText(bookShortSynopsis)).toBeVisible();
     await expect(canvas.queryByText(m.subject_summary_expand(), { exact: true })).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();

@@ -13,16 +13,22 @@ The [Accounts contract](../accounts.md#launcher-device-authorization) and
   and refusal of a stale review. The Launcher tests exercise the headless entry over its fixture HTTP issuer,
   the Library call, optional revocation, and device polling cadence.
 - The native Auth test binds distinct browser sessions and accounts to two outstanding device requests. It covers
-  denial, expiry, pacing, missing grant, one-time exchange, signed claims, targeted native session cleanup and
-  the other account's unchanged floor. Run `bun run --cwd services/auth check test/device-authorization.test.ts`.
+  denial, expiry, pacing, missing grant, one-time exchange, signed claims and the other account's unchanged
+  floor. It also exercises cancellation after browser sign-out and ownership of Security session revocation.
+  Run `bun run --cwd services/auth check test/device-authorization.test.ts`.
 - The native Access tests use ordinary Global grant and revoke and read the original bearer after a device
   floor advance. Run the Kernel check selectors `test/access/gates/granting.test.ts` and
   `test/access/grant-event-schemas.test.ts` through the shared placement.
-- Pending integrated acceptance uses the explicit
-  [development registration](../development/local-stack.md) and the real Launcher command with a separate Auth
-  browser. Use two independent humans, give each the ordinary Library permissions, and observe the original
-  Kernel bearer before and after explicit revocation. Capture supported result fields without copying codes or
-  credentials. The maintainer deferred new acceptance while source integration proceeds.
+- The [composed device walk](../../apps/web/scripts/device-authorization-walk.ts) uses the real Launcher command,
+  two independent browser contexts, native Auth and Kernel. It exercises cross-account refusal and reads with
+  the original Launcher bearers after Alice revokes her session. It reports outcomes without recording codes
+  or credentials. Integrated acceptance remains pending under the maintainer's verification deferral.
+  Run the walk with shared capacity and both native and browser admission.
+
+  ```sh
+  REZICS_WALK_DEVICE_AUTHORIZATION=1 bun services/auth/scripts/dev-stack.ts walk -- \
+    bun apps/web/scripts/device-authorization-walk.ts
+  ```
 
 ## First-public journeys
 
@@ -203,10 +209,12 @@ stays stale, rotates its backup codes, replaces its phone and disables the facto
 Global grant and authentication floor. On an admitted shared check host, run
 `bun run --cwd services/auth check --tests-only test/authenticator.test.ts`. The native suite uses migrated Auth and
 Kernel stores, registered human accounts, the exact platform grant, a synthetic RFC 6238 phone and real Website
-authorization and token issuance. It covers enrollment, two distinct cookies, token revocation, single-use codes,
-TOTP and challenge replay, a shared account attempt budget, factor replacement, backup rotation and platform revocation.
-The Launcher case refuses device approval before factor completion and verifies the completed browser's AMR and
-freshness in the redeemed token through native Access. Native execution is pending for the source batch.
+authorization and token issuance. It covers the exact grant from an ordinary sign-in through Security step-up,
+enrollment, two distinct cookies, token revocation, single-use codes, TOTP and challenge replay, a shared account
+attempt budget, factor replacement, backup rotation and platform revocation.
+If the final platform check refuses a step-up, the previous session, challenge and backup code survive for a later
+authorized retry. The Launcher case refuses device approval before factor completion and verifies the completed
+browser's AMR and freshness in the redeemed token through native Access. Native execution is pending for the source batch.
 
 **Web evidence.** The installed sign-in and Security stories are
 [sign-in entry](../../apps/auth/src/stories/account/sign-in/sign-in-entry.stories.tsx) and

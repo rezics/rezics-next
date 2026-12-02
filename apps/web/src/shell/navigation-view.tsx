@@ -1,5 +1,5 @@
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import { FilePenLine, FileText, Folders, House, Inbox, Library, ReceiptText, ShieldCheck } from 'lucide-react';
+import { FilePenLine, FileText, Folders, House, Inbox, Library, Map, ReceiptText, ShieldCheck } from 'lucide-react';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { knowledgeNavigation } from '../knowledge/navigation';
@@ -97,6 +97,27 @@ export const defaultNavigation = createNavigation([
     match: 'prefix',
     signedIn: true,
     desktopOnly: true,
+  },
+  {
+    id: 'shell.geography',
+    kind: 'navigation',
+    group: 'personal',
+    order: 25,
+    href: '/geography',
+    label: ({ locale }) => m.geography_title({}, { locale }),
+    icon: Map,
+    signedIn: true,
+    operation: 'geo.query',
+  },
+  {
+    id: 'shell.geography-review',
+    kind: 'navigation',
+    group: 'personal',
+    order: 26,
+    href: '/geography/review',
+    label: ({ locale }) => m.geography_adoptable({}, { locale }),
+    signedIn: true,
+    operation: 'geo.place_candidate',
   },
   {
     id: 'shell.catalogue-moderation',

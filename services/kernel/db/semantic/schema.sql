@@ -2746,6 +2746,18 @@ WITH capture AS MATERIALIZED (
 SELECT EXISTS (
   SELECT FROM titles o
   CROSS JOIN LATERAL (
+    -- An authored condition may group the same leaves in a positive conjunction.
+    WITH RECURSIVE conjuncts(leaf) AS (
+      SELECT child FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(o.filter)='array' THEN o.filter ELSE '[]'::jsonb END
+      ) root(child)
+      UNION ALL
+      SELECT child FROM conjuncts
+      CROSS JOIN LATERAL jsonb_array_elements(CASE
+        WHEN jsonb_typeof(leaf->'and')='array' AND leaf=jsonb_build_object('and',leaf->'and')
+        THEN leaf->'and' ELSE '[]'::jsonb END
+      ) nested(child)
+    )
     SELECT count(*) AS count,
       count(*) FILTER (WHERE leaf='{"type":{"in":["schema:Book"]}}'::jsonb) AS book,
       count(*) FILTER (WHERE leaf=jsonb_build_object('statement',
@@ -2763,8 +2775,10 @@ SELECT EXISTS (
           AND (NOT words ? 'lte' OR jsonb_typeof(words->'lte')='number')
           AND (NOT words ?& ARRAY['gte','lte'] OR words->'gte'<=words->'lte')
         END) AS word_count
-    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(o.filter)='array' THEN o.filter ELSE '[]'::jsonb END) leaf
+    FROM conjuncts
     CROSS JOIN LATERAL (VALUES (leaf#>'{statement,in}',leaf#>'{statement,range}')) statement(tag,words)
+    WHERE NOT (leaf ? 'and' AND jsonb_typeof(leaf->'and')='array' AND leaf->'and'<>'[]'::jsonb
+      AND leaf=jsonb_build_object('and',leaf->'and'))
   ) leaves
   WHERE o.plan->'filterDocument'=jsonb_build_object('and',o.filter)
     AND leaves.count=3 AND leaves.book=1 AND leaves.keywords=1 AND leaves.word_count=1

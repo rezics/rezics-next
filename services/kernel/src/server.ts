@@ -1,3 +1,5 @@
+import { composeGeoSearch } from './composition/geo-search.ts';
+import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from './composition/geo-transport.ts';
 import { composeRatingDependencies } from './composition/rating.ts';
 import { createNativeRatingCapabilities } from './rating/module.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from './commerce/money.ts';
@@ -89,6 +91,7 @@ export type ServerConfig = {
   routeKey: Uint8Array;
   tokens: KeyRing;
   footprintSteamKey?: string;
+  geo?: GeoServiceConfig;
   searchNativePorts?: SearchNativePorts;
   observeDiscoveryServing?(observation: DiscoveryServingObservation): void;
   receiptKeys?: KeyRing;
@@ -143,6 +146,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
       throw new ConfigError('KERNEL_NORMAL_QUEUE_LIMIT');
   }
   const search = readSearchConfig(env);
+  const geo = readGeoServiceConfig(env);
   const commerce = readCommerceConfig(env);
   const footprintSteamKey = env.FOOTPRINT_STEAM_API_KEY;
   if (footprintSteamKey !== undefined && !/^[0-9a-fA-F]{32}$/.test(footprintSteamKey))
@@ -188,6 +192,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     moneyPolicy: readCommerceMoneyPolicy(env),
     content: readContentConfig(env),
     ...(search === undefined ? {} : { search }),
+    ...(geo === undefined ? {} : { geo }),
   };
 }
 
@@ -286,6 +291,8 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
     void workClient.catch(() => {});
     const client = workClient;
     await client;
+    const geoSpatial = config.geo === undefined ? undefined : createGeoProjection(config.geo);
+    const geographicSearch = geoSpatial && composeGeoSearch({ pool, projection: geoSpatial, clock: defaults.clock });
     const creditSearch = searchConfig === undefined ? undefined : createKernelCreditSearchSource(pool, config.routeKey);
     const rated =
       searchConfig === undefined
@@ -295,6 +302,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
       openSearch === undefined || searchConfig === undefined || rated === undefined
         ? undefined
         : createSearchService({
+            ...(geographicSearch ? { geo: () => geographicSearch } : {}),
             disclosure: defaults.searchDisclosure(openSearch),
             pool,
             client: openSearch,
@@ -357,6 +365,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
           .view(pool)
       : undefined;
     app = createKernel({
+      ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),
       ...(config.normalQueueLimit === undefined

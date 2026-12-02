@@ -5163,7 +5163,7 @@ CREATE TABLE public.session (
     erasure_role_xid bigint,
     erasure_client_owner_id text,
     erasure_source_client_owner_id text,
-    CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND ("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text])))),
+    CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND ("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text, 'pwd otp mfa'::text, 'pop otp mfa'::text])))),
     CONSTRAINT session_erasure_client_owner_id_check CHECK ((octet_length(erasure_client_owner_id) <= 1024)),
     CONSTRAINT session_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
     CONSTRAINT session_erasure_source_client_owner_id_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024))

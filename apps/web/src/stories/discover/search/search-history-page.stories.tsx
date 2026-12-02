@@ -1,0 +1,73 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
+import {
+  committedHistoryRemovals,
+  historyQuery,
+  otherHistoryQuery,
+  prepareSearchHistory,
+  searchHistoryAccount,
+  searchHistoryReads,
+} from '../../../kernel/fake/search-history';
+import { m } from '../../../paraglide/messages.js';
+import { PageStory } from '../../page';
+
+const meta = {
+  title: 'Discover/Search/Search History',
+  id: 'pages-discover-search-history',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const history = prepareSearchHistory();
+const emptyHistory = prepareSearchHistory(true);
+
+function HistoryPage({ empty = false }: { empty?: boolean }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={searchHistoryAccount}
+      credentialMode="session"
+      path="/search/history"
+      prepareFixture={empty ? emptyHistory : history}
+    />
+  );
+}
+
+export const SyncedHistory: Story = {
+  render: () => <HistoryPage />,
+  play: async ({ canvas }) => {
+    const history = within(await canvas.findByRole('region', { name: m.search_history() }));
+    await expect(history.getByRole('heading', { level: 1, name: m.search_history() })).toBeVisible();
+    await expect(await history.findByRole('link', { name: historyQuery })).toBeVisible();
+    await expect(history.getByRole('link', { name: otherHistoryQuery })).toBeVisible();
+  },
+};
+
+export const Empty: Story = {
+  render: () => <HistoryPage empty />,
+  play: async ({ canvas }) => {
+    const history = within(await canvas.findByRole('region', { name: m.search_history() }));
+    await waitFor(() => expect(searchHistoryReads()).toBeGreaterThan(0));
+    await waitFor(() => expect(history.queryByText(m.header_search_loading())).toBeNull());
+    await expect(await history.findByText(m.search_history_empty())).toBeVisible();
+    await expect(history.getByRole('button', { name: m.search_history_clear() })).toBeDisabled();
+  },
+};
+
+export const RemoveOne: Story = {
+  tags: ['!dev'],
+  render: () => <HistoryPage />,
+  play: async ({ canvas, userEvent }) => {
+    const history = within(await canvas.findByRole('region', { name: m.search_history() }));
+    const removed = m.search_history_remove({ name: historyQuery });
+    const retained = m.search_history_remove({ name: otherHistoryQuery });
+    await userEvent.click(await history.findByRole('button', { name: removed }));
+    await expect(
+      await history.findByText(m.search_history_management_removed({ name: historyQuery })),
+    ).toBeInTheDocument();
+    await expect(history.queryByRole('link', { name: historyQuery })).toBeNull();
+    await expect(history.getByRole('button', { name: retained })).toHaveFocus();
+    await waitFor(() => expect(committedHistoryRemovals()).toBe(1));
+  },
+};
