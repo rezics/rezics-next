@@ -166,7 +166,7 @@ const openingThreads = classicBooks.flatMap((book) => {
   return entries.map(({ kind, title, text, units, ids, author }) => {
     const row = withBookReviewAuthor(communityThread(kind, false, subject), author);
     const id = classicFixtureId(book.id, ids[0]!);
-    const vote = units === null ? null : { questionId: classicFixtureId(book.id, 540), units, revision: 1 };
+    const vote = units === null ? null : { questionId: QUESTION, units, revision: 1 };
     return {
       ...row,
       id,
@@ -186,13 +186,7 @@ const openingThreads = classicBooks.flatMap((book) => {
               citation: vote
                 ? {
                     state: 'available' as const,
-                    question: {
-                      id: vote.questionId,
-                      revision: 1,
-                      label: 'How much did you like this work?',
-                      grain: 'work' as const,
-                      scale: { min: 1, max: 20, displayStep: 1 },
-                    },
+                    question: standardRatingQuestion,
                     units: vote.units,
                     voteRevision: vote.revision,
                   }

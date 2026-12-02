@@ -18,7 +18,7 @@ export function bookStarUnits(question: RatingQuestion): number[] | undefined {
 
 function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {
   return (
-    <span className="relative block size-[1em]" aria-hidden="true">
+    <span data-slot="book-rating-mark" className="relative block size-[1em]" aria-hidden="true">
       <Star className={cn('size-full', filledBase && 'fill-current text-muted-foreground/40')} />
       <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${portion * 100}%` }}>
         <Star className="size-[1em] max-w-none fill-current" />

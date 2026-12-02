@@ -2685,6 +2685,7 @@ export declare const SubjectThreadsQuerySchema: import("typebox").TObject<{
     board: import("typebox").TOptional<import("typebox").TString>;
     q: import("typebox").TOptional<import("typebox").TString>;
     ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+    stars: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     reviewTotal: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
@@ -2776,6 +2777,7 @@ export declare function SubjectThreadsResponseSchema(): import("typebox").TObjec
     reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
         q: import("typebox").TOptional<import("typebox").TString>;
         ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
+        stars: import("typebox").TOptional<import("typebox").TInteger>;
     }>>;
     entry: import("typebox").TUnsafe<SubjectThreadEntry>;
     threads: import("typebox").TArray<import("typebox").TUnsafe<SubjectThreadCardEntry>>;

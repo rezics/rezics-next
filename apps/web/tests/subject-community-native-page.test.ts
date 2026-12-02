@@ -285,7 +285,11 @@ test('native community windows fail malformed sources locally and retain honest 
 });
 
 test('a filtered Subject Reviews region requires the native acknowledgement and keeps its cursor in scope', () => {
-  const reviewQuery = { q: 'a literal title [', ratingQuestionId: '00000000-0000-7000-8000-000000000001' };
+  const reviewQuery = {
+    q: 'a literal title [',
+    ratingQuestionId: '00000000-0000-7000-8000-000000000001',
+    stars: 4 as const,
+  };
   const expected = {
     kind: 'subjectThreads',
     id: communitySubject.id,
@@ -306,6 +310,10 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
   expect(
     composedCommunityRegion({ status: 200, body: { ...body, reviewQuery: { q: 'wrong title' } } }, expected).state,
   ).toBe('unavailable');
+  expect(
+    composedCommunityRegion({ status: 200, body: { ...body, reviewQuery: { ...reviewQuery, stars: 5 } } }, expected)
+      .state,
+  ).toBe('unavailable');
   const { reviewQuery: _filter, ...plain } = expected;
   expect(composedCommunityRegion(read, plain).state).toBe('unavailable');
 
@@ -313,9 +321,14 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
   const href = `${path}?q=stale#subject-community-reviews`;
   const links = communityRegionLinks({ href, paged: true, node: 'reviews', region });
   const next = new URL(links.next, 'https://rezics.invalid');
-  expect(Object.fromEntries(next.searchParams)).toEqual({ ...reviewQuery, node: 'reviews', cursor: 'next-cursor' });
+  expect(Object.fromEntries(next.searchParams)).toEqual({
+    ...reviewQuery,
+    stars: '4',
+    node: 'reviews',
+    cursor: 'next-cursor',
+  });
   const restart = new URL(links.restart, 'https://rezics.invalid');
-  expect(Object.fromEntries(restart.searchParams)).toEqual(reviewQuery);
+  expect(Object.fromEntries(restart.searchParams)).toEqual({ ...reviewQuery, stars: '4' });
   expect(subjectVisitReturn(links.next, 'en')).toBe(links.next);
   expect(subjectVisitReturn(links.next.replace('/reviews?', '/discussion?'), 'en')).toBeUndefined();
 });

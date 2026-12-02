@@ -1,8 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
-export type SubjectReviewQuery = Readonly<{ q?: string; ratingQuestionId?: string }>;
+export const BOOK_REVIEW_QUESTION_ID = '00000000-0000-7000-8000-000000000001';
+export const BOOK_REVIEW_STAR_BANDS = [5, 4, 3, 2, 1] as const;
+export type BookReviewStarBand = (typeof BOOK_REVIEW_STAR_BANDS)[number];
+export type SubjectReviewQuery = Readonly<{ q?: string; ratingQuestionId?: string; stars?: BookReviewStarBand }>;
 
 export const SUBJECT_REVIEW_TITLE_LIMIT = 128;
 const CONTENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\s\S])/u;
+
+/** The standard work question has an immutable 0–20 unit scale. */
+export function standardBookReviewRating(citation: { questionId: string; units: number } | null | undefined) {
+  if (
+    citation?.questionId === BOOK_REVIEW_QUESTION_ID &&
+    Number.isInteger(citation.units) &&
+    citation.units >= 0 &&
+    citation.units <= 20
+  )
+    return citation.units / 4;
+}
+
+/** The displayed bands end at each whole star. Include zero in the first band. */
+export function bookReviewStarBand(rating: number): BookReviewStarBand {
+  return Math.max(1, Math.ceil(rating)) as BookReviewStarBand;
+}
 
 export function normalizeReviewTitle(title: string): string {
   return title.normalize('NFC').toLowerCase().normalize('NFC');
@@ -13,10 +32,10 @@ export function parseSubjectReviewQuery(input: unknown): SubjectReviewQuery | un
   if (input === undefined) return undefined;
   if (input === null || typeof input !== 'object' || Array.isArray(input))
     throw new TypeError('Invalid Subject review query');
-  if (Object.keys(input).some((key) => key !== 'q' && key !== 'ratingQuestionId'))
+  if (Object.keys(input).some((key) => key !== 'q' && key !== 'ratingQuestionId' && key !== 'stars'))
     throw new TypeError('Invalid Subject review query');
 
-  const { q, ratingQuestionId } = input as Record<string, unknown>;
+  const { q, ratingQuestionId, stars } = input as Record<string, unknown>;
   let title: string | undefined;
   if (q !== undefined) {
     if (typeof q !== 'string' || q.length > SUBJECT_REVIEW_TITLE_LIMIT || /\p{Cc}/u.test(q))
@@ -26,9 +45,17 @@ export function parseSubjectReviewQuery(input: unknown): SubjectReviewQuery | un
   }
   if (ratingQuestionId !== undefined && (typeof ratingQuestionId !== 'string' || !CONTENT_ID.test(ratingQuestionId)))
     throw new TypeError('Invalid review rating question');
-  if (title === undefined && ratingQuestionId === undefined) return undefined;
+  let band: BookReviewStarBand | undefined;
+  if (stars !== undefined) {
+    const value = typeof stars === 'string' && /^[1-5]$/u.test(stars) ? Number(stars) : stars;
+    band = BOOK_REVIEW_STAR_BANDS.find((candidate) => candidate === value);
+    if (band === undefined || (ratingQuestionId !== undefined && ratingQuestionId !== BOOK_REVIEW_QUESTION_ID))
+      throw new TypeError('Invalid review star band');
+  }
+  if (title === undefined && ratingQuestionId === undefined && band === undefined) return undefined;
   return {
     ...(title === undefined ? {} : { q: title }),
     ...(ratingQuestionId === undefined ? {} : { ratingQuestionId }),
+    ...(band === undefined ? {} : { stars: band }),
   };
 }

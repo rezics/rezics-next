@@ -16,7 +16,7 @@ import type { PageAuthor } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
 import { BookRatingMarks } from './book-rating-stars';
-import { QUESTION, validRatingUnits, type RatingQuestion } from './subject-ratings';
+import { standardBookReviewRating } from '@rezics/composition';
 
 type ReviewProfile = {
   authorId: string;
@@ -157,7 +157,6 @@ export function SubjectReviewRow({
   details,
   actions,
   book = false,
-  bookQuestion,
   headingLevel,
 }: {
   thread: CommunityThread;
@@ -168,7 +167,6 @@ export function SubjectReviewRow({
   details: ReactNode;
   actions: ReactNode;
   book?: boolean;
-  bookQuestion?: RatingQuestion | undefined;
   headingLevel: 2 | 3;
 }) {
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
@@ -224,7 +222,7 @@ export function SubjectReviewRow({
           data-slot="subject-review-metadata"
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
-          <SubjectReviewScore thread={thread} locale={locale} book={book} bookQuestion={bookQuestion} />
+          <SubjectReviewScore thread={thread} locale={locale} book={book} />
           <time
             className="ms-auto text-sm text-muted-foreground"
             dateTime={thread.createdAt}
@@ -277,33 +275,12 @@ export function SubjectReviewRow({
   );
 }
 
-function SubjectReviewScore({
-  thread,
-  locale,
-  book,
-  bookQuestion,
-}: {
-  thread: CommunityThread;
-  locale: string;
-  book: boolean;
-  bookQuestion?: RatingQuestion | undefined;
-}) {
-  const citation = thread.card?.citation;
-  const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
-  if (!recorded) return null;
+function SubjectReviewScore({ thread, locale, book }: { thread: CommunityThread; locale: string; book: boolean }) {
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const question = citation?.state === 'available' ? citation.question : bookQuestion;
-  if (
-    book &&
-    question?.id === QUESTION &&
-    recorded.questionId === question.id &&
-    question.scale.max > question.scale.min &&
-    recorded.revision === question.revision &&
-    validRatingUnits(recorded.units, question.scale)
-  ) {
-    const { min, max } = question.scale;
-    const stars = (5 * (recorded.units - min)) / (max - min);
+  if (book) {
+    const stars = thread.bookRating ?? standardBookReviewRating(thread.voteCitation);
+    if (stars === undefined) return null;
     return (
       <span data-slot="review-score" title={`${number.format(stars)} / ${number.format(5)}`}>
         <BookRatingMarks value={stars} className="text-lg" />
@@ -313,6 +290,9 @@ function SubjectReviewScore({
       </span>
     );
   }
+  const citation = thread.card?.citation;
+  const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
+  if (!recorded) return null;
   const units = number.format(recorded.units);
   const scale = citation?.state === 'available' ? number.format(citation.question.scale.max) : null;
   return (

@@ -2601,6 +2601,11 @@ inline content and block boundaries break a run. Link destinations, attachments,
 superseded revisions are outside the searchable text. `ratingQuestionId` selects the exact viewer-visible
 criterion cited by the current published opening revision, including a secondary citation. The operands combine
 with AND. Content admits the question before enumeration and rechecks its authority and revision before returning.
+`stars=1..5` selects the cited standard work rating. Content uses the documented immutable standard units,
+groups each interval ending on its whole star, and includes zero in the one-star interval. The predicate runs
+on the disclosed opening citations and can match a standard citation after another criterion. Search combines
+with the star band. An explicit question id can accompany a star band only if it is the standard question.
+
 The result acknowledges the normalized filter as `reviewQuery`. The cursor binds the filter and selected question
 revision. Optional `board` continues to select creation
 advice for this Subject/place. Listing membership follows the Subject/place index.

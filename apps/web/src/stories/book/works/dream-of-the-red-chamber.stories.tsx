@@ -56,6 +56,42 @@ export const Home: Story = {
   },
 };
 
+export const CommunityReviewStars: Story = {
+  name: 'Interaction · filter book reviews by star band',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    const list = () => context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
+    const band = (stars: number) => list().querySelector<HTMLElement>(`[data-star-band="${stars}"]`)!;
+    await waitFor(() => expect(band(4)).toBeVisible());
+    await expect(list().querySelectorAll('[data-star-band]')).toHaveLength(5);
+    const leading = within(list()).getByRole('link', { name: openingReview }).closest('article')!;
+    await expect(leading.querySelector('[data-slot="review-score"]')).toHaveAttribute('title', '4.25 / 5');
+    await expect(leading.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
+    await expect(leading.querySelector('[data-slot="subject-community-preview"]')).toBeNull();
+
+    await userEvent.click(band(4));
+    await atView(context, 'reviews');
+    const short = await canvas.findByRole('link', { name: 'A slower second reading helped' });
+    await expect(short).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: openingReview })).toBeNull();
+    await waitFor(() => expect(band(4)).toHaveAttribute('aria-current', 'true'));
+    await expect(band(4)).toHaveAttribute('href', expect.stringContaining('stars=4'));
+    const search = canvas.getByRole('searchbox', { name: m.subject_book_review_search() });
+    await userEvent.type(search, 'slower second reading{Enter}');
+    await waitFor(() => expect(within(list()).getAllByRole('article')).toHaveLength(1));
+    await expect(band(4)).toHaveAttribute('aria-current', 'true');
+    const active = list().querySelector<HTMLElement>('[data-slot="book-review-active-stars"]')!;
+    await userEvent.click(within(active).getByRole('link', { name: m.subject_book_review_all_stars() }));
+    await waitFor(() => expect(band(4)).not.toHaveAttribute('aria-current'));
+    await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue(
+      'slower second reading',
+    );
+  },
+};
+
 export const OverviewDetailsAndDiscussion: Story = {
   name: 'Interaction · disclose details and open discussion',
   tags: ['interaction'],

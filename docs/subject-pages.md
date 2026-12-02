@@ -204,6 +204,10 @@ native order. The reviewer appears beside the text on desktop and above it on ph
 excerpt. Book Overview links to the canonical Reviews view after the window. Review text search opens that view and
 starts a fresh review window in the current place. When an admitted rating criterion is available, Filters uses its
 native query and retains the text query. The query matches titles and the current opening's unspoiled text.
+The Book community rating distribution links each star band to the canonical Reviews view. Selection and search
+share the same native cursor scope and preserve each other. The chart keeps its Global ratings population while
+the result window reports the admitted number of matching reviews. Book review rows show five star marks for
+cited standard work ratings, preserving partial stars. The linked review retains citation provenance.
 The review card supplies author identity, media and permitted actions.
 Reviewer totals, a follow target and reader-assigned review tags are outside that card read. Atlas and Harbour Lights
 supply those examples as local Storybook data. Following in those demos updates the shown follower count for the visit.

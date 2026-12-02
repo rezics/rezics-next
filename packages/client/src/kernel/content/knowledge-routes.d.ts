@@ -18556,6 +18556,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             board?: string;
                             q?: string;
                             ratingQuestionId?: string;
+                            stars?: string | number;
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -18572,6 +18573,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 reviewQuery?: {
                                     q?: string;
                                     ratingQuestionId?: string;
+                                    stars?: number;
                                 };
                                 entry: import("./subject-entry.ts").SubjectThreadEntry;
                                 threads: import("./subject-threads-cards.ts").SubjectThreadCardEntry[];

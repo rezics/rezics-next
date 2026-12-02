@@ -101,6 +101,11 @@ export { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from '
 export {
   normalizeReviewTitle,
   parseSubjectReviewQuery,
+  bookReviewStarBand,
+  standardBookReviewRating,
+  BOOK_REVIEW_QUESTION_ID,
+  BOOK_REVIEW_STAR_BANDS,
+  type BookReviewStarBand,
   SUBJECT_REVIEW_TITLE_LIMIT,
   type SubjectReviewQuery,
 } from './subject-review-query.ts';

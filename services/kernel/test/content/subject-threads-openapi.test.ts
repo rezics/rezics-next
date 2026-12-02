@@ -25,6 +25,8 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
   expect(operation.parameters).toContainEqual(
     expect.objectContaining({ name: 'reviewTotal', in: 'query', required: false }),
   );
+  expect(operation.parameters).toContainEqual(expect.objectContaining({ name: 'stars', in: 'query', required: false }));
+  expect(fields.reviewQuery.properties.stars).toMatchObject({ type: 'integer', minimum: 1, maximum: 5 });
   expect(fields.reviewTotal.anyOf).toHaveLength(2);
   expect(fields.reviewTotal.anyOf[0].required).toEqual(['state', 'value']);
   expect(fields.reviewTotal.anyOf[1].required).toEqual(['state']);

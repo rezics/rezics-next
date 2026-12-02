@@ -172,6 +172,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       node,
       q: search.q,
       ratingQuestionId: search.ratingQuestionId,
+      stars: search.stars,
       ...(typeof streamProperty === 'string' ? { streamProperty } : {}),
       ...(validatedStreamDirection ? { streamDirection: validatedStreamDirection } : {}),
       via: subjectVisitReturn(search.via, getLocale()),
@@ -184,6 +185,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     node: search.node,
     q: search.q,
     ratingQuestionId: search.ratingQuestionId,
+    stars: search.stars,
     streamProperty: search.streamProperty,
     streamDirection: search.streamDirection,
     via: search.via,
@@ -197,9 +199,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     const view = params.view as View;
     const cursor = validateViewCursor(deps.cursor);
     const reviewQuery = validateSubjectReviewQuery(
-      deps.q === undefined && deps.ratingQuestionId === undefined
+      deps.q === undefined && deps.ratingQuestionId === undefined && deps.stars === undefined
         ? undefined
-        : { q: deps.q, ratingQuestionId: deps.ratingQuestionId },
+        : { q: deps.q, ratingQuestionId: deps.ratingQuestionId, stars: deps.stars },
       view,
     );
     let canonical = await awaitSubjectRoute(signal, () =>

@@ -18370,6 +18370,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             board?: string;
                             q?: string;
                             ratingQuestionId?: string;
+                            stars?: string | number;
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -18386,6 +18387,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                 reviewQuery?: {
                                     q?: string;
                                     ratingQuestionId?: string;
+                                    stars?: number;
                                 };
                                 entry: import("./subject-entry.ts").SubjectThreadEntry;
                                 threads: import("./subject-threads-cards.ts").SubjectThreadCardEntry[];
@@ -41723,6 +41725,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             board?: string;
                             q?: string;
                             ratingQuestionId?: string;
+                            stars?: string | number;
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -41739,6 +41742,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                 reviewQuery?: {
                                     q?: string;
                                     ratingQuestionId?: string;
+                                    stars?: number;
                                 };
                                 entry: import("./subject-entry.ts").SubjectThreadEntry;
                                 threads: import("./subject-threads-cards.ts").SubjectThreadCardEntry[];

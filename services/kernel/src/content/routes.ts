@@ -1,3 +1,4 @@
+import type { BookReviewStarBand } from '@rezics/composition';
 import { memoizedValue } from '../memoized.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { readEditionSourceIdentity } from './edition-reads.ts';
@@ -2061,6 +2062,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 reviewQuery: {
                   ...(query.q === undefined ? {} : { q: query.q }),
                   ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
+                  ...(query.stars === undefined ? {} : { stars: query.stars as BookReviewStarBand }),
                 },
                 ...(query.reviewTotal === '1' ? { includeReviewTotal: true as const } : {}),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),

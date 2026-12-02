@@ -2,6 +2,7 @@ import {
   LITERARY_REVIEW_PREVIEW_LIMIT,
   literaryReaderType,
   parseSubjectReviewQuery,
+  standardBookReviewRating,
   planReads,
   platformRegistry,
   type CompositionDocument,
@@ -69,6 +70,7 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   licence: string;
   postRevisionId?: string;
   voteCitation?: CommunityVoteCitation | null;
+  bookRating?: number;
   reactions?: CommunityReactionCounts;
   viewerReaction?: ReactionKind | null;
   card?: CommunityCard;
@@ -372,6 +374,14 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
   const parentContext = nativeCard ? projectCommunityParentContext(thread.card) : undefined;
   const review = expected.threadKind === 'review';
   const reviewBodyAdmitted = review && (!nativeCard || nativeCard.presentation);
+  const citations =
+    Array.isArray(post.voteCitations) && post.voteCitations.length <= 5 ? post.voteCitations : [post.voteCitation];
+  const standardRating = review
+    ? citations
+        .filter(communityCitation)
+        .map(standardBookReviewRating)
+        .find((rating) => rating !== undefined)
+    : undefined;
   const summary = review
     ? reviewBodyAdmitted
       ? documentExcerpt(post.body, 280).text
@@ -388,6 +398,7 @@ function project(thread: unknown, expected: CommunityRequest, admitViewer: boole
     summary,
     licence: post.licence,
     ...(nativeId(post.revisionId) ? { postRevisionId: post.revisionId } : {}),
+    ...(standardRating === undefined ? {} : { bookRating: standardRating }),
     ...(citationPresent ? { voteCitation: post.voteCitation as CommunityVoteCitation | null } : {}),
     ...(reactionsPresent ? { reactions: reactions! } : {}),
     ...(admitViewer && viewerPresent ? { viewerReaction: thread.viewerReaction as ReactionKind | null } : {}),
@@ -529,7 +540,8 @@ function decodeCommunityRegion(
     if (
       (read.body.reviewQuery !== undefined && !acknowledged) ||
       acknowledged?.q !== expected.reviewQuery?.q ||
-      acknowledged?.ratingQuestionId !== expected.reviewQuery?.ratingQuestionId
+      acknowledged?.ratingQuestionId !== expected.reviewQuery?.ratingQuestionId ||
+      acknowledged?.stars !== expected.reviewQuery?.stars
     )
       return { state: 'unavailable' };
   } catch {

@@ -463,6 +463,8 @@ function requestFor(
       if (descriptor.reviewQuery?.q !== undefined) url.searchParams.set('q', descriptor.reviewQuery.q);
       if (descriptor.reviewQuery?.ratingQuestionId !== undefined)
         url.searchParams.set('ratingQuestionId', descriptor.reviewQuery.ratingQuestionId);
+      if (descriptor.reviewQuery?.stars !== undefined)
+        url.searchParams.set('stars', String(descriptor.reviewQuery.stars));
       if (includeReviewTotals && descriptor.threadKind === 'review' && descriptor.cursor === undefined)
         url.searchParams.set('reviewTotal', '1');
     }
