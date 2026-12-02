@@ -18,7 +18,7 @@ import {
   bookSubjectRead,
 } from '../src/kernel/fixtures/book-showcase';
 import { classicBook, classicFixtureId } from '../src/kernel/fixtures/classic-books';
-import { atlasReviewExamples, chamberReviewExamples } from '../src/kernel/fake/book-review-fixtures';
+import { atlasReviewPopulation, chamberReviewExamples } from '../src/kernel/fake/book-review-fixtures';
 import { bookShowcasePage, prepareBookShowcase, routes, selectBookShowcase } from '../src/kernel/fake/book-showcase';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { subjectTabs } from '../src/features/pages/views';
@@ -71,7 +71,7 @@ test('both Book fixtures serve ten native reviews and a distinct continuation wi
   const kernel = client();
   const chamber = classicBook('dream-of-the-red-chamber');
   for (const [id, firstId, firstTitle, examples] of [
-    [book.id, bookId(1000), atlasReviewExamples[0]!.title, atlasReviewExamples.slice(1)],
+    [book.id, bookId(1000), atlasReviewPopulation[0]!.title, atlasReviewPopulation.slice(1)],
     [chamber.id, classicFixtureId(chamber.id, 500), 'A family seen from inside its household', chamberReviewExamples],
   ] as const) {
     const titles = [firstTitle, ...examples.map(({ title }) => title)];
@@ -86,9 +86,18 @@ test('both Book fixtures serve ten native reviews and a distinct continuation wi
 
     const next = await threads.get({ query: { ...query, cursor: start.next! } });
     expect(next.status).toBe(200);
-    expect(next.data!.threads.map(({ title }) => title)).toEqual(titles.slice(10));
-    expect(next.data!.next).toBeNull();
     const rows = [...start.threads, ...next.data!.threads];
+    let cursor = next.data!.next;
+    while (cursor && rows.length < titles.length) {
+      const more = await threads.get({ query: { ...query, cursor } });
+      expect(more.status).toBe(200);
+      expect(more.data!.threads.length).toBeGreaterThan(0);
+      rows.push(...more.data!.threads);
+      cursor = more.data!.next;
+    }
+    expect(cursor).toBeNull();
+    expect(rows.map(({ title }) => title)).toEqual(titles);
+    if (id === book.id) expect(rows).toHaveLength(181);
     expect(new Set(rows.map(({ id }) => id)).size).toBe(titles.length);
     const authorIds = [...new Set(rows.map(({ authorId }) => authorId))];
     expect(authorIds.length).toBeGreaterThan(2);
@@ -128,8 +137,8 @@ test('the Atlas rating distribution has its own populated source', async () => {
     .ratings.get({ query: { question: QUESTION, population: [GLOBAL] } });
   expect(result.status).toBe(200);
   const [figure] = result.data!.figures;
-  expect(figure?.count).toBe(1_165_746);
-  expect(figure?.histogram?.filter((count) => count > 0)).toEqual([42_673, 67_619, 167_377, 312_625, 575_452]);
+  expect(figure?.count).toBe(922);
+  expect(figure?.histogram?.filter((count) => count > 0)).toEqual([18, 47, 131, 346, 380]);
   expect(figure?.histogram?.reduce((sum, count) => sum + count, 0)).toBe(figure?.count!);
 });
 
