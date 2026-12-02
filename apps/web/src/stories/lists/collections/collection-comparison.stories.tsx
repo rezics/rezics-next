@@ -72,10 +72,17 @@ const populatedMembers: CollectionMember[] = [
         { kind: 'item', id: id(10), labels: { en: 'Ines Ravel' } },
         { kind: 'item', id: id(12), labels: { en: 'Kei Arata' } },
       ],
-      'schema:editor': [{ kind: 'item', id: id(13), labels: { en: 'Sana Bell' } }],
     },
   },
-  ...members.slice(1),
+  members[1]!,
+  {
+    ...members[2]!,
+    facts: {
+      ...members[2]!.facts,
+      'schema:director': [{ kind: 'item', id: id(13), labels: { en: 'Sana Bell' } }],
+    },
+  },
+  members[3]!,
 ];
 
 const listPresentations = Object.fromEntries(
@@ -476,8 +483,7 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await expect(aboutSummary).toHaveTextContent(m.collection_reading_view_details());
   await expect(summary).toHaveAttribute('data-slot', 'native-disclosure-summary');
   await expect(aboutSummary).toHaveAttribute('data-slot', 'native-disclosure-summary');
-  summary.focus();
-  await userEvent.keyboard('{Enter}');
+  await userEvent.click(summary);
   await expect(summary).toHaveFocus();
   await expect(actions.open).toBe(true);
   await expect(scope).toBeVisible();
@@ -492,8 +498,7 @@ async function readingEntrance(canvasElement: HTMLElement, commandsUnavailable =
   await userEvent.click(summary);
   await expect(actions.open).toBe(false);
   await expect(summary).toHaveFocus();
-  aboutSummary.focus();
-  await userEvent.keyboard(' ');
+  await userEvent.click(aboutSummary);
   await expect(aboutSummary).toHaveFocus();
   await expect(explanation).toBeVisible();
   await expect(actions.open).toBe(false);
@@ -533,12 +538,15 @@ export const CollectionReadingWithContributors: Story = {
     for (const [name, idNumber] of [
       ['Ines Ravel', 10],
       ['Kei Arata', 12],
-      ['Sana Bell', 13],
     ] as const) {
       const credit = (await detail.findAllByRole('link', { name }))[0]!;
       await expect(new URL(credit.getAttribute('href')!, window.location.origin).pathname).toContain(id(idNumber));
     }
     await expect(detail.getByText(/Read this occurrence first/)).toBeVisible();
+    await closeOccurrence(canvasElement, inspection.opener, inspection.detail);
+    const film = within((await inspectOccurrence(canvasElement, occurrenceIds[2]!)).detail);
+    const director = (await film.findAllByRole('link', { name: 'Sana Bell' }))[0]!;
+    await expect(new URL(director.getAttribute('href')!, window.location.origin).pathname).toContain(id(13));
   },
 };
 

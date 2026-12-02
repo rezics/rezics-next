@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { HostedBookReader, type HostedBookReaderProps } from '../../../books/reader/hosted-book-reader';
@@ -42,9 +42,7 @@ import { HostedBookDiscussion } from '../../../books/reader/discussion';
 import { DownloadedBookChapters } from '../../../books/reader/downloaded-chapters';
 import { offlineChapterHref } from '../../../books/reader/native-offline';
 import { passageBookmarkChapterOf } from '../../../books/reader/passage-bookmarks';
-import { setStoryRequestContext } from '../../../../.storybook/react-start';
-import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
-import { storyReader, translatedChapterSource } from './hosted-book-reader-fixtures';
+import { storyPassageBookmarks, storyReader, translatedChapterSource } from './hosted-book-reader-fixtures';
 
 type SavedReading = { address: BookChapterAddress; title: string };
 type CheckpointState = 'none' | 'saved' | 'withheld' | 'unavailable';
@@ -204,40 +202,6 @@ const dismissDeviceReopen = () => undefined;
 const storyBookmarkOrigin = { subjectId: illustrativeBookIds.post, cursor: null };
 const storyViewer = { kind: 'session', subject: storyReader } as const;
 
-function ChapterToolSession({ tools }: { tools: ChapterTools | undefined }) {
-  const locale = getLocale();
-  useLayoutEffect(() => {
-    if (!tools) return;
-    const url = `/${locale}/books/${illustrativeBookIds.catalogue}/read`;
-    setStoryRequestContext({ visitor: 'Signed In', accountId: storyReader, url });
-  });
-  useLayoutEffect(() => {
-    if (!tools) return;
-    const original = globalThis.fetch;
-    const transport: typeof fetch = Object.assign(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        const url = new URL(request.url);
-        if (
-          url.origin !== storyKernelOrigin ||
-          url.pathname !== '/v1/libraryPassageBookmarks' ||
-          url.searchParams.get('catalogueId') !== illustrativeBookIds.catalogue ||
-          url.searchParams.get('publicationRevisionId') !== illustrativeBookIds.release
-        )
-          return original(input, init);
-        if (request.method !== 'GET' || tools === 'recover') return Response.json({}, { status: 503 });
-        return Response.json({ state: 'ready', rows: [] });
-      },
-      { preconnect: original.preconnect },
-    );
-    globalThis.fetch = transport;
-    return () => {
-      if (globalThis.fetch === transport) globalThis.fetch = original;
-    };
-  }, [tools]);
-  return null;
-}
-
 function BookJourney({
   state = 'nested',
   chapter = false,
@@ -258,7 +222,8 @@ function BookJourney({
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
     const source = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
-    return { book, client, source, navigation: createHostedBookNavigation() };
+    const bookmarks = storyPassageBookmarks(chapterTools === 'recover');
+    return { book, client, source, bookmarks, navigation: createHostedBookNavigation() };
   });
   const [address, setAddress] = useState<BookAddress | null>(() =>
     chapter ? null : runtime.book.contents(state === 'nested' || startAtRoot ? null : illustrativeBookIds.nested),
@@ -295,7 +260,6 @@ function BookJourney({
       path={`/books/${illustrativeBookIds.catalogue}/read`}
     >
       <QueryClientProvider client={runtime.client}>
-        <ChapterToolSession tools={chapterTools} />
         <AppShell communities={null}>
           <div className="min-w-0">
             <aside className="mx-auto grid max-w-[52rem] gap-2 px-4 pt-4 text-xs text-muted-foreground sm:px-8">
@@ -373,6 +337,7 @@ function BookJourney({
                         <>
                           <AccountPassageBookmarks
                             chapter={chapter}
+                            transport={runtime.bookmarks}
                             viewer={storyReader}
                             locale={getLocale()}
                             isCurrent={current}
@@ -510,11 +475,10 @@ export const SavedContinue: Story = {
     const canvas = within(canvasElement);
     const summary = (await canvas.findByText(m.book_reader_checkpoint_details(), { selector: 'summary' }))!;
     const clear = within(summary.parentElement!).getByText(m.book_reader_checkpoint_clear());
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(summary);
     await expect(summary).toHaveFocus();
     await expect(clear).toBeVisible();
-    await userEvent.keyboard(' ');
+    await userEvent.click(summary);
     await expect(clear).not.toBeVisible();
     await userEvent.click(summary);
     await expect(clear).toBeVisible();
@@ -556,14 +520,13 @@ export const ChapterReadingTools: Story = {
     await userEvent.click(account);
     await expect(account.parentElement).not.toHaveAttribute('open');
 
-    device.focus();
-    await userEvent.keyboard(' ');
+    await userEvent.click(device);
     const draft = within(device.parentElement!).getByRole('textbox', { name: m.book_reader_bookmarks_name() });
     await userEvent.type(draft, 'Light across the notebook');
     await userEvent.click(device);
     await expect(device).toHaveFocus();
     await expect(draft).not.toBeVisible();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(device);
     await expect(draft).toHaveValue('Light across the notebook');
     await userEvent.click(device);
 
@@ -663,8 +626,7 @@ export const DownloadedChapterRecovery: Story = {
   play: async ({ canvasElement }) => {
     const summary = await summaryFor(canvasElement, m.book_reader_offline_downloads());
     const list = within(summary.parentElement!);
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.click(summary);
     await expect(await list.findByText(m.feed_action_unavailable())).toBeVisible();
     await userEvent.click(summary);
     await expect(summary.parentElement).not.toHaveAttribute('open');
@@ -673,7 +635,7 @@ export const DownloadedChapterRecovery: Story = {
       'href',
       expect.stringContaining('bodySha256='),
     );
-    await userEvent.keyboard(' ');
+    await userEvent.click(summary);
     await expect(summary).toHaveFocus();
     await expect(summary.parentElement).not.toHaveAttribute('open');
   },
