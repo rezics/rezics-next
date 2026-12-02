@@ -321,10 +321,32 @@ charges each change identity visited in the bounded suffix. Missing or refused p
 uncertain delivery retain the eight-change reservation. The staged all-version-8 control spends
 88, 105 and 308 keys in the three roles when unchanged. A single unrelated change at FINAL costs
 one more key. The conditional first-window ledger is 975 through FINAL for 50 homes when unchanged.
-A real refill adds at least 45 page-control keys if the earlier work is held fixed, before added
-identity work or PIT rotation. The sparse wide shape still exceeds 1,000 under that bound.
+A real refill adds at least 45 page-control keys if the earlier work is held fixed. At limit 50,
+the ordinary first window asks for 101 candidates. In the native control, a full first window
+and one more result charged 412 keys at FINAL for 102 distinct originals across 50 homes.
+FINAL still requires every retained child and protects even an original excluded from the
+visible page. Altered prefix, stale work, duplicate reservation and a privacy change on
+the first window all refused the requested operation. On the prior ledger, the 52 additional
+identity inputs and 104 FINAL inputs raise the lower bound to 1,176 before PIT rotation and close.
+[Two-window PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-two-window-pg19/stages.log)
 [Journal proof](../../../services/kernel/db/semantic/migrations/20261202175900_discovery_book_tag_cut_changes.sql) ·
 [Staged native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-suffix-pricing-pg19/stages.log)
+
+Within the same Book page, refill now uses the exact encoded work and window already confirmed
+by native completion. Reserve still compares those work bytes with the live observation before
+engine dispatch. A separate cursor page restores its durable state, and FINAL reads every child.
+This removes two reread submissions from the local refill path. The prior coverage key ledger
+did not separately charge either reread. [Book refill](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+To fund the wide sparse case, compare an owner-maintained Book point with the existing separate
+window identity and FINAL privacy reads. The point must include direct identity, selection,
+release and security revision as well as the current privacy position. It must prove every
+examined original, including rejected overflow, against the retained window and each live home
+baseline. Replacing the existing one identity and two FINAL input keys with one actual keyed
+read would remove 204 keys in the 102-original control. The resulting conditional bound is 972
+before further PIT and close work. Charge the owner writes needed to maintain it. In particular,
+force a missing privacy row or an original-to-redirect transition on an unselected raw candidate
+between reserve and FINAL. Reject a candidate design that emits the old prefix or cursor.
 
 An exhausted ordinary Book PIT now releases its finished page reference in the close barrier.
 This removes the separate reference-delete submission from the response path. A refused Book

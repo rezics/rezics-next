@@ -1417,6 +1417,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
       queried: PublicFilterQueriedObservation;
     };
+    completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
     bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'>;
@@ -1642,7 +1643,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page: Page,
     execution: string,
     rows: CustodyExecution['ownRows'],
-    window: RetainedWindow,
+    encodedWindow: string,
+    rawLength: number,
     reserved: number,
     firstWindow?: { registration: string; bootstrap: string; previous: string; encoded: string },
   ) {
@@ -1657,17 +1659,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page.id,
         execution,
         encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
-        encodeRetainedWindow(window),
-        reserved - window.raw.length,
+        encodedWindow,
+        reserved - rawLength,
         encodeState(page.m.cost),
-        window.raw.length,
+        rawLength,
         ...(firstWindow
           ? [firstWindow.registration, firstWindow.bootstrap, firstWindow.previous, firstWindow.encoded, Date.now()]
           : []),
       ],
     );
     page.tail = execution;
-    page.charged -= reserved - window.raw.length;
+    page.charged -= reserved - rawLength;
     // A missing claim or stale work cannot undo the completed, paid execution or grant a continuation.
     if (firstWindow && !completed.saved) throw new ConsumerFailure('source_pending');
   }
@@ -3767,11 +3769,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const restoringMixed = mixed && restoring;
       const restorePage = restoring ? (mixed ? 'mixed' : 'subject') : undefined;
       const captured = mixed ? page?.capturedCut : undefined;
-      const cut =
-        bookCut ??
-        (captured && isDeepStrictEqual(captured.queried, q)
-          ? captured
-          : await join(q, undefined, m, context, restorePage));
+      const retainedCut = captured && isDeepStrictEqual(captured.queried, q) ? captured : undefined;
+      const completed = page?.completedBookWindow;
+      const localRefill =
+        completed && retainedCut && page?.tail === completed.execution && prefix?.execution === completed.execution
+          ? completed
+          : undefined;
+      const cut = bookCut ?? retainedCut ?? (await join(q, undefined, m, context, restorePage));
       const plan = cut.definition.capture;
       if (
         page &&
@@ -3788,7 +3792,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if ('representation' in plan !== mixed || ('purpose' in plan && mixed))
         return m.unavailable('registration_missing');
       if (page && cut.bookPopulation) page.bookPopulation = cut.bookPopulation;
-      const loaded = await load({ consumer: q.consumer, job: q.snapshot.observation }, m, page, enrolledWork);
+      const loaded = localRefill
+        ? { work: decodeWork(localRefill.work), encoded: localRefill.work }
+        : await load({ consumer: q.consumer, job: q.snapshot.observation }, m, page, enrolledWork);
       const { work } = loaded;
       if (!work.adopted || !isDeepStrictEqual(work.bootstrap.covered, cut.covered))
         return m.unavailable('observation_lost');
@@ -3811,20 +3817,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           throw new TypeError('Invalid retained consumed prefix');
         const observation = q.snapshot.observation;
         const grouped =
+          !localRefill &&
           page &&
           groupControl(page, 'previousWindow', observation, observation, null, () => [
             locatorHome(observation),
             observation,
             prefix.execution,
           ]);
-        const row = grouped
-          ? await grouped
-          : (
-              await m.sql<{ consumer_window: string | null }>(
-                'SELECT consumer_window FROM search.public_filter_execution WHERE (partition_no,observation,id)=($1,$2,$3)',
-                [locatorHome(q.snapshot.observation), q.snapshot.observation, prefix.execution],
-              )
-            ).rows[0];
+        const row = localRefill
+          ? { consumer_window: localRefill.window }
+          : grouped
+            ? await grouped
+            : (
+                await m.sql<{ consumer_window: string | null }>(
+                  'SELECT consumer_window FROM search.public_filter_execution WHERE (partition_no,observation,id)=($1,$2,$3)',
+                  [locatorHome(q.snapshot.observation), q.snapshot.observation, prefix.execution],
+                )
+              ).rows[0];
         if (!row?.consumer_window) return m.unavailable('observation_lost');
         previousEncoded = row.consumer_window;
         previous = decodeState<RetainedWindow>(row.consumer_window);
@@ -3960,7 +3969,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.queried = q;
       work.execution = execution;
       work.frontier = null;
-      let completedFirstWindow = false;
+      const encodedWindow = encodeRetainedWindow(window);
+      let completedWork: string | undefined;
       if (page) {
         page.queried = q;
         if (
@@ -3973,13 +3983,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const before = { ...m.cost };
           const fundedBefore = m.fundedStatements;
           try {
-            await completePage(page, execution, rows, window, size, {
+            const nextWork = boundedWork(work);
+            await completePage(page, execution, rows, encodedWindow, raw.length, size, {
               registration: work.registration.id,
               bootstrap: work.bootstrap.id,
               previous: encoded,
-              encoded: boundedWork(work),
+              encoded: nextWork,
             });
-            completedFirstWindow = true;
+            completedWork = nextWork;
           } catch (error) {
             // Keep the engine result if only the claim write failed. Even after a lost
             // commit reply, the pending child and its empty window can be completed only once.
@@ -3987,12 +3998,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               // Funding can refuse the larger statement before any checkout. Charge the
               // original completion against its prior budget only in that case.
               if (m.fundedStatements === fundedBefore) Object.assign(m.cost, before);
-              await completePage(page, execution, rows, window, size).catch(() => {});
+              await completePage(page, execution, rows, encodedWindow, raw.length, size).catch(() => {});
             }
             throw error;
           }
         } else {
-          await completePage(page, execution, rows, window, size);
+          await completePage(page, execution, rows, encodedWindow, raw.length, size);
         }
       } else {
         const appended = m.take(
@@ -4004,10 +4015,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (appended.status !== 'appended') return m.unavailable('observation_lost');
         await m.sql(
           'UPDATE search.public_filter_execution SET consumer_window=$4 WHERE (partition_no,observation,id)=($1,$2,$3) AND consumer_window IS NULL',
-          [locatorHome(q.snapshot.observation), q.snapshot.observation, execution, encodeRetainedWindow(window)],
+          [locatorHome(q.snapshot.observation), q.snapshot.observation, execution, encodedWindow],
         );
       }
-      if (!completedFirstWindow) await save(work, encoded, false, m, page, 'saveWindow');
+      completedWork ??= await save(work, encoded, false, m, page, 'saveWindow');
       // After exact completion, FINAL verifies the retained children, consumed
       // boundary, current coverage and own rows before either Book path discloses.
       if (!page?.bookCut && !publishedBookWindow) {
@@ -4033,6 +4044,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m.cost.outputSlots += positions.length;
       m.check();
       const retainedWindow = { positions, examined: raw.length, exhausted };
+      if (page && publishedBookWindow && !exhausted) {
+        // The next reserve still compares these exact work bytes with the live
+        // observation before dispatch. FINAL reopens every durable child.
+        page.completedBookWindow = { execution, window: encodedWindow, work: completedWork };
+        page.capturedCut = { definition: cut.definition, covered: cut.covered, queried: structuredClone(q) };
+      }
       if (mixed)
         return {
           status: 'queried',
