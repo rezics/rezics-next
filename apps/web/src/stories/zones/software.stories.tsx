@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { softwarePreview } from '../../zones/previews/software';
+import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
 const meta = {
@@ -45,4 +47,16 @@ export const MissingTask: Story = { ...zonePreviewState('tasks/missing', 'Page n
 export const HomeBrowsingInteraction: Story = {
   tags: ['!dev', 'interaction'],
   play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games'),
+};
+
+export const Settings: Story = {
+  render: () => <EditorialZoneSettings zone={softwarePreview} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the sample’s existing home, navigation and curated pages. Save stores changes for this Storybook visit. Preview uses the same reader and fixture as the editorial home.',
+      },
+    },
+  },
 };

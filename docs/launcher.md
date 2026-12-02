@@ -578,6 +578,21 @@ with the same pinned size and SHA-256. The instance ID, save history, current sa
 remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
 repair commands.
 
+#### Web release handoff
+
+On the existing exact Web release page, a signed-in account with the explicit Global Context grant
+`gate:launcher_release_handoff` can prepare a Launcher link and then choose **Open in Launcher**. The browser
+passes the exact Subject, package and release IDs to the installed app. A short-lived Kernel ticket binds
+that address to its version and published build identities. The release page keeps its platform-specific
+HTTPS downloads, byte sizes and SHA-256 digests available. Preparing the link requires no purchase.
+
+The Windows installer registers `rezics-install` for system activation. A cold or warm activation opens the
+existing installation Review for the exact compatible build. Launcher checks the ticket and live release
+again at confirmation before transferring bytes. An expired or mismatched link, a withdrawn release awaiting
+installation or an unsupported platform and architecture stops that handoff. After confirmation, Launcher
+opens that installation's existing release receipt. A valid matching link can reopen the same receipt,
+including after withdrawal. The installed game's receipt remains reachable from its local catalogue panel.
+
 ### Mods and Overlay panels
 
 Modrinth mod and pack operations share the profile host's request state. After a Modrinth `429`, the host

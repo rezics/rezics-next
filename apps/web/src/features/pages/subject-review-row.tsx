@@ -14,6 +14,8 @@ import { Byline, fullDateTime, timeText } from '../../threads/byline';
 import type { PageAuthor } from '../../identity/read-contract';
 import { documentExcerpt } from './document-excerpt';
 import { linkClass } from './shared';
+import { BookRatingMarks } from './book-rating-stars';
+import { QUESTION, validRatingUnits, type RatingQuestion } from './subject-ratings';
 
 type ReviewProfile = {
   authorId: string;
@@ -64,8 +66,8 @@ function ReviewPassage({
   return (
     <NativeTextDisclosure
       lang={thread.nativeCard?.presentation?.language ?? undefined}
-      moreLabel={m.subject_summary_expand({}, options)}
-      lessLabel={m.subject_summary_collapse({}, options)}
+      moreLabel={m.disclosure_show_more({}, options)}
+      lessLabel={m.disclosure_show_less({}, options)}
       className={canFit && clipped === false ? '[&>details:not([open])]:hidden' : undefined}
       preview={
         text.text ? (
@@ -153,6 +155,8 @@ export function SubjectReviewRow({
   now,
   details,
   actions,
+  book = false,
+  bookQuestion,
 }: {
   thread: CommunityThread;
   author?: PageAuthor | undefined;
@@ -161,10 +165,12 @@ export function SubjectReviewRow({
   now: string;
   details: ReactNode;
   actions: ReactNode;
+  book?: boolean;
+  bookQuestion?: RatingQuestion | undefined;
 }) {
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
-    author?.handle && author.state !== 'deleted' && author.id === suppliedProfile?.authorId
+    author && author.state !== 'deleted' && author.handle && author.id === suppliedProfile?.authorId
       ? suppliedProfile
       : undefined;
   const options = { locale: locale as never };
@@ -201,7 +207,10 @@ export function SubjectReviewRow({
           )}
         </Byline>
         {profile?.follow && (
-          <div data-slot="subject-review-profile-follow" className="max-w-full shrink-0 [&_button]:min-h-11">
+          <div
+            data-slot="subject-review-profile-follow"
+            className="max-w-full shrink-0 [&_button]:min-h-11 [&_button]:min-w-28"
+          >
             {profile.follow}
           </div>
         )}
@@ -211,7 +220,7 @@ export function SubjectReviewRow({
           data-slot="subject-review-metadata"
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
-          <SubjectReviewScore thread={thread} locale={locale} />
+          <SubjectReviewScore thread={thread} locale={locale} book={book} bookQuestion={bookQuestion} />
           <time
             className="ms-auto text-sm text-muted-foreground"
             dateTime={thread.createdAt}
@@ -247,19 +256,49 @@ export function SubjectReviewRow({
             {m.board_feed_open_thread({}, options)}
           </a>
         )}
-        {details}
         {actions}
+        {details}
       </div>
     </article>
   );
 }
 
-function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
+function SubjectReviewScore({
+  thread,
+  locale,
+  book,
+  bookQuestion,
+}: {
+  thread: CommunityThread;
+  locale: string;
+  book: boolean;
+  bookQuestion?: RatingQuestion | undefined;
+}) {
   const citation = thread.card?.citation;
   const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
   if (!recorded) return null;
   const options = { locale: locale as never };
-  const number = new Intl.NumberFormat(locale);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const question = citation?.state === 'available' ? citation.question : bookQuestion;
+  if (
+    book &&
+    question?.id === QUESTION &&
+    recorded.questionId === question.id &&
+    question.scale.max > question.scale.min &&
+    recorded.revision === question.revision &&
+    validRatingUnits(recorded.units, question.scale)
+  ) {
+    const { min, max } = question.scale;
+    const stars = (5 * (recorded.units - min)) / (max - min);
+    return (
+      <span data-slot="review-score" title={`${number.format(stars)} / ${number.format(5)}`}>
+        <BookRatingMarks value={stars} className="text-lg" />
+        <span className="sr-only">
+          {m.thread_provenance_rating({}, options)} {number.format(stars)} / {number.format(5)}
+        </span>
+      </span>
+    );
+  }
   const units = number.format(recorded.units);
   const scale = citation?.state === 'available' ? number.format(citation.question.scale.max) : null;
   return (

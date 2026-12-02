@@ -14,3 +14,12 @@ statement, source weight, citation and qualification when navigating to Concepts
   association with the same association preceded by 24 hidden associations;
   `apps/web/tests/subject-concept-tags.test.tsx` exercises mounted navigation and
   preference replacement.
+
+The Ever17 Storybook example uses the public VNDB v17 tag hierarchy captured at
+each of the three spoiler levels. Its source-specific view preserves each
+published row's tag identity, order, level, displayed score, vote link and
+spoiler marker. Wide views flow into columns, and narrow views keep the list
+in source order in one column. The preview's spoiler control changes the
+selected public snapshot for that visit. The example provides ODbL 1.0 and
+DbCL 1.0 attribution. The native facet reader uses the current bounded
+classification associations and their validated source evidence.

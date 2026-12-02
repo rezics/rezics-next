@@ -16,12 +16,15 @@ async function distributionFixture() {
   try {
     const auth = await createRealAccess(pool, { steward: newId(0x7102), outsider: newId(0x7103) }, [
       'exposure:open',
+      'launcher:read',
       'launcher:publish',
       'launcher:withdraw',
+      'subject:create',
     ]);
     await bootstrapRelease(pool, bundledRelease);
-    for (const action of ['exposure:open', 'launcher:publish', 'launcher:withdraw'])
+    for (const action of ['exposure:open', 'launcher:publish', 'launcher:withdraw', 'subject:create'])
       await auth.grant(PLATFORM_RESOURCE, 'steward', action);
+    let clockOffsetMs = 0;
     const kernel = createKernel({
       pool,
       access: auth.access,
@@ -30,6 +33,7 @@ async function distributionFixture() {
       requestDeadlineMs: 30_000,
       writeRate: auth.writeRate,
       ratePeer: () => '127.0.0.1',
+      clock: () => new Date(Date.now() + clockOffsetMs),
     });
     function send(
       persona: 'anonymous' | 'steward' | 'outsider',
@@ -37,12 +41,13 @@ async function distributionFixture() {
       path: string,
       body?: unknown,
       key = randomUUID(),
+      bearer?: string,
     ) {
       return kernel.handle(
         new Request(`http://kernel.test${path}`, {
           method,
           headers: {
-            ...(persona === 'anonymous' ? {} : { authorization: `Bearer ${auth.bearer(persona)}` }),
+            ...(persona === 'anonymous' ? {} : { authorization: `Bearer ${bearer ?? auth.bearer(persona)}` }),
             ...(method === 'POST' ? { 'idempotency-key': JSON.stringify(key) } : {}),
             ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           },
@@ -50,7 +55,15 @@ async function distributionFixture() {
         }),
       );
     }
-    return { pool, send, close: () => pool.end() };
+    return {
+      pool,
+      auth,
+      send,
+      setClockOffset: (offset: number) => {
+        clockOffsetMs = offset;
+      },
+      close: () => pool.end(),
+    };
   } catch (error) {
     await pool.end();
     throw error;
@@ -255,6 +268,115 @@ test('publishes and reads an exact native game release with two verified build i
   expect(
     await status(await fixture.send('anonymous', 'GET', `${collection}?kind=native-game&q=Fixture%20Puzzle`), 200),
   ).toEqual({ items: [], nextCursor: null });
+}, 120_000);
+
+test('hands off the exact published build with a direct platform grant and resolves the bounded proof privately', async () => {
+  const gate = 'launcher_release_handoff';
+  const packageId = `${label}.handoff-puzzle`;
+  const releaseId = 'fixture-v1+x64';
+  const version = '1.0.0';
+  const path = `${collection}/${packageId}/releases/${encodeURIComponent(releaseId)}`;
+  const createPath = `${path}/handoff`;
+  const resolvePath = '/v1/launcher/handoff/resolve';
+  const publicSubject = async (title: string) =>
+    (
+      await status(
+        await fixture.send('steward', 'POST', '/v1/subjects', {
+          type: 'schema:VideoGame',
+          labels: { en: title },
+        }),
+        201,
+      )
+    ).subject.id as string;
+  const subjectId = await publicSubject('Handoff fixture');
+  const wrongSubjectId = await publicSubject('Other handoff fixture');
+  const artifacts = [
+    { platform: 'linux', arch: 'x64', size: 128, sha256: 'b'.repeat(64) },
+    { platform: 'win32', arch: 'arm64', size: 240, sha256: 'c'.repeat(64) },
+  ];
+  await status(await fixture.send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
+  await status(
+    await fixture.send('steward', 'POST', `${collection}/${packageId}/releases`, {
+      package: { ...pkg, id: packageId, kind: 'native-game', subjectId },
+      release: {
+        packageId,
+        id: releaseId,
+        version,
+        compatibility: { kind: 'native-game' },
+        requires: [],
+        provenance: {
+          repository: 'https://github.com/example/fixture-puzzle',
+          commit: 'a'.repeat(40),
+          license: 'MIT',
+        },
+        artifacts: artifacts.map((artifact) => ({ ...artifact, url: `https://example.test/${artifact.platform}` })),
+      },
+    }),
+    201,
+  );
+
+  const issue = { subjectId, version };
+  const directGrant = `gate:${gate}`;
+  await fixture.auth.grant(PLATFORM_RESOURCE, 'outsider', 'gate:any');
+  await status(await fixture.send('steward', 'POST', `/v1/platform/exposure/${gate}:open`), 403, 'forbidden');
+  for (const persona of ['anonymous', 'outsider', 'steward'] as const) {
+    const denied = await fixture.send(persona, 'POST', createPath, issue);
+    expect(denied.headers.get('cache-control')).toBe('private, no-store');
+    await status(denied, 403, 'platform_closed');
+    const discovery = await status(await fixture.send(persona, 'GET', '/v1/platform/exposure'), 200);
+    expect(discovery.admitted).not.toContain(gate);
+  }
+  await fixture.auth.grant(PLATFORM_RESOURCE, 'steward', directGrant);
+  const discovery = await status(await fixture.send('steward', 'GET', '/v1/platform/exposure'), 200);
+  expect(discovery.admitted).toContain(gate);
+  const unscoped = await fixture.auth.bearerFor('steward', ['subject:create']);
+  await status(
+    await fixture.send('steward', 'POST', createPath, issue, randomUUID(), unscoped),
+    403,
+    'platform_closed',
+  );
+  await status(
+    await fixture.send('steward', 'POST', createPath, { subjectId: wrongSubjectId, version }),
+    404,
+    'not_found',
+  );
+  await status(await fixture.send('steward', 'POST', createPath, { subjectId, version: '2.0.0' }), 404, 'not_found');
+  await status(await fixture.send('steward', 'POST', `${path}-wrong/handoff`, issue), 404, 'not_found');
+  await status(
+    await fixture.send('steward', 'POST', createPath, { ...issue, artifactUrl: 'https://example.test/other' }),
+    400,
+    'invalid_request',
+  );
+  const created = await fixture.send('steward', 'POST', createPath, issue);
+  expect(created.headers.get('cache-control')).toBe('private, no-store');
+  const { ticket } = await status(created, 200);
+  expect(typeof ticket).toBe('string');
+  const proof = JSON.parse(Buffer.from(ticket.split('.')[0], 'base64url').subarray(2).toString('utf8'));
+  expect(proof).toEqual({ packageId, releaseId, subjectId, version, artifacts, expiresAt: expect.any(Number) });
+
+  const request = { packageId, releaseId, subjectId, ticket };
+  const resolve = (body: typeof request = request) => fixture.send('anonymous', 'POST', resolvePath, body);
+  const resolved = await resolve();
+  expect(resolved.headers.get('cache-control')).toBe('private, no-store');
+  expect(await status(resolved, 200)).toEqual({ version, artifacts });
+  for (const invalid of [
+    { ...request, subjectId: wrongSubjectId },
+    { ...request, packageId: pkg.id },
+    { ...request, releaseId: 'other' },
+    { ...request, ticket: `${ticket[0] === 'A' ? 'B' : 'A'}${ticket.slice(1)}` },
+  ])
+    await status(await resolve(invalid), 404, 'not_found');
+  await status(await fixture.send('steward', 'POST', `${path}:withdraw`), 200);
+  await status(await fixture.send('steward', 'POST', createPath, issue), 404, 'not_found');
+  expect(await status(await resolve(), 200)).toEqual({ version, artifacts });
+  try {
+    fixture.setClockOffset(5 * 60_000);
+    await status(await resolve(), 404, 'not_found');
+  } finally {
+    fixture.setClockOffset(0);
+    await fixture.auth.revoke(PLATFORM_RESOURCE, 'outsider', 'gate:any');
+    await fixture.auth.revoke(PLATFORM_RESOURCE, 'steward', directGrant);
+  }
 }, 120_000);
 
 test('cursor pages use title order and exact release order and reject reuse under a different query', async () => {

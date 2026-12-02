@@ -15,13 +15,23 @@ export function bookStarUnits(question: RatingQuestion): number[] | undefined {
   if (choices.every((units) => validRatingUnits(units, question.scale))) return choices;
 }
 
-function StarMark({ portion }: { portion: number }) {
+function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {
   return (
-    <span className="relative block size-7" aria-hidden="true">
-      <Star className="size-full" />
-      <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: portion * 100 + '%' }}>
-        <Star className="size-7 max-w-none fill-current" />
+    <span className="relative block size-[1em]" aria-hidden="true">
+      <Star className={cn('size-full', filledBase && 'fill-current text-muted-foreground/40')} />
+      <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${portion * 100}%` }}>
+        <Star className="size-[1em] max-w-none fill-current" />
       </span>
+    </span>
+  );
+}
+
+export function BookRatingMarks({ value, className }: { value: number; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn('inline-flex shrink-0 gap-[0.18em] text-brand', className)}>
+      {stars.map((star) => (
+        <StarMark key={star} portion={Math.max(0, Math.min(1, value - star + 1))} filledBase />
+      ))}
     </span>
   );
 }
@@ -57,7 +67,11 @@ export function BookRatingStars({
   const marks = stars.map((star) => {
     const choice = choices?.[star - 1];
     const portion = Math.max(0, Math.min(1, rated - star + 1));
-    const mark = <StarMark portion={portion} />;
+    const mark = (
+      <span className="block text-[1.75rem]">
+        <StarMark portion={portion} />
+      </span>
+    );
     if (state.kind !== 'ready' || !onSet || choice === undefined)
       return (
         <span
