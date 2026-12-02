@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import example from '../src/kernel/recorded/my-realms.json';
+import { interfaceCursors, interfaceInventory, interfaceRealmId } from '../src/kernel/fake/realm-home-interface';
 import { formatMyRealmsCurrent } from '../src/community/my-realms-native';
 import { MyRealmsPageView } from '../src/community/my-realms-page';
 import { m } from '../src/paraglide/messages.js';
@@ -80,6 +81,18 @@ test('installed My Realms projection keeps one bounded ordered native page with 
   const { data } = await oversized.me.realms.get();
   if (!data) throw new Error('Expected the concrete oversized fixture.');
   expect(() => formatMyRealmsCurrent(data)).toThrow('My Realms page exceeded its installed page bound');
+});
+
+test('routed My Realms fixtures carry native management advice and keep withheld actions prohibited', () => {
+  const member = formatMyRealmsCurrent(interfaceInventory(interfaceCursors.member)!).realms[0]!;
+  expect(member.realmId).toBe(interfaceRealmId);
+  expect(member.current.actions.manage).toMatchObject({
+    state: 'available',
+    path: `/v1/realms/${interfaceRealmId}/settings`,
+  });
+  const withheld = formatMyRealmsCurrent(interfaceInventory(interfaceCursors.withheld)!).realms[0]!;
+  expect(withheld.current.actions.enter.state).toBe('prohibited');
+  expect(withheld.current.actions.manage.state).toBe('prohibited');
 });
 
 test('selected leave admission freezes the Account episode, advice, key and credential through uncertainty', () => {
@@ -202,8 +215,8 @@ test('rendered current rows expose only admitted destinations and retain supplie
   }
 });
 
-// Authored for the dev verifier; the source window does not execute acceptance.
-test('one leave review follows the exact later row while independent current action advice stays on each row', async () => {
+test('one leave review follows the selected row’s Leave control and independent advice stays on each row', async () => {
+  const messages = { locale: 'en' } as const;
   const admitted = itemAt(0);
   const source = itemAt(1);
   const withheld: MyRealmsNativeItem = {
@@ -229,29 +242,31 @@ test('one leave review follows the exact later row while independent current act
   expect(rows).toHaveLength(2);
   expect(markup.match(/data-slot="my-realms-leave-review"/gu)).toHaveLength(1);
   expect(rows[0]).not.toContain('my-realms-leave-review');
-  expect(rows[1]).toContain('my-realms-leave-review');
-  expect(rows[1]!.indexOf('data-slot="my-realms-leave-review"')).toBeGreaterThan(rows[1]!.indexOf('</article>'));
+  const footer = rows[1]!.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/u)?.[1];
+  expect(footer).toMatch(
+    /aria-expanded="true"[^>]*>[\s\S]*?<\/button><section\b[^>]*data-slot="my-realms-leave-review"/u,
+  );
   const review = markup.split('data-slot="my-realms-leave-review"')[1]!.split('</section>')[0]!;
   expect(review).toContain(`<h3`);
   expect(review).toContain(selected.name);
   expect(review).not.toContain(admitted.name);
-  expect(review).toContain(m.my_realms_leave_confirm_button());
-  expect(review).toContain(m.action_cancel());
-  expect(rows[0]).not.toContain(m.my_realms_leave_confirm_button());
-  for (const row of rows) expect(row).toContain(m.realm_leave());
+  expect(review).toContain(m.my_realms_leave_confirm_button({}, messages));
+  expect(review).toContain(m.action_cancel({}, messages));
+  expect(rows[0]).not.toContain(m.my_realms_leave_confirm_button({}, messages));
+  for (const row of rows) expect(row).toContain(m.realm_leave({}, messages));
   expect(rows[0]).toContain('aria-expanded="false"');
   expect(rows[1]).toContain('aria-expanded="true"');
   expect(rows[1]).toMatch(/aria-controls="[^"]+-leave-review"/u);
   expect(rows[1]).not.toContain(`/realms/${withheld.realmId}"`);
   expect(rows[1]).toContain(`/realms/${withheld.realmId}/members`);
-  expect(rows[1]).toContain(m.my_realms_action_prohibited({ action: m.my_realms_open() }));
+  expect(rows[1]).toContain(m.my_realms_action_prohibited({ action: m.my_realms_open({}, messages) }, messages));
 
   for (const [phase, status] of [
-    ['submitting', m.realm_membership_checking()],
-    ['pending', m.realm_membership_checking()],
-    ['uncertain', m.realm_leave_uncertain()],
-    ['refused', m.realm_leave_owner_required()],
-    ['blocked', m.my_realms_leave_blocked()],
+    ['submitting', m.realm_membership_checking({}, messages)],
+    ['pending', m.realm_membership_checking({}, messages)],
+    ['uncertain', m.realm_leave_uncertain({}, messages)],
+    ['refused', m.realm_leave_owner_required({}, messages)],
+    ['blocked', m.my_realms_leave_blocked({}, messages)],
   ] as const) {
     const { markup: state } = await render([admitted, withheld], null, 'en', {
       ...controller,
@@ -259,9 +274,9 @@ test('one leave review follows the exact later row while independent current act
     });
     expect(state.match(/data-slot="my-realms-leave-review"/gu)).toHaveLength(1);
     expect(state).toContain(`data-phase="${phase}"`);
-    expect(state).toContain(m.my_realms_leave_confirm({ realm: selected.name }));
+    expect(state).toContain(m.my_realms_leave_confirm({ realm: selected.name }, messages));
     expect(state).toContain(status);
-    expect(state).not.toContain(m.my_realms_leave_confirm_button());
+    expect(state).not.toContain(m.my_realms_leave_confirm_button({}, messages));
   }
   const { markup: retired } = await render([admitted], null, 'en', controller);
   expect(retired).not.toContain('my-realms-leave-review');

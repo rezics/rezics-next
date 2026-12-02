@@ -5,7 +5,7 @@ import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { zoneRouteHref } from '../visit';
-import { rememberZoneDirectoryOpen } from './return-focus';
+import { rememberHistoryReturnFocus } from '../../shell/history-return-focus';
 
 export function ZoneDirectoryCard({
   zone,
@@ -39,8 +39,8 @@ export function ZoneDirectoryCard({
             to="/zones/$id"
             params={{ id: zone.id }}
             preload={false}
-            data-zone-directory-open={zone.id}
-            onClick={(event) => rememberZoneDirectoryOpen(router, zone.id, event)}
+            data-history-return-key={zone.id}
+            onClick={(event) => rememberHistoryReturnFocus(router, 'zone-directory', event)}
           />
         ),
       }}

@@ -2,16 +2,25 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
-type Origin = { key: string; href: string; zoneId: string };
+type ReturnScope = 'zone-directory' | 'my-realms';
+type Origin = { key: string; href: string; linkKey: string; scope: ReturnScope; owner: string | undefined };
 
 const origins = new WeakMap<AnyRouter, Origin>();
-const arrivals = new WeakMap<AnyRouter, { origin: Origin; restore: (directory: HTMLElement) => void }>();
+const arrivals = new WeakMap<
+  AnyRouter,
+  { origin: Origin; restore: (page: HTMLElement, owner: string | undefined) => void }
+>();
 
 function matches(origin: Origin, location: Location) {
   return origin.key === location.state.__TSR_key && origin.href === location.publicHref;
 }
 
-export function rememberZoneDirectoryOpen(router: AnyRouter, zoneId: string, event: MouseEvent<HTMLAnchorElement>) {
+export function rememberHistoryReturnFocus(
+  router: AnyRouter,
+  scope: ReturnScope,
+  event: MouseEvent<HTMLAnchorElement>,
+  owner?: string,
+) {
   const { currentTarget: link } = event;
   if (
     event.defaultPrevented ||
@@ -25,19 +34,19 @@ export function rememberZoneDirectoryOpen(router: AnyRouter, zoneId: string, eve
   )
     return;
   const current = router.state.resolvedLocation;
-  if (!current) return;
+  const linkKey = link.dataset.historyReturnKey;
+  if (!current || !linkKey) return;
   const history = router.history.location;
   const key = current.state.__TSR_key;
   if (key && key === history.state.__TSR_key && current.publicHref === history.href)
-    origins.set(router, { key, href: current.publicHref, zoneId });
+    origins.set(router, { key, href: current.publicHref, linkKey, scope, owner });
 }
 
-/** Capture attention before the blocking directory loader replaces the current page. */
-export function beginZoneDirectoryReturn(router: AnyRouter, location: Location, document: Document) {
+/** Track deliberate focus changes while a returning page loads its current data. */
+export function beginHistoryReturnFocus(router: AnyRouter, location: Location, document: Document) {
   const origin = origins.get(router);
   if (!origin || !matches(origin, location)) return;
   origins.delete(router);
-  const { zoneId } = origin;
 
   const resting = (node: EventTarget | null) =>
     !node ||
@@ -65,13 +74,13 @@ export function beginZoneDirectoryReturn(router: AnyRouter, location: Location, 
     document.removeEventListener('pointerdown', cancel, true);
   }
 
-  function restore(directory: HTMLElement) {
+  function restore(page: HTMLElement, owner: string | undefined) {
     dispose();
-    if (moved || !resting(document.activeElement)) return;
-    const opener = Array.from(directory.querySelectorAll<HTMLAnchorElement>('a[data-zone-directory-open][href]')).find(
-      (link) => link.dataset.zoneDirectoryOpen === zoneId,
+    if (origin.owner !== owner || moved || !resting(document.activeElement)) return;
+    const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
+      (link) => link.dataset.historyReturnKey === origin.linkKey,
     );
-    (opener ?? directory.querySelector<HTMLElement>('[data-zone-directory-heading]'))?.focus();
+    (opener ?? page.querySelector<HTMLElement>('[data-history-return-heading]'))?.focus();
   }
 
   return {
@@ -82,8 +91,7 @@ export function beginZoneDirectoryReturn(router: AnyRouter, location: Location, 
   };
 }
 
-/** Called only by the directory mounted with the fresh result of the blocking read. */
-export function restoreZoneDirectoryReturn(router: AnyRouter, directory: HTMLElement) {
+export function restoreHistoryReturnFocus(router: AnyRouter, scope: ReturnScope, page: HTMLElement, owner?: string) {
   const arrival = arrivals.get(router);
-  if (arrival && matches(arrival.origin, router.state.location)) arrival.restore(directory);
+  if (arrival?.origin.scope === scope && matches(arrival.origin, router.state.location)) arrival.restore(page, owner);
 }

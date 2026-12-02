@@ -69,8 +69,11 @@ replacement row.
 
 The existing caller, Query object, page, session, source, locale and credential fences also govern the selected
 review, readback and retry. Exposure or presentation retirement discards the selection and fences late effects.
-Returning from entry or management obtains a fresh admitted inventory page; keyboard return restores focus only
-within that current visit. This extension preserves the reserved private SSR/hydration boundary above.
+Returning from entry or management obtains a fresh admitted inventory page. Browser Back restores the exact
+entry or management link under the same viewer and session. If that link is no longer admitted, focus moves to
+the page heading. Deliberate focus or input while the page is loading takes precedence. The browser keeps only
+the originating history entry, link key and session identity in memory. The private SSR/hydration boundary above
+still applies.
 
 ## Current native cost
 
@@ -109,8 +112,8 @@ the request and the reader has not focused or pointed elsewhere. Retirement clea
 
 Decision: current-entry rows lead with the supplied identity, description and independently admitted Open/Manage
 choices. Optional media states remain visible as secondary information; a missing image never changes action advice.
-Leave is a separate row action that selects one review immediately after that exact row, within the same list item
-in normal flow, following the shared [local-detail pattern](../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
+Leave is a separate row action that places one review immediately after its control in the same row footer,
+following the shared [local-detail pattern](../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
 Opening preserves trigger focus and viewport; Tab reaches the local review actions. Only explicit Cancel or Discard
 returns focus to the captured live opener with `preventScroll`. Escape retains the review, including an uncertain
 intent's explicit command-discard action. Selection, page or admission retirement clears obsolete opener effects

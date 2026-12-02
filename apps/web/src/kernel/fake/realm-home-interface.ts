@@ -368,7 +368,7 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
         : {
             state: 'available',
             method: 'GET',
-            path: `/v1/realms/${interfaceRealmId}/members`,
+            path: `/v1/realms/${interfaceRealmId}/settings`,
             body: null,
             expectedStatus: 200,
           },

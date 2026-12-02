@@ -74,7 +74,7 @@ export const JoinAndLeave: Story = {
   render: () => <Journey />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const join = canvas.getByRole('button', { name: m.realm_join() });
+    const join = await canvas.findByRole('button', { name: m.realm_join() });
     join.focus();
     await userEvent.keyboard('{Enter}');
     const leave = await canvas.findByRole('button', { name: m.realm_leave() });
