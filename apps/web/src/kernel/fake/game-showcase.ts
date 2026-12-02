@@ -104,7 +104,12 @@ function threadCount(kind: GameThreadKind, subjectId: string) {
   return subjectId === game.id ? (kind === 'review' ? reviewCount : discussionTitles.length) : 1;
 }
 
-function threadAt(kind: GameThreadKind, subjectId: string, member: boolean, index: number) {
+function threadAt(
+  kind: GameThreadKind,
+  subjectId: string,
+  member: boolean,
+  index: number,
+): ReturnType<typeof communityThread> {
   const item = gameSubjectMap.get(subjectId)!;
   const primary = subjectId === game.id;
   const title = primary
