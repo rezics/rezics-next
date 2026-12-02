@@ -168,6 +168,9 @@ export type GeoScopedZoneBody = Omit<ZoneReadPageBody, 'geoClusters'> & {
   geoClusters: GeoScopedClusterRequest;
 };
 
+/** The caller supplies the quoted revision from its current native Zone head. */
+export type GeoScopedZoneOptions = GeoReadOptions & { headers: { 'if-match': string } };
+
 export type GeoScopedClusterResult = Awaited<Result<GeoClusterPage>>;
 
 export function geoSearchClusters(
@@ -183,7 +186,7 @@ export function geoZoneClusters(
   client: KernelClient,
   zoneId: string,
   body: GeoScopedZoneBody,
-  options?: GeoReadOptions,
+  options: GeoScopedZoneOptions,
 ): Promise<GeoScopedClusterResult> {
   const endpoint = client.zones({ id: zoneId }).$readPage as unknown as ReadEndpoint<GeoScopedZoneBody, GeoClusterPage>;
   return endpoint.post(body, readOptions(options));
