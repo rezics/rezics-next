@@ -21,6 +21,7 @@ const searchSchema = v.pipe(
     append: v.optional(v.literal('1')),
     points: v.optional(v.literal('1')),
     prepare: v.optional(v.literal('1')),
+    import: v.optional(v.literal('1')),
     stageId: v.optional(hostedId),
     ownerAccount: v.optional(hostedId),
     ownerEpoch: v.optional(
@@ -34,8 +35,11 @@ const searchSchema = v.pipe(
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
   v.check((value) => !(value.catalogueId && value.postId) && !(value.books && (value.catalogueId || value.postId))),
-  v.check((value) => !(value.append || value.points || value.prepare) || value.catalogueId !== undefined),
-  v.check((value) => !value.prepare || !(value.append || value.points)),
+  v.check(
+    (value) => !(value.append || value.points || value.prepare || value.import) || value.catalogueId !== undefined,
+  ),
+  v.check((value) => !value.prepare || !(value.append || value.points || value.import)),
+  v.check((value) => !value.import || !(value.append || value.points)),
   v.check((value) => !value.stageId || value.prepare === '1'),
   v.check(
     (value) =>

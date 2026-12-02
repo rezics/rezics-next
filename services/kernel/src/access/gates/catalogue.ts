@@ -59,6 +59,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === PAYMENT_METHODS_GATE ||
     group === 'economy' ||
     group === 'achievements' ||
+    group === 'messaging' ||
     group === 'contribution_progress' ||
     group === 'profile_search' ||
     group === DEVICE_AUTHORIZATION_GATE ||
