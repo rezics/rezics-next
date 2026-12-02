@@ -11,6 +11,7 @@ import { collectionMemberReturnAddress } from '../../../subject/collection-retur
 import { parseListPresentation } from '@rezics/ui/cover';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { useSession } from '../../../session';
 import { pickText } from '@rezics/composition';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -106,6 +107,9 @@ function ComparisonVisit({
   onReference: (reference: { href: string; via: string }) => void;
 }) {
   const href = useLocation({ select: (location) => location.publicHref });
+  const session = useSession();
+  // Open disclosures only after the same viewer admission owns the mounted Collection.
+  if (session.state === 'unknown') return <p role="status">{m.candidate_loading()}</p>;
   return (
     <div
       data-comparison-location={href}
