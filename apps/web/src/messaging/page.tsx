@@ -62,12 +62,14 @@ export function MessagingWorkspace({
         page.changes.flatMap((change) => (change.kind === 'message' ? [change.conversationId] : [])),
       );
       const historyChanged = (conversation: string) => needsCurrentMembership || messageConversations.has(conversation);
+      let reconciled: ReadonlySet<string> | undefined;
       if (deliveryPort && (refresh || recovering || page.hasMore)) {
-        await recoverActiveMessagingHistory(
+        reconciled = await recoverActiveMessagingHistory(
           cache,
           [...scope, 'history'],
           historyChanged,
           deliveryPort.recoverHistory,
+          port.history,
           signal,
         );
         if (signal.aborted) return false;
@@ -77,14 +79,19 @@ export function MessagingWorkspace({
           queryKey: scope,
           predicate: ({ queryKey: [, , resource, conversation] }) => {
             if (resource === 'list' || resource === 'conversation') return true;
-            return resource === 'history' && typeof conversation === 'string' && historyChanged(conversation);
+            return (
+              resource === 'history' &&
+              typeof conversation === 'string' &&
+              historyChanged(conversation) &&
+              !reconciled?.has(conversation)
+            );
           },
         },
         { cancelRefetch: false, throwOnError: true },
       );
       return !signal.aborted;
     },
-    [cache, deliveryPort, scope],
+    [cache, deliveryPort, port.history, scope],
   );
   const delivery = useMessagingDelivery({
     port: deliveryPort ?? null,

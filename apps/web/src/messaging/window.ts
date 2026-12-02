@@ -5,6 +5,17 @@ const refreshInterval = 10_000;
 
 export type WindowPage<T extends Page<unknown>> = { cursor: string | null; result: Result<T> };
 
+export async function readMessagingWindowPage<T extends Page<unknown>>(
+  cursor: string | null,
+  read: (cursor: string | null, signal: AbortSignal) => Promise<Result<T>>,
+  signal: AbortSignal,
+): Promise<WindowPage<T>> {
+  const result = await read(cursor, signal).catch(() => ({ kind: 'unavailable' as const }));
+  // A temporary transport failure keeps the current visit and its outbox alive. Refusals retire data below.
+  if (cursor === null && result.kind === 'unavailable') throw new Error('Messaging window unavailable');
+  return { cursor, result };
+}
+
 export function useMessagingWindow<T extends Page<unknown>>(
   key: readonly unknown[],
   read: (cursor: string | null, signal: AbortSignal) => Promise<Result<T>>,
@@ -13,12 +24,7 @@ export function useMessagingWindow<T extends Page<unknown>>(
   const query = useInfiniteQuery({
     queryKey: key,
     initialPageParam: null as string | null,
-    queryFn: async ({ pageParam, signal }): Promise<WindowPage<T>> => {
-      const result = await read(pageParam, signal).catch(() => ({ kind: 'unavailable' as const }));
-      // A temporary transport failure keeps the current visit and its outbox alive. Refusals retire data below.
-      if (pageParam === null && result.kind === 'unavailable') throw new Error('Messaging window unavailable');
-      return { cursor: pageParam, result };
-    },
+    queryFn: ({ pageParam, signal }) => readMessagingWindowPage(pageParam, read, signal),
     getNextPageParam: (page) => (page.result.kind === 'ready' ? (page.result.data.next ?? undefined) : undefined),
     gcTime: 0,
     retry: false,
