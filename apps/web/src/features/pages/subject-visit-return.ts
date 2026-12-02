@@ -1,5 +1,6 @@
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
+import { sharedCollectionMemberReturn } from '../../subject/collection-return';
 import { savedQueryDirectoryReturn } from '../../library/saved-query-results';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
 import { isView, parseSubjectReviewQuery } from '@rezics/composition';
@@ -777,7 +778,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
         return;
       return `${url.pathname}${url.hash}`;
     }
-    const collection = collectionReturn(url, locale);
+    const collection = sharedCollectionMemberReturn(url, locale) ?? collectionReturn(url, locale);
     if (collection) return collection;
     const quotation = subjectDestination.exec(url.pathname);
     if (quotation?.[2] === 'graph') {

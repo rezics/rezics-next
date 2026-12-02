@@ -40,10 +40,10 @@ operations.
 
 Read operations use the [shared contract](../packages/geo/src/index.ts).
 
-| Endpoint | Input | Output |
-| --- | --- | --- |
-| `POST /v1/geo/query` | `window`, optional `mode`, `zoom`, `limit` and opaque `cursor` | `{items,next}` |
-| `POST /v1/geo/locations:batchGet` | `{subjectIds}` | `{locations}` |
+| Endpoint                          | Input                                                          | Output         |
+| --------------------------------- | -------------------------------------------------------------- | -------------- |
+| `POST /v1/geo/query`              | `window`, optional `mode`, `zoom`, `limit` and opaque `cursor` | `{items,next}` |
+| `POST /v1/geo/locations:batchGet` | `{subjectIds}`                                                 | `{locations}`  |
 
 A viewport uses `{kind:"viewport",bbox:[west,south,east,north]}`. West greater than east crosses the
 antimeridian. Radius uses `{kind:"radius",center,radiusMeters}` with a radius from 1 through 100,000 meters.
@@ -66,6 +66,18 @@ candidate work cannot prove a disclosure-safe result.
 Zone, Search and Collection composition correlate the spatial predicate with native candidates before
 pagination and aggregation. An owner can pass a bounded, currently admitted Subject cohort to Geo. The same
 normalized selection serves map and list. Native membership, rank and continuation still apply.
+
+Scoped Search and authored Zone maps request cells by adding `geoClusters` with a `viewport`, integer `zoom`
+and optional cell `limit` and `cursor` to `POST /v1/subjects:search` or `POST /v1/zones/{id}:readPage`.
+Search takes the original `geo` criterion and its native filter, text, sort, language and spoiler operands.
+Zone takes the authored page route and the quoted revision of the current Zone in `If-Match`.
+A changed Zone revision returns 412. Search and Zone keep separate opaque cell continuations.
+
+The aggregate uses the complete current native list membership and exact Geo versions. The initial profile
+proves membership to the end of the list within 100 selected Subjects. It clips cells to the requested map
+viewport after membership is established. A cohort above 100 or one that cannot yet be proved returns
+`503 index_not_ready` with retry advice. Narrow the original list criteria to fit the cohort limit.
+A stale continuation returns 409. Success and problem responses retain private no-store.
 
 ## Exposure and cache
 

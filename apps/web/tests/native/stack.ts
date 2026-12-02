@@ -8,7 +8,7 @@ import { sampleNativeMemory, type NativeMemoryObservation } from './native-memor
 import { readBundledWebStages, webReadinessPath } from '../../scripts/bundled-web-startup.ts';
 import { nativeViteEnvironment } from './vite-environment.ts';
 import { testWorkerBindingsEnvName } from '../../src/test-runtime-binding-config.ts';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -18,7 +18,9 @@ import {
   isolatedOwnedPostgresUrl,
   isolatedReyloPostgresUrl,
   listenOwnedPostgresSocketProxy,
+  OwnedPostgresAttempts,
   ownedPostgresIsolated,
+  settleOwnedPostgresAttempts,
   type OwnedPostgresSocketProxy,
 } from './owned-postgres.ts';
 import { exportJWK, generateKeyPair } from 'jose';
@@ -876,6 +878,9 @@ async function startStack(): Promise<
   let discovery: DefaultDiscoverySearch | undefined;
   const searchPrefix = `native-web-${randomBytes(12).toString('hex')}-`;
   const originalDatabaseUrl = process.env.DATABASE_URL;
+  const postgresAttemptsDirectory = originalDatabaseUrl
+    ? undefined
+    : process.env.NATIVE_WEB_POSTGRES_ATTEMPTS_DIRECTORY;
   const originalReyloConfig = process.env.REYLO_CONFIG;
   let stopped: Promise<void> | undefined;
   let peakMemory = process.memoryUsage().rss;
@@ -1005,12 +1010,9 @@ async function startStack(): Promise<
         await attempt(() => postgresSocketProxy!.close());
         postgresSocketProxy = undefined;
       }
-      if (postgresContainer) {
-        console.info('Native web stack cleanup: removing owned PostgreSQL container');
-        const removed = Bun.spawnSync(['docker', 'rm', '-fv', postgresContainer]);
-        if (removed.exitCode !== 0)
-          errors.push(new Error(`Could not remove owned PostgreSQL container: ${removed.stderr.toString()}`));
-        postgresContainer = undefined;
+      if (postgresAttemptsDirectory) {
+        console.info('Native web stack cleanup: settling owned PostgreSQL attempts');
+        await attempt(() => settleOwnedPostgresAttempts(process.pid, postgresAttemptsDirectory));
       }
       if (postgresSocketDirectory) {
         await attempt(() => rm(postgresSocketDirectory!, { recursive: true, force: true }));
@@ -1034,16 +1036,18 @@ async function startStack(): Promise<
     reportStackProgress('Native web stack startup: kernel SQL modules registered');
     if (!process.env.DATABASE_URL) {
       reportStackProgress('Native web stack startup: starting PostgreSQL');
+      if (!postgresAttemptsDirectory) throw new Error('Owned PostgreSQL requires an attempt evidence directory');
       const { migrate } = await import('../../../../services/kernel/scripts/database.ts');
       const { startPostgresContainer } = await import('../../../../services/kernel/scripts/check.ts');
       const hosted = process.env.NATIVE_WEB_STACK_HOST === '1';
       // A process in a private netns reaches the owned database through its filesystem socket.
       postgresSocketDirectory = ownedPostgresIsolated() ? await createOwnedPostgresSocketDirectory() : undefined;
       if (hosted && postgresSocketDirectory) process.send?.({ postgresSocketDirectory } satisfies HostReply);
-      postgresContainer = postgresSocketDirectory
-        ? startPostgresContainer(undefined, { socketDirectory: postgresSocketDirectory })
-        : startPostgresContainer();
-      if (hosted) process.send?.({ postgresContainer } satisfies HostReply);
+      postgresContainer = startPostgresContainer(undefined, {
+        attemptNonces: new OwnedPostgresAttempts(postgresAttemptsDirectory),
+        ...(postgresSocketDirectory ? { socketDirectory: postgresSocketDirectory } : {}),
+        ...(process.env.REZICS_CHECK_RUN ? { runId: process.env.REZICS_CHECK_RUN } : {}),
+      });
       const databaseUrl = postgresSocketDirectory
         ? isolatedOwnedPostgresUrl(postgresSocketDirectory)
         : publishedPostgresUrl(postgresContainer);
@@ -2081,7 +2085,6 @@ type HostReply =
   | { progress: string }
   | { bundledStage: string }
   | { ownedGroup: { label: string; pid: number; stateDirectory?: string } }
-  | { postgresContainer: string }
   | { postgresSocketDirectory: string }
   | { analysisDatabase: string };
 type HostCall = {
@@ -2199,7 +2202,6 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   // Production preview reads the compiled Worker and assets directly from Cloudflare Build Output.
   const viteCache = bundledClient ? undefined : await prepareNativeWebCache(lifecycle, environment);
   let analysisDatabase: string | undefined;
-  let postgresContainer: string | undefined;
   let postgresSocketDirectory: string | undefined;
   const stateDirectories = new Set<string>();
   let nativeStack: NativeWebStack | undefined;
@@ -2255,14 +2257,41 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   hostEnvironment.NATIVE_WEB_TEST_NATIVE_BOOK_SIGN_IN = options.nativeBookSignIn ? '1' : undefined;
   hostEnvironment.NATIVE_AUTH_TEST_CLOCK_OFFSET_SECONDS =
     options.authClockOffsetSeconds === undefined ? undefined : String(options.authClockOffsetSeconds);
-  const host = fork(import.meta.filename, [], {
-    execPath: resolveBunCommand(['bun'], repositoryRoot)[0]!,
-    execArgv: [],
-    cwd: repositoryRoot,
-    env: hostEnvironment,
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    detached: true,
-  });
+  const postgresAttemptsDirectory = originalDatabaseUrl
+    ? undefined
+    : await mkdtemp(join(tmpdir(), 'native-web-postgres-attempts-'));
+  hostEnvironment.NATIVE_WEB_POSTGRES_ATTEMPTS_DIRECTORY = postgresAttemptsDirectory;
+  let host: ChildProcess;
+  let exited: Promise<void>;
+  let hostOwnership: NativeProcessOwnership;
+  try {
+    host = fork(import.meta.filename, [], {
+      execPath: resolveBunCommand(['bun'], repositoryRoot)[0]!,
+      execArgv: [],
+      cwd: repositoryRoot,
+      env: hostEnvironment,
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      detached: true,
+    });
+    // Process exit is the ownership boundary. Stdio close can wait for inherited pipes.
+    exited = new Promise<void>((resolve) => host.once('exit', () => resolve()).once('error', () => resolve()));
+    hostOwnership = lifecycle.ownProcessGroup('native web stack host', host);
+  } catch (error) {
+    if (postgresAttemptsDirectory) {
+      try {
+        await rmdir(postgresAttemptsDirectory);
+      } catch (cleanup) {
+        throw new AggregateError(
+          [error, cleanup],
+          `Native host startup left PostgreSQL custody at ${postgresAttemptsDirectory}`,
+          {
+            cause: error,
+          },
+        );
+      }
+    }
+    throw error;
+  }
   let pageBridge: ReturnType<typeof Bun.serve> | undefined;
   let output = '';
   for (const stream of [host.stdout, host.stderr])
@@ -2282,12 +2311,8 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         console.error(line);
     });
   }
-  // Process exit is the ownership boundary. The stdio `close` event can wait
-  // for inherited pipes even after the host itself has ended.
-  const exited = new Promise<void>((resolve) => host.once('exit', () => resolve()).once('error', () => resolve()));
-  const hostOwnership = lifecycle.ownProcessGroup('native web stack host', host);
   let terminating: Promise<void> | undefined;
-  const cleanupExternalState = async () => {
+  const cleanupExternalState = async (hostGroupStopped: boolean) => {
     const errors: unknown[] = [];
     if (analysisDatabase && originalDatabaseUrl) {
       const adminUrl = new URL(originalDatabaseUrl);
@@ -2320,29 +2345,16 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
       }
       if (dropped) analysisDatabase = undefined;
     }
-    if (postgresContainer) {
-      const child = Bun.spawn(['docker', 'rm', '-fv', postgresContainer], {
-        stdin: 'ignore',
-        stdout: 'pipe',
-        stderr: 'pipe',
-      });
-      const done = await Promise.race([
-        child.exited.then(async (code) => ({
-          code,
-          stderr: await new Response(child.stderr).text(),
-        })),
-        Bun.sleep(8_000).then(() => undefined),
-      ]);
-      if (!done) {
-        child.kill('SIGKILL');
-        const killed = await Promise.race([child.exited.then(() => true), Bun.sleep(1_000).then(() => false)]);
-        if (!killed) errors.push(new Error('Owned PostgreSQL container cleanup process survived SIGKILL'));
-        else errors.push(new Error('Owned PostgreSQL container cleanup timed out'));
+    if (postgresAttemptsDirectory) {
+      try {
+        if (!hostGroupStopped) throw new Error('Native Web host group can still submit PostgreSQL creates');
+        await settleOwnedPostgresAttempts(hostOwnership.identity.pid, postgresAttemptsDirectory);
+        await rmdir(postgresAttemptsDirectory);
+      } catch (error) {
+        errors.push(
+          new Error(`Owned PostgreSQL cleanup could not be proven for ${postgresAttemptsDirectory}`, { cause: error }),
+        );
       }
-      if (done && done.code !== 0 && !/No such container|is not running/iu.test(done.stderr))
-        errors.push(new Error(`Could not remove owned PostgreSQL container: ${done.stderr}`));
-      if (done?.code === 0 || (done && /No such container|is not running/iu.test(done.stderr)))
-        postgresContainer = undefined;
     }
     if (postgresSocketDirectory) {
       try {
@@ -2373,15 +2385,19 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     (terminating ??= (async () => {
       const owners = [hostOwnership, ...ownedGroups.values()];
       const graceful = await Promise.allSettled(owners.map((owner) => owner.close()));
-      if (graceful.some((result) => result.status === 'rejected'))
-        await Promise.allSettled(owners.map((owner) => owner.force()));
+      let hostGroupStopped = graceful[0]?.status === 'fulfilled';
+      if (graceful.some((result) => result.status === 'rejected')) {
+        const forced = await Promise.allSettled(owners.map((owner) => owner.force()));
+        hostGroupStopped ||= forced[0]?.status === 'fulfilled';
+      }
       const stopped = await Promise.race([exited.then(() => true), Bun.sleep(4_000).then(() => false)]);
       if (!stopped) {
-        await Promise.allSettled(owners.map((owner) => owner.force()));
+        const forced = await Promise.allSettled(owners.map((owner) => owner.force()));
+        hostGroupStopped ||= forced[0]?.status === 'fulfilled';
         const killed = await Promise.race([exited.then(() => true), Bun.sleep(4_000).then(() => false)]);
         if (!killed) throw new Error('Owned native web stack host survived bounded shutdown');
       }
-      await cleanupExternalState();
+      await cleanupExternalState(hostGroupStopped);
     })());
 
   let releaseStackResource = lifecycle.register({
@@ -2442,10 +2458,6 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
           }
         }
       }
-      return;
-    }
-    if ('postgresContainer' in reply) {
-      postgresContainer = reply.postgresContainer;
       return;
     }
     if ('postgresSocketDirectory' in reply) {

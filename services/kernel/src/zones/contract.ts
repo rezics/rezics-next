@@ -17,6 +17,7 @@ import {
 } from '@rezics/composition';
 import { t } from 'elysia';
 import type { Static, TLiteral, TOptional, TSchema, TUnion } from 'typebox';
+import { geoScopedClusterRequestSchema } from '../geo/http-schema.ts';
 import { extendPageResponseSchema } from '../presentation/http/page-contract.ts';
 import { zoneCollectionResourceSchema } from './collection-port.ts';
 
@@ -168,10 +169,16 @@ const pageLanguagesSchema = t.Array(
   { minItems: 1, maxItems: 8, uniqueItems: true },
 );
 
-/** The body accepted by a future Zone page-read command. */
 export function ZonePageRequestSchema() {
   return memoizedValue(ZonePageRequestSchema, () =>
-    t.Object({ target: pageTargetSchema(), languages: t.Optional(pageLanguagesSchema) }, closed),
+    t.Object(
+      {
+        target: pageTargetSchema(),
+        languages: t.Optional(pageLanguagesSchema),
+        geoClusters: t.Optional(geoScopedClusterRequestSchema),
+      },
+      closed,
+    ),
   );
 }
 

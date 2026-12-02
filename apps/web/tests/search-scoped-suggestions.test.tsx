@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { loadGlobalHeaderSuggestions, loadScopedHeaderSuggestions } from '../src/search/header-search/suggestions';
+import { searchFormFields } from '../src/search/search-params';
 import { suggestionResponse, type SuggestionResult } from '../src/search/suggestions';
 
 const realm = '018f0000-0000-7000-8000-00a000000001';
@@ -91,6 +92,34 @@ test('ordinary Global suggestions keep their original prefix request semantics',
   await loadGlobalHeaderSuggestions('The', 'en', new AbortController().signal, undefined, fields);
   expect(requested?.searchParams.has('filter')).toBe(false);
   expect(requested?.searchParams.getAll('language')).toEqual(['ja']);
+});
+
+test('typed Book prefixes retain their exact type and refuse an unsupported context before fetching', async () => {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  globalThis.fetch = (async (input, init) => {
+    calls.push({ url: new URL(input instanceof Request ? input.url : String(input), 'https://rezics.test'), init });
+    return Response.json(result);
+  }) as typeof fetch;
+  const { signal } = new AbortController();
+  const read = (search: Record<string, unknown>) =>
+    loadGlobalHeaderSuggestions('星の', 'ja', signal, undefined, searchFormFields(search));
+
+  await expect(read({ type: 'schema:Book', language: ['ja', 'zh-Hant'] })).resolves.toEqual(result);
+  expect(calls).toHaveLength(1);
+  const { url, init } = calls[0]!;
+  expect(url.pathname).toBe('/api/search/suggestions');
+  expect(url.searchParams.get('q')).toBe('星の');
+  expect(url.searchParams.getAll('language')).toEqual(['ja', 'zh-Hant']);
+  expect(url.searchParams.getAll('filter')).toEqual([JSON.stringify({ type: { in: ['schema:Book'] } })]);
+  expect(init).toMatchObject({ credentials: 'same-origin', cache: 'no-store', signal });
+
+  for (const search of [
+    { type: 'schema:ComicSeries' },
+    { type: ['schema:Book', 'schema:Book'] },
+    { type: 'schema:Book', sort: 'rating' },
+  ])
+    await expect(read(search)).rejects.toMatchObject({ problem: { status: 422, code: 'unsupported_query' } });
+  expect(calls).toHaveLength(1);
 });
 
 test('the cookie-backed suggestions BFF preserves filter fields and sends a private no-store page', async () => {

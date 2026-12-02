@@ -85,6 +85,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   members,
   layout = 'list',
   pageReady = true,
+  exactOccurrence = false,
   pageKey: suppliedPageKey,
   positionScope: suppliedPositionScope,
   presentationKind,
@@ -104,6 +105,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   members: readonly Member[];
   layout?: 'grid' | 'list';
   pageReady?: boolean;
+  exactOccurrence?: boolean;
   pageKey?: string;
   positionScope?: CollectionPositionScope;
   presentationKind?: string | null | undefined;
@@ -186,6 +188,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     const key = member.id ? `occurrence:${member.id}` : `display-only:${index}`;
     const titleValue = subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined;
     const title = titleValue?.text || (subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
+    const occurrenceLabel = exactOccurrence ? title : m.library_member_occurrence({ title, position: index + 1 });
     const presentation = subject && listPresentations?.[subject.type];
     return (
       <MemberReadingItem
@@ -206,8 +209,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         title={title}
         {...(titleValue?.lang ? { titleLang: titleValue.lang } : {})}
         {...(member.id ? { occurrenceId: member.id } : {})}
-        occurrenceLabel={m.library_member_occurrence({ title, position: index + 1 })}
-        position={m.library_collection_position_on_page({ position: index + 1 })}
+        occurrenceLabel={occurrenceLabel}
+        position={exactOccurrence ? null : m.library_collection_position_on_page({ position: index + 1 })}
         metadata={
           <CollectionMemberSummary
             member={member}
@@ -230,7 +233,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             <MemberReadingDetail
               key={`${pageKey}:${key}`}
               id={detailId}
-              title={m.library_member_occurrence({ title, position: index + 1 })}
+              title={occurrenceLabel}
               closeLabel={m.collection_reading_close()}
               opener={selection.opener}
               onClose={() => setSelection(undefined)}
@@ -307,7 +310,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           {m.library_collection_return_missing_occurrence()}
         </p>
       ) : null}
-      {visibleMemberCount ? (
+      {visibleMemberCount && !exactOccurrence ? (
         <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
           {collectionPositionScopeMessage(positionScope)}
         </p>

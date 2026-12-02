@@ -9,10 +9,12 @@ import {
   type PageReadPlan,
 } from '@rezics/composition';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
+import type { GeoClusterPage } from '@rezics/geo-contract';
 import canonicalize from 'canonicalize';
 import { isDeepStrictEqual } from 'node:util';
 import { admitGroup } from '../access/gates/admission.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
+import { validateGeoScopedClusterRequest } from '../geo/http-schema.ts';
 import { ProblemError, PROBLEMS } from '../http/problem.ts';
 import { createBuiltinRuntime } from '../library/builtin-runtime.ts';
 import { presentationApplication } from '../presentation/page-application.ts';
@@ -26,6 +28,7 @@ import { decodeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { ZonePageRequest, ZonePageResponse, ZoneSubjectListItem, ZoneSubjectListResponse } from './contract.ts';
 import { requireZoneResourceRuntime } from './resource-application.ts';
+import { zoneIfMatch } from './resource-commands.ts';
 import {
   createZoneMembership,
   zoneDigest,
@@ -127,23 +130,13 @@ async function composeZoneGeoPage(input: {
   plan: PageReadPlan;
   list: [key: string, descriptor: GeoTypeListRead];
   languages: readonly string[] | undefined;
+  expectedRevision: string | undefined;
+  admitGeo(): Promise<void>;
 }) {
   const { dependencies, request, selected, profile, route, document, plan, list, languages } = input;
   const [listKey, descriptor] = list;
   const { actor, deadline, id } = request;
-  const admitGeo = () =>
-    admitGroup({
-      pool: dependencies.pool,
-      access: () => dependencies.access,
-      actor,
-      group: 'geo_read',
-      clientAction: 'geo:read',
-      deadline,
-      clock: dependencies.clock,
-    });
-  await admitGeo();
-  if (zoneNativeListCount(plan) !== 1 || !selected.sources.scopes.length || selected.sources.mounts.length)
-    return zoneUnavailable();
+  const { geoClusters } = request.body;
   const consumer = zoneDigest({ id, profile, route, sources: selected.sources, descriptor });
   const cursor = new URL(request.request.url).searchParams.get('cursor');
   const release = await readRelease(dependencies.pool, selected.sources.releaseDigest);
@@ -158,14 +151,16 @@ async function composeZoneGeoPage(input: {
     ring: dependencies.tokens,
     scope: actor.kind === 'account' ? `account:${actor.accountId}` : 'anonymous',
   };
-  const page = await readPage({
-    dispatch: request.dispatch,
-    incoming: request.request,
-    reads: Object.fromEntries(Object.entries(plan.reads).filter(([key]) => key !== listKey)),
-    session,
-    budget,
-    ...(languages ? { languages } : {}),
-  });
+  const page = geoClusters
+    ? null
+    : await readPage({
+        dispatch: request.dispatch,
+        incoming: request.request,
+        reads: Object.fromEntries(Object.entries(plan.reads).filter(([key]) => key !== listKey)),
+        session,
+        budget,
+        ...(languages ? { languages } : {}),
+      });
   const result = await readZoneGeoList(dependencies, {
     actor,
     deadline,
@@ -175,9 +170,16 @@ async function composeZoneGeoPage(input: {
     descriptor,
     consumer,
     ...(cursor ? { cursor } : {}),
+    ...(geoClusters ? { geoClusters } : {}),
     ...(languages ? { languages } : {}),
     async revalidate() {
-      const current = await requireZoneResourceRuntime(dependencies).reads.page(actor, id, route, deadline);
+      const current = await requireZoneResourceRuntime(dependencies).reads.page(
+        actor,
+        id,
+        route,
+        deadline,
+        input.expectedRevision,
+      );
       if (!isDeepStrictEqual(current.sources, selected.sources) || !isDeepStrictEqual(current.document, document))
         return zoneUnavailable();
       if ((await presentationApplication().activeProfile(dependencies.pool))?.digest !== profile)
@@ -191,9 +193,15 @@ async function composeZoneGeoPage(input: {
         deadline,
         clock: dependencies.clock,
       });
-      await admitGeo();
+      await input.admitGeo();
     },
   });
+  if (geoClusters) {
+    if (!('items' in result)) return zoneUnavailable();
+    requireAccessDeadline(deadline);
+    return { status: 200 as const, value: result, component: selected.component, components: [] };
+  }
+  if (!page || 'items' in result) return zoneUnavailable();
   const components = page.session ? (decodeSession(dependencies.tokens, session.scope, page.session) ?? []) : [];
   if ('status' in result)
     return { status: 202 as const, value: { next: result.next }, component: selected.component, components };
@@ -230,7 +238,7 @@ async function composeZonePage(
   },
 ): Promise<
   | {
-      value: ZonePageResponse;
+      value: ZonePageResponse | GeoClusterPage;
       status: 200;
       component: SessionComponent;
       components: SessionComponent[];
@@ -245,14 +253,20 @@ async function composeZonePage(
   const route = 'route' in input.body.target ? input.body.target.route : null;
   if (route?.split('/')[0] === 'subjects')
     throw new ProblemError('invalid_request', { errors: [{ pointer: '/target/route', code: 'invalid_format' }] });
+  const { geoClusters } = input.body;
+  if (geoClusters) {
+    if (new URL(input.request.url).searchParams.has('cursor')) throw new ProblemError('invalid_cursor');
+    validateGeoScopedClusterRequest(geoClusters);
+  }
+  const expectedRevision = geoClusters ? zoneIfMatch(input.request.headers.get('if-match') ?? undefined) : undefined;
   const { languages } = validateHitOptions({ languages: input.body.languages });
   requireAccessDeadline(input.deadline);
   const reads = requireZoneResourceRuntime(dependencies).reads;
-  const selected = await reads.page(input.actor, input.id, route, input.deadline);
+  const selected = await reads.page(input.actor, input.id, route, input.deadline, expectedRevision);
   let document = selected.document;
   let plan = document === null ? null : planReads(platformRegistry, document, { subject: null });
   const dependent = document === null || plan === null || Object.keys(plan.reads).length > 0;
-  if (dependent)
+  if (dependent || geoClusters)
     await admitGroup({
       pool: dependencies.pool,
       access: () => dependencies.access,
@@ -268,6 +282,46 @@ async function composeZonePage(
   const active = await presentationApplication().activeProfile(dependencies.pool);
   requireAccessDeadline(input.deadline);
   if (!active) return zoneUnavailable();
+  const geo = route !== null && plan ? zoneGeoTypeList(plan) : undefined;
+  if (geo || geoClusters) {
+    const admitGeo = async () => {
+      await admitGroup({
+        pool: dependencies.pool,
+        access: () => dependencies.access,
+        actor: input.actor,
+        group: 'geo_read',
+        clientAction: 'geo:read',
+        deadline: input.deadline,
+        clock: dependencies.clock,
+      });
+    };
+    await admitGeo();
+    if (
+      route === null ||
+      !document ||
+      !plan ||
+      !geo ||
+      zoneNativeListCount(plan) !== 1 ||
+      !selected.sources.scopes.length ||
+      selected.sources.mounts.length
+    ) {
+      if (geoClusters) throw new ProblemError('unsupported_query');
+      return zoneUnavailable();
+    }
+    return composeZoneGeoPage({
+      dependencies,
+      request: input,
+      selected,
+      profile: active.digest,
+      route,
+      document,
+      plan,
+      list: geo,
+      languages,
+      expectedRevision,
+      admitGeo,
+    });
+  }
   if (!dependent) {
     // Profile resolution can wait across a visibility or configuration change.
     const current = await reads.page(input.actor, input.id, route, input.deadline);
@@ -289,21 +343,6 @@ async function composeZonePage(
       component: current.component,
       components: [],
     };
-  }
-  if (route !== null && document && plan) {
-    const geo = zoneGeoTypeList(plan);
-    if (geo)
-      return composeZoneGeoPage({
-        dependencies,
-        request: input,
-        selected,
-        profile: active.digest,
-        route,
-        document,
-        plan,
-        list: geo,
-        languages,
-      });
   }
   const session = {
     ring: dependencies.tokens,

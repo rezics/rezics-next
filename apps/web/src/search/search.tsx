@@ -29,6 +29,7 @@ import { useSearchWindow } from './search-window';
 import { realmCatalogueWindow } from './realm-catalogue-window';
 import { SearchResultsRegion } from './search-regions/results';
 import { QuerySharePreview } from './query-share-preview';
+import { SearchMapHandoff } from './search-map-handoff';
 import { parseQueryShare, shareUnavailable } from './query-share';
 
 import { pickText } from '@rezics/composition';
@@ -448,6 +449,7 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
+  // Freshness is sampled for each read. The native cursor and admitted addresses own window continuity.
   const windowNavigation = useSearchWindow({
     cursor: committedState.cursor,
     href: (cursor) => hrefFor({ ...committedState, cursor }),
@@ -456,7 +458,6 @@ export function SearchPage({
     ready: data?.recovery?.status === 'ready',
     settled: data?.recovery?.status !== 'loading',
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
-    checkpoint: discovery?.status === 'ready' ? discovery.page.as_of : result?.as_of,
     enabled: !filtersOnly && isCurrent(),
     resultReturn: overlay && isBookCatalogueSearch(committedState),
   });
@@ -1699,6 +1700,15 @@ export function SearchPage({
                       },
                     })
                   }
+                />
+              )}
+              {overlay && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (
+                <SearchMapHandoff
+                  state={data.queryState}
+                  locale={locale}
+                  reader={session}
+                  isCurrent={() => isCurrent() && currentData.current === sourceData}
+                  onNavigate={router ? navigate : undefined}
                 />
               )}
               {content}
