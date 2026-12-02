@@ -16,19 +16,20 @@ and five external link rows. The first screenshot started around y=396 at 1,280 
 prior public REZICS rich playback had account and catalogue controls ahead of the Images section, lacked the
 native Gallery and Releases data, and opened About through its own story play function.
 
-| Reference                    | REZICS rendering in the Software demo                                                                                                                                                                       |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App identity and acquisition | A square native cover with the app name, supplied description, one cited type and the exact `schema:url` website action. The separate native usage action retains its sign-in gate and `softwareId` filter. |
-| Compact metadata             | Version and supported publication date from the exact current release, and an independently cited application licence.                                                                                      |
-| Screenshot carousel          | Three synthetic `rezics:galleryImage` entries with captions, positions and media credit. One selected image; numbered selectors, arrows and the native inspector.                                           |
-| About and current version    | The existing Summary disclosure keeps About collapsed during the initial visit. An exact current release supplies version, a canonical release address and source evidence.                                 |
-| External links               | Five disclosed web destinations in factory-projected URL and exact-match rows. The fixture supplies full URLs and the Details view links to the same facts.                                                 |
-| Mobile                       | The same section order, a wrapping fact strip and usable numbered media controls.                                                                                                                           |
+| Reference | Rich Software Demo | Published app |
+| --- | --- | --- |
+| App identity and acquisition | Original icon, app name, fictional publisher, downloadable descriptor, and Manual install. | Native cover and title, admitted description and the exact `schema:url` website action. The usage action retains its sign-in gate and `softwareId` filter. |
+| Compact metadata | Six fictional, independently explained metrics. | Current version, publication date and cited application licence when available. |
+| Screenshot carousel | Three ordered and credited `rezics:galleryImage` records, with dot controls, previous and next actions, and native inspection. | The same controls render admitted screenshots. Artwork permission, availability and attribution apply to each selection. |
+| About and current version | Two visible About paragraphs and one release panel. The long-text story opens and closes the native disclosure. | The native Summary provides text. The exact current release links to its own record and source. |
+| Links and afterword | Five fictional addresses, five search tags and two supported-architecture examples. | Independently admitted URL facts and their Details addresses. |
+| Phone | Centered identity, full-width acquisition group on the content rail, 2 × 3 stats, and a full-width media stage. | The same sequence and rail, with available facts and actions. |
 
-The released Software type lacks a typed install or package destination, publisher, verification, size, price,
-risk, support, age, and download-population fields. A website or exact-match URL does not establish those facts.
-The fixture exercises an application with a project URL and no install destination. Its URLs are reserved
-fictional addresses. The release contract establishes the app relation, version, date and cited licence.
+The released Software contract lacks typed install and package destinations, publisher, verification, download
+size, price, risk, support, age recommendation, architecture availability and download totals. The
+`schema:url` and exact-match facts supply independent web destinations. The release contract supplies the
+app relation, version, date and cited licence. The signed-out and sparse stories exercise the published
+fallback and preserve the existing artwork and release admission rules.
 
 ## Native boundaries
 
