@@ -13340,6 +13340,8 @@
   "subject_relation_unavailable": "This relation is unavailable.",
   "subject_relations": "Relations",
   "subject_relations_more": "More relations",
+  "subject_review_profile_followers": "{count} followers",
+  "subject_review_profile_reviews": "{count} reviews",
   "subject_reviews": "Reviews",
   "subject_reviews_empty": "No reviews yet.",
   "subject_reviews_unavailable": "Reviews are not open yet. When they open, you can write the first one.",
