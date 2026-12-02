@@ -119,6 +119,7 @@ test('lost-response retries retain the command key and commit no duplicate autho
               reportId: id,
               targetKind: 'post',
               targetId: id,
+              expectedRevisionId: id,
               reason: 'Rule',
               idempotencyKey,
             },

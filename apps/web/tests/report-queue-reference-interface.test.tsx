@@ -25,10 +25,18 @@ const report: Report = {
   outcome: null,
   resolvedAt: null,
 };
+const currentRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000053';
 const target = {
   key: `post:${report.target.id}`,
   kind: 'post' as const,
-  value: { post: { body: 'Separately supplied current post text.' } },
+  value: {
+    post: {
+      id: report.target.id,
+      availability: 'available',
+      revisionId: currentRevisionId,
+      body: 'Separately supplied current post text.',
+    },
+  },
 };
 const revision = { post: { body: 'Separately supplied reported post text.' } };
 const cursor = 'opaque+/supplied-continuation==';
@@ -294,6 +302,7 @@ test('report reference stays independent through pending, exact uncertain retry 
       reportId: report.id,
       targetKind: 'post',
       targetId: report.target.id,
+      expectedRevisionId: currentRevisionId,
       reason: decisionReason,
     });
     expect(host.querySelector('form')?.getAttribute('aria-busy')).toBe('true');

@@ -277,6 +277,14 @@ Decision: My reports opens at `/moderation/reports`; its status return uses a fi
 
 Decision: served history next/previous/first/select/restart commit closed route operands; retry/refresh reload the same address. The loader alone publishes each new private visit, and sparse frontiers retain continuation without claiming completed emptiness. Invalid status return operands recover to My reports.
 
+## Exact takedown from report review
+
+A Post or Thread takedown from Board or Workbench review sends the current Post revision shown in the evidence.
+For a Thread, this is the current opening Post revision. Submitted report evidence remains an independent historical
+read. A missing current revision prevents takedown. A native 412 retires the reviewed command and requires a current
+read before a new decision. An uncertain acknowledgement retains the same target, revision and idempotency key.
+Native dismissal advice may still permit resolving the report when its current target has already been taken down.
+
 ## Board publication signals
 
 The standalone Board review destination at `/boards/{id}/moderation/signals` is reachable from admitted Board

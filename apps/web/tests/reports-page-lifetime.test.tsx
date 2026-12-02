@@ -670,8 +670,12 @@ test('current takedown retains exact target and reason while its successful refr
     targetId: post.id,
     reportId: rows[0]!.id,
     reason: 'Original decision reason',
+    expectedRevisionId: post.revisionId,
   });
-  expect(await sends[0]!.request.clone().json()).toEqual({ reason: 'Original decision reason' });
+  expect(await sends[0]!.request.clone().json()).toEqual({
+    reason: 'Original decision reason',
+    expectedRevisionId: post.revisionId,
+  });
   await settle(0);
   expect(refreshes).toBe(1);
   expect(host.textContent).toContain(m.moderation_queue_takedown_confirmed());

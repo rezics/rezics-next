@@ -31,6 +31,9 @@ export const moderationQueueFixture = {
       kind: 'post',
       value: {
         post: {
+          id: postReport.target.id,
+          availability: 'available',
+          revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000053',
           body: {
             version: 'rezics-document-v1',
             profile: 'blocks',
