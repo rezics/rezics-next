@@ -1,0 +1,9 @@
+types:
+  rezics:SoftwareRelease: '소프트웨어 출시판'
+properties:
+  rezics:releaseOfSoftware: '애플리케이션'
+  rezics:currentSoftwareRelease: '현재 출시판'
+  schema:softwareVersion: '소프트웨어 버전'
+  rezics:softwareLicense: '소프트웨어 라이선스'
+inverseProperties:
+  rezics:releaseOfSoftware: '출시 기록'

@@ -1,0 +1,264 @@
+import type { KernelClient, SubjectRead } from '@rezics/client';
+import { pickText } from '@rezics/composition';
+import type { Release } from '@rezics/definitions';
+import { encodedBytes } from '../release-fidelity/encoding';
+import { isA, selectedStatements } from '../release-fidelity/model';
+
+export const softwareApplicationType = 'schema:SoftwareApplication';
+export const softwareReleaseType = 'rezics:SoftwareRelease';
+export const releaseOfSoftware = 'rezics:releaseOfSoftware';
+export const currentSoftwareRelease = 'rezics:currentSoftwareRelease';
+export const softwareVersion = 'schema:softwareVersion';
+export const softwareLicense = 'rezics:softwareLicense';
+export const softwareReleaseDate = 'schema:datePublished';
+export const softwareHistoryLimit = 20;
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const maxWindowBytes = 1024 * 1024;
+const maxCursor = 4096;
+type Definitions = Pick<Release, 'types' | 'properties'>;
+type Statement = SubjectRead['subject']['statements'][string][number];
+type Subject = SubjectRead['subject'];
+type ReadOptions = { headers?: Record<string, string>; signal?: AbortSignal };
+type Text = ReturnType<typeof pickText>;
+
+export type SoftwareDestination = { id: string; label: string; lang?: string };
+type Source = { hash: string; url: string; revision?: string };
+export type SoftwareFact = { id: string; value: Statement['value']; sources: Source[] };
+export type SoftwareFacts = {
+  kind: 'application' | 'release';
+  labels: { license: Text; application: Text; current: Text; version: Text; date: Text; history: Text };
+  licenses: SoftwareFact[];
+  application?: SoftwareDestination;
+  version?: SoftwareFact;
+  date?: SoftwareFact;
+};
+export type SoftwareCurrent =
+  | { state: 'none' | 'withheld' | 'unavailable' }
+  | { state: 'current'; release: SoftwareDestination; designation: SoftwareFact; version?: SoftwareFact };
+export type SoftwareHistory =
+  | { state: 'unsupported' | 'withheld' | 'unavailable' | 'preparing' | 'restart' }
+  | {
+      state: 'ready';
+      rows: { statement: string; release: SoftwareDestination }[];
+      next: string | null;
+      partial: boolean;
+    };
+
+export function softwareReadingKind(definitions: Definitions, type: string): SoftwareFacts['kind'] | undefined {
+  if (isA(definitions, type, softwareReleaseType)) return 'release';
+  return isA(definitions, type, softwareApplicationType) ? 'application' : undefined;
+}
+
+function statements(definitions: Definitions, subject: Subject, property: string, datatype: string) {
+  if (
+    definitions.properties[property]?.datatype !== datatype ||
+    !definitions.types[subject.type]?.properties.includes(property)
+  )
+    return [];
+  return selectedStatements(subject.statements[property]).filter((statement) => statement.property.id === property);
+}
+
+function singleton(definitions: Definitions, subject: Subject, property: string, datatype: string) {
+  const selection = statements(definitions, subject, property, datatype);
+  return selection.length === 1 ? selection[0] : undefined;
+}
+
+/** An unknown or conflicting selection supplies no destination. */
+function selectedItem(definitions: Definitions, subject: Subject, property: string) {
+  const statement = singleton(definitions, subject, property, 'wikibase-item');
+  if (statement?.value.type !== 'value' || typeof statement.value.content !== 'string') return;
+  if (!uuid.test(statement.value.content)) return;
+  return { id: statement.value.content, statement };
+}
+
+function sourceUrl(content: unknown): string | undefined {
+  if (typeof content !== 'string' || !/^https?:\/\//iu.test(content) || /[\u0000-\u0020\u007f-\u009f]/u.test(content))
+    return;
+  try {
+    const url = new URL(content);
+    if (!url.username && !url.password) return content;
+  } catch {
+    return;
+  }
+}
+
+function fact(statement: Statement): SoftwareFact {
+  return {
+    id: statement.id,
+    value: statement.value,
+    sources: statement.references.flatMap(({ hash, parts }) => {
+      const revision = parts.find(({ property, value }) => property.id === 'schema:version' && value.type === 'value')
+        ?.value.content;
+      return parts.flatMap(({ property, value }) => {
+        const url = property.id === 'schema:url' && value.type === 'value' ? sourceUrl(value.content) : undefined;
+        return url ? [{ hash, url, ...(typeof revision === 'string' && revision ? { revision } : {}) }] : [];
+      });
+    }),
+  };
+}
+
+function destination(id: string, text: Text): SoftwareDestination | undefined {
+  return text.text.trim() ? { id, label: text.text, ...(text.lang ? { lang: text.lang } : {}) } : undefined;
+}
+
+/** Candidate history, media rights and application licenses never fill missing release facts. */
+export function projectSoftwareFacts(
+  read: SubjectRead,
+  definitions: Definitions,
+  locale: string,
+): SoftwareFacts | undefined {
+  const { subject, related } = read;
+  const kind = softwareReadingKind(definitions, subject.type);
+  if (!kind || read.account) return;
+  const label = (property: string) => pickText(definitions.properties[property]?.labels ?? {}, locale);
+  const fields: SoftwareFacts = {
+    kind,
+    labels: {
+      license: label(softwareLicense),
+      application: label(releaseOfSoftware),
+      current: label(currentSoftwareRelease),
+      version: label(softwareVersion),
+      date: label(softwareReleaseDate),
+      history: pickText(definitions.properties[releaseOfSoftware]?.relation?.inverseLabels ?? {}, locale),
+    },
+    licenses: statements(definitions, subject, softwareLicense, 'string').map(fact),
+  };
+  if (kind === 'application') return fields;
+  const associated = selectedItem(definitions, subject, releaseOfSoftware);
+  const summary = associated ? related[associated.id] : undefined;
+  if (associated && summary?.type && !summary.redirect && isA(definitions, summary.type, softwareApplicationType)) {
+    const application = destination(associated.id, pickText(summary.labels, locale));
+    if (application) fields.application = application;
+  }
+  const version = singleton(definitions, subject, softwareVersion, 'string');
+  const date = singleton(definitions, subject, softwareReleaseDate, 'time');
+  if (version) fields.version = fact(version);
+  if (date) fields.date = fact(date);
+  return fields;
+}
+
+const concealed = (status: number) => status === 403 || status === 404 || status === 308;
+const validCursor = (input: unknown): input is string =>
+  typeof input === 'string' && input.length > 0 && input.length <= maxCursor;
+
+function requestOptions({ headers, signal }: ReadOptions) {
+  return { ...(headers ? { headers } : {}), fetch: { redirect: 'manual' as const, ...(signal ? { signal } : {}) } };
+}
+
+export async function readSoftwareCurrentRelease(
+  client: KernelClient,
+  read: SubjectRead,
+  definitions: Definitions,
+  locale: string,
+  options: ReadOptions = {},
+): Promise<SoftwareCurrent> {
+  const { subject } = read;
+  if (read.account || softwareReadingKind(definitions, subject.type) !== 'application') return { state: 'none' };
+  const current = selectedItem(definitions, subject, currentSoftwareRelease);
+  if (!current) return { state: 'none' };
+  const summary = read.related[current.id];
+  if (!summary?.type || summary.redirect || !isA(definitions, summary.type, softwareReleaseType))
+    return { state: 'withheld' };
+  try {
+    const result = await client.subjects({ id: current.id }).get({
+      ...requestOptions(options),
+      query: { context: subject.context, language: locale },
+    });
+    if (result.status !== 200 || !result.data) return { state: concealed(result.status) ? 'withheld' : 'unavailable' };
+    const target = result.data;
+    if (
+      target.account ||
+      target.subject.id !== current.id ||
+      target.subject.context !== subject.context ||
+      softwareReadingKind(definitions, target.subject.type) !== 'release' ||
+      selectedItem(definitions, target.subject, releaseOfSoftware)?.id !== subject.id
+    )
+      return { state: 'withheld' };
+    if (encodedBytes(target) > maxWindowBytes) return { state: 'unavailable' };
+    const release = destination(current.id, pickText(target.subject.labels, locale));
+    if (!release) return { state: 'withheld' };
+    const version = singleton(definitions, target.subject, softwareVersion, 'string');
+    return {
+      state: 'current',
+      release,
+      designation: fact(current.statement),
+      ...(version ? { version: fact(version) } : {}),
+    };
+  } catch {
+    options.signal?.throwIfAborted();
+    return { state: 'unavailable' };
+  }
+}
+
+/** One authorized inverse window, retaining native order and continuation on sparse pages. */
+export async function readSoftwareReleaseHistory(
+  client: KernelClient,
+  read: SubjectRead,
+  definitions: Definitions,
+  locale: string,
+  options: ReadOptions & { cursor?: string } = {},
+): Promise<SoftwareHistory> {
+  const { subject } = read;
+  const relation = definitions.properties[releaseOfSoftware];
+  if (
+    read.account ||
+    softwareReadingKind(definitions, subject.type) !== 'application' ||
+    !definitions.types[softwareReleaseType]?.properties.includes(releaseOfSoftware) ||
+    !relation?.targets?.includes(softwareApplicationType) ||
+    relation.relation?.inverse !== 'rezics:softwareReleases'
+  )
+    return { state: 'unsupported' };
+  const { cursor } = options;
+  if (cursor !== undefined && !validCursor(cursor)) return { state: 'restart' };
+  try {
+    const result = await client.subjects({ id: subject.id }).links.get({
+      ...requestOptions(options),
+      query: {
+        context: subject.context,
+        language: locale,
+        property: releaseOfSoftware,
+        type: softwareReleaseType,
+        limit: softwareHistoryLimit,
+        ...(cursor !== undefined ? { cursor } : {}),
+      },
+    });
+    if (result.status === 400 && cursor !== undefined) return { state: 'restart' };
+    if (result.status !== 200 || !result.data) return { state: concealed(result.status) ? 'withheld' : 'unavailable' };
+    const { data } = result;
+    if (
+      data.links.length > softwareHistoryLimit ||
+      encodedBytes(data) > maxWindowBytes ||
+      (data.next !== null && (!validCursor(data.next) || data.next === cursor))
+    )
+      return { state: 'unavailable' };
+    if (!data.freshness.caught_up) return { state: 'preparing' };
+    const rows: Extract<SoftwareHistory, { state: 'ready' }>['rows'] = [];
+    const seen = new Set<string>();
+    for (const { assertion, property, subject: holder, statement, summary } of data.links) {
+      if (
+        !assertion ||
+        !summary?.label ||
+        !uuid.test(holder) ||
+        !uuid.test(statement) ||
+        summary.id !== holder ||
+        !isA(definitions, summary.type, softwareReleaseType) ||
+        property !== releaseOfSoftware ||
+        assertion.id !== statement ||
+        assertion.property.id !== releaseOfSoftware ||
+        assertion.value.type !== 'value' ||
+        assertion.value.content !== subject.id ||
+        seen.has(statement)
+      )
+        continue;
+      const release = destination(holder, { text: summary.label.value, lang: summary.label.language });
+      if (!release) continue;
+      seen.add(statement);
+      rows.push({ statement, release });
+    }
+    return { state: 'ready', rows, next: data.next, partial: data.partial === true || rows.length < data.links.length };
+  } catch {
+    options.signal?.throwIfAborted();
+    return { state: 'unavailable' };
+  }
+}
