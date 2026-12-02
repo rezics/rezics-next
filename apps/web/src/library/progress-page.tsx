@@ -5,6 +5,7 @@ import { ProgressDecimalInput } from './progress-decimal-input-field';
 import { progressAddressIssue, progressIndexAddress } from './progress-address';
 import { ProgressAddressCorrection } from './progress-address-correction';
 import { Exposure, useOperation } from '../kernel/exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Field, FieldLabel, FieldLegend } from '@rezics/ui/shadcn/field';
@@ -246,14 +247,32 @@ export function CurrentViewerProgressIndexPage({
   const viewer = hydrated ? scoped.subject : loader.viewer;
   const allowed = hydrated ? progressIndexAdmission(client, 'progress_session.list', admitted) : loader.page.signedIn;
   const address = useHistoryAddress('/library/progress', requested.cursor, locale);
-  const scope = JSON.stringify([viewer, scoped.viewer, subjectId, state, mode, profileId, cursor, locale, address.key]);
+  const listEpisode = store.version('progress_session.list');
+  const scope = JSON.stringify([
+    viewer,
+    scoped.viewer,
+    listEpisode,
+    subjectId,
+    state,
+    mode,
+    profileId,
+    cursor,
+    locale,
+    address.key,
+  ]);
   const origin = useProgressEpisode(
     scope,
     () => {
       if (getLocale() !== locale || !address.isCurrent()) return false;
       if (!hydrated) return !!viewer && allowed;
       const now = progressIndexSession(client, renderedSession);
-      return !!viewer && store.read().viewer === scoped.viewer && now.state === 'signed-in' && now.subject === viewer;
+      return (
+        !!viewer &&
+        store.read().viewer === scoped.viewer &&
+        store.version('progress_session.list') === listEpisode &&
+        now.state === 'signed-in' &&
+        now.subject === viewer
+      );
     },
     () => store.read().subject !== viewer,
     () => !hydrated || progressIndexAdmission(client, 'progress_session.list', admitted),
@@ -308,6 +327,7 @@ export function CurrentViewerProgressIndexPage({
           data: readAddress,
         });
         if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
+        if (result.requested.cursor !== readCursor) throw new Error('Progress response cursor mismatch');
         return readCursor === cursor ? result : { ...result, requested: { ...result.requested, cursor } };
       } catch (error) {
         if (!currentRead()) throw new CancelledError({ silent: true, revert: true });
@@ -645,13 +665,28 @@ export function CurrentViewerProgressIndexPage({
   };
   if (addressIssue || (matches(result) && result?.page.addressIssue))
     return <ProgressAddressCorrection address={requested} issue={addressIssue ?? result?.page.addressIssue} />;
-  if (!viewer && result?.page.viewerState === 'signed_out')
+  if (!viewer && (hydrated ? renderedSession.state === 'signed-out' : loader.page.viewerState === 'signed_out'))
     return (
       <article className="max-w-4xl space-y-6">
         <PageHeading>{m.library_progress_heading()}</PageHeading>
         <p role="status">{m.library_progress_discovery_signed_out()}</p>
       </article>
     );
+  if (hydrated && !allowed && viewer && scoped.observation) {
+    const exposure = client.getQueryState(viewerExposureQuery(scoped.observation).queryKey);
+    const decision = exposure?.data;
+    if (exposure?.status === 'error' || decision?.state === 'unavailable' || decision?.subject === viewer)
+      return (
+        <article className="max-w-4xl space-y-6">
+          <PageHeading>{m.library_progress_heading()}</PageHeading>
+          <p role="status">
+            {exposure?.status === 'error' || decision?.state === 'unavailable'
+              ? m.library_progress_unavailable()
+              : m.library_progress_discovery_forbidden()}
+          </p>
+        </article>
+      );
+  }
   if (origin.retired || source.retired || query.isError || !matches(result))
     return (
       <article className="max-w-4xl space-y-6">
@@ -669,9 +704,14 @@ export function CurrentViewerProgressIndexPage({
             current={authority?.isCurrent}
           />
         ) : null}
+        {!viewer && renderedSession.state === 'unavailable' ? (
+          <p role="status">{m.library_progress_unavailable()}</p>
+        ) : null}
         {viewer && allowed ? (
           <>
-            <p role="status">{m.library_progress_unavailable()}</p>
+            <p role="status">
+              {query.isFetching ? m.library_progress_discovery_loading() : m.library_progress_unavailable()}
+            </p>
             <ProgressAddressCorrection address={requested} pending={query.isFetching} />
             <Button
               variant="outline"
@@ -715,6 +755,8 @@ export function CurrentViewerProgressIndexPage({
           if (admittedCursor === null) delete readAddress.cursor;
           else if (admittedCursor !== undefined) readAddress.cursor = admittedCursor;
           const response = await readCurrentViewerProgressIndex({ data: readAddress });
+          if (response.requested.cursor !== (readAddress.cursor ?? null))
+            throw new Error('Progress review cursor mismatch');
           const fresh = { ...response, requested: { ...response.requested, cursor } };
           if (!matches(fresh)) throw new Error('Progress review origin mismatch');
           return fresh.page.sessions.find((row) => row.id === id) ?? null;
@@ -791,10 +833,9 @@ function ProgressIndexPageContent({
     const subject = page.selectedSubject;
     return subject ? [pickerSubject(subject)] : [];
   });
-  const [filterSubject, setFilterSubject] = useState<ProgressPickerSubject[]>(() => {
-    const subject = page.selectedSubject;
-    return subject ? [pickerSubject(subject)] : [];
-  });
+  const [filterSubjectSelection, setFilterSubject] = useState<ProgressPickerSubject[]>();
+  const filterSubject = filterSubjectSelection ?? (page.selectedSubject ? [pickerSubject(page.selectedSubject)] : []);
+  const filterSubjectId = filterSubjectSelection === undefined ? page.subjectId : filterSubjectSelection[0]?.id;
   const [filterKind, setFilterKind] = useState<'none' | 'state' | 'mode' | 'profile'>(() =>
     page.state ? 'state' : page.mode ? 'mode' : page.profileId ? 'profile' : 'none',
   );
@@ -821,7 +862,7 @@ function ProgressIndexPageContent({
   const [pending, setPending] = useState(false);
 
   const discoveryAddress = {
-    ...(filterSubject[0] ? { subjectId: filterSubject[0].id } : {}),
+    ...(filterSubjectId ? { subjectId: filterSubjectId } : {}),
     ...(filterKind === 'state' && filterValue ? { state: filterValue } : {}),
     ...(filterKind === 'mode' && filterValue ? { mode: filterValue } : {}),
     ...(filterKind === 'profile' && filterValue.trim() ? { profileId: filterValue.trim() } : {}),
@@ -896,7 +937,7 @@ function ProgressIndexPageContent({
       setPending(false);
       const next = page.selectedSubject;
       setChosen(next ? [pickerSubject(next)] : []);
-      setFilterSubject(next ? [pickerSubject(next)] : []);
+      setFilterSubject(undefined);
       setFilterKind(page.state ? 'state' : page.mode ? 'mode' : page.profileId ? 'profile' : 'none');
       setFilterValue(page.state ?? page.mode ?? page.profileId ?? '');
     }
@@ -1205,9 +1246,9 @@ function ProgressIndexPageContent({
         ) : null
       }
       loadingStatus={
-        loading ? (
+        loading || page.cursorRestarted ? (
           <p role="status" aria-live="polite">
-            {m.library_progress_discovery_loading()}
+            {loading ? m.library_progress_discovery_loading() : m.library_progress_history_restarted()}
           </p>
         ) : null
       }
@@ -1235,13 +1276,16 @@ function ProgressIndexPageContent({
               <Link to="/library/progress" search={discoveryAddress} state={{} as never} className={buttonClass}>
                 {m.library_progress_address_apply()}
               </Link>
-              {filterSubject.length ? (
+              {filterSubjectId ? (
                 <Button type="button" variant="ghost" onClick={() => setFilterSubject([])}>
                   {m.library_progress_address_clear()}
                 </Button>
               ) : null}
             </div>
           </div>
+          {filterSubjectId && !filterSubject.length ? (
+            <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>
+          ) : null}
           <details open={filterKind !== 'none' || undefined} className="group border-t border-border pt-3">
             <LibraryDisclosureSummary className="text-sm">
               {m.library_progress_discovery_filter_by()}

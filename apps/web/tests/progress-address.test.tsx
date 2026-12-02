@@ -1,5 +1,5 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, type KernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -66,7 +66,7 @@ test('route and server address admission retain invalid operands and share nativ
   });
 });
 
-test('owner discovery stays unavailable until its generated client route is installed', async () => {
+test('invalid Progress addresses stop before any native request', async () => {
   const calls: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
@@ -88,18 +88,186 @@ test('owner discovery stays unavailable until its generated client route is inst
   for (const input of [{ id: 'invalid' }, { id, changes: '' }, { id, units: 'x'.repeat(4097) }])
     await expect(loadProgressSession(client, request(), env, input)).rejects.toBeInstanceOf(ProgressAddressError);
   expect(calls).toHaveLength(0);
-  const ownerEmpty = await loadProgressIndex(client, request(), env, {});
-  expect(ownerEmpty).toMatchObject({ signedIn: true, viewerState: 'unavailable', sessions: [], next: null });
-  const empty = await loadProgressIndex(client, request(), env, { subjectId: id, mode: 'cursor_position' });
-  expect(empty).toMatchObject({
-    signedIn: true,
-    viewerState: 'unavailable',
-    sessions: [],
-    mode: 'cursor_position',
-    next: null,
+});
+
+type DiscoveryPage = NonNullable<Awaited<ReturnType<KernelClient['progressSessionDiscovery']['get']>>['data']>;
+const discoveryUrl = 'https://kernel.test/v1/progressSessionDiscovery';
+const noSessions = { viewerState: 'signed_in', progressSessions: [], next: null } satisfies DiscoveryPage;
+
+function discoveryFixture(
+  respond: (url: URL) => Response,
+  selectedSubject?: { id: string; type: string; label: string },
+) {
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    headers: { 'accept-language': 'fr' },
+    fetch: (async (input, init) => {
+      const call = new Request(input, init);
+      calls.push(call);
+      const url = new URL(call.url);
+      expect(call.headers.get('authorization')).toBe('Bearer owner');
+      expect(call.headers.get('accept-language')).toBe('fr');
+      expect(call.method).toBe('GET');
+      if (selectedSubject && url.href === `https://kernel.test/v1/subjects/${selectedSubject.id}`)
+        return Response.json({ subject: selectedSubject, summary: selectedSubject });
+      expect(url.origin + url.pathname).toBe(discoveryUrl);
+      return respond(url);
+    }) as typeof fetch,
   });
-  expect(empty.addressIssue).toBeUndefined();
-  expect(calls).toHaveLength(0);
+  return { calls, client };
+}
+
+test('owner-wide discovery reads exact native occurrences and distinguishes empty owner and filtered pages', async () => {
+  const sessionId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  const repeatId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
+  const concealedId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
+  const concealedSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000005';
+  const row = {
+    id: sessionId,
+    subjectId: id,
+    versionSubjectId: null,
+    mode: 'scalar_amount',
+    unit: 'page',
+    total: '100',
+    amount: '40',
+    locator: null,
+    position: null,
+    completedUnitCount: 0,
+    state: 'active',
+    revision: 2,
+    startedAt: '2026-01-02T00:00:00Z',
+    completedAt: null,
+    subject: { id, type: 'schema:Book', label: 'La lecture' },
+    versionSubject: null,
+    presentation: {
+      meaning: 'known',
+      unitLabel: 'pages',
+      structure: 'unverified',
+      recording: { state: 'unavailable' },
+    },
+    allowedActions: {
+      open: { allowed: true, reason: null },
+      edit: { allowed: false, reason: 'not_authorized' },
+      complete: { allowed: false, reason: 'not_authorized' },
+      abandon: { allowed: false, reason: 'not_authorized' },
+    },
+  } satisfies DiscoveryPage['progressSessions'][number];
+  const { calls, client } = discoveryFixture((url) =>
+    Response.json(
+      url.searchParams.has('cursor') || url.searchParams.has('mode')
+        ? noSessions
+        : ({
+            viewerState: 'signed_in',
+            progressSessions: [
+              row,
+              { ...row, id: repeatId, startedAt: '2026-01-01T00:00:00Z' },
+              {
+                ...row,
+                id: concealedId,
+                subjectId: concealedSubjectId,
+                subject: null,
+                startedAt: '2025-12-31T00:00:00Z',
+              },
+            ],
+            next: opaque,
+          } satisfies DiscoveryPage),
+    ),
+  );
+  const owner = await loadProgressIndex(client, request(), env, {});
+  expect(owner).toMatchObject({ signedIn: true, next: opaque });
+  expect(owner.sessions.map(({ id, subjectId }) => [id, subjectId])).toEqual([
+    [sessionId, id],
+    [repeatId, id],
+    [concealedId, concealedSubjectId],
+  ]);
+  expect(owner.sessions[0]).toMatchObject({
+    amount: '40',
+    meaning: 'known',
+    recordingState: 'unavailable',
+    unitLabel: 'pages',
+    allowedActions: row.allowedActions,
+  });
+  expect(owner.sessions[2]).toMatchObject({
+    subject: null,
+    allowedActions: { open: { allowed: true, reason: null } },
+  });
+  const end = await loadProgressIndex(client, request(), env, { cursor: opaque });
+  expect(end).toMatchObject({ signedIn: true, sessions: [], next: null, admittedCursor: opaque });
+  const filtered = await loadProgressIndex(client, request(), env, { mode: 'cursor_position' });
+  expect(filtered).toMatchObject({
+    signedIn: true,
+    mode: 'cursor_position',
+    sessions: [],
+    next: null,
+    emptyKind: 'filtered-empty',
+  });
+  expect(calls.map((call) => Object.fromEntries(new URL(call.url).searchParams))).toEqual([
+    { limit: '20' },
+    { limit: '20', cursor: opaque },
+    { limit: '20', mode: 'cursor_position' },
+  ]);
+
+  const empty = discoveryFixture(() => Response.json(noSessions));
+  expect(await loadProgressIndex(empty.client, request(), env, {})).toMatchObject({
+    signedIn: true,
+    sessions: [],
+    next: null,
+    emptyKind: 'owner-empty',
+  });
+  expect(empty.calls).toHaveLength(1);
+});
+
+test('stale owner discovery restarts once with the same subject, typed filter and credential', async () => {
+  const selectedSubject = { id, type: 'schema:Book', label: 'La lecture' };
+  const { calls, client } = discoveryFixture(
+    (url) =>
+      url.searchParams.has('cursor')
+        ? Response.json({ code: 'stale_cursor' }, { status: 409 })
+        : Response.json(noSessions),
+    selectedSubject,
+  );
+  const page = await loadProgressIndex(client, request(), env, { subjectId: id, state: 'completed', cursor: opaque });
+  expect(page).toMatchObject({
+    subjectId: id,
+    state: 'completed',
+    admittedCursor: null,
+    cursorRestarted: true,
+    emptyKind: 'filtered-empty',
+    selectedSubject,
+  });
+  expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
+    '/v1/progressSessionDiscovery',
+    '/v1/progressSessionDiscovery',
+    `/v1/subjects/${id}`,
+  ]);
+  expect(calls.slice(0, 2).map((call) => Object.fromEntries(new URL(call.url).searchParams))).toEqual([
+    { subjectId: id, state: 'completed', limit: '20', cursor: opaque },
+    { subjectId: id, state: 'completed', limit: '20' },
+  ]);
+});
+
+test('owner discovery keeps refusal, unavailable and invalid or exhausted stale cursors out of empty results', async () => {
+  for (const { status, code, expected, callCount } of [
+    { status: 401, code: 'unauthorized', expected: { viewerState: 'signed_out' }, callCount: 1 },
+    { status: 403, code: 'forbidden', expected: { viewerState: 'forbidden' }, callCount: 1 },
+    { status: 503, code: 'unavailable', expected: { viewerState: 'unavailable' }, callCount: 1 },
+    { status: 400, code: 'invalid_cursor', expected: { addressIssue: 'cursor' }, callCount: 1 },
+    { status: 409, code: 'stale_cursor', expected: { staleContinuation: true }, callCount: 2 },
+  ]) {
+    const { calls, client } = discoveryFixture(() => Response.json({ code }, { status }));
+    const operand = { profileId: 'retained-profile:v1', cursor: opaque };
+    const page = await loadProgressIndex(client, request(), env, operand);
+    expect(page).toMatchObject({ ...expected, profileId: operand.profileId, sessions: [], next: null });
+    expect(page.emptyKind).toBeUndefined();
+    expect(calls.map((call) => Object.fromEntries(new URL(call.url).searchParams))).toEqual(
+      callCount === 1
+        ? [{ ...operand, limit: '20' }]
+        : [
+            { ...operand, limit: '20' },
+            { profileId: operand.profileId, limit: '20' },
+          ],
+    );
+  }
 });
 
 test('native stale history recovery resets only its own position', async () => {

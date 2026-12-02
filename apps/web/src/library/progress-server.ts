@@ -111,16 +111,21 @@ function validateFinish(input: unknown): ProgressFinishInput {
 
 /** Presentation consumes the already bounded page; it never repeats authentication or the list. */
 async function presentProgressIndex(page: ProgressIndex, locale: string): Promise<ProgressIndex> {
-  if (page.viewerState === 'forbidden') return page;
+  if (
+    !page.signedIn ||
+    (page.viewerState && page.viewerState !== 'signed_in') ||
+    page.addressIssue ||
+    page.staleContinuation
+  )
+    return page;
   await nameSubjectTypes([
     page.selectedSubject,
     ...page.sessions.flatMap((session) => [session.subject, session.versionSubject]),
   ]);
-  if (page.signedIn && page.viewerState !== 'account_retired' && page.viewerState !== 'unavailable') {
+  if (page.selectedSubject) {
     try {
       const release = await readRelease();
-      const subject = page.selectedSubject;
-      page.progressChoices = subject ? progressFormChoices(release, subject.type, locale) : undefined;
+      page.progressChoices = progressFormChoices(release, page.selectedSubject.type, locale);
     } catch (error) {
       if (isPlatformClosedError(error)) throw error;
       page.choicesUnavailable = true;
@@ -134,8 +139,9 @@ export const readProgressIndex = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<ProgressIndex> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const page = await loadProgressIndex(kernelClient(), request, env as Partial<SessionEnv>, data);
-    return presentProgressIndex(page, requestLocale(request) ?? 'en');
+    const locale = requestLocale(request) ?? 'en';
+    const page = await loadProgressIndex(kernelClient(locale), request, env as Partial<SessionEnv>, data);
+    return presentProgressIndex(page, locale);
   });
 
 export type CurrentViewerProgressIndex = {
@@ -197,7 +203,7 @@ export const readCurrentViewerProgressIndex = createServerFn({ method: 'GET' })
       },
     });
     if (!associated) return empty(crypto.randomUUID());
-    const page = await loadProgressIndex(kernelClient(), request, env as Partial<SessionEnv>, data);
+    const page = await loadProgressIndex(kernelClient(locale), request, env as Partial<SessionEnv>, data);
     const viewer = page.signedIn && viewerCredential(request) ? sessionSubject(request) : undefined;
     if (!viewer) return empty(page.idempotencyKey);
     return { viewer, requested, locale, page: await presentProgressIndex(page, locale) };

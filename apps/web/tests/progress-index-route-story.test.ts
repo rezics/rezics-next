@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import sessionRecording from '../src/kernel/recorded/library-progress-session.json';
 import sessionsRecording from '../src/kernel/recorded/library-progress-sessions.json';
 import {
+  libraryProgressDiscoveryCursor,
   libraryProgressStoryLongSubjectLabel,
   libraryProgressStoryNextCursor,
   libraryProgressStoryRequestCursor,
@@ -52,6 +53,55 @@ test('the recorded owner index exposes only the exact session with a captured de
       }),
     ).toMatchObject({ status: 200, journal: { sessionId: id, revision: 0, reflection: null } });
     expect(routes.some((route) => route.path === `/v1/progressSessions/${other.id}/journal`)).toBe(false);
+  } finally {
+    setLibraryProgressStoryMode('recorded');
+  }
+});
+
+test('the owner discovery fixture keeps typed and opaque inputs on the discovery route', async () => {
+  const [kokoro, genji] = sessionsRecording.progressSessions;
+  const discovery = routes.find((route) => route.method === 'GET' && route.path === '/v1/progressSessionDiscovery')!;
+  const oldList = routes.find((route) => route.method === 'GET' && route.path === '/v1/progressSessions')!;
+  const address = new URL('https://kernel.test/v1/progressSessionDiscovery');
+  const read = () => discovery.story!({ request: new Request(address), recordings: {}, match: null });
+  const session = (row: typeof kokoro) =>
+    expect.objectContaining({
+      ...row,
+      allowedActions: expect.objectContaining({ open: { allowed: true, reason: null } }),
+    });
+
+  setLibraryProgressStoryMode('owner-discovery');
+  try {
+    expect(await read()).toEqual({
+      status: 200,
+      viewerState: 'signed_in',
+      progressSessions: [session(genji), session(kokoro)],
+      next: null,
+    });
+    address.searchParams.set('state', 'active');
+    expect(await read()).toMatchObject({ progressSessions: [session(genji)], next: libraryProgressDiscoveryCursor });
+    address.searchParams.set('cursor', libraryProgressDiscoveryCursor);
+    expect(await read()).toMatchObject({ progressSessions: [session(kokoro)], next: null });
+    address.searchParams.set('cursor', 'older/opaque+==');
+    expect(await read()).toEqual({ status: 409, code: 'stale_cursor' });
+    address.searchParams.delete('cursor');
+    expect(await read()).toMatchObject({ progressSessions: [session(genji)], next: libraryProgressDiscoveryCursor });
+
+    address.searchParams.set('subjectId', kokoro!.subjectId);
+    expect(await read()).toMatchObject({ progressSessions: [session(kokoro)], next: null });
+    address.searchParams.delete('subjectId');
+    address.searchParams.set('state', 'completed');
+    expect(await read()).toEqual({ status: 200, viewerState: 'signed_in', progressSessions: [], next: null });
+
+    setLibraryProgressStoryMode('owner-discovery-refused');
+    expect(await read()).toEqual({ status: 403, code: 'forbidden' });
+    expect(
+      await oldList.story!({
+        request: new Request('https://kernel.test/v1/progressSessions?view=FULL'),
+        recordings: {},
+        match: null,
+      }),
+    ).toBeUndefined();
   } finally {
     setLibraryProgressStoryMode('recorded');
   }

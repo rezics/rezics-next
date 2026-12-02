@@ -4,7 +4,7 @@ import {
   progressInterfaceSessionId,
   setProgressInterfaceScenario,
 } from '../kernel/fake/library-progress-interface';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { ProgressIndexPage } from '../library/progress-page';
@@ -26,7 +26,12 @@ import { PageStory, PatternStory, exposureStory, libraryProgressReady, pagePaths
 const meta = {
   title: 'Library/Progress/Progress',
   id: 'pages-library-progress',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    viewport: {
+      options: { phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' }, type: 'mobile' } },
+    },
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -45,7 +50,7 @@ export const SignedIn: Story = {
     const row = context.canvasElement.querySelector<HTMLElement>(
       `[data-progress-session-id="${originalHistorySessionId}"]`,
     )!;
-    const link = within(row).getByRole('link', { name: 'Kokoro', exact: true });
+    const link = within(row).getByRole('link', { name: /^Kokoro$/ });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/library/progress/${originalHistorySessionId}`);
     await expect(context.canvasElement.querySelectorAll('[data-progress-session-id]')).toHaveLength(1);
     await userEvent.click(link);
@@ -53,7 +58,51 @@ export const SignedIn: Story = {
     const history = await view.findByRole('region', { name: m.library_progress_changes() });
     await expect(within(history).getByText('Part 2, chapter 14')).toBeVisible();
     await userEvent.click(await view.findByRole('link', { name: m.library_progress_return_to_progress() }));
-    await view.findByRole('link', { name: 'Kokoro', exact: true });
+    await view.findByRole('link', { name: /^Kokoro$/ });
+  },
+};
+
+export const OwnerDiscoveryPhone: Story = {
+  name: 'Owner discovery, filter and continue on phone',
+  globals: { viewport: { value: 'phone390' } },
+  beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
+  render: () => ProgressStory('owner-discovery', '/library/progress'),
+  play: async (context) => {
+    await libraryProgressReady(context);
+    const view = within(context.canvasElement);
+    const page = within(context.canvasElement.ownerDocument.body);
+    const kokoro = () => view.queryByRole('link', { name: /^Kokoro$/ });
+    await expect(kokoro()).toBeVisible();
+    await expect(await view.findByRole('link', { name: /^The Tale of Genji$/ })).toBeVisible();
+
+    const filter = await view.findByText(m.library_progress_discovery_filter_by(), { selector: 'summary' });
+    filter.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await view.findByRole('combobox', { name: m.library_progress_discovery_filter_by() }));
+    await userEvent.click(await page.findByRole('option', { name: m.library_progress_discovery_state_filter() }));
+    await userEvent.click(await view.findByRole('combobox', { name: m.library_progress_discovery_state_filter() }));
+    await userEvent.click(await page.findByRole('option', { name: m.library_progress_state_active() }));
+
+    const apply = view.getByRole('link', { name: m.library_progress_address_apply() });
+    const target = new URL(apply.getAttribute('href')!, context.canvasElement.ownerDocument.location.origin);
+    await expect(target.pathname).toBe(`/${getLocale()}/library/progress`);
+    await expect([...target.searchParams]).toEqual([['state', 'active']]);
+    apply.focus();
+    await userEvent.keyboard('{Enter}');
+
+    const more = await view.findByRole('button', { name: m.library_progress_more() });
+    await expect(kokoro()).not.toBeInTheDocument();
+    more.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(view.getByRole('heading', { name: m.library_progress_index_list_heading() })).toHaveFocus(),
+    );
+
+    const link = await view.findByRole('link', { name: /^Kokoro$/ });
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/library/progress/${originalHistorySessionId}`);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('button', { name: m.library_journal_edit_entry() })).toBeVisible();
   },
 };
 
@@ -298,14 +347,14 @@ export const NativeSessionList: Story = {
     docs: {
       description: {
         story:
-          'Constructed native responses on the actual Progress route. Open the session to inspect chapters and volumes, then return to the same visit. More shows an earlier completed session of the same work with its own start time. Additional filters retain the installed subject-only reader limitations.',
+          'Constructed native responses on the actual Progress route. Open the session to inspect chapters and volumes, then return to the same visit. More shows an earlier completed session of the same work with its own start time. The exact Subject remains selected on return.',
       },
     },
   },
   render: () => <PageStory visitor="Signed In" path={`/library/progress?subjectId=${progressInterfaceSubjectId}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const sessionLink = () => view.findByRole('link', { name: 'The Glass Observatory', exact: true });
+    const sessionLink = () => view.findByRole('link', { name: /^The Glass Observatory$/ });
     const href = `/${getLocale()}/library/progress/${progressInterfaceSessionId}`;
     const link = await sessionLink();
     await expect(link).toHaveAttribute('href', href);

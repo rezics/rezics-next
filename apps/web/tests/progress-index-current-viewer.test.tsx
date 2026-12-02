@@ -74,12 +74,20 @@ let credentials = 0;
 let naming = 0;
 let releases = 0;
 let deferLists = false;
-type ListFailure = 'forbidden' | 'closed' | 'not_found' | 'invalid_cursor' | 'stale_cursor' | 'unavailable';
+type ListFailure =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'closed'
+  | 'not_found'
+  | 'invalid_cursor'
+  | 'stale_cursor'
+  | 'unavailable';
 type ListOutcome = 'ok' | ListFailure;
 let listOutcome: ListOutcome = 'ok';
 let indexPages = new Map<string, { rows?: number[]; next?: string | null }>();
 let failCursorOnce = new Map<string, number>();
 const listFailures: Record<ListFailure, { status: number; code: string }> = {
+  unauthorized: { status: 401, code: 'unauthorized' },
   forbidden: { status: 403, code: 'forbidden' },
   closed: { status: 403, code: 'platform_closed' },
   not_found: { status: 404, code: 'not_found' },
@@ -302,7 +310,7 @@ mock.module('@rezics/ui/shadcn/button', () => ({
 }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot, hydrateRoot } = await import('react-dom/client');
-const { userEvent } = await import('storybook/test');
+const { userEvent, within } = await import('storybook/test');
 const { progressFormChoices } = await import('../src/library/progress-profile');
 const { renderToString } = await import('react-dom/server');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterContextProvider, useLocation } =
@@ -560,11 +568,17 @@ async function renderCurrentViewerHtml(loader: CurrentViewerProgressIndex) {
     history: createMemoryHistory({ initialEntries: ['/library/progress'] }),
   });
   await router.load();
+  const { subjectId, cursor, ...filters } = loader.requested;
+  const requested = {
+    ...(subjectId ? { subjectId } : {}),
+    ...filters,
+    ...(cursor === null ? {} : { cursor }),
+  };
   return renderToString(
     <QueryClientProvider client={client}>
       <LibraryApplicationBoundary>
         <RouterContextProvider router={router}>
-          <CurrentViewerProgressIndexPage loader={loader} requested={{ subjectId: loader.requested.subjectId }} />
+          <CurrentViewerProgressIndexPage loader={loader} requested={requested} />
         </RouterContextProvider>
       </LibraryApplicationBoundary>
     </QueryClientProvider>,
@@ -650,35 +664,47 @@ test('actual preparation provenance is one reader, and refusal/absent identity c
   });
 });
 
-test('an ordinary denied progress list renders permission on the initial page and current-viewer refresh', async () => {
-  reset();
-  listOutcome = 'forbidden';
-  const direct = await readProgressIndex({ data: { subjectId: id(1) } });
-  const initial = await readCurrentViewerProgressIndex({ data: { subjectId: id(1) } });
-  expect(direct).toMatchObject({
-    signedIn: true,
-    viewerState: 'forbidden',
-    selectedSubject: null,
-    sessions: [],
-    next: null,
-  });
-  expect(initial).toMatchObject({
-    viewer: 'A',
-    page: { signedIn: true, viewerState: 'forbidden', selectedSubject: null, sessions: [], next: null },
-  });
-  expect([initial.page.emptyKind, initial.page.progressChoices, naming, releases]).toEqual([
-    undefined,
-    undefined,
-    0,
-    0,
-  ]);
-  const refresh = await readCurrentViewerProgressIndex({ data: { subjectId: id(1) } });
-  expect(refresh.requested).toEqual(initial.requested);
-  const html = [await renderCurrentViewerHtml(initial), await renderCurrentViewerHtml(refresh)];
-  expect(html.every((page) => page.includes(m.library_progress_discovery_forbidden()))).toBe(true);
-  expect(html.every((page) => !/<form|<button|<a\b|No progress sessions have been recorded/.test(page))).toBe(true);
-  expect(calls).toHaveLength(3);
-  expect(calls.every(({ request }) => new URL(request.url).pathname === '/v1/progressSessions')).toBe(true);
+test('denied Subject and owner progress lists render permission on the initial page and current-viewer refresh', async () => {
+  for (const { data, pathname } of [
+    { data: { subjectId: id(1) }, pathname: '/v1/progressSessions' },
+    { data: {}, pathname: '/v1/progressSessionDiscovery' },
+  ]) {
+    reset();
+    listOutcome = 'forbidden';
+    const direct = await readProgressIndex({ data });
+    const initial = await readCurrentViewerProgressIndex({ data });
+    const refused = { signedIn: true, viewerState: 'forbidden', selectedSubject: null, sessions: [], next: null };
+    expect(direct).toMatchObject(refused);
+    expect(initial).toMatchObject({ viewer: 'A', page: refused });
+    expect([initial.page.emptyKind, initial.page.progressChoices, naming, releases]).toEqual([
+      undefined,
+      undefined,
+      0,
+      0,
+    ]);
+    const refresh = await readCurrentViewerProgressIndex({ data });
+    expect(refresh.requested).toEqual(initial.requested);
+    const html = [await renderCurrentViewerHtml(initial), await renderCurrentViewerHtml(refresh)];
+    expect(html.every((page) => page.includes(m.library_progress_discovery_forbidden()))).toBe(true);
+    expect(html.every((page) => !/<form|<button|<a\b|No progress sessions have been recorded/.test(page))).toBe(true);
+    expect(calls).toHaveLength(3);
+    expect(calls.every(({ request }) => new URL(request.url).pathname === pathname)).toBe(true);
+  }
+});
+
+test('owner discovery shows sign-in after Kernel refuses the current credential', async () => {
+  const h = await mount();
+  try {
+    expect(h.host.querySelector(`a[href="/en/library/progress/${id(20)}"]`)).not.toBeNull();
+    listOutcome = 'unauthorized';
+    await h.address({});
+    expect(new URL(listCall('A').request.url).pathname).toBe('/v1/progressSessionDiscovery');
+    expect(h.host.textContent).toContain(m.library_progress_discovery_signed_out());
+    expect(h.host.textContent).not.toContain('A private');
+    expect(h.host.querySelector(`a[href="/en/library/progress/${id(20)}"]`)).toBeNull();
+  } finally {
+    await h.close();
+  }
 });
 
 test('closed, concealed, invalid/stale cursor and unavailable list outcomes retain their reader meaning', async () => {
