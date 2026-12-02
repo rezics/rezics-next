@@ -31,16 +31,13 @@ export function takedown(
   if (!['board', 'thread', 'post'].includes(kind)) throw new RangeError('Invalid takedown target');
   if (expectedRevisionId !== undefined && (kind === 'board' || routeOf(expectedRevisionId) === null))
     throw new RangeError('Invalid takedown revision');
+  const point = { action: 'moderation:takedown' as const, id, reason: input.reason };
   return mutateContentPoint(
     dependencies,
     actor,
-    {
-      action: 'moderation:takedown',
-      kind,
-      id,
-      reason: input.reason,
-      ...(expectedRevisionId === undefined ? {} : { expectedRevisionId }),
-    },
+    kind === 'board'
+      ? { ...point, kind }
+      : { ...point, kind, ...(expectedRevisionId === undefined ? {} : { expectedRevisionId }) },
     context,
   );
 }

@@ -28,6 +28,7 @@ import {
   PUBLICATION_ASSESSMENT_CATEGORIES,
   PUBLICATION_ASSESSMENT_DISPOSITIONS,
   PUBLICATION_ASSESSMENT_POLICY,
+  type PublicationAssessment,
 } from './publication-assessment.ts';
 import type { ContentRuntime } from './runtime.ts';
 import {
@@ -283,18 +284,20 @@ export function moderationRoutes(
                         windowSeconds: t.Integer({ minimum: 1 }),
                         threshold: t.Integer({ minimum: 2 }),
                         assessment: t.Optional(
-                          t.Object(
-                            {
-                              category: t.Union(PUBLICATION_ASSESSMENT_CATEGORIES.map((value) => t.Literal(value))),
-                              confidence: t.Number({ minimum: 0, maximum: 1 }),
-                              disposition: t.Union(
-                                PUBLICATION_ASSESSMENT_DISPOSITIONS.map((value) => t.Literal(value)),
-                              ),
-                              model: t.String({ maxLength: 128 }),
-                              policy: t.Literal(PUBLICATION_ASSESSMENT_POLICY),
-                              assessedAt: t.String({ format: 'date-time' }),
-                            },
-                            { additionalProperties: false },
+                          t.Unsafe<PublicationAssessment>(
+                            t.Object(
+                              {
+                                category: t.Union(PUBLICATION_ASSESSMENT_CATEGORIES.map((value) => t.Literal(value))),
+                                confidence: t.Number({ minimum: 0, maximum: 1 }),
+                                disposition: t.Union(
+                                  PUBLICATION_ASSESSMENT_DISPOSITIONS.map((value) => t.Literal(value)),
+                                ),
+                                model: t.String({ maxLength: 128 }),
+                                policy: t.Literal(PUBLICATION_ASSESSMENT_POLICY),
+                                assessedAt: t.String({ format: 'date-time' }),
+                              },
+                              { additionalProperties: false },
+                            ),
                           ),
                         ),
                       },

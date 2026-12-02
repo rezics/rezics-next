@@ -89,6 +89,7 @@ async function readSource(pool: Pool, event: CloudEvent, deadline: number) {
     if (!original) return null; // The source may have been erased before the delivery ran.
     if (duplicate || original.subject !== postId || !Value.Equal(original.data, event.data))
       throw new TypeError('Invalid native publication frequency source');
+    if (typeof original.occurred_at !== 'string') return null;
     const {
       rows: [post],
     } = await client.query<{ board_id: string }>(
