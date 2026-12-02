@@ -1,5 +1,6 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { getByRole, getByText, queryByRole } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type MouseEvent } from 'react';
 import * as start from '../.storybook/react-start';
@@ -11,6 +12,7 @@ import type {
   InboxSeenResult,
 } from '../src/inbox/inbox-read';
 import { readyInboxPage } from '../src/inbox/inbox-read';
+import { inboxPageSearch } from '../src/inbox/inbox-decode';
 import { createBrowserInboxAmbient } from '../src/inbox/adapters/ambient.ts';
 import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view.tsx';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient.ts';
@@ -216,6 +218,7 @@ async function mountRouted(
   loadPage: (query: InboxPageQuery) => Promise<InboxPage>,
   acknowledgeNotice?: (attempt: InboxNoticeSeenAttempt, csrfToken: string) => Promise<void>,
   additionalNotices?: string,
+  initialHref = '/en/inbox',
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, {
@@ -237,7 +240,9 @@ async function mountRouted(
           return typeof key === 'string' ? key : state.location.href;
         },
       });
+      const search = useRouterState({ select: (state) => state.location.search });
       return createElement(InboxPageView, {
+        initialAddress: inboxPageSearch(search),
         loadPage,
         content: inboxContent,
         historyKey,
@@ -280,7 +285,7 @@ async function mountRouted(
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([inboxRoute, threadRoute, settingsRoute]),
-    history: createMemoryHistory({ initialEntries: ['/en/inbox'] }),
+    history: createMemoryHistory({ initialEntries: [initialHref] }),
   });
   const host = document.createElement('div');
   document.body.append(host);
@@ -776,49 +781,185 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
   }
 });
 
+function threadNotice(id: string, threadId: string, kind = 'reply', unread = true) {
+  const reportId = kind === 'moderation_decision' ? 'private-report' : null;
+  return {
+    id,
+    kind,
+    createdAt: '2026-10-29T10:00:00.000Z',
+    unread,
+    actorId: reportId ? null : 'actor',
+    actor: reportId
+      ? { state: 'system', displayName: 'Moderation team', handle: null, avatar: null, avatarUrl: null }
+      : {
+          state: 'available',
+          accountId: 'actor',
+          displayName: 'Momo',
+          handle: null,
+          avatar: null,
+          avatarUrl: null,
+          automated: false,
+        },
+    threadId,
+    postId: id,
+    decisionId: null,
+    reportId,
+    target: {
+      state: 'available',
+      threadId,
+      postId: id,
+      boardId: 'board',
+      threadTitle: 'Shared title',
+      boardTitle: null,
+    },
+    summary: 'Discussion activity',
+    actions: {
+      open: reportId ? { kind: 'report_outcome', reportId } : { kind: 'thread_post', threadId, postId: id },
+      markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
+    },
+  };
+}
+
+async function resolvedThreadPage(rows: ReturnType<typeof threadNotice>[], next: string | null, query: InboxPageQuery) {
+  const page = reads.decodeInboxPage(
+    reads.nativeInboxEnvelope(rows, next, 'alice', query.selection, query.kind),
+    'alice',
+  );
+  const resolved = await reads.resolveInboxItems(page, (_, { id, postId }) => `/threads/${id}#post-${postId}`);
+  return { signedIn: true as const, state: 'ready' as const, ...resolved };
+}
+
+for (const outcome of [
+  'next visible',
+  'sparse',
+  'group dissolves',
+  'moved focus',
+  'pointer',
+  'pointer while waiting',
+  'row retry',
+] as const) {
+  test(`marking one Unread notice follows the refreshed list and the reader's focus: ${outcome}`, async () => {
+    const chosen = threadNotice('chosen', 'origin');
+    const rows =
+      outcome === 'sparse'
+        ? [chosen]
+        : outcome === 'group dissolves'
+          ? [chosen, threadNotice('next', 'origin')]
+          : [
+              threadNotice('earlier', 'earlier'),
+              chosen,
+              threadNotice('hidden-a', 'closed'),
+              threadNotice('hidden-b', 'closed'),
+              threadNotice('next', 'later'),
+            ];
+    const queries: InboxPageQuery[] = [];
+    const writes: string[] = [];
+    const refresh = Promise.withResolvers<void>();
+    const countRefresh = Promise.withResolvers<void>();
+    const attempts: InboxNoticeSeenAttempt[] = [];
+    const mark = spyOn(reads, 'markInboxItemSeen').mockImplementation(async ({ data }) => {
+      attempts.push(data);
+      if (outcome === 'row retry' && attempts.length === 1)
+        return { signedIn: true, failure: { status: 503, retryable: true, code: 'deadline_exceeded' } };
+      writes.push(data.noticeId);
+      return { signedIn: true };
+    });
+    const bulkWrites = seenCommands.length;
+    countSpy
+      .mockImplementationOnce(async () => nativeCount(rows.length))
+      .mockImplementationOnce(async () => {
+        if (outcome === 'next visible') await countRefresh.promise;
+        return nativeCount(rows.length - writes.length);
+      });
+    const view = await mountRouted(
+      async (query) => {
+        queries.push(query);
+        if (writes.length) await refresh.promise;
+        return resolvedThreadPage(
+          rows.filter(({ id }) => !writes.includes(id)),
+          'older',
+          query,
+        );
+      },
+      undefined,
+      undefined,
+      '/en/inbox?selection=unread',
+    );
+    const action = (id: string) =>
+      view.host.querySelector<HTMLButtonElement>(`[data-notice-id="${id}"] [data-inbox-notice-action]`);
+    const user = userEvent.setup({ document });
+    try {
+      await view.settle(() => !!action('chosen'));
+      const origin = action('chosen')!;
+      const group = view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]');
+      if (outcome === 'group dissolves') {
+        expect(group?.contains(origin)).toBe(true);
+        group!.open = true;
+      } else if (outcome !== 'sparse') {
+        expect(group?.open).toBe(false);
+      }
+      origin.focus();
+      await act(async () => (outcome === 'pointer' ? user.click(origin) : user.keyboard('{Enter}')));
+      if (outcome === 'row retry') {
+        await view.settle(() => origin.textContent === m.inbox_notice_seen_retry());
+        expect(document.activeElement).toBe(origin);
+        expect(queries).toEqual([{ selection: 'unread' }]);
+        await act(async () => user.keyboard('{Enter}'));
+        expect(attempts).toHaveLength(2);
+        expect(attempts[1]).toEqual(attempts[0]);
+      }
+      await view.settle(() => queries.length === 2);
+      if (outcome !== 'pointer') {
+        expect(document.activeElement).toBe(origin);
+        expect(origin.disabled).toBe(false);
+        await act(async () => user.keyboard('{Enter}'));
+        expect(writes).toEqual(['chosen']);
+      }
+      const preferences = view.host.querySelector<HTMLAnchorElement>('header a')!;
+      if (outcome === 'moved focus') preferences.focus();
+      if (outcome === 'pointer while waiting')
+        document.body.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true }));
+      await act(async () => refresh.resolve());
+      await view.settle(() => !origin.isConnected);
+      if (outcome === 'next visible') await act(async () => countRefresh.resolve());
+      await view.settle(() =>
+        outcome === 'sparse'
+          ? view.host.textContent?.includes(m.inbox_selection_sparse()) === true
+          : action('next')?.disabled === false,
+      );
+      const heading = getByRole(view.host, 'heading', { name: m.inbox_heading(), level: 1 });
+      if (outcome === 'next visible' || outcome === 'row retry') {
+        expect(document.activeElement).toBe(action('next'));
+        expect(view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]')?.open).toBe(false);
+      } else if (outcome === 'sparse' || outcome === 'group dissolves') {
+        expect(document.activeElement).toBe(heading);
+        if (outcome === 'sparse') expect(view.host.textContent).toContain(m.inbox_selection_sparse());
+        else expect(action('next')?.closest('details')).toBeNull();
+      } else if (outcome === 'moved focus') {
+        expect(document.activeElement).toBe(preferences);
+      } else {
+        expect(document.activeElement).not.toBe(action('next'));
+        expect(document.activeElement).not.toBe(heading);
+      }
+      expect(writes).toEqual(['chosen']);
+      expect(seenCommands).toHaveLength(bulkWrites);
+      expect(queries).toEqual([{ selection: 'unread' }, { selection: 'unread' }]);
+    } finally {
+      refresh.resolve();
+      countRefresh.resolve();
+      await view.unmount();
+      mark.mockRestore();
+    }
+  });
+}
+
 test('Inbox catches up on one exact conversation and acknowledges only the selected notice', async () => {
   const attempts: InboxNoticeSeenAttempt[] = [];
   const acknowledged = new Set<string>();
-  const fromThread = (id: string, threadId: string, kind = 'reply') => {
-    const reportId = kind === 'moderation_decision' ? 'private-report' : null;
-    return {
-      id,
-      kind,
-      createdAt: '2026-10-29T10:00:00.000Z',
-      unread: !acknowledged.has(id),
-      actorId: reportId ? null : 'actor',
-      actor: reportId
-        ? { state: 'system', displayName: 'Moderation team', handle: null, avatar: null, avatarUrl: null }
-        : {
-            state: 'available',
-            accountId: 'actor',
-            displayName: 'Momo',
-            handle: null,
-            avatar: null,
-            avatarUrl: null,
-            automated: false,
-          },
-      threadId,
-      postId: id,
-      decisionId: null,
-      reportId,
-      target: {
-        state: 'available',
-        threadId,
-        postId: id,
-        boardId: 'board',
-        threadTitle: 'Shared title',
-        boardTitle: null,
-      },
-      summary: 'Discussion activity',
-      actions: {
-        open: reportId ? { kind: 'report_outcome', reportId } : { kind: 'thread_post', threadId, postId: id },
-        markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
-      },
-    };
-  };
+  const fromThread = (id: string, threadId: string, kind = 'reply') =>
+    threadNotice(id, threadId, kind, !acknowledged.has(id));
   const view = await mountRouted(
-    async ({ selection, kind }) => {
+    async (query) => {
       const rows = [
         fromThread('chosen', 'thread'),
         fromThread('other-thread', 'different'),
@@ -826,12 +967,7 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
         fromThread('private-outcome', 'thread', 'moderation_decision'),
         fromThread('board-update', 'thread', 'board_activity'),
       ];
-      const page = reads.decodeInboxPage(
-        reads.nativeInboxEnvelope(kind ? [] : rows, null, 'alice', selection, kind),
-        'alice',
-      );
-      const resolved = await reads.resolveInboxItems(page, (_, { id, postId }) => `/threads/${id}#post-${postId}`);
-      return { signedIn: true, state: 'ready', ...resolved };
+      return resolvedThreadPage(query.kind ? [] : rows, null, query);
     },
     async (attempt) => {
       attempts.push(attempt);
