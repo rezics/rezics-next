@@ -600,6 +600,43 @@ test('deleting an account with no content acknowledges content none', async () =
   await waitParticipant(person, 'delivery', 'none');
 });
 
+test('Content erasure purges the deleted account’s private favorite and leaves another owner’s favorite intact', async () => {
+  const person = await createPerson();
+  const survivor = staff();
+  const thread = await createOtherThread('Thread shared by two favorite owners');
+  for (const owner of [person, survivor]) {
+    await grant(owner, GLOBAL_CONTEXT, ['gate:content_favorites']);
+    await grant(owner, boardId, ['board:read']);
+    await grant(owner, thread.id, ['thread:read']);
+    await grant(owner, thread.firstPost.id, ['post:read']);
+  }
+
+  const path = '/v1/contentFavorites';
+  const target = { threadId: thread.id };
+  const saved = await call<{ id: string }>(person, 'PUT', `${path}/target`, target);
+  const kept = await call<{ id: string }>(survivor, 'PUT', `${path}/target`, target);
+  await call(person, 'PATCH', `${path}/${saved.id}`, { note: 'Private note to erase' });
+  await call(survivor, 'PATCH', `${path}/${kept.id}`, { note: 'Private note to retain' });
+
+  const ownedRows = async (owner: Person) =>
+    (
+      await system.database.pool.query<{ id: string; note: string }>(
+        'SELECT favorite_id::text AS id,note FROM content.favorite WHERE route=$1 AND account_id=$2',
+        [routeOf(owner.accountId), owner.accountId],
+      )
+    ).rows;
+  expect(await ownedRows(person)).toEqual([{ id: saved.id, note: 'Private note to erase' }]);
+
+  await erase(person);
+  await waitParticipant(person, 'content', 'erased');
+
+  expect(await ownedRows(person)).toEqual([]);
+  expect(await ownedRows(survivor)).toEqual([{ id: kept.id, note: 'Private note to retain' }]);
+  expect(await call(survivor, 'GET', path)).toMatchObject({
+    entries: [{ id: kept.id, note: 'Private note to retain', target: { threadId: thread.id } }],
+  });
+});
+
 test('Content erasure waits for held Knowledge and leaves unrelated late work pending', async () => {
   const person = await createPerson();
   const notebook = await call<{ notebookId: string; structureRevisionId: string }>(

@@ -54,6 +54,7 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.thread.reading-position.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.favorite.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.own-drafts.repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.board.slow-mode.changed.v1': Type.Object(

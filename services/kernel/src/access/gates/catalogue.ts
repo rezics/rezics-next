@@ -49,6 +49,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'economy' ||
     group === 'achievements' ||
     group === 'contribution_progress' ||
+    group === 'content_favorites' ||
     group === 'knowledge_collaboration' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
