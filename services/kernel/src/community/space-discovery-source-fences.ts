@@ -147,7 +147,10 @@ function checkedInput(input: SpaceDiscoveryTupleWitnessInput): SpaceDiscoveryTup
   return { ...input, tuples };
 }
 
-async function producer(pool: Pool) {
+/** A competing tuple owner makes an opportunistic authored registration unnecessary. */
+export class SpaceTupleProducerConflictError extends TypeError {}
+
+export async function readSpaceDiscoveryTupleProducer(pool: Pool) {
   return withConnection(pool, async (client) => {
     const row = (
       await client.query<{ generation: string; cut: string; complete: boolean }>(
@@ -193,9 +196,9 @@ export async function registerSpaceDiscoveryTupleProducer(
         )
       ).rows[0];
       if (current && current.generation !== input.generation)
-        throw new TypeError('Space tuple producer generation cannot replace retained witnesses');
+        throw new SpaceTupleProducerConflictError('Space tuple producer generation cannot replace retained witnesses');
       if (current && current.cut !== input.cut)
-        throw new TypeError('Space tuple producer cut changed without a new generation');
+        throw new SpaceTupleProducerConflictError('Space tuple producer cut changed without a new generation');
       if (current?.complete) return noEffect(null);
       await tx.query(
         `INSERT INTO community.space_discovery_tuple_producer(singleton,generation,cut,complete)
@@ -227,7 +230,7 @@ export async function publishSpaceDiscoveryTupleWitness(
   const input = checkedInput(rawInput);
   const route = routeOf(input.spaceId)!;
   const partition = partitionOf(route);
-  const registered = await producer(pool);
+  const registered = await readSpaceDiscoveryTupleProducer(pool);
   if (!registered?.complete || registered.generation !== input.producerGeneration)
     throw new TypeError('Space tuple producer has no matching complete cut');
   const result = await runCommand(
