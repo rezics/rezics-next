@@ -42,7 +42,14 @@ test('only current exact releases supply requirements and only admitted platform
     'Linux',
   ]);
 
-  const input = { read: work, definitions, digest, locale: 'en', status: 200, body };
+  // The composed work descriptor contains the edition Type but no edition-only requirement fields.
+  const workDefinitions = {
+    types: definitions.types,
+    properties: { 'schema:exampleOfWork': definitions.properties['schema:exampleOfWork']! },
+  };
+  expect(gameRequirementsScope(workDefinitions, 'schema:VideoGame')).toBe('work');
+  expect(gameRequirementsScope(workDefinitions, exact.subject.type)).toBeNull();
+  const input = { read: work, definitions: workDefinitions, digest, locale: 'en', status: 200, body };
   const window = readGameRequirementsWindow(input);
   expect(window?.ok && window.editions.map(({ platforms }) => platforms[0]?.label)).toEqual(['Windows', 'Linux']);
   expect(window?.ok && window.next).toBe(body.next);
