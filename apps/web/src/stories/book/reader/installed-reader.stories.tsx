@@ -35,6 +35,7 @@ const entry = hostedBookSubjectHref(novelCatalogueStress.id, 'en').slice('/en'.l
 const chapterTitle = (chapter: number) => catalogueStressChapterTitle(novelCatalogueStress, chapter);
 const chapterText = (chapter: number) =>
   `This is generated chapter ${chapter} of ${novelCatalogueStress.label}, a catalogue stress-test fixture.`;
+const contentsButton = (title: string) => `${m.book_reader_contents()} · ${title}`;
 
 export const PublicationSelection: Story = {
   render: () => <PageStory visitor="Signed Out" path={entry} />,
@@ -43,8 +44,8 @@ export const PublicationSelection: Story = {
       await canvas.findByRole('heading', { level: 1, name: m.book_reader_catalogues_heading() }),
     ).toBeVisible();
     await userEvent.click(await canvas.findByRole('link', { name: novelCatalogueStress.label }));
-    await expand(canvas, catalogueStressVolume(1));
-    await expand(canvas, catalogueStressPartLabel(1));
+    await expand(canvas, contentsButton(catalogueStressVolume(1)));
+    await expand(canvas, contentsButton(catalogueStressPartLabel(1)));
     await userEvent.click(await canvas.findByRole('link', { name: chapterTitle(1) }));
     await expect(await canvas.findByText(chapterText(1))).toBeVisible();
 

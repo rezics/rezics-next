@@ -303,19 +303,22 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
 
   return {
     status: 200,
-    state: 'saved',
-    subjectId,
-    revision: '1',
-    address: {
-      catalogueId: catalogue.revision.catalogueId,
-      publicationRevisionId: catalogue.revision.revisionId,
-      occurrenceId: metadata.occurrenceId,
-      targetPostId: metadata.target.postId,
-      targetRevisionId: metadata.target.revisionId,
-      targetSha256: metadata.target.sha256,
-      documentPosition: null,
+    // The recording format reserves a top-level address for request matching.
+    __responseBody: {
+      state: 'saved',
+      subjectId,
+      revision: '1',
+      address: {
+        catalogueId: catalogue.revision.catalogueId,
+        publicationRevisionId: catalogue.revision.revisionId,
+        occurrenceId: metadata.occurrenceId,
+        targetPostId: metadata.target.postId,
+        targetRevisionId: metadata.target.revisionId,
+        targetSha256: metadata.target.sha256,
+        documentPosition: null,
+      },
+      metadata,
     },
-    metadata,
   };
 };
 
