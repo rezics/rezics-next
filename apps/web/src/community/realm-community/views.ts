@@ -1,0 +1,28 @@
+export const realmViews = ['home', 'categories', 'tags', 'catalogue', 'publications', 'about', 'settings'] as const;
+export type RealmView = (typeof realmViews)[number];
+
+export function parseRealmView(value: unknown): RealmView | undefined {
+  return realmViews.find((view) => view === value);
+}
+
+/** Existing shelf and catalogue return addresses still reveal the destination they identify. */
+export function realmVisit(href: string) {
+  const url = new URL(href, 'https://rezics.invalid');
+  const explicit = parseRealmView(url.searchParams.get('view'));
+  const view = explicit ?? returnedRealmView(url);
+  if (url.searchParams.has('view')) url.searchParams.delete('view');
+  return { view, path: url.pathname, sourceHref: `${url.pathname}${url.search}${url.hash}` };
+}
+
+export function realmViewHref(path: string, view: RealmView): string {
+  return view === 'home' ? path : `${path}?view=${view}`;
+}
+
+function returnedRealmView(url: URL): RealmView {
+  if (url.hash === '#realm-catalogue-works' || url.hash === '#search-results') return 'catalogue';
+  if (url.hash === '#realm-reading-schedule') return 'about';
+  const node = url.searchParams.get('node');
+  if (node === 'boards' || url.hash === '#realm-boards-heading') return 'categories';
+  if (node === 'publications' || url.hash === '#realm-published-heading') return 'publications';
+  return 'home';
+}

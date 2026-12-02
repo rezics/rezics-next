@@ -116,10 +116,13 @@ export const Home: Story = {
     await expect(rows).toHaveLength(10);
     await expect(within(community).getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('');
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
-      m.subject_book_review_window({ first: '1', last: '10', count: '10+' }),
+      m.subject_book_review_window({ first: '1', last: '10', count: '181' }),
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
+    const marks = rows[0]!.querySelector('[data-slot="review-score"]');
+    const formatCount = new Intl.NumberFormat(getLocale());
+    await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(3.5)} / ${formatCount.format(5)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
     await expect(
@@ -130,18 +133,17 @@ export const Home: Story = {
     await expect(reviewMenu.closest('[data-slot="feed-action-bar"]')).toContainElement(reviewMenu);
     await expect(within(rows[1]!).queryByRole('button', { name: m.report_more() })).toBeNull();
     const short = within(rows[4]!);
-    await waitFor(() => expect(short.getByText(m.subject_summary_expand(), { exact: true })).not.toBeVisible());
+    await waitFor(() => expect(short.getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible());
     await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
     const more = within(community).getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(rows[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const ratings = canvasElement.querySelector('[data-slot="work-ratings"]');
-    const formatCount = new Intl.NumberFormat(getLocale());
-    await waitFor(() => expect(ratings).toHaveTextContent(formatCount.format(1_165_746)));
+    await waitFor(() => expect(ratings).toHaveTextContent(formatCount.format(922)));
     const distribution = ratings!.querySelector('[data-slot="work-rating-distribution"]');
     await expect(distribution).toBeVisible();
     const buckets = within(distribution as HTMLElement).getAllByRole('listitem');
     await expect(buckets).toHaveLength(5);
-    for (const [index, count] of [575_452, 312_625, 167_377, 67_619, 42_673].entries())
+    for (const [index, count] of [380, 346, 131, 47, 18].entries())
       await expect(buckets[index]).toHaveTextContent(formatCount.format(count));
 
     for (const region of [author, review])
@@ -165,12 +167,12 @@ export const CommunityReviewDisclosure: Story = {
     const full = within(detail.querySelector<HTMLElement>('div')!);
     const tail = full.getByText(/I came back the evening after I finished/);
     await expect(tail).not.toBeVisible();
-    await userEvent.click(row.getByText(m.subject_summary_expand(), { exact: true }));
+    await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
     await expect(summary).toHaveFocus();
     await expect(tail).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.subject_summary_collapse(), { exact: true }));
+    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
     await expect(detail).not.toHaveAttribute('open');
     await expect(tail).not.toBeVisible();
     const follow = `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}`;

@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { videoGameZoneIds, videoGameWorks } from '../../zones/candidates/game';
+import { gamesPreview } from '../../zones/previews/games';
 import { PageStory, pageReady } from '../page';
+import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
 const meta = {
@@ -260,6 +262,18 @@ export const MissingTarget: Story = {
   parameters: {
     docs: {
       description: { story: 'A missing Zone receives the same 404 page as a concealed private target.' },
+    },
+  },
+};
+
+export const Settings: Story = {
+  render: () => <EditorialZoneSettings zone={gamesPreview} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the sample’s existing home, navigation and curated pages. Save stores changes for this Storybook visit. Preview uses the same reader and fixture as the editorial home.',
+      },
     },
   },
 };

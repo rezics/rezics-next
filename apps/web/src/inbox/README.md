@@ -143,7 +143,8 @@ Content retains the `MediaProblem` class and translates it through public `media
 native page envelope, actor and destination identity checks, owner labels, mark-seen authority and notice summary.
 `threads/thread-reading-context.ts` formats only the admitted thread destination through the Inbox adapter. The route's
 initial presenter and sign-in prompt remain Content-owned. Native response shapes and admitted media behavior are
-preserved.
+preserved. An admitted geographic subscription notice links to its current Subject or discussion and uses
+the area-subscription preference. The Inbox does not request browser location.
 
 | Concern          | Inbox-owned work                                                                                          | Nested owner work                                                                                               |
 | ---------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |

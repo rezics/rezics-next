@@ -3,6 +3,8 @@ import { authoritativeTimeValue, currentCommand, type CommandOutcome } from '../
 import type { Access, Resource } from '../request/access.ts';
 import { accessRoot } from './derived-access.ts';
 import { grantSubject, type PublicGrantSubject } from './grant-subject.ts';
+import { DEVICE_AUTHORIZATION_GATE_ACTION, isGeoExposureGroup } from './gates/catalogue.ts';
+import { isPlatformResource } from './governance-reach.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
 import roleStatement from './role-grant-mutate.sql';
 import { grantCommand, validActions, validResource, type GrantCommandContext } from './grant-command.ts';
@@ -65,6 +67,14 @@ function recipient(input: GrantRecipient) {
   );
 }
 
+function isDirectPlatformGateAction(action: string): boolean {
+  return (
+    action === DEVICE_AUTHORIZATION_GATE_ACTION ||
+    action === 'gate:knowledge_collaboration' ||
+    (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
+  );
+}
+
 // Only the actual native command object can open Realm mutation presentation.
 // Keep its pool and Access root bound; copied methods and caller flags convey nothing.
 const nativeRealmCommands = new WeakMap<object, { pool: Pool; access: Access }>();
@@ -72,6 +82,11 @@ export function hasNativeRealmGrantCommands(value: unknown, pool: Pool, access: 
   if (typeof value !== 'object' || value === null) return false;
   const native = nativeRealmCommands.get(value);
   return native?.pool === pool && native.access === accessRoot(access);
+}
+
+/** Notebook sharing uses the native owner command and its notebook transaction fence. */
+function validDelegableActions(actions: readonly string[]): boolean {
+  return validActions(actions) && !actions.some((action) => action.startsWith('knowledge_notebook:'));
 }
 
 /** The composition root supplies the mounted catalogue's colon-form management
@@ -94,14 +109,21 @@ export function createGrantCommands(config: {
     if (
       !validResource(input.resource) ||
       !subject ||
-      !validActions(input.actions) ||
+      !validDelegableActions(input.actions) ||
       typeof input.valid !== 'string' ||
-      (operation === 'change' && (!previous || !validActions(previous.actions) || typeof previous.valid !== 'string'))
+      (operation === 'change' &&
+        (!previous || !validDelegableActions(previous.actions) || typeof previous.valid !== 'string'))
     )
       throw new GrantDeniedError();
     const actions = [...new Set(input.actions)].sort();
     const oldActions = previous ? [...new Set(previous.actions)].sort() : [];
     if (new Set([...actions, ...oldActions]).size > 1000) throw new GrantDeniedError();
+    const addsDirectPlatformGate = operation !== 'revoke' && actions.some(isDirectPlatformGateAction);
+    if (
+      addsDirectPlatformGate &&
+      (!isPlatformResource(input.resource) || subject.kind !== 'identity' || subject.role !== '')
+    )
+      throw new GrantDeniedError();
     const selfRenunciation =
       operation === 'revoke' &&
       context.actor.kind === 'account' &&
@@ -114,6 +136,7 @@ export function createGrantCommands(config: {
       {
         resource: input.resource,
         actions: [...(selfRenunciation ? [] : [config.managementAction]), ...actions, ...oldActions],
+        ...(addsDirectPlatformGate ? { recipientAccountId: subject.id } : {}),
         zoneGrantTarget: {
           ...(subject.kind === 'identity' && subject.role === '' ? { subjectAccountId: subject.id } : {}),
           addsGrant: operation !== 'revoke',
@@ -180,10 +203,11 @@ export function createGrantCommands(config: {
       !subject ||
       !validResource(input.resource) ||
       !actions ||
-      !validActions(actions) ||
+      !validDelegableActions(actions) ||
+      (operation !== 'revoke' && actions.some(isDirectPlatformGateAction)) ||
       typeof input.valid !== 'string' ||
       (operation === 'change' && (!previous || !oldActions || typeof previous.valid !== 'string')) ||
-      (oldActions !== undefined && !validActions(oldActions)) ||
+      (oldActions !== undefined && !validDelegableActions(oldActions)) ||
       new Set([...actions, ...(oldActions ?? [])]).size > 1000
     )
       throw new GrantDeniedError();
