@@ -118,15 +118,15 @@ injected Subject reading port; it retains Content's disclosure, deadline, body a
 
 ## Native moderation directory
 
-Decision: enumerate native Content Board references independently of memberships; keep the mounted directory
-unavailable until an owner authority-currentness source covers scheduled transitions and credential lifetime.
+The Staff directory combines native Board references with Access evidence that covers scheduled authority
+transitions and the current credential lifetime. If any required source cannot certify its current frontier, the
+directory reports unavailable and the exact queue routes continue to apply their own admission.
 
 The mounted `moderation.directory` operation requires a signed-in account and declares public exposure. Its closed
 input accepts `cursor` (opaque, at most 4096 characters), optional exact `realmId` and `limit` (1..20, default 20).
-`moderation-directory-schemas.ts` owns the public schema consumed by the complete-input publisher; routes.ts mounts
-it and register.ts installs maintenance in the existing Content worker. These source declarations do not establish
-installed client typing. Web retains its `nativeModerationDirectoryUnavailable` seam until both producer and installed
-binding are usable. No receiver or second generator is a publication prerequisite.
+`moderation-directory-schemas.ts` owns the public schema. `routes.ts` mounts it and `register.ts` installs maintenance
+in the existing Content worker. The Web Staff directory uses the installed client for
+`GET /v1/me/moderation-directory`.
 
 Ready pages contain only safe labels, native Board/catalogue scope identities, nullable safe Realm parents, supported
 queues and closed open advice. Board queues are reports, appeals and resolved; independent Global catalogue authority
@@ -143,29 +143,21 @@ the cut. New registration, parent changes, rename, replacement and deletion upda
 in the same native Content transaction. The existing registered Board-created event performs an idempotent exact current
 source projection. Duplicate delivery does not advance generation; process memory owns no baseline progress. A missing
 installation returns unavailable; an incomplete installation returns preparing, with neither items nor continuation.
-This installation covers this native Content storage source; distributed source replacement/epoch admission remains
-required before the authority-currentness port may certify ready coverage.
+This installation covers the native Content storage source. The mounted composition binds that coverage to the
+current partition topology and Realm visibility epoch.
 
-Access's [current resource role keys](../access/README.md#current-resource-role-keys) enumerate subjects of a known
-resource, not an actor resource inventory. The Accounts membership inverse enumerates memberships, not all resources
-an actor can moderate. Neither certifies complete actor-resource coverage. Access alone writes grants/memberships and
-evaluates exact permission. No projected candidate, membership or positive flag confers authority.
-
-An admitted Accounts source must expose a bounded actor/principal candidate keyset, complete coverage and epoch,
-source replacement/version and exclusive next scheduled authority boundary. It must include direct Board grants without
-Realm membership and inherited organization subjects; replacement/revocation and future starts/ends must retire its
-frontier before background upkeep catches up. Complete empty coverage alone can certify an empty result. This foreign
-contract is absent on the retained base. `nativeModerationAuthorityUnavailable` remains the named local currentness seam;
-no shared Accounts or Access path is changed to invent it. Ordinary native permission checks provide booleans, not the
-complete scheduled authority lifetime, and cannot replace this missing source.
+`readModerationAccessCandidates` supplies the Access frontier. It uses bounded current actor/principal operands,
+direct and role grant keysets, and denial frontiers for report, Board and Realm read actions. Direct Board grants
+work independently of Realm membership. Current organization and Realm subject operands enter through Access. Global
+moderators traverse the Content inventory after current Global admission; other grants supply a bounded candidate
+keyset. Exact native Access still authorizes each queue and parent disclosure.
 
 ### Assembly and final disclosure
 
-The native assembly is implemented behind a trusted authority-currentness reader, which is deliberately unbound in
-production. An empty scope input asks that reader for the actor-wide frontier covering all candidate and negative
-membership proofs. Each selected-scope input must share that epoch and provide the minimum exclusive kernel-clock
-horizon, including scheduled grants, organization replacement, source topology and verified bearer expiry. Unknown
-currentness withholds the entire page; the fixture reader in journey tests does not admit a production owner source.
+The mounted composition binds `createModerationDirectoryReaders` to the ordinary Kernel Access factory. The
+frontier covers candidate and negative proofs. Each observation must share its epoch and provide the minimum
+exclusive kernel-clock horizon, including scheduled grants, organization replacement, source topology and verified
+bearer expiry. Callers without the native composition retain the unavailable implementation.
 
 Raw native reference inspection is separately capped at 20 plus one fixed Global check; visible output is capped at the
 requested limit. The initial page reserves one slot for catalogue. A sparse page retains its next frontier; there is no
@@ -220,19 +212,18 @@ range; three authority-currentness callbacks; initial and final native scope obs
 two existing `readRealmBoard` calls and one exact moderation Access preparation/evaluation in a released resource snapshot.
 Charge all nested native Access/Accounts/Realm work, preparations, evaluations, partition reads, controls, pool checkouts,
 community presentation/rules/media/member-count work and retained bodies inside those existing readers, both disclosure
-observations, cursor encryption, copies and response serialization. No queue or case reader runs. The absent production
-currentness seam returns before native scope observations; its fixture callback establishes no foreign work bound.
+observations, cursor encryption, copies and response serialization. Directory assembly reads scope references only.
 
 Bound: at most 20 raw Board references and one Global scope, 20 visible scopes, three supported queues each, 128-character
 IDs, two labels of at most 1024 characters, a 256-character opaque source and a 4096-character cursor. Reference queries
-seek `(route,board_id)` or `(realm_id,route,board_id)` before LIMIT, retaining IDs only. These local bounds do not claim a
-bound for the original native disclosure readers or the absent authority source. There is no grant/membership history
-scan or output-count-based refill. Existing disclosure readers retain their original operation-local Cost.
+seek `(route,board_id)` or `(realm_id,route,board_id)` before LIMIT, retaining IDs only. The Access callback uses the
+fixed admitted operand limit and bounded per-operand keysets. Existing disclosure readers retain their operation-local
+Cost. Sparse pages advance by the examined references.
 
 Growth check: controller-owned native measurements at independently grown 256/1024/4096 Boards, grants, actor candidates,
 memberships and repair backlog remain required, including authentication and every nested original reader and callback.
-The focused journey tests exercise native commands/reads and assembly through an explicitly fixture currentness reader;
-they establish neither admission of that reader nor native Cost or installed typing.
+The focused journey includes mounted native cursor retirement after Realm concealment or exact grant revocation.
+The separate Staff Board discovery host test covers the Web receiver.
 
 ### Cost: native reference maintenance
 
