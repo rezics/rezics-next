@@ -9,10 +9,14 @@ target AS MATERIALIZED (
   SELECT t.partition_no,i.* FROM input CROSS JOIN target t
   JOIN search.public_filter_registration r USING(partition_no,physical_target)
   JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
-    consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text)
+    consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text,
+    book_rank_copy_cut jsonb)
     ON i.registration=r.id AND i.consumer=r.consumer
   WHERE r.state='active'
   ORDER BY r.id,i.bootstrap FOR SHARE OF r
+), current_book_rank AS MATERIALIZED (
+  SELECT search.discovery_book_rank_copy_cut(input.physical,input.incarnation) AS cut
+  FROM input WHERE EXISTS (SELECT FROM registered WHERE book_rank_copy_cut IS NOT NULL)
 ), claimed AS (
   UPDATE search.public_filter_pit_claim c SET state='retained',consumer_work=coalesce(i.retained_work,c.consumer_work)
   FROM input,registered i,semantic.public_filter_bootstrap b
@@ -25,8 +29,10 @@ target AS MATERIALIZED (
     AND b.publication_job IS NULL
   RETURNING c.partition_no,c.bootstrap
 ), retained AS (
-  INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state)
-  SELECT i.partition_no,i.observation,i.registration,i.queried,i.covered,i.expires,'open'
+  INSERT INTO search.public_filter_observation(
+    partition_no,observation,registration,queried,covered,expires_at,state,book_rank_copy_cut)
+  SELECT i.partition_no,i.observation,i.registration,i.queried,i.covered,i.expires,'open',
+    CASE WHEN i.book_rank_copy_cut=(SELECT cut FROM current_book_rank) THEN i.book_rank_copy_cut END
     FROM claimed c JOIN registered i USING(partition_no,bootstrap)
   RETURNING partition_no,observation
 ), owned AS (

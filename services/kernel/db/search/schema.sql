@@ -778,6 +778,33 @@ $$;
 
 
 --
+-- Name: discovery_book_rank_copy_cut(text, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_rank_copy_cut(target text, index_uuid text) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $_$
+  WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$'))
+  SELECT jsonb_build_object(
+    'allocation',g.incarnation::text,
+    'lineage',core.subject_retention_store_v1()||'/'||restore.restore_generation::text,
+    'lanes',(
+      SELECT jsonb_agg(coalesce(a.revision,0)::text ORDER BY lane.number)
+      FROM generate_series(0,3) lane(number)
+      LEFT JOIN search.public_filter_repair_authority a
+        ON (a.physical_target,a.lane)=($1,lane.number)
+    )
+  )
+  FROM name
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid)=
+    (0,name.parts[1],CASE WHEN pg_input_is_valid(name.parts[2],'bigint') THEN name.parts[2]::bigint END,$2)
+  JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton
+  WHERE g.state IN ('ready','active','retiring')
+    AND NOT search.discovery_replacement_physical_pending(g.prefix,g.generation,$1)
+$_$;
+
+
+--
 -- Name: discovery_book_view_bound(text, bigint, text, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -3679,6 +3706,7 @@ CREATE TABLE search.public_filter_observation (
     consumer_bootstrap text,
     prepared_build text COLLATE pg_catalog."C",
     prepared_generation numeric,
+    book_rank_copy_cut jsonb,
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),

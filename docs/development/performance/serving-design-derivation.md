@@ -481,8 +481,19 @@ The Book stamp can enumerate changed Book keys. The original PIT still owns mixe
 statistics. A non-Book update and a Book that fails the filter can change scores in a new PIT.
 Keep that distinction when using the copied keys to check the original ranked prefix. Serve a
 moved cut only under the pinned ranking contract or with an exact current prefix proof. Direct
-engine changes also need independent physical evidence. PIT binding and these consumer checks
-remain open after the publisher change.
+engine changes also need independent physical evidence.
+
+The original PIT opener can now persist an optional managed-copy cut with the retained
+observation. The existing owner read captures four lane revisions, allocation and restore
+lineage before dispatch. The existing receipt write compares the same fields after dispatch,
+with an indexed absence check for pending physical writes on both sides. If a write crosses the
+open or the first snapshot is already pending, custody can retain the PIT with an absent cut.
+A renewed or rotated PIT locator leaves the original observation's cut in place. The isolated
+stable open used the same five database statements and three engine requests as an untracked
+open, with 18 additional metered input keys. Keep capture opt-in until the consumer uses it and
+prices the complete ranked path, including wide pages and PIT rotation.
+[PIT retention](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql) ·
+[Bracket and rotation receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-pit-rank-cut-pg19/regression.log)
 
 The Book publisher now stores the original epoch and privacy position for each home with the exact
 published view. FINAL can reuse that baseline after binding its root and continuity clock. It still

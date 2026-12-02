@@ -85,6 +85,9 @@ import {
 
 const retainServing = readFileSync(new URL('./public-filter-custody-retain-serving.sql', import.meta.url), 'utf8');
 const readSql = readFileSync(new URL('./public-filter-custody-read.sql', import.meta.url), 'utf8');
+const bookRankCutColumn = ',search.discovery_book_rank_copy_cut(t.physical_target,t.incarnation) AS book_rank_copy_cut';
+// Four revision lanes, two pending indexes, generation, restore and store identity.
+const bookRankCutKeys = 9;
 // Process-local hints span factories (and wrapped pools). No hint can establish durable drain.
 const drainWaiters = new Map<string, Set<() => void>>();
 function drainSignal(observation: string) {
@@ -1553,20 +1556,23 @@ export function createPublicFilterCustody(
       return result.row;
     });
   }
-  async function registeredEncoding(value: CustodyRegistration, meter: Meter) {
+  async function registeredOwner(value: CustodyRegistration, meter: Meter, trackBookRank = false) {
     registration(value);
+    const rankKeys = trackBookRank ? bookRankCutKeys : 0;
     const result = await sql(
       pool,
       meter,
-      `SELECT r.consumer FROM search.public_filter_registration r JOIN search.public_filter_target t USING (partition_no, physical_target)
+      `SELECT r.consumer${trackBookRank ? bookRankCutColumn : ''} FROM search.public_filter_registration r
+      JOIN search.public_filter_target t USING (partition_no, physical_target)
       WHERE (r.partition_no,r.id)=($1,$2) AND r.state='active'`,
       [value.partition, value.id],
+      trackBookRank ? { points: 2 + rankKeys, keys: 2 + rankKeys, writes: 0 } : undefined,
     );
     if (!result.rows[0]) throw new Failure('definition_missing');
-    return result.rows[0].consumer as string;
+    return result.rows[0];
   }
   async function registered(value: CustodyRegistration, meter: Meter) {
-    const consumer = decode<PublicFilterConsumer>(await registeredEncoding(value, meter));
+    const consumer = decode<PublicFilterConsumer>((await registeredOwner(value, meter)).consumer);
     publicFilterCatalogue(consumer);
     return consumer;
   }
@@ -1855,6 +1861,8 @@ export function createPublicFilterCustody(
       lifetime(input.keepAliveMs);
       requireValue((input.claim !== undefined) === (admitPhysicalOpen !== undefined));
       if (claimWork) requireValue(input.claim !== undefined);
+      const trackBookRank = input.retainBookRankCopyCut === true;
+      if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.claim !== undefined) {
         requireValue(
           input.registration.partition === 0 &&
@@ -1866,22 +1874,26 @@ export function createPublicFilterCustody(
       return run(context, async (meter, context) => {
         const owners = bookRows(
           'pitOwner',
-          String(input.registration.partition),
+          JSON.stringify([input.registration.partition, trackBookRank]),
           input.registration.id,
           input.registration.id,
           meter,
-          (ids, shared) =>
-            sql(
+          (ids, shared) => {
+            const rankKeys = bookRankCutKeys * ids.length;
+            return sql(
               pool,
               shared,
-              `SELECT r.id,r.consumer FROM search.public_filter_registration r JOIN search.public_filter_target t USING(partition_no,physical_target)
+              `SELECT r.id,r.consumer${trackBookRank ? bookRankCutColumn : ''} FROM search.public_filter_registration r
+             JOIN search.public_filter_target t USING(partition_no,physical_target)
              WHERE r.partition_no=$1 AND r.id=ANY($2::text[]) AND r.state='active'`,
               [input.registration.partition, ids],
-            ),
+              trackBookRank ? { points: 2 * ids.length + rankKeys, keys: 2 + rankKeys, writes: 0 } : undefined,
+            );
+          },
         );
-        const owner = await owners;
-        if (owners && !owner) throw new Failure('definition_missing');
-        const encoding: string = owner?.consumer ?? (await registeredEncoding(input.registration, meter));
+        const owner = owners ? await owners : await registeredOwner(input.registration, meter, trackBookRank);
+        if (!owner) throw new Failure('definition_missing');
+        const encoding: string = owner.consumer;
         const consumer = decode<PublicFilterConsumer>(encoding);
         publicFilterCatalogue(consumer);
         const checkTarget = async (step: 'beforePit' | 'afterPit') => {
@@ -1974,6 +1986,7 @@ export function createPublicFilterCustody(
               expires: openedAt + input.keepAliveMs,
               hash: digest(opened.pit_id),
               pit: opened.pit_id,
+              book_rank_copy_cut: trackBookRank ? owner.book_rank_copy_cut : undefined,
             };
             const persist = (items: readonly (typeof item)[], shared: Meter) =>
               transaction(shared, async (client) => {
@@ -1982,12 +1995,15 @@ export function createPublicFilterCustody(
                 // The gate and target are shared. Each opener retains its own registration,
                 // bootstrap, claim, observation and PIT locator by their complete native keys.
                 const count = items.length;
+                const rankKeys = items.some(({ book_rank_copy_cut }) => book_rank_copy_cut != null)
+                  ? bookRankCutKeys
+                  : 0;
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v1', text: retainServing },
+                  { name: 'search_retain_serving_pit_v2', text: retainServing },
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
-                  { points: 2 + 5 * count, keys: 4 + 12 * count, writes: 0 },
+                  { points: 2 + 5 * count + rankKeys, keys: 4 + 12 * count + rankKeys, writes: 0 },
                 );
                 shared.resultWrites += 3 * (result.rowCount ?? 0);
                 return result;

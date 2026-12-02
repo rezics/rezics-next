@@ -184,6 +184,7 @@ export interface PublicFilterCustody {
       covered: PrivacyReductionStart;
       keepAliveMs: number;
       claim?: string;
+      retainBookRankCopyCut?: true;
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
