@@ -238,22 +238,24 @@ test('the answer agrees with visibleOperations for the same viewer and clock', a
   for (const token of [undefined, await bearer(ordinaryId), await bearer(fixture.principalId)]) await read(token);
 });
 
+const ownerKnowledgeReadOperations = [
+  'knowledge_document.backlinks',
+  'knowledge_document.compare',
+  'knowledge_document.history',
+  'knowledge_document.lifecycle',
+  'knowledge_document.own_export',
+  'knowledge_document.private_read',
+  'knowledge_notebook.metadata',
+  'knowledge_notebook.outline',
+  'knowledge_notebook.owned_list',
+  'knowledge_notebook.structure_history',
+  'knowledge_notebook.trash_list',
+];
+
 test('Knowledge controls receive only the mounted operations for the current Account scopes', async () => {
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'account:read']);
   const writeOnly = await bearer(ordinaryId, undefined, ['exposure:read', 'account:update']);
-  await read(readOnly, [
-    'knowledge_document.backlinks',
-    'knowledge_document.compare',
-    'knowledge_document.history',
-    'knowledge_document.lifecycle',
-    'knowledge_document.own_export',
-    'knowledge_document.private_read',
-    'knowledge_notebook.metadata',
-    'knowledge_notebook.outline',
-    'knowledge_notebook.owned_list',
-    'knowledge_notebook.structure_history',
-    'knowledge_notebook.trash_list',
-  ]);
+  await read(readOnly, ownerKnowledgeReadOperations);
   await read(writeOnly, [
     'knowledge_document.copy',
     'knowledge_document.create',
@@ -280,13 +282,17 @@ test('Knowledge collaboration distinguishes the platform grant from the exact re
   const editOperations = ['knowledge_document.collaboration_compare', 'knowledge_document.collaboration_revise'];
   const readOnly = await bearer(ordinaryId, undefined, ['exposure:read', readScope]);
   const reviseOnly = await bearer(ordinaryId, undefined, ['exposure:read', reviseScope]);
+  const rosterAndRevise = await bearer(ordinaryId, undefined, ['exposure:read', 'account:read', reviseScope]);
   const both = await bearer(ordinaryId, undefined, ['exposure:read', readScope, reviseScope]);
 
   expect(await read(both)).not.toContain(gate);
   await grant(ordinaryId, `gate:${gate}`);
   try {
     expect(await read(readOnly, readOperations)).toContain(gate);
-    expect(await read(reviseOnly, editOperations)).toContain(gate);
+    expect(await read(reviseOnly)).not.toContain(gate);
+    expect(
+      await read(rosterAndRevise, [...ownerKnowledgeReadOperations, 'knowledge_notebook.collaborators']),
+    ).toContain(gate);
     expect(await read(both, [...readOperations, ...editOperations])).toContain(gate);
   } finally {
     await pool.query(

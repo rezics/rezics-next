@@ -60,7 +60,8 @@ links the native settlement, mounted permissions and installed-client checks.
 ## Installed Account, Search and Settings journeys
 
 The following entries exercise the installed page components with synthetic sessions and responses. The same
-source IDs apply at desktop and phone widths. Builds and browser acceptance are pending.
+source IDs apply at desktop and phone widths. The published catalogue at `7d0cc0fdf4d0` indexed these entries.
+Browser acceptance is pending.
 
 | Route and journey | CSF exports | Story IDs |
 | --- | --- | --- |
@@ -83,7 +84,19 @@ source IDs apply at desktop and phone widths. Builds and browser acceptance are 
 
 Shelf writes and signed-in Knowledge creation remain open in routed coverage. The closed Character Search story
 covers the current refusal. Admitted Character and Release Search coverage depends on current-reader binding in
-their installed Web producers. Build and browser acceptance for the entries above are pending.
+their installed Web producers. The published catalogue at `13e4810fb3d8` indexed these entries.
+Browser acceptance is pending.
+
+## Installed organization, operator, board and watch management
+
+| Route and journey | CSF exports | Story IDs |
+| --- | --- | --- |
+| Auth `/automated/open`, private review, retry and refused approval | apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#Ready, apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#PrivateReview, apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#ReviewRetry, apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#ApprovalRefused | `pages-account-operator-opening--ready`, `pages-account-operator-opening--private-review`, `pages-account-operator-opening--review-retry`, `pages-account-operator-opening--approval-refused` |
+| Auth `/organizations/members`, owner and restricted roster, paging and selected-member review before submission | apps/auth/src/stories/account/organizations/membership-entry.stories.tsx#OwnerRoster, apps/auth/src/stories/account/organizations/membership-entry.stories.tsx#RestrictedRoster, apps/auth/src/stories/account/organizations/membership-entry.stories.tsx#ReviewSelectedMember | `pages-account-organization-membership-entry--owner-roster`, `pages-account-organization-membership-entry--restricted-roster`, `pages-account-organization-membership-entry--review-selected-member` |
+| Shared `/settings#watches`, switch subscription kind and recover a removal | apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#Inventory, apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#RetryRemoval | `pages-account-settings-watch-management--inventory`, `pages-account-settings-watch-management--retry-removal` |
+| Web `/boards`, public directory and exact next-page retry | apps/web/src/stories/community/boards/board-directory-route.stories.tsx#FirstPage, apps/web/src/stories/community/boards/board-directory-route.stories.tsx#ContinueAndRetry | `pages-community-board-directory-route--first-page`, `pages-community-board-directory-route--continue-and-retry` |
+
+Build and browser acceptance for these entries are pending.
 
 ## Subject Sources visit
 

@@ -15,7 +15,7 @@ type NativeCandidate = { location: GeoLocation; cursor: string };
 type GeoDisclosure = { admitted: ReadonlyMap<string, unknown>; verify(): Promise<void> };
 
 export interface SearchGeoProjection {
-  observe(deadline: number): Promise<Marker>;
+  observe(deadline: number): Promise<Marker & { validityBoundary: string | null }>;
   verify(marker: Marker, deadline: number): Promise<void>;
   candidates(
     input: GeoQuery,
@@ -134,7 +134,13 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
       if (!authority) throw indexNotReady();
       const administrative = window.kind === 'administrativeArea';
       const verifyArea = administrative ? await withArea(deps, reader, actor, window.subjectId) : undefined;
-      const marker = await project(() => projection.observe(deadline));
+      const { generation, asOf, validityBoundary } = await project(() => projection.observe(deadline));
+      if (
+        validityBoundary !== null &&
+        (typeof validityBoundary !== 'string' || !/^-?\d{1,16}(?:\.\d{1,6})?$/.test(validityBoundary))
+      )
+        throw indexNotReady();
+      const marker = { generation, asOf };
       const checks: (() => Promise<void>)[] = [];
       const markers = new Map([[marker.asOf, marker]]);
       const disclose = async (locations: readonly GeoLocation[]) => {
@@ -196,6 +202,7 @@ export function createSearchGeoSource(deps: SearchGeoDependencies): SearchGeoSou
       const observation: SearchGeoObservation = {
         basis: canonicalize([
           marker.generation,
+          validityBoundary,
           actor.accountId,
           actor.requestedBy,
           actor.clientId,

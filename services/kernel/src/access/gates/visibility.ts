@@ -13,7 +13,7 @@ import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request
 import { prepareReadDecisions, type Access, type Actor } from '../check.ts';
 import { readNativeAccessTime } from '../native-time.ts';
 import { GLOBAL_CONTEXT, requiresExplicitExposureGrant } from './catalogue.ts';
-import { authorizeExposureGroup } from './admission.ts';
+import { authorizeExposureGroup, exposureClientScope } from './admission.ts';
 import { fixedGlobalResourceId, parseExposure } from './declaration.ts';
 import openGroups from './open-groups.sql';
 
@@ -129,9 +129,8 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
   for (const operation of operations) {
     if (operation.exposure.kind !== 'gate') continue;
     const group = operation.exposure.group;
-    if (input.viewer.kind === 'account' && input.viewer.scopes.includes(operation.action)) {
-      if (!scopedActions.has(group)) scopedActions.set(group, operation.action);
-    }
+    if (!scopedActions.has(group) && exposureClientScope(input.viewer, group, operation.action))
+      scopedActions.set(group, operation.action);
   }
   const at = input.clock();
   if (!(at instanceof Date) || !Number.isFinite(at.getTime())) throw new TypeError('Invalid command clock');
@@ -182,7 +181,7 @@ async function discover(input: DiscoveryInput): Promise<readonly ExposureOperati
       exposure: operation.exposure,
       open: group !== undefined && open.has(group),
       actor: input.viewer.kind,
-      clientScope: input.viewer.kind === 'account' && input.viewer.scopes.includes(operation.action),
+      clientScope: exposureClientScope(input.viewer, group, operation.action),
       gateAuthority: group !== undefined && held.has(group),
     }).allowed;
   });

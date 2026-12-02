@@ -37,14 +37,18 @@ type Request = {
   answer: (body: unknown, status?: number) => void;
   fail: (error: Error) => void;
 };
-function engine() {
+function engine(checkMapping?: (attempt: number) => Promise<void>) {
   const sent: Request[] = [];
   const waiting: Request[] = [];
   let listener: ((call: Request) => void) | undefined;
+  let mappingReads = 0;
   const transport: OpenSearch = {
     async request<T>(method: string, path: string, body?: unknown, options?: Parameters<OpenSearch['request']>[3]) {
-      if (method === 'GET' && path.endsWith('/_mapping'))
+      if (method === 'GET' && path.endsWith('/_mapping')) {
+        mappingReads++;
+        if (checkMapping) await checkMapping(mappingReads);
         return { status: 200, body: { [path.split('/')[1]!]: { mappings: mapping } } as T };
+      }
       expect(method).toBe('POST');
       expect(path.endsWith('/_search')).toBe(true);
       expect(options?.query).toEqual({ allow_partial_search_results: false });
@@ -82,7 +86,14 @@ function engine() {
       target: { prefix: 'credits-', generation, uuid: 'index-' + generation, incarnation },
     }).creditDependents;
   }
-  return { owner, next, sent };
+  return {
+    owner,
+    next,
+    sent,
+    get mappingReads() {
+      return mappingReads;
+    },
+  };
 }
 const zero = () => ({
   timed_out: false,
@@ -144,6 +155,33 @@ test('one idle caller goes directly to the ordinary query and the next caller ta
     expect(await result).toEqual(available ? [key('new')] : []);
   }
   expect(e.sent).toHaveLength(2);
+});
+
+test('the same projection retries a failed shared mapping check and retains the successful check', async () => {
+  const mapping = Promise.withResolvers<void>();
+  const unavailable = new Error('Mapping request unavailable');
+  const e = engine(async (attempt) => {
+    if (attempt === 1) await mapping.promise;
+  });
+  const lookup = e.owner();
+  const affected = Promise.allSettled([lookup(creators('new-book')), lookup({ staleRelease: 'old-release' })]);
+  expect(e.mappingReads).toBe(1);
+  mapping.reject(unavailable);
+  expect(await affected).toEqual([
+    { status: 'rejected', reason: unavailable },
+    { status: 'rejected', reason: unavailable },
+  ]);
+  expect(e.sent).toHaveLength(0);
+
+  for (const id of ['new-book', 'later-book']) {
+    const result = lookup(creators(id));
+    const outcome = Promise.allSettled([result]);
+    expect(e.mappingReads).toBe(2);
+    const request = await e.next();
+    expect(request.body).toEqual(direct([id]));
+    request.answer(zero());
+    expect(await outcome).toEqual([{ status: 'fulfilled', value: [] }]);
+  }
 });
 
 test('a complete fresh zero resolves exactly the waiting calls in its own projection instance', async () => {

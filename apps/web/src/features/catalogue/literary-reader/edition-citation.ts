@@ -23,7 +23,7 @@ function text(value: unknown): string | undefined {
 }
 
 function valueOf(snak: Snak): unknown {
-  return snak.value.type === 'value' ? snak.value.content : undefined;
+  return snak.value?.type === 'value' ? snak.value.content : undefined;
 }
 
 function recordedEditionLanguages(statements: readonly Stmt[]) {
@@ -99,8 +99,8 @@ export function editionCitation({
   const languageStatements = statements(LANGUAGE_PROPERTY, 'string');
   const editionLanguages = grain === 'edition' ? recordedEditionLanguages(languageStatements) : [];
   const primaryLanguage = primaryEditionLanguage(editionLanguages);
-  const original = originalLanguage(subject);
-  const itemLocale = grain === 'edition' ? (primaryLanguage ?? original ?? baseLocale) : locale;
+  const original = grain === 'work' ? originalLanguage(subject) : undefined;
+  const itemLocale = grain === 'edition' ? (primaryLanguage ?? baseLocale) : locale;
   const creditNames = (property: string) =>
     statements(property, 'wikibase-item').flatMap((statement) => {
       const target = valueOf(statement);
@@ -108,9 +108,7 @@ export function editionCitation({
       const summary = related[target];
       if (!summary) return [];
       const creditedAs = statement.qualifiers.find((snak) => snak.property.id === 'wdt:P1932');
-      const name =
-        (creditedAs && text(valueOf(creditedAs))) ??
-        text(pageText(summary.labels, itemLocale, grain === 'edition' ? original : undefined).text);
+      const name = (creditedAs && text(valueOf(creditedAs))) ?? text(pageText(summary.labels, itemLocale).text);
       return name ? [name] : [];
     });
   const names = (property: string) => {
