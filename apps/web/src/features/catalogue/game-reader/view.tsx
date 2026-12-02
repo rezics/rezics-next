@@ -38,7 +38,6 @@ import {
   GameFactRow,
   GameLeadContext,
   GameLeadFactRows,
-  gameFactListClass,
   type GameDestinations,
 } from './reading/presentation';
 
@@ -528,11 +527,7 @@ function GameWindow({
         </GameLeadContext>
       ) : null}
       {editionSection}
-      {expansion ? (
-        <FactRows className={gameFactListClass} data-slot="game-expansions">
-          {renderField(expansion)}
-        </FactRows>
-      ) : null}
+      {expansion ? <FactRows data-slot="game-expansions">{renderField(expansion)}</FactRows> : null}
       {about}
       {readerHeading}
       {busy ? <p role="status">{m.candidate_loading({}, o)}</p> : null}
@@ -591,7 +586,7 @@ function GameWindow({
                       {(group.id === 'facts' && about) || group.id === 'credits' || group.id === 'relations' ? null : (
                         <h3 className="text-base font-semibold">{groups[group.id]}</h3>
                       )}
-                      <FactRows className={gameFactListClass}>{fields.map(renderField)}</FactRows>
+                      <FactRows>{fields.map(renderField)}</FactRows>
                     </section>
                   );
                   if (group.id !== 'credits' && group.id !== 'relations') return content;

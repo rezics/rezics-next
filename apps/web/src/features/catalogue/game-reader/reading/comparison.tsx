@@ -4,7 +4,7 @@ import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
 import { GameFact } from './evidence';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { GameFactRow, gameFactListClass } from './presentation';
+import { GameFactRow } from './presentation';
 import { FactRows } from '../../../pages/fact-rows';
 
 type WorkReleaseCardView = Extract<
@@ -53,7 +53,7 @@ export function WorkReleaseComparison({
       <NativeDisclosureSummary className="min-h-7 py-1 text-sm font-medium">
         {m.game_reader_compare_title({}, o)}
       </NativeDisclosureSummary>
-      <FactRows className={gameFactListClass}>
+      <FactRows>
         {groups.map((group) => {
           const fields = group.properties.map((property) => card.fields[property]);
           const available = fields.filter((field) => field.state === 'available');

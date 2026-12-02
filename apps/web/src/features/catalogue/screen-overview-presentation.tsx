@@ -73,7 +73,7 @@ export function ScreenFactRows({
 }) {
   if (!fields.length) return null;
   return (
-    <FactRows data-slot={slot} className="rounded-lg border border-border px-3 sm:px-4">
+    <FactRows data-slot={slot}>
       {fields.map(({ field, value, href }) => {
         const label = fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale);
         return (

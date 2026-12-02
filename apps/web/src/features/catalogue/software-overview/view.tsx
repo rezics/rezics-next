@@ -89,7 +89,7 @@ export function SoftwareOverview({
       {children}
       {links.length > 0 && (
         <OverviewSection headingId={`${id}-links`} title={m.agent_links({}, options)} data-slot="software-fact-group">
-          <FactRows className="rounded-lg border border-border px-3 sm:px-4">
+          <FactRows>
             {links.map((field) => (
               <FactRow
                 key={field.property}

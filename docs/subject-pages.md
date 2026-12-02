@@ -41,11 +41,15 @@ native ordering. Keep Book bibliography, editions and series, Game platforms and
 episodes and progress with their existing destination owners. Detailed relations retain canonical tabs when their
 previews fit. Use only supplied facts, counts, media and action availability.
 
-Dense facts use compact label and value rows with separators. A row with a fuller destination has a link with a
+Dense facts use compact label and value rows with separators between rows. Keep the list flush with its section
+and omit the surrounding card frame. A row with a fuller destination has a link with a
 trailing chevron. Individual values may keep independent links. A row whose values are complete has no navigation
 indicator unless it has a destination. In-place reading expansion uses visible action text such as Read more and
 Show less, with a keyboard-accessible control and an intact rich body. Leading arrow or triangle markers do not
 serve as disclosure controls.
+
+A standalone content preview can use a card when it has its own heading and destination. A parental guide
+preview is one example.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
 omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep

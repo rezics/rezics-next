@@ -46,7 +46,7 @@ export function GameLeadFactRows({
   });
   if (!preview.length) return null;
   return (
-    <FactRows className={gameFactListClass} data-slot="game-lead-facts">
+    <FactRows data-slot="game-lead-facts">
       {preview.map((field) => (
         <GameFactRow
           key={field.property}
@@ -78,8 +78,6 @@ export function GameLeadFactRows({
     </FactRows>
   );
 }
-
-export const gameFactListClass = 'rounded-lg border border-border px-3 sm:px-4';
 
 export function GameFactRow({
   label,
