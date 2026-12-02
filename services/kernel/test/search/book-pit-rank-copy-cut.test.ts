@@ -1,8 +1,9 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { releaseDigest } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withConnection } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
@@ -21,7 +22,15 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
     projectionGeneration: 'fixture',
     bookReplayIncarnation: 'expected-native-uuid',
   };
-  const meaning = { digest: bundledDigest, release: bundledRelease };
+  const bookType = bundledRelease.types['schema:Book']!;
+  const release = {
+    ...bundledRelease,
+    types: {
+      ...bundledRelease.types,
+      'schema:Book': { ...bookType, labels: { ...bookType.labels, en: `Book ${crypto.randomUUID()}` } },
+    },
+  };
+  const meaning = { digest: releaseDigest(release), release };
   const capture: DiscoveryConsumerCaptureInput = {
     representation: 'discovery-v1',
     comparator: 'mixed-public-v1',
@@ -53,14 +62,28 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
   };
   const context = () => ({ deadline: Date.now() + 15_000 });
   try {
+    await pool.query(
+      'INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+      [meaning.digest, release, crypto.randomUUID()],
+    );
     const first = await custody.register({ ...input, definition }, engine, context());
     assert.equal(first.status, 'registered', JSON.stringify(first));
     assert.equal(checks, 1);
     if (first.status !== 'registered') throw new Error('Expected a native registration');
 
+    const baseline = await custody.register(
+      { ...input, definition, bookReplayIncarnation: undefined },
+      engine,
+      context(),
+    );
     const repeated = await custody.register({ ...input, definition }, engine, context());
+    assert.equal(baseline.status, 'registered');
     assert.equal(repeated.status, 'registered');
-    assert.equal(checks, 1, 'the same registered definition must reuse the already observed UUID');
+    assert.ok(baseline.cost.statements >= 2);
+    assert.equal(repeated.cost.statements, 1);
+    assert.deepEqual(repeated.registration, baseline.registration);
+    assert.deepEqual(repeated.consumer, baseline.consumer);
+    assert.equal(checks, 2, 'the same registered definition must reuse the already observed UUID');
     assert.equal(repeated.cost.frontierWrites, 0);
 
     engineUuid = 'replacement-uuid';
@@ -74,7 +97,7 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
       context(),
     );
     assert.ok('reason' in opened && opened.reason === 'binding_mismatch');
-    assert.equal(checks, 2, 'the changed index must refuse before a physical PIT is opened');
+    assert.equal(checks, 3, 'the changed index must refuse before a physical PIT is opened');
 
     const miss = await custody.register(
       { ...input, definition: { ...definition, readDefinition: crypto.randomUUID() } },
@@ -82,7 +105,22 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
       context(),
     );
     assert.ok('reason' in miss && miss.reason === 'binding_mismatch');
-    assert.equal(checks, 3);
+    assert.equal(checks, 4);
+
+    engineUuid = input.bookReplayIncarnation;
+    await withConnection(pool, async (client) => {
+      await client.query('BEGIN');
+      try {
+        await client.query("SET LOCAL semantic.erasure_cleanup='on'");
+        await client.query('DELETE FROM semantic.definition_release WHERE route=0 AND digest=$1', [meaning.digest]);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+    const missingAuthority = await custody.register({ ...input, definition }, engine, context());
+    assert.ok('reason' in missingAuthority && missingAuthority.reason === 'binding_mismatch');
     const stored = await pool.query(
       `SELECT t.incarnation,r.id FROM search.public_filter_target t
       JOIN search.public_filter_registration r USING (partition_no,physical_target)

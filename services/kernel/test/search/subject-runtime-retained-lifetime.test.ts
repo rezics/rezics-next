@@ -411,6 +411,7 @@ test('the shared reader can move to a new copy while Book retains its original f
     await publicRuntime.openDiscovery(registry, second, digest, context());
     for (const queried of [undefined, oldCursor]) {
       const before = bookScope.mock.calls.length;
+      const checks = physical.mock.calls.length;
       const request = context();
       const selection = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, request.deadline);
       if (!selection?.scope) throw new Error('Expected the request allocation');
@@ -418,10 +419,11 @@ test('the shared reader can move to a new copy while Book retains its original f
         await publicRuntime.openDiscovery(registry, selection.scope, digest, request, queried, 'book-view', selection),
       ).toBe(book);
       expect(bookScope.mock.calls.length - before).toBe(1);
+      expect(physical.mock.calls.length - checks).toBe(queried ? 1 : 0);
     }
     expect(factories[calls]?.closed).toBe(0);
     expect(alias.mock.calls.map(([, target]) => target.generation)).toEqual([2]);
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
     expect(activeRelease.mock.calls.length - releaseReads).toBe(1);
 
     bookScope.mockResolvedValue({ ...observed, scope: undefined });
@@ -435,7 +437,7 @@ test('the shared reader can move to a new copy while Book retains its original f
     await expect(
       publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
     ).rejects.toMatchObject({ code: 'search_restart_required' });
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
     expect(factories.length).toBe(calls + 2);
 
     bookScope.mockResolvedValue({ ...observed, scope: scopeOf(second, 'ready') });

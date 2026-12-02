@@ -1014,6 +1014,25 @@ price installed HTTP latency or sustained throughput.
 [Native registration and PIT receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-capture-admission/native.log) ·
 [Runtime cutover control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts)
 
+A fresh ordinary request reopening the exact warm Book factory leaves physical qualification to
+the canonical capture just before registration. This removes one duplicate engine metadata call.
+Factory creation and cursor resume still check the live index at runtime entry. Exact compact
+Book registration replay now checks the installed release and registration on one PostgreSQL
+snapshot. The paired custody control reduces the replay from at least two SQL submissions to one,
+and rejects a compact replay after its release authority disappears. A registration miss
+still reobserves the index before writes. Source attachment, PIT custody and FINAL keep their
+independent observations. Whole-route elapsed time and throughput remain open.
+[Runtime control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts) ·
+[Registration and physical-change controls](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
+
+Source attachment still rereads the same exact Search registration and its withdrawal placement
+hint before creating the PIT claim. The next paired opening should move that registration
+comparison into the native attachment. The claim must still refuse a registration or target
+changed after replay. Let the attachment read the current placement when it needs the withdrawal
+fallback, with the existing recovery path for unmatched or legacy registration bytes.
+[Source attachment](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
+[Search registration custody](../../../services/kernel/src/search/public-filter-custody.ts)
+
 An ordinary Book PIT now checks the published allocation and latest release in the statement
 that seals its retained page. The same statement either seals the exact completed raw prefix
 or reports that the Book allocation moved, with no page state change. This replaces the separate

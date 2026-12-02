@@ -1797,13 +1797,53 @@ export function createPublicFilterCustody(
         }
         const incarnation = input.bookReplayIncarnation ?? (await native(search, meter, context, input.physicalTarget));
         const { consumer, identity } = publicFilterRegistrationIdentity(input, incarnation);
-        const installed = await hasReleaseAuthority(pool, meter, input.definition.meaning.digest);
-        const encodedDefinition = storedDefinition(input.definition, installed);
         const encodedConsumer = encode(consumer);
-        const current = await registeredWork(meter, identity.partition, consumer.physicalTarget, incarnation, [
-          { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
-        ]);
-        const work = current.get(identity.id);
+        const installedDefinition =
+          input.bookReplayIncarnation === undefined ? undefined : encodeInstalledDefinition(input.definition);
+        // The warm Book lookup can replay a compact definition only if the
+        // immutable release authority and exact registration exist at the same cut.
+        const bookReplay =
+          installedDefinition === undefined
+            ? undefined
+            : (
+                await sql(
+                  pool,
+                  meter,
+                  `WITH authority AS (
+                     SELECT EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=$4)
+                         OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=$4) AS installed
+                   )
+                   SELECT a.installed,r.id,r.consumer_work,r.consumer_bootstrap FROM authority a
+                   LEFT JOIN LATERAL (
+                     SELECT r.id,r.consumer_work,r.consumer_bootstrap
+                     FROM search.public_filter_registration r
+                     JOIN search.public_filter_target t USING(partition_no,physical_target)
+                     WHERE a.installed AND (r.partition_no,r.id,r.physical_target)=($1,$2,$3)
+                       AND t.incarnation=$5 AND r.state='active' AND r.consumer=$6 AND r.definition=$7
+                   ) r ON true`,
+                  [
+                    identity.partition,
+                    identity.id,
+                    consumer.physicalTarget,
+                    input.definition.meaning.digest,
+                    incarnation,
+                    encodedConsumer,
+                    installedDefinition,
+                  ],
+                )
+              ).rows[0]!;
+        const installed =
+          bookReplay?.installed ?? (await hasReleaseAuthority(pool, meter, input.definition.meaning.digest));
+        const encodedDefinition = (installed && installedDefinition) || storedDefinition(input.definition, installed);
+        const work = bookReplay?.installed
+          ? bookReplay.id === identity.id
+            ? registrationWork(bookReplay)
+            : undefined
+          : (
+              await registeredWork(meter, identity.partition, consumer.physicalTarget, incarnation, [
+                { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
+              ])
+            ).get(identity.id);
         if (work !== undefined) {
           return {
             status: 'registered' as const,

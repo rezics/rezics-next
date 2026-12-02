@@ -662,8 +662,12 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             : await requestMeaning(context);
         if (!release) notReady();
         if (release.digest !== digest) throw new ProblemError('search_restart_required');
-        const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
-        if (!(await matches(requestSearch(context), scope))) notReady();
+        // The warm serving route opens this factory immediately before capture.
+        // Capture qualifies the live physical target and its canonical format before registration.
+        if (!selectedFactory || queried) {
+          const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
+          if (!(await matches(requestSearch(context), scope))) notReady();
+        }
         if (
           queried &&
           (queried.consumer.physicalTarget !== target ||
