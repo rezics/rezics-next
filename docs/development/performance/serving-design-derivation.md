@@ -97,12 +97,14 @@ Once the fixture passes, price the complete path under concurrent ordinary publi
 
 ### Reader availability through rebuild and catch-up
 
-The current physical alias and the native serving proof can change at different times. The alias write precedes
-the database state change. Request admission checks the alias, and exact Source coverage joins the copy to a global
+The physical alias and the native serving proof can change at different times. The alias write precedes
+the database state change. The shared reader checks the alias, and shared Source coverage joins the copy to a global
 `active` row. When the alias moves first, the intact predecessor fails the first check. Once the database retires
 it, the predecessor fails the second check as well. A source-only control changed only the alias destination.
 The physical UUID, allocation incarnation and mapping of the old copy still matched, and the same check used by
-the reader rejected it. The control makes no statement about the reason generation 1 retired in the original C run.
+the shared reader rejected it. The original C fixture installed only Subject search, so its HTTP 503 cannot identify
+a failure in the actual mixed reader. Its physical alias and population observations still stand. The reason
+generation 1 retired remains unknown.
 [Alias admission and activation](../../../services/kernel/src/search/generations.ts) ·
 [Runtime reader](../../../services/kernel/src/search/public-runtime.ts) ·
 [Exact Source coverage](../../../services/kernel/db/semantic/migrations/20261122170645_share_mixed_term_population.sql) ·
@@ -155,6 +157,35 @@ the certified-birth exception for a fresh Search, and rejection of a fence/reope
 of every home would increase the identity input from 128 to 8,192 rows. [Gate and writer costs](transactions-and-web.md) ·
 [Command gate](../../../services/kernel/src/command/gate.ts) ·
 [Native identity-basis controls](../../../services/kernel/test/semantic/identity-basis.test.ts)
+
+An isolated PostgreSQL comparison fixed two Serializable snapshots before the first commit. Homes 87 and 151
+share stripe 23. The stock second writer received `40001` at the actual `identity_basis_shard` update. On the
+candidate, the existing native birth predicate verifies the new Subject, revision, self mapping, gate and
+original before the group records one birth revision on its own home. Both writes committed. Distinct stripes
+also committed, while two writers targeting one home still collided. A pure birth changed the complete digest
+and invalidated a signed cursor without changing structural history. Rollback left both digests intact, a
+fence and reopen in the birth transaction changed structural history, and an unproved singleton took the
+structural path. These are SQL component results. The ordinary HTTP command still has to preserve current
+authority, same-key replay and synchronous acknowledgement through the protocol change.
+[Existing native birth predicate](../../../services/kernel/db/semantic/migrations/20261121030000_identity_basis_birth.sql) ·
+[Component evidence](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/identity-basis/result.log)
+
+Keep an exact complete birth vector from a prior native snapshot and read the changed home points with the
+current 64 structural shards. Compare transaction IDs at or above the prior snapshot's upper bound and
+IDs that were in progress at that snapshot. The second branch is necessary. The component committed a lower
+transaction ID after a higher one and the maximum failed to advance. Both indexed branches reproduced the
+complete digest when applied to the retained vector. The two-home test needed two home points on the first
+follow-up and zero on the next one. A missing, incomparable or wrong-lineage baseline, or a change set over
+the cap, rebuilt the vector in the same statement snapshot. The cold or fallback read includes all 4,096 homes
+and the 64 shard rows per observation. The two cloned stores had distinct native identities, and the reader
+rebuilt the vector after the database restore generation changed. The complete digest can continue to bind
+strict cursors and coverage, while fresh Search compares structural history and returns the new complete
+digest. Test the actual native read role, concurrent readers sharing a baseline, worker publication and the
+unchanged cursor and refusal behavior before promotion.
+[Existing snapshot change pattern](../../../services/kernel/src/search/freshness-observation.sql) ·
+[Native store identity](../../../services/kernel/db/migrations/20261120231000_subject_retention.sql) ·
+[Candidate component](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/identity-basis/probe.ts) ·
+[Restore control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/identity-basis/result-with-restore.log)
 
 Separately, give each required index lane recoverable ready work addressed by home, event position and target
 incarnation. Release session or grant custody during transport only when the persisted intent and exact physical

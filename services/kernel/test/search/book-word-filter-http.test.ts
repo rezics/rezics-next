@@ -1,15 +1,49 @@
 import { expect, test } from 'bun:test';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
+import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import type { SubjectHttpHit } from '../../src/search/http/discovery/subject.ts';
-import { discoveryAlias, discoveryIndexName } from '../../src/search/indices.ts';
+import {
+  discoveryAlias,
+  discoveryIndexName,
+  readDiscoveryPhysicalIdentity,
+  subjectGenerations,
+} from '../../src/search/indices.ts';
 import { createOpenSearch, OpenSearchError } from '../../src/search/opensearch.ts';
-import { createReleasedDiscoveryFixture, discoveryStatement } from '../support/released-discovery.ts';
+import { createReleasedDiscoveryFixture, discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 
-test('published Books return a ranked keyword, tag and word-count page on its first request', async () => {
+async function until<T>(label: string, budgetMs: number, check: () => Promise<T | undefined>): Promise<T> {
+  const deadline = performance.now() + budgetMs;
+  do {
+    const result = await check();
+    if (result !== undefined) return result;
+    await Bun.sleep(250);
+  } while (performance.now() < deadline);
+  throw new Error(label);
+}
+
+async function reach(reached: Promise<void>, label: string, budgetMs: number): Promise<void> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      reached,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(label)), budgetMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+test('ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild', async () => {
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
   try {
     await fixture.setup.openFeatures(['search', 'search_advanced']);
+    const native = fixture.search!;
+    const observations: DiscoveryServingObservation[] = [];
+    const origin = await native.startDefaultSearchServer((observation) => observations.push(observation));
     const tag = await fixture.createSubject('skos:Concept', 'Sea stories');
     const other = await fixture.createSubject('skos:Concept', 'Mountain stories');
     const title = '海風航誌';
@@ -22,50 +56,63 @@ test('published Books return a ranked keyword, tag and word-count page on its fi
               'schema:wordCount': [discoveryStatement('schema:wordCount', { amount: '+' + words, unit: '1' })],
             }),
       });
+    const missingCount = await writeBook(title, tag.id);
     const edge = await writeBook(title, tag.id, 100_000);
     const longer = await writeBook(title, tag.id, 100_001);
     const wrongTag = await writeBook(title, other.id, 120_000);
     const tooShort = await writeBook(title, tag.id, 99_999);
     const wrongText = await writeBook('山中紀行', tag.id, 150_000);
-    const missingCount = await writeBook(title, tag.id);
-    // The generic catchUp helper searches a different Subject index by label. Observe the
-    // actual Discovery read alias without issuing the visitor's request during setup.
-    const prefix = fixture.search!.indexPrefix;
+    const prefix = native.indexPrefix;
     const alias = discoveryAlias(prefix);
     const engine = createOpenSearch(process.env.OPENSEARCH_URL!);
     const ids = [edge, longer, wrongTag, tooShort, wrongText, missingCount].map(({ id }) => id);
-    async function visibleOn(index: string) {
+    async function visibleOn(index: string, expected: readonly string[]) {
       try {
         const { body } = await engine.request<{
           timed_out: boolean;
           _shards: { failed: number };
           hits: { hits: { _source: { id: string } }[] };
         }>('POST', '/' + index + '/_search', {
-          size: ids.length,
+          size: expected.length,
           _source: ['id'],
           track_total_hits: false,
-          query: { bool: { filter: [{ terms: { id: ids } }, { term: { kind: 'schema:Book' } }] } },
+          query: { bool: { filter: [{ terms: { id: expected } }, { term: { kind: 'schema:Book' } }] } },
         });
         if (!body.timed_out && body._shards.failed === 0)
-          return new Set(body.hits.hits.map((hit) => hit._source.id).filter((id) => ids.includes(id))).size;
+          return new Set(body.hits.hits.map((hit) => hit._source.id).filter((id) => expected.includes(id))).size;
       } catch (error) {
         if (!(error instanceof OpenSearchError && (error.status === 404 || error.status === 503))) throw error;
       }
       return null;
     }
+    async function bookView() {
+      const { rows } = await fixture.inspect<{ generation: number; index_uuid: string; incarnation: string }>(
+        `SELECT generation::float8,index_uuid,incarnation::text
+         FROM search.discovery_book_view WHERE partition_no=0 AND prefix=$1 AND release_digest=$2`,
+        [prefix, fixture.release.digest],
+      );
+      const view = rows[0];
+      if (!view) return undefined;
+      const index = discoveryIndexName(prefix, view.generation);
+      const physical = await readDiscoveryPhysicalIdentity(engine, index);
+      if (physical?.uuid !== view.index_uuid || physical.incarnation !== view.incarnation) return undefined;
+      return { generation: view.generation, index };
+    }
     const publicationStart = performance.now();
-    let visible: number | null;
+    let view = await bookView();
+    let visible: number | null = null;
     do {
-      visible = await visibleOn(alias);
+      visible = view ? await visibleOn(view.index, ids) : null;
       if (visible === ids.length) break;
       await Bun.sleep(250);
+      view = await bookView();
     } while (performance.now() - publicationStart < 30_000);
     const publicationMs = performance.now() - publicationStart;
 
     async function diagnosePublication() {
       const { rows: generations } = await fixture.inspect<{ generation: string; state: string }>(
         `SELECT generation::text,state FROM search.discovery_generation
-         WHERE partition_no=0 AND prefix=$1 AND state NOT IN ('retiring','retired','quarantined')
+         WHERE partition_no=0 AND prefix=$1 AND state NOT IN ('retired','quarantined')
          ORDER BY search.discovery_generation.generation`,
         [prefix],
       );
@@ -90,27 +137,27 @@ test('published Books return a ranked keyword, tag and word-count page on its fi
         );
         const bookCoverage = await fixture.inspect(
           `SELECT r.consumer_bootstrap IS NOT NULL AS has_bootstrap,
-             CASE WHEN $2 = 'active' THEN EXISTS (
+             EXISTS (
                SELECT FROM semantic.public_filter_mixed_coverage(
                  r.physical_target,t.incarnation,d.read_definition,NULL,r.consumer
                )
-             ) END AS current_coverage
+             ) AS current_coverage
            FROM search.public_filter_registration r
            JOIN search.public_filter_target t USING (partition_no,physical_target)
            JOIN semantic.public_filter_read_definition d ON d.partition_no=r.partition_no
              AND d.read_definition=(semantic.public_filter_native_json(r.consumer::jsonb)->>'readDefinition')::uuid
-           WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active' AND d.release_digest=$3
+           WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active' AND d.release_digest=$2
              AND d.dependency_keys @> '[{"kind":"property","property":"schema:keywords"},
                {"kind":"property","property":"schema:wordCount"},{"kind":"order","order":"relevance"}]'::jsonb
            ORDER BY r.id`,
-          [target, state, fixture.release.digest],
+          [target, fixture.release.digest],
         );
         console.info(
           'Book filter generation after first request',
           JSON.stringify({
             generation,
             state,
-            visibleOnPhysicalTarget: await visibleOn(target),
+            visibleOnPhysicalTarget: await visibleOn(target, ids),
             population: population.rows,
             bookHomeReplay: replay.rows,
             bookCoverage: bookCoverage.rows,
@@ -140,51 +187,187 @@ test('published Books return a ranked keyword, tag and word-count page on its fi
         { kind: 'remove-range', property: 'schema:wordCount' },
       ],
     };
-    const page = async (limit: number, cursor?: string, first = false) => {
+    async function send(limit: number, cursor?: string) {
+      const before = observations.length;
       const start = performance.now();
-      const response = await fixture.request('anonymous', 'POST', '/v1/subjects:search', {
-        ...request,
-        limit,
-        ...(cursor ? { cursor } : {}),
+      const response = await fetch(new URL('/v1/subjects:search', origin), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...request, limit, ...(cursor ? { cursor } : {}) }),
       });
+      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
       const ms = performance.now() - start;
-      const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: response.body.code });
+      const serving = observations.slice(before);
+      const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving });
       console.info('Published Book filter request', detail);
-      if (first) {
-        console.info(
-          'Book filter publication',
-          JSON.stringify({ visible, expected: ids.length, elapsedMs: publicationMs }),
-        );
-        if (response.status !== 200 || visible !== ids.length) {
-          try {
-            await diagnosePublication();
-          } catch (error) {
-            console.info('Book filter publication observation failed', error instanceof Error ? error.name : 'unknown');
-          }
-        }
-      }
-      expect(response.status, detail).toBe(200);
-      expect(Array.isArray(response.body.hits)).toBe(true);
-      return { hits: response.body.hits as SubjectHttpHit[], next: response.body.next, ms };
-    };
-    const ordered = [edge.id, longer.id].sort();
-    const first = await page(10, undefined, true);
-    expect(first.hits.map(({ key }) => key.id)).toEqual(ordered);
-    for (const { key, summary, matchEvidence } of first.hits) {
-      expect(key).toMatchObject({ owner: 'semantic', kind: 'schema:Book' });
-      expect(summary).toMatchObject({ kind: 'subject', value: { id: key.id, type: 'schema:Book' } });
-      expect(matchEvidence).toMatchObject({ state: 'current', source: { id: key.id } });
+      return { response, body, serving, ms, detail };
     }
+    function page({ response, body, serving, detail, ms }: Awaited<ReturnType<typeof send>>, generation: number) {
+      expect(response.status, detail).toBe(200);
+      expect(serving.filter(({ stage }) => stage === 'allocation')).toEqual([
+        expect.objectContaining({ stage: 'allocation', result: 'book-view', generation }),
+      ]);
+      expect(serving).toContainEqual(expect.objectContaining({ stage: 'final', result: 'finished', generation }));
+      expect(Array.isArray(body.hits)).toBe(true);
+      return { hits: body.hits!, next: body.next, ms };
+    }
+    function exactHits(hits: readonly SubjectHttpHit[], ordered: string[]) {
+      expect(hits.map(({ key }) => key.id)).toEqual(ordered);
+      for (const { key, summary, matchEvidence } of hits) {
+        expect(key).toMatchObject({ owner: 'semantic', kind: 'schema:Book' });
+        expect(summary).toMatchObject({ kind: 'subject', value: { id: key.id, type: 'schema:Book' } });
+        expect(matchEvidence).toMatchObject({ state: 'current', source: { id: key.id } });
+      }
+    }
+    async function detail(id: string, status: 200 | 404) {
+      const response = await fetch(new URL('/v1/subjects/' + id, origin));
+      const body = await response.json();
+      expect(response.status, JSON.stringify(body)).toBe(status);
+      if (status === 200) {
+        expect(body.subject).toMatchObject({ id, type: 'schema:Book' });
+        expect(JSON.stringify(body.subject.labels.en)).toContain(title);
+      }
+    }
+
+    console.info(
+      'Book filter publication',
+      JSON.stringify({ view, visible, expected: ids.length, elapsedMs: publicationMs }),
+    );
+    const initial = await send(10);
+    if (!view || initial.response.status !== 200 || visible !== ids.length) {
+      try {
+        await diagnosePublication();
+      } catch (error) {
+        console.info('Book filter publication observation failed', error instanceof Error ? error.name : 'unknown');
+      }
+    }
+    if (!view) throw new Error('No physically verified Book publication for the first visitor request');
+    const predecessor = view;
+    const ordered = [edge.id, longer.id].sort();
+    const first = page(initial, predecessor.generation);
+    exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
     expect(first.next).toBeNull();
     expect(first.ms).toBeLessThan(1000);
-    const split = await page(1);
+    await detail(first.hits[0]!.key.id, 200);
+    const split = page(await send(1), predecessor.generation);
     expect(split.hits).toEqual(first.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
-    const last = await page(1, split.next as string);
-    expect(last.hits).toEqual(first.hits.slice(1));
-    expect(last.next).toBeNull();
+    await until(
+      'Subject setup never published its separate alias',
+      30_000,
+      async () => (await subjectGenerations(engine, prefix)).active ?? undefined,
+    );
+    await until('Initial Book generation never became the shared Discovery target', 30_000, async () =>
+      (await readDiscoveryPhysicalIdentity(engine, predecessor.index, alias)) ? true : undefined,
+    );
+    await until('Initial shared Discovery allocation never settled', 30_000, async () => {
+      const { rowCount } = await fixture.inspect(
+        `SELECT 1 FROM search.discovery_generation
+         WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='active'`,
+        [prefix, predecessor.generation],
+      );
+      return rowCount === 1 ? true : undefined;
+    });
+
+    const aliasResponse = native.barrier({ phase: 'response', method: 'POST', path: '/_aliases' });
+    let replacement: Awaited<ReturnType<typeof native.requestDiscoveryRebuild>>;
+    let oldCursor: string;
+    try {
+      replacement = await native.requestDiscoveryRebuild();
+      expect(replacement.previous).toBe(predecessor.generation);
+      expect(replacement.generation).toBeGreaterThan(predecessor.generation);
+      await reach(aliasResponse.reached, 'Replacement never wrote its shared Discovery alias', 120_000);
+      const shared = await engine.request('GET', '/_alias/' + alias);
+      expect(Object.keys(shared.body as object)).toEqual([discoveryIndexName(prefix, replacement.generation)]);
+      expect(await bookView()).toEqual(predecessor);
+      const last = page(await send(1, split.next!), predecessor.generation);
+      expect(last.hits).toEqual(first.hits.slice(1));
+      expect(last.next).toBeNull();
+      const during = page(await send(1), predecessor.generation);
+      expect(during.hits).toEqual(first.hits.slice(0, 1));
+      expect(during.next).toEqual(expect.any(String));
+      oldCursor = during.next!;
+    } finally {
+      aliasResponse.release();
+    }
+    const selected = await until('Replacement never published a complete Book view', 90_000, async () => {
+      const current = await bookView();
+      return current?.generation === replacement.generation && (await visibleOn(current.index, ids)) === ids.length
+        ? current
+        : undefined;
+    });
+    const restarted = await send(1, oldCursor);
+    expect(restarted.response.status, restarted.detail).toBe(409);
+    expect(restarted.body.code).toBe('search_restart_required');
+    exactHits(page(await send(10), selected.generation).hits, ordered);
+
+    const newBook = await writeBook(title, tag.id, 100_002);
+    const acknowledged = performance.now();
+    await detail(newBook.id, 200);
+    await until('Normally created Book never reached the selected physical view', 30_000, async () =>
+      (await visibleOn(selected.index, [newBook.id])) === 1 ? true : undefined,
+    );
+    async function afterPublication(label: string, expected: string[], previous?: string[]) {
+      return until(label, 30_000, async () => {
+        const result = await send(10);
+        if (result.response.status === 503) {
+          expect(result.body.code, result.detail).toBe('index_not_ready');
+          return undefined;
+        }
+        const current = page(result, selected.generation);
+        const actual = current.hits.map(({ key }) => key.id);
+        if (previous && actual.length === previous.length) {
+          expect(actual).toEqual(previous);
+          return undefined;
+        }
+        exactHits(current.hits, expected);
+        expect(current.next).toBeNull();
+        return current;
+      });
+    }
+    const withNewBook = [...ordered, newBook.id].sort();
+    await afterPublication('Fresh rank never included the normally created Book', withNewBook, ordered);
+    console.info(
+      'New Book acknowledgement to exact ranked page',
+      JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
+    );
+    await fixture.adopt(missingCount, discoveryStatement('schema:wordCount', { amount: '+100002', unit: '1' }));
+    const expanded = [missingCount.id, ...withNewBook].sort();
+    expect(expanded[0]).toBe(missingCount.id);
+    await afterPublication('Fresh rank never included the newly eligible predecessor', expanded, withNewBook);
+
+    await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+    await native.indexing('paused');
+    try {
+      const hidden = await fixture.request(
+        'editor',
+        'POST',
+        '/v1/subjects/' + edge.id + ':hide',
+        { reason: 'Retained Book search withdrawal control' },
+        discoveryKey(),
+      );
+      expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
+      await detail(edge.id, 404);
+      expect(await visibleOn(selected.index, [edge.id])).toBe(1);
+      const current = await send(10);
+      if (current.response.status === 200) {
+        exactHits(
+          page(current, selected.generation).hits,
+          expanded.filter((id) => id !== edge.id),
+        );
+      } else {
+        expect(current.response.status, current.detail).toBe(503);
+        expect(current.body.code).toBe('index_not_ready');
+      }
+    } finally {
+      await native.indexing('running');
+    }
+    await afterPublication(
+      'Normal publication never restored the complete current page',
+      expanded.filter((id) => id !== edge.id),
+    );
   } finally {
     await fixture.close();
   }
-}, 180_000);
+}, 420_000);
