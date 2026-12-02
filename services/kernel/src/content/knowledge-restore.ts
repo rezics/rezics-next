@@ -193,11 +193,16 @@ export async function backupKnowledgeNotebook(
            SELECT route,notebook_id,placement_id,document_id,position
            FROM content.knowledge_placement
            WHERE route=$1 AND notebook_id=$2 AND ${parentId === null ? 'parent_id IS NULL' : 'parent_id=$4'}
-           ORDER BY position,placement_id LIMIT $3
+           ORDER BY parent_id,position,placement_id LIMIT $3
          )
          SELECT page.placement_id,page.document_id,
            (d.deleted_at IS NOT NULL OR d.purge_started_at IS NOT NULL OR d.purge_completed OR d.account_erased) AS excluded
-         FROM page JOIN content.knowledge_document d USING(route,notebook_id,document_id)
+         FROM page JOIN LATERAL (
+           SELECT source.deleted_at,source.purge_started_at,source.purge_completed,source.account_erased
+           FROM content.knowledge_document source
+           WHERE (source.route,source.notebook_id,source.document_id)=(page.route,page.notebook_id,page.document_id)
+           LIMIT 1
+         ) d ON true
          ORDER BY page.position,page.placement_id`,
         [route, notebookId, BACKUP_PLACEMENT_SCAN_LIMIT - examined + 1, ...(parentId === null ? [] : [parentId])],
       );
