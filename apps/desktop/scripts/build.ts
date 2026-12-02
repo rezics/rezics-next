@@ -17,11 +17,32 @@ await mkdir(output, { recursive: true });
 await Promise.all([
   bundle('main.ts', 'main.mjs', 'node', 'esm'),
   bundle('preload.ts', 'preload.cjs', 'node', 'cjs'),
+  bundle('offline-book-preload.ts', 'offline-book-preload.cjs', 'node', 'cjs'),
   bundle('shell.ts', 'shell.js', 'browser', 'esm'),
+  buildOfflineReader(),
   copyFile(resolve(desktopRoot, 'src/shell.html'), resolve(output, 'shell.html')),
   copyFile(resolve(desktopRoot, 'src/shell.css'), resolve(output, 'shell.css')),
   ...(origins ? [Bun.write(resolve(output, 'origins.json'), JSON.stringify(origins))] : []),
 ]);
+
+async function buildOfflineReader(): Promise<void> {
+  const web = resolve(desktopRoot, '../web');
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      'run',
+      '--bun',
+      'vite',
+      'build',
+      '--config',
+      'vite.mobile-offline.config.ts',
+      '--outDir',
+      resolve(output, 'offline-reader'),
+    ],
+    { cwd: web, stdout: 'inherit', stderr: 'inherit' },
+  );
+  if ((await child.exited) !== 0) throw new Error('Could not build the packaged Web reader.');
+}
 
 function developmentOrigin(variable: string, fallback: string): string {
   const value = process.env[variable] ?? fallback;
