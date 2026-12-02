@@ -1,7 +1,9 @@
 import { authPostBounded } from './api';
 
 export type AuthenticatorTarget = Readonly<{ accountId: string; sessionId: string }>;
-export type AuthenticatorStatus = Readonly<{ factorId: string | null; stepUpRequired: boolean }>;
+export type AuthenticatorStatus =
+  | Readonly<{ kind: 'step-up' }>
+  | Readonly<{ kind: 'managed'; factorId: string | null; stepUpRequired: boolean }>;
 export type AuthenticatorEnrollment = Readonly<{ setupId: string; uri: string; secret: string }>;
 export type BackupCodes = Readonly<{ codes: readonly string[]; reauthenticate: boolean }>;
 export type AuthenticatorOperation = 'enable' | 'replace' | 'rotate' | 'disable';
@@ -27,18 +29,17 @@ export async function readAuthenticatorStatus(
 ): Promise<AuthenticatorStatus | null> {
   const response = await authPostBounded('/authenticator/status', {}, 2048, signal);
   const body = response.body;
+  if (!response.ok || !record(body) || body.account_id !== target.accountId || body.session_id !== target.sessionId)
+    return null;
+  if (Object.keys(body).length === 3 && body.step_up_required === true) return { kind: 'step-up' };
   if (
-    !response.ok ||
-    !record(body) ||
-    body.account_id !== target.accountId ||
-    body.session_id !== target.sessionId ||
     typeof body.enabled !== 'boolean' ||
     typeof body.step_up_required !== 'boolean' ||
     body.enabled !== (body.factor_id !== null) ||
     (body.factor_id !== null && !identifier(body.factor_id))
   )
     return null;
-  return { factorId: body.factor_id, stepUpRequired: body.step_up_required };
+  return { kind: 'managed', factorId: body.factor_id, stepUpRequired: body.step_up_required };
 }
 
 function parseEnrollment(body: unknown): AuthenticatorEnrollment | null {
