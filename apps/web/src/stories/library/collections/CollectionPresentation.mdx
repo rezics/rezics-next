@@ -5,32 +5,41 @@ import * as CollectionStories from './m1-collection-kinds.stories';
 
 # Collection presentation
 
-<a href="./?path=/story/pages-library-collection-presentation--ordered" target="_top">
-  Ordered
-</a>
-and
-<a href="./?path=/story/pages-library-collection-presentation--grid" target="_top">
-  Grid
-</a>
-start with the same four recorded Books.
-<a href="./?path=/story/pages-library-collection-presentation--mixed" target="_top">
-  Mixed
-</a>
-starts with fictional publications of different Types.
-<a href="./?path=/story/pages-library-collection-presentation--dynamic" target="_top">
-  Dynamic
-</a>
-opens the existing Reading state collection. All four enter the application through the real Collection route.
+The four canonical stories enter the real Collection route.
+
+- <a href="./?path=/story/pages-library-collection-presentation--ordered" target="_top">
+    Ordered
+  </a>
+  and
+  <a href="./?path=/story/pages-library-collection-presentation--grid" target="_top">
+    Grid
+  </a>
+  start with the same four recorded Books.
+- <a href="./?path=/story/pages-library-collection-presentation--mixed" target="_top">
+    Mixed
+  </a>
+  starts with fictional publications of different Types.
+- <a href="./?path=/story/pages-library-collection-presentation--dynamic" target="_top">
+    Dynamic
+  </a>
+  opens the existing Reading state collection.
 
 Use the **dataset** and **layout** Controls on Ordered to choose the fixture and starting view. The page's own
 layout selector changes the current view while retaining its cursor. **onMembersRead** in Actions shows the
 member endpoint, requested cursor and limit, returned row count, and continuation.
 
-| Review state                                                                                                                      | What the first render shows                                              |
-| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| <a href="./?path=/story/pages-library-collection-presentation--regional-archive" target="_top">Regional archive</a>               | The first 100 of 2,507 occurrences                                       |
-| <a href="./?path=/story/pages-library-collection-presentation--empty-continuing-window" target="_top">Empty continuing window</a> | No disclosed rows and a link to continue                                 |
-| <a href="./?path=/story/pages-library-collection-presentation--partial-final-window" target="_top">Partial final window</a>       | The final seven occurrences, with the return to the first page available |
+- <a href="./?path=/story/pages-library-collection-presentation--regional-archive" target="_top">
+    Regional archive
+  </a>
+  shows the first 100 of 2,507 occurrences.
+- <a href="./?path=/story/pages-library-collection-presentation--empty-continuing-window" target="_top">
+    Empty continuing window
+  </a>
+  shows no disclosed rows and a link to continue.
+- <a href="./?path=/story/pages-library-collection-presentation--partial-final-window" target="_top">
+    Partial final window
+  </a>
+  shows the final seven occurrences, with the return to the first page available.
 
 The source generates only the indexes in each requested window. In the 307-slot sparse dataset, the second window
 spends 100 slots on undisclosed occurrences. The separate `pages-library-collection-presentation--window-navigation`
