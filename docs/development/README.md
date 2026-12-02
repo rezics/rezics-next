@@ -7,6 +7,7 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 - [Design the feature](feature-design.md), [land independent increments on `dev`](delivery.md) and
   [verify affected outcomes](verification.md). [Qualify and publish a pinned candidate](release.md) alongside development.
 - [Measure delivery, repair and release](efficiency.md) and [maintain shared tools](maintenance.md) at their owners.
+- Use the [continuous improvement queue](continuous-improvement.md) for current cross-module priorities and acceptance.
 - Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
 - Use [Goal tooling](../../tools/goal/README.md) for dispatch, routing, task state, integration, promotion and recovery.
   Use the [manager identity runbook](supermanager.md) for existing runtime registrations.
