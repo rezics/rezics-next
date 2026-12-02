@@ -11,6 +11,7 @@ import { collectionMemberReturnAddress } from '../../../subject/collection-retur
 import { parseListPresentation } from '@rezics/ui/cover';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { useSession } from '../../../session';
 import { pickText } from '@rezics/composition';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -106,6 +107,9 @@ function ComparisonVisit({
   onReference: (reference: { href: string; via: string }) => void;
 }) {
   const href = useLocation({ select: (location) => location.publicHref });
+  const session = useSession();
+  // Open disclosures only after the same viewer admission owns the mounted Collection.
+  if (session.state === 'unknown') return <p role="status">{m.candidate_loading()}</p>;
   return (
     <div
       data-comparison-location={href}
@@ -530,20 +534,35 @@ export const CollectionReadingWithContributors: Story = {
     const curator = canvas.getByRole('link', { name: /Mira Solen/ });
     await expect(curator).toHaveAttribute('href', `/${getLocale()}/@mira-solen`);
     await expect(canvas.getByText(/Notes on fictional works/)).toBeVisible();
-    const inspection = await inspectOccurrence(canvasElement, occurrenceIds[0]!);
-    const detail = within(inspection.detail);
-    for (const [name, idNumber] of [
-      ['Ines Ravel', 10],
-      ['Kei Arata', 12],
-    ] as const) {
-      const credit = (await detail.findAllByRole('link', { name }))[0]!;
-      await expect(new URL(credit.getAttribute('href')!, window.location.origin).pathname).toContain(id(idNumber));
+    const contributors = [
+      {
+        occurrence: occurrenceIds[0],
+        credits: [
+          ['Ines Ravel', 10],
+          ['Kei Arata', 12],
+        ],
+      },
+      { occurrence: occurrenceIds[2], credits: [['Sana Bell', 13]] },
+    ] as const;
+    for (const { occurrence, credits } of contributors) {
+      const item = canvasElement.querySelector(
+        `[data-collection-members] [data-collection-member-id="${occurrence}"]`,
+      )!;
+      const trigger = item.querySelector<HTMLElement>('[data-collection-detail-opener]')!;
+      await userEvent.click(trigger);
+      const detailElement = await waitFor(() => {
+        const detail = item.querySelector<HTMLElement>('[data-slot="member-reading-detail"]');
+        expect(detail).not.toBeNull();
+        return detail!;
+      });
+      const detail = within(detailElement);
+      for (const [name, idNumber] of credits) {
+        const credit = detail.getByRole('link', { name });
+        await expect(new URL(credit.getAttribute('href')!, window.location.origin).pathname).toContain(id(idNumber));
+      }
+      if (occurrence === occurrenceIds[0]) await expect(detail.getByText(/Read this occurrence first/)).toBeVisible();
+      await userEvent.click(detail.getByRole('button', { name: m.collection_reading_close() }));
     }
-    await expect(detail.getByText(/Read this occurrence first/)).toBeVisible();
-    await closeOccurrence(canvasElement, inspection.opener, inspection.detail);
-    const film = within((await inspectOccurrence(canvasElement, occurrenceIds[2]!)).detail);
-    const director = (await film.findAllByRole('link', { name: 'Sana Bell' }))[0]!;
-    await expect(new URL(director.getAttribute('href')!, window.location.origin).pathname).toContain(id(13));
   },
 };
 
