@@ -111,7 +111,7 @@ import type {
   KnowledgePublicationResult,
 } from './publication';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
-import { knowledgeNavigationBinding } from './navigation-return';
+import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
 import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
@@ -2576,14 +2576,7 @@ export function KnowledgePrivatePage({
   let exposureRevision = 'closed';
   if (exposureSnapshot.state === 'signed-in' && exposureSnapshot.observation.subject === viewer) {
     const key = viewerExposureQuery(exposureSnapshot.observation).queryKey;
-    const state = queryClient.getQueryState(key);
-    exposureRevision = JSON.stringify([
-      exposureSnapshot.observation.id,
-      state?.status,
-      state?.dataUpdateCount,
-      state?.dataUpdatedAt,
-      state?.isInvalidated,
-    ]);
+    exposureRevision = knowledgeOwnerExposureRevision(exposureSnapshot.observation, queryClient.getQueryState(key));
   }
 
   let access: KnowledgePrivatePageAccess;

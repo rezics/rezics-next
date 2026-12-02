@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { serializeDocument } from '@rezics/document';
+import { knowledgeOwnerExposureRevision } from '../src/knowledge/navigation-return';
 import {
   admitKnowledgePrivateHead,
   createKnowledgePrivateDocument,
@@ -30,6 +31,18 @@ const placementId = '0192f3a0-6c1e-7b2a-9d4e-000000000014';
 const idempotencyKey = '0192f3a0-6c1e-7b2a-9d4e-000000000013';
 const authorization = 'Bearer private-writer-token';
 const address: KnowledgePrivateAddress = { notebookId, documentId };
+
+test('the owner notebook keeps its editing visit across unrelated exposure refreshes', () => {
+  const observation = { subject: accountId, id: 1 };
+  const revision = (admitted: readonly string[]) =>
+    knowledgeOwnerExposureRevision(observation, { status: 'success', data: { subject: accountId, admitted } });
+  const read = 'knowledge_document.private_read';
+  const revise = 'knowledge_document.revise';
+  const editing = revision([read, revise]);
+  expect(revision([revise, 'content_favorites', read])).toBe(editing);
+  expect(revision([read])).not.toBe(editing);
+  expect(knowledgeOwnerExposureRevision(observation, { status: 'error', data: undefined })).not.toBe(editing);
+});
 
 async function privateDocument(overrides: Record<string, unknown> = {}) {
   const bytes = Buffer.from(serializeDocument(knowledgeBody()), 'utf8');
