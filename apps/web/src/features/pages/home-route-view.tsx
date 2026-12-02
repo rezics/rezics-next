@@ -1,6 +1,7 @@
 import { HomeCatalogue, homeCatalogueObservation } from './home-catalogue';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useCallback, useSyncExternalStore } from 'react';
+import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
 import {
@@ -18,8 +19,14 @@ import { homeFeedViewer, type FeedInput } from './home-feed-read';
 export function Home() {
   const locale = getLocale();
   const { data: loaded } = useSuspenseQuery(homePageQuery(locale));
+  const sessionSource = readerSessionSource(useQueryClient());
   const session = useSession();
-  const viewer = homeFeedViewer(session);
+  const sessionRevision = useSyncExternalStore(
+    sessionSource.subscribe,
+    sessionSource.snapshot,
+    sessionSource.serverSnapshot,
+  );
+  const viewer = sessionSource.read() ? homeFeedViewer(session) : null;
   const subject = viewer?.subject;
   const csrf = session.csrfToken;
   const read = useCallback(
@@ -73,7 +80,7 @@ export function Home() {
   return (
     <HomeFeedConsumer
       as="div"
-      key={`${locale}:${viewer?.scope ?? 'public'}`}
+      key={viewer ? `${locale}:${viewer.scope}:${sessionRevision}` : `${locale}:public`}
       initial={loaded.feed}
       catalogue={
         loaded.catalogue === undefined ? undefined : <HomeCatalogue result={loaded.catalogue} locale={locale} />

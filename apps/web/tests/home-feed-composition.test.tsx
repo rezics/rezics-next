@@ -25,6 +25,7 @@ import {
 } from '../src/kernel/fake/home-feed-stories';
 import { setLocale } from '../src/paraglide/runtime.js';
 import homePageRecording from '../src/kernel/recorded/home-page.json';
+import { installPostReadingDom } from './post-reading-dom';
 
 type InstalledCollectionCard = Extract<
   InstalledFeedItem,
@@ -1011,6 +1012,79 @@ test('The default home route renders a bounded mixed discovery Following and Con
     }
   }
 }, 15_000);
+
+test('Home hides the previous Continue page until the original session is read again after an intervening account', async () => {
+  const dom = installPostReadingDom();
+  const { createRoot } = await import('react-dom/client');
+  const { sessionQuery } = await import('../src/session/query');
+  const client = new QueryClient();
+  const owner = { state: 'signed-in', subject: 'viewer-a', csrfToken: 'csrf-a' } as const;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const previousRequest = request;
+  const previousFetch = globalThis.fetch;
+  let privateRequests = 0;
+  let releaseReplacement!: () => void;
+  const replacementPage = new Promise<void>((resolve) => (releaseReplacement = resolve));
+  const hasContinue = () => host.querySelector('[data-feed-source="continue"]') !== null;
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  try {
+    setLocale('en', { reload: false });
+    request = new Request('https://rezics.example/en', {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+    });
+    client.setQueryData(homePageQuery('en').queryKey, {
+      feed: { state: 'ready', page: homeFeedStoryPage('en', false, 'mixed') },
+      origin: 'https://rezics.example',
+    });
+    client.setQueryData(sessionQuery.queryKey, owner);
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const call = new Request(input, init);
+      expect(new URL(call.url).pathname).toBe('/v1/feedItems');
+      expect(call.headers.get('authorization')).toBe('Bearer private-token');
+      privateRequests++;
+      if (privateRequests === 2) await replacementPage;
+      return Response.json(homeFeedStoryPage('en', true, 'mixed'), {
+        headers: { 'cache-control': 'private, no-store' },
+      });
+    }) as typeof fetch;
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <Home />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    expect(privateRequests).toBe(1);
+    expect(hasContinue()).toBe(true);
+
+    await act(async () => {
+      client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'viewer-b', csrfToken: 'csrf-b' });
+      client.setQueryData(sessionQuery.queryKey, owner);
+    });
+    await settle();
+    expect(hasContinue()).toBe(false);
+    expect(privateRequests).toBe(2);
+    await act(async () => releaseReplacement());
+    await settle();
+    expect(hasContinue()).toBe(true);
+
+    await act(async () => client.invalidateQueries({ queryKey: sessionQuery.queryKey, refetchType: 'none' }));
+    await settle();
+    expect(hasContinue()).toBe(false);
+    expect(privateRequests).toBe(2);
+  } finally {
+    releaseReplacement();
+    await act(async () => root.unmount());
+    client.clear();
+    request = previousRequest;
+    globalThis.fetch = previousFetch;
+    await dom.restore();
+  }
+});
 
 test('Default Home keeps question details optional and recovers partial, refused and expired selections in place', async () => {
   setLocale('en', { reload: false });
