@@ -11,9 +11,9 @@ Provision a dedicated PostgreSQL database with PostGIS in the `public` schema. T
 PostGIS 3.7.0 from the [PostGIS image](https://github.com/postgis/docker-postgis). The tested Linux amd64 image is
 `postgis/postgis:19-3.7@sha256:69f4cb18ec13509d1f0c6888c72000c6326bfd62e35bea636c93076f0c4b4156`.
 
-Apply [db/schema.sql](db/schema.sql) with a provisioning role before starting the service. The running
-role needs read and write access to the `geo` projection and access to the PostGIS functions. Use a separate
-database and connection pool from Kernel. Kernel can inject a local `createPostgresGeoPort(db)` or an HTTP
+Apply [db/schema.sql](db/schema.sql) with a provisioning role before starting the service. Reapply it to an
+existing Geo database to install the validity indexes. The running role needs read and write access to the
+`geo` projection and access to the PostGIS functions. Use a separate database and connection pool from Kernel. Kernel can inject a local `createPostgresGeoPort(db)` or an HTTP
 `createHttpGeoPort({ baseUrl, token, timeoutMs })` through the same typed `GeoPort`.
 The HTTP timeout defaults to 12 seconds.
 
@@ -42,10 +42,11 @@ the two longitude spellings of the antimeridian. The validity interval begins at
 An exact query admits up to 10,000 scoped Subjects. Public callers must supply current approved
 Subject/version pairs before computing counts or paging the exact cohort. Batch reads admit up to 100
 requested Subjects and preserve their order. Internal candidate scans carry a keyset per result. Their generation
-and evaluation timestamp pin a bounded refill, for up to 30 seconds. Kernel checks the exact version and
-native Subject visibility before disclosing candidates. A broad radius that exceeds 5,000 matching locations
-or a read that reaches the spatial SQL timeout returns `GeoQueryUnavailableError`. A changed or expired
-refill observation returns `GeoProjectionChangedError`.
+and evaluation timestamp pin the traversal for up to 15 minutes. Resuming or verifying a marker fails
+if the generation changes or a selected validity interval begins or ends between that timestamp and the
+current database time. Kernel checks the exact version and native Subject visibility before disclosing
+candidates. A broad radius that exceeds 5,000 matching locations or a read that reaches the spatial SQL timeout
+returns `GeoQueryUnavailableError`. A changed or expired observation returns `GeoProjectionChangedError`.
 
 ## Focused checks
 

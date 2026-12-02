@@ -16,6 +16,10 @@ import {
   readKnowledgeNotebookMetadataVisit,
   readKnowledgeNotebookTrashVisit,
   renameKnowledgeNotebookVisit,
+  downloadKnowledgeNotebookBackupRequest,
+  prepareKnowledgeTransferRequest,
+  previewKnowledgeRestoreRequest,
+  restoreKnowledgeFileRequest,
 } from './private-server';
 import {
   KnowledgeNavigationEntry,
@@ -23,9 +27,12 @@ import {
   type KnowledgeNavigationOperations,
 } from './navigation-page';
 import type { KnowledgeNavigationAddress } from './navigation-read';
-import { knowledgeNavigationBinding } from './navigation-return';
+import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { useKnowledgeNavigationReturn } from './navigation-return-link';
 import { knowledgeLink } from './workspace';
+import { KnowledgeRestorePanel } from './restore-panel';
+import type { KnowledgeRestoreAddress } from './restore-transfer';
+import type { KnowledgeRestoreOperations } from './restore-visit';
 import { KnowledgeNotebookRenamePanel } from './notebook-rename-panel';
 import { KnowledgeNotebookTrashPanel, type KnowledgeNotebookTrashOperations } from './notebook-trash-panel';
 
@@ -57,24 +64,31 @@ export function KnowledgeNavigationRoute({
   const metadata = useOperationAdmission('knowledge_notebook.metadata');
   const rename = useOperationAdmission('knowledge_notebook.rename');
   const trash = useOperationAdmission('knowledge_notebook.trash_list');
+  const documentRestorePreview = useOperationAdmission('knowledge_document.restore_preview');
+  const documentRestore = useOperationAdmission('knowledge_document.restore_from_export');
+  const notebookBackup = useOperationAdmission('knowledge_notebook.backup');
+  const notebookRestorePreview = useOperationAdmission('knowledge_notebook.restore_preview');
+  const notebookRestore = useOperationAdmission('knowledge_notebook.restore_from_backup');
+  const documentLifecycle = useOperationAdmission('knowledge_document.lifecycle');
+  const canRestore =
+    notebookId === undefined
+      ? notebookRestorePreview === 'available' && notebookRestore === 'available'
+      : documentRestorePreview === 'available' && documentRestore === 'available';
+  const canBackup = notebookId !== undefined && notebookBackup === 'available';
+  const canResumeRestore =
+    notebookId === undefined
+      ? outline === 'available'
+      : readDocument === 'available' && documentLifecycle === 'available';
   const admission = notebookId === undefined ? owned : outline;
   const locale = getLocale();
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   let exposureRevision = 'closed';
   const exposureKey = exposure.state === 'signed-in' ? viewerExposureQuery(exposure.observation).queryKey : undefined;
-  const revision = () => {
-    const state = exposureKey ? client.getQueryState(exposureKey) : undefined;
-    return exposure.state === 'signed-in'
-      ? JSON.stringify([
-          exposure.observation.id,
-          state?.status,
-          state?.dataUpdateCount,
-          state?.dataUpdatedAt,
-          state?.isInvalidated,
-        ])
+  const revision = () =>
+    exposure.state === 'signed-in' && exposureKey
+      ? knowledgeOwnerExposureRevision(exposure.observation, client.getQueryState(exposureKey))
       : 'closed';
-  };
   if (exposure.state === 'signed-in' && exposure.observation.subject === viewer) exposureRevision = revision();
   let access: KnowledgeNavigationAccess = 'preparing';
   if (session.state === 'signed-out') access = 'signed-out';
@@ -152,6 +166,40 @@ export function KnowledgeNavigationRoute({
       subscribeRetirement,
     };
   }, [operations, notebookId, trash, viewer, csrfToken]);
+  const restoreAddress = useMemo<KnowledgeRestoreAddress>(
+    () => (notebookId === undefined ? { kind: 'notebook' } : { kind: 'document', notebookId }),
+    [notebookId],
+  );
+  const restoreOperations = useMemo<KnowledgeRestoreOperations | undefined>(() => {
+    const { current, subscribeRetirement } = operations;
+    if (subjectId !== undefined || access !== 'available' || !viewer || !csrfToken || !current || !subscribeRetirement)
+      return;
+    if (!canRestore && !canBackup) return;
+    const expected = { viewer, csrfToken };
+    const headers = { 'X-CSRF-Token': csrfToken };
+    return {
+      current: () => lifetime.getSnapshot() === exposure && current(),
+      subscribeRetirement(retire) {
+        const stopNavigation = subscribeRetirement(retire);
+        const stopExposure = lifetime.subscribeRetirement(retire);
+        return () => {
+          stopNavigation();
+          stopExposure();
+        };
+      },
+      prepare: () => prepareKnowledgeTransferRequest({ data: expected, headers }),
+      preview: (bytes) =>
+        previewKnowledgeRestoreRequest({ data: { address: restoreAddress, bytes, expected }, headers }),
+      restore: (intent) =>
+        restoreKnowledgeFileRequest({
+          data: { ...intent, ...intent.binding },
+          headers: { 'X-CSRF-Token': intent.binding.csrfToken },
+        }),
+      ...(canBackup && notebookId !== undefined
+        ? { backup: () => downloadKnowledgeNotebookBackupRequest({ data: { notebookId, expected }, headers }) }
+        : {}),
+    };
+  }, [operations, lifetime, exposure, subjectId, access, viewer, csrfToken, canRestore, canBackup, restoreAddress]);
   const address = useMemo<KnowledgeNavigationAddress>(
     () =>
       notebookId === undefined
@@ -220,13 +268,25 @@ export function KnowledgeNavigationRoute({
       operations={operations}
       embedded={attached}
       actions={
-        canStartDocument ? (
-          <Link to="/knowledge/new" preload={false} className={knowledgeLink}>
-            {m.knowledge_private_create_kind({}, { locale })}
-          </Link>
-        ) : (
-          notebookActions
-        )
+        <>
+          {canStartDocument ? (
+            <Link to="/knowledge/new" preload={false} className={knowledgeLink}>
+              {m.knowledge_private_create_kind({}, { locale })}
+            </Link>
+          ) : (
+            notebookActions
+          )}
+          {restoreOperations ? (
+            <KnowledgeRestorePanel
+              key={JSON.stringify([binding, restoreAddress, canRestore, canBackup, canResumeRestore])}
+              address={restoreAddress}
+              locale={locale}
+              operations={restoreOperations}
+              canRestore={canRestore}
+              canResume={canResumeRestore}
+            />
+          ) : null}
+        </>
       }
       returning={attached ? undefined : returning}
       retryAccess={() => {

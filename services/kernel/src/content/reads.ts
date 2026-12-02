@@ -1721,7 +1721,8 @@ async function disclose(
         (current.thread.availability !== 'available' ||
           current.thread.visibility !== 'published' ||
           post.visibility !== 'published' ||
-          post.id !== current.thread.first_post_id)
+          post.id !== current.thread.first_post_id ||
+          revision.revision_restriction !== null)
       )
         return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
