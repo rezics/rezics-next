@@ -148,6 +148,10 @@ test('native failed mail deletes only its newly committed verification and proof
           expect(native[0].value).toBe(value.accountId);
           expect(native[0].expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 300000);
           expect(value.expiresAt.getTime()).toBeLessThanOrEqual(native[0].expiresAt.getTime() + 1000);
+          const link = new URL(value.url);
+          expect(link.pathname).toBe('/recovery');
+          expect(link.search).toBe(value.accountId === 'independent' ? '?continue=website' : '');
+          expect(new URLSearchParams(link.hash.slice(1)).get('token')).toBe(value.token);
           if (fail && value.accountId === 'owner') {
             failedToken = value.token;
             failedId = native[0].id;
@@ -184,6 +188,10 @@ test('native failed mail deletes only its newly committed verification and proof
       });
       account.state = 'active';
     }
+    expect(
+      (await request('/recovery/start', { email: 'owner@example.test', continuation: 'https://elsewhere.test/' }))
+        .status,
+    ).toBe(400);
     expect((await request('/recovery/start', { email: 'owner@example.test' })).status).toBe(200);
     await drain();
     const earlier = delivered.get('owner')!;
@@ -193,7 +201,9 @@ test('native failed mail deletes only its newly committed verification and proof
     await database.query('DELETE FROM auth_attempt_counter WHERE key=$1', [mailKey('owner')]);
     const failing = request('/recovery/start', { email: 'owner@example.test' });
     await waiting;
-    expect((await request('/recovery/start', { email: 'independent@example.test' })).status).toBe(200);
+    expect(
+      (await request('/recovery/start', { email: 'independent@example.test', continuation: 'website' })).status,
+    ).toBe(200);
     release();
     expect((await failing).status).toBe(200);
     await drain();

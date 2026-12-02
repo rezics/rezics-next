@@ -4471,14 +4471,15 @@ Subjects. Replies, prose mentions, other Subject types, redirected references an
 supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
 The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
 Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
-The response may include a count for a fully examined tag group. Selection uses the exact tag and Realm, including
-when the tag is outside the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+Each directory tag reports a lower bound from currently disclosed discussion openings. The count carries no
+information about candidate exhaustion. Selection uses the exact tag and Realm, including when the tag is outside
+the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
 
 ### Cost for Realm discussion tags
 
 - Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
   exact Board and opening metadata, and current Realm and platform authority.
-- Bound: eight directory keys including lookahead, six count witnesses plus one lookahead per key, and twelve selected
+- Bound: eight directory keys including lookahead, seven count witnesses per key, and twelve selected
   discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
   disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
   never read.

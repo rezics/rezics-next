@@ -78,7 +78,9 @@ test('Realm Thread tags require their exact gate and count only current public o
 
     const directory = await world.checked('GET', path, undefined, 200);
     expect(
-      directory.tags.map(({ id, topicCount }: { id: string; topicCount: number }) => [id, topicCount]).sort(),
+      directory.tags
+        .map(({ id, minimumTopicCount }: { id: string; minimumTopicCount: number }) => [id, minimumTopicCount])
+        .sort(),
     ).toEqual(
       [
         [tag, 2],
@@ -111,7 +113,24 @@ test('Realm Thread tags require their exact gate and count only current public o
     await world.checked('DELETE', '/v1/posts/' + first.firstPost.id, undefined, 204);
     const afterDeletion = await world.checked('GET', filter(tag), undefined, 200);
     expect(ids(afterDeletion.selection.discussions)).toEqual([second.id]);
-    expect(afterDeletion.tags.find((entry: { id: string }) => entry.id === tag).topicCount).toBe(1);
+    expect(afterDeletion.tags.find((entry: { id: string }) => entry.id === tag).minimumTopicCount).toBe(1);
+
+    // The seven-row count seek is full, but only the same second opening still qualifies.
+    // Deletion leaves the raw candidates until the corresponding lifecycle effects run.
+    for (let index = 0; index < 5; index++) {
+      const retired = await publish(`Retired tagged discussion ${index}`, [tag], 'published');
+      await world.checked('DELETE', '/v1/posts/' + retired.firstPost.id, undefined, 204);
+    }
+    const raw = await world.db.admin.query<{ candidate_count: number }>(
+      `SELECT count(*)::integer AS candidate_count
+       FROM content.realm_subject_candidate
+       WHERE route = $1 AND realm_id = $2 AND original_id = $3 AND terminal_id = $3
+         AND active AND kind = 'discussion' AND public_concept`,
+      [routeOf(world.realm.realmId), world.realm.realmId, tag],
+    );
+    expect(raw.rows[0]?.candidate_count).toBe(7);
+    expect(await world.checked('GET', filter(tag), undefined, 200)).toEqual(afterDeletion);
+
     await world.checked(
       'POST',
       '/v1/posts/' + second.firstPost.id + '/revisions',
@@ -141,7 +160,9 @@ test('Realm Thread tags require their exact gate and count only current public o
     });
     const beforeRestriction = await world.checked('GET', filter(restrictedTag), undefined, 200, readerCredentials);
     expect(ids(beforeRestriction.selection.discussions)).toEqual([restricted.id]);
-    expect(beforeRestriction.tags.find((entry: { id: string }) => entry.id === restrictedTag).topicCount).toBe(1);
+    expect(beforeRestriction.tags.find((entry: { id: string }) => entry.id === restrictedTag).minimumTopicCount).toBe(
+      1,
+    );
     await world.checked(
       'POST',
       '/v1/posts/' + post.id + ':restrictRevision',

@@ -15,3 +15,6 @@ CREATE UNLOGGED TABLE auth_device_authorization (
   CHECK ((status = 'approved') = (source_slot IS NOT NULL))
 );
 CREATE INDEX auth_device_authorization_expiry_idx ON auth_device_authorization (expires_at, device_hash);
+
+-- migrate:down
+DROP TABLE public.auth_device_authorization;

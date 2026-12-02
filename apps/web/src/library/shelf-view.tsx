@@ -61,7 +61,7 @@ import { selectableEntry, shelfSelectionLimit, type ShelfRemovalIdentity } from 
 import type { LibrarySubject } from './reads';
 import type { LabelShelfEntry } from './label-shelf-read';
 import { SelectionReviewView, SelectionReviewList, type SelectionReviewItem } from './selection-review-view';
-import { appendSelectionWithinLimit, selectionReviewSignature, selectionResultState } from './selection-review';
+import { selectionReviewSignature, selectionResultState } from './selection-review';
 import { SelectionResultView } from './selection-result-view';
 import { useReceivedEntryReading } from './received-entry-reading/use-reading';
 import { LibraryOwnScore, type LibraryScoreQuestion, type LibraryViewerFacts } from './score';
@@ -127,7 +127,6 @@ function coverOf(entry: PersonalLibraryEntry) {
 type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
-  selectionLimitReached: boolean;
   sort?: ShelfSort;
   filterSort?: ShelfSort;
   type?: string;
@@ -271,10 +270,10 @@ function selectionControl(entry: PersonalLibraryEntry, controls: Controls): Shel
     !controls.selectable(entry)
   )
     return undefined;
-  if (!controls.selected.length) return { onSelect: () => controls.select(entry.subjectId, true) };
+  if (!controls.labelTargets.length) return { onSelect: () => controls.select(entry.subjectId, true) };
   return {
     selectable: true,
-    selected: controls.selected.includes(entry.subjectId),
+    selected: controls.labelTargets.some(({ subjectId }) => subjectId === entry.subjectId),
     onSelectedChange: (selected: boolean) => controls.select(entry.subjectId, selected),
   };
 }
@@ -298,6 +297,8 @@ function ShelfSelectionBar({
   selectionLimitReached: boolean;
 }) {
   const [chosen, setChosen] = useState('');
+  const count = controls.labelTargets.length;
+  const pageOnly = count > 0 && controls.selected.length === count;
   const selectedState = controls.commonStates.some((option) => option.id === chosen) ? chosen : '';
   const launcher = useRef<HTMLButtonElement>(null);
   const [reviewSnapshot, setReviewSnapshot] = useState<string | null>(null);
@@ -307,9 +308,9 @@ function ShelfSelectionBar({
     ...(stateLabel(entry.state, entry.stateLabel) ? { stateLabel: stateLabel(entry.state, entry.stateLabel)! } : {}),
   }));
   const signature = selectionReviewSignature(controls.selectedEntries);
-  const reviewOpen = !!reviewSnapshot && reviewSnapshot === signature && controls.isCurrent();
+  const reviewOpen = pageOnly && !!reviewSnapshot && reviewSnapshot === signature && controls.isCurrent();
   const openReview = () => {
-    if (controls.selected.length && controls.isCurrent()) setReviewSnapshot(signature);
+    if (pageOnly && controls.isCurrent()) setReviewSnapshot(signature);
   };
   const closeReview = () => {
     setReviewSnapshot(null);
@@ -319,7 +320,7 @@ function ShelfSelectionBar({
     setReviewSnapshot(null);
   }, [reviewSnapshot, signature, controls.isCurrent]);
   const reviewSelectedState = () => {
-    if (!selectedState || !controls.isCurrent() || reviewSnapshot !== signature) return;
+    if (!pageOnly || !selectedState || !controls.isCurrent() || reviewSnapshot !== signature) return;
     closeReview();
     void controls.previewSelectedState(selectedState);
   };
@@ -337,17 +338,17 @@ function ShelfSelectionBar({
             {m.library_selection_page()}
           </Button>
         ) : null}
-        {!controls.selected.length ? (
+        {!count ? (
           <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
         ) : (
           <span className="text-sm text-muted-foreground" role="status">
-            {m.library_selection_count({ count: controls.selected.length })}
+            {m.library_selection_count({ count })}
           </span>
         )}
       </div>
-      {controls.selected.length ? (
+      {count ? (
         <SharedSelectionBar
-          count={controls.selected.length}
+          count={count}
           label={(count) => m.library_selection_count({ count })}
           ariaLabel={m.library_selection_heading()}
           bottomOffset="var(--bottom-nav-height, 5rem)"
@@ -355,23 +356,35 @@ function ShelfSelectionBar({
             selectionLimitReached ? m.library_selection_limit_reached({ limit: shelfSelectionLimit }) : undefined
           }
           primaryAction={
-            <Button
-              ref={launcher}
-              variant="outline"
-              disabled={controls.selectionPending || !controls.isCurrent()}
-              onClick={openReview}
-            >
-              {m.library_selection_review()}
-            </Button>
+            pageOnly ? (
+              <Button
+                ref={launcher}
+                variant="outline"
+                disabled={controls.selectionPending || !controls.isCurrent()}
+                onClick={openReview}
+              >
+                {m.library_selection_review()}
+              </Button>
+            ) : (
+              <ShelfLabelAction controls={controls} kind={controls.labelWriteAdmitted ? 'assign' : 'unassign'} />
+            )
           }
           actions={
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Button variant="ghost" disabled={controls.selectionPending} onClick={controls.selectPage}>
-                {m.library_selection_page()}
-              </Button>
-              <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
-              <ShelfLabelAction controls={controls} />
-              <ShelfLabelAction controls={controls} kind="unassign" />
+              {eligible ? (
+                <Button variant="ghost" disabled={controls.selectionPending} onClick={controls.selectPage}>
+                  {m.library_selection_page()}
+                </Button>
+              ) : null}
+              {pageOnly ? (
+                <>
+                  <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
+                  <ShelfLabelAction controls={controls} />
+                </>
+              ) : null}
+              {pageOnly || controls.labelWriteAdmitted ? (
+                <ShelfLabelAction controls={controls} kind="unassign" />
+              ) : null}
             </div>
           }
           onCancel={controls.clearSelection}
@@ -860,7 +873,7 @@ function ShelfEntriesPage({
   readingOrigin: object;
 }) {
   const hydrated = useHydrated();
-  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent);
+  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent, cursor ?? null);
   const reading = useReceivedEntryReading({
     originKey: readingOrigin,
     population,
@@ -874,21 +887,15 @@ function ShelfEntriesPage({
     ...shelfRows,
     locale,
     hydrated,
-    selectionLimitReached,
     select: (subjectId, value) => {
-      if (!value) {
-        setSelectionLimitReached(false);
-        shelfRows.select(subjectId, false);
-        return;
-      }
-      const addition = appendSelectionWithinLimit(shelfRows.selected, subjectId, shelfSelectionLimit);
-      setSelectionLimitReached(addition.overflow);
-      if (!addition.overflow) shelfRows.select(subjectId, true);
+      const overflow = shelfRows.select(subjectId, value);
+      setSelectionLimitReached(overflow);
+      return overflow;
     },
     selectPage: () => {
-      const eligible = shelfRows.rows.reduce((count, row) => count + Number(shelfRows.selectable(row.entry)), 0);
-      shelfRows.selectPage();
-      setSelectionLimitReached(eligible > shelfSelectionLimit);
+      const overflow = shelfRows.selectPage();
+      setSelectionLimitReached(overflow);
+      return overflow;
     },
     clearSelection: () => {
       setSelectionLimitReached(false);
@@ -920,6 +927,7 @@ function ShelfEntriesPage({
   const notices = layout === 'grid' ? [] : shelfRows.rows.filter((row) => row.conflict || row.failure);
   if (
     !shelfRows.rows.length &&
+    !shelfRows.labelTargets.length &&
     !shelfRows.restoreMessage &&
     !shelfRows.outcomes.length &&
     !shelfRows.labelOutcomes.length &&
@@ -939,7 +947,7 @@ function ShelfEntriesPage({
           {m.library_bulk_status_preview_error()}
         </p>
       ) : null}
-      {refreshEntries ? (
+      {refreshEntries && shelfRows.selected.length === shelfRows.labelTargets.length ? (
         <SelectedEntryCorrection
           entries={shelfRows.rows.map((row) => row.entry)}
           selected={shelfRows.selected}
@@ -952,6 +960,7 @@ function ShelfEntriesPage({
       <BulkStatusReview controls={controls} />
       <BulkLibraryRemovalReviewView controller={bulkRemoval} pending={shelfRows.pending} />
       <ShelfLabelOutcomes controls={controls} />
+      {!shelfRows.rows.length && shelfRows.labelTargets.length ? empty : null}
       {shelfRows.restoreMessage ? (
         <p role="status" className="text-sm">
           {shelfRows.restoreMessage}
