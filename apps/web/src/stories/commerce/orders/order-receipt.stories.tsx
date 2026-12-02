@@ -183,8 +183,11 @@ export const LongReceiptUnavailableAccess: Story = {
     await canvas.findByRole('heading', { name: m.order_paid(), level: 1 });
     await canvas.findByText(m.order_entitlement_unavailable());
     const summary = () => canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
-    const observeTitle = (open: boolean) =>
+    const observeTitle = (open: boolean, activate = false) =>
       waitFor(async () => {
+        // The receipt can replace its read episode as viewer authority settles.
+        const control = summary();
+        if (activate && control.parentElement?.hasAttribute('open') !== open) await userEvent.click(control);
         const trigger = summary();
         const details = trigger.parentElement!;
         const preview = details.previousElementSibling!;
@@ -202,11 +205,8 @@ export const LongReceiptUnavailableAccess: Story = {
       });
 
     await observeTitle(false);
-    await userEvent.click(summary());
-    await observeTitle(true);
-    const expanded = summary();
-    if (expanded.parentElement?.hasAttribute('open')) await userEvent.click(expanded);
-    await observeTitle(false);
+    await observeTitle(true, true);
+    await observeTitle(false, true);
   },
 };
 
