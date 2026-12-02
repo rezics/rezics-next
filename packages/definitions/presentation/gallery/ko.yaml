@@ -1,0 +1,14 @@
+properties:
+  rezics:galleryImage: '갤러리 이미지'
+  rezics:galleryVideo: '갤러리 동영상'
+  rezics:galleryImagePurpose: '이미지 용도'
+  rezics:galleryVideoPurpose: '동영상 용도'
+  rezics:galleryCaption: '미디어 설명'
+  rezics:galleryCredit: '동영상 출처 표기'
+propertyDescriptions:
+  rezics:galleryImage: '이 갤러리에 넣을 업로드 이미지입니다. 출처 표기와 라이선스는 미디어에 기록합니다.'
+  rezics:galleryVideo: '이 갤러리에 넣을 외부 동영상의 공개 시청 주소입니다.'
+  rezics:galleryImagePurpose: '화면에 표시된 내용을 담은 이미지에는 screenshot을 사용합니다.'
+  rezics:galleryVideoPurpose: '작품의 예고편인 동영상에는 trailer를 사용합니다.'
+  rezics:galleryCaption: '지정한 언어로 미디어의 내용을 짧게 설명합니다.'
+  rezics:galleryCredit: '외부 동영상의 출처 표기입니다. 근거는 진술의 출처에 기록합니다.'

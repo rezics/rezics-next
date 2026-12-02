@@ -1,0 +1,14 @@
+properties:
+  rezics:galleryImage: 'image de la galerie'
+  rezics:galleryVideo: 'vidéo de la galerie'
+  rezics:galleryImagePurpose: 'rôle de l’image'
+  rezics:galleryVideoPurpose: 'rôle de la vidéo'
+  rezics:galleryCaption: 'légende du média'
+  rezics:galleryCredit: 'crédit de la vidéo'
+propertyDescriptions:
+  rezics:galleryImage: 'Une image téléversée pour cette galerie. Le crédit et la licence figurent dans la fiche du média.'
+  rezics:galleryVideo: 'L’adresse publique de visionnage d’une vidéo externe choisie pour cette galerie.'
+  rezics:galleryImagePurpose: 'Choisissez screenshot pour une image qui montre le contenu affiché à l’écran.'
+  rezics:galleryVideoPurpose: 'Choisissez trailer si la vidéo est une bande-annonce de l’œuvre.'
+  rezics:galleryCaption: 'Une courte description du média dans la langue indiquée.'
+  rezics:galleryCredit: 'L’attribution de la vidéo externe. Ajoutez les justificatifs aux références de l’affirmation.'
