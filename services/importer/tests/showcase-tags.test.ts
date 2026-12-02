@@ -20,7 +20,10 @@ import {
 import { showcaseVocabularyExternalId } from '../src/dev-fixtures/showcase/showcase-manifest.ts';
 import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { parseAuthoredVndbCopy } from '../src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
+import {
+  parseAuthoredVndbCopy,
+  vndbTagCandidatesToRetain,
+} from '../src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
 import { VNDB_PUBLIC_TAG_COLUMNS, vndbPublicTagLimits } from '../src/providers/vndb/vndb-tables.ts';
 import {
   captureShowcaseCommands,
@@ -103,6 +106,77 @@ const conceptIds = {
   g44: '00000000-0000-4000-8000-000000000031',
   g12: '00000000-0000-4000-8000-000000000032',
 };
+
+test('an over-cap VNDB work withholds its tag refresh before filtering to reviewed Concepts', async () => {
+  const larger = Array.from({ length: vndbPublicTagLimits.perWork + 1 }, (_, index) => `g${1000 + index}`);
+  const tables = {
+    async *rows(provider: 'bangumi' | 'vndb', table: string) {
+      if (provider !== 'vndb') return;
+      if (table === 'tags_vn') {
+        yield* parseAuthoredVndbCopy('tags_vn', associationHeader, [
+          ...larger.map((id) => `2026-10-24\t${id}\tv410\tu9001\t3\t0\tf\tf\t\\N`),
+          '2026-10-24\tg311\tv999\tu9001\t3\t0\tf\tf\t\\N',
+        ]);
+      } else if (table !== 'tags_parents') yield* authoredTables().rows(provider, table);
+    },
+  };
+  const prepared = await prepareShowcaseTags({
+    tables,
+    selectedVids: ['v410', 'v999'],
+    known: {
+      schemes: [{ category: 'cont', id: schemeIds.cont }],
+      concepts: [{ category: 'cont', code: 'g311', id: conceptIds.g311 }],
+    },
+    port: port([]),
+    fetch: unavailableKanaFetch,
+  });
+  expect(prepared.tagRefreshWithheld).toEqual(['v410']);
+  expect(prepared.admitted.map(({ vid, tag }) => [vid, tag])).toEqual([['v999', 'g311']]);
+  expect(prepared.associationRefreshes).toEqual(['v999']);
+  expect(prepared.tagWeightRefreshes).toEqual(['v999']);
+  expect(prepared.gaps).toContainEqual(expect.objectContaining({ record: { vid: 'v410' } }));
+
+  const candidate = (id: string, work: string, property: string, citation: string) => ({
+    candidate: id,
+    field_group: 'facts' as const,
+    subject: conceptIds.g311,
+    key: id,
+    signature: id,
+    bytes: JSON.stringify({
+      commands: [
+        {
+          op: 'propose',
+          source: { source: 'vndb_cross_media', external_id: work, field_group: 'facts' },
+          statement: {
+            property: { id: property },
+            references: [
+              {
+                parts: [
+                  {
+                    property: { id: 'schema:url' },
+                    value: { type: 'value', content: citation },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  });
+  expect(
+    vndbTagCandidatesToRetain(
+      [
+        candidate('held', 'v410', 'schema:genre', 'https://vndb.org/v410.7#/tags_vn/v410/g311/tag'),
+        candidate('other-work', 'v999', 'schema:genre', 'https://vndb.org/v999.3#/tags_vn/v999/g311/tag'),
+        candidate('ordinary-fact', 'v410', 'wdt:P3180', 'https://vndb.org/v410.7'),
+        candidate('other-source', 'v410', 'schema:genre', 'https://example.org/v410.7#/tags_vn/v410/g311/tag'),
+      ],
+      new Set(prepared.tagRefreshWithheld),
+      'vndb_cross_media',
+    ),
+  ).toEqual(['held']);
+});
 
 function nativeTagValueStatement(property: string, content: string) {
   return { property: { id: property }, rank: 'normal' as const, value: { type: 'value' as const, content } };
