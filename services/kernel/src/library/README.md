@@ -3343,7 +3343,8 @@ Current readers need `geo:read`. Create, edit, pause, resume and delete need `ge
 authority. Reads are private and uncached. Writes use native idempotency keys and an exact expected revision for
 existing subscriptions. A changed active revision starts a new enrollment at the command's authoritative time.
 Enrollment is silent. A source committed before its cutoff does not generate a notice, and an edit, pause or
-delete immediately removes the old revision from disclosure. Source changes never recreate a missing subscription.
+delete immediately removes the old revision from disclosure. The manager reports an unavailable boundary when an area
+cannot be verified. The person can still manage their other subscriptions. Source changes never recreate a missing subscription.
 An account erasure deletes the saved criteria through the Library participant and its Inbox through Content.
 
 Gazetteer point adoption supplies exact original before and after versions through the native outbox. Work

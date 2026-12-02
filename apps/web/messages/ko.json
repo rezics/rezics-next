@@ -766,6 +766,7 @@
   "book_reader_title": "책 리더",
   "book_reader_unavailable": "이 읽기를 사용할 수 없습니다. 다시 시도하세요.",
   "geo_subscription_area_id": "행정 구역 ID",
+  "geo_subscription_area_unavailable": "이 행정 구역의 승인된 경계를 사용할 수 없습니다.",
   "geo_subscription_condition": "조건",
   "geo_subscription_conflict": "목록이 변경되었습니다. 새로고침한 후 다시 시도하세요.",
   "geo_subscription_delete_description": "이 구독을 삭제하면 업데이트가 중단되고 저장된 조건이 삭제됩니다.",
