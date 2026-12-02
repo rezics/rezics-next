@@ -24,12 +24,15 @@ test('only admitted browser documents reach the missing UI route; native, POST a
 
   expect(classify('/')).toBe('ui-page');
   expect(classify('/login')).toBe('ui-page');
+  expect(classify('/device')).toBe('ui-page');
   expect(classify('/account/delete')).toBe('ui-page');
   expect(classify('/typo?authorization_code=private')).toBe('browser-document');
   expect(classify('/authorize?code=private')).toBe('native');
   expect(classify('/.well-known/openid-configuration')).toBe('native');
   expect(classify('/logout/confirm')).toBe('native');
   expect(classify('/token', 'POST')).toBe('native');
+  expect(classify('/device/verify/inspect', 'POST')).toBe('native');
+  expect(classify('/device/verify/decide', 'POST')).toBe('native');
   expect(classify('/consent', 'POST')).toBe('upstream');
   expect(classify('/typo', 'POST')).toBe('other');
   expect(classify('/auth-assets/missing.svg')).toBe('asset');

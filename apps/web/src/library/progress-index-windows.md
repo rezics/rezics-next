@@ -31,6 +31,21 @@ completion inference or new producer method is introduced.
 Decision: this presentation's source-only review uses stable manual mounted page/session stories, preserving existing
 regression sources for the dev verifier; typing, tests, browser acceptance, builds and captures are deferred.
 
+## Progress row activation
+
+The read-only progress track and amount share the primary session link's pointer area. The actions menu retains
+its own hit area and keyboard operation.
+
+For mounted acceptance, open the ordinary signed-in Progress index with an openable Book session at 40 of 100
+pages and its actions menu available. Record the row's exact session ID and primary link URL.
+
+- At 390 × 844 with touch and 1280 × 900 with a mouse, activate the visible track and then the displayed amount
+  on separate visits. Use the viewport coordinates of the displayed elements. Each gesture opens the actual
+  primary link and the detail for the recorded session ID.
+- At both sizes, activate the actions trigger. The menu opens on the same index URL with the session state intact.
+- On the index, Tab to the primary link and press Enter to reach the same detail. Tab to the actions trigger on
+  another visit, open it with Enter, then use Escape to dismiss it and return focus to the trigger.
+
 ## Row identity and historical units
 
 Rows show the supplied version title, or localized Unavailable when that identity is withheld, and the localized

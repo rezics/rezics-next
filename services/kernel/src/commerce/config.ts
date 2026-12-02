@@ -17,6 +17,20 @@ export type CommerceConfig = {
   cancelUrl: string;
 };
 
+export type TestStripePaymentProfilesConfig = Omit<StripePortConfig, 'clock' | 'enableTestPaymentProfiles'> & {
+  accountNamespace: string;
+  managedPayments: false;
+};
+
+export function validateTestPaymentProfilesConfig(config: TestStripePaymentProfilesConfig): void {
+  if (
+    config.managedPayments !== false ||
+    !/^sk_test_[A-Za-z0-9_]+$/.test(config.apiKey) ||
+    !/^[A-Za-z0-9_-]{1,64}$/.test(config.accountNamespace)
+  )
+    throw new ConfigError('buyer payment methods test rail');
+}
+
 export type CommerceWorkerConfig = Omit<CommerceConfig, 'webhookSecrets'>;
 
 export type CheckoutUrls = Pick<CommerceWorkerConfig, 'successUrl' | 'cancelUrl'>;
