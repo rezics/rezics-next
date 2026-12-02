@@ -21,7 +21,12 @@ import { Menu, type MenuEntry } from './menu.tsx';
 import { Cover, coverRadius, listPresentationForCover, type CoverProps, type CoverRatio } from './cover.tsx';
 import { CoverRowControls, type CoverRowNavigation } from './cover-row-navigation.tsx';
 import { coverWidths, defaultCoverRatio, ratioValue } from './cover-model.ts';
-import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from './content-item.tsx';
+import {
+  ContentItemFrame,
+  ContentItemHeading,
+  ContentItemTitleLink,
+  type ContentItemHeadingLevel,
+} from './content-item.tsx';
 import { independentControlsClassName } from './content-interaction.ts';
 import { ListRowControl } from './list-row.tsx';
 import { ProgressRow } from './progress-row.tsx';
@@ -65,6 +70,8 @@ export interface CoverCardProps {
   cover: Omit<CoverProps, 'size' | 'maxBlockSize'>;
   title: string;
   titleLang?: string;
+  /** Match the surrounding page hierarchy. Cover cards default to level 3. */
+  headingLevel?: ContentItemHeadingLevel;
   /** The link's accessible name when it says more than the title does ("Continue <title>"); it must contain the title. */
   linkLabel?: string;
   secondary?: ReactNode;
@@ -98,6 +105,7 @@ export function CoverCard({
   cover,
   title,
   titleLang,
+  headingLevel = 3,
   linkLabel,
   secondary,
   state,
@@ -215,7 +223,7 @@ export function CoverCard({
       {badge != null && <div className="pointer-events-none absolute top-2 right-2 z-10">{badge}</div>}
       <div data-slot="cover-card-text" className={`flex min-w-0 flex-1 flex-col ${credit ? 'gap-2' : 'gap-1 p-2'}`}>
         <ContentItemHeading
-          level={3}
+          level={headingLevel}
           lang={titleLang}
           data-slot={selectable || href === undefined ? 'cover-card-title' : undefined}
           className={selectable || href === undefined ? titleClass : 'min-w-0'}

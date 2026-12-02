@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pagePaths, pageReady } from '../../page';
-import { holdHomeFeedContinuation } from '../../../kernel/fake/home-feed-stories';
+import { holdHomeFeedContinuation, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
+import { selectSharedOption } from '../../shared-select-interaction';
 
 const meta = {
   title: 'Feeds/Home/Home Feed',
@@ -255,6 +256,18 @@ export const SpaceIdentityChanged: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="space-identity-changed" />,
 };
 
+const firstQuestionPage = homeQuestionStoryPage();
+const firstQuestion = firstQuestionPage.ratingQuestions[0]!;
+const secondQuestion = homeQuestionStoryPage(firstQuestionPage.next!).ratingQuestions[0]!;
+
+async function loadQuestionFilters(canvas: ReturnType<typeof within>) {
+  await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
+  const dialog = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
+  await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
+  await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
+  return dialog;
+}
+
 export const QuestionSelection: Story = {
   parameters: {
     docs: {
@@ -269,19 +282,18 @@ export const QuestionSelection: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await canvas.findByRole('link', { name: 'Letters from B-612' });
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_load() }));
-    const select = canvas.getByRole('combobox', { name: m.home_question_label() });
-    const questionId = '00000000-0000-7000-8000-000000000001';
-    await waitFor(() => expect(select.querySelector(`option[value="${questionId}"]`)).not.toBeNull());
-    await userEvent.selectOptions(select, questionId);
-    await waitFor(() => expect(context.canvasElement.querySelector('main[aria-busy="false"]')).not.toBeNull());
+    const dialog = await loadQuestionFilters(canvas);
+    await selectSharedOption(dialog.getByRole('combobox', { name: m.home_question_label() }), firstQuestion.label);
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('[data-home-feed-state="ready"][aria-busy="false"]')).not.toBeNull(),
+    );
+    await expect(dialog.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(firstQuestion.label);
+    await userEvent.click(dialog.getByRole('button', { name: m.search_close_filters() }));
     const selected = canvas.getByRole('list', { name: m.refinement_selected() });
-    await expect(selected).toHaveTextContent('Overall impression');
-    await userEvent.click(canvas.getByRole('button', { name: m.search_close_filters() }));
     await expect(selected).toBeVisible();
+    await expect(selected).toHaveTextContent(firstQuestion.label);
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    const summary = canvas.getByText(m.home_presentation_question_information());
+    const summary = dialog.getByText(m.home_presentation_question_information());
     const details = summary.closest('details')!;
     await expect(details).not.toHaveAttribute('open');
     const information = details.querySelector('p')!;
@@ -289,7 +301,7 @@ export const QuestionSelection: Story = {
     await userEvent.click(summary);
     await expect(information).toBeVisible();
     await expect(information).toHaveTextContent(m.home_question_work());
-    await expect(information).toHaveTextContent('Overall impression');
+    await expect(information).toHaveTextContent(firstQuestion.label);
     await expect(information).toHaveTextContent('100');
   },
 };
@@ -309,11 +321,48 @@ export const QuestionChoicesNextPage: Story = {
     docs: {
       description: {
         story:
-          'Load and select a question, then request the next directory page. The page is replaced while the selected metadata remains. The real next/null frontier controls continuation.',
+          'Select the first question and open the next directory page. The first selection stays visible until you choose the second question. Choose All questions to return to the unfiltered Home feed.',
       },
     },
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="questions-next" />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await canvas.findByRole('link', { name: 'Letters from B-612' });
+    const dialog = await loadQuestionFilters(canvas);
+    const questions = dialog.getByRole('region', { name: m.home_question_label() });
+    const select = within(questions).getByRole('combobox', { name: m.home_question_label() });
+    const next = dialog.getByRole('button', { name: m.home_questions_next() });
+    const chip = (label: string) => dialog.findByRole('button', { name: m.refinement_remove({ value: label }) });
+
+    await selectSharedOption(select, firstQuestion.label);
+    await expect(await chip(firstQuestion.label)).toBeVisible();
+    await userEvent.click(next);
+    await waitFor(() => {
+      expect(questions).toHaveAttribute('aria-busy', 'false');
+      expect(next).toBeDisabled();
+    });
+    await expect(select).toHaveTextContent(firstQuestion.label);
+    await expect(await chip(firstQuestion.label)).toBeVisible();
+
+    await selectSharedOption(select, secondQuestion.label);
+    await waitFor(() => expect(select).toHaveTextContent(secondQuestion.label));
+    await expect(await chip(secondQuestion.label)).toBeVisible();
+    await expect(
+      dialog.queryByRole('button', { name: m.refinement_remove({ value: firstQuestion.label }) }),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('[data-home-feed-state="ready"][aria-busy="false"]')).not.toBeNull(),
+    );
+
+    await selectSharedOption(select, m.home_question_all());
+    await expect(select).toHaveTextContent(m.home_question_all());
+    await expect(dialog.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: m.search_close_filters() }));
+    await expect(await canvas.findByRole('link', { name: 'Letters from B-612' })).toBeVisible();
+    await expect(canvas.queryByRole('list', { name: m.refinement_selected() })).toBeNull();
+  },
 };
 
 export const QuestionChoicesSparseContinuation: Story = {
@@ -329,16 +378,14 @@ export const QuestionChoicesSparseContinuation: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_load() }));
-    await expect(await canvas.findByText(m.home_questions_empty())).toBeVisible();
-    const next = canvas.getByRole('button', { name: m.home_questions_next() });
+    const dialog = await loadQuestionFilters(canvas);
+    await expect(await dialog.findByText(m.home_questions_empty())).toBeVisible();
+    const next = dialog.getByRole('button', { name: m.home_questions_next() });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
-    const select = canvas.getByRole('combobox', { name: m.home_question_label() });
-    await waitFor(() =>
-      expect(select.querySelector('option[value="00000000-0000-7000-8000-000000000002"]')).not.toBeNull(),
-    );
+    await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
+    await expect(await dialog.findByRole('option', { name: secondQuestion.label, exact: true })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -355,19 +402,20 @@ export const QuestionChoicesSameInputRetry: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_load() }));
-    const select = canvas.getByRole('combobox', { name: m.home_question_label() });
-    const questionId = '00000000-0000-7000-8000-000000000001';
-    await waitFor(() => expect(select.querySelector(`option[value="${questionId}"]`)).not.toBeNull());
-    await userEvent.selectOptions(select, questionId);
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_next() }));
-    await expect(await canvas.findByText(m.home_questions_unavailable())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_retry() }));
-    await waitFor(() =>
-      expect(select.querySelector('option[value="00000000-0000-7000-8000-000000000002"]')).not.toBeNull(),
+    const dialog = await loadQuestionFilters(canvas);
+    const select = dialog.getByRole('combobox', { name: m.home_question_label() });
+    await selectSharedOption(select, firstQuestion.label);
+    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_next() }));
+    await expect(await dialog.findByText(m.home_questions_unavailable())).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_retry() }));
+    await userEvent.click(select);
+    await expect(await dialog.findByRole('option', { name: secondQuestion.label, exact: true })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: firstQuestion.label, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
-    await expect(select).toHaveValue(questionId);
+    await userEvent.keyboard('{Escape}');
+    await expect(select).toHaveTextContent(firstQuestion.label);
   },
 };
 
@@ -384,17 +432,20 @@ export const QuestionChoicesRestart: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_load() }));
-    const select = canvas.getByRole('combobox', { name: m.home_question_label() });
-    const questionId = '00000000-0000-7000-8000-000000000001';
-    await waitFor(() => expect(select.querySelector(`option[value="${questionId}"]`)).not.toBeNull());
-    await userEvent.selectOptions(select, questionId);
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_next() }));
-    await expect(await canvas.findByText(m.home_questions_restart())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_restart_action() }));
-    await waitFor(() => expect(select.querySelector(`option[value="${questionId}"]`)).not.toBeNull());
-    await expect(select).toHaveValue(questionId);
+    const dialog = await loadQuestionFilters(canvas);
+    const select = dialog.getByRole('combobox', { name: m.home_question_label() });
+    await selectSharedOption(select, firstQuestion.label);
+    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_next() }));
+    await expect(await dialog.findByText(m.home_questions_restart())).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: m.home_questions_restart_action() }));
+    await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
+    await userEvent.click(select);
+    await expect(await dialog.findByRole('option', { name: firstQuestion.label, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await userEvent.keyboard('{Escape}');
+    await expect(select).toHaveTextContent(firstQuestion.label);
   },
 };
 
@@ -411,14 +462,11 @@ export const QuestionSelectionRetired: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_load() }));
-    const select = canvas.getByRole('combobox', { name: m.home_question_label() });
-    const questionId = '00000000-0000-7000-8000-000000000001';
-    await waitFor(() => expect(select.querySelector(`option[value="${questionId}"]`)).not.toBeNull());
-    await userEvent.selectOptions(select, questionId);
-    await expect(await canvas.findByText(m.home_questions_lost())).toBeVisible();
-    await expect(select).toHaveValue(questionId);
+    const dialog = await loadQuestionFilters(canvas);
+    const select = dialog.getByRole('combobox', { name: m.home_question_label() });
+    await selectSharedOption(select, firstQuestion.label);
+    await expect(await dialog.findByText(m.home_questions_lost())).toBeVisible();
+    await expect(select).toHaveTextContent(firstQuestion.label);
     await expect(context.canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(0);
   },
 };
@@ -428,14 +476,10 @@ export const QuestionSelectionLost: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.home_questions_load() }));
-    const select = canvas.getByRole('combobox', { name: m.home_question_label() });
-    const questionId = '00000000-0000-7000-8000-000000000001';
-    await waitFor(() => expect(select.querySelector(`option[value="${questionId}"]`)).not.toBeNull());
-    await userEvent.selectOptions(select, questionId);
-    await expect(await canvas.findByText(m.home_questions_lost())).toBeVisible();
-    await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent('Overall impression');
+    const dialog = await loadQuestionFilters(canvas);
+    await selectSharedOption(dialog.getByRole('combobox', { name: m.home_question_label() }), firstQuestion.label);
+    await expect(await dialog.findByText(m.home_questions_lost())).toBeVisible();
+    await expect(dialog.getByRole('list', { name: m.refinement_selected() })).toHaveTextContent(firstQuestion.label);
     await expect(canvas.getAllByRole('alert')).toHaveLength(1);
     await expect(canvas.queryByText(m.home_feed_unavailable())).toBeNull();
     await expect(canvas.getByRole('button', { name: m.home_question_refresh() })).toBeEnabled();
