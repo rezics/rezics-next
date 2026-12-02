@@ -11,6 +11,15 @@ import {
 const boardId = '0192f3a0-6c1e-7b2a-9d4e-000000000050';
 const threadId = '0192f3a0-6c1e-7b2a-9d4e-000000000051';
 
+const engagement = {
+  interaction: {
+    target: { kind: 'thread', id: threadId },
+    counts: { state: 'as-of', values: { upvote: 6, downvote: 1 }, source: { epoch: 1, position: '16' } },
+    viewer: { state: 'current', reaction: 'upvote' },
+  },
+  actions: { react: 'allowed', reply: 'allowed', share: 'available' },
+} as const;
+
 function currentRecent(board = boardId) {
   return {
     state: 'current' as const,
@@ -19,6 +28,7 @@ function currentRecent(board = boardId) {
       {
         thread: { id: threadId, title: 'Ordinary thread', firstPost: { availability: 'available' } },
         target: { kind: 'thread' as const, id: threadId, boardId: board },
+        ...engagement,
         comments: {
           state: 'current' as const,
           cohort: 'public' as const,
@@ -37,7 +47,9 @@ test('native recent discussion prefixes keep exact destinations and never invent
   expect(presentRealmBoardRecent(recent(), boardId)).toEqual({
     state: 'current',
     complete: true,
-    threads: [{ id: threadId, title: 'Ordinary thread', comments: { state: 'current', kind: 'exact', value: 1 } }],
+    threads: [
+      { id: threadId, title: 'Ordinary thread', comments: { state: 'current', kind: 'exact', value: 1 }, engagement },
+    ],
   });
   expect(presentRealmBoardRecent(undefined, boardId)).toEqual({ state: 'unavailable' });
   expect(presentRealmBoardRecent({ state: 'unavailable' }, boardId)).toEqual({ state: 'unavailable' });
@@ -54,6 +66,20 @@ test('native recent discussion prefixes keep exact destinations and never invent
     ],
   } as NativeRecent;
   expect(presentRealmBoardRecent(overflow, boardId)).toEqual({ state: 'unavailable' });
+  const unrelated = {
+    ...currentRecent(),
+    threads: [
+      {
+        ...currentRecent().threads[0]!,
+        interaction: { ...engagement.interaction, target: { kind: 'thread' as const, id: boardId } },
+      },
+    ],
+  } as NativeRecent;
+  expect(presentRealmBoardRecent(unrelated, boardId)).toEqual({
+    state: 'current',
+    complete: true,
+    threads: [{ id: threadId, title: 'Ordinary thread', comments: { state: 'current', kind: 'exact', value: 1 } }],
+  });
   const viewerCohort = {
     ...currentRecent(),
     threads: [
@@ -66,7 +92,7 @@ test('native recent discussion prefixes keep exact destinations and never invent
   expect(presentRealmBoardRecent(viewerCohort, boardId)).toEqual({
     state: 'current',
     complete: true,
-    threads: [{ id: threadId, title: 'Ordinary thread', comments: { state: 'unavailable' } }],
+    threads: [{ id: threadId, title: 'Ordinary thread', comments: { state: 'unavailable' }, engagement }],
   });
 });
 

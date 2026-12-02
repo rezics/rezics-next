@@ -1,3 +1,4 @@
+import { retainedReactionSetEnabled } from './retained-reaction-policy.ts';
 import { createImportTransport } from '../../../importer/src/api/import-client.ts';
 import type { ReviewedCandidatePage } from '../../../importer/src/api/import-client.ts';
 import type { BatchWriteRequest, BatchWriteResult, Source } from '@rezics/definitions/bulk';
@@ -264,6 +265,7 @@ export async function createReleasedDiscoveryFixture(
     searchWorker?: 'owned-child';
     subjectSubscriptionProtocol?: 1;
     writeRateOverrides?: string;
+    includeRetainedReactionSets?: true;
   } = {
     version: releasedDiscoveryVersion,
   },
@@ -342,6 +344,9 @@ export async function createReleasedDiscoveryFixture(
         receiptKeys: testReceiptKeys(),
         ...config,
         subjectReading: nativeSubjectReadingApplication(),
+        ...(options.includeRetainedReactionSets
+          ? { content: { ...config.content, reactionSetEnabled: retainedReactionSetEnabled } }
+          : {}),
         onAccessReady(access, viewerActions) {
           config.onAccessReady?.(access, viewerActions);
           native?.onAccessReady(access);

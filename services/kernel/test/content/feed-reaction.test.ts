@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
-import { REACTION_KINDS } from '../../src/content/events.ts';
+import { ENABLED_CONTENT_VOTES } from '../../src/content/contract/bounds.ts';
 import { createFeedActivityStore, feedRoute, type ActivityRef } from '../../src/content/feed-activity.ts';
 import { projectFeedReactions } from '../../src/content/feed-reactions.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -128,7 +128,7 @@ test('Following feed projects native counts and only the current viewer slot for
       reactionAdvice: {
         target: { targetKind: 'thread', targetId: world.mainTarget.threadId },
         state: 'current',
-        allowed: [...REACTION_KINDS],
+        allowed: [...ENABLED_CONTENT_VOTES],
       },
     });
     const homePost = home.feedItems.find((item) => item.key.kind === 'post');
@@ -138,7 +138,7 @@ test('Following feed projects native counts and only the current viewer slot for
       reactionAdvice: {
         target: { targetKind: 'post', targetId: reply.post.id },
         state: 'current',
-        allowed: [...REACTION_KINDS],
+        allowed: [...ENABLED_CONTENT_VOTES],
       },
       parentContext: { kind: 'reply', parent: { id: world.mainTarget.postId } },
     });

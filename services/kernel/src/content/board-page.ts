@@ -201,19 +201,19 @@ async function readMedia(
   return images;
 }
 
-async function participationAdvice(
-  dependencies: BoardOpeningDependencies,
+export async function boardParticipationAdvice(
+  dependencies: Pick<BoardOpeningDependencies, 'pool' | 'realmParticipation'>,
   actor: Actor,
-  board: BoardView,
+  realmId: string | null,
   deadline: number,
 ): Promise<Readonly<{ status: BoardAdvice; allowed: boolean }>> {
   if (actor.kind === 'anonymous') return { status: 'sign-in', allowed: false };
-  if (board.realmId === null) return { status: 'allowed', allowed: true };
+  if (realmId === null) return { status: 'allowed', allowed: true };
   if (!dependencies.realmParticipation) return { status: 'unavailable', allowed: false };
   const readDecision: RealmParticipationReadDecision = {};
   const allowed = await within(deadline, () =>
     dependencies.realmParticipation!(deadlineClient(dependencies.pool, deadline), {
-      realmId: board.realmId!,
+      realmId,
       actor,
       readDecision,
     }),
@@ -227,6 +227,18 @@ function advice(actor: Actor, participation: BoardAdvice, allowed: boolean): Boa
   if (participation === 'unavailable') return 'unavailable';
   if (participation !== 'allowed') return 'denied';
   return allowed ? 'allowed' : 'denied';
+}
+
+export function boardThreadActions(
+  actor: Actor,
+  participation: BoardAdvice,
+  evidence: Readonly<{ reply: boolean; react: boolean }> | undefined,
+): BoardOpeningCard['actions'] {
+  return {
+    reply: advice(actor, participation, evidence?.reply === true),
+    react: advice(actor, participation, evidence?.react === true),
+    share: 'available',
+  };
 }
 
 function imageProjection(
@@ -297,18 +309,29 @@ async function readBoardActivity(
   };
 }
 
-function reactionProjectionView(projection: Awaited<ReturnType<typeof withReactionCountsAndCoverage>>) {
-  return {
-    items: projection.items.map((item) => ({ id: item.id, reactions: 'reactions' in item ? item.reactions : null })),
-    targetFreshness: [...projection.targetFreshness].sort((left, right) => left.id.localeCompare(right.id)),
-    reactionsAsOf: projection.reactionsAsOf,
-  };
-}
-
-function viewerReactionView<T extends { readonly id: string; readonly viewerReaction?: string | null }>(
-  items: readonly T[],
+/** One aggregate batch and one account slot batch over the selected thread ids. */
+export async function readBoardInteractionProjection(
+  dependencies: ContentReadDependencies,
+  actor: Actor,
+  ids: readonly string[],
+  deadline: number,
 ) {
-  return items.map((item) => [item.id, item.viewerReaction ?? null] as const);
+  const targets = ids.map((id) => ({ id }));
+  const counted = await withReactionCountsAndCoverage(dependencies, targets, deadline);
+  const viewers = await withViewerReactions(dependencies, actor, counted.items, deadline);
+  const coverage = new Map(counted.targetFreshness.map(({ id, source }) => [id, source]));
+  const interactions = new Map<string, BoardOpeningCard['interaction']>(
+    viewers.map(({ id, reactions, viewerReaction }) => [
+      id,
+      {
+        target: { kind: 'thread', id },
+        counts: projectBoardOpeningReactionCounts(true, reactions, coverage.get(id)),
+        viewer:
+          viewerReaction !== undefined ? { state: 'current', reaction: viewerReaction } : { state: 'not-applicable' },
+      },
+    ]),
+  );
+  return { interactions, reactionsAsOf: counted.reactionsAsOf };
 }
 
 function assertSamePage(
@@ -365,10 +388,9 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
     const actionThreads = uniqueThreads.filter(
       (thread) => thread.availability === 'available' && thread.firstPost.availability === 'available',
     );
-    const targets = actionThreads.map((thread) => ({ id: thread.id }));
+    const ids = actionThreads.map((thread) => thread.id);
     const reads = readDependencies();
-    const initialCounts = await withReactionCountsAndCoverage(reads, targets, context.deadline);
-    const initialViewers = await withViewerReactions(reads, context.actor, targets, context.deadline);
+    const initialProjection = await readBoardInteractionProjection(reads, context.actor, ids, context.deadline);
     const initialActivity = await readBoardActivity(
       activityDependencies,
       context.actor,
@@ -383,38 +405,26 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
     const currentImages = await readMedia(dependencies, context.actor, uniqueThreads, context.deadline);
     if (!isDeepStrictEqual(images, currentImages)) throw new BoardOpeningChangedError();
 
-    const participation = await participationAdvice(dependencies, context.actor, selectedBoard.value, context.deadline);
-    const actionEvidence = await readBoardPageActionEvidence(
-      reads,
-      boardId,
-      selectedBoard.value,
-      actionThreads.map((thread) => thread.id),
-      context,
+    const participation = await boardParticipationAdvice(
+      dependencies,
+      context.actor,
+      selectedBoard.value.realmId,
+      context.deadline,
     );
-    const counted = await withReactionCountsAndCoverage(reads, targets, context.deadline);
-    const viewers = await withViewerReactions(reads, context.actor, targets, context.deadline);
+    const actionEvidence = await readBoardPageActionEvidence(reads, boardId, selectedBoard.value, ids, context);
+    const finalProjection = await readBoardInteractionProjection(reads, context.actor, ids, context.deadline);
     const finalActivity = await readBoardActivity(activityDependencies, context.actor, uniqueThreads, context.deadline);
     if (
-      !isDeepStrictEqual(reactionProjectionView(initialCounts), reactionProjectionView(counted)) ||
-      !isDeepStrictEqual(viewerReactionView(initialViewers), viewerReactionView(viewers)) ||
+      !isDeepStrictEqual(initialProjection, finalProjection) ||
       !isDeepStrictEqual(initialActivity.comments, finalActivity.comments)
     )
       throw new BoardOpeningChangedError();
-    const countedById = new Map(counted.items.map((item) => [item.id, item]));
-    const viewerById = new Map(viewers.map((item) => [item.id, item]));
-    const targetFreshness = new Map(counted.targetFreshness.map((item) => [item.id, item.source]));
-
     const finalBoard = await readRealmBoard(dependencies, boardId, context);
     const finalPage = await listBoardOpeningThreads(dependencies, boardId, context, listInput);
     assertSamePage(selectedBoard.value, selectedPage, finalBoard.value, finalPage);
 
     const card = (thread: ThreadView): BoardOpeningCard => {
       const post = availablePost(thread);
-      const interactionReady = thread.availability === 'available' && post !== null;
-      const countedThread = countedById.get(thread.id);
-      const viewerThread = viewerById.get(thread.id);
-      const aggregate = countedThread && 'reactions' in countedThread ? countedThread.reactions : undefined;
-      const source = interactionReady && aggregate ? targetFreshness.get(thread.id) : undefined;
       return {
         thread,
         target: { kind: 'thread', id: thread.id, boardId: thread.boardId },
@@ -423,28 +433,13 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
           openingPost: post ? (authors.get(post.authorId) ?? { state: 'unavailable' }) : { state: 'unavailable' },
         },
         media: imageProjection(thread, currentImages),
-        interaction: {
+        interaction: finalProjection.interactions.get(thread.id) ?? {
           target: { kind: 'thread', id: thread.id },
-          counts: projectBoardOpeningReactionCounts(interactionReady, aggregate, source),
-          viewer:
-            context.actor.kind === 'account' && interactionReady
-              ? { state: 'current', reaction: viewerThread?.viewerReaction ?? null }
-              : { state: 'not-applicable' },
+          counts: { state: 'unavailable' },
+          viewer: { state: 'not-applicable' },
         },
         comments: finalActivity.comments.get(thread.id) ?? unavailableComments,
-        actions: {
-          reply: advice(
-            context.actor,
-            participation.status,
-            interactionReady && actionEvidence.threads.get(thread.id)?.reply === true,
-          ),
-          react: advice(
-            context.actor,
-            participation.status,
-            interactionReady && actionEvidence.threads.get(thread.id)?.react === true,
-          ),
-          share: 'available',
-        },
+        actions: boardThreadActions(context.actor, participation.status, actionEvidence.threads.get(thread.id)),
       };
     };
 
@@ -456,7 +451,7 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
       ...(finalPage.questions === undefined ? {} : { questions: finalPage.questions }),
       next: finalPage.nextCursor,
       rankRefreshedAt: finalPage.rankRefreshedAt,
-      reactionsAsOf: counted.reactionsAsOf,
+      reactionsAsOf: finalProjection.reactionsAsOf,
       viewer: { participation: participation.status },
       actions: {
         createThread: advice(context.actor, participation.status, actionEvidence.createThread),

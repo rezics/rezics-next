@@ -493,7 +493,7 @@ test.serial('public Realm participants write content while a banned account keep
   const reaction = await call('PUT', `/v1/threads/${threadId}/reaction`, {
     bearer: member.bearer,
     key: crypto.randomUUID(),
-    body: { kind: 'like' },
+    body: { kind: 'upvote' },
   });
   expect(reaction.response.status).toBe(200);
   expect(participationEvaluations - reactionCheck).toBe(1);
@@ -534,7 +534,7 @@ test.serial('public Realm participants write content while a banned account keep
     await call('PUT', `/v1/threads/${threadId}/reaction`, {
       bearer: banned.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'like' },
+      body: { kind: 'upvote' },
     }),
     await call('POST', '/v1/media', {
       bearer: banned.bearer,
@@ -632,12 +632,12 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
     call('PUT', `/v1/threads/${threadId}/reaction`, {
       bearer: protectedNonmember.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'like' },
+      body: { kind: 'upvote' },
     }),
     call('PUT', `/v1/threads/${unknownThreadId}/reaction`, {
       bearer: protectedNonmember.bearer,
       key: crypto.randomUUID(),
-      body: { kind: 'like' },
+      body: { kind: 'upvote' },
     }),
   );
   await expectUnknownEquivalent(
@@ -704,7 +704,7 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
       await call('PUT', `/v1/threads/${threadId}/reaction`, {
         bearer: protectedNonmember.bearer,
         key: crypto.randomUUID(),
-        body: { kind: 'like' },
+        body: { kind: 'upvote' },
       })
     ).response.status,
   ).toBe(200);

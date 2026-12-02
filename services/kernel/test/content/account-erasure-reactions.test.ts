@@ -1,3 +1,4 @@
+import { retainedReactionSetEnabled } from '../support/retained-reaction-policy.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { Release } from '@rezics/definitions';
@@ -52,6 +53,7 @@ beforeAll(async () => {
   db = await openGrowthDatabase();
   auth = await nativeFixture(db.pool);
   kernel = testKernel({
+    content: { reactionSetEnabled: retainedReactionSetEnabled },
     pool: db.pool,
     auth: { ...auth.host.service.verifier, fetch: (url, init) => auth.host.service.handler(new Request(url, init)) },
     writeRate: createWriteRateLimiter({

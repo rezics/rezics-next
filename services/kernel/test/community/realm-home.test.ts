@@ -3,14 +3,17 @@ import { fromPlainText } from '@rezics/document';
 import type { Account, CommunityDriver, Fixture } from '../../../../specs/community-driver.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { REALM_OWNER_ROLE } from '../../src/access/realm-ownership.ts';
+import type { BoardOpeningCard } from '../../src/content/board-page.ts';
 import { createRealmHomeBoardObservationReader } from '../../src/content/realm-board-home.ts';
 import { createRealmHomePublicationObservationReader } from '../../src/community/realm-home-publications.ts';
 import { createRealmHomeReader, type realmHomeResponse } from '../../src/community/realm-home.ts';
+import countWindow from '../../src/content/reaction-count-page.sql';
 import boardWindow from '../../src/content/board-realm-page.sql';
 import summaries from '../../src/semantic/summaries-read.sql';
 import memberCount from '../../src/community/member-count-read.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { partitionOf } from '../../src/route/route.ts';
+import { projectReactionCounts } from '../../src/content/reaction-projection.ts';
 import { repairConversationActivityPage } from '../../src/content/conversation-activity.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver } from './community-driver.ts';
@@ -156,7 +159,10 @@ test('mounted community keeps a three-thread native prefix, exact destinations, 
     visibility: 'published',
     subjectIds: [],
   });
-  await driver.settle();
+  const ownerPartition = partitionOf(routeOf(people.owner.id)!);
+  const relayVotes = () => projectReactionCounts(runtime.system.database.pool, ownerPartition);
+  await command(`/v1/threads/${latest.id}/reaction`, { kind: 'upvote' }, 'PUT');
+  await relayVotes();
   const partition = partitionOf(routeOf(latest.id)!);
   for (let page = 0; page < 10; page++) {
     const repaired = await repairConversationActivityPage(runtime.system.database.pool, partition, Date.now() + 30_000);
@@ -177,8 +183,53 @@ test('mounted community keeps a three-thread native prefix, exact destinations, 
     thread: { title: 'Recent discussion 3', firstPost: { availability: 'available' } },
     target: { kind: 'thread', id: latest.id, boardId: board.id },
     comments: { state: 'current', cohort: 'public', count: { kind: 'exact', value: 1 } },
+    interaction: {
+      target: { kind: 'thread', id: latest.id },
+      counts: { state: 'as-of', values: { upvote: 1 } },
+      viewer: { state: 'not-applicable' },
+    },
+    actions: { reply: 'sign-in', react: 'sign-in', share: 'available' },
   });
-  expect(selected.recent.threads.every((item) => !('actions' in item))).toBe(true);
+  expect(selected.recent.threads[1]?.interaction.counts).toEqual({ state: 'unavailable' });
+
+  const trace = observeSql(runtime.system.database.pool);
+  const memberHome = await home(target.realmId, people.owner).finally(() => trace.close());
+  expect(trace.records.filter(({ statement }) => statement === countWindow.sql)).toHaveLength(1);
+  const memberRecent = memberHome.boards.items[0]?.recent;
+  if (memberRecent?.state !== 'current') throw new Error('Signed-in recent discussions were unavailable');
+  expect(memberRecent.threads[0]).toMatchObject({
+    interaction: {
+      target: { kind: 'thread', id: latest.id },
+      counts: { state: 'as-of', values: { upvote: 1 } },
+      viewer: { state: 'current', reaction: 'upvote' },
+    },
+    actions: { reply: 'allowed', react: 'allowed', share: 'available' },
+  });
+
+  const verifyVote = async (kind: 'downvote' | null, values: Record<string, number>) => {
+    await relayVotes();
+    const recent = (await home(target.realmId, people.owner)).boards.items[0]?.recent;
+    if (recent?.state !== 'current') throw new Error('Vote changed the Realm discussion selection');
+    const row = recent.threads.find(({ target }) => target.id === latest.id);
+    const counts = row?.interaction.counts;
+    if (counts?.state !== 'as-of') throw new Error('Vote counts were unavailable after reconciliation');
+    expect(counts.values).toEqual(values);
+    expect(row?.interaction.viewer).toEqual({ state: 'current', reaction: kind });
+    const boardPage = await read(`/v1/boards/${board.id}/page`, people.owner);
+    const payload = (await boardPage.json()) as { threads: readonly BoardOpeningCard[] };
+    expect(boardPage.status, JSON.stringify(payload)).toBe(200);
+    expect(payload.threads.find(({ target }) => target.id === latest.id)?.interaction).toEqual(row?.interaction);
+  };
+  await command(`/v1/threads/${latest.id}/reaction`, { kind: 'downvote' }, 'PUT');
+  await verifyVote('downvote', { downvote: 1 });
+  const cleared = await driver.request({
+    actor: people.owner,
+    path: `/v1/threads/${latest.id}/reaction`,
+    method: 'DELETE',
+    key: key(),
+  });
+  expect(cleared.status).toBe(204);
+  await verifyVote(null, {});
 });
 
 test('community retains original thread sources across foreign hydration and retries after a changed opening', async () => {

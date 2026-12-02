@@ -38,6 +38,7 @@ export function homeFeedItemPresentation(
       ? feedConversationActivity(summary)
       : null;
   const kind = feedCardKind(item);
+  const conversation = kind === 'discussion' || kind === 'review' || kind === 'reply';
   const visual = FeedCardVisual({ item, title, href, locale });
   const parentContext = 'parentContext' in summary ? summary.parentContext : undefined;
   const parent = parentContext?.kind === 'reply' ? parentContext.parent : undefined;
@@ -58,7 +59,9 @@ export function homeFeedItemPresentation(
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',
     className: cn(
-      '[overflow-wrap:anywhere] py-4 sm:gap-5 sm:py-5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-2xl',
+      '[overflow-wrap:anywhere]',
+      !conversation &&
+        'py-4 sm:gap-5 sm:py-5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-2xl',
       visual &&
         'max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 max-sm:[&>div:last-child]:contents max-sm:[&>div:last-child>div+div]:col-span-full max-sm:[&>div:last-child>div+div]:mt-0',
     ),

@@ -12,17 +12,13 @@ import { loadBoardPageWithAuthors } from '../src/identity/page-loaders';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { BoardCommunity } = await import('../src/threads/board-community');
 import type { BoardFeedThread, CommunityBoardPage } from '../src/threads/board-feed-data';
-import { threadLocation } from '../src/threads/thread-href';
+import { threadCommentsHref, threadLocation } from '../src/threads/thread-href';
 
 async function render(page: CommunityBoardPage, sort: 'active' | 'hot' | 'new' = 'active') {
   const route = createRootRoute({ component: () => createElement(BoardCommunity, { page, sort }) });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
   return renderToString(createElement(RouterProvider, { router }));
-}
-
-function hrefCount(markup: string, href: string) {
-  return [...markup.matchAll(/href="([^"]+)"/gu)].filter((match) => match[1] === href).length;
 }
 
 test('Discussion rows use shared ContentItem headings and destinations while retaining continuation and missing-data behavior', async () => {
@@ -47,20 +43,35 @@ test('Discussion rows use shared ContentItem headings and destinations while ret
     cursor: continuationCursor,
     sort: 'hot',
   });
-  const suppliedThreads = page.threads.threads.map((thread) => ({
-    ...thread,
-    reactions: { like: 3, insightful: 2 },
-    replyCount: 7,
-    lastActivityAt: '2026-10-31T12:00:00.000Z',
-  }));
+  const thread = page.threads.threads[0]!;
+  const card = page.openingCards[thread.id]!;
+  const author = {
+    state: 'available',
+    id: thread.authorId,
+    kind: 'actor',
+    handle: 'mira',
+    displayName: 'Mira Okabe',
+    automated: false,
+  } as const;
   const suppliedPage: CommunityBoardPage = {
     ...page,
-    threads: { ...page.threads, threads: suppliedThreads },
+    openingRows: {
+      pinnedThreads: [],
+      threads: [
+        {
+          ...card,
+          authors: { ...card.authors, thread: author },
+          comments: {
+            state: 'current',
+            cohort: 'public',
+            count: { kind: 'exact', value: 7 },
+            lastActivityAt: '2026-10-31T12:00:00.000Z',
+            source: { epoch: 1, position: '7' },
+          },
+        },
+      ],
+    },
   };
-  const thread = suppliedPage.threads.threads[0]!;
-  const author = suppliedPage.authors[thread.authorId];
-  expect(author?.handle).toBeTruthy();
-  if (!author?.handle) throw new Error('The recorded Discussion thread should retain its supplied author.');
 
   const markup = await render(suppliedPage, 'hot');
   const primaryHref = threadLocation('en', { id: thread.id, title: thread.title });
@@ -71,6 +82,7 @@ test('Discussion rows use shared ContentItem headings and destinations while ret
   expect(feedHeading?.[1]).toBe(feedSection[1]);
   expect(feedHeading?.[2]).toBe(m.board_threads_heading());
   expect(markup).toContain('<ul');
+  expect(markup).toContain('divide-y divide-border');
   expect(markup).toMatch(/<li\b(?=[^>]*data-slot="list-row")[^>]*>/u);
   expect(markup).toContain('data-slot="board-feed-card"');
   const heading = markup.match(/<h3\b(?=[^>]*data-slot="board-feed-card")[^>]*>[\s\S]*?<\/h3>/u)?.[0];
@@ -80,25 +92,24 @@ test('Discussion rows use shared ContentItem headings and destinations while ret
   const headingOpening = heading.slice(0, heading.indexOf('>') + 1);
   const headingId = headingOpening.match(/\bid="([^"]+)"/u)?.[1];
   expect(headingId).toBeDefined();
-  expect(primaryLink).toContain(`href="${primaryHref}"`);
+  const readHref = primaryLink.match(/href="([^"]+)"/u)![1]!;
+  expect(new URL(readHref, 'https://site.test').pathname).toBe(primaryHref);
+  expect(new URL(readHref, 'https://site.test').searchParams.get('boardReturn')).toContain('--ordinary-0');
   expect(primaryLink).toContain(`aria-labelledby="${headingId}"`);
-  expect(hrefCount(markup, primaryHref)).toBeGreaterThanOrEqual(1);
   const primaryEnd = markup.indexOf('</a>', markup.indexOf(primaryLink));
   const authorIndex = markup.indexOf(`href="${authorHref}"`);
   expect(authorIndex).toBeGreaterThan(primaryEnd);
-  expect(markup.slice(0, authorIndex)).toMatch(
-    /<div\b(?=[^>]*data-content-item-slot="metadata")(?=[^>]*data-slot="list-row-control")[^>]*>[\s\S]*$/u,
-  );
+  expect(markup.slice(0, authorIndex)).toMatch(/<div\b[^>]*data-content-item-slot="metadata"[^>]*>[\s\S]*$/u);
   const actionControl = markup.match(
     /<div\b(?=[^>]*data-content-item-slot="actions")(?=[^>]*data-slot="list-row-control")[^>]*>/u,
   )?.[0];
   if (!actionControl) throw new Error('The discussion row should place its actions in the independent control layer.');
   const actionControlIndex = markup.indexOf(actionControl);
   expect(markup.indexOf('data-slot="feed-action-bar"')).toBeGreaterThan(actionControlIndex);
-  expect(markup.indexOf(m.feed_action_reply())).toBeGreaterThan(actionControlIndex);
+  expect(markup.indexOf(`aria-label="${m.board_thread_replies({ count: '7' })}"`)).toBeGreaterThan(actionControlIndex);
   expect(markup.indexOf(`aria-label="${m.thread_content_more_actions()}"`)).toBeGreaterThan(actionControlIndex);
-  expect(markup).toContain(m.feed_action_reply());
-  expect(markup).toContain('3');
+  expect(markup).toContain(`href="${threadCommentsHref(readHref)}"`);
+  expect(markup).toContain('>7</span>');
   expect(markup).toContain('dateTime="2026-10-31T12:00:00.000Z"');
 
   const sourceThread = page.threads.threads[0]!;
@@ -122,7 +133,7 @@ test('Discussion rows use shared ContentItem headings and destinations while ret
   expect(missingMarkup).toContain(m.threads_untitled());
   expect(missingMarkup).toContain(m.thread_author_unknown());
   expect(missingMarkup).toContain(m.board_feed_opening_unavailable());
-  expect(missingMarkup).toContain(m.feed_action_reply());
+  expect(missingMarkup).toContain(`aria-label="${m.thread_posts_heading()}"`);
   expect(missingMarkup).not.toContain('Flight notes Watch the baobabs');
   expect(missingMarkup).not.toContain(m.board_feed_reactions({ count: 0 }));
   expect(missingMarkup).not.toContain(m.board_feed_replies({ count: 0 }));

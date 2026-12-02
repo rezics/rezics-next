@@ -3,7 +3,7 @@ import { readViewerActions } from './access-port.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Actor } from '../request/access.ts';
 import type { FeedItem, FeedReactionAdvice, FeedReactionTarget } from './feed-contract.ts';
-import { REACTION_KINDS } from './events.ts';
+import { ENABLED_CONTENT_VOTES } from './contract/bounds.ts';
 import { feedReactionTargetFor } from './feed-reactions.ts';
 import { readingPageOperationState, type ReadingPageViewerActionRuntime } from './reading-page.ts';
 import type { Pool } from 'pg';
@@ -116,7 +116,7 @@ export function feedReactionAdviceFromOperations(
       ? { target, state: 'sign_in' }
       : unavailable(target);
   if (setState === 'available' && clearState === 'available')
-    return { target, state: 'current', allowed: [...REACTION_KINDS] };
+    return { target, state: 'current', allowed: [...ENABLED_CONTENT_VOTES] };
   if (setState === 'denied' && clearState === 'denied') return { target, state: 'current', allowed: [] };
   return unavailable(target);
 }

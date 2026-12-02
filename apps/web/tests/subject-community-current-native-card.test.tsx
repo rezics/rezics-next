@@ -4,6 +4,7 @@ import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
+import { threadPostsHeadingId } from '../src/threads/thread-href';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -256,8 +257,9 @@ test('installed native cards render through the generated reader and original ac
     expect(host.querySelector('[data-slot="community-activity"]')?.textContent).toContain('0');
     expect(host.querySelector('[data-slot="community-activity"] time')).toBeNull();
     expect(host.querySelector('[data-slot="review-citation"]')?.getAttribute('data-state')).toBe('unavailable');
-    expect(host.querySelector('a[href$="#reply"]')?.getAttribute('href')).toContain(row.id);
-    expect(host.querySelector('[data-slot="reaction-chip"]')).not.toBeNull();
+    expect(host.querySelector(`a[href$="#${threadPostsHeadingId}"]`)?.getAttribute('href')).toContain(row.id);
+    expect(host.querySelector('[data-slot="vote-control"]')).not.toBeNull();
+    expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();
     expect(
       Array.from(host.querySelectorAll('button')).some(
         (button) => button.getAttribute('aria-label') === m.report_more(),
@@ -285,6 +287,18 @@ test('installed native cards render through the generated reader and original ac
     await show();
     expect(host.querySelector('[data-slot="community-actions"]')).toBeNull();
     expect(host.querySelector('[data-slot="community-activity"]')?.textContent).toContain('2+');
+    const comments = host.querySelector<HTMLAnchorElement>(`a[href$="#${threadPostsHeadingId}"]`)!;
+    let blocked: boolean | undefined;
+    host.addEventListener(
+      'click',
+      (event) => {
+        blocked = event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    await act(async () => comments.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })));
+    expect(blocked).toBe(false);
     await act(async () =>
       Array.from(host.querySelectorAll('button'))
         .find((button) => button.textContent?.includes(m.subject_spoiler_show()))!

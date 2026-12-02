@@ -36,6 +36,8 @@ export interface ContentSystemOptions {
   readonly databaseUrl: string;
   /** Optional isolated database namespace for deterministic fixture assertions. */
   readonly namespace?: string;
+  /** Exercise historical reaction kinds through their native writer. */
+  readonly includeRetainedReactionSets?: true;
   /** Supply a separately instrumented Auth database pool before the production handler is constructed. */
   readonly authPoolFactory?: (databaseUrl: string) => Promise<{
     readonly pool: Pool;

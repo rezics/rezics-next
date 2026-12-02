@@ -3,6 +3,7 @@ import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pagePaths, pageReady } from '../../page';
 import { holdHomeFeedContinuation, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
+import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { selectSharedOption } from '../../shared-select-interaction';
 
 const meta = {
@@ -523,5 +524,20 @@ export const SparseContinuation: Story = {
     await expect(await canvas.findByText(m.home_feed_sparse())).toBeVisible();
     await expect(canvas.queryByText(m.home_feed_empty())).toBeNull();
     await advanceHome(context.canvasElement);
+  },
+};
+
+export const RealmDiscussion: Story = {
+  name: 'The same discussion on Home',
+  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="realm-discussion" />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const title = await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    const row = title.closest('li')!;
+    await expect(row.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('288');
+    await expect(row.querySelector('[data-slot="community-activity"]')?.textContent).toBe('4');
+    await userEvent.click(row.querySelector<HTMLAnchorElement>('[data-slot="community-activity"]')!);
+    await expect(await canvas.findByRole('heading', { level: 1, name: interfaceThreadTitle })).toBeVisible();
   },
 };

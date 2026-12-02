@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act, type ReactNode } from 'react';
+import { act, useLayoutEffect, useRef, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ChangeReactionInput, ReactionFailure, ReactionSnapshot } from '../src/threads/reaction-request';
 
@@ -168,12 +168,7 @@ test('reaction names expose exact localized operands and the signed score', asyn
     />,
   );
   const exact = new Intl.NumberFormat('de').format(count);
-  const compact = new Intl.NumberFormat('de', { notation: 'compact' }).format(count);
-  expect(
-    host.querySelector(
-      `[data-slot="reaction-chip"][aria-label="${m.reaction_like({}, { locale: 'de' })} ${compact} (${exact})"]`,
-    ),
-  ).not.toBeNull();
+  expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();
   expect(
     host.querySelector(
       `[data-slot="vote-control"] button[aria-label="${m.reaction_upvote({}, { locale: 'de' })} ${exact}"]`,
@@ -192,7 +187,7 @@ test('lower-bound reply counts retain the plus sign, exact operand, and reply de
   const exact = new Intl.NumberFormat('en').format(value);
   const compact = new Intl.NumberFormat('en', { notation: 'compact' }).format(value);
   expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} ${compact}+ (${exact}+)`);
-  expect(action?.textContent).toBe(`${m.feed_action_reply()} ${compact}+`);
+  expect(action?.textContent).toBe(`${compact}+`);
   expect(action?.getAttribute('href')).toBe(replyHref);
 
   const invalidCounts = [
@@ -214,7 +209,7 @@ test('reply counts distinguish zero from unavailable and retain the exact reply 
   await paint(<FeedActionBar {...props()} replyCount={0} />);
   let action = host.querySelector<HTMLAnchorElement>('[data-slot="feed-reply-action"]');
   expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} 0`);
-  expect(action?.textContent).toBe(`${m.feed_action_reply()} 0`);
+  expect(action?.textContent).toBe('0');
   expect(action?.getAttribute('href')).toBe('/en/threads/thread/reading#reply');
 
   await paint(<FeedActionBar {...props()} replyCount={987654321012} />);
@@ -223,7 +218,7 @@ test('reply counts distinguish zero from unavailable and retain the exact reply 
   const compact = new Intl.NumberFormat('en', { notation: 'compact' }).format(987654321012);
   expect(action?.getAttribute('aria-label')).toBe(`${m.feed_action_reply()} ${compact} (${exact})`);
   expect(action?.getAttribute('href')).toBe('/en/threads/thread/reading#reply');
-  expect(action?.textContent).toBe(`${m.feed_action_reply()} ${compact}`);
+  expect(action?.textContent).toBe(compact);
 
   await paint(<FeedActionBar {...props()} />);
   action = host.querySelector<HTMLAnchorElement>('[data-slot="feed-reply-action"]');
@@ -239,7 +234,7 @@ test('compact actions retain their names and copy feedback keeps the share contr
     value: { writeText: () => copy.promise },
   });
   await paint(<FeedActionBar {...props()} plain />);
-  expect(button(m.reaction_react())).not.toBeNull();
+  expect(button(m.reaction_react())).toBeNull();
   const share = button(m.thread_reading_share()) as HTMLButtonElement;
   await click(share);
   expect(share.disabled).toBe(true);
@@ -330,6 +325,26 @@ test('signed-out votes, reply, Library and overflow keep the localized return ta
   expect(reads).toHaveLength(0);
 });
 
+test('a guest opens disclosed comments without entering the composer and only shares when admitted', async () => {
+  const commentsHref = '/en/threads/thread/reading#thread-posts-heading';
+  await paint(
+    <FeedActionBar
+      {...props()}
+      signedIn={false}
+      reply={{ href: commentsHref, public: true }}
+      replyCount={4}
+      shareUnavailable
+    />,
+  );
+  const comments = host.querySelector('[data-slot="community-activity"]');
+  expect(comments?.getAttribute('href')).toBe(commentsHref);
+  expect(comments?.getAttribute('aria-label')).toBe(m.board_thread_replies({ count: '4' }));
+  expect(comments?.textContent).toBe('4');
+  expect(host.textContent).not.toContain(m.thread_reading_share());
+  expect(writes).toHaveLength(0);
+  expect(reads).toHaveLength(0);
+});
+
 test('a signed-out detail keeps the admitted report owner while an anonymous feed row keeps its sign-in menu', async () => {
   let reports = 0;
   const overflow = <button onClick={() => reports++}>Report admitted post</button>;
@@ -338,6 +353,37 @@ test('a signed-out detail keeps the admitted report owner while an anonymous fee
   expect(reports).toBe(1);
   await paint(<FeedActionBar {...props()} signedIn={false} overflow={overflow} />);
   expect(button('Report admitted post')).toBeNull();
+});
+
+test('Share uses the current visit after the owner mounts and fences retirement at activation', async () => {
+  let current = false;
+  const copied: string[] = [];
+  Object.defineProperty(browser.navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (url: string) => {
+        copied.push(url);
+      },
+    },
+  });
+  function CurrentVisit() {
+    const visit = useRef(false);
+    useLayoutEffect(() => {
+      current = visit.current = true;
+      return () => {
+        current = visit.current = false;
+      };
+    }, []);
+    return <FeedActionBar {...props()} origin={{ key: 'first-layout', isCurrent: () => current && visit.current }} />;
+  }
+  await paint(<CurrentVisit />);
+  const share = button(m.thread_reading_share());
+  expect(share?.disabled).toBe(false);
+  await click(share);
+  expect(copied).toEqual(['https://site.test/en/threads/thread/reading']);
+  current = false;
+  await click(share);
+  expect(copied).toHaveLength(1);
 });
 
 test('native share does not copy on success or cancellation; clipboard failure offers the admitted URL', async () => {
@@ -424,8 +470,8 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
   );
   expect(host.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(2);
   expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(1);
-  expect(host.querySelectorAll('[data-slot="subject-reaction-unavailable"]')).toHaveLength(1);
-  expect(host.querySelector('[data-slot="vote-control"]')).toBeNull();
+  expect(host.querySelectorAll('[data-slot="vote-control"]')).toHaveLength(1);
+  expect(score()).toBe('—');
   expect(host.querySelector('a[href="/en/library/progress?subjectId=work"]')).not.toBeNull();
   expect(
     [...host.querySelectorAll('a')].some(

@@ -1449,104 +1449,105 @@ export type BoardPageActionEvidence = Readonly<{
   anchors: readonly AnchoredPosition[];
 }>;
 
-/** Batch current action checks for the exact mounted Board and disclosed threads.
- * Commands still repeat these checks inside their write transactions. */
-export async function readBoardPageActionEvidence(
+type BoardActionSelection = Readonly<{ board: BoardView; threadIds: readonly string[] }>;
+
+/** Batch current action checks over only the mounted Boards and disclosed threads.
+ * The Board opening also requests creation advice for its own Board. */
+async function readBoardActions(
   dependencies: ContentReadDependencies,
-  boardId: BoardId,
-  baseline: BoardView,
-  threadIds: readonly string[],
+  selections: readonly BoardActionSelection[],
   context: ReadContext,
-): Promise<BoardPageActionEvidence> {
-  const unique = [...new Set(threadIds)];
-  if (unique.length > 25 || unique.length !== threadIds.length)
-    throw new RangeError('Board action advice requires at most twenty-five unique threads');
-  const boardActions = new Set(['board:read', 'thread:create']);
-  const realmActions = baseline.realmId === null ? new Set<string>() : new Set(['realm:read']);
+  includeCreate: boolean,
+) {
+  const baselines = new Map(selections.map(({ board }) => [board.id, board]));
+  const selectedThreads = new Map(
+    selections.flatMap(({ board, threadIds }) => threadIds.map((id) => [id, board.id] as const)),
+  );
+  const threadIds = [...selectedThreads.keys()];
+  const boardIds = [...baselines.keys()];
+  const boardActions = new Set(includeCreate ? ['board:read', 'thread:create'] : ['board:read']);
+  const realmActions = selections.some(({ board }) => board.realmId !== null) ? ['realm:read'] : [];
   const threadActions = new Set(['post:create', 'reaction:set']);
-  const actionSet = new Set([...boardActions, ...realmActions, ...threadActions]);
   const typeActions = new Map<string, ReadonlySet<string>>([
     ['content.board', boardActions],
     ['content.thread', threadActions],
   ]);
-  if (baseline.realmId !== null) typeActions.set('community.realm', realmActions);
-  let decisions: ReadDecisions;
-  try {
-    decisions = await prepareReadDecisions(dependencies.access, {
-      actor: context.actor,
-      actions: actionSet,
-      typeActions,
-      context: { pool: dependencies.pool, deadline: context.deadline },
-    });
-  } catch (error) {
-    // Embedded catalogues for global Boards can omit realm:read; Realm pages
-    // require the installed action because their parent remains authoritative.
+  if (realmActions.length) typeActions.set('community.realm', new Set(realmActions));
+  const decisions = await prepareReadDecisions(dependencies.access, {
+    actor: context.actor,
+    actions: new Set([...boardActions, ...realmActions, ...threadActions]),
+    typeActions,
+    context: { pool: dependencies.pool, deadline: context.deadline },
+  });
+
+  const observed = await batchSnapshot(dependencies, [...boardIds, ...threadIds], context, async (client) => {
+    const boards = await batchRows(
+      client,
+      'board',
+      boardIds.map((id) => batchKey(id)),
+    );
     if (
-      baseline.realmId !== null ||
-      !(error instanceof RangeError) ||
-      error.message !== 'Invalid read decision actions'
+      boards.length !== boardIds.length ||
+      boards.some((board) => signature(board) !== signature(boardRowFromView(baselines.get(board.id)!)))
     )
-      throw error;
-    const globalActions = new Set([...boardActions, ...threadActions]);
-    decisions = await prepareReadDecisions(dependencies.access, {
-      actor: context.actor,
-      actions: globalActions,
-      typeActions: new Map([
-        ['content.board', boardActions],
-        ['content.thread', threadActions],
-      ]),
-      context: { pool: dependencies.pool, deadline: context.deadline },
-    });
-  }
-  const ids = [boardId, ...unique];
-  const observed = await batchSnapshot(dependencies, ids, context, async (client) => {
-    const boards = await batchRows(client, 'board', [batchKey(boardId)]);
-    const board = boards[0];
-    if (!board || signature(board) !== signature(boardRowFromView(baseline))) return null;
-    const realms = board.realm_id ? await batchRealms(client, [board.realm_id]) : [];
-    const parent = await decideBoardAndRealms(client, decisions, context.actor, [board], realms);
-    if (!parent.boards.get(boardId) || (board.realm_id && !parent.realms.get(board.realm_id))) return null;
+      return null;
+    const realms = await batchRealms(
+      client,
+      boards.flatMap((board) => board.realm_id ?? []),
+    );
+    const parent = await decideBoardAndRealms(client, decisions, context.actor, boards, realms);
+    if (boards.some((board) => !parent.boards.get(board.id) || (board.realm_id && !parent.realms.get(board.realm_id))))
+      return null;
 
     const threads = await batchRows(
       client,
       'thread',
-      unique.map((id) => batchKey(id)),
+      threadIds.map((id) => batchKey(id)),
     );
-    const current = new Map(
-      threads.map((row) => [
-        row.id,
-        row.board_id === boardId && row.availability === 'available' && row.visibility !== 'taken_down',
-      ]),
+    const current = new Set(
+      threads
+        .filter(
+          (row) =>
+            row.board_id === selectedThreads.get(row.id) &&
+            row.availability === 'available' &&
+            row.visibility !== 'taken_down',
+        )
+        .map((row) => row.id),
     );
-    const boardCreate = await decisions.decide(client, {
-      action: 'thread:create',
-      resourceType: 'content.board',
-      ids: [boardId],
-      eligibility: async (_client, requested) =>
-        Object.fromEntries(requested.map((id) => [id, board.availability === 'available'])),
-    });
-    const reply: Readonly<Record<string, { allowed: boolean; explicit: boolean }>> = unique.length
+    const availableBoards = new Set(
+      boards.filter((board) => board.availability === 'available').map((board) => board.id),
+    );
+    const boardCreate = includeCreate
+      ? await decisions.decide(client, {
+          action: 'thread:create',
+          resourceType: 'content.board',
+          ids: boardIds,
+          eligibility: async (_client, requested) =>
+            Object.fromEntries(requested.map((id) => [id, availableBoards.has(id)])),
+        })
+      : {};
+    const selectedEligibility = async (_client: AccessClient, requested: readonly string[]) =>
+      Object.fromEntries(requested.map((id) => [id, current.has(id)]));
+    const reply = threadIds.length
       ? await decisions.decide(client, {
           action: 'post:create',
           resourceType: 'content.thread',
-          ids: unique,
-          eligibility: async (_client, requested) =>
-            Object.fromEntries(requested.map((id) => [id, current.get(id) === true])),
+          ids: threadIds,
+          eligibility: selectedEligibility,
         })
       : {};
-    const react: Readonly<Record<string, { allowed: boolean; explicit: boolean }>> = unique.length
+    const react = threadIds.length
       ? await decisions.decide(client, {
           action: 'reaction:set',
           resourceType: 'content.thread',
-          ids: unique,
-          eligibility: async (_client, requested) =>
-            Object.fromEntries(requested.map((id) => [id, current.get(id) === true])),
+          ids: threadIds,
+          eligibility: selectedEligibility,
         })
       : {};
     return {
-      createThread: boardCreate[boardId]?.allowed === true,
+      createThread: boardCreate[boardIds[0]!]?.allowed === true,
       threads: new Map(
-        unique.map((id) => [id, { reply: reply[id]?.allowed === true, react: react[id]?.allowed === true }]),
+        threadIds.map((id) => [id, { reply: reply[id]?.allowed === true, react: react[id]?.allowed === true }]),
       ),
     };
   });
@@ -1557,6 +1558,31 @@ export async function readBoardPageActionEvidence(
     position: partition.position,
   }));
   return { ...observed.value, anchors };
+}
+
+/** The ordinary Board opening projects creation and action advice in one snapshot. */
+export async function readBoardPageActionEvidence(
+  dependencies: ContentReadDependencies,
+  boardId: BoardId,
+  baseline: BoardView,
+  threadIds: readonly string[],
+  context: ReadContext,
+): Promise<BoardPageActionEvidence> {
+  if (baseline.id !== boardId || threadIds.length > 25 || new Set(threadIds).size !== threadIds.length)
+    throw new RangeError('Board action advice requires at most twenty-five unique threads');
+  return readBoardActions(dependencies, [{ board: baseline, threadIds }], context, true);
+}
+
+/** Realm Home's bounded twenty Boards and three disclosed threads per Board. */
+export async function readRealmRecentActionEvidence(
+  dependencies: ContentReadDependencies,
+  selections: readonly BoardActionSelection[],
+  context: ReadContext,
+): Promise<BoardPageActionEvidence['threads']> {
+  if (selections.length > 20 || selections.some(({ threadIds }) => threadIds.length > 3))
+    throw new RangeError('Realm Home action advice exceeds the selected window');
+  const evidence = await readBoardActions(dependencies, selections, context, false);
+  return evidence.threads;
 }
 
 async function disclose(

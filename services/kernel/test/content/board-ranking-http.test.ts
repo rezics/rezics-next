@@ -1,3 +1,4 @@
+import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -9,7 +10,6 @@ import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { createReactionCountEffect } from '../../src/content/reaction-projection.ts';
 import { readBatch, type CloudEvent } from '../../src/events/log.ts';
-import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
@@ -106,7 +106,7 @@ beforeAll(async () => {
       .setProtectedHeader({ alg: 'ES256', kid: 'ranking', typ: 'at+jwt' })
       .sign(pair.privateKey);
   };
-  kernel = createKernel({
+  kernel = createKernelWithRetainedReactionSets({
     receiptKeys: testReceiptKeys(),
     pool: system.database.pool,
     routeKey: system.routeKey,

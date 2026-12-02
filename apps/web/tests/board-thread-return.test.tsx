@@ -345,7 +345,7 @@ test('the configured Board changes and restarts question filters with the exact 
     expect(newest.searchParams.get('questionStatus')).toBe('answered');
     expect(newest.searchParams.get('sort')).toBe('new');
 
-    const selectedRow = visit.host.querySelector<HTMLAnchorElement>('[data-slot="board-feed-card"]')!;
+    const selectedRow = visit.host.querySelector<HTMLAnchorElement>('[data-content-item-link="board-feed-link"]')!;
     const threadUrl = new URL(selectedRow.href);
     const original = threadUrl.searchParams.get('boardReturn')!;
     expect(new URL(original, answered.origin).searchParams.get('questionStatus')).toBe('answered');

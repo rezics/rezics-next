@@ -7,6 +7,7 @@ import { RealmMembership } from './realm-membership';
 import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
 import { RealmCommunityBoards } from './realm-community/boards';
 import { RealmDiscussionFeed } from './realm-community/feed';
+import { CommunityFeedLayout } from '../features/feed/community-feed-layout';
 import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
@@ -210,7 +211,7 @@ export function RealmShelf({
   shelfGeneration?: number;
   shown?: 'boards' | 'publications';
 }) {
-  const { state, csrfToken } = application.session;
+  const { state, subject, csrfToken } = application.session;
   const lifetime = useSpacePageLifetime();
   const locale = application.locale;
   const selection = realmReadingSelection(returnTo);
@@ -361,6 +362,13 @@ export function RealmShelf({
             boards.cursors.get(board.id) === null
           }
           current={current}
+          origin={{
+            key: JSON.stringify([lifetime?.scopeKey, visit, shelfGeneration]),
+            reader: boards.credentialMode === 'session' && state === 'signed-in' ? subject || null : null,
+            isCurrent: current,
+            signedIn: state === 'signed-in',
+            publicRealm: realm.visibility === 'public',
+          }}
           directory={shown === 'boards'}
           focus={boardFocus}
           boards={boardRestoring ? [] : boards.items}
@@ -838,21 +846,27 @@ function SpaceHome({
           visible={!visit || currentView === 'catalogue'}
         />
         {page.realm && showViews && visit && currentView === 'home' ? (
-          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:gap-8">
+          <CommunityFeedLayout>
             <RealmDiscussionFeed
               realm={page.realm}
               locale={locale}
               path={localizedHref.split(/[?#]/u, 1)[0]!}
-              current={() => !lifetime || lifetime.current()}
+              origin={{
+                key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
+                reader: managementReader && page.realm.credentialMode === 'session' ? viewer : null,
+                isCurrent: () => !lifetime || (lifetime.current() && lifetime.matchesPage(page)),
+                signedIn: application.session.state === 'signed-in',
+                publicRealm: page.realm.visibility === 'public',
+              }}
             />
             <aside
-              className="min-w-0 space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5 lg:sticky lg:top-[calc(var(--shell-header-height)+1rem)]"
+              className="min-w-0 space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5 xl:sticky xl:top-[calc(var(--shell-header-height)+1rem)]"
               aria-label={m.realm_view_about()}
             >
               <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
               <RealmHomeDetails realm={page.realm} summary />
             </aside>
-          </div>
+          </CommunityFeedLayout>
         ) : null}
         {page.realm && showViews && currentView === 'about' ? (
           <section className="max-w-2xl space-y-4" aria-labelledby="realm-about-heading">

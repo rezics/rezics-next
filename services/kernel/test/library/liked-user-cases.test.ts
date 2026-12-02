@@ -21,7 +21,7 @@ let fixture: ReleasedDiscoveryFixture;
 const changed = new Map<string, { owner: Owner; path: string }>();
 
 beforeAll(async () => {
-  fixture = await createReleasedDiscoveryFixture({ version: 1 });
+  fixture = await createReleasedDiscoveryFixture({ version: 1, includeRetainedReactionSets: true });
   // Only the shared fixture's actual governor opens the required personal families.
   await fixture.setup.openFeatures(['personal_library', 'reading_progress']);
 }, 180_000);

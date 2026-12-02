@@ -8,7 +8,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { PostActions, type ReportEntry } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { ThreadReactions } from '../../threads/thread-reactions';
-import type { SubjectReactionKind, SubjectReactions } from './subject-reactions';
+import type { SubjectReactions } from './subject-reactions';
 import { FollowTargetControl } from '../../library/follow-target-control';
 
 const actionRowClass =
@@ -27,7 +27,6 @@ export function SubjectHeaderActions({
   verification,
   coverReport,
   personalReady = true,
-  onPersonalChange,
   reactionOrigin,
   reactionRecovery,
   publicRecovery,
@@ -42,7 +41,6 @@ export function SubjectHeaderActions({
   verification: VerificationConfig;
   coverReport?: ReportEntry;
   personalReady?: boolean;
-  onPersonalChange?: (kind: SubjectReactionKind | null) => Promise<void>;
   reactionOrigin?: { key: string; reader: string | null; isCurrent(): boolean };
   reactionRecovery?: { failed: boolean; pending: boolean; retry(): void };
   publicRecovery?: { pending: boolean; retry(): void };
@@ -74,10 +72,8 @@ export function SubjectHeaderActions({
             target={{ kind: 'subject', id }}
             value={reactions.value}
             personalReady={personalReady}
+            readOnly
             {...(reactionOrigin ? { reactionOrigin } : {})}
-            {...(onPersonalChange
-              ? { onMutation: (kind) => onPersonalChange(kind as SubjectReactionKind | null) }
-              : {})}
           />
         )}
       </PublicReactionRecovery>

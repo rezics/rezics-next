@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
+import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { Star } from 'lucide-react';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
@@ -176,6 +177,7 @@ export function SubjectReviewRow({
       ? suppliedProfile
       : undefined;
   const options = { locale: locale as never };
+  const { lastActivityAt } = subjectCommunityActivity(thread);
   const count = new Intl.NumberFormat(locale);
   const stats = [
     profile?.reviewCount === undefined
@@ -186,9 +188,9 @@ export function SubjectReviewRow({
       : m.subject_review_profile_followers({ count: count.format(profile.followerCount) }, options),
   ].filter((value) => value !== null);
   return (
-    <article
+    <ContentItemFrame
       data-slot="subject-review"
-      className="grid min-w-0 gap-4 py-6 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 md:py-8 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
+      className="grid min-w-0 gap-4 py-3 sm:py-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
     >
       <div
         data-slot="community-native-author"
@@ -261,10 +263,17 @@ export function SubjectReviewRow({
             {m.board_feed_open_thread({}, options)}
           </a>
         )}
-        {actions}
+        {actions ? <ListRowControl data-content-item-slot="actions">{actions}</ListRowControl> : null}
+        {lastActivityAt ? (
+          <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
+            <time dateTime={lastActivityAt} title={fullDateTime(lastActivityAt, locale)}>
+              {m.board_thread_last_activity({ time: timeText(lastActivityAt, now, locale) }, options)}
+            </time>
+          </p>
+        ) : null}
         {details}
       </div>
-    </article>
+    </ContentItemFrame>
   );
 }
 
@@ -273,13 +282,11 @@ function SubjectReviewScore({
   locale,
   book,
   bookQuestion,
-  headingLevel,
 }: {
   thread: CommunityThread;
   locale: string;
   book: boolean;
   bookQuestion?: RatingQuestion | undefined;
-  headingLevel: 2 | 3;
 }) {
   const citation = thread.card?.citation;
   const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
@@ -326,9 +333,16 @@ function SubjectReviewScore({
   );
 }
 
-export function subjectReviewReplyCount(thread: CommunityThread) {
+function subjectCommunityActivity(thread: CommunityThread) {
   const activity = conversationActivity(thread.nativeCard?.comments);
-  if (activity.state === 'current') return activity.count;
+  if (activity.state === 'current') return activity;
   const legacy = thread.nativeCard || !thread.card?.activity ? null : threadActivity(thread.card.activity);
-  return legacy?.replyCount != null ? { kind: 'exact' as const, value: legacy.replyCount } : undefined;
+  return {
+    count: legacy?.replyCount == null ? undefined : { kind: 'exact' as const, value: legacy.replyCount },
+    lastActivityAt: legacy?.lastActivityAt ?? null,
+  };
+}
+
+export function subjectReviewReplyCount(thread: CommunityThread) {
+  return subjectCommunityActivity(thread).count;
 }

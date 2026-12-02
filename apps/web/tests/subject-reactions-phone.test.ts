@@ -79,7 +79,7 @@ async function insideViewport(page: Page, locator: Locator) {
 }
 
 test.serial(
-  'subject reactions and their menu stay inside the phone viewport in both locales and session states',
+  'historical Subject reaction counts and their overflow menu stay inside the phone viewport in both locales and session states',
   async () => {
     for (const locale of ['en', 'zh-Hans']) {
       for (const signedIn of [true, false]) {
@@ -91,18 +91,12 @@ test.serial(
             const reactions = actions.locator('[data-slot="reactions"]');
             const chips = reactions.locator('[data-slot="reaction-chip"]:visible');
             for (let index = 0; index < (await chips.count()); index += 1) await insideViewport(page, chips.nth(index));
-            const react = reactions
-              .locator('a, button')
-              .filter({ hasText: /React|表态/ })
-              .first();
-            await insideViewport(page, react);
+            expect(await reactions.locator('a, button').count()).toBe(0);
             const menu = actions.locator(':scope > div:last-child button');
             await insideViewport(page, menu);
             expect(await reactions.evaluate((node) => getComputedStyle(node).flexWrap)).toBe('wrap');
-            const reactionsBox = (await reactions.boundingBox())!;
             const menuBox = (await menu.boundingBox())!;
             const actionsBox = (await actions.boundingBox())!;
-            expect(Math.abs(menuBox.y - reactionsBox.y)).toBeLessThanOrEqual(2);
             expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(actionsBox.x + actionsBox.width + 1);
           } finally {
             await context.close();
@@ -122,12 +116,10 @@ test.serial(
       const header = page.locator('[data-slot="subject-overview-header"]');
       const actions = header.locator('[data-slot="subject-header-actions"]');
       const reactions = actions.locator('[data-slot="reactions"]');
-      const react = reactions.getByRole('button', { name: 'React', exact: true });
+      expect(await reactions.locator('a, button').count()).toBe(0);
       const menu = actions.locator(':scope > div:last-child button');
-      const reactBox = (await react.boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
       const headerBox = (await header.boundingBox())!;
-      expect(Math.abs(reactBox.y - menuBox.y)).toBeLessThanOrEqual(2);
       expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
       expect(menuBox.x).toBeGreaterThan(headerBox.x + headerBox.width / 2);
     } finally {
@@ -138,30 +130,16 @@ test.serial(
 );
 
 test.serial(
-  'phone reaction and overflow menus stay reachable by keyboard and inside the viewport',
+  'the phone overflow menu stays reachable by keyboard and inside the viewport',
   async () => {
     const { context, page } = await openPage('en', true, true);
     try {
       const actions = page.locator('[data-slot="subject-header-actions"]');
       const reactions = actions.locator('[data-slot="reactions"]');
-      const react = reactions.getByRole('button', { name: 'React', exact: true });
-      await react.click();
-
-      const picker = page.locator('[data-slot="drawer-popup"]:visible, [data-slot="dropdown-menu-content"]:visible');
-      await picker.waitFor({ state: 'visible' });
-      expect(await picker.evaluate((node) => node.contains(document.activeElement))).toBe(true);
-      const choices = picker.getByRole('button');
-      for (let index = 0; index < (await choices.count()); index += 1) await insideViewport(page, choices.nth(index));
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-      await page.keyboard.press('Escape');
-      await picker.waitFor({ state: 'hidden' });
-      const reactHandle = await react.elementHandle();
-      await page.waitForFunction((element) => document.activeElement === element, reactHandle);
-
+      expect(await reactions.locator('a, button').count()).toBe(0);
       const menu = actions.locator(':scope > div:last-child button');
-      await page.keyboard.press('Tab');
-      expect(await menu.evaluate((node) => node === document.activeElement)).toBe(true);
-      await menu.click();
+      await menu.focus();
+      await page.keyboard.press('Enter');
       const overflow = page.locator('[data-slot="drawer-popup"]:visible, [data-slot="dropdown-menu-content"]:visible');
       await overflow.waitFor({ state: 'visible' });
       const overflowHandle = await overflow.elementHandle();
@@ -194,20 +172,12 @@ test.serial(
       expect(box.x).toBeGreaterThanOrEqual(-1);
       expect(box.x + box.width).toBeLessThanOrEqual(391);
       expect(await reactions.evaluate((node) => getComputedStyle(node).flexWrap)).toBe('wrap');
-      const chips = reactions.locator('[data-slot="reaction-chip"]:visible');
-      expect(await chips.count()).toBe(5);
-      const rows = new Set<number>();
-      for (let index = 0; index < (await chips.count()); index += 1) {
-        const chip = chips.nth(index);
-        await insideViewport(page, chip);
-        rows.add(Math.round((await chip.boundingBox())!.y));
-      }
+      expect(await reactions.locator('[data-slot="reaction-chip"]').count()).toBe(0);
       expect(await reactions.locator('[data-slot="vote-control"] output').textContent()).toBe('1');
-      await insideViewport(page, reactions.getByRole('link', { name: 'Upvote 9', exact: true }));
-      await insideViewport(page, reactions.getByRole('link', { name: 'Downvote 8', exact: true }));
-      const react = reactions.getByRole('link', { name: 'React', exact: true });
-      await insideViewport(page, react);
-      expect(rows.size).toBeGreaterThan(1);
+      const arrows = reactions.locator('[data-slot="reaction-vote-button"]');
+      expect(await arrows.count()).toBe(2);
+      await insideViewport(page, arrows.nth(0));
+      await insideViewport(page, arrows.nth(1));
     } finally {
       await context.close();
     }

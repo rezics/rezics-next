@@ -1,5 +1,6 @@
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
+import { interfaceDiscussionFeed } from './realm-home-interface';
 import { discoveryExample } from './search-discovery';
 import type { DiscoveryKinds } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
@@ -10,6 +11,7 @@ import sessions from '../recorded/library-continue-progress-sessions.json';
 
 export type HomeFeedStory =
   | 'mixed'
+  | 'realm-discussion'
   | 'partial'
   | 'preparing'
   | 'unavailable'
@@ -73,6 +75,16 @@ export function homeFeedStoryPage(
   spaceId?: string,
   ratingQuestionId?: string,
 ): FeedPage {
+  if (state === 'realm-discussion') {
+    const { item, reactionsAsOf } = interfaceDiscussionFeed();
+    return {
+      feedItems: personal ? [item] : [],
+      reactionsAsOf,
+      next: null,
+      asOf: '2026-11-01T00:00:00.000Z',
+      sources: { discovery: 'ready', following: personal ? 'ready' : 'not_requested', continue: 'not_requested' },
+    };
+  }
   const first = home.reads.r0.body.subjects[0]!;
   const labels = first.labels as Record<string, string>;
   const label = { value: labels[locale] ?? labels.en!, language: labels[locale] ? locale : 'en' };

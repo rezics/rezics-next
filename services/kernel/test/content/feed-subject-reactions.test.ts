@@ -53,7 +53,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
         target: { targetKind: 'subject', targetId: id },
         counts: { state: 'unavailable' },
         viewer: { state: 'available', kind: null },
-        action: 'unavailable',
+        action: 'denied',
       },
     });
     effects = await world.startEffects();
@@ -74,7 +74,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
         subjectReactions: {
           counts: { state: 'available', values: { [kind]: 1 } },
           viewer: { state: 'available', kind },
-          action: 'allowed',
+          action: 'denied',
         },
       });
     }
@@ -97,7 +97,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       subjectReactions: {
         counts: { state: 'available', values: {}, asOf: { epoch: expect.any(Number), position: expect.any(String) } },
         viewer: { state: 'available', kind: null },
-        action: 'allowed',
+        action: 'denied',
       },
     });
 
@@ -108,7 +108,7 @@ test('selected native Subject projections distinguish coverage, five kinds, clea
       expect(projected).toHaveLength(2);
       for (const item of projected) {
         const projection = 'subjectReactions' in item.summary ? item.summary.subjectReactions : undefined;
-        expect(projection?.action).toBe('sign_in');
+        expect(projection?.action).toBe('denied');
         expect(projection).not.toHaveProperty('viewer');
         expect(projection?.counts).toEqual({ state: 'available', values: {}, asOf: expect.any(Object) });
       }

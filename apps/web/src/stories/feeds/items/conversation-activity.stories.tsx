@@ -1,12 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { ContentItem } from '@rezics/ui/content-item';
+import { FeedActionBar } from '../../../features/feed/action-bar';
 import { HomeFeedActions } from '../../../features/feed/home-feed-actions';
-import { FeedResults } from '../../../features/feed/feed-results';
+import { FeedResults, FeedRows } from '../../../features/feed/feed-results';
 import { homeFeedItemPresentation } from '../../../features/feed/home-feed-item';
 import { CommunityNativePresentation } from '../../../features/pages/subject-community-card-view';
 import type { CommunityNativeCard } from '../../../features/pages/subject-community-card';
 import type { FeedItem } from '../../../features/pages/home-feed-read';
 import { homeFeedStoryPage } from '../../../kernel/fake/home-feed-stories';
+import { threadCommentsHref } from '../../../threads/thread-href';
 
 type State = 'zero' | 'lower-bound' | 'withheld';
 const threadId = '01a1a000-0000-7000-8000-000000000081';
@@ -37,6 +40,8 @@ function ConversationActivityCards({ state }: { state: State }) {
   Object.assign(feedItem.summary, { conversationActivity: activity(state) });
   const items = [feedItem] as FeedItem[];
   const destination = `/en/threads/${encodeURIComponent(threadId)}/thread`;
+  const title = 'What does the fox teach the prince?';
+  const card = subjectCard(state);
   return (
     <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
       <header>
@@ -77,21 +82,35 @@ function ConversationActivityCards({ state }: { state: State }) {
           />
         </section>
         <section aria-label="Subject discussion" className="min-w-0 border-t border-border pt-4">
-          <article className="min-w-0 space-y-3">
-            <h2 className="break-words text-lg font-semibold">
-              <a className="text-primary underline underline-offset-4" href={destination}>
-                What does the fox teach the prince?
-              </a>
-            </h2>
-            <CommunityNativePresentation
-              card={subjectCard(state)}
-              summary="The conversation about friendship changes the meaning of the journey."
-              locale="en"
-              now="2026-11-04T00:05:00.000Z"
+          <FeedRows>
+            <ContentItem
+              title={title}
               href={destination}
-              retryHref="/en/subjects/book/discussion"
+              railPlacement="below"
+              preview={
+                <CommunityNativePresentation
+                  card={card}
+                  summary="The conversation about friendship changes the meaning of the journey."
+                  locale="en"
+                  now="2026-11-04T00:05:00.000Z"
+                  href={destination}
+                  retryHref="/en/subjects/book/discussion"
+                />
+              }
+              actions={
+                <FeedActionBar
+                  locale="en"
+                  title={title}
+                  href={destination}
+                  reply={{ href: threadCommentsHref(destination), public: true }}
+                  replyCount={card.comments?.state === 'current' ? card.comments.count : undefined}
+                  publicShareHref={destination}
+                  signedIn={false}
+                  layout="engagement"
+                />
+              }
             />
-          </article>
+          </FeedRows>
         </section>
       </div>
     </main>

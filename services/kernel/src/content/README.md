@@ -839,7 +839,7 @@ Excerpts collapse native document whitespace and count at most 160 Unicode code 
 whole grapheme would exceed the cap. Home uses these fields without a second content or identity request.
 The [feed contract](../../../../docs/feeds.md#content-reaction-summaries) defines native reaction targets, viewer slots,
 source freshness and the bounded cost for disclosed thread/post cards.
-Decision: mounted `feed_item.list` adds optional `summary.reactionAdvice` to Content thread/review/post rows as `{target, state: 'current', allowed: [...REACTION_KINDS]}` or `{target, state: 'sign_in' | 'unavailable'}`; current `allowed: []` is denial, and advice is independent of counts and viewer slots.
+Decision: mounted `feed_item.list` adds optional `summary.reactionAdvice` to Content thread/review/post rows as `{target, state: 'current', allowed: ['upvote', 'downvote']}` or `{target, state: 'sign_in' | 'unavailable'}`; current `allowed: []` is denial, and advice is independent of counts and viewer slots.
 The producer constants derive at most 91 mixed candidates plus 21 author keys (seven identities, each with
 at most one avatar and one verified-agent Subject), 123 anonymous candidates, or 20 Following candidates plus
 60 author keys; the composed maxima 112, 123 and 80 remain below the 160 ceiling.
@@ -2859,9 +2859,13 @@ bounded and streaming, preserving the deferred Space/Realm head-revision check.
 
 ## Reactions
 
-People have one reaction slot per thread, post or subject. Threads and posts accept upvote, downvote, like, love, laugh,
-insightful and sad. Subjects accept like, love, laugh, insightful and sad; their semantic score remains the subject's
-rating. Subject reactions require the actor to be admitted and hold `reaction:set` on the Global Context (route 0),
+People have one reaction slot per thread, post or subject. The mounted product accepts new upvotes and downvotes on
+threads and posts. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
+historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
+
+The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
+A Subject slot accepts the five non-vote kinds. The internal Subject operation requires an admitted actor with
+`reaction:set` on the Global Context (route 0),
 then require the subject to be readable at the same authorization time as a subject read. After semantic setup,
 `setupContent` installs this standing grant for every active account. Its independent `content.setup` installation
 runs once across restarts, including after platform governance revokes the grant. Suspension ends standing for that

@@ -1,3 +1,4 @@
+import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { fromPlainText } from '@rezics/document';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -346,7 +347,7 @@ if (process.argv.includes('--reaction-count-worker')) {
       ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
       kid: 'reaction-counts-http',
     };
-    kernel = createKernel({
+    kernel = createKernelWithRetainedReactionSets({
       pool: db.pool,
       routeKey,
       receiptKeys: testReceiptKeys(),

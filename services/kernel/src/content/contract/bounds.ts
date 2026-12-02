@@ -27,6 +27,8 @@ export type ContentRankSort = (typeof CONTENT_RANK_SORTS)[number];
 export const CONTENT_REACTION_KINDS = ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const;
 export type ContentReactionKind = (typeof CONTENT_REACTION_KINDS)[number];
 
+export const ENABLED_CONTENT_VOTES = ['upvote', 'downvote'] as const satisfies readonly ContentReactionKind[];
+
 export type ContentRealmVoteWeight = 1 | -1;
 export type ContentRealmVotes = Readonly<Partial<Record<ContentReactionKind, ContentRealmVoteWeight>>>;
 

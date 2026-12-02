@@ -1069,13 +1069,15 @@ test.each(['en', 'zh-Hant', 'ja'] as const)(
     expect(link.closest('h3')).not.toBeNull();
     expect(link.textContent).not.toContain('Independent description');
     expect(link.className).not.toContain('absolute');
-    expect(section.querySelectorAll('a')).toHaveLength(6);
-    const recent = section.querySelector<HTMLAnchorElement>('[data-slot="realm-board-recent-link"]')!;
+    expect(section.querySelectorAll('a')).toHaveLength(9);
+    const recent = section.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
     expect(recent.textContent).toBe('Ordinary thread');
-    expect(section.textContent).toContain(m.realm_board_recent_replies({ count: '1' }));
-    expect(section.textContent).toContain(m.realm_board_recent_replies_more({ count: '5' }));
-    expect(section.textContent).toContain(m.realm_board_recent_replies_unavailable());
-    expect(section.querySelectorAll('[data-slot="realm-board-recent-link"]')).toHaveLength(3);
+    const comments = [...section.querySelectorAll('[data-slot="community-activity"]')];
+    expect(comments.map((link) => link.textContent)).toEqual(['1', '5+', '']);
+    expect(comments.map((link) => new URL((link as HTMLAnchorElement).href).hash)).toEqual(
+      Array.from({ length: 3 }, () => '#thread-posts-heading'),
+    );
+    expect(section.querySelectorAll('[data-content-item-link="realm-board-recent-link"]')).toHaveLength(3);
     expect(section.textContent).not.toContain('Beyond recent prefix');
     expect(section.querySelector('[data-slot="realm-board-recent-empty"]')?.textContent).toBe(
       m.realm_board_recent_empty(),
@@ -1197,7 +1199,7 @@ test('acknowledged native membership refresh keeps the selected Board visit curr
   const boardLink = section.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
   const realmReturn = new URL(boardLink.href, 'https://site.test').searchParams.get('returnTo');
   expect(realmReturn).toBe(`/en/spaces/realm?node=boards&cursor=selected-window#realm-board-${id(80)}`);
-  const threadLink = section.querySelector<HTMLAnchorElement>('[data-slot="realm-board-recent-link"]')!;
+  const threadLink = section.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
   const thread = new URL(threadLink.href, 'https://site.test');
   const boardReturn = admittedBoardReturn(thread.searchParams.get('boardReturn'))!;
   expect(boardReturn).toBe(boardLink.getAttribute('href'));
@@ -1331,7 +1333,7 @@ test('the initial public native Board link is canonical and recent discussion re
   const board = host.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
   expect(board.textContent).toBe(native.boards.items[0]!.title);
   expect(board.getAttribute('href')).toBe(`/en/boards/${id(80)}`);
-  const recent = host.querySelector<HTMLAnchorElement>('[data-slot="realm-board-recent-link"]')!;
+  const recent = host.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
   const boardReturn = new URL(recent.href).searchParams.get('boardReturn')!;
   expect(new URL(boardReturn, recent.origin).searchParams.get('returnTo')).toBe(
     `/en/spaces/realm?node=boards#realm-board-${id(80)}`,

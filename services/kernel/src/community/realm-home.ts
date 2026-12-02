@@ -32,6 +32,7 @@ import { readRealm } from './realm-read.ts';
 import { type RealmDependencies, type RealmView } from './realm.ts';
 import { readSpace, spaceReadEligibility } from './space-read.ts';
 import { type Space } from './space.ts';
+import { createRealmParticipationCheck } from './participation.ts';
 import { createRealmViewerObservation, type RealmViewerObservation } from './own-realms-viewer.ts';
 import { readRealmHomePresentation } from './realm-home-presentation.ts';
 import { realmViewerActionsSchema, RealmSchema, SpaceSchema } from './schemas.ts';
@@ -214,7 +215,11 @@ async function observeContainer(deps: RealmHomeDependencies, realmId: string, co
  * keep their existing routes and reauthorize independently.
  */
 export function createRealmHomeReader(deps: RealmHomeDependencies) {
-  const boards = createRealmHomeBoardObservationReader({ ...deps, cursorNow: () => deps.clock().getTime() });
+  const boards = createRealmHomeBoardObservationReader({
+    ...deps,
+    cursorNow: () => deps.clock().getTime(),
+    realmParticipation: createRealmParticipationCheck(deps),
+  });
   const publications = createRealmHomePublicationObservationReader(deps);
   const observeViewer = createRealmViewerObservation(deps);
   return async (realmId: string, context: ReadContext, query: RealmHomeQuery = {}): Promise<RealmHomePage | null> => {
@@ -298,7 +303,11 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
  * continuation likewise preserves the original raw cursor and never reads the
  * sibling shelf or community presentation. */
 export function createRealmHomeBoardReader(deps: RealmHomeDependencies) {
-  const boards = createRealmHomeBoardObservationReader({ ...deps, cursorNow: () => deps.clock().getTime() });
+  const boards = createRealmHomeBoardObservationReader({
+    ...deps,
+    cursorNow: () => deps.clock().getTime(),
+    realmParticipation: createRealmParticipationCheck(deps),
+  });
   return async (realmId: string, context: ReadContext, query: { cursor?: string } = {}) => {
     requireAccessDeadline(context.deadline);
     const container = await observeContainer(deps, realmId, context);

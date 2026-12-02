@@ -6,7 +6,7 @@ import { discoveryKey } from '../support/released-discovery.ts';
 // Positive nonempty, session-only and reaction-only outcomes remain in the existing frozen user-case suites.
 // This native fault case exercises the real default API with its current Source deliberately unavailable.
 test('default owner readers fail explicitly when current canonical execution is unavailable and GET materializes no source', async () => {
-  const world = await createReleasedLibraryPopulation();
+  const world = await createReleasedLibraryPopulation({ version: 1, includeRetainedReactionSets: true });
   try {
     const state = await world.state();
     await world.sessions();

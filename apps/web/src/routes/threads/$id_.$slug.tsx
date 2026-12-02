@@ -11,6 +11,8 @@ import { RevisionProvenance } from '../../threads/revision-provenance-view';
 import { ReviewRatingSelection } from '../../threads/review-rating-selection';
 import { exactRevisionHref, exactRevisionRoute } from '../../threads/exact-revision-href';
 import { PostHistory } from '../../threads/post-history';
+import type { ConversationReplyCount } from '../../threads/activity';
+import { ReplyIcon } from 'lucide-react';
 import { FeedActionBar, feedFeedbackEntries } from '../../features/feed/action-bar';
 import { Byline } from '../../threads/byline';
 import type { VerificationConfig } from '../../report/turnstile';
@@ -49,7 +51,9 @@ import {
   rememberedThreadSlug,
   sameThreadSlug,
   slugMatches,
+  threadCommentsHref,
   threadLocation,
+  threadPostsHeadingId,
   threadSearch,
   threadTitle,
 } from '../../threads/thread-href';
@@ -660,7 +664,11 @@ function ThreadPage() {
       const destinationLocation = deLocalizeUrl(new URL(destination, window.location.origin));
       if (destinationLocation.pathname !== location.pathname) {
         operation.navigationPath = destinationLocation.pathname;
-        const hash = location.hash.replace(/^#/, '') === 'reply' ? '#reply' : destinationLocation.hash;
+        const currentAnchor = location.hash.replace(/^#/, '');
+        const hash =
+          currentAnchor === 'reply' || currentAnchor === threadPostsHeadingId
+            ? `#${currentAnchor}`
+            : destinationLocation.hash;
         await router.navigate({
           to: `${destinationLocation.pathname}${destinationLocation.search}${hash}`,
           replace: true,
@@ -840,6 +848,7 @@ export function ThreadReadingPost({
   onOpeningPostChange,
   replyParents,
   replyParentReader,
+  replyCount,
   replyPending,
   onReply,
   acceptedAnswerAction,
@@ -879,6 +888,7 @@ export function ThreadReadingPost({
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
   replyParentReader?: import('../../threads/reply-context').ReplyParentReader | undefined;
+  replyCount?: ConversationReplyCount | undefined;
   replyPending: boolean;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
@@ -1043,6 +1053,14 @@ export function ThreadReadingPost({
     deleteFailure: m.thread_delete_failure(),
   };
 
+  const actionHref = threadLocation(
+    getLocale(),
+    { id: post.threadId, ...(threadTitle === undefined ? {} : { title: threadTitle }) },
+    undefined,
+    target.kind === 'post' ? post.id : undefined,
+    undefined,
+    threadSearch(Object.fromEntries(historyOrigin.searchParams)).boardReturn,
+  );
   const replyShareTitle = target.kind === 'post' ? threadTitle : undefined;
   const replyShareHref =
     target.kind === 'post' ? threadPostShareLocation(getLocale(), post, replyShareTitle) : undefined;
@@ -1364,18 +1382,10 @@ export function ThreadReadingPost({
         <FeedActionBar
           locale={getLocale()}
           {...(signedIn && replyShareHref ? { publicShareHref: replyShareHref } : {})}
-          href={threadLocation(
-            getLocale(),
-            { id: post.threadId },
-            undefined,
-            post.id,
-            undefined,
-            threadSearch(Object.fromEntries(historyOrigin.searchParams)).boardReturn,
-          )}
+          href={actionHref}
           title={m.threads_untitled()}
           signedIn={signedIn}
           overflowPending={!sessionKnown}
-          plain={target.kind === 'post'}
           layout="detail"
           origin={{ key: String(lifetime.id), isCurrent: () => current() }}
           reaction={
@@ -1392,7 +1402,12 @@ export function ThreadReadingPost({
                 }
               : undefined
           }
-          reply={{ onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }}
+          replyCount={replyCount}
+          reply={
+            target.kind === 'thread'
+              ? { href: threadCommentsHref(actionHref), public: true }
+              : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
+          }
           overflow={
             editing || titleReadbackCurrent ? (
               <span />
@@ -1426,6 +1441,20 @@ export function ThreadReadingPost({
             )
           }
         >
+          {target.kind === 'thread' && signedIn && !editing ? (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={m.thread_reply_to_post()}
+              disabled={replyPending || !personalReady}
+              onClick={() => {
+                if (current()) onReply();
+              }}
+            >
+              <ReplyIcon aria-hidden className="size-4" />
+            </Button>
+          ) : null}
           {editing ? null : acceptedAnswerAction}
           {editing ? null : <FavoriteButton postId={post.id} />}
           {editing ? null : <SaveDiscussionPosition postId={post.id} />}

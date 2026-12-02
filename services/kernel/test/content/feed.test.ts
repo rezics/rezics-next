@@ -1,3 +1,4 @@
+import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -115,7 +116,7 @@ async function runMixedHomeJourney() {
   const startedAt = Date.now();
   const endpoint = process.env.OPENSEARCH_URL;
   if (!endpoint) throw new Error('OPENSEARCH_URL must name the native test service');
-  const driver = await createSemanticDriver(undefined, { isolatedAuth: true });
+  const driver = await createSemanticDriver(createKernelWithRetainedReactionSets, { isolatedAuth: true });
   if (process.env.REZICS_MIXED_HOME_TIMING === '1')
     console.info(
       'Mixed Home setup timing',
@@ -356,7 +357,7 @@ async function runMixedHomeJourney() {
     expect(anonymous.sources).toEqual({ discovery: 'ready', following: 'not_requested', continue: 'not_requested' });
     expect(anonymous.feedItems.every((item) => item.source === 'discovery' && !('continue' in item))).toBe(true);
     const anonymousSubject = anonymous.feedItems.find((item) => item.key.id === book)!;
-    expect(subjectReactions(anonymousSubject)).toMatchObject({ action: 'sign_in', counts: { state: 'available' } });
+    expect(subjectReactions(anonymousSubject)).toMatchObject({ action: 'denied', counts: { state: 'available' } });
     expect(subjectReactions(anonymousSubject)).not.toHaveProperty('viewer');
     const mixed = await eventually(async () => {
       const result = await page(viewer);
@@ -390,12 +391,12 @@ async function runMixedHomeJourney() {
     expect(subjectReactions(continuedSubject)).toMatchObject({
       counts: { state: 'available', values: { love: 1 } },
       viewer: { state: 'available', kind: 'love' },
-      action: 'allowed',
+      action: 'denied',
     });
     const following = await eventually(async () => {
       const result = await page(viewer, 'following');
       const row = result.feedItems.find((item) => item.source === 'following' && item.key.id === book);
-      const expectedAction = subjectReactions(row)?.action === 'allowed';
+      const expectedAction = subjectReactions(row)?.action === 'denied';
       observe('Following', {
         following: result.sources.following,
         bookPresent: row !== undefined,
@@ -406,7 +407,7 @@ async function runMixedHomeJourney() {
     expect(subjectReactions(following.feedItems.find((item) => item.key.id === book))).toMatchObject({
       counts: { state: 'available', values: { love: 1 } },
       viewer: { state: 'available', kind: 'love' },
-      action: 'allowed',
+      action: 'denied',
     });
     observe('current disclosure checks');
     const unfollow = await driver.fixtures.send(viewer, 'DELETE', `/v1/follows/${collectionId}`, undefined, key());

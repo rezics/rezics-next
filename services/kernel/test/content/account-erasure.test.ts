@@ -356,7 +356,7 @@ async function stopTestWorker() {
 
 beforeAll(async () => {
   system = await createNativeContentSystemWithWriteRateOverrides(
-    { databaseUrl: process.env.DATABASE_URL! },
+    { databaseUrl: process.env.DATABASE_URL!, includeRetainedReactionSets: true },
     HIGH_RATE_OVERRIDES,
   );
   await bootstrapRelease(system.database.pool, bundledRelease);

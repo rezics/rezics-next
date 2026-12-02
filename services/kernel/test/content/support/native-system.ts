@@ -1,3 +1,4 @@
+import { retainedReactionSetEnabled } from '../../support/retained-reaction-policy.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../../support/test-kernel.ts';
 import { registerAccountDeletionRuntime, type AccountDeletionRuntime } from '../../support/account-deletion.ts';
@@ -271,7 +272,10 @@ async function createNativeContentSystemWithOptions(
       routeKey,
       tokens: tokenKeys,
       clock,
-      content: { cursorNow: () => clock().getTime() },
+      content: {
+        cursorNow: () => clock().getTime(),
+        ...(options.includeRetainedReactionSets ? { reactionSetEnabled: retainedReactionSetEnabled } : {}),
+      },
       access: (config) => {
         if (!config.actions) throw new TypeError('Native content system requires the composed action catalogue');
         composedActions = config.actions;
@@ -297,7 +301,10 @@ async function createNativeContentSystemWithOptions(
         routeKey,
         tokens: tokenKeys,
         clock,
-        content: { cursorNow: () => clock().getTime() },
+        content: {
+          cursorNow: () => clock().getTime(),
+          ...(options.includeRetainedReactionSets ? { reactionSetEnabled: retainedReactionSetEnabled } : {}),
+        },
         access: () => targetAccess,
         writeRate: createWriteRateLimiter({
           secret: crypto.randomUUID() + crypto.randomUUID(),

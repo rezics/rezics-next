@@ -111,7 +111,7 @@ test('the default ThreadList keeps the original pending and uncertain reaction t
             summary: 'A native reading',
             licence: 'CC0-1.0',
             postRevisionId: id,
-            reactions: { like: 2, love: 1 },
+            reactions: { upvote: 2, downvote: 1 },
             viewerReaction: null,
             actions: { reply: 'available' as const, reaction: 'available' as const, watch: null, overflow: false },
           },
@@ -155,7 +155,7 @@ test('the default ThreadList keeps the original pending and uncertain reaction t
     });
   try {
     await render();
-    const chips = host.querySelectorAll<HTMLButtonElement>('[data-slot="reaction-chip"]');
+    const chips = host.querySelectorAll<HTMLButtonElement>('[data-slot="reaction-vote-button"]');
     expect(chips).toHaveLength(2);
     const chip = chips[0]!;
     const other = chips[1]!;
@@ -163,7 +163,7 @@ test('the default ThreadList keeps the original pending and uncertain reaction t
     expect(sends).toHaveLength(1);
     for (const _surface of ['route', 'preview', 'Zone']) {
       await render();
-      expect(host.querySelector('[data-slot="reaction-chip"]') === chip).toBe(true);
+      expect(host.querySelector('[data-slot="reaction-vote-button"]') === chip).toBe(true);
       expect(chip.disabled).toBe(true);
       expect(other.disabled).toBe(true);
       expect(chip.getAttribute('aria-pressed')).toBe('true');
@@ -180,7 +180,7 @@ test('the default ThreadList keeps the original pending and uncertain reaction t
     await act(async () => retry.click());
     expect(sends).toHaveLength(2);
     expect(sends[1]).toEqual(sends[0]);
-    expect(sends[1]?.data).toMatchObject({ target: 'thread', id, kind: 'like', expectedReader: 'reader' });
+    expect(sends[1]?.data).toMatchObject({ target: 'thread', id, kind: 'upvote', expectedReader: 'reader' });
     expect(new Headers(sends[1]?.headers).get('X-CSRF-Token')).toBe('original-csrf');
   } finally {
     await act(async () => root.unmount());

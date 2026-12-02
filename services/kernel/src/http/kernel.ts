@@ -965,6 +965,9 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     ...(dependencies.content?.acceptedAnswerBoardId === undefined
       ? {}
       : { acceptedAnswerBoardId: dependencies.content.acceptedAnswerBoardId }),
+    ...(dependencies.content?.reactionSetEnabled === undefined
+      ? {}
+      : { reactionSetEnabled: dependencies.content.reactionSetEnabled }),
     ...(dependencies.content?.workflows === undefined ? {} : { workflows: dependencies.content.workflows }),
     ...(dependencies.content?.disclosureBarrier === undefined
       ? {}

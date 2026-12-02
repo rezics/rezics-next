@@ -16,6 +16,7 @@ import { workbenchQueueHref, workbenchSearch } from '../moderation/workbench-que
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { CommunityFeedLayout } from '../features/feed/community-feed-layout';
 import { PostActions } from '../report/content-actions';
 import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { BoardContext } from './thread-context';
@@ -126,7 +127,7 @@ export function BoardCommunity({
   const participationAction = typeof participation === 'function' ? participation(page) : participation;
   const overflowAction = overflow ?? <BoardCommunityMenu boardId={board.id} />;
   return (
-    <article className="w-full min-w-0 max-w-6xl space-y-5 text-foreground" data-slot="board-community">
+    <article className="mx-auto w-full min-w-0 max-w-6xl space-y-5 text-foreground" data-slot="board-community">
       <header className="overflow-hidden rounded-3xl bg-card">
         <CommunityBanner banner={banner} realmId={community?.realmId ?? board.realmId} />
         <div className="space-y-5 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
@@ -188,7 +189,7 @@ export function BoardCommunity({
         </div>
       </header>
       {discussionSearch}
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
+      <CommunityFeedLayout>
         <BoardFeed
           key={replacement?.source === initialPage ? replacement.generation : 0}
           onOpeningRead={(page) =>
@@ -217,7 +218,7 @@ export function BoardCommunity({
             <BoardCommunityAboutBody page={page} postingInterval={postingInterval} />
           </ContentItemFrame>
         </aside>
-      </div>
+      </CommunityFeedLayout>
     </article>
   );
 }

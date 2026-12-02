@@ -31,7 +31,7 @@ export function ContributionReaction({
   const { input, row, source, reader, isCurrent, locale } = presentation;
   const reference = originalContributionReference(input, row);
   const kind = reference?.type === 'content.post' ? 'post' : 'thread';
-  // The native picker can both select and clear. Neither command may borrow the other's advice.
+  // The native vote control can both select and clear. Neither command may borrow the other's advice.
   const states = (['set', 'clear'] as const).map((operation) =>
     !isCurrent()
       ? 'retired'

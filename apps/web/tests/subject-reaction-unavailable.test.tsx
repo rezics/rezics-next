@@ -69,8 +69,6 @@ const ownReadQueue: Array<() => Promise<NativeReactionRead>> = [];
 const ownReads: NativeReadCall[] = [];
 const countReads: string[] = [];
 const nativeWrites: NativeWriteCall[] = [];
-type NativeWriteResult = { status: number; error?: { value: unknown } };
-const nativeWriteQueue: Array<() => Promise<NativeWriteResult>> = [];
 const preferenceReads: string[] = [];
 const libraryEntryReads: string[] = [];
 const followReads: string[] = [];
@@ -126,13 +124,11 @@ const fakeKernelClient = {
       },
       put: async (input: { kind: SubjectReactionKind }, options: { headers?: { authorization?: string } }) => {
         nativeWrites.push({ id, method: 'put', kind: input.kind, authorization: options.headers?.authorization });
-        const next = nativeWriteQueue.shift();
-        return next ? next() : { status: 200, data: { kind: input.kind } };
+        return { status: 200, data: { kind: input.kind } };
       },
       delete: async (_input: undefined, options: { headers?: { authorization?: string } }) => {
         nativeWrites.push({ id, method: 'delete', kind: null, authorization: options.headers?.authorization });
-        const next = nativeWriteQueue.shift();
-        return next ? next() : { status: 204 };
+        return { status: 204 };
       },
     },
     reactions: {
@@ -214,6 +210,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { sessionQuery } = await import('../src/session/query');
 const { loadSubjectReactions, readOwnReaction } = await import('../src/features/pages/subject-reactions');
 const { ZoneSubjectPage, loadZoneSubjectPersonal } = await import('../src/zones/zone-shell');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { SubjectOverview } = await import('../src/routes/subjects/-overview');
 const { subjectFrameQuery, subjectRelationsQuery, subjectRatingQuery } =
   await import('../src/features/pages/subject-queries');
@@ -327,7 +324,9 @@ function tree(
   const content = (
     <QueryClientProvider client={queryClient}>
       <RouterContextProvider router={router}>
-        <ZoneSubjectPage outcome={outcome} locale="en" view={view} personalTransport={personalTransport} />
+        <PageVisitBinding>
+          <ZoneSubjectPage outcome={outcome} locale="en" view={view} personalTransport={personalTransport} />
+        </PageVisitBinding>
       </RouterContextProvider>
     </QueryClientProvider>
   );
@@ -357,8 +356,8 @@ async function until(check: () => boolean) {
       })),
     chips: chips().map((button) => ({
       text: button.textContent,
-      pressed: button.getAttribute('aria-pressed'),
-      disabled: button.disabled,
+      pressed: button.getAttribute('data-pressed'),
+      role: button.getAttribute('role'),
     })),
   }).toMatchObject({ ready: true });
 }
@@ -379,7 +378,7 @@ async function flush(work: () => void) {
   });
 }
 function chips() {
-  return [...host.querySelectorAll<HTMLButtonElement>('[data-slot="reaction-chip"]')];
+  return [...host.querySelectorAll<HTMLElement>('[data-slot="reaction-chip"]')];
 }
 function chip(kind: SubjectReactionKind) {
   const label =
@@ -396,25 +395,13 @@ function chip(kind: SubjectReactionKind) {
   expect(found).toBeDefined();
   return found!;
 }
+function historicalCountsAreReadOnly() {
+  return chips().length > 0 && chips().every((count) => count.getAttribute('role') === 'img');
+}
 async function clickKind(kind: SubjectReactionKind) {
-  await act(async () => {
-    if (kind === 'like' || kind === 'insightful') chip(kind).click();
-    else {
-      const trigger = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent?.trim() === m.reaction_react(),
-      );
-      expect(trigger).toBeDefined();
-      trigger!.click();
-      const choice = [...window.document.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) =>
-          button.textContent?.trim() ===
-          (kind === 'love' ? m.reaction_love() : kind === 'laugh' ? m.reaction_laugh() : m.reaction_sad()),
-      );
-      expect(choice).toBeDefined();
-      choice!.click();
-    }
-    await tick();
-  });
+  const value = chip(kind);
+  expect(value.getAttribute('role')).toBe('img');
+  await flush(() => value.click());
 }
 function libraryEntryButton() {
   return host.querySelector<HTMLButtonElement>(`button[aria-label="${m.library_subject_entry()}"]`);
@@ -438,7 +425,6 @@ beforeEach(async () => {
   ownReads.length = 0;
   countReads.length = 0;
   nativeWrites.length = 0;
-  nativeWriteQueue.length = 0;
   preferenceReads.length = 0;
   libraryEntryReads.length = 0;
   followReads.length = 0;
@@ -586,8 +572,8 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
   personalCalls[0]!.gate!.resolve();
   await until(() => chips().length > 0 && host.textContent?.includes('ZONE-PREFERENCE-WITNESS') === true);
 
-  expect(chips().every((button) => button.disabled)).toBe(true);
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(historicalCountsAreReadOnly()).toBe(true);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   expect(chip('like').textContent).toContain('2');
   expect(nativeWrites).toHaveLength(0);
 
@@ -613,29 +599,14 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
 
   queueNativeRead({ status: 200, data: { kind: null } });
   await flush(() => client.setQueryData(sessionQuery.queryKey, sessionData()));
-  await until(() => ownReads.length === ownReadsBeforeMount + 2 && chips().some((button) => !button.disabled));
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  await until(() => ownReads.length === ownReadsBeforeMount + 2 && historicalCountsAreReadOnly());
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   expect(personalCalls).toHaveLength(1);
   expect(countReads.length - countReadsBeforeMount).toBe(1);
 
   await clickKind('like');
-  await until(() => nativeWrites.length === 1 && chip('like').getAttribute('aria-pressed') === 'true');
-  expect(nativeWrites[0]).toMatchObject({
-    id: subjectId,
-    method: 'put',
-    kind: 'like',
-    authorization: 'Bearer token-reader-one',
-  });
-  await clickKind('like');
-  await until(
-    () => nativeWrites.length === 2 && chips().every((button) => button.getAttribute('aria-pressed') !== 'true'),
-  );
-  expect(nativeWrites[1]).toMatchObject({
-    id: subjectId,
-    method: 'delete',
-    kind: null,
-    authorization: 'Bearer token-reader-one',
-  });
+  expect(nativeWrites).toHaveLength(0);
+  noSelection();
 
   const secondId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e06';
   const oldSecondOwnRead = deferred<NativeReactionRead>();
@@ -689,15 +660,12 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
   replacementClient.setQueryData(sessionQuery.queryKey, sessionData());
   queueNativeRead({ status: 200, data: { kind: null } });
   await paint(fourthOutcome, replacementClient);
-  await until(
-    () =>
-      ownReads.length === ownReadsBeforeMount + 6 && chips().length > 0 && chips().some((button) => !button.disabled),
-  );
+  await until(() => ownReads.length === ownReadsBeforeMount + 6 && chips().length > 0 && historicalCountsAreReadOnly());
   const combinedCountBeforeOldResponse = personalCalls.length;
   expect(combinedCountBeforeOldResponse).toBe(4);
   oldProviderRead.resolve({ status: 200, data: { kind: 'love' } });
   await tick();
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
   expect(personalCalls).toHaveLength(combinedCountBeforeOldResponse);
   expect(oldProviderClient.getQueryData(sessionQuery.queryKey)).toMatchObject(sessionData());
 
@@ -741,7 +709,9 @@ async function paintOrdinary(id = subjectId, queryClient = client) {
         <QueryClientProvider client={queryClient}>
           <RouterContextProvider router={router}>
             <Suspense fallback={<p>Loading</p>}>
-              <SubjectOverview data={data} search={{}} />
+              <PageVisitBinding>
+                <SubjectOverview data={data} search={{}} />
+              </PageVisitBinding>
             </Suspense>
           </RouterContextProvider>
         </QueryClientProvider>
@@ -779,7 +749,7 @@ async function equalSuccess(source: 'manual' | 'fetch', afterCommit: () => void)
 }
 
 function noSelection() {
-  expect(chips().filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+  expect(chips().filter((button) => button.getAttribute('data-pressed') === 'true')).toHaveLength(0);
 }
 function independentZonePayload(combined: number, counts: number, follows = mountedFollowReads) {
   expect(personalCalls).toHaveLength(combined);
@@ -833,84 +803,18 @@ for (const source of ['manual', 'fetch'] as const)
     await until(() => ownReads.length === 2);
     await settleZoneActions();
     expect(client.getQueryData(oldKey)).toBeUndefined();
-    expect(chips().every((button) => button.disabled)).toBe(true);
+    expect(historicalCountsAreReadOnly()).toBe(true);
     noSelection();
     independentZone(1, 1);
     expect(nativeWrites).toHaveLength(0);
     await flush(() => freshOwn.resolve({ status: 200, data: { kind: null } }));
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => historicalCountsAreReadOnly());
     await clickKind('like');
-    await until(() => nativeWrites.length === 1 && chip('like').getAttribute('aria-pressed') === 'true');
-    await clickKind('like');
-    await until(() => nativeWrites.length === 2 && chip('like').getAttribute('aria-pressed') !== 'true');
-    expect(nativeWrites.map((write) => [write.method, write.kind, write.authorization])).toEqual([
-      ['put', 'like', 'Bearer token-reader-one'],
-      ['delete', null, 'Bearer token-reader-one'],
-    ]);
+    expect(nativeWrites).toHaveLength(0);
+    noSelection();
     expect(ownReads).toHaveLength(2);
     independentZone(1, 1);
   });
-
-for (const surface of ['ordinary Subject', 'production Zone'] as const)
-  for (const source of ['manual', 'fetch'] as const)
-    for (const outcome of ['success', 'refusal', 'lost-response'] as const)
-      test(`${surface} ${source} equal success retires a dispatched ${outcome} and queued choice until fresh private recovery`, async () => {
-        client.setQueryData(sessionQuery.queryKey, sessionData());
-        queueNativeRead({ status: 200, data: { kind: null } });
-        if (surface === 'production Zone') await paint(zoneOutcome(subjectId));
-        else await paintOrdinary();
-        await until(() => ownReads.length === 1 && chips().some((button) => !button.disabled));
-        if (surface === 'production Zone') await settleZoneActions();
-        const oldOwnQuery = client
-          .getQueryCache()
-          .findAll({ queryKey: ['subject-own-reaction'] })
-          .find((query) => query.state.status === 'success')!;
-        const priorOwn = oldOwnQuery.state.data;
-        const write = deferred<NativeWriteResult>();
-        nativeWriteQueue.push(() => write.promise);
-        await clickKind('like');
-        await clickKind('insightful');
-        expect(nativeWrites).toHaveLength(1);
-        const oldButton = chip('like');
-        oldButton.focus();
-        const countsBefore = countReads.length;
-        const freshOwn = deferred<NativeReactionRead>();
-        queueNativeRead(freshOwn);
-        await equalSuccess(source, () => {
-          oldButton.click();
-          if (outcome === 'lost-response') write.reject(new Error('Response lost'));
-          else write.resolve(outcome === 'success' ? { status: 200 } : { status: 403, error: { value: {} } });
-        });
-        await until(() => ownReads.length === 2);
-        expect(nativeWrites).toHaveLength(1);
-        expect(oldOwnQuery.state.data).toBe(priorOwn);
-        expect(chips().every((button) => button.disabled)).toBe(true);
-        noSelection();
-        expect(host.textContent).not.toContain(m.reaction_forbidden());
-        expect(oldButton.isConnected).toBe(false);
-        expect(window.document.activeElement).not.toBe(oldButton);
-        expect(countReads).toHaveLength(countsBefore);
-        if (surface === 'production Zone') {
-          await until(() => followButton()?.disabled === false);
-          independentZone(1, 1);
-        }
-        // The fresh response comes through the real prepared native read, never from a copied cache value.
-        await flush(() => freshOwn.resolve({ status: 200, data: { kind: null } }));
-        await until(() => chips().some((button) => !button.disabled));
-        await clickKind('like');
-        await until(() => nativeWrites.length === 2 && chip('like').getAttribute('aria-pressed') === 'true');
-        await clickKind('like');
-        await until(() => nativeWrites.length === 3 && chip('like').getAttribute('aria-pressed') !== 'true');
-        expect(nativeWrites.map((write) => write.kind)).toEqual(['like', 'like', null]);
-        expect(
-          nativeWrites.every((write) => write.id === subjectId && write.authorization === 'Bearer token-reader-one'),
-        ).toBe(true);
-        expect(ownReads).toHaveLength(2);
-        if (surface === 'production Zone') {
-          await until(() => followButton()?.disabled === false);
-          independentZone(1, 1);
-        } else expect(countReads).toHaveLength(countsBefore + 2); // Only the two useful current mutation refreshes.
-      });
 
 for (const source of ['manual', 'fetch'] as const)
   test(`ordinary Subject ignores a held old own response after ${source} equal success`, async () => {
@@ -925,32 +829,27 @@ for (const source of ['manual', 'fetch'] as const)
     await equalSuccess(source, () => oldOwn.resolve({ status: 200, data: { kind: 'love' } }));
     await until(() => ownReads.length === 2);
     noSelection();
-    expect(chips().every((button) => button.disabled)).toBe(true);
+    expect(historicalCountsAreReadOnly()).toBe(true);
     expect(nativeWrites).toHaveLength(0);
     expect(countReads).toHaveLength(initialCountReads);
     await flush(() => freshOwn.resolve({ status: 200, data: { kind: null } }));
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => historicalCountsAreReadOnly());
     noSelection();
     expect(ownReads).toHaveLength(2);
   });
 
 for (const surface of ['ordinary Subject', 'production Zone'] as const)
-  test(`${surface} preserves a useful serialized queue during real non-success notifications`, async () => {
+  test(`${surface} retains its historical selection through non-success session notifications`, async () => {
     client.setQueryData(sessionQuery.queryKey, sessionData());
-    queueNativeRead({ status: 200, data: { kind: null } });
+    queueNativeRead({ status: 200, data: { kind: 'like' } });
     if (surface === 'production Zone') await paint(zoneOutcome(subjectId));
     else await paintOrdinary();
-    await until(() => ownReads.length === 1 && chips().some((button) => !button.disabled));
+    await until(
+      () =>
+        ownReads.length === 1 && historicalCountsAreReadOnly() && chip('like').getAttribute('data-pressed') === 'true',
+    );
     if (surface === 'production Zone') await settleZoneActions();
     const initialCountReads = countReads.length;
-    const write = deferred<NativeWriteResult>();
-    nativeWriteQueue.push(() => write.promise);
-    await clickKind('like');
-    await clickKind('insightful');
-    await clickKind('insightful');
-    expect(nativeWrites).toHaveLength(1);
-    const queuedButton = chip('like');
-    expect(queuedButton.getAttribute('aria-pressed')).toBe('true');
     const sessionResponse = deferred<SessionIdentity>();
     browserSessionPending = sessionResponse;
     let fetch!: Promise<unknown>;
@@ -962,24 +861,19 @@ for (const surface of ['ordinary Subject', 'production Zone'] as const)
     expect(client.getQueryState(sessionQuery.queryKey)?.fetchStatus).toBe('fetching');
     expect(client.getQueryState(sessionQuery.queryKey)?.status).toBe('success');
     expect(ownReads).toHaveLength(1);
-    expect(nativeWrites).toHaveLength(1);
-    expect(chip('like') === queuedButton).toBe(true);
-    expect(queuedButton.disabled).toBe(false);
-    expect(queuedButton.getAttribute('aria-pressed')).toBe('true');
-    await flush(() => write.resolve({ status: 200 }));
-    await until(() => nativeWrites.length === 3 && chip('insightful').getAttribute('aria-pressed') !== 'true');
-    expect(nativeWrites.map((write) => write.kind)).toEqual(['like', 'insightful', null]);
-    expect(ownReads).toHaveLength(1);
-    expect(nativeWrites.every((write) => write.authorization === 'Bearer token-reader-one')).toBe(true);
-    if (surface === 'production Zone') independentZonePayload(1, 1);
-    else expect(countReads).toHaveLength(initialCountReads + 3); // Each current callback refreshes the mounted public baseline.
-    // Only its eventual successful commit retires the observation.
+    expect(chip('like').getAttribute('data-pressed')).toBe('true');
+    await clickKind('like');
+    expect(chip('like').getAttribute('data-pressed')).toBe('true');
+    expect(nativeWrites).toHaveLength(0);
+    expect(countReads).toHaveLength(initialCountReads);
+
     await act(async () => {
       sessionResponse.resolve(storySession());
       await fetch;
       await tick();
     });
     await until(() => ownReads.length === 2);
+    noSelection();
   });
 
 test('production Zone reloads its personal source after session loss while reaction refusal stays independent', async () => {
@@ -990,7 +884,7 @@ test('production Zone reloads its personal source after session loss while react
   await settleZoneActions();
   independentZone(1, 1);
   noSelection();
-  expect(chips().every((button) => button.disabled)).toBe(true);
+  expect(historicalCountsAreReadOnly()).toBe(true);
   await act(async () => {
     await client
       .fetchQuery({
@@ -1028,9 +922,7 @@ test('production Zone reloads its personal source after session loss while react
     await recovery;
     await tick();
   });
-  await until(
-    () => ownReads.length === 2 && followButton()?.disabled === false && chips().some((button) => !button.disabled),
-  );
+  await until(() => ownReads.length === 2 && followButton()?.disabled === false && historicalCountsAreReadOnly());
   const recoveredFollowReads = followReads.length;
   expect(recoveredFollowReads).toBeGreaterThan(mountedFollowReads);
   independentZone(4, 4, recoveredFollowReads);
@@ -1052,12 +944,12 @@ test('anonymous production Zone makes zero private reaction reads and preserves 
 });
 
 for (const surface of ['ordinary Subject', 'production Zone'] as const)
-  test(`${surface} retires undispatched choices synchronously on equal success`, async () => {
+  test(`${surface} has no interactive reaction before or after equal success`, async () => {
     client.setQueryData(sessionQuery.queryKey, sessionData());
     queueNativeRead({ status: 200, data: { kind: null } });
     if (surface === 'production Zone') await paint(zoneOutcome(subjectId));
     else await paintOrdinary();
-    await until(() => ownReads.length === 1 && chips().some((button) => !button.disabled));
+    await until(() => ownReads.length === 1 && historicalCountsAreReadOnly());
     if (surface === 'production Zone') await settleZoneActions();
     const initialCountReads = countReads.length;
     const freshOwn = deferred<NativeReactionRead>();
@@ -1072,14 +964,14 @@ for (const surface of ['ordinary Subject', 'production Zone'] as const)
     await until(() => ownReads.length === 2);
     expect(nativeWrites).toHaveLength(0);
     noSelection();
-    expect(chips().every((button) => button.disabled)).toBe(true);
+    expect(historicalCountsAreReadOnly()).toBe(true);
     expect(countReads).toHaveLength(initialCountReads);
     if (surface === 'production Zone') {
       await until(() => followButton()?.disabled === false);
       independentZone(1, 1);
     }
     await flush(() => freshOwn.resolve({ status: 200, data: { kind: null } }));
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => historicalCountsAreReadOnly());
   });
 
 for (const boundary of ['target', 'provider', 'unmount', 'observed ABA'] as const)
@@ -1110,54 +1002,11 @@ for (const boundary of ['target', 'provider', 'unmount', 'observed ABA'] as cons
     await until(() => ownReads.length === 2);
     await flush(() => oldOwn.resolve({ status: 200, data: { kind: 'love' } }));
     noSelection();
-    expect(chips().every((button) => button.disabled)).toBe(true);
+    expect(historicalCountsAreReadOnly()).toBe(true);
     expect(nativeWrites).toHaveLength(0);
     await flush(() => freshOwn.resolve({ status: 200, data: { kind: null } }));
-    await until(() => chips().some((button) => !button.disabled));
+    await until(() => historicalCountsAreReadOnly());
     expect(ownReads).toHaveLength(2);
     await clickKind('like');
-    await until(() => nativeWrites.length === 1);
-    expect(nativeWrites[0]).toMatchObject({
-      id: boundary === 'target' ? '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e06' : subjectId,
-      method: 'put',
-      kind: 'like',
-      authorization: 'Bearer token-reader-one',
-    });
+    expect(nativeWrites).toHaveLength(0);
   });
-
-test('ordinary Subject does not start a later count refresh if an equal session success retires its current mutation cache update', async () => {
-  client.setQueryData(sessionQuery.queryKey, sessionData());
-  queueNativeRead({ status: 200, data: { kind: null } });
-  await paintOrdinary();
-  await until(() => ownReads.length === 1 && chips().some((button) => !button.disabled));
-  const initialCountReads = countReads.length;
-  const oldOwnQuery = client
-    .getQueryCache()
-    .findAll({ queryKey: ['subject-own-reaction'] })
-    .find((query) => query.state.status === 'success')!;
-  const write = deferred<NativeWriteResult>();
-  nativeWriteQueue.push(() => write.promise);
-  const freshOwn = deferred<NativeReactionRead>();
-  queueNativeRead(freshOwn);
-  await clickKind('like');
-  await clickKind('insightful');
-  let replacements = 0;
-  const unsubscribe = client.getQueryCache().subscribe((event) => {
-    if (event.query !== oldOwnQuery || event.type !== 'updated' || event.action.type !== 'success') return;
-    replacements++;
-    client.setQueryData(sessionQuery.queryKey, { ...sessionData() });
-  });
-  await flush(() => write.resolve({ status: 200 }));
-  unsubscribe();
-  await until(() => ownReads.length === 2);
-  expect(replacements).toBe(1);
-  expect(nativeWrites).toHaveLength(1); // The accepted write remains accepted; the queued choice is retired.
-  expect(countReads).toHaveLength(initialCountReads);
-  noSelection();
-  expect(chips().every((button) => button.disabled)).toBe(true);
-  await flush(() => freshOwn.resolve({ status: 200, data: { kind: null } }));
-  await until(() => chips().some((button) => !button.disabled));
-  await clickKind('like');
-  await until(() => nativeWrites.length === 2 && countReads.length === initialCountReads + 1);
-  expect(ownReads).toHaveLength(2);
-});
