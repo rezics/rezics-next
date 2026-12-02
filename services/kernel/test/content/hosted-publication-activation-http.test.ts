@@ -144,20 +144,6 @@ async function sealedCandidate(book: Awaited<ReturnType<typeof newBook>>) {
   return { stageId, path: stagePath(book.path, stageId), candidate: sealed.value.candidate };
 }
 
-async function advanceUntil(
-  path: string,
-  expected: 'ready' | 'checking' | 'restart' | 'activated',
-): Promise<Record<string, any>> {
-  let progress: Record<string, any> | undefined;
-  for (let page = 0; page < 8; page++) {
-    const advanced = await activationCall('POST', `${path}:advanceActivation`, {});
-    expect(advanced.status).toBe(200);
-    progress = advanced.value;
-    if (progress.state === expected) return progress;
-  }
-  throw new Error(`Activation did not reach ${expected}`);
-}
-
 test('ordinary Kernel activation selects, replays and keeps A after stale authority', async () => {
   const book = await newBook();
   const sealed = await sealedCandidate(book);
@@ -172,9 +158,10 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
     publicationId: null,
     restartRequired: false,
     candidateGenerationId: sealed.candidate.generationId,
+    checkedTargetCount: '0',
+    totalTargetCount: '2',
   });
   expect(started.value.passId).toEqual(expect.any(String));
-  expect(started.value.checkedTargetCount).toBe('0');
   const replayedStart = await activationCall('POST', `${sealed.path}:startActivation`, {}, { key: startKey });
   expect(replayedStart.status).toBe(200);
   expect(replayedStart.value).toEqual(started.value);
@@ -183,12 +170,15 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   const advanceKey = crypto.randomUUID();
   const firstPage = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: advanceKey });
   expect(firstPage.status).toBe(200);
-  const ready = firstPage.value.state === 'ready' ? firstPage.value : await advanceUntil(sealed.path, 'ready');
-  expect(ready).toMatchObject({
+  // Both selected chapter occurrences pin the catalogue opening.
+  expect(firstPage.value).toMatchObject({
     state: 'ready',
     publicationId: null,
     restartRequired: false,
     candidateGenerationId: sealed.candidate.generationId,
+    passId: started.value.passId,
+    checkedTargetCount: '1',
+    totalTargetCount: '1',
   });
   const replayedAdvance = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: advanceKey });
   expect(replayedAdvance.status).toBe(200);
@@ -208,11 +198,24 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
     restartRequired: true,
     publicationId: null,
     candidateGenerationId: sealed.candidate.generationId,
+    passId: started.value.passId,
   });
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 
-  const resumed = await advanceUntil(sealed.path, 'ready');
-  expect(resumed.candidateGenerationId).toBe(sealed.candidate.generationId);
+  const resumeKey = crypto.randomUUID();
+  const resumed = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
+  expect(resumed.status).toBe(200);
+  expect(resumed.value).toMatchObject({
+    state: 'ready',
+    candidateGenerationId: sealed.candidate.generationId,
+    checkedTargetCount: '1',
+    totalTargetCount: '1',
+  });
+  expect(resumed.value.passId).toEqual(expect.any(String));
+  expect(resumed.value.passId).not.toBe(started.value.passId);
+  const replayedResume = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
+  expect(replayedResume.status).toBe(200);
+  expect(replayedResume.value).toEqual(resumed.value);
   const activateKey = crypto.randomUUID();
   const activated = await activationCall('POST', `${sealed.path}:activate`, {}, { key: activateKey });
   expect(activated.status).toBe(200);
