@@ -95,8 +95,13 @@ release.properties['ex:credit'] = property('ex:credit', {
 release.properties['ex:related'] = property('ex:related', {
   relation: { group: 'association', inverse: 'none', order: 'name' },
 });
-release.types['schema:Book']!.properties = ['ex:credit', 'ex:related', 'schema:author', 'schema:inLanguage'];
-release.types['schema:Book']!.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+const bookType = release.types['schema:Book']!;
+const bookProperties = ['ex:credit', 'ex:related', 'schema:author', 'schema:inLanguage'];
+bookType.properties = bookProperties;
+bookType.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+bookType.listPresentation!.keyFacts = bookType.listPresentation!.keyFacts.filter((property) =>
+  bookProperties.includes(property),
+);
 const digest = releaseDigest(release);
 const snak = (property: string, content: string) => ({ property: { id: property }, value: { type: 'value', content } });
 const statement = (property: string, target: string, qualifiers: ReturnType<typeof snak>[] = []) => ({

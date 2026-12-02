@@ -117,7 +117,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     } while (performance.now() - publicationStart < generationWaitMs);
     const publicationMs = performance.now() - publicationStart;
 
-    async function diagnosePublication(stage: 'first-request' | 'replacement') {
+    async function diagnosePublication(stage: 'first-request' | 'replacement' | 'withdrawal') {
       const { rows: generations } = await fixture.inspect<{ generation: string; state: string }>(
         `SELECT generation::text,state FROM search.discovery_generation
          WHERE partition_no=0 AND prefix=$1
@@ -482,10 +482,53 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     } finally {
       await native.backgroundWork('running');
     }
-    await afterPublication(
-      'Normal publication never restored the complete current page',
-      expanded.filter((id) => id !== edge.id),
-    );
+    try {
+      await afterPublication(
+        'Normal publication never restored the complete current page',
+        expanded.filter((id) => id !== edge.id),
+      );
+    } catch (error) {
+      try {
+        await diagnosePublication('withdrawal');
+        const pending = await fixture.inspect(
+          `SELECT kind,revision::text,due_at::text,lease_until::text
+           FROM search.public_preparation WHERE partition_no=0 AND prefix=$1
+           ORDER BY due_at LIMIT 8`,
+          [prefix],
+        );
+        const repair = await fixture.inspect(
+          `SELECT b.state,h.behind,h.acknowledged_execution IS NOT NULL AS acknowledged_execution,
+             s.steps,s.completed,s.verified,s.ack_after
+           FROM search.public_filter_registration r
+           JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
+           JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
+           JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+           LEFT JOIN LATERAL (
+             SELECT count(*)::int AS steps,bool_or(complete) AS completed,
+                bool_or(verified_root IS NOT NULL AND verified_next IS NULL) AS verified,max(ack_after) AS ack_after
+             FROM semantic.public_filter_repair_step WHERE (partition_no,bootstrap)=(0,b.bootstrap)
+           ) s ON true
+           WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
+             AND semantic.discovery_book_view_capture(d.capture)
+           ORDER BY r.id LIMIT 8`,
+          [selected.index],
+        );
+        console.info(
+          'Book withdrawal recovery observation',
+          JSON.stringify({
+            hiddenOnPhysicalTarget: await visibleOn(selected.index, [edge.id]),
+            pending: pending.rows,
+            repair: repair.rows,
+          }),
+        );
+      } catch (diagnosticError) {
+        console.info(
+          'Book withdrawal recovery observation failed',
+          diagnosticError instanceof Error ? diagnosticError.name : 'unknown',
+        );
+      }
+      throw error;
+    }
     console.info(
       'Book journey checks passed before response-time grading',
       JSON.stringify({
