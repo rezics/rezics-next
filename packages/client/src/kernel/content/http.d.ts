@@ -18389,6 +18389,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 board?: string;
                                 q?: string;
                                 ratingQuestionId?: string;
+                                stars?: string | number;
                                 reviewTotal?: "1";
                                 cursor?: string;
                                 limit?: string;
@@ -18405,6 +18406,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     reviewQuery?: {
                                         q?: string;
                                         ratingQuestionId?: string;
+                                        stars?: number;
                                     };
                                     entry: import("./subject-entry.ts").SubjectThreadEntry;
                                     threads: import("./subject-threads-cards.ts").SubjectThreadCardEntry[];

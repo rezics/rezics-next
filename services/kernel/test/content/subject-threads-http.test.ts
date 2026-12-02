@@ -471,18 +471,18 @@ test('star bands read only disclosed standard citations and bind continuation', 
   );
   const standard = (units: number) => ({ questionId: STANDARD_QUESTION_ID, units, revision: 7 });
   const customOnly = { questionId: custom, units: 16, revision: 3 };
-  const add = (second: number, citations: ReviewVoteCitation[], boardId = publicBoard) =>
+  const add = (second: number, citations?: ReviewVoteCitation[], boardId = publicBoard) =>
     thread(subjectId, boardId, {
       kind: 'review',
       activityAt: `2026-10-27T02:30:0${second}.000Z`,
       title: 'Lantern',
-      citations,
+      ...(citations ? { citations } : {}),
     });
 
   await add(8, [standard(16)], hiddenBoard);
   const five = await add(7, [standard(17)]);
   await add(6, [customOnly]);
-  await add(5, []);
+  await add(5);
   const four = await add(4, [customOnly, standard(16)]);
   const three = await add(3, [standard(12)]);
   const zero = await add(2, [standard(0)]);

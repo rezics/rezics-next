@@ -18379,6 +18379,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             board?: string;
                             q?: string;
                             ratingQuestionId?: string;
+                            stars?: string | number;
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -18395,6 +18396,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                 reviewQuery?: {
                                     q?: string;
                                     ratingQuestionId?: string;
+                                    stars?: number;
                                 };
                                 entry: import("./subject-entry.ts").SubjectThreadEntry;
                                 threads: import("./subject-threads-cards.ts").SubjectThreadCardEntry[];

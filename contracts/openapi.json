@@ -704855,6 +704855,25 @@
           },
           {
             "in": "query",
+            "name": "stars",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
             "name": "reviewTotal",
             "required": false,
             "schema": {
@@ -706160,6 +706179,11 @@
                         "ratingQuestionId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
+                        },
+                        "stars": {
+                          "maximum": 5,
+                          "minimum": 1,
+                          "type": "integer"
                         }
                       },
                       "required": [],
