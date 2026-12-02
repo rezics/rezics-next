@@ -74,6 +74,8 @@ export const operationGroups = {
   'follow.delete': 'personal_library',
   'follow.get': 'personal_library',
   'follow.put': 'personal_library',
+  'geo.query': 'geo_read',
+  'geo.place_candidate': 'geo_manage',
   'rating.own_votes_page': 'personal_library',
   'classification_ballot.own_page': 'personal_library',
   'library_entry.list': 'personal_library',
