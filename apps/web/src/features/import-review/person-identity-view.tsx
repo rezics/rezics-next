@@ -112,10 +112,12 @@ export function ProviderPersonReview({
         }}
       >
         <fieldset disabled={locked} className="space-y-4" onChange={changed}>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2">
             {(['bangumi', 'vndb'] as const).map((source) => (
-              <fieldset key={source} className="min-w-0 space-y-2 rounded border p-4">
-                <legend>{source === 'bangumi' ? 'Bangumi · wdt:P6298' : 'VNDB · wdt:P3180'}</legend>
+              <fieldset key={source} className="min-w-0 space-y-2">
+                <legend className="font-semibold">
+                  {source === 'bangumi' ? 'Bangumi · wdt:P6298' : 'VNDB · wdt:P3180'}
+                </legend>
                 <Field>
                   <FieldLabel htmlFor={`${id}-${source}-source`}>{m.person_review_claim_source({}, o)}</FieldLabel>
                   <SharedSelect.Select
