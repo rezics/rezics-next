@@ -21,6 +21,7 @@ import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
 import type { BuyerPaymentMethodRoutes } from './buyer-payment-methods.ts';
 import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
+import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from './knowledge-collaboration.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
@@ -259,7 +260,15 @@ type ClientApp = Elysia<
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
       ? Omit<
           Routes,
-          'subjects' | 'zones' | 'definitions' | 'feedItems' | 'hostedCatalogues' | 'paymentMethods' | 'realms'
+          | 'subjects'
+          | 'zones'
+          | 'definitions'
+          | 'feedItems'
+          | 'hostedCatalogues'
+          | 'knowledge'
+          | 'accounts'
+          | 'paymentMethods'
+          | 'realms'
         > & {
           subjects: SubjectRoutes;
           realms: InstalledRealmRoutes;
@@ -267,6 +276,8 @@ type ClientApp = Elysia<
           definitions: InstalledDefinitionRoutes;
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
+          knowledge: KnowledgeCollaborationRoutes;
+          accounts: KnowledgeCollaboratorRoutes;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

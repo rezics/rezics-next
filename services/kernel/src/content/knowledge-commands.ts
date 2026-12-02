@@ -45,6 +45,7 @@ import { knowledgeAncestorPath, knowledgeNotebookOwner, knowledgeOwner } from '.
 import { insertKnowledgeOrderEntry, removeKnowledgeOrderEntry } from './knowledge-order.ts';
 import { collectKnowledgeMediaIds } from './knowledge-media-membership.ts';
 import { claimKnowledgeMedia, publishKnowledgeMedia } from './knowledge-media.ts';
+import { MediaUnavailableError } from './media.ts';
 import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
 
 const PUBLICATION_EVENT = 'com.rezics.content.knowledge.publication.changed.v1';
@@ -1044,18 +1045,20 @@ export async function reviseKnowledgeDocument(
   documentId: string,
   input: KnowledgeReviseDocumentInput,
   context: KnowledgeCommandContext,
+  collaboration?: Readonly<{ notebookId: string; authorization?: CommandAuthorization }>,
 ) {
   context = { ...context };
   input = structuredClone(input);
   const owner = await knowledgeOwner(deps.pool, documentId, context.deadline);
-  if (!owner) throw new KnowledgeNotFoundError();
+  if (!owner || (collaboration && owner.notebook_id !== collaboration.notebookId)) throw new KnowledgeNotFoundError();
   const authorization = fenceKnowledgeAuthorization(
-    await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context),
+    collaboration?.authorization ?? (await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context)),
     owner.route,
     owner.notebook_id,
     owner.owner_account_id,
     documentId,
   );
+  const isCollaborator = actor.kind === 'account' && actor.accountId !== owner.owner_account_id;
   const document = storedBody(input);
   const revisionId = newId(owner.route);
   const kind = 'content.knowledge.document.revise';
@@ -1071,6 +1074,15 @@ export async function reviseKnowledgeDocument(
       const row = current.rows[0];
       if (!row || row.notebook_id !== owner.notebook_id) throw new KnowledgeNotFoundError();
       if (row.head_revision_id !== input.expectedHeadRevisionId) throw new RevisionPreconditionError();
+      if (isCollaborator && document.mediaIds.length > 0) {
+        const previous = await tx.query<{ media_ids: string[] }>(
+          `SELECT media_ids FROM content.knowledge_revision
+           WHERE route=$1 AND document_id=$2 AND revision_id=$3`,
+          [owner.route, documentId, row.head_revision_id],
+        );
+        const allowed = new Set(previous.rows[0]?.media_ids);
+        if (document.mediaIds.some((mediaId) => !allowed.has(mediaId))) throw new MediaUnavailableError();
+      }
       await tx.query(
         `INSERT INTO content.knowledge_revision
           (route,document_id,revision_id,title,language,canonical_bytes,body_sha256,licence,subject_ids,author_account_id,recorded_transaction_id,created_at,reference_manifest,copy_provenance,media_ids)
@@ -1099,7 +1111,9 @@ export async function reviseKnowledgeDocument(
         documentId,
         revisionId,
       ]);
-      await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
+      if (!isCollaborator) {
+        await claimKnowledgeMedia(tx, { mediaIds: document.mediaIds, documentId, revisionId, author: actor });
+      }
       return {
         value: { documentId, revisionId },
         events: [
