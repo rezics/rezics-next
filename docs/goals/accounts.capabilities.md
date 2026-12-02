@@ -13,8 +13,9 @@ The [Accounts contract](../accounts.md#launcher-device-authorization) and
   and refusal of a stale review. The Launcher tests exercise the headless entry over its fixture HTTP issuer,
   the Library call, optional revocation, and device polling cadence.
 - The native Auth test binds distinct browser sessions and accounts to two outstanding device requests. It covers
-  denial, expiry, pacing, missing grant, one-time exchange, signed claims, targeted native session cleanup and
-  the other account's unchanged floor. Run `bun run --cwd services/auth check test/device-authorization.test.ts`.
+  denial, expiry, pacing, missing grant, one-time exchange, signed claims and the other account's unchanged
+  floor. It also exercises cancellation after browser sign-out and ownership of Security session revocation.
+  Run `bun run --cwd services/auth check test/device-authorization.test.ts`.
 - The native Access tests use ordinary Global grant and revoke and read the original bearer after a device
   floor advance. Run the Kernel check selectors `test/access/gates/granting.test.ts` and
   `test/access/grant-event-schemas.test.ts` through the shared placement.
