@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { relationFixture, relationProperty, relationActor, relationRole } from '../src/kernel/fake/catalogue-relations';
+import { classificationCandidateSlot } from '../src/features/catalogue/character-classification-review';
 import { candidateContext } from '../src/subject/candidates';
 import {
   relationFields,
@@ -25,15 +26,30 @@ const confirmation = (
   rank: 'preferred',
 });
 
+test('classification contribution and review use the released Concept target slot', () => {
+  const fixture = relationFixture();
+  const target = {
+    property: { id: 'schema:genre' },
+    value: { type: 'value' as const, content: relationActor },
+    qualifiers: [],
+    references: [],
+  };
+
+  expect(relationFields(fixture.descriptor, 'en').some((field) => field.id === 'schema:genre')).toBe(true);
+  expect(relationHasTargetSlot('schema:keywords', { group: 'classification' })).toBe(true);
+  expect(relationHasTargetSlot('schema:gamePlatform', { group: 'classification' })).toBe(false);
+  expect(classificationCandidateSlot(target, fixture.release)).toEqual({ target: relationActor });
+  expect(
+    classificationCandidateSlot({ ...target, property: { id: 'schema:gamePlatform' } }, fixture.release),
+  ).toBeUndefined();
+});
+
 test('Contribute and review a relation or qualified credit in its exact slot through the existing API and reader with honest failure states', async () => {
   const fixture = relationFixture();
   const read = await fixture.transport.read(fixture.slot);
   if (!read.ok || !read.page) throw new Error('Expected exact-slot review');
   expect(read.page.candidates.map((item) => item.id)).toEqual([fixture.candidate.id]);
   expect(read.fields.find((field) => field.id === relationProperty)?.slotKey).toBe('wdt:P453');
-  expect(relationFields(fixture.descriptor, 'en').some((field) => field.id === 'schema:genre')).toBe(true);
-  expect(relationHasTargetSlot('schema:keywords', { group: 'classification' })).toBe(true);
-  expect(relationHasTargetSlot('schema:gamePlatform', { group: 'classification' })).toBe(false);
   expect(fixture.calls.find((call) => call.path.endsWith('/candidates'))?.query).toMatchObject({
     property: relationProperty,
     target: relationActor,
