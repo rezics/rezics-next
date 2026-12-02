@@ -1,4 +1,5 @@
 import { normalizeReviewTitle, parseSubjectReviewQuery, type SubjectReviewQuery } from '@rezics/composition';
+import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ProblemError } from '../http/problem-error.ts';
 import { revisionCitations } from './review-citations.ts';
 import { assertCurrentRatingQuestionSelection, resolveRatingQuestionSelection } from './review-context-eligibility.ts';
@@ -86,6 +87,7 @@ function binding(subjectId: string, input: SubjectThreadPageInput, actor: Actor)
       viewer: actor.kind === 'account' ? actor.accountId : null,
       ...(input.boardId === undefined ? {} : { boardId: input.boardId }),
       ...input.reviewQuery,
+      ...(input.reviewQuery?.q === undefined ? {} : { reviewText: 1 }),
     },
   };
 }
@@ -191,11 +193,20 @@ function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
     thread.availability === 'available' &&
     opening.availability === 'available' &&
     opening.visibility === 'published' &&
-    (query.q === undefined || (thread.title !== null && normalizeReviewTitle(thread.title).includes(query.q))) &&
+    (query.q === undefined || matchesReviewText(thread.title, opening.body, query.q)) &&
     // The exact Subject read has already removed citations the viewer cannot read.
     (query.ratingQuestionId === undefined ||
       revisionCitations(opening).some((citation) => citation.questionId === query.ratingQuestionId))
   );
+}
+
+function matchesReviewText(
+  title: string | null,
+  body: Extract<ThreadView['firstPost'], { availability: 'available' }>['body'],
+  query: string,
+): boolean {
+  if (title !== null && normalizeReviewTitle(title).includes(query)) return true;
+  return documentTextOutsideSpoilers(body).some((text) => normalizeReviewTitle(text).includes(query));
 }
 
 /** Pages a bounded subject/place/kind index range and discloses every candidate before returning it. */

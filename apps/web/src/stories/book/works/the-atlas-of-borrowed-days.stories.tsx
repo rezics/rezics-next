@@ -184,7 +184,7 @@ export const CommunityReviewDisclosure: Story = {
 };
 
 export const CommunityReviewSearch: Story = {
-  name: 'Interaction · search published review titles',
+  name: 'Interaction · search published reviews',
   tags: ['interaction'],
   render: () => <BookStory />,
   play: async (context) => {
@@ -206,8 +206,8 @@ export const CommunityReviewSearch: Story = {
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
     await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.subject_community_more() }));
     await waitFor(() => expect(within(reviewRegion()).queryByRole('link', { name: bookReviewTitles[0]! })).toBeNull());
-    await search(reviewRegion(), 'city worth');
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
+    await search(reviewRegion(), 'whose cloth went around a parcel');
+    await expect(await canvas.findByRole('link', { name: bookReviewTitles[5]! })).toBeVisible();
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
   },
 };

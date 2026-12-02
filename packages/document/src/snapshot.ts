@@ -335,6 +335,35 @@ export function documentText(snapshot: DocumentSnapshot, mentionText?: (accountI
     .join('\n');
 }
 
+/** Authored text runs for matching. Spoilers, atomic inline nodes and block edges break a run. */
+export function documentTextOutsideSpoilers(snapshot: DocumentSnapshot): string[] {
+  const runs: string[] = [];
+  let parts: string[] = [];
+
+  const endRun = () => {
+    if (parts.length === 0) return;
+    runs.push(parts.join(''));
+    parts = [];
+  };
+
+  const visit = (node: DocumentNode) => {
+    if (node.marks?.some((mark) => mark.type === 'spoiler')) {
+      endRun();
+      return;
+    }
+    if (node.type === 'text') {
+      if (node.text) parts.push(node.text);
+      return;
+    }
+    endRun();
+    for (const child of node.content ?? []) visit(child);
+    endRun();
+  };
+
+  visit(snapshot.doc);
+  return runs;
+}
+
 export function hasDocumentContent(snapshot: DocumentSnapshot): boolean {
   parseDocument(snapshot);
   const visit = (node: DocumentNode): boolean =>
