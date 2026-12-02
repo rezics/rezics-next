@@ -115,6 +115,11 @@ and A/B/A. Replacement synchronously removes titles, addresses, predecessors and
 identity also prevent late work from settling. Locale replacement and disposal retire the window. Signed out,
 denied, stale and unavailable reads never appear as successful empty pages. Unknown session state stays loading.
 
+Keyboard paging and recovery keep focus on the Books region while its controls are loading. When the read settles,
+focus returns to the same action if available or to the first enabled action. Unavailable reads focus Retry and
+stale reads focus the newest-page action. Pointer activation leaves natural browser focus. Moving focus away or
+replacing the reader, authorization, locale or route visit cancels the pending handoff.
+
 Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
 address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
 Catalogue, publication revision and occurrence; no latest-publication or latest-chapter fallback is allowed. The
