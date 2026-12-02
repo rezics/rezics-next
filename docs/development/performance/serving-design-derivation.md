@@ -66,6 +66,86 @@ The application must price an admitted complex query's candidate proof and compe
 returns an empty page. [Measured Board and Search paths](relationship-search.md) ·
 [Complete Detail observations](public-detail-batching.md)
 
+### Catalogue search reference and decision
+
+Vinted reported a production peak near 20,000 search requests/s at p99 below 150 ms for roughly
+one billion active listings. Its 60 content nodes each had 128 cores and 512 GB RAM. The independent
+Flink-to-Vespa update path took 4.64 seconds at p99. It feeds indexed listing changes continuously
+while queries use a stable gateway contract. [Vinted production search](https://vinted.engineering/2024/09/05/goodbye-elasticsearch-hello-vespa/)
+
+On 12 million sampled listings, eBay's category-local index reduced engine query p95 from 57 to
+30.2 ms and increased throughput by about 30% at 80% CPU. Its constrained-query p95 went from 61.6
+to 27.6 ms. Typesense reports 46 queries/s and 28 ms mean engine processing on a 4-vCPU node serving
+28 million books, and 250 queries/s on an 8-vCPU three-node HA cluster with 3 million products.
+Its search API applies indexed categorical and numeric filters and returns facets with the ranked
+candidates. Target reports under 50 ms p95 for its deployed reranking stage after retrieval.
+[eBay index experiment](https://innovation.ebayinc.com/stories/making-e-commerce-search-faster/) ·
+[Typesense benchmarks](https://typesense.org/docs/overview/benchmarks.html) ·
+[Typesense search API](https://typesense.org/docs/latest/api/search.html) ·
+[Target production ranking](https://arxiv.org/abs/2602.23530)
+
+An Aqurate-run browser study of 55 shops reports 143 ms p95 for Algolia and 140 ms for Doofinder
+for API plus rendering of search-as-you-type suggestions. Those are medians of each vendor's
+per-shop results from one location with short queries and the input debounce excluded. Published
+fleet, engine, reranking and suggestion timings answer different questions from our full first page
+with exact continuation and live authorization while durable creates run on host A.
+[Live-shop browser study](https://aqurate.ai/en/blog/how-fast-is-ecommerce-site-search-we-tested-6-vendors-on-55-live-shops)
+
+Open Library illustrates the domain response contract without publishing a latency benchmark. Its
+Solr-backed response supplies Work and Edition fields for several books in one page. Archive availability
+is an explicit extra request operand. It distinguishes edition language preference from a language filter.
+[Open Library Search API](https://openlibrary.org/dev/docs/api/search)
+
+For the ordinary Book interaction, measure from the user's submitted title or filter edit to a complete,
+clickable, correctly ranked page. The initial engineering target is p95 at or below 200 ms for the first
+usable page in a near-region desktop browser with ordinary publication running. Also report the next
+page and open-to-readable Detail, warm and cold, guest and signed in. Include 503s, incorrect results
+and dropped work in the outcome counts. Keep the existing 100 ms public-read budget on its specified
+workload and the single-A mix of 750 exact Detail, 150 exact Search, and 100 durable Create responses/s.
+Grade durable Create acknowledgement and acknowledgement-to-public-visibility separately, using the
+existing Search freshness requirements. A withdrawal must prevent disclosure immediately. Report time
+until new searches serve the correct surviving page after the changed copy is ready, without waiting for
+a replacement catalogue. [Public reads and concurrency](../../../scripts/performance/README.md#public-read-latency) ·
+[Performance acceptance](../../goals/performance.md#acceptance) ·
+[Search freshness and recovery](../../goals/search.capabilities.md#freshness-and-recovery)
+
+Have the ordinary publisher own the ready family view and advance its source and index proof from
+committed changes. Keep the mixed scorer, title match evidence, and indexed tag and word-count candidates.
+For a complete foreground page, target one ranked engine search after opening or resuming the PIT,
+plus bounded native admission and one batched current owner check of the page's actual dependencies.
+Permit bounded refill where required for a full page. Share the published proof across literals.
+Use the same physical identity, definition and authority boundaries on continuation. A relevant
+withdrawal, a change that can introduce a higher-ranked result, or an uncertain writer outcome must
+stop disclosure from any cut that cannot prove the exact result. The prior physical generation remains
+usable while its exact proof remains current. Background workers own full rebuild and replay.
+[OpenSearch point in time](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/) ·
+[Atomic alias changes](https://docs.opensearch.org/latest/im-plugin/index-alias/)
+
+The real withdrawal control found the hidden document absent on the active generation while a
+guest repair still stopped at 3,707/4,096 after 30 seconds. Forcing a new shared ACK reached
+577/4,096 in the same window and was reverted. First require one exact settled change to restore
+two independent query forms on the same shared parent and refuse the pre-change cursor. Use a
+focused positive control with a different guest definition and a negative control with an unsettled
+or foreign change. The reader-side bounded suffix draft is a proof-boundary probe. Repeating its
+ledger verification at capture, handoff, START and FINAL spends at least 797 of the 1,000 input keys
+before registration, custody or returned candidates. Checking 50 distinct Books in 50 homes adds at
+least 203 keys at FINAL, so the draft cannot serve even that valid page. Verify the delta in the
+publisher once and have readers check the compact exact receipt and current guards.
+[Native withdrawal control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-withdrawal-parent-native-d9dbbc68e1af.log) ·
+[Rejected full repair](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-reconcile-current-7bb57451beb3.log)
+
+Separately compare the same complete warmed results through the physical engine, retained Kernel page
+and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
+candidate validation, detail composition and FINAL. A warm title trace made 109 PostgreSQL submissions
+for one successful hit. The first paired observations should isolate fixed validation and response
+assembly on small pages. Include one paired engine replay with profiling on
+and off, since the installed mixed reader requests the Profile API for every ranked batch. Keep exact
+order, match evidence and examined-work accounting while evaluating the profiler's cost. Change the
+largest measured interval first and rerun the same bounded comparison before commissioning another
+full load window. [Warm Search trace](relationship-search.md) ·
+[Mixed ranked dispatch](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[OpenSearch profiling cost and exclusions](https://docs.opensearch.org/latest/api-reference/search-apis/profile/)
+
 Consider two publication mechanisms against the same guest request and stock score view.
 
 | Mechanism | Prediction | Reject when |
