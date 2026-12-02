@@ -37,6 +37,13 @@ Thread poll. The Thread offers a return only when its current Board belongs to t
 retains the platform grant. That return restores the exact status and cursor. Catalogue Search uses its own return
 allowlist and cursor.
 
+## Realm discussion tags
+
+The existing Tags visit takes `tag`, `tagCursor` and `threadCursor`. Its native producer is scoped to the mounted
+Realm and current account grant. Selecting a tag uses the native discussion filter and preserves the directory
+coordinate. Tags whose topic count is unavailable still support exact selection. The same presentation renders the
+Realm Storybook observation when one is supplied for that Realm. The Catalogue and its Search return are independent.
+
 ## Rating meaning and unavailable seams
 
 Decision: RealmHome provides no authorized rating choices or readiness, so rating discovery opens

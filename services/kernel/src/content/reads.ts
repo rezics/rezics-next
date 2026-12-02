@@ -1535,7 +1535,7 @@ async function disclose(
   subjectScope?: { subjectId: string; placeId: string },
   threadReference = threadDetail,
   beforeFinal?: () => Promise<void>,
-  metadataOnly: false | 'draft' | 'post' | 'opening' = false,
+  metadataOnly: false | 'draft' | 'post' | 'opening' | 'published-opening' = false,
   retain?: RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
   opening?: ScopedOpening,
 ): Promise<Anchored<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | null>> {
@@ -1675,7 +1675,7 @@ async function disclose(
         board: { id: board.value!.id, title: board.value!.title?.slice(0, 512) ?? null, realmId: board.value!.realmId },
       };
     }
-    if (metadataOnly === 'post' || metadataOnly === 'opening') {
+    if (metadataOnly === 'post' || metadataOnly === 'opening' || metadataOnly === 'published-opening') {
       const post = current.posts[0];
       const revision = current.revision;
       if (erased || withheld || revision.availability !== 'available') return null;
@@ -1683,6 +1683,14 @@ async function disclose(
         metadataOnly === 'opening' &&
         (current.thread.availability !== 'available' ||
           (current.thread.visibility !== 'published' && current.thread.visibility !== 'protected'))
+      )
+        return null;
+      if (
+        metadataOnly === 'published-opening' &&
+        (current.thread.availability !== 'available' ||
+          current.thread.visibility !== 'published' ||
+          post.visibility !== 'published' ||
+          post.id !== current.thread.first_post_id)
       )
         return null;
       if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
@@ -2167,6 +2175,31 @@ export async function readThreadOpeningMetadata(
   );
   const value = observed.value;
   return value && 'documentKind' in value && 'sha256' in value ? value : null;
+}
+/** Retain the current published opening under ordinary viewer disclosure and its exact Realm. */
+export async function readPublishedThreadOpeningMetadata(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext & { authorRealmId: string },
+  retain: RetainContentRead<NativePostMetadata>,
+): Promise<Anchored<NativePostMetadata | null>> {
+  return withRealmDisclosureScope(
+    async () =>
+      (await disclose(
+        dependencies,
+        threadId,
+        context,
+        undefined,
+        undefined,
+        true,
+        undefined,
+        undefined,
+        true,
+        undefined,
+        'published-opening',
+        retain as RetainContentRead<PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata>,
+      )) as Anchored<NativePostMetadata | null>,
+  );
 }
 /** Subject listings use the same final thread, post, board and Access checks as exact thread reads, then
  * confirm the current subject reference and board's current Global/Realm placement in that snapshot. */

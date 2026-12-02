@@ -5178,6 +5178,7 @@ CREATE TABLE content.realm_subject_candidate (
     live boolean NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
+    public_concept boolean DEFAULT false NOT NULL,
     CONSTRAINT realm_subject_candidate_check CHECK (((terminal_id IS NULL) = (identity_epoch IS NULL))),
     CONSTRAINT realm_subject_candidate_identity_epoch_check CHECK (((identity_epoch IS NULL) OR (identity_epoch >= 0))),
     CONSTRAINT realm_subject_candidate_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
@@ -8402,6 +8403,13 @@ CREATE INDEX realm_subject_candidate_unresolved ON content.realm_subject_candida
 --
 
 CREATE INDEX realm_subject_identity_work_pending ON content.realm_subject_identity_work USING btree (route, source_partition, source_epoch, source_position, event_id) WHERE (NOT complete);
+
+
+--
+-- Name: realm_thread_tag_selection; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX realm_thread_tag_selection ON content.realm_subject_candidate USING btree (route, realm_id, terminal_id, thread_id) WHERE (active AND (kind = 'discussion'::text) AND public_concept AND (original_id = terminal_id));
 
 
 --
