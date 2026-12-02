@@ -20,23 +20,42 @@ work-budget semantics.
 
 ## Reading-first Overview
 
-Decision: admitted Book, literary Series/Edition, Game and Screen readers share one presentation projection:
-recognizable identity and primary Library/reading actions; synopsis and important domain facts; the supplied native
-rating and up to three admitted reviews; then domain exploration. Long text expands in place. Keep Book bibliography,
-editions and series in their existing destinations, Game platforms and release browsing, and Screen seasons,
-episodes and personal progress with their native owners. Detailed relations retain canonical tabs even when their
-former preview fitted on Overview. No new preference, authority, aggregate or subject fact is inferred.
+Catalogue detail pages share REZICS typography, surfaces, media and action controls. The admitted catalogue family
+determines the order of information. Each family reuses its existing release, community and personal action owners.
+
+- **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
+  contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
+  column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
+  view navigation arrives. The Overview tab begins with the admitted author and contributor material, followed by
+  related works and community content. Narrow screens use document flow for the same content and actions.
+- **Screen.** Lead with identity and the admitted rating, media, synopsis and principal credits. Give the admitted cast,
+  episodes, community and full facts their own regions and existing destinations.
+- **Game.** Lead with admitted media, a short description, release and platform information, principal credits and
+  available REZICS actions. Put long descriptions, related releases, specifications and reviews in lower sections.
+- **Software.** Lead with identity, an admitted icon, short description and available actions. Follow with admitted media,
+  About, and release, version, licence and other available details. Automated accounts keep their account presentation.
+
+Principal contributor groups can show multiple independently linked people or organizations, with admitted roles and
+native ordering. Keep Book bibliography, editions and series, Game platforms and releases, and Screen seasons,
+episodes and progress with their existing destination owners. Detailed relations retain canonical tabs when their
+previews fit. Use only supplied facts, counts, media and action availability.
+
+Dense facts use compact label and value rows with separators. A row with a fuller destination has a link with a
+trailing chevron. Individual values may keep independent links. A row whose values are complete has no navigation
+indicator unless it has a destination. In-place reading expansion uses visible action text such as Read more and
+Show less, with a keyboard-accessible control and an intact rich body. Leading arrow or triangle markers do not
+serve as disclosure controls.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
 omits that section, community navigation can still expose an admitted Reviews view. Discussion and Lists keep
 their own navigation on either overview.
 
-The page projection uses already planned composition slots and never changes native reads, ids, order within a
-stream, counts, Context, historical evidence or bounded return addresses. Game and Screen extensions disclose
-secondary credits, relations and exact window/provenance information in place. Tags, names, editorial controls,
-Sources and Context tools remain mounted in an accessible Details disclosure after primary reading. Currentness,
-permission and unknown-command-outcome warnings stay beside their affected actions; attribution remains available
-with its media or evidence. Loading, absent, denied and retry states keep their existing section owners.
+The page projection uses already planned composition slots and preserves native reads, ids, order within a stream,
+counts, Context, historical evidence and bounded return addresses. Game and Screen link to existing secondary credit
+and relation destinations where available. Tags, names, editorial controls, Sources and Context tools stay reachable
+after primary reading. Keep currentness, permission and unknown-command-outcome warnings beside their affected actions.
+Attribution remains available with its media or evidence. Loading, absent, denied and retry states keep their existing
+section owners.
 
 Supplied display labels and language tags are preserved. A missing shelf Type label uses localized shelf guidance,
 never a compact Type identifier or an invented name; the exact Type stays in its existing destination address and
@@ -1662,8 +1681,8 @@ Refreshing the public result keeps the open confirmation and ownership declarati
   A value the page cannot present is left out of the reading view and remains available in Details.
 - **Every list is traversable.** A preview shows a few items, an exact or "at least" count, and a link to the full
   view. A full view pages with a continuation, never a fixed slice.
-- **One type system, no per-vertical code.** Which views and sections a type shows comes from its presentation
-  template and the data that exists, never from a branch on the type's name.
+- **One type system.** The presentation template and admitted data supply views and sections. Family layouts place
+  those sections and their controls for the reader's task.
 - **The page works without JavaScript.** Every view is a server-rendered URL; personal controls hydrate on top.
 - **Honest states.** A section whose read failed says so in a sentence with a retry; it is not silently empty and it
   does not break the rest of the page. A contested fact shows as unresolved, with a link to the competing claims.
@@ -1744,8 +1763,9 @@ as catalogue subjects (an author imported from a source), as accounts, or both. 
 
 ## Overview
 
-The overview answers "what is this, is it for me, and what do I do next" in the first viewport, then previews every
-other view. Sections a type does not support are left out; the rest keep this order and stable anchors.
+The overview answers "what is this, is it for me, and what do I do next" in the first viewport. The default section
+order below supplies stable anchors. The [reading-first layouts](#reading-first-overview) arrange the admitted sections
+for Book, Screen, Game and Software. Omit sections that the type does not support.
 
 Decision: render the existing composition-owned header and primary actions once before specialist readers, then render every remaining composition node once in its supplied order.
 
@@ -1766,8 +1786,8 @@ Decision: render the existing composition-owned header and primary actions once 
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
    controls without clipping focusable content. An unavailable document keeps its actual unavailable state; a short
    description may accompany it. The first eight template-selected fact groups show at most three values each, with
-   up to six ordinary tags and six spoiler-gated tags. Details remains complete, including all additional values,
-   qualifiers, references and tags, and About links to it. Spoiler buttons name their current Show / Hide action.
+   up to six ordinary tags and six spoiler-gated tags. Link shortened fact rows to the complete Details, including all
+   additional values, qualifiers, references and tags. Spoiler buttons name their current Show / Hide action.
 3. **Parts.** For types with parts: the next part for this reader, then the ordered list preview.
 4. **Relations.** Related subjects grouped by relation group (order, derivation, world, membership), each with
    cover, title, relation label and date. Series order is shown as order, not as a list of links.

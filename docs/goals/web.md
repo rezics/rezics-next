@@ -26,6 +26,10 @@ authorization and money contracts. Source, installation, checks, visual review, 
   shared UI/document components provide a usable shell in every launch locale.
 - Every launch vertical has subject pages from shared definitions/composition, search, facets and typeahead, plus
   boards, threads, posting/replies and scoped community, Zone, moderation and notification surfaces.
+- Book, Screen, Game and Software details follow the [subject layout contract](../subject-pages.md#reading-first-overview).
+  Desktop and phone acceptance covers the Book sticky cover handoff to tabs, multiple independently linked contributors,
+  compact facts with real destinations and visibly labelled in-place text expansion. Review populated and sparse
+  examples and preserve the installed action and return paths.
 - Collections, personal Library, independent labels, holdings, progress and explicit publication work through their
   real APIs. Filters remain available wherever the common Collection abstraction appears.
 - Book discovery/catalogue, personal Library, complete books and hosted-novel authoring and reading work through
