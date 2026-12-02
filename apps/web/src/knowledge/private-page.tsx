@@ -111,9 +111,10 @@ import type {
   KnowledgePublicationResult,
 } from './publication';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
-import { knowledgeNavigationBinding } from './navigation-return';
+import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
 import type { KnowledgeHistoryBacklinks } from './backlinks-panel';
+import { referenceRepairNavigationContext } from './reference-repair-selection';
 import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './history';
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
@@ -135,7 +136,8 @@ function knowledgeNewNotePath(path: string, address: KnowledgePrivateNewAddress)
   return `${path}?${search}`;
 }
 function knowledgeAuthoringNavigationContext({ pathname, search }: AuthoringLocation): string {
-  if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new')) return pathname;
+  if (!pathname.replace(/\/$/, '').endsWith('/knowledge/new'))
+    return referenceRepairNavigationContext({ pathname, search });
   const child = parseKnowledgeChildNoteAddress(search);
   if (child) return knowledgeNewNotePath(pathname, { kind: 'create', child });
   const subject = parseKnowledgePrivateSubjectSearch(search);
@@ -2267,6 +2269,7 @@ function PrivateKnowledgeEditor({
                   backlinks: {
                     admission: access.backlinks ?? 'unavailable',
                     ownedAdmission: access.listNotebooks,
+                    repairAdmission: access.revise,
                     ...operations.backlinks,
                   },
                 }
@@ -2576,14 +2579,7 @@ export function KnowledgePrivatePage({
   let exposureRevision = 'closed';
   if (exposureSnapshot.state === 'signed-in' && exposureSnapshot.observation.subject === viewer) {
     const key = viewerExposureQuery(exposureSnapshot.observation).queryKey;
-    const state = queryClient.getQueryState(key);
-    exposureRevision = JSON.stringify([
-      exposureSnapshot.observation.id,
-      state?.status,
-      state?.dataUpdateCount,
-      state?.dataUpdatedAt,
-      state?.isInvalidated,
-    ]);
+    exposureRevision = knowledgeOwnerExposureRevision(exposureSnapshot.observation, queryClient.getQueryState(key));
   }
 
   let access: KnowledgePrivatePageAccess;

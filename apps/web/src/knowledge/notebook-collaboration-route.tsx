@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useOperationAdmission } from '../kernel/exposure';
+import { operationIsAdmitted, useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -28,6 +28,8 @@ import {
   reviseKnowledgeCollaborativeHead,
 } from './private-server';
 
+const collaborationOperation = 'knowledge_notebook.collaboration';
+
 function headers(csrfToken: string) {
   return { 'X-CSRF-Token': csrfToken };
 }
@@ -39,36 +41,32 @@ function useCollaborationVisit(notebookId: string) {
   const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const lifetime = viewerExposureLifetime(queryClient);
   const exposure = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
-  const admission = useOperationAdmission('knowledge_notebook.collaboration');
+  const admission = useOperationAdmission(collaborationOperation);
   const locale = getLocale();
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   const observation =
     exposure.state === 'signed-in' && exposure.observation.subject === viewer ? exposure.observation : null;
-  const exposureKey = observation ? viewerExposureQuery(observation).queryKey : undefined;
-  function version() {
-    const state = exposureKey ? queryClient.getQueryState(exposureKey) : undefined;
-    return JSON.stringify([
-      observation?.id,
-      state?.status,
-      state?.dataUpdateCount,
-      state?.dataUpdatedAt,
-      state?.isInvalidated,
-    ]);
-  }
-  const exposureRevision = version();
   const visit = useMemo(() => {
     if (admission !== 'available' || !isKnowledgeId(viewer) || !csrfToken || !observation) return null;
     const expected = { viewer, csrfToken };
-    const binding = knowledgeNavigationBinding(viewer, csrfToken, sessionRevision, exposureRevision, locale);
+    const binding = knowledgeNavigationBinding(viewer, csrfToken, sessionRevision, String(observation.id), locale);
+    const exposureKey = viewerExposureQuery(observation).queryKey;
     const current = () => {
       const present = lifetime.getSnapshot();
+      const cached = queryClient.getQueryState(exposureKey);
+      const proof = cached?.data;
+      // Focus refreshes can update unrelated operations while keeping this visit admitted.
       return (
         source.snapshot() === sessionRevision &&
         present.state === 'signed-in' &&
         present.observation.id === observation.id &&
         present.observation.subject === viewer &&
-        version() === exposureRevision &&
+        cached?.status === 'success' &&
+        proof?.subject === viewer &&
+        proof.state !== 'denied' &&
+        proof.state !== 'unavailable' &&
+        operationIsAdmitted(collaborationOperation, proof.admitted) &&
         getLocale() === locale
       );
     };
@@ -85,7 +83,7 @@ function useCollaborationVisit(notebookId: string) {
       return () => unsubscribe.forEach((stop) => stop());
     };
     return { expected, binding, current, subscribeRetirement, notebookId };
-  }, [admission, viewer, csrfToken, sessionRevision, exposureRevision, locale, notebookId]);
+  }, [admission, viewer, csrfToken, sessionRevision, observation, queryClient, source, lifetime, locale, notebookId]);
   const [checked, setChecked] = useState<{ visit: NonNullable<typeof visit>; read: KnowledgeCollaborationRead } | null>(
     null,
   );
