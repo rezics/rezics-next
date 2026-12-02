@@ -1,0 +1,133 @@
+import { Star } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
+import { m } from '../../paraglide/messages.js';
+import { websiteSignInHref } from '../../session/return-target';
+import type { RatingControlState } from './rating-control';
+import { QUESTION, validRatingUnits, type RatingQuestion } from './subject-ratings';
+
+const stars = [1, 2, 3, 4, 5] as const;
+
+export function bookStarUnits(question: RatingQuestion): number[] | undefined {
+  const { min, max } = question.scale;
+  if (question.id !== QUESTION || max <= min) return;
+  const choices = stars.map((star) => min + ((max - min) * star) / stars.length);
+  if (choices.every((units) => validRatingUnits(units, question.scale))) return choices;
+}
+
+function StarMark({ portion }: { portion: number }) {
+  return (
+    <span className="relative block size-7" aria-hidden="true">
+      <Star className="size-full" />
+      <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: portion * 100 + '%' }}>
+        <Star className="size-7 max-w-none fill-current" />
+      </span>
+    </span>
+  );
+}
+
+export function BookRatingStars({
+  choices,
+  nativeMin = 0,
+  state,
+  locked = false,
+  locale,
+  returnTo,
+  onSet,
+  onClear,
+}: {
+  choices?: readonly number[] | undefined;
+  nativeMin?: number;
+  state: RatingControlState;
+  locked?: boolean;
+  locale: string;
+  returnTo: string;
+  onSet?: (units: number) => void;
+  onClear?: () => void;
+}) {
+  const options = { locale: locale as never };
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const units = state.kind === 'ready' ? state.units : null;
+  const maximum = choices?.[4];
+  const rated =
+    units !== null && maximum !== undefined && maximum > nativeMin
+      ? Math.max(0, Math.min(5, ((units - nativeMin) * 5) / (maximum - nativeMin)))
+      : 0;
+  const label = m.subject_book_rate_label({}, options);
+  const marks = stars.map((star) => {
+    const choice = choices?.[star - 1];
+    const portion = Math.max(0, Math.min(1, rated - star + 1));
+    const mark = <StarMark portion={portion} />;
+    if (state.kind !== 'ready' || !onSet || choice === undefined)
+      return (
+        <span
+          key={star}
+          data-slot="book-rating-star"
+          className="flex size-11 items-center justify-center"
+          aria-hidden="true"
+        >
+          {mark}
+        </span>
+      );
+    return (
+      <Button
+        key={star}
+        type="button"
+        variant="ghost"
+        size="icon"
+        data-slot="book-rating-star"
+        disabled={locked}
+        aria-pressed={units === choice}
+        aria-label={m.subject_book_rate_stars({ stars: number.format(star) }, options)}
+        className={cn('size-11 p-0 text-muted-foreground [&_svg]:size-7', portion > 0 && 'text-primary')}
+        onClick={() => {
+          if (choice !== units) onSet(choice);
+        }}
+      >
+        {mark}
+      </Button>
+    );
+  });
+  return (
+    <div
+      data-slot="book-rating-stars"
+      data-state={state.kind}
+      className="flex min-w-0 flex-col items-center gap-1.5 text-center"
+    >
+      {state.kind === 'signed-out' ? (
+        <a
+          className="flex max-w-full flex-col items-center gap-1.5 rounded-md text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          href={websiteSignInHref(returnTo)}
+          aria-label={m.subject_rating_control_signed_out({}, options)}
+        >
+          <span className="flex max-w-full flex-wrap justify-center">{marks}</span>
+          <span className="text-sm">{label}</span>
+        </a>
+      ) : (
+        <>
+          <div
+            role="group"
+            aria-label={label}
+            className="flex max-w-full flex-wrap justify-center text-muted-foreground"
+          >
+            {marks}
+          </div>
+          <p className="text-sm text-muted-foreground" role="status">
+            {state.kind === 'unknown'
+              ? m.subject_rating_control_preparing({}, options)
+              : state.kind === 'unavailable'
+                ? m.subject_rating_control_unavailable({}, options)
+                : units === null
+                  ? label
+                  : m.subject_book_rating_current({ stars: number.format(rated) }, options)}
+          </p>
+          {state.kind === 'ready' && state.units !== null && onClear && (
+            <Button type="button" variant="link" size="sm" disabled={locked} onClick={onClear}>
+              {m.subject_rating_control_clear({}, options)}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -16,19 +16,20 @@ and five external link rows. The first screenshot started around y=396 at 1,280 
 prior public REZICS rich playback had account and catalogue controls ahead of the Images section, lacked the
 native Gallery and Releases data, and opened About through its own story play function.
 
-| Reference                    | REZICS rendering in the Software demo                                                                                                                                                                       |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App identity and acquisition | A square native cover with the app name, supplied description, one cited type and the exact `schema:url` website action. The separate native usage action retains its sign-in gate and `softwareId` filter. |
-| Compact metadata             | Version and supported publication date from the exact current release, and an independently cited application licence.                                                                                      |
-| Screenshot carousel          | Three synthetic `rezics:galleryImage` entries with captions, positions and media credit. One selected image; numbered selectors, arrows and the native inspector.                                           |
-| About and current version    | The existing Summary disclosure keeps About collapsed during the initial visit. An exact current release supplies version, a canonical release address and source evidence.                                 |
-| External links               | Five disclosed web destinations in factory-projected URL and exact-match rows. The fixture supplies full URLs and the Details view links to the same facts.                                                 |
-| Mobile                       | The same section order, a wrapping fact strip and usable numbered media controls.                                                                                                                           |
+| Reference | Rich Software Demo | Published app |
+| --- | --- | --- |
+| App identity and acquisition | Original icon, app name, fictional publisher, downloadable descriptor, and Manual install. | Native cover and title, admitted description and the exact `schema:url` website action. The usage action retains its sign-in gate and `softwareId` filter. |
+| Compact metadata | Six fictional, independently explained metrics. | Current version, publication date and cited application licence when available. |
+| Screenshot carousel | Three ordered and credited `rezics:galleryImage` records, with dot controls, previous and next actions, and native inspection. | The same controls render admitted screenshots. Artwork permission, availability and attribution apply to each selection. |
+| About and current version | Two visible About paragraphs and one release panel. The long-text story opens and closes the native disclosure. | The native Summary provides text. The exact current release links to its own record and source. |
+| Links and afterword | Five fictional addresses, five search tags and two supported-architecture examples. | Independently admitted URL facts and their Details addresses. |
+| Phone | Centered identity, full-width acquisition group on the content rail, 2 × 3 stats, and a full-width media stage. | The same sequence and rail, with available facts and actions. |
 
-The released Software type lacks a typed install or package destination, publisher, verification, size, price,
-risk, support, age, and download-population fields. A website or exact-match URL does not establish those facts.
-The fixture exercises an application with a project URL and no install destination. Its URLs are reserved
-fictional addresses. The release contract establishes the app relation, version, date and cited licence.
+The released Software contract lacks typed install and package destinations, publisher, verification, download
+size, price, risk, support, age recommendation, architecture availability and download totals. The
+`schema:url` and exact-match facts supply independent web destinations. The release contract supplies the
+app relation, version, date and cited licence. The signed-out and sparse stories exercise the published
+fallback and preserve the existing artwork and release admission rules.
 
 ## Native boundaries
 
@@ -68,3 +69,31 @@ Built-in ImageGen produced the [app icon](../../../../.storybook/media/0193e100-
 The prompts request an original fictional Fieldnotes app with a deep-teal notebook sidebar and ivory editorial
 canvas. The icon uses a cream botanical sprig. The screenshots show Weekend field log, Observation map and
 Notebook archive. The images contain original notebook text and scenery.
+
+## Reference layout
+
+The Software Overview follows the measured Flathub detail structure with REZICS controls and media. The content
+rail is 90% through 1535 px and 1024 px from 1536 px. The reference header has a 128 px desktop icon and a
+160 × 44 px joined acquisition group. At 390 px it stacks a centered 96 px icon, identity and full-rail action.
+The stats wrap into 80 px tiles with 8 px gaps and a 24 px gap before media. The screenshot stage spans the route,
+fits the source pixels inside a 16:9 stage capped at 500 px, and puts the 56 px selector band below it. On the
+reference this makes the media band 556 px high at 1280 px and about 275 px high at 390 px. REZICS keeps its
+own header, palettes, type, media attribution and canonical tabs.
+
+Independently implemented after checking upstream
+[Details](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/Details.tsx),
+[AppHeader](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/AppHeader.tsx),
+[SubHeader](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/sub-header/SubHeader.tsx),
+[CarouselStrip](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/CarouselStrip.tsx),
+[Releases](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/Releases.tsx)
+and [Links](https://github.com/flathub-infra/website/blob/a644c819c2447fe995ce05b4c830a6025ae111c1/frontend/src/components/application/Links.tsx)
+at Apache-2.0 revision `a644c819c2447fe995ce05b4c830a6025ae111c1`. The pinned source and live browser were
+both checked on 2026-12-02. The implementation reuses the existing REZICS Gallery and image inspector.
+The measured numbers and component order guided original code. Project artwork, logos, copy and code were
+independently supplied.
+
+The Rich story installs a subject-scoped presentation fixture. It makes six supported demonstration controls,
+five labelled external rows, and the publisher, tags and architecture sample available. Install and Manual
+install point to an inert text descriptor that the Storybook server really delivers. Those roles and metrics
+use the explicit fixture context. The production data projection still renders its own website, software facts,
+media and links. The dedicated Gallery owns external video consent.

@@ -14,6 +14,7 @@ import {
   bookRealm,
 } from '../../../kernel/fixtures/book-showcase';
 import { bookDiscussionTitles, bookReviewTitles } from '../../../kernel/fake/book-showcase';
+import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -117,6 +118,9 @@ export const Home: Story = {
     );
     await expect(community.querySelector('details[open]')).toBeNull();
     const review = within(rows[0]!).getByRole('link', { name: bookReviewTitles[0]! });
+    const reviewMenu = await within(rows[0]!).findByRole('button', { name: m.report_more() });
+    await expect(reviewMenu.closest('[data-slot="feed-action-bar"]')).toContainElement(reviewMenu);
+    await expect(within(rows[1]!).queryByRole('button', { name: m.report_more() })).toBeNull();
     const short = within(rows[4]!);
     await waitFor(() => expect(short.getByText(m.subject_summary_expand(), { exact: true })).not.toBeVisible());
     await expect(within(rows[7]!).getByRole('button', { name: m.subject_spoiler_show() })).toBeVisible();
@@ -190,6 +194,35 @@ export const CommunityReviewSearch: Story = {
     await search(reviewRegion(), 'city worth');
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
+  },
+};
+
+export const CommunityReviewFilter: Story = {
+  name: 'Interaction · filter by a published rating criterion',
+  tags: ['interaction'],
+  render: () => <BookStory />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    const controls = () =>
+      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
+    await userEvent.click(await controls().findByText(m.search_filters(), { exact: true }));
+    const criterion = controls().getByRole('link', { name: standardRatingQuestion.label });
+    await expect(criterion).toHaveAttribute(
+      'href',
+      expect.stringContaining(`ratingQuestionId=${standardRatingQuestion.id}`),
+    );
+    await userEvent.click(criterion);
+    await atView(context, 'reviews');
+    const input = await controls().findByRole('searchbox', { name: m.subject_book_review_search() });
+    await userEvent.type(input, 'ending room{Enter}');
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByText(m.subject_reviews_empty())).toBeVisible();
+    await userEvent.click(controls().getByText(m.search_filters(), { exact: true }));
+    await userEvent.click(controls().getByRole('link', { name: m.subject_book_review_any_criterion() }));
+    await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
+    await expect(controls().getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue(
+      'ending room',
+    );
   },
 };
 

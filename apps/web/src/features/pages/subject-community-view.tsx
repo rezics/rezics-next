@@ -1,9 +1,10 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { SlidersHorizontal, Star } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { SUBJECT_REVIEW_TITLE_LIMIT } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, SUBJECT_REVIEW_TITLE_LIMIT } from '@rezics/composition';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -34,10 +35,21 @@ import { StreamHeading } from './view-heading';
 import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
-import { BookReviewRow, SubjectReviewBody, SubjectReviewScore } from './subject-review-row';
+import { SubjectReviewRow } from './subject-review-row';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
+import {
+  GLOBAL,
+  PUBLIC_RATING_SCALE,
+  hasPublicMean,
+  suppliedRatingSources,
+  type RatingQuestion,
+} from './subject-ratings';
+import { WorkRatingDistribution } from './work-rating-distribution';
+import { RatingsContext, RatingsPreviewContext } from './subject-ratings-view';
 
 export const BookReviewsContext = createContext(false);
+/** The Book Overview mounts its existing rating summary here, above the controls and range. */
+export const BookReviewOverviewRatingContext = createContext<ReactNode>(null);
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
 export const SubjectCommunityVerificationContext = createContext<VerificationConfig | undefined>(undefined);
 export const SubjectCommunityRefreshContext = createContext<(() => Promise<void>) | undefined>(undefined);
@@ -128,15 +140,63 @@ function CommunityEntryPanel({
   );
 }
 
+function useBookReviewRatingSources() {
+  const native = useContext(RatingsContext);
+  const preview = useContext(RatingsPreviewContext);
+  const data = preview === undefined ? native : preview;
+  return data && ('figures' in data ? suppliedRatingSources(data) : data);
+}
+
+/** The mounted Book Overview's public aggregate, using the same admitted rating read as the work header. */
+export function BookReviewOverviewRatings({ locale, id }: { locale: string; id?: string }) {
+  const sources = useBookReviewRatingSources();
+  const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
+  if (!headline || !hasPublicMean(headline)) return null;
+  const question = sources?.question.kind === 'ready' ? sources.question.value : undefined;
+  const figure = sources?.global.kind === 'ready' ? sources.global.value : undefined;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const options = { locale: locale as never };
+  return (
+    <div
+      id={id}
+      data-slot="work-ratings"
+      data-presentation="book-community"
+      className="max-w-3xl space-y-4 scroll-mt-24"
+    >
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="flex items-baseline gap-2 tabular-nums">
+          <Star aria-hidden="true" className="size-6 self-center fill-current text-brand" />
+          <strong className="text-3xl font-semibold tracking-tight">{number.format(headline.mean)}</strong>
+          <span className="text-sm text-muted-foreground">/ {number.format(PUBLIC_RATING_SCALE.max)}</span>
+        </p>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {m.work_rating_count({ count: number.format(headline.count) }, options)}
+        </p>
+      </div>
+      {question && figure && (
+        <WorkRatingDistribution
+          question={question}
+          figure={figure}
+          headline={headline}
+          population={GLOBAL}
+          locale={locale}
+        />
+      )}
+    </div>
+  );
+}
+
 function BookReviewSearch({
   href,
   currentHref,
   request,
+  question,
   locale,
 }: {
   href: string;
   currentHref: string | undefined;
   request: CommunityRegion['request'];
+  question?: Pick<RatingQuestion, 'id' | 'label'> | undefined;
   locale: string;
 }) {
   const base = new URL(href, 'https://rezics.invalid');
@@ -148,41 +208,78 @@ function BookReviewSearch({
   if (request?.board) params.set('board', request.board);
   if (via) params.set('via', via);
   const active = request?.reviewQuery;
-  if (active?.ratingQuestionId) params.set('ratingQuestionId', active.ratingQuestionId);
-  const clearHref = params.size ? `${base.pathname}?${params}` : base.pathname;
+  const queryHref = (query: URLSearchParams) => (query.size ? `${base.pathname}?${query}` : base.pathname);
+  const withCriterion = new URLSearchParams(params);
+  if (active?.ratingQuestionId) withCriterion.set('ratingQuestionId', active.ratingQuestionId);
+  const unfiltered = new URLSearchParams(params);
+  if (active?.q) unfiltered.set('q', active.q);
+  const filtered = new URLSearchParams(unfiltered);
+  if (question) filtered.set('ratingQuestionId', question.id);
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
   return (
-    <form
-      role="search"
-      aria-label={label}
-      method="get"
-      action={base.pathname}
-      className="flex flex-wrap items-center gap-2"
-    >
-      {[...params].map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-      <Input
-        type="search"
+    <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
+      <form
+        role="search"
         aria-label={label}
-        placeholder={label}
-        name="q"
-        required
-        pattern={String.raw`.*\S.*`}
-        maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
-        defaultValue={active?.q ?? ''}
-        className="min-w-0 max-w-sm flex-[1_1_13rem]"
-      />
-      <Button type="submit" variant="outline">
-        {m.search_submit({}, options)}
-      </Button>
-      {active?.q && (
-        <a className={actionClass} href={clearHref}>
-          {m.subject_book_review_search_clear({}, options)}
-        </a>
+        method="get"
+        action={base.pathname}
+        className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
+      >
+        {[...withCriterion].map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <Input
+          type="search"
+          aria-label={label}
+          placeholder={label}
+          name="q"
+          required
+          pattern={String.raw`.*\S.*`}
+          maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
+          defaultValue={active?.q ?? ''}
+          className="min-w-0 flex-1"
+        />
+        <Button type="submit" variant="outline">
+          {m.search_submit({}, options)}
+        </Button>
+        {active?.q && (
+          <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)}>
+            {m.subject_book_review_search_clear({}, options)}
+          </a>
+        )}
+      </form>
+      {(question || active?.ratingQuestionId) && (
+        <details className="min-w-0 max-w-full">
+          <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer')}>
+            <SlidersHorizontal aria-hidden="true" />
+            {m.search_filters({}, options)}
+          </DisclosureSummary>
+          <ul className="mt-2 grid gap-2 pe-1 text-sm">
+            <li>
+              <a
+                className={actionClass}
+                href={queryHref(unfiltered)}
+                aria-current={!active?.ratingQuestionId || undefined}
+              >
+                {m.subject_book_review_any_criterion({}, options)}
+              </a>
+            </li>
+            {question && (
+              <li>
+                <a
+                  className={actionClass}
+                  href={queryHref(filtered)}
+                  aria-current={active?.ratingQuestionId === question.id || undefined}
+                >
+                  {question.label}
+                </a>
+              </li>
+            )}
+          </ul>
+        </details>
       )}
-    </form>
+    </div>
   );
 }
 
@@ -224,6 +321,8 @@ export function SubjectCommunityRegion({
   const options = { locale: locale as never };
   const community = useContext(SubjectCommunityContext);
   const verification = useContext(SubjectCommunityVerificationContext);
+  const ratingSources = useBookReviewRatingSources();
+  const bookOverviewRating = useContext(BookReviewOverviewRatingContext);
   const refreshAdvice = useContext(SubjectCommunityRefreshContext);
   const descriptor = JSON.stringify([
     id,
@@ -284,6 +383,14 @@ export function SubjectCommunityRegion({
   const threads = region.state === 'ready' ? region.threads : [];
   const empty = region.state === 'ready' && threads.length === 0;
   const next = region.state === 'ready' ? region.next : null;
+  const pageQuestion =
+    !bookReviews || region.request?.place !== PAGE_GLOBAL_CONTEXT
+      ? undefined
+      : ratingSources?.question.kind === 'ready'
+        ? ratingSources.question.value
+        : undefined;
+  const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
+  const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
   const count =
     bookReviews && !region.request?.cursor && threads.length > 0
       ? communityWindowCount(threads.length, next)
@@ -356,12 +463,14 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
+      {bookReviews && !paged && bookOverviewRating}
       {bookReviews && region.state === 'ready' && (
         <BookReviewSearch
           key={region.request?.reviewQuery?.q ?? ''}
           href={href}
           currentHref={currentHref}
           request={region.request}
+          question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
           locale={locale}
         />
       )}
@@ -477,8 +586,8 @@ export function SubjectCommunityRegion({
             );
             return (
               <li key={key} data-row-key={key} className="min-w-0">
-                {bookReviews ? (
-                  <BookReviewRow
+                {review ? (
+                  <SubjectReviewRow
                     thread={thread}
                     author={authors?.[thread.authorId]}
                     href={threadHref}
@@ -487,38 +596,6 @@ export function SubjectCommunityRegion({
                     details={reviewDetails}
                     actions={interactions}
                   />
-                ) : review ? (
-                  <article data-slot="subject-review" className="min-w-0 space-y-3 py-5 sm:py-7">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                      <ContentItemHeading
-                        level={3}
-                        className="min-w-0 text-xl leading-snug font-semibold tracking-tight wrap-anywhere sm:text-2xl"
-                      >
-                        <ContentItemTitleLink
-                          stretch={false}
-                          className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
-                          href={threadHref}
-                        >
-                          {thread.title || m.threads_untitled({}, options)}
-                        </ContentItemTitleLink>
-                      </ContentItemHeading>
-                      <SubjectReviewScore thread={thread} locale={locale} />
-                    </div>
-                    <CommunityNativeByline
-                      author={authors?.[thread.authorId]}
-                      createdAt={thread.createdAt}
-                      now={now}
-                      locale={locale}
-                    />
-                    {reviewDetails}
-                    <SubjectReviewBody
-                      key={thread.postRevisionId ?? thread.summary}
-                      thread={thread}
-                      href={threadHref}
-                      locale={locale}
-                    />
-                    {interactions}
-                  </article>
                 ) : (
                   <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
                     <ContentItemHeading

@@ -21,6 +21,7 @@ type SubjectGalleryProps = {
   messages: SubjectGalleryMessages;
   imagesOnly?: boolean;
   previewSelectedImage?: boolean;
+  carousel?: boolean;
 };
 
 export function SubjectGalleryTab(props: SubjectGalleryProps) {
@@ -40,6 +41,7 @@ export function SubjectGallery({
   messages,
   imagesOnly = false,
   previewSelectedImage = false,
+  carousel = false,
 }: SubjectGalleryProps) {
   const authority = useContext(ArtworkReaderContext);
   const scope = JSON.stringify([
@@ -67,7 +69,7 @@ export function SubjectGallery({
         key={scope}
         entries={entries}
         messages={messages}
-        navigation={imagesOnly ? 'numbered' : 'select'}
+        navigation={carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'}
         renderImage={(entry) => {
           const exact = admitted.find((candidate) => candidate.id === entry.id);
           return exact?.kind === 'image' ? (
@@ -79,6 +81,7 @@ export function SubjectGallery({
               locale={locale}
               suitability={reader.suitability}
               preview={previewSelectedImage}
+              stage={carousel}
             />
           ) : null;
         }}

@@ -172,7 +172,7 @@ export function SubjectCommunityInteractions({
     <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
   ) : null;
   const overflow =
-    !compact && showOverflow ? (
+    (review || !compact) && showOverflow ? (
       verification ? (
         <PostActions target={target} canonicalHref={href} verification={verification} />
       ) : (
@@ -203,7 +203,15 @@ export function SubjectCommunityInteractions({
               : undefined
         }
         replyUnavailable={!showReply}
-        overflow={overflow}
+        overflow={
+          review && overflow ? (
+            <div className="ms-auto" data-slot="subject-review-overflow">
+              {overflow}
+            </div>
+          ) : (
+            overflow
+          )
+        }
         allowGuestOverflow
         layout="engagement"
       >

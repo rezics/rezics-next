@@ -123,9 +123,32 @@ second allocation still had no Book view. It had completed 128 of 20,480 owner/h
 and one of six Books on its physical copy. All six Book homes already showed replay at head: the generation starts
 its replay checkpoint at the allocation's source cut, and population owns the data before that cut. The guest
 request returned `index_not_ready` in population bootstrap, before ranking. The tracked wall-time assertion
-was omitted only in the disposable correctness copy. The engine created G2 before deleting G1. The source
-observation that triggered the replacement remains unverified.
+was omitted only in the disposable correctness copy. The engine created G2 before deleting G1.
 [HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-correctness.log#L73)
+
+The traced repeat identified the replacement trigger. The ordinary worker allocated G1 with four owners before
+Community's authored Space tuple producer had published its native witness. Discovery emitted
+`retire-capability` once Space became ready. It then allocated G2 with five owners and restarted cold population.
+At 30 s, G2 had completed 2,176 of its 20,480 owner/home frontiers, with zero certified and no fixture Book visible.
+The independently observed retirement and replay inputs identify a cold lifecycle problem before ranking. A
+new deployment can establish the native producer before choosing its initial allocation. A compatible retained
+Book view can serve across a later rebuild while its existing source and disclosure fences still hold.
+[Worker trace](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-cold-transition.log#L74)
+· [Allocation witnesses](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-generation-timeline.jsonl)
+
+The startup path now registers the native authored Space producer before Search services start. An existing or
+concurrently registered foreign producer keeps its authority. Discovery now selects empty proof work by home,
+using at most 100 distinct homes per native proof cohort and the existing 128-row cap for ordinary fallback
+work. The native 64-home check exercised the larger proof, fresh owner cuts and deferred Review work.
+
+The ordinary HTTP follow-up allocated G1 with all five owners and retained it throughout the observation.
+All six Books were physically visible. The first request still refused at population bootstrap after the fixture
+had observed 4,495 complete owner/home frontiers and zero certified. An operational readiness barrier must
+observe the physical identity and named Book proof before sending visitor traffic to a fresh installation.
+The retained Book pointer is the corresponding boundary for deployments that already have a complete view.
+[Candidate HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-cold-root-candidate.log#L74)
+· [First allocation](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-cold-root-candidate-timeline.jsonl)
+· [Native cohort check](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/cold-home-cohort/discovery-finalization-native.log#L50)
 
 An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
 Book on its relation overflow marker even when its title and word count match and the requested tag is absent.

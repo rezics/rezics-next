@@ -1,0 +1,125 @@
+import { expect, mock, test } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { RatingQuestion } from '../src/ratings/question-contract';
+import type { CommunityEntry, SubjectCommunity } from '../src/features/pages/subject-community';
+
+mock.module('cloudflare:workers', () => ({ env: {} }));
+
+const { BookRatingsAuthoring } = await import('../src/features/pages/book-ratings-authoring');
+const { bookStarUnits } = await import('../src/features/pages/book-rating-stars');
+const { RatingControlView } = await import('../src/features/pages/rating-control');
+const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
+const { RatingControlContext, RatingsContext } = await import('../src/features/pages/subject-ratings-view');
+const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
+
+const subjectId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
+const boardId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
+const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e03';
+const returnTo = `/en/subjects/${subjectId}/the-atlas-of-borrowed-days`;
+const question: RatingQuestion = {
+  id: QUESTION,
+  revision: 1,
+  label: 'Your rating',
+  grain: 'work',
+  scale: { min: 0, max: 20, displayStep: 1 },
+};
+
+function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityEntry, selectedBoard?: string) {
+  const query = new QueryClient();
+  const community: SubjectCommunity = {
+    now: '2026-11-29T12:00:00Z',
+    reader: session === 'signed-in' ? reader : null,
+    authors: {},
+    regions: {
+      review: {
+        state: 'ready',
+        threads: [],
+        next: null,
+        reactionsAsOf: null,
+        context: { subjectId, subjectLabel: 'The Atlas of Borrowed Days', place: { kind: 'global', id: GLOBAL } },
+        request: {
+          kind: 'subjectThreads',
+          id: subjectId,
+          place: GLOBAL,
+          threadKind: 'review',
+          limit: 10,
+          ...(selectedBoard ? { board: selectedBoard } : {}),
+        },
+        ...(entry ? { entry } : {}),
+      },
+    },
+  };
+  try {
+    return renderToStaticMarkup(
+      <QueryClientProvider client={query}>
+        <RatingControlContext.Provider value={{ locale: 'en', subjectId, returnTo, session, own: undefined }}>
+          <RatingsContext.Provider
+            value={{
+              question: { kind: 'ready', value: question },
+              figure: { kind: 'absent' },
+              global: { kind: 'absent' },
+              statistics: [],
+            }}
+          >
+            <SubjectCommunityContext.Provider value={community}>
+              <BookRatingsAuthoring
+                subjectId={subjectId}
+                subjectTitle="The Atlas of Borrowed Days"
+                locale="en"
+                returnTo={returnTo}
+              />
+            </SubjectCommunityContext.Provider>
+          </RatingsContext.Provider>
+        </RatingControlContext.Provider>
+      </QueryClientProvider>,
+    );
+  } finally {
+    query.clear();
+  }
+}
+
+test('Book authoring mounts an avatar, invitation, five guest stars and two native sign-in returns', () => {
+  const html = renderAuthoring('signed-out', { state: 'not_selected' });
+  expect(html).toContain('Ratings &amp; Reviews');
+  expect(html).toContain('What do you think?');
+  expect(html).toContain('data-slot="avatar-fallback"');
+  expect(html.match(/data-slot="book-rating-star"/g)).toHaveLength(5);
+  expect(html.match(/href="\/auth\/sign-in\?/g)).toHaveLength(2);
+  expect(html).toContain(encodeURIComponent(returnTo));
+  expect(html).toContain('Write a review');
+});
+
+test('Book authoring uses current board advice and conceals the write link for mismatched or missing advice', () => {
+  const entry = { state: 'current', board: { id: boardId, title: 'Atlas readers' }, action: 'allowed' } as const;
+  const allowed = renderAuthoring('signed-in', entry, boardId);
+  expect(allowed).toContain(`/en/boards/${boardId}/new?subject=${subjectId}`);
+  expect(allowed).toContain(encodeURIComponent('The Atlas of Borrowed Days').replaceAll('%20', '+'));
+  expect(renderAuthoring('signed-in', { ...entry, action: 'denied' }, boardId)).not.toContain('Write a review');
+  expect(renderAuthoring('signed-in', entry, reader)).not.toContain('Write a review');
+  expect(renderAuthoring('signed-out', undefined, boardId)).not.toContain('Write a review');
+});
+
+test('five Book stars represent valid native choices and retain an exact current rating and clear action', () => {
+  expect(bookStarUnits(question)).toEqual([4, 8, 12, 16, 20]);
+  expect(bookStarUnits({ ...question, scale: { min: 1, max: 11, displayStep: 2 } })).toEqual([3, 5, 7, 9, 11]);
+  expect(bookStarUnits({ ...question, scale: { min: 0, max: 24, displayStep: 2 } })).toBeUndefined();
+  expect(bookStarUnits({ ...question, id: boardId })).toBeUndefined();
+  const html = renderToStaticMarkup(
+    <RatingControlView
+      question={question}
+      subjectId={subjectId}
+      locale="en"
+      returnTo={returnTo}
+      state={{ kind: 'ready', units: 15 }}
+      pending={false}
+      failure={null}
+      onSet={() => {}}
+      onClear={() => {}}
+      bookStars
+    />,
+  );
+  expect(html.match(/data-slot="book-rating-star"/g)).toHaveLength(5);
+  expect(html).toContain('Your rating: 3.75 out of 5');
+  expect(html).toContain('Clear your rating');
+});

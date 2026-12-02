@@ -174,8 +174,13 @@ function subjectRead(target: Item, locale: string): SubjectRead {
         ? {
             en: [
               fieldnotesExcerpt,
-              'Group entries into notebooks, add a location and date, and attach photographs to an observation. Find a place on the map when you want to revisit it, or browse entries by the labels you give them. The writing view has room for longer descriptions as well as quick observations.',
-              'Star useful entries to find them again, or start with the archive when you want to see the notebooks from an entire season.',
+              'Keep photos, notes, and place names together in a notebook. Open the map to see where an observation was made, or browse the archive to return to a season of fieldwork.',
+              ...(longAbout
+                ? [
+                    'The writing view provides a quiet space for longer observations. Star an entry to find it again, or sort a notebook by observation date when putting an old account back in order.',
+                    'Use tags to follow one species across multiple walks. Every tag links to a filtered set of entries, and a single observation can appear in several sets without adding a second copy.',
+                  ]
+                : []),
               fieldnotesLastParagraph,
             ].join('\n\n'),
             ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
@@ -312,20 +317,24 @@ export function softwareShowcasePage(
 }
 
 let failArtwork = false;
+let longAbout = false;
 let currentMode: 'available' | 'withheld' | 'unavailable' = 'available';
 let suitability: 'show' | 'blur' | undefined;
 export function prepareSoftwareShowcase(
   settings: {
     artworkRetry?: boolean;
+    longAbout?: boolean;
     current?: typeof currentMode;
     suitability?: 'show' | 'blur';
   } = {},
 ) {
   failArtwork = !!settings.artworkRetry;
+  longAbout = !!settings.longAbout;
   currentMode = settings.current ?? 'available';
   suitability = settings.suitability;
   return () => {
     failArtwork = false;
+    longAbout = false;
     currentMode = 'available';
     suitability = undefined;
   };

@@ -1,10 +1,13 @@
 import type { Pool } from 'pg';
+import { IdempotencyConflictError } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf } from '../route/route.ts';
 import nativeHead from './space-discovery-native-head.sql';
 import {
   publishSpaceDiscoveryTupleWitness,
+  readSpaceDiscoveryTupleProducer,
+  SpaceTupleProducerConflictError,
   registerSpaceDiscoveryTupleProducer,
   type SpaceDiscoveryTupleWitnessInput,
 } from './space-discovery-source-fences.ts';
@@ -17,24 +20,33 @@ const capability = {
   complete: true as const,
 };
 
-/** Publish one retained owner, independently of public eligibility. An empty
+/** Establish the authored producer before any serving allocation. An empty
  * tuple set is proven by the exact native revision types, never by a result page.
  * Imported relationship producers keep their explicit tuple contract and are
  * never replaced by this authored-head capability.
  */
-export async function publishNativeSpaceDiscoveryWitness(pool: Pool): Promise<boolean> {
-  const registered = await withConnection(
-    pool,
-    async (client) =>
-      (
-        await client.query<{ generation: string; cut: string }>(
-          'SELECT generation,cut FROM community.space_discovery_tuple_producer WHERE singleton=true',
-        )
-      ).rows[0],
-  );
+export async function registerNativeSpaceDiscoveryTupleProducer(pool: Pool): Promise<boolean> {
+  const registered = await readSpaceDiscoveryTupleProducer(pool);
   if (registered && (registered.generation !== capability.generation || registered.cut !== capability.cut))
     return false;
-  await registerSpaceDiscoveryTupleProducer(pool, capability);
+  if (registered?.complete) return true;
+  try {
+    await registerSpaceDiscoveryTupleProducer(pool, capability);
+  } catch (error) {
+    if (error instanceof SpaceTupleProducerConflictError) return false;
+    if (error instanceof IdempotencyConflictError) {
+      // The receipt key is scoped by generation. A competing cut may win before the command enters its body.
+      const winner = await readSpaceDiscoveryTupleProducer(pool);
+      if (winner?.generation === capability.generation && winner.cut !== capability.cut) return false;
+    }
+    throw error;
+  }
+  return true;
+}
+
+/** Publish one retained owner without replacing imported tuple authority. */
+export async function publishNativeSpaceDiscoveryWitness(pool: Pool): Promise<boolean> {
+  if (!(await registerNativeSpaceDiscoveryTupleProducer(pool))) return false;
   const locator = await withConnection(
     pool,
     async (client) =>

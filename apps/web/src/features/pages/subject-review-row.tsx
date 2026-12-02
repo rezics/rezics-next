@@ -18,7 +18,7 @@ import { linkClass } from './shared';
 const disclosureClass =
   'w-fit cursor-pointer rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11';
 
-function BookReviewPassage({
+function ReviewPassage({
   thread,
   locale,
   children,
@@ -33,35 +33,38 @@ function BookReviewPassage({
     ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n\n', plain: true })
     : { text: thread.summary, complete: !thread.reviewBodyTruncated };
   const previewRef = useRef<HTMLParagraphElement>(null);
-  const [fits, setFits] = useState(false);
+  const [clipped, setClipped] = useState<boolean>();
   const canFit = text.complete && !retainDisclosure;
   useLayoutEffect(() => {
     const preview = previewRef.current;
-    if (!preview || !canFit) return;
+    if (!preview) return;
     const measure = () => {
       // The shared disclosure hides this node while open. Keep its last visible measurement.
-      if (preview.clientWidth > 0) setFits(preview.scrollHeight <= preview.clientHeight + 1);
+      if (preview.clientWidth > 0) setClipped(preview.scrollHeight > preview.clientHeight + 1);
     };
     measure();
     if (typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(measure);
     observer.observe(preview);
     return () => observer.disconnect();
-  }, [canFit, text.text]);
+  }, [text.text]);
   const options = { locale: locale as never };
   return (
     <NativeTextDisclosure
       lang={thread.nativeCard?.presentation?.language ?? undefined}
       moreLabel={m.subject_summary_expand({}, options)}
       lessLabel={m.subject_summary_collapse({}, options)}
-      className={canFit && fits ? '[&>details:not([open])]:hidden' : undefined}
+      className={canFit && clipped === false ? '[&>details:not([open])]:hidden' : undefined}
       preview={
         text.text ? (
           <p
             ref={previewRef}
             data-content-item-slot="preview"
-            data-slot="book-review-excerpt"
-            className="line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground"
+            data-slot="subject-review-excerpt"
+            className={cn(
+              'line-clamp-6 max-w-prose text-base leading-relaxed whitespace-pre-line wrap-anywhere text-foreground',
+              clipped && '[mask-image:linear-gradient(to_bottom,black_91%,transparent)]',
+            )}
           >
             {text.text}
           </p>
@@ -73,17 +76,7 @@ function BookReviewPassage({
   );
 }
 
-export function SubjectReviewBody({
-  thread,
-  href,
-  locale,
-  book = false,
-}: {
-  thread: CommunityThread;
-  href: string;
-  locale: string;
-  book?: boolean;
-}) {
+function SubjectReviewBody({ thread, href, locale }: { thread: CommunityThread; href: string; locale: string }) {
   const native = thread.nativeCard;
   if (native && !native.presentation) return null;
   const options = { locale: locale as never };
@@ -125,29 +118,10 @@ export function SubjectReviewBody({
       )}
     </div>
   );
-  const content = book ? (
-    <BookReviewPassage
-      thread={thread}
-      locale={locale}
-      retainDisclosure={!!media?.length || !!thread.reviewBodyTruncated}
-    >
+  const content = (
+    <ReviewPassage thread={thread} locale={locale} retainDisclosure={!!media?.length || !!thread.reviewBodyTruncated}>
       {full}
-    </BookReviewPassage>
-  ) : (
-    <NativeTextDisclosure
-      lang={native?.presentation?.language ?? undefined}
-      moreLabel={m.subject_summary_expand({}, options)}
-      lessLabel={m.subject_summary_collapse({}, options)}
-      preview={
-        thread.summary ? (
-          <p data-content-item-slot="preview" className={`${previewClass} line-clamp-2`}>
-            {thread.summary}
-          </p>
-        ) : null
-      }
-    >
-      {full}
-    </NativeTextDisclosure>
+    </ReviewPassage>
   );
 
   return native?.presentation?.spoiler ? (
@@ -159,7 +133,7 @@ export function SubjectReviewBody({
   );
 }
 
-export function BookReviewRow({
+export function SubjectReviewRow({
   thread,
   author,
   href,
@@ -180,15 +154,17 @@ export function BookReviewRow({
   return (
     <article
       data-slot="subject-review"
-      data-presentation="book"
       className="grid min-w-0 gap-4 py-6 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 md:py-8 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
     >
       <div data-slot="community-native-author" className="min-w-0 self-start">
         <Byline author={author} createdAt={thread.createdAt} now={now} showTime={false} locale={locale} />
       </div>
-      <div data-slot="book-review-content" className="min-w-0 space-y-3">
-        <div data-slot="book-review-metadata" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <SubjectReviewScore thread={thread} locale={locale} inline />
+      <div data-slot="subject-review-content" className="min-w-0 space-y-3">
+        <div
+          data-slot="subject-review-metadata"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+        >
+          <SubjectReviewScore thread={thread} locale={locale} />
           <time
             className="ms-auto text-sm text-muted-foreground"
             dateTime={thread.createdAt}
@@ -206,29 +182,15 @@ export function BookReviewRow({
             {thread.title || m.threads_untitled({}, options)}
           </ContentItemTitleLink>
         </ContentItemHeading>
-        <SubjectReviewBody
-          key={thread.postRevisionId ?? thread.summary}
-          thread={thread}
-          href={href}
-          locale={locale}
-          book
-        />
-        {actions}
+        <SubjectReviewBody key={thread.postRevisionId ?? thread.summary} thread={thread} href={href} locale={locale} />
         {details}
+        {actions}
       </div>
     </article>
   );
 }
 
-export function SubjectReviewScore({
-  thread,
-  locale,
-  inline = false,
-}: {
-  thread: CommunityThread;
-  locale: string;
-  inline?: boolean;
-}) {
+function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; locale: string }) {
   const citation = thread.card?.citation;
   const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
   if (!recorded) return null;
@@ -240,12 +202,7 @@ export function SubjectReviewScore({
     <span
       data-slot="review-score"
       title={m.thread_provenance_rating({}, options)}
-      className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums',
-        inline
-          ? '[&_svg]:text-brand'
-          : 'rounded-full bg-amber-100 px-2.5 py-1 text-amber-950 dark:bg-amber-950 dark:text-amber-100',
-      )}
+      className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums [&_svg]:text-brand"
     >
       <Star aria-hidden="true" className="size-3.5 fill-current" />
       <span className="sr-only">

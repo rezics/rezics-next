@@ -101,10 +101,16 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       return result;
     },
     request(...args) {
-      const body = args[2] as { query?: { bool?: { should?: unknown[] } } } | undefined;
+      type Scope = { bool?: { filter?: { terms?: { partition?: readonly number[] } }[] } };
+      const body = args[2] as { query?: { bool?: { should?: Scope[] } } } | undefined;
       if (args[1].endsWith('/_search')) {
         indexedReads++;
-        if ((body?.query?.bool?.should?.length ?? 0) > 8) wideEmptyProofs++;
+        if (
+          body?.query?.bool?.should?.some((scope) =>
+            scope.bool?.filter?.some((clause) => (clause.terms?.partition?.length ?? 0) > 32),
+          )
+        )
+          wideEmptyProofs++;
       }
       return native.request(...args);
     },

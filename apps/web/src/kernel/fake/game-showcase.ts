@@ -32,7 +32,7 @@ import {
   isGameShowcase,
 } from '../fixtures/game-showcase';
 import type { FakeRoute } from '../fake-modules';
-import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { communityAuthor, communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyViewerId } from './identities';
@@ -76,7 +76,7 @@ export const gameReviewTitles = [
   'Returning with The Last Ferry',
 ];
 const reviewBodies = [
-  'The harbour changes with every tide, but the people are what made me return. I liked the quiet routine of mending the lamp before setting out. The last crossing gives those small choices a satisfying shape.',
+  'The harbour changes with every tide, but the people are what made me return. I liked the quiet routine of mending the lamp before setting out. The last crossing gives those small choices a satisfying shape.\n\nOn my first afternoon I rushed from the pier to the lighthouse. On my second I stayed in the boat shed and listened to the keeper trying to remember the words of a song. By evening I knew which ferry was coming in without looking at the map. The game lets you learn those things by hanging around, which made the town feel unusually familiar.\n\nThe route clues are occasionally too easy to miss. I would have appreciated a way to hear one early hint again, especially after leaving the game for a week. Still, I was glad to take the long way on the final crossing. The spare oil I had carried since the first morning finally came in handy, and the old lamp turned out to be a better ending than the one I had guessed.',
   'Ship bells, gulls and a piano heard through an open window: the sound design makes North Quay feel lived in. There is enough silence for the conversations to land. Play with headphones if you can.',
   'The environmental puzzles ask you to notice a place rather than search an inventory. A few early routes feel slow, but the map opens naturally as you learn who lives where. A thoughtful weekend adventure.',
 ];
@@ -122,7 +122,7 @@ function threadAt(
   const identity = 1000000 + Number(subjectId.slice(-12)) * 50000 + (kind === 'review' ? 0 : 25000);
   const base = communityThread(kind, false, { id: subjectId, label: item.labels.en! });
   const id = gameId(identity + index);
-  return {
+  const row: ReturnType<typeof communityThread> = {
     ...base,
     id,
     title,
@@ -157,6 +157,7 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
+  return primary && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {
