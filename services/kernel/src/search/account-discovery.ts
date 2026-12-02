@@ -973,6 +973,9 @@ export function createDiscoveryProjection(options: {
         [target.prefix, target.generation, ['collection', 'review', 'space']],
       );
       return new Set(result.rows.map(({ owner }) => owner));
+    }).catch((error) => {
+      metadataPopulationOwners = undefined;
+      throw error;
     });
     return (await metadataPopulationOwners).has(kind);
   }
