@@ -134,7 +134,20 @@ export function composeGeoGazetteer(deps: {
             }))
           )
             throw new ProblemError('platform_closed');
-          if (!(await evidence(actor, deadline).canReadSubject(subjectId))) throw new ProblemError('not_found');
+          const resource = { route, id: subjectId };
+          const read =
+            action === 'geo:import'
+              ? await evidence(actor, deadline).canReadSubject(subjectId)
+              : await withBoundedReadConnection(
+                  pool,
+                  deadline,
+                  await prepareSubjectRead(
+                    actor,
+                    { ...resource, eligibility: subjectReadEligibility(resource) },
+                    deadline,
+                  ),
+                );
+          if (!read) throw new ProblemError('not_found');
           return native.prepare?.(attempt);
         },
       };
