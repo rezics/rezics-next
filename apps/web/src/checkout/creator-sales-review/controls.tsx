@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,19 +29,22 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
   const filtered = reviewIsFiltered(criteria);
   return (
     <section aria-label={m.creator_review_heading()} className="min-w-0">
-      <details className="rounded-lg border bg-card">
-        <NativeDisclosureSummary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.creator_review_filters()}
-          <span
-            className="ms-3 inline-block text-xs font-normal text-muted-foreground"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            {m.creator_review_count({ visible, received: review.sales.length })}
-          </span>
-        </NativeDisclosureSummary>
-        <div className="min-w-0 space-y-4 border-t p-4 sm:p-5">
+      <NativeDisclosure
+        label={
+          <>
+            {m.creator_review_filters()}
+            <span
+              className="ms-3 inline-block text-xs font-normal text-muted-foreground"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              {m.creator_review_count({ visible, received: review.sales.length })}
+            </span>
+          </>
+        }
+      >
+        <div className="min-w-0 space-y-4">
           <p id="creator-sales-review-scope" className="max-w-prose text-sm text-muted-foreground">
             {m.creator_review_scope()}
           </p>
@@ -207,7 +210,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
           )}
           <p className="text-sm text-muted-foreground">{m.creator_review_count_hint()}</p>
         </div>
-      </details>
+      </NativeDisclosure>
     </section>
   );
 }

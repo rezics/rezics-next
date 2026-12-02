@@ -48,7 +48,7 @@ export function VerificationLinks({
     <div ref={container} className="space-y-4">
       <FieldDescription id={`${id}-links-hint`}>{m.settings_verification_links_hint()}</FieldDescription>
       {rows.map((row, index) => (
-        <FieldSet key={row.key} className="min-w-0 gap-4 rounded-xl border p-4">
+        <FieldSet key={row.key} className="min-w-0 gap-4 border-b border-border pb-4">
           <FieldLegend variant="label">{m.settings_verification_link_number({ number: index + 1 })}</FieldLegend>
           <div className="grid gap-4 sm:grid-cols-2">
             {(['label', 'url'] as const).map((field) => {
