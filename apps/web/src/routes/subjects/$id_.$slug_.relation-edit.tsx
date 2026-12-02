@@ -10,6 +10,7 @@ import { RelationEditorSession } from '../../features/catalogue/relation-editor-
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from '../../subject/candidates';
+import { validRelationSlot, type RelationSlot } from '../../subject/relation-candidates';
 import { canonicalRedirect, subjectUrlForView } from '../../subject/subject-href';
 import { subjectVisitReturn, subjectRouteSearchLimit } from '../../features/pages/subject-visit-navigation';
 import {
@@ -20,6 +21,24 @@ import {
 } from '../../features/catalogue/relation-public-visit';
 
 const publicSearchLimit = 32_768;
+
+function requestedSlot(search: Record<string, unknown>): RelationSlot | undefined {
+  if (typeof search.property !== 'string') return;
+  const { target, sameAs, key } = search;
+  if (
+    (target !== undefined && typeof target !== 'string') ||
+    (sameAs !== undefined && typeof sameAs !== 'string') ||
+    (key !== undefined && typeof key !== 'string')
+  )
+    return;
+  const slot: RelationSlot = {
+    property: search.property,
+    ...(target === undefined ? {} : { target }),
+    ...(sameAs === undefined ? {} : { sameAs }),
+    ...(key === undefined ? {} : { key }),
+  };
+  return validRelationSlot(slot) ? slot : undefined;
+}
 
 function relationEditPath(id: string, slug: string, locale: string): string {
   return `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}/${encodeURIComponent(slug)}/relation-edit`;
@@ -90,6 +109,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relation-edit')({
   staticData: { publicCache: false },
   validateSearch: (search: Record<string, unknown>) => ({
     realm: validatePageRealm(search.realm),
+    property: typeof search.property === 'string' ? search.property : undefined,
+    target: typeof search.target === 'string' ? search.target : undefined,
+    sameAs: typeof search.sameAs === 'string' ? search.sameAs : undefined,
+    key: typeof search.key === 'string' ? search.key : undefined,
     via: subjectVisitReturn(search.via, getLocale()),
     creditHandoff:
       typeof search.creditHandoff === 'string' && /^[0-9a-f-]{36}$/i.test(search.creditHandoff)
@@ -123,7 +146,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relation-edit')({
 });
 function RelationEditRoute() {
   const data = Route.useLoaderData();
-  const { creditHandoff, relatedWorkHandoff, via } = Route.useSearch();
+  const search = Route.useSearch();
+  const { creditHandoff, relatedWorkHandoff, via } = search;
   if (data.kind === 'invalid')
     return (
       <article className="mx-auto w-full max-w-4xl space-y-8">
@@ -151,6 +175,7 @@ function RelationEditRoute() {
   const { page, frame, supported, visit, routePath } = data;
   const publicReturn =
     visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
+  const initialSlot = visit.kind === 'legacy' ? requestedSlot(search) : undefined;
   const observedUnsupported = visit.kind === 'origin' && !supported;
   const freshReturn =
     visit.kind === 'fresh' ? visit.returnHref : visit.kind === 'origin' ? visit.origin.returnHref : undefined;
@@ -167,6 +192,7 @@ function RelationEditRoute() {
     via ?? '',
     creditHandoff ?? '',
     relatedWorkHandoff ?? '',
+    JSON.stringify(initialSlot ?? null),
   ].join(':');
   return (
     <article className="mx-auto w-full max-w-4xl space-y-8">
@@ -198,6 +224,7 @@ function RelationEditRoute() {
           key={editorKey}
           id={frame.id}
           locale={getLocale()}
+          initialSlot={initialSlot}
           {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
           {...(relatedWorkHandoff ? { relatedWorkHandoffToken: relatedWorkHandoff } : {})}
         />

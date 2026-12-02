@@ -13,6 +13,7 @@ import {
   loadGameClassificationReview,
 } from './game-profile-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
+import { confirmSubjectCandidate, readSubjectCandidates } from '../pages/curate-actions';
 import { readCorrectionReview, confirmCorrection, readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
@@ -100,8 +101,13 @@ function GameProfileSessionLive({
         },
         classificationReview: (property, initialSession) => {
           return {
-            read: async (_property, cursor, session = initialSession, work) => {
+            read: async (_property, cursor, session = initialSession, work, slot) => {
               if (!work?.live()) return { ok: false, reason: 'denied' };
+              if (slot)
+                return readSubjectCandidates({
+                  data: { expectedReader: work.reader, id: id!, property, cursor, session, slot },
+                  headers: csrfHeaders(),
+                });
               const result = await loadGameClassificationReview({
                 data: {
                   expectedReader: work.reader,
@@ -116,11 +122,8 @@ function GameProfileSessionLive({
             },
             confirm: async (command, work) => {
               if (!work?.live()) return { ok: false, reason: 'denied' };
-              const result = await confirmCorrection({
-                data: command,
-                headers: csrfHeaders(),
-              });
-              return result;
+              const confirm = command.slot ? confirmSubjectCandidate : confirmCorrection;
+              return confirm({ data: command, headers: csrfHeaders() });
             },
           };
         },

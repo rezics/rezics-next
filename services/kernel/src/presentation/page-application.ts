@@ -705,6 +705,7 @@ async function answerPage(
     bookCatalogue?: import('../search/http/catalogue-search.ts').BookCatalogueReader;
     continuationOnlyLists: boolean;
     literaryReviewPreview?: boolean;
+    includeReviewTotals?: boolean;
     execution: PageExecution;
     session: { ring: PageExecution['tokens']; scope: string };
     digest: string;
@@ -883,6 +884,7 @@ async function answerPage(
       },
       incoming,
       reads: plan.reads as Record<string, PageRead>,
+      ...(input.includeReviewTotals ? { includeReviewTotals: true } : {}),
       session: input.session,
       observed,
       budget: input.budget,
@@ -1304,17 +1306,17 @@ async function readConfiguredPage(
           };
         }
       : undefined;
+  const literarySubject =
+    !!subject && literaryReaderType(subject.type, definitionRelease?.release.types[subject.type]?.bases);
   return answerPage(application, ports, lifetime, {
     release: definitionRelease?.release,
     ...(execution.bookCatalogue
       ? { bookCatalogue: execution.bookCatalogue.open(definitionRelease, lifetime.signal) }
       : {}),
     continuationOnlyLists: !('subject' in target) || !target.view || target.view === 'overview',
-    literaryReviewPreview:
-      !!subject &&
-      'subject' in target &&
-      (target.view ?? 'overview') === 'overview' &&
-      literaryReaderType(subject.type, definitionRelease?.release.types[subject.type]?.bases),
+    literaryReviewPreview: literarySubject && 'subject' in target && (target.view ?? 'overview') === 'overview',
+    includeReviewTotals:
+      literarySubject && 'subject' in target && ['overview', 'reviews'].includes(target.view ?? 'overview'),
     execution,
     session,
     digest: active.digest,

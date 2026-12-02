@@ -172,7 +172,7 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
   const operation = openApiDocument(app).paths['/v1/subjects/{id}/threads']?.get;
   expect(operation?.operationId).toBe('subject_threads.list');
   expect(operation?.['x-action']).toBe('subject:read');
-  for (const name of ['board', 'q', 'ratingQuestionId'])
+  for (const name of ['board', 'q', 'ratingQuestionId', 'reviewTotal'])
     expect(operation?.parameters).toContainEqual(expect.objectContaining({ name, in: 'query' }));
   expect(app.routes.filter((route) => route.path === '/v1/subjects/:id/threads')).toHaveLength(1);
 
@@ -195,6 +195,10 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
       kind: 'review',
     },
   });
+  expect(empty.body).not.toHaveProperty('reviewTotal');
+  const countedEmpty = await get(path(readable, { place: GLOBAL_CONTEXT, kind: 'review', reviewTotal: '1' }));
+  expect(countedEmpty.response.status).toBe(200);
+  expect(countedEmpty.body.reviewTotal).toEqual({ state: 'exact', value: 0 });
   const missingPlace = await get(path(readable, { place: newId(0x789a), kind: 'review' }));
   expect(missingPlace.response.status).toBe(404);
   expect(missingPlace.body).not.toHaveProperty('threads');
@@ -204,6 +208,8 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     { place: GLOBAL_CONTEXT, kind: 'other' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '0' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', q: 'title' },
+    { place: GLOBAL_CONTEXT, kind: 'discussion', reviewTotal: '1' },
+    { place: GLOBAL_CONTEXT, kind: 'review', reviewTotal: '0' },
     { place: GLOBAL_CONTEXT, kind: 'review', q: '   ' },
     { place: GLOBAL_CONTEXT, kind: 'review', ratingQuestionId: 'standard' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '21' },
@@ -358,6 +364,7 @@ test('anonymous six-review previews use the production deadline and retain their
           place: GLOBAL_CONTEXT,
           kind: 'review',
           limit: '6',
+          reviewTotal: '1',
           ...(cursor ? { cursor } : {}),
         })}`,
       ),
@@ -371,9 +378,11 @@ test('anonymous six-review previews use the production deadline and retain their
   expect(first.threads.every((entry: { card: { state: string } }) => entry.card.state === 'current')).toBe(true);
   expect(first.context).toMatchObject({ subject: { id: subjectId }, place: { id: GLOBAL_CONTEXT }, kind: 'review' });
   expect(first.next).toEqual(expect.any(String));
+  expect(first.reviewTotal).toEqual({ state: 'exact', value: 7 });
   const final = await read(first.next);
   expect(final.threads.map((entry: { id: string }) => entry.id)).toEqual(ids.slice(6));
   expect(final.next).toBeNull();
+  expect(final.reviewTotal).toEqual({ state: 'incomplete' });
 });
 
 test('review text and cited criteria retain the bounded Subject frontier and current disclosure', async () => {
@@ -404,10 +413,19 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
   await add(selectedBoard, 5, { citations: [standard] });
   const match = await add(otherBoard, 4, { citations: [standard, criterion] });
 
-  const query = { place: GLOBAL_CONTEXT, kind, limit: '1', board: selectedBoard, q: '  CAFÉ [  ', ratingQuestionId };
+  const query = {
+    place: GLOBAL_CONTEXT,
+    kind,
+    limit: '1',
+    board: selectedBoard,
+    q: '  CAFÉ [  ',
+    ratingQuestionId,
+    reviewTotal: '1',
+  };
   const first = await get(path(subjectId, query));
   expect(first.response.status).toBe(200);
   expect(first.body).toMatchObject({ threads: [], next: expect.any(String), entry: { board: { id: selectedBoard } } });
+  expect(first.body.reviewTotal).toEqual({ state: 'exact', value: 1 });
 
   const cursor = first.body.next as string;
   const next = await get(path(subjectId, { ...query, cursor, q: 'café [' }));
@@ -420,17 +438,34 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
     expect(mismatch.response.status).toBe(400);
     expect(mismatch.body.code).toBe('invalid_cursor');
   }
-  const body = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: 'UNIQUE PASSAGE', ratingQuestionId }));
+  const body = await get(
+    path(subjectId, { place: GLOBAL_CONTEXT, kind, q: 'UNIQUE PASSAGE', ratingQuestionId, reviewTotal: '1' }),
+  );
   expect(body.response.status).toBe(200);
   expect(body.body.threads.map((row: { id: string }) => row.id)).toEqual([bodyOnly]);
+  expect(body.body.reviewTotal).toEqual({ state: 'exact', value: 1 });
   for (const hidden of ['concealed passage', 'passage about an inlet', concealedBoard, concealedOpening]) {
-    const result = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: hidden }));
+    const result = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: hidden, reviewTotal: '1' }));
     expect(result.response.status).toBe(200);
-    expect(result.body).toMatchObject({ threads: [], next: null });
+    expect(result.body).toMatchObject({ threads: [], next: null, reviewTotal: { state: 'exact', value: 0 } });
   }
 
   await db.admin.query('UPDATE rating.question SET revision = revision + 1 WHERE id = $1', [ratingQuestionId]);
   const oldCriterion = await get(path(subjectId, { ...query, cursor }));
   expect(oldCriterion.response.status).toBe(400);
   expect(oldCriterion.body.code).toBe('invalid_cursor');
+});
+
+test('review total exhaustion never exposes raw candidate counts', async () => {
+  const subjectId = await subject();
+  await db.admin.query(
+    `INSERT INTO content.subject_thread
+     (route,subject_id,thread_route,thread_id,place_id,kind,last_activity_at,source_epoch,source_position)
+     SELECT $1,$2,$3,id,$4,'review','2026-10-27T01:00:00Z',1,1 FROM unnest($5::uuid[]) id`,
+    [subjectRoute, subjectId, threadRoute, GLOBAL_CONTEXT, Array.from({ length: 201 }, () => newId(threadRoute))],
+  );
+  const first = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind: 'review', limit: '1', reviewTotal: '1' }));
+  expect(first.response.status).toBe(200);
+  expect(first.body).toMatchObject({ threads: [], reviewTotal: { state: 'incomplete' }, next: expect.any(String) });
+  expect(first.body.reviewTotal).not.toHaveProperty('value');
 });

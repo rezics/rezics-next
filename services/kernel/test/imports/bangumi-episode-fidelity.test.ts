@@ -204,9 +204,9 @@ test('production operator imports authored Bangumi episodes through ordinary acc
       ],
     });
     expect(propose.results.every((result) => result.status === 201)).toBe(true);
-    async function acceptAdopt(subjectId: string, property: string) {
+    async function acceptAdopt(subjectId: string, property: string, target?: string) {
       const page = await editor.http(
-        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100' })}`,
+        `/v1/subjects/${subjectId}/candidates?${new URLSearchParams({ property, context: globalContext, limit: '100', ...(target ? { target } : {}) })}`,
       );
       expect(page.status).toBe(200);
       const listing = page.body as { candidates: Candidate[]; adoption: { head: number } | null };
@@ -219,6 +219,7 @@ test('production operator imports authored Bangumi episodes through ordinary acc
       const adopted = await editor.http(`/v1/subjects/${subjectId}:adopt`, {
         context: globalContext,
         property,
+        ...(target ? { target } : {}),
         mode: 'replace',
         expected_head: listing.adoption?.head ?? null,
         selection: [{ candidate: candidate.id, rank: candidate.statement.rank ?? 'normal' }],
@@ -266,7 +267,7 @@ test('production operator imports authored Bangumi episodes through ordinary acc
       'schema:isPartOf',
     ])
       await acceptAdopt(fractionalId!, property);
-    await acceptAdopt(specialEpisodeId!, 'schema:keywords');
+    await acceptAdopt(specialEpisodeId!, 'schema:keywords', specialId);
     await acceptAdopt(specialEpisodeId!, 'schema:isPartOf');
     await acceptAdopt(unknownId!, 'schema:isPartOf');
     const read = async (id: string) => {
@@ -376,7 +377,7 @@ test('production operator imports authored Bangumi episodes through ordinary acc
       destination: { origin: 'https://kernel.import.test' },
     });
     const kindPage = await editor.http(
-      `/v1/subjects/${specialEpisodeId}/candidates?${new URLSearchParams({ property: 'schema:keywords', context: globalContext, limit: '100' })}`,
+      `/v1/subjects/${specialEpisodeId}/candidates?${new URLSearchParams({ property: 'schema:keywords', target: specialId, context: globalContext, limit: '100' })}`,
     );
     const kindCandidates = (kindPage.body as { candidates: Candidate[] }).candidates.filter((item) => !item.retracted);
     expect(kindCandidates.filter((item) => item.statement.value.content === specialId).length).toBeLessThanOrEqual(1);

@@ -1,4 +1,5 @@
 import { expectedCandidateReader } from '../../subject/candidate-admission';
+import { relationHasTargetSlot } from '../../subject/relation-candidates';
 import { platformRegistry, profileDigest, validateProfile, type PresentationProfile } from '@rezics/composition';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -314,7 +315,7 @@ export const readSubjectCandidates = createServerFn({ method: 'POST', strict: fa
       const fields = Object.entries(release.properties)
         .flatMap(([id, definition]) => {
           if (!admitted.has(id)) return [];
-          if (!data.slot && definition.relation && definition.relation.group !== 'classification') return [];
+          if (!data.slot && relationHasTargetSlot(id, definition.relation)) return [];
           const label = pickText(definition.labels ?? {}, locale).text;
           return label ? [{ id, label, multivalued: definition.multivalued === true }] : [];
         })

@@ -46,4 +46,25 @@ The [Vite ingress test](../../apps/web/tests/geo-basemap-ingress.test.ts) exerci
 bun scripts/worker-check.ts -- bun test apps/web/tests/geo-basemap-ingress.test.ts
 ```
 
-The dynamic layer check uses the Web client's current Kernel session. Change zoom in a dense city window, renew the request after grant invalidation, and confirm that the dynamic source has no points or aggregate counts after a denied read. Preserve the Kernel response's cluster counts and cursor through the renderer adapter. [Range semantics](https://www.rfc-editor.org/rfc/rfc9110.html#name-range) · [PMTiles storage and CORS](https://docs.protomaps.com/pmtiles/cloud-storage)
+For full archive integrity evidence, stream the served PMTiles through SHA-256 after the viewport samples. The digest option reads every byte of the selected active archives and, when specified, all archives of the previous release. It checks the bytes delivered by the ingress against the release manifest. With the managed Web URL and both installed version IDs set in `basemap_url`, `active_version`, and `previous_version`, retain the JSON report using:
+
+```sh
+bun scripts/worker-check.ts --returns .temp/geo-basemap-managed.json -- sh -ec '
+  mkdir -p .temp
+  bun -i tools/geo-basemap/measure.ts --url "$1" \
+    --expected-version "$2" --previous-version "$3" --verify-archive-digests \
+    > .temp/geo-basemap-managed.json
+' sh "$basemap_url" "$active_version" "$previous_version"
+```
+
+[Range semantics](https://www.rfc-editor.org/rfc/rfc9110.html#name-range) · [PMTiles storage and CORS](https://docs.protomaps.com/pmtiles/cloud-storage)
+
+## Verify the native dynamic layer
+
+Use an isolated acceptance account with a valid `geo:read` scope. Use a city fixture with disclosed locations in several high-zoom cells, enough locations for a continuation, and at least one hidden Subject in the same viewport.
+
+1. Request the viewport through `POST /v1/geo/query` before the direct `geo_read` grant. Verify the native denial and a private, noncacheable response.
+2. Grant `geo_read` and compare the Kernel responses for both zoom levels with the admitted fixture. Check feature and cluster geometry, count only disclosed locations, and check the cluster cursor against its query and zoom. The Web dynamic source should render those results and preserve the current account and query scope.
+3. Revoke the grant while the same session is open with a request in flight. Replay the admitted request and its cursor with the same bearer. The native route must deny both requests. Once Web observes the denial or authority invalidation, the map and list should clear, and an earlier response must leave them cleared. Verify the static PMTiles and glyphs stay readable after revocation.
+
+Record the tested Web and Kernel revisions, both zooms and visible totals, the first denial receipt, and the denial after revocation. Keep native projection, Kernel route, and browser receipts together for this journey. [Geo contract](../../docs/geo.md) · [Native access checks](../../services/kernel/test/access/gates/discovery.test.ts)

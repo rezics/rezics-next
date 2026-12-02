@@ -194,6 +194,9 @@ async function composeZoneGeoPage(input: {
       await admitGeo();
     },
   });
+  const components = page.session ? (decodeSession(dependencies.tokens, session.scope, page.session) ?? []) : [];
+  if ('status' in result)
+    return { status: 202 as const, value: { next: result.next }, component: selected.component, components };
   const observedResult = observeComposedSlot(descriptor, { status: 200, body: result });
   if (!observedResult) return zoneUnavailable();
   page.results[listKey] = observedResult;
@@ -209,7 +212,7 @@ async function composeZoneGeoPage(input: {
     status: 200 as const,
     value,
     component: selected.component,
-    components: page.session ? (decodeSession(dependencies.tokens, session.scope, page.session) ?? []) : [],
+    components,
   };
 }
 

@@ -60,6 +60,7 @@ import {
 } from './reference-reuse';
 import {
   bindClassificationReview,
+  classificationCandidateSlot,
   classificationAdmitted,
   classificationConfirmable,
   classificationNeedsDeparture,
@@ -1054,6 +1055,7 @@ function CharacterClassificationLive({
                       locale={locale}
                       initialProperty={property}
                       exactCandidate={result.candidate}
+                      slot={classificationCandidateSlot(draft.statement, read.release)}
                       transport={reviewTransport}
                     />
                   </div>

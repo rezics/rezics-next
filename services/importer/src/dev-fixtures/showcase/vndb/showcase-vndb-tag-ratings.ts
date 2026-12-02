@@ -1,3 +1,4 @@
+import { vndbPublicTagLimits } from '../../../providers/vndb/vndb-tables.ts';
 import { createHash } from 'node:crypto';
 import type { ShowcaseJournal } from '../showcase-journal.ts';
 import type { SourceVocabularyBindings } from '@rezics/conversion';
@@ -7,7 +8,7 @@ import { vndbTagsRatingEndpoint } from '@rezics/conversion/vndb-vocabulary';
 export const showcaseVndbTagRatingLimits = Object.freeze({
   works: 96,
   tags: 512,
-  tagsPerWork: 64,
+  tagsPerWork: vndbPublicTagLimits.perWork,
   responseBytes: 64 * 1024,
   responseTags: 512,
   totalBytes: 6 * 1024 * 1024,
@@ -177,12 +178,15 @@ export async function acquireShowcaseVndbTagRatings(input: {
     }
     const localOverflow = admitted.length > showcaseVndbTagRatingLimits.tagsPerWork;
     const globalOverflow = selectedTagCount + bindings.length > showcaseVndbTagRatingLimits.tags;
-    const boundedBindings = globalOverflow
-      ? bindings.slice(0, Math.max(0, showcaseVndbTagRatingLimits.tags - selectedTagCount))
-      : bindings;
-    selectedTagCount += boundedBindings.length;
-    if (localOverflow || globalOverflow) partial = true;
     const prior = input.journal?.vndbTagRatingSource(workId);
+    if (localOverflow || globalOverflow) {
+      partial = true;
+      observations.push({ workId, state: 'partial', code: 'tag-binding-limit', bindings: [] });
+      if (prior?.pending) reused.add(workId);
+      continue;
+    }
+    const boundedBindings = bindings;
+    selectedTagCount += boundedBindings.length;
     if (prior?.pending) {
       // Keep the sealed response, but admit only the same currently reviewed bindings.
       const current = prior.observation.bindings.filter((binding) =>
@@ -265,8 +269,7 @@ export async function acquireShowcaseVndbTagRatings(input: {
       });
       observations.push({
         workId,
-        state: localOverflow || globalOverflow ? 'partial' : 'available',
-        ...(localOverflow || globalOverflow ? { code: 'tag-binding-limit' } : {}),
+        state: 'available',
         requestBody,
         responseDigest: digest,
         bindings: boundedBindings,
