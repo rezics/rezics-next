@@ -1,4 +1,9 @@
-import type { DataType, RelationDefinition, Release } from '@rezics/definitions/contract';
+import {
+  isTargetSlottedClassification,
+  type DataType,
+  type RelationDefinition,
+  type Release,
+} from '@rezics/definitions/contract';
 import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
 import {
   ITEM_FACT_LIMIT,
@@ -17,7 +22,6 @@ import type { HashPort, RoutePort } from '../contract/domain-ports.ts';
 
 export { ITEM_FACT_LIMIT, ITEM_RELATION_GROUPS, ITEM_SLOT_NAMESPACE, ITEM_STATEMENT_NAMESPACE };
 export const RELATION_GROUPS = new Set<string>(ITEM_RELATION_GROUPS);
-const OCCUPATION_PROPERTY = 'wdt:P106';
 
 export class SubjectInputError extends Error {
   readonly violations: Violation[];
@@ -58,20 +62,16 @@ export function isRelationProperty(release: Release, property: string): boolean 
   const definition = release.properties[property];
   if (RELATION_GROUPS.has(definition?.relation?.group ?? '')) return true;
   return (
-    property === OCCUPATION_PROPERTY &&
-    release.types['schema:Person']?.properties.includes(property) === true &&
+    isTargetSlottedClassification(property, definition?.relation) &&
+    (property !== 'wdt:P106' || release.types['schema:Person']?.properties.includes(property) === true) &&
     definition?.datatype === 'wikibase-item' &&
-    definition.relation?.group === 'classification' &&
     definition.targets?.length === 1 &&
     definition.targets[0] === 'skos:Concept'
   );
 }
 
 function hasRelationSlots(property: string, relation: RelationDefinition | undefined): relation is RelationDefinition {
-  return (
-    RELATION_GROUPS.has(relation?.group ?? '') ||
-    (property === OCCUPATION_PROPERTY && relation?.group === 'classification')
-  );
+  return RELATION_GROUPS.has(relation?.group ?? '') || isTargetSlottedClassification(property, relation);
 }
 
 export function statementSlotId(route: RoutePort, subject: string, property: string): string {
