@@ -31,7 +31,7 @@ facts and shared value/source rendering are independent of correction admission.
 ## Edition citation language
 
 Copy and download serialize the same CSL-JSON item for the exact admitted Edition. Citation titles and credits
-prefer the Edition's recorded language, then its original bibliographic language and the fixed site fallback.
+prefer the uniquely strongest recorded Edition language and use the fixed site fallback for other labels.
 The source link uses the fixed site locale and the existing Subject ID route with its exact Context and Realm.
 The interface locale continues to control action labels and the readable language list.
 
@@ -56,9 +56,10 @@ resolves to that Edition's Overview even when a localized title matches the name
 
 Reread after both language facts have the same rank. Repeat copy and download in both interface locales and
 verify identical outputs with the single CSL field omitted. For a separately recorded `und` value, verify the
-exact tag remains readable and traceable without becoming a standard language code. Inspect any Zotero-imported
-fields independently of the local JSON and the readable language list. The source-first change leaves execution
-to the dev verifier.
+exact tag remains readable and traceable without becoming a standard language code. Withhold only the value of
+one language statement and verify the current export and readable list use the remaining language evidence.
+Inspect any Zotero-imported fields independently of the local JSON and the readable language list. The
+source-first change leaves execution to the dev verifier.
 
 ## Cost
 

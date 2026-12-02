@@ -18,6 +18,8 @@ export function setCookie(name: string, value: string, seconds: number): string 
 }
 export const clearCookie = (name: string) => setCookie(name, '', 0);
 
+export const loginReturnCookieName = (id: string) => `__Host-rezics_login_return_${id}`;
+
 export function randomId(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
     .replace(/\+/g, '-')
