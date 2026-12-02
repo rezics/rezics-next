@@ -48,6 +48,31 @@ const completeExecution = `, locked AS MATERIALIZED (
 const advanceTail = `UPDATE search.public_filter_coverage_page p SET tail=c.id,tail_consumed=NULL,pending=NULL,charged=p.charged-c.unused,
       revision=p.revision+1,work=c.work FROM completed c
     WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)`;
+const sealColumns = {
+  home: 'integer',
+  page: 'uuid',
+  tail: 'text',
+  deadline: 'bigint',
+  work: 'text',
+  consumed: 'integer',
+};
+const sealPage = (inputs: 'input' | 'qualified') => `UPDATE search.public_filter_coverage_page p
+    SET state='sealed',tail_consumed=coalesce(i.consumed,p.tail_consumed),revision=p.revision+1,work=i.work FROM ${inputs} i
+    WHERE (p.partition_no,p.id)=(i.home,i.page) AND p.state='open' AND p.pending IS NULL AND p.tail=i.tail
+      AND p.deadline=i.deadline AND CASE WHEN i.consumed IS NULL THEN p.tail_consumed IS NOT NULL
+        ELSE p.tail_consumed IS NULL AND EXISTS (
+          SELECT FROM search.public_filter_execution e WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
+            AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END${inputs === 'qualified' ? '\n      AND i.book_bound' : ''}
+    RETURNING p.id`;
+
+export function bookTargetBinding(operands: string): string {
+  return `FROM search.discovery_book_view b
+    JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
+      (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
+    JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
+      ON (release.head,release.digest)=(b.release_head,b.release_digest)
+    WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=${operands}`;
+}
 export const pageControls = {
   previousWindow: control(
     { home: 'integer', observation: 'text', execution: 'text' },
@@ -187,16 +212,18 @@ export const pageControls = {
     UPDATE search.public_filter_coverage_page p SET tail_consumed=i.consumed,revision=p.revision+1,work=i.work
     FROM locked i WHERE (p.partition_no,p.id)=(i.home,i.page) RETURNING p.id`,
   ),
-  seal: control(
-    { home: 'integer', page: 'uuid', tail: 'text', deadline: 'bigint', work: 'text', consumed: 'integer' },
-    `UPDATE search.public_filter_coverage_page p
-    SET state='sealed',tail_consumed=coalesce(i.consumed,p.tail_consumed),revision=p.revision+1,work=i.work FROM input i
-    WHERE (p.partition_no,p.id)=(i.home,i.page) AND p.state='open' AND p.pending IS NULL AND p.tail=i.tail
-      AND p.deadline=i.deadline AND CASE WHEN i.consumed IS NULL THEN p.tail_consumed IS NOT NULL
-        ELSE p.tail_consumed IS NULL AND EXISTS (
-          SELECT FROM search.public_filter_execution e WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
-            AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END
-    RETURNING p.id`,
+  seal: control(sealColumns, sealPage('input')),
+  sealBook: control(
+    { ...sealColumns, prefix: 'text', generation: 'bigint', index_uuid: 'text', allocation: 'uuid', digest: 'text' },
+    `, qualified AS MATERIALIZED (
+      SELECT i.*, EXISTS(
+        SELECT 1 ${bookTargetBinding('(i.prefix,i.generation,i.index_uuid,i.allocation,i.digest)')}
+      ) AS book_bound
+      FROM input i
+    ), sealed AS (${sealPage('qualified')})
+    SELECT id,true AS book_bound FROM sealed
+    UNION ALL
+    SELECT page,false FROM qualified WHERE NOT book_bound`,
   ),
 };
 
@@ -211,6 +238,7 @@ export const singlePageControls = Object.fromEntries(
 
 export type ControlRow = {
   id: string;
+  book_bound?: boolean;
   saved?: boolean;
   rounds?: number;
   charged?: number;

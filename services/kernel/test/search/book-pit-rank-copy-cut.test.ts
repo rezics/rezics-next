@@ -5,6 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import { pageControls } from '../../src/search/book-page-controls.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
@@ -275,6 +276,197 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     assert.equal(successor.queried.snapshot.observation, stable.result.queried.snapshot.observation);
     assert.deepEqual(await readCut(successor.queried.snapshot.observation), stable.cut);
     await custody.release(lease.use, context());
+  } finally {
+    await custody.close();
+    await pool.end();
+  }
+});
+
+test('the Book seal refuses a moved publication even while its old physical generation stays active', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const custody = createPublicFilterCustody(pool);
+  const prefix = `book-seal-${crypto.randomUUID().slice(0, 8)}-`;
+  const target = prefix + 'discovery-g1';
+  const uuid = 'native-book-seal';
+  const allocation = crypto.randomUUID();
+  const context = { deadline: Date.now() + 20_000 };
+  const search: OpenSearch = {
+    async request<T>(method: string) {
+      const body =
+        method === 'GET'
+          ? { [target]: { settings: { index: { uuid } } } }
+          : method === 'POST'
+            ? { pit_id: 'book-seal-pit', _shards: { failed: 0 } }
+            : { pits: [{ pit_id: 'book-seal-pit', successful: true }] };
+      return { status: 200, body: body as T };
+    },
+    async bulk() {
+      throw new Error('Unexpected engine bulk');
+    },
+  };
+  try {
+    const capture: DiscoveryConsumerCaptureInput = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      filterDocument: { type: { in: ['schema:Book'] } },
+      text: undefined,
+      sort: 'id',
+      size: 2,
+      pageSize: 1,
+    };
+    const meaning = { digest: bundledDigest, release: bundledRelease };
+    const registered = await custody.register(
+      {
+        definition: {
+          source: { id: crypto.randomUUID(), partition: 0, epoch: 1, configuration: crypto.randomUUID() },
+          readDefinition: crypto.randomUUID(),
+          capture,
+          dependencyKeys: compileDiscoveryConsumerCapture(capture, meaning, undefined).dependencyKeys,
+          meaning,
+        },
+        physicalTarget: target,
+        consumerGeneration: 'fixture',
+        projectionGeneration: 'fixture',
+      },
+      search,
+      context,
+    );
+    if (registered.status !== 'registered') throw new Error(JSON.stringify(registered));
+    const opened = await custody.openPit(
+      { registration: registered.registration, covered: { observation: 'seal' }, keepAliveMs: 30_000 },
+      search,
+      context,
+    );
+    if (opened.status !== 'retained') throw new Error(JSON.stringify(opened));
+    const observation = opened.queried.snapshot.observation;
+    const acquired = await custody.acquire(opened.queried, context);
+    if (acquired.status !== 'acquired') throw new Error(JSON.stringify(acquired));
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const run = (sql: string, ...values: unknown[]) => client.query(sql, values);
+      const page = crypto.randomUUID();
+      const tail = crypto.randomUUID();
+      const head = (
+        await run('SELECT coalesce(max(head),0)+1 AS head FROM semantic.definition_activation WHERE route=0')
+      ).rows[0]!.head;
+      const command = crypto.randomUUID();
+      await run(
+        `INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id)
+         VALUES(0,$1,$2,$3) ON CONFLICT DO NOTHING`,
+        bundledDigest,
+        bundledRelease,
+        command,
+      );
+      await run(
+        'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+        head,
+        bundledDigest,
+        command,
+      );
+      await run(
+        `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds) VALUES
+         ($1,1,$2,$3,'active',ARRAY['schema:Book']),($1,2,$4,$5,'ready',ARRAY['schema:Book'])`,
+        prefix,
+        uuid,
+        allocation,
+        'new-index',
+        crypto.randomUUID(),
+      );
+      await run(
+        `INSERT INTO search.discovery_book_view
+         (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
+         SELECT prefix,generation,index_uuid,incarnation,$2,$3,$4,$5,$6,'fixture'
+         FROM search.discovery_generation WHERE prefix=$1 AND generation=2`,
+        prefix,
+        head,
+        bundledDigest,
+        registered.registration.id,
+        registered.consumer.readDefinition,
+        crypto.randomUUID(),
+      );
+      await run(
+        pageControls.plan(1),
+        0,
+        observation,
+        page,
+        acquired.use.token,
+        Date.now(),
+        context.deadline,
+        null,
+        0,
+        null,
+        3,
+        '{}',
+      );
+      await run(
+        "UPDATE search.public_filter_coverage_page SET state='open',revision=revision+1 WHERE partition_no=0 AND id=$1",
+        page,
+      );
+      await run(
+        `UPDATE search.public_filter_coverage_page SET pending=$2,rounds=1,charged=2,revision=revision+1
+         WHERE partition_no=0 AND id=$1`,
+        page,
+        tail,
+      );
+      await run(
+        `INSERT INTO search.public_filter_execution(partition_no,observation,id,execution,page_id,page_ordinal,
+          page_consumed,page_size,page_status,page_engine_started) VALUES(0,$1,$2,'{}',$3,1,0,2,'dispatched',false)`,
+        observation,
+        tail,
+        page,
+      );
+      await run(pageControls.complete(1), 0, page, tail, '{}', '{"raw":["first","second"]}', 0, '{}', 2);
+      const seal = (consumed: number, incarnation = allocation) =>
+        run(
+          pageControls.sealBook(1),
+          0,
+          page,
+          tail,
+          context.deadline,
+          '{}',
+          consumed,
+          prefix,
+          1,
+          uuid,
+          incarnation,
+          bundledDigest,
+        );
+      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false }]);
+      assert.deepEqual(
+        (
+          await run(
+            'SELECT state,tail_consumed FROM search.public_filter_coverage_page WHERE partition_no=0 AND id=$1',
+            page,
+          )
+        ).rows,
+        [{ state: 'open', tail_consumed: null }],
+      );
+      await run(
+        'UPDATE search.discovery_book_view SET generation=1,index_uuid=$2,incarnation=$3 WHERE prefix=$1',
+        prefix,
+        uuid,
+        allocation,
+      );
+      assert.deepEqual((await seal(1, crypto.randomUUID())).rows, [{ id: page, book_bound: false }]);
+      await run(
+        'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+        head + 1,
+        bundledDigest,
+        command,
+      );
+      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false }]);
+      await run('UPDATE search.discovery_book_view SET release_head=$2 WHERE prefix=$1', prefix, head + 1);
+      assert.deepEqual((await seal(3)).rows, []);
+      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: true }]);
+      assert.deepEqual((await seal(1)).rows, []);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+      await custody.release(acquired.use, context);
+      await custody.closeObservation(opened.queried, search, context);
+    }
   } finally {
     await custody.close();
     await pool.end();

@@ -21,7 +21,13 @@ import repairEffectSave from './public-filter-custody-repair-effect-save.sql';
 import repairEffectSql from './public-filter-custody-repair-effect.sql';
 import repairPageSave from './public-filter-custody-repair-page-save.sql';
 import repairPageSql from './public-filter-custody-repair-page.sql';
-import { pageControls, singlePageControls, type ControlPhase, type ControlRow } from './book-page-controls.ts';
+import {
+  bookTargetBinding,
+  pageControls,
+  singlePageControls,
+  type ControlPhase,
+  type ControlRow,
+} from './book-page-controls.ts';
 import type { BookIdentityRow } from './composed-book-identities.ts';
 import {
   composedBookControl,
@@ -1731,12 +1737,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     requireCanonical: boolean,
   ) {
     const bound = await m.sql<{ kinds?: string[] }>(
-      `SELECT ${requireCanonical ? 'g.kinds' : '1'} FROM search.discovery_book_view b
-       JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
-         (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
-       JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
-         ON (release.head,release.digest)=(b.release_head,b.release_digest)
-       WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=($1,$2,$3,$4::uuid,$5)`,
+      `SELECT ${requireCanonical ? 'g.kinds' : '1'} ${bookTargetBinding('($1,$2,$3,$4::uuid,$5)')}`,
       [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
     );
     if (bound.rowCount !== 1) throw new ConsumerFailure('incarnation_changed');
@@ -1751,7 +1752,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     q: PublicFilterQueriedObservation,
     m: Meter,
     context: PublicFilterConsumerContext,
-    rankedBook = false,
+    bookCheck: 'current' | 'canonical' | 'seal' = 'current',
   ) {
     if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
       throw new ConsumerFailure('incarnation_changed');
@@ -1763,8 +1764,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const writer = await readDiscoveryWriterPhysicalTarget(m.pool, m.native, target);
         if (writer.allocation !== scope.incarnation || writer.incarnation !== scope.uuid)
           throw new ConsumerFailure('incarnation_changed');
-      } else if (config.discoveryBookView) await qualifyBookTarget(scope, m, rankedBook);
-      else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
+      } else if (config.discoveryBookView) {
+        if (bookCheck === 'seal') {
+          // The native page seal below checks the Book view and active release.
+          if (!(await discoveryPhysicalTargetMatches(m.native, scope)))
+            throw new ConsumerFailure('incarnation_changed');
+        } else await qualifyBookTarget(scope, m, bookCheck === 'canonical');
+      } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
       return;
     }
@@ -2341,7 +2347,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
     if ('representation' in plan) {
       if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
-      if (rankedBook) await physical(q, m, context, true);
+      if (rankedBook) await physical(q, m, context, 'canonical');
       else await mixedGeneration(m);
       const compiled = compileDiscoveryConsumerCapture(plan, meaning, config.registry);
       const sort =
@@ -5142,11 +5148,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           for (const finish of page.ownerFinals) await finish();
           // Last physical/copy check belongs before the CURRENT Source role. No
           // dependent native/owner work is allowed after that role succeeds.
-          await physical(page.queried, page.m, context);
+          const bookScope =
+            config.discoveryBookView && !config.discoveryPreparation && page.queried.snapshot.kind === 'pit'
+              ? config.discoveryTarget
+              : undefined;
+          await physical(page.queried, page.m, context, bookScope ? 'seal' : 'current');
           await commitPopulationRole(page, async () => {
-            await pageControl(
+            // The former qualification read also charged its allocation row.
+            if (bookScope) page.m.cost.rows++;
+            const sealed = await pageControl(
               page,
-              'seal',
+              bookScope ? 'sealBook' : 'seal',
               page.queried!.snapshot.observation,
               page.id!,
               page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
@@ -5157,8 +5169,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 context.deadline,
                 encodeState(page.m.cost),
                 page.finalPrefix?.consumed ?? null,
+                ...(bookScope
+                  ? [bookScope.prefix, bookScope.generation, bookScope.uuid, bookScope.incarnation, meaning.digest]
+                  : []),
               ],
             );
+            if (bookScope && sealed.book_bound !== true) throw new ConsumerFailure('incarnation_changed');
             const final = await observe(page.queried!, page.start, page.tail!, page.m, context, page);
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();

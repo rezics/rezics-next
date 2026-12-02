@@ -810,6 +810,22 @@ price installed HTTP latency or sustained throughput.
 [Native registration and PIT receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-capture-admission/native.log) ·
 [Runtime cutover control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts)
 
+An ordinary Book PIT now checks the published allocation and latest release in the statement
+that seals its retained page. The same statement either seals the exact completed raw prefix
+or reports that the Book allocation moved, with no page state change. This replaces the separate
+native allocation checkout at FINAL. Engine UUID, allocation and format are checked after the
+owner callbacks and before this statement. The current Source observation and the outer capability
+check still follow. Keep the named view check here because an active old generation can satisfy
+the generic Source coverage relation even after the Book pointer moves.
+
+The PostgreSQL 19 control leaves the original generation active and moves only the Book pointer.
+It checks that the retained page stays open, and also refuses a foreign allocation, a stale
+release head with the same digest and a prefix past the raw window. With a current allocation
+and valid prefix it seals once. The control uses scripted engine transport and leaves installed
+latency and capacity unmeasured.
+[Book seal](../../../services/kernel/src/search/book-page-controls.ts) ·
+[Native custody control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
+
 Published mixed Book windows follow the same completion rule as the composed Subject Book page.
 The exact window and its own rows are stored before returning provisional candidates internally.
 FINAL binds the original registration, adopted cut, START, every retained child and the current
