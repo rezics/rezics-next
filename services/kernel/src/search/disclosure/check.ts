@@ -203,6 +203,8 @@ export async function checkHits<NativeHit extends Hit>(
     conceptFilter?: ConceptFilterExecution;
     /** Return aligned three-valued matches for bounded internal preparation. */
     includeOutcomes?: boolean;
+    /** A ranked candidate superset can consume an authoritatively false predicate. */
+    allowDefiniteRelationNonmatches?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
     /** The caller's text and presentation use only the catalogue term projection. */
@@ -441,6 +443,7 @@ export async function checkHits<NativeHit extends Hit>(
                 values.some((value, leaf) => {
                   const clause = plan.leaves[leaf]!;
                   if (value === 'not_proven') return true;
+                  if (match === false && options?.allowDefiniteRelationNonmatches) return false;
                   const sensitive =
                     plan.positive.has(leaf) ||
                     (clause.facet === 'statement' &&

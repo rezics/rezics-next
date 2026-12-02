@@ -365,10 +365,14 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
     wide++;
     return fullRead(home, ids);
   };
-  let matches = true;
+  let nonmatch: string | undefined;
+  let relationKnown = true;
   source.prepareRelationFacets = async (probes) => ({
     bounds: [],
-    match: async () => probes.map(({ property, value }) => matches && property === 'schema:keywords' && value === tag),
+    match: async () =>
+      probes.map(({ subject, property, value }) =>
+        relationKnown ? subject !== nonmatch && property === 'schema:keywords' && value === tag : 'not_proven',
+      ),
     revalidate: async () => true,
   });
   const filter: DiscoveryFilterDocument = {
@@ -403,9 +407,10 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
       context.deadline,
     ),
   ).toBeUndefined();
-  const read = () =>
+  const read = (allowDefiniteRelationNonmatches?: true) =>
     currentDiscoveryCandidates(mounted, candidates, filter, bundledRelease, {
       ...context,
+      ...(allowDefiniteRelationNonmatches && { allowDefiniteRelationNonmatches }),
       textQuery: parseText('海風'),
       currentTextProjection: 'terms',
       currentTextMatches: async (subject) => subject.labels.some(({ value }) => value.includes('海風')),
@@ -436,10 +441,11 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
     );
   };
   source.readAnchors = async (keys) => {
-    expect(keys).toEqual(rows.map(({ id }) => id));
+    const requested = rows.filter(({ id }) => keys.includes(id));
+    expect(keys).toEqual(requested.map(({ id }) => id));
     anchorPages++;
     return new Map(
-      rows.map((row) => {
+      requested.map((row) => {
         const partition = subjectPartition(row.id);
         return [partition, { partition, position: 3n, subjects: [row] }];
       }),
@@ -447,9 +453,17 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   };
   expect(await read()).toEqual(reference);
   expect({ pages, anchorPages, wide }).toEqual({ pages: 1, anchorPages: 2, wide: 0 });
-  matches = false;
+  nonmatch = rows[0]!.id;
   await expect(read()).rejects.toMatchObject({ code: 'index_not_ready' });
-  matches = true;
+  const disclosed = await read(true);
+  expect([...disclosed.keys()]).toEqual(candidates.slice(1));
+  const page = selectCurrentPredicatePage(candidates, disclosed, { limit: 1, exhausted: true });
+  expect(page.hits.map(({ key }) => key.id)).toEqual([rows[1]!.id]);
+  expect(page.consumed).toBe(2);
+  relationKnown = false;
+  await expect(read(true)).rejects.toMatchObject({ code: 'index_not_ready' });
+  relationKnown = true;
+  nonmatch = undefined;
   source.readBookFilterCandidates = async () => null;
   expect(await read()).toEqual(reference);
   expect(wide).toBeGreaterThan(0);

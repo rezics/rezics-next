@@ -4,12 +4,12 @@ For REZICS, keep the existing nested credit query as the reference. It already b
 
 ## What the papers change
 
-| Design | Transfer to REZICS | Condition that can invalidate the transfer |
-| --- | --- | --- |
-| QLever can pass a selective entity relation into the text operator. Its planner also considers joining after text matching. | Estimate a complete set of eligible **work IDs from matching statements** and compare its cost with probing the original text candidates. Retain the statement key while intersecting name, role and direction. Only then deduplicate by work. | A stale inverse list missing a newly eligible work can erase a correct winner. A selective ID list of works is only a candidate filter. The existing scorer must still evaluate the matching nested credit with the same index reader, corpus statistics, analyzer, score and tie order. [Bast and Buchhold, §4](https://ad-publications.informatik.uni-freiburg.de/CIKM_qlever_BB_2017.pdf) |
-| Block-Max WAND skips postings blocks using a certified upper bound on possible score in an interval. | A block can be discarded when its best admissible result cannot beat the current Kth **eligible, distinct** work. If scores can tie, either prove the full tie bound or process the tie. If K eligible works have not been found, an arbitrary candidate limit cannot certify exhaustion. | A bound over a different reader or ranking function is insufficient. A relation-dependent boost needs its own bound. Current disclosure and exact continuation still apply. [Ding and Suel, §§2–3](https://research.engineering.nyu.edu/~suel/papers/bmw.pdf) |
-| Ranked any-k join enumeration can avoid materializing a join product only to sort it. For fixed free-connex conjunctive queries and supported monotone rankings, the paper gives time to the Kth answer of O(n + K log K) in input size n. | Useful for a fixed relational browse order with compatible tuple weights. Preserve whether the answer is a work, a statement, or a path. | n still includes preprocessing input. Many qualifying paths can yield one work. The theorem gives no automatic bound for our nested text scorer, projection to distinct works, correlated exclusions or arbitrary graph queries. [Tziavelis, Gatterbauer and Riedewald](https://arxiv.org/abs/2205.05649) |
-| F-IVM maintains shared factors and propagates changes through dependent views. | Keep canonical creator/name inputs addressable separately from credit edges. Price edits as well as reads before duplicating name text into more work-level projections. | An eager per-work copy of a shared name can require a write to every incident work. Adding a side index while retaining the existing nested scorer adds maintenance and does not remove the nested publication obligation. [Kara et al., §§4–5](https://pmc.ncbi.nlm.nih.gov/articles/PMC11637014/) |
+| Design                                                                                                                                                                                                                                     | Transfer to REZICS                                                                                                                                                                                                                                                                        | Condition that can invalidate the transfer                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QLever can pass a selective entity relation into the text operator. Its planner also considers joining after text matching.                                                                                                                | Estimate a complete set of eligible **work IDs from matching statements** and compare its cost with probing the original text candidates. Retain the statement key while intersecting name, role and direction. Only then deduplicate by work.                                            | A stale inverse list missing a newly eligible work can erase a correct winner. A selective ID list of works is only a candidate filter. The existing scorer must still evaluate the matching nested credit with the same index reader, corpus statistics, analyzer, score and tie order. [Bast and Buchhold, §4](https://ad-publications.informatik.uni-freiburg.de/CIKM_qlever_BB_2017.pdf) |
+| Block-Max WAND skips postings blocks using a certified upper bound on possible score in an interval.                                                                                                                                       | A block can be discarded when its best admissible result cannot beat the current Kth **eligible, distinct** work. If scores can tie, either prove the full tie bound or process the tie. If K eligible works have not been found, an arbitrary candidate limit cannot certify exhaustion. | A bound over a different reader or ranking function is insufficient. A relation-dependent boost needs its own bound. Current disclosure and exact continuation still apply. [Ding and Suel, §§2–3](https://research.engineering.nyu.edu/~suel/papers/bmw.pdf)                                                                                                                                |
+| Ranked any-k join enumeration can avoid materializing a join product only to sort it. For fixed free-connex conjunctive queries and supported monotone rankings, the paper gives time to the Kth answer of O(n + K log K) in input size n. | Useful for a fixed relational browse order with compatible tuple weights. Preserve whether the answer is a work, a statement, or a path.                                                                                                                                                  | n still includes preprocessing input. Many qualifying paths can yield one work. The theorem gives no automatic bound for our nested text scorer, projection to distinct works, correlated exclusions or arbitrary graph queries. [Tziavelis, Gatterbauer and Riedewald](https://arxiv.org/abs/2205.05649)                                                                                    |
+| F-IVM maintains shared factors and propagates changes through dependent views.                                                                                                                                                             | Keep canonical creator/name inputs addressable separately from credit edges. Price edits as well as reads before duplicating name text into more work-level projections.                                                                                                                  | An eager per-work copy of a shared name can require a write to every incident work. Adding a side index while retaining the existing nested scorer adds maintenance and does not remove the nested publication obligation. [Kara et al., §§4–5](https://pmc.ncbi.nlm.nih.gov/articles/PMC11637014/)                                                                                          |
 
 There is also a precise limit to promising constant cost. For fixed positive q-hierarchical conjunctive queries, linear preprocessing can support constant single-tuple update and constant delay between enumerated answers; the order is unspecified. Under the online matrix–vector multiplication conjecture, some fixed query shapes cannot support both constant updates and constant query time. For an illustrative exclusion, suppress a single work when any of its creators belongs to a blocked organisation. The work qualifies exactly when the join of its creator edges, organisation membership and the blocked set is empty. Complementing this one-work answer decides the canonical hard Boolean join on unrestricted relations. This is a reduction about arbitrary inputs. It says nothing adverse about the feasibility of 150/s on our particular finite population. [Berkholz, Keppeler and Schweikardt, Theorems 3.2 and 3.4](https://arxiv.org/pdf/1702.06370)
 
@@ -114,9 +114,27 @@ records owner-wide certification, the six Books' home checkpoints and generation
 it requires the HTTP reader to select and finish on that exact Book view and compares full hits across pages
 while the engine has moved its shared alias and the worker is still waiting for the reply. It then checks
 explicit cursor restart at Book cutover, readable Detail, normal Create-to-Search visibility, a newly eligible
-predecessor and withdrawal with delayed indexing. These are acceptance assertions awaiting a native run.
+predecessor and withdrawal with delayed indexing.
 [HTTP fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
 [Original C receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/first-compound-query.log#L123)
+
+The local PostgreSQL 19 and OpenSearch 3.10.1 correctness run reached the actual HTTP handler. After 30.2 s the
+second allocation still had no Book view. It had completed 128 of 20,480 owner/home frontiers with zero certified
+and one of six Books on its physical copy. All six Book homes already showed replay at head: the generation starts
+its replay checkpoint at the allocation's source cut, and population owns the data before that cut. The guest
+request returned `index_not_ready` in population bootstrap, before ranking. The tracked wall-time assertion
+was omitted only in the disposable correctness copy. The engine created G2 before deleting G1. The source
+observation that triggered the replacement remains unverified.
+[HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-correctness.log#L73)
+
+An isolated Discovery read reproduced a separate refusal after candidate selection. The engine can nominate a
+Book on its relation overflow marker even when its title and word count match and the requested tag is absent.
+The ranked Book traversal now consumes that raw ordinal if the current owner proves the predicate false.
+Unproved results, changing source anchors and a withdrawn selected hit still refuse disclosure. The native page
+must still close the original coverage and order before returning. A complete native HTTP traversal requires
+the cold allocation to become ready first.
+[Before](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-stable-wrong-tag-probe.log) ·
+[After](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-checked-nonmatch-probe.log)
 
 The next product decision and its acceptance controls are in the
 [common-family publication design](serving-design-derivation.md#common-family-publication).
@@ -125,10 +143,10 @@ The next product decision and its acceptance controls are in the
 
 On 2026-12-01, installed control `c07798e9ff92` with observation-only child `0e16ab9e71bd` completed single-A run `mx4rpa0h-462a6be9`. The normal publisher ran before Create. The same signed reader searched for one newly created Book by its unique title, in the same languages, with a limit of 20. The ordinary request used the actual Web Book parameters including descriptions. General Discovery searched its usual cross-kind scope. Both returned the one known Book in position one with current title evidence and no continuation. The Book response carried a usable destination and an empty descriptions object. Its response was 2,194 bytes, compared with 4,695 for Discovery. The physical generations were checked around the balanced blocks. This singleton exercises neither competition between ranked hits nor an existing cover, substantial descriptions or pagination. [Complete managed receipt](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/standalone/control.graded.json)
 
-| Request order | Ordinary Book HTTP ms | General Discovery HTTP ms | Completed foreground SQL per Book / Discovery |
-| --- | ---: | ---: | ---: |
-| Book, Discovery, Discovery, Book | 91.63 | 225.04 | 109 / 318 |
-| Discovery, Book, Book, Discovery | 93.89 | 215.12 | 109 / 318 |
+| Request order                    | Ordinary Book HTTP ms | General Discovery HTTP ms | Completed foreground SQL per Book / Discovery |
+| -------------------------------- | --------------------: | ------------------------: | --------------------------------------------: |
+| Book, Discovery, Discovery, Book |                 91.63 |                    225.04 |                                     109 / 318 |
+| Discovery, Book, Book, Discovery |                 93.89 |                    215.12 |                                     109 / 318 |
 
 Each entry is a within-block median to receipt of the complete HTTP body. An earlier independent sample of three ordinary reads had a median of 133.45 ms and 109 completed calls each. Search was first observed correct 150.83 s after the Book ACK for ordinary Subject and 235.92 s for general Discovery. Sparse polling bounds the observations. The exact first availability instants remain unknown. Initial and warmed complete anonymous Detail both passed in the same run, taking 426.92 ms and 24.63 ms respectively. This cell offered serial requests and measured neither client rendering time, route CPU nor sustained throughput. [Fixture and acceptance rules](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/standalone/README.md)
 
@@ -138,15 +156,15 @@ The existing Web route avoids 209 foreground submissions for this title and thes
 
 Single-A run `mx4spty3-d6c8046e` on independent stock child `9d4b819302ac` reproduced 109 completed foreground PostgreSQL submissions on each of three warm signed Web Book requests. All returned the correct singleton and its current match evidence on a stable Subject allocation. Each trace contained a successful terminal population opening at command 20, followed by the successful keyed terminal validation at command 109. All three finished on that plan. Discarded work followed by the retained-PIT fallback accounts for zero of those requests. [Managed result and per-request events](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/ordinary-sql-cost/control.graded.json)
 
-| Source-identified command group | Completed per correct request |
-| --- | ---: |
-| Terminal opening and keyed validation | 2 |
-| Canonical identity structural-shard and home-mapping reads | 4 |
-| Localized singleton summary | 1 |
-| Definitions head and freshness groups | 10, including 9 active release head reads |
-| Transaction control | 11 BEGIN and 11 COMMIT |
-| Remaining completed commands without a source-specific label | 70 |
-| **Total** | **109** |
+| Source-identified command group                              |             Completed per correct request |
+| ------------------------------------------------------------ | ----------------------------------------: |
+| Terminal opening and keyed validation                        |                                         2 |
+| Canonical identity structural-shard and home-mapping reads   |                                         4 |
+| Localized singleton summary                                  |                                         1 |
+| Definitions head and freshness groups                        | 10, including 9 active release head reads |
+| Transaction control                                          |                    11 BEGIN and 11 COMMIT |
+| Remaining completed commands without a source-specific label |                                        70 |
+| **Total**                                                    |                                   **109** |
 
 The three instrumented HTTP body times were 228.15, 188.49 and 178.42 ms. On the 188.49 ms request the union of observed PostgreSQL driver intervals occupied 79.86 ms. The remaining 108.63 ms can include checkout, application, engine and transport time. The 70 unclassified commands occupied 47.38 ms. The single identified localized summary command occupied 1.06 ms. Its interval excludes summary work under any other statement or outside the driver. The independent case and the pricing observer give these times their own cohort. The earlier balanced comparison still supplies the price of the two product routes. [Classification and timing definitions](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/ordinary-sql-cost/README.md)
 
@@ -166,13 +184,13 @@ The history tradeoff matters on this exact query. A separate warm PostgreSQL 18.
 
 Single-A run `mx4wphw1-415b9ff6` compared both readers against one normally published Book on the same process, PostgreSQL database, OpenSearch allocation and signed actor. It alternated two blocks of four requests. After all eight complete-body timings, the fixture followed the independent type cursor from each of eleven original responses, including readiness and warmups. All 44 continuation calls completed. All 37 types, their order, the full public fields and both exhaustion boundaries agreed across the eleven five-page sequences. Each observation had a valid timestamp. Each timed request made two independent singleton source reads. The native case passed and the registered invocation settled. [Qualified responses and timings](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/ordinary-sql-cost/grouped-pair/kind-follow/graded.json) · [Run settlement](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/ordinary-sql-cost/grouped-pair/kind-follow/settled.json)
 
-| Single-Book, serial request | Stock | Grouped |
-| --- | ---: | ---: |
+| Single-Book, serial request                      |     Stock |   Grouped |
+| ------------------------------------------------ | --------: | --------: |
 | HTTP complete-body median, four requests per arm | 132.62 ms | 122.46 ms |
-| Foreground SQL submissions on every request | 109 | 105 |
-| HTTP median, first counterbalanced block | 128.00 ms | 124.19 ms |
-| HTTP median, second counterbalanced block | 133.98 ms | 122.46 ms |
-| Median union of foreground SQL intervals | 60.50 ms | 53.64 ms |
+| Foreground SQL submissions on every request      |       109 |       105 |
+| HTTP median, first counterbalanced block         | 128.00 ms | 124.19 ms |
+| HTTP median, second counterbalanced block        | 133.98 ms | 122.46 ms |
+| Median union of foreground SQL intervals         |  60.50 ms |  53.64 ms |
 
 The grouped reader finished sooner in all four adjacent pairs, by 2.57 to 19.85 ms. The difference between the two arm medians was 10.16 ms. Qualification covers this Book and these eight timings. The first correct page was observed 150.39 s after the original Create ACK, after the four earlier readiness probes returned `index_not_ready`. Sampling offsets leave the true publication time between observations. Keep publication age and first-page service time separate. [Two balanced blocks](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/release-integration/paired-search-book/book-title-comparison/ordinary-sql-cost/grouped-pair/kind-follow/blocks.json)
 
