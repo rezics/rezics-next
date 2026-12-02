@@ -2,6 +2,12 @@ import { fromMarkdown, fromPlainText, withDocumentIds, type DocumentSnapshot } f
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import {
+  ownDraftStoryBody,
+  ownDraftStoryEntry as entry,
+  ownDraftStoryIds,
+  ownDraftStoryPage as nativePage,
+} from '../kernel/fake/own-drafts';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import type { CurrentPost, RevisedPost } from '../threads/actions';
@@ -9,20 +15,13 @@ import { prepareWriting, type SavedWriting } from '../threads/local-writing-draf
 import { OwnDraftsPage } from '../threads/own-drafts/page';
 import type {
   OwnDraftCommands,
-  OwnDraftEntry,
   OwnDraftIdentity,
   OwnDraftLocale,
   OwnDraftLocalWritingReader,
-  OwnDraftPageData,
   OwnDraftReader,
 } from '../threads/own-drafts/model';
 
-const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
-const threadId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
-const postId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
-const boardId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
-const revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000005';
-const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000006';
+const { accountId, threadId, postId, boardId, revisionId, subjectId } = ownDraftStoryIds;
 const mediaId = '0192f3a0-6c1e-7b2a-9d4e-000000000009';
 const nextRevision = '0192f3a0-6c1e-7b2a-9d4e-000000000008';
 
@@ -113,40 +112,6 @@ function examplePost(body: DocumentSnapshot, visibility: 'draft' | 'published' =
   } satisfies RevisedPost & CurrentPost;
 }
 
-function entry(overrides: Partial<OwnDraftEntry> = {}): OwnDraftEntry {
-  return {
-    id: postId,
-    threadId,
-    firstPostId: postId,
-    revisionId,
-    authorId: accountId,
-    kind: 'discussion',
-    documentKind: 'opening',
-    title: 'A note on restoring an old discussion',
-    savedAt: '2026-10-28T09:42:00.000Z',
-    licence: 'LicenseRef-rezics-terms',
-    language: 'en',
-    subjectIds: [subjectId],
-    mediaIds: [],
-    board: { id: boardId, title: 'Everyday Questions', realmId: null },
-    actions: {
-      resume: `/v1/accounts/${accountId}/drafts/${postId}?threadId=${threadId}`,
-      edit: `/v1/posts/${postId}/revisions`,
-      publish: `/v1/posts/${postId}/revisions`,
-      erase: `/v1/posts/${postId}`,
-    },
-    ...overrides,
-  };
-}
-
-function nativePage(
-  drafts: readonly OwnDraftEntry[],
-  state: OwnDraftPageData['state'] = 'ready',
-  next: string | null = null,
-): OwnDraftPageData {
-  return { state, viewer: { accountId, authnEpoch: 7 }, drafts, next };
-}
-
 type StoryArgs = {
   locale: OwnDraftLocale;
   scenario:
@@ -222,7 +187,7 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
           mediaIds: selected.mediaIds,
           body: structuredSelection
             ? structuredDraft('Server field notes')
-            : fromPlainText('The exact selected draft body stays in this private inspection.', 'blocks'),
+            : fromPlainText(ownDraftStoryBody, 'blocks'),
         },
       };
     },

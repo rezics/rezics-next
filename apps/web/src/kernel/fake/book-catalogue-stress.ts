@@ -8,6 +8,7 @@ import {
   catalogueStressSeries,
   catalogueStressVolume,
   catalogueStressVolumeSubject,
+  novelCatalogueStress,
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
 import { isBookShowcase } from '../fixtures/book-showcase';
@@ -279,7 +280,47 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   };
 };
 
+export const stressCheckpointReader = catalogueStressId(36_001);
+export const stressCheckpointChapter = 2;
+let checkpointFixture: object | undefined;
+
+export function prepareStressCheckpoint() {
+  const fixture = {};
+  checkpointFixture = fixture;
+  return () => {
+    if (checkpointFixture === fixture) checkpointFixture = undefined;
+  };
+}
+
+const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
+  if (!checkpointFixture || request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+  const subjectId = new URL(request.url).searchParams.get('subjectId');
+  if (subjectId !== novelCatalogueStress.id) return;
+  const catalogue = catalogueBySubject.get(subjectId)!;
+  const chapter = cataloguePlacements(catalogue).chapters[stressCheckpointChapter - 1]!;
+  const metadata = await occurrence(catalogue, chapter);
+  if (metadata.kind !== 'chapter' || metadata.availability !== 'available') return;
+
+  return {
+    status: 200,
+    state: 'saved',
+    subjectId,
+    revision: '1',
+    address: {
+      catalogueId: catalogue.revision.catalogueId,
+      publicationRevisionId: catalogue.revision.revisionId,
+      occurrenceId: metadata.occurrenceId,
+      targetPostId: metadata.target.postId,
+      targetRevisionId: metadata.target.revisionId,
+      targetSha256: metadata.target.sha256,
+      documentPosition: null,
+    },
+    metadata,
+  };
+};
+
 export const routes: FakeRoute[] = [
+  { method: 'GET', path: '/v1/libraryHostedReading/metadata', story: readCheckpoint },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/hostedCatalogues$/, story: discovery },
   {
     method: 'GET',
