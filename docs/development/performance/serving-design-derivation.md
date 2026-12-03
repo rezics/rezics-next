@@ -1082,10 +1082,24 @@ The unscoped Detail route can omit the reader lookup because the BFF always uses
 After the current canonical read confirms the ordinary Global Book, the script-free public rating
 question starts alongside the overview. The question has no Book operand and still needs to settle
 for the script-free form. Scoped reading, aliases and merges retain their canonical admission.
-Before removing the separate canonical read, prove that the overview can attest the same current
-address, language alternates, and redirects. In particular, the original alias route redirects
-without composing the old or survivor overview.
-[Detail loader](../../../apps/web/src/routes/subjects/$id_.$slug.tsx#L274)
+The recorded English and Simplified Chinese Book overviews both carry the same full label
+set and original language as the standalone Detail. The native overview probe follows a merge
+and can then compose the survivor. The canonical Web route can return its redirect before that
+work. Removing the separate Web read therefore needs an address decision from the native
+probe before composing the overview, including the original view-alias rule.
+[Detail loader](../../../apps/web/src/routes/subjects/$id_.$slug.tsx#L274) ·
+[Native Subject probe](../../../services/kernel/src/presentation/page-application.ts)
+
+The unscoped anonymous Subject overview now checks the mounted Presentation authority in the
+existing native snapshot that selects the published profile and Definitions release. Denial
+stops before either selection or Subject work. The snapshot closes before the first Subject
+dispatch. A PostgreSQL pair with recorded Book leaves compared the previous and current routes,
+returned the same composed body, and reduced the opening from two checkouts to one. A publication
+committed during admission was visible to the next request, with the first request retaining
+its coherent opening pair. This prices the opening only. Installed click-to-readable latency
+and throughput remain unmeasured.
+[Opening logic](../../../services/kernel/src/presentation/page-application.ts) ·
+[PostgreSQL receipt](../../../.temp/book-page-opening-snapshot/postgres.log)
 
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests
 the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work

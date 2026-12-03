@@ -24,7 +24,7 @@ import {
   validateProfileFilters,
 } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { deadlineClient } from '../access/authenticate.ts';
 import { readPublicAccountByAgent } from '../access/public-identity.ts';
 import {
@@ -1043,32 +1043,43 @@ async function readConfiguredPage(
   const captured = execution.capturedProfile;
   const includeEligibility = execution.includeEligibility;
   const { active, definitionRelease: publishedRelease } = await execution.run(async () => {
-    lifetime.check();
-    const admitted = await withBoundedReadConnection(
-      pool,
-      execution.deadline,
-      (client) => {
-        lifetime.check();
-        return execution.admit(client);
-      },
-      pageReadLifetimeOptions,
-    );
-    lifetime.check();
-    if (!admitted) throw new ProblemError(draftPreview ? 'forbidden' : 'not_found');
-    if (!captured)
+    const admit = async (client: PoolClient) => {
+      lifetime.check();
+      const allowed = await execution.admit(client);
+      lifetime.check();
+      if (!allowed) throw new ProblemError(draftPreview ? 'forbidden' : 'not_found');
+    };
+    const readPublication = async (client: PoolClient) => {
+      const active = await application.activeProfile(pool, execution.deadline);
+      lifetime.check();
+      if (!active) return { active, definitionRelease: null };
+      const definitionRelease = await (execution.bookCatalogue
+        ? execution.bookCatalogue.readRelease()
+        : ports.semantic.activeRelease(client, execution.deadline));
+      return { active, definitionRelease };
+    };
+    if (
+      !captured &&
+      !draftPreview &&
+      actor.kind === 'anonymous' &&
+      'subject' in target &&
+      !target.realm &&
+      !target.board &&
+      (target.view === undefined || target.view === 'overview')
+    ) {
+      // These published selections already share one native opening snapshot.
+      // Admit the Global guest there before reading either head or dispatching Subject work.
       return ports.semantic.withReadTransaction(
         pool,
         async (client) => {
-          const active = await application.activeProfile(pool, execution.deadline);
-          lifetime.check();
-          if (!active) return { active, definitionRelease: null };
-          const definitionRelease = await (execution.bookCatalogue
-            ? execution.bookCatalogue.readRelease()
-            : ports.semantic.activeRelease(client, execution.deadline));
-          return { active, definitionRelease };
+          await admit(client);
+          return readPublication(client);
         },
         execution.deadline,
       );
+    }
+    await withBoundedReadConnection(pool, execution.deadline, admit, pageReadLifetimeOptions);
+    if (!captured) return ports.semantic.withReadTransaction(pool, readPublication, execution.deadline);
     const readResource = {
       ...resource(),
       ...(includeEligibility
