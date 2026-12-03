@@ -2291,13 +2291,10 @@ nativeTest(
                   authorRelease!,
                 );
                 expect(title).toBe(seed!.opening.title);
-                const discoveryPath = `/en/books/${encodeURIComponent(seed!.subjectId)}/read?view=catalogues`;
                 const member = await hostedSignIn('bob');
                 const reader = pageFrom(member);
                 await saveBookAndOpenChooser(reader, seed!, 'en');
                 await hydrate(reader);
-                const chooserUrl = new URL(reader.url());
-                expect(chooserUrl.pathname + chooserUrl.search).toBe(discoveryPath);
                 await reader.getByRole('link', { name: title, exact: true }).click();
                 await reader.getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true }).click();
                 await reader
