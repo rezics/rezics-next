@@ -1,4 +1,8 @@
-import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
+import {
+  lockDiscoveryGenerationSession,
+  lockDiscoveryHomeSession,
+  tryLockDiscoveryHomeSessions,
+} from './discovery-physical-admission.ts';
 import {
   retainDiscoveryCopyIntent,
   settleDiscoveryBookCopyIntents,
@@ -47,6 +51,7 @@ import {
   writeDiscoveryActions,
   validateRefreshResponse,
   validateDiscoveryWriteReceipt,
+  verifyDiscoveryBookBirthGroups,
   verifyDiscoveryBookBirthVisibility,
 } from './write-actions.ts';
 import { validateObservation } from './indexer.ts';
@@ -476,6 +481,8 @@ export function withDiscoveryTarget<T>(
   return withPhysicalDiscoveryTarget(pool, search, target, work, purge, context);
 }
 
+class DiscoveryBookHomesBusy extends Error {}
+
 async function withPhysicalDiscoveryTarget<T>(
   pool: Pool,
   search: OpenSearch,
@@ -483,27 +490,32 @@ async function withPhysicalDiscoveryTarget<T>(
   work: (client: PoolClient, index: string, oneServingCopy: boolean) => Promise<T>,
   purge: boolean,
   context?: DiscoveryProjectionContext,
-  ordinaryHome?: number,
+  writerHomes?: number | number[],
   servingCopies?: true,
   afterPhysicalCheck?: (client: PoolClient, value: T) => Promise<void>,
 ): Promise<T> {
   const index = discoveryIndexName(target.prefix, target.generation);
   const transport = projectionSearch(search, context);
+  const ordinaryHome = typeof writerHomes === 'number' ? writerHomes : undefined;
   return withConnection(pool, async (client) => {
     if (context) projectionRemaining(context);
     const values = ordinaryHome === undefined ? [index] : [index, ordinaryHome];
+    let unlockGroup: (() => Promise<boolean>) | undefined;
     try {
       // Queue same-home writers before they acquire shared generation custody. The two-int home
       // keyspace is disjoint from the existing bigint generation fence used by erasure and retirement.
-      await client.query(
-        ordinaryHome === undefined ? lockDiscoveryGenerationSession : lockDiscoveryHomeSession,
-        values,
-      );
+      if (Array.isArray(writerHomes)) unlockGroup = await tryLockDiscoveryHomeSessions(client, index, writerHomes);
+      else
+        await client.query(
+          ordinaryHome === undefined ? lockDiscoveryGenerationSession : lockDiscoveryHomeSession,
+          values,
+        );
     } catch (error) {
       // The server may already hold one or both session locks after a lost response.
       discardConnection(client, error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
+    if (Array.isArray(writerHomes) && !unlockGroup) throw new DiscoveryBookHomesBusy();
     try {
       if (context) projectionRemaining(context);
       // Both owners observe the admitted allocation under writer custody.
@@ -518,7 +530,7 @@ async function withPhysicalDiscoveryTarget<T>(
            WHERE partition_no=0 AND prefix=$1 AND generation=$2`,
           [target.prefix, target.generation, purge],
         ),
-        ordinaryHome === undefined
+        writerHomes === undefined
           ? undefined
           : matchDiscoveryPhysicalTarget(transport, target, 'current', servingCopies),
       ]);
@@ -547,14 +559,18 @@ async function withPhysicalDiscoveryTarget<T>(
     } finally {
       try {
         if (context) projectionRemaining(context);
-        const released = await client.query<{ unlocked: boolean }>(
-          ordinaryHome === undefined
-            ? 'SELECT pg_advisory_unlock(hashtextextended($1,0)) AS unlocked'
-            : `SELECT pg_advisory_unlock_shared(hashtextextended($1,0))
-                 AND pg_advisory_unlock(hashtext($1),$2::integer) AS unlocked`,
-          values,
-        );
-        if (released.rows[0]?.unlocked !== true) throw new Error('Discovery physical custody was not held');
+        const unlocked = unlockGroup
+          ? await unlockGroup()
+          : (
+              await client.query<{ unlocked: boolean }>(
+                ordinaryHome === undefined
+                  ? 'SELECT pg_advisory_unlock(hashtextextended($1,0)) AS unlocked'
+                  : `SELECT pg_advisory_unlock_shared(hashtextextended($1,0))
+                     AND pg_advisory_unlock(hashtext($1),$2::integer) AS unlocked`,
+                values,
+              )
+            ).rows[0]?.unlocked;
+        if (unlocked !== true) throw new Error('Discovery physical custody was not held');
       } catch (error) {
         discardConnection(client, error instanceof Error ? error : new Error(String(error)));
         throw error;
@@ -626,6 +642,58 @@ export function createDiscoveryProjection(options: {
 }) {
   const { pool, search, registry, listing, target } = options;
   const awaitBookRefresh = createDiscoveryBookRefresh(search, discoveryIndexName(target.prefix, target.generation));
+  type RefreshMember = {
+    home: number;
+    actions: readonly AnyDiscoveryIndexAction[];
+    settle: (client: PoolClient) => Promise<void>;
+  };
+  type RefreshGroup = {
+    members: RefreshMember[];
+    settlement?: Promise<PromiseSettledResult<void>[] | undefined>;
+  };
+  const bookRefreshGroups = new WeakMap<Promise<void>, RefreshGroup>();
+
+  async function settleBookRefreshGroup(members: readonly RefreshMember[]) {
+    const homes = members.map(({ home }) => home);
+    const ids = members.flatMap(({ actions }) => actions.map(({ id }) => id));
+    if (homes.length < 2 || ids.length > 32 || new Set(homes).size !== homes.length || new Set(ids).size !== ids.length)
+      return undefined;
+    try {
+      return await withPhysicalDiscoveryTarget(
+        pool,
+        search,
+        target,
+        async (_client, index, oneServingCopy) => {
+          if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
+          return Promise.allSettled(
+            verifyDiscoveryBookBirthGroups(
+              search,
+              index,
+              members.map(({ actions }) => actions),
+            ),
+          );
+        },
+        false,
+        undefined,
+        homes,
+        true,
+        async (client, results) => {
+          // Each original home owns its exact attempt check and decides its checkpoint independently.
+          for (const [i, member] of members.entries()) {
+            if (results[i]?.status !== 'fulfilled') continue;
+            try {
+              await member.settle(client);
+            } catch (reason) {
+              results[i] = { status: 'rejected', reason };
+            }
+          }
+        },
+      );
+    } catch (error) {
+      if (error instanceof DiscoveryBookHomesBusy) return undefined;
+      throw error;
+    }
+  }
   const metadataProducers = options.metadataProducers ?? {};
   let metadataPopulationOwners: Promise<ReadonlySet<string>> | undefined;
   let documentMapping: Promise<void> | undefined;
@@ -938,24 +1006,42 @@ export function createDiscoveryProjection(options: {
           : undefined,
       );
       if (deferred?.needsRefresh) {
-        await awaitRelayTransport(pool, awaitBookRefresh, 'visibility');
+        if (ordinaryHome === undefined) throw new Error('Deferred Book visibility requires an ordinary home');
+        const member = {
+          home: ordinaryHome,
+          actions: deferred.pending.map(({ action }) => action),
+          settle: (client: PoolClient) => settleBooks(client, deferred.pending),
+        };
+        const group = await awaitRelayTransport(
+          pool,
+          async () => {
+            const refreshed = awaitBookRefresh();
+            let cohort = bookRefreshGroups.get(refreshed);
+            if (!cohort) bookRefreshGroups.set(refreshed, (cohort = { members: [] }));
+            cohort.members.push(member);
+            await refreshed;
+            return cohort;
+          },
+          'visibility',
+        );
+        // Start with the first actual resumption. Other homes need no grant or connection to join this close.
+        const results = await (group.settlement ??= settleBookRefreshGroup(group.members));
+        const result = results?.[group.members.indexOf(member)];
+        if (result?.status === 'rejected') throw result.reason;
+        if (result?.status === 'fulfilled') return effects;
         await withPhysicalDiscoveryTarget(
           pool,
           search,
           target,
           async (_client, index, oneServingCopy) => {
             if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
-            await verifyDiscoveryBookBirthVisibility(
-              transport,
-              index,
-              deferred.pending.map(({ action }) => action),
-            );
+            await verifyDiscoveryBookBirthVisibility(transport, index, member.actions);
           },
           false,
           undefined,
           ordinaryHome,
           true,
-          (client) => settleBooks(client, deferred.pending),
+          member.settle,
         );
       }
     }
