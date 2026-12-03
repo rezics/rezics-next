@@ -207,6 +207,9 @@ test('current public Account reports keep exact private receipts and use indepen
   const queue = await call('GET', cataloguePath, moderatorReader);
   expect(queue.status).toBe(200);
   expect(queue.body.reports).toMatchObject([{ id: reportId, target, outcome: null }]);
+  const generalQueue = await call('GET', '/v1/catalogue/reports', moderatorReader);
+  expect(generalQueue.status).toBe(200);
+  expect(generalQueue.body.reports).toEqual([]);
   const inspection = await call('GET', path, moderatorReader);
   expect(inspection.status).toBe(200);
   expect(inspection.body.inspection).toMatchObject({

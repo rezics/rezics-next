@@ -540,15 +540,16 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
     rejectRepeatedReportQueryKeys(request);
     existingId(target.id);
     const authorityId = target.kind === 'subject' || target.kind === 'catalogue' ? GLOBAL_CONTEXT : target.id;
+    const nativeKind =
+      target.kind === 'space' || target.kind === 'realm'
+        ? target.kind
+        : target.kind === 'catalogue' && query.targetKind === 'account'
+          ? 'account'
+          : undefined;
     return reportOperation(
       () =>
         admit(async () => {
-          await requireReportInspection(
-            dependencies,
-            authorityId,
-            context,
-            target.kind === 'space' || target.kind === 'realm' ? target.kind : undefined,
-          );
+          await requireReportInspection(dependencies, authorityId, context, nativeKind);
           let page;
           try {
             page =
@@ -566,12 +567,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
             if (query.cursor !== undefined && error instanceof TypeError) throw new ProblemError('invalid_cursor');
             throw error;
           }
-          await requireReportInspection(
-            dependencies,
-            authorityId,
-            context,
-            target.kind === 'space' || target.kind === 'realm' ? target.kind : undefined,
-          );
+          await requireReportInspection(dependencies, authorityId, context, nativeKind);
           session.record(component(page.anchor));
           return { reports: [...page.entries], next: page.nextCursor };
         }),

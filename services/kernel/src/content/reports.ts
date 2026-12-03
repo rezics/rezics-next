@@ -586,7 +586,13 @@ async function inspect(dependencies: ReportDependencies, target: ReportScope, co
 export async function accountReportHumanReviewer(client: AccessClient, actor: Actor): Promise<boolean> {
   if (actor.kind !== 'account') return false;
   const account = await readAccount(client, route(actor.accountId), actor.accountId);
-  return !!account && account.kind === 'actor' && account.operatorAccountId === null;
+  return (
+    !!account &&
+    account.kind === 'actor' &&
+    account.state === 'active' &&
+    !account.fenced &&
+    account.operatorAccountId === null
+  );
 }
 
 async function inspectCatalogue(dependencies: ReportDependencies, context: ReadContext, humanOnly = false) {
@@ -1226,7 +1232,11 @@ async function listReports(
     !['newest', 'oldest'].includes(order)
   )
     throw new TypeError('Invalid report selection');
-  const initial = await inspect(dependencies, target, context);
+  const inspectScope = () =>
+    target.kind === 'catalogue' && targetKind === 'account'
+      ? inspectCatalogue(dependencies, context, true)
+      : inspect(dependencies, target, context);
+  const initial = await inspectScope();
   const empty = { entries: [], nextCursor: null, anchor: initial.anchor };
   if (!initial.value) return empty;
   const ring = tokens(dependencies);
@@ -1333,7 +1343,7 @@ async function listReports(
     entries.push(record.value);
   }
   // No evidence or identifiers leave the adapter after revocation during hydration.
-  const final = await inspect(dependencies, target, context);
+  const final = await inspectScope();
   if (!final.value) return { ...empty, anchor: final.anchor };
   const last = selected.at(-1);
   return {
