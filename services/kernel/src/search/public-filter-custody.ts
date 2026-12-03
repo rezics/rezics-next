@@ -2828,9 +2828,10 @@ export function createPublicFilterCustody(
         }),
       );
     },
-    acquire(q, context, readConsumerWork = false) {
+    acquire(q, context, readConsumerWork = false, previousExecution) {
       const input = decode<typeof q>(encode(q));
       queried(input);
+      if (previousExecution !== undefined) text(previousExecution);
       return run(context, async (meter, context) => {
         const token = randomUUID();
         const workColumn = readConsumerWork ? 'o.consumer_work' : 'NULL::text';
@@ -2885,11 +2886,22 @@ export function createPublicFilterCustody(
           // Serialize reader enrollment with the ordinary publication admission fence.
           await sql(client, meter, lockPublicationAdmission, [input.consumer.physicalTarget]);
           const token = randomUUID();
+          const withWindow =
+            previousExecution !== undefined && readConsumerWork && input.snapshot.kind === 'pit' && bootstrap === null;
+          const windowColumn = withWindow
+            ? `,(SELECT e.consumer_window FROM search.public_filter_execution e
+                  WHERE (e.partition_no,e.observation,e.id)=(l.partition_no,l.observation,$8::text)
+                    AND (e.page_id IS NULL OR e.page_status='complete')) AS previous_window`
+            : '';
           const result = await sql(
             client,
             meter,
             {
-              name: readConsumerWork ? 'search_acquire_observation_work_v3' : 'search_acquire_observation_v3',
+              name: withWindow
+                ? 'search_acquire_pit_continuation_v1'
+                : readConsumerWork
+                  ? 'search_acquire_observation_work_v3'
+                  : 'search_acquire_observation_v3',
               text: `WITH locked AS (
           SELECT o.partition_no,o.observation,${workColumn} AS work,
             CASE WHEN o.book_rank_copy_cut->'scope'='true'::jsonb THEN 'scoped'
@@ -2898,16 +2910,20 @@ export function createPublicFilterCustody(
           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
           JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
           WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state='open'
-            AND (o.expires_at>$4 OR (o.consumer_bootstrap=$10::text AND o.consumer_work IS NOT NULL))
+            AND ${withWindow ? 'o.expires_at>$4' : '(o.expires_at>$4 OR (o.consumer_bootstrap=$10::text AND o.consumer_work IS NOT NULL))'}
             AND r.state='active' AND t.incarnation=$7
             AND NOT EXISTS (SELECT 1 FROM search.identity_writer_gate g
               WHERE g.partition_no=0 AND g.physical_target=r.physical_target AND g.publication_fence IS NOT NULL)
-            AND NOT EXISTS (SELECT 1 FROM search.public_filter_prepared p
+            ${
+              withWindow
+                ? ''
+                : `AND NOT EXISTS (SELECT 1 FROM search.public_filter_prepared p
               WHERE (p.partition_no,p.registration,p.build,p.generation)=(r.partition_no,r.id,$8::text,$9::bigint)
-                AND (p.state='erasing' OR (p.segment_state='building' AND p.raw_exhausted=false)))
+                AND (p.state='erasing' OR (p.segment_state='building' AND p.raw_exhausted=false)))`
+            }
           FOR UPDATE OF o FOR SHARE OF r,t), enrolled AS (
               INSERT INTO search.public_filter_reference SELECT partition_no,observation,$5,$6 FROM locked RETURNING observation)
-          SELECT l.work,l.book_rank_cut FROM enrolled JOIN locked l USING(observation)`,
+          SELECT l.work,l.book_rank_cut${windowColumn} FROM enrolled JOIN locked l USING(observation)`,
             },
             [
               partition(input.snapshot.observation),
@@ -2917,16 +2933,22 @@ export function createPublicFilterCustody(
               token,
               Math.min(context.deadline, Date.now() + 300_000),
               input.consumer.incarnation,
-              input.snapshot.kind === 'prepared' ? input.snapshot.build : null,
-              input.snapshot.kind === 'prepared' ? input.snapshot.generation.toString() : null,
-              bootstrap,
+              ...(withWindow
+                ? [previousExecution]
+                : [
+                    input.snapshot.kind === 'prepared' ? input.snapshot.build : null,
+                    input.snapshot.kind === 'prepared' ? input.snapshot.generation.toString() : null,
+                    bootstrap,
+                  ]),
             ],
           );
           if (!result.rowCount) throw new Failure('observation_lost');
+          if (withWindow) meter.rows++;
           return {
             status: 'acquired' as const,
             use: { observation: input.snapshot.observation, token },
             consumerWork: result.rows[0].work as string | null,
+            ...(withWindow && { previousWindow: result.rows[0].previous_window as string | null }),
             ...(result.rows[0].book_rank_cut && { bookRankCut: result.rows[0].book_rank_cut as 'strict' | 'scoped' }),
             cost: meter,
           };

@@ -390,9 +390,19 @@ identity inputs and 104 FINAL inputs raise the lower bound to 1,176 before PIT r
 
 Within the same Book page, refill now uses the exact encoded work and window already confirmed
 by native completion. Reserve still compares those work bytes with the live observation before
-engine dispatch. A separate cursor page restores its durable state, and FINAL reads every child.
+engine dispatch. FINAL reads every child.
 This removes two reread submissions from the local refill path. The prior coverage key ledger
 did not separately charge either reread. [Book refill](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+A separately opened Book cursor now retrieves the exact parent window with its ungrouped PIT
+reference and work. This removes one SQL submission and checkout before START. The parent read
+is scoped to the same durable observation and a completed execution. The Source restore, latest
+execution and consumed prefix checks still run. Page planning compares the original window bytes
+under its existing lock, and FINAL still verifies the whole page. The earlier read is one
+indexed point bounded by the 1 MiB window limit, including if the subsequent Source restore
+refuses the cursor. The focused native test checks exact reuse, a foreign execution and a
+changed window. Installed continuation latency remains open.
+[PIT continuation control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
 An exhausted ordinary Book PIT now releases its finished page reference in the close barrier.
 This removes the separate reference-delete submission from the response path. A refused Book

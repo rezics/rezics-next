@@ -8,7 +8,7 @@ import { withBookBindingSteps, type BindingOffer } from '../../src/request/book-
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
-import { encode } from '../../src/search/public-filter-codec.ts';
+import { encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
@@ -1152,6 +1152,76 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     assert.equal(released.cost.inputKeys + separate.cost.inputKeys, 14);
     assert.equal(released.cost.statements + separate.cost.statements, 5);
     await custody.release(separate.use, context());
+
+    const continued = current.result.queried;
+    const observation = continued.snapshot.observation;
+    const execution = crypto.randomUUID();
+    const foreign = crypto.randomUUID();
+    const window = encodeRetainedWindow({
+      raw: [],
+      before: [1, newId(0)],
+      parent: null,
+      rounds: 1,
+      charged: 1,
+      consumed: 0,
+    });
+    await q(
+      `INSERT INTO search.public_filter_execution(partition_no,observation,id,execution,consumer_window)
+       VALUES(0,$1,$2,$5,$6),(0,$3,$4,$5,$6)`,
+      observation,
+      execution,
+      successor.queried.snapshot.observation,
+      foreign,
+      encode({}),
+      window,
+    );
+    const previous = await q(pageControls.previousWindow(1), 0, observation, execution);
+    const resumed = await custody.acquire(continued, context(), true, execution);
+    if (resumed.status !== 'acquired') throw new Error(JSON.stringify(resumed));
+    assert.equal(resumed.previousWindow, previous.rows[0]?.consumer_window);
+    assert.equal(resumed.previousWindow, window);
+    assert.equal(resumed.consumerWork, separate.consumerWork);
+    assert.equal(resumed.bookRankCut, separate.bookRankCut);
+    assert.equal(resumed.cost.statements, separate.cost.statements);
+    assert.equal(resumed.cost.rows, separate.cost.rows + 1);
+    const unrelated = await custody.acquire(continued, context(), true, foreign);
+    if (unrelated.status !== 'acquired') throw new Error(JSON.stringify(unrelated));
+    assert.equal(unrelated.previousWindow, null);
+    await custody.release(unrelated.use, context());
+    assert.equal((await custody.acquire(stable.result.queried, context(), true, foreign)).status, 'unready');
+
+    const changed = encodeRetainedWindow({
+      raw: [],
+      before: [2, newId(0)],
+      parent: null,
+      rounds: 1,
+      charged: 1,
+      consumed: 0,
+    });
+    await q(
+      `UPDATE search.public_filter_execution SET consumer_window=$3 WHERE (partition_no,observation,id)=(0,$1,$2)`,
+      observation,
+      execution,
+      changed,
+    );
+    const planContinuation = (previousWindow: string) =>
+      q(
+        pageControls.plan(1),
+        0,
+        observation,
+        crypto.randomUUID(),
+        resumed.use.token,
+        Date.now(),
+        context().deadline,
+        execution,
+        0,
+        previousWindow,
+        303,
+        '{}',
+      );
+    assert.equal((await planContinuation(window)).rowCount, 0);
+    assert.equal((await planContinuation(changed)).rowCount, 1);
+    await custody.release(resumed.use, context());
   } finally {
     await custody.close();
     await pool.end();

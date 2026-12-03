@@ -304,11 +304,14 @@ export interface PublicFilterCustody {
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
     readConsumerWork?: boolean,
+    previousExecution?: string,
   ): Promise<
     | Readonly<{
         status: 'acquired';
         use: CustodyUse;
         consumerWork?: string | null;
+        /** Exact parent window from this enrolled PIT. Null means it was absent. */
+        previousWindow?: string | null;
         bookRankCut?: 'strict' | 'scoped';
         cost: CustodyCost;
       }>

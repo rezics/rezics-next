@@ -4029,6 +4029,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   ): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> {
     let q = structuredClone(input);
     let enrolledWork: string | null | undefined;
+    let enrolledWindow: string | null | undefined;
     if (config.discoveryPreparation) throw new ConsumerFailure('source_pending');
     const prefix = refill === undefined ? undefined : structuredClone(refill);
     const m = page?.m ?? meter(context);
@@ -4036,6 +4037,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let use: CustodyUse | undefined;
     const run = async (): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> => {
       m.check();
+      if (prefix && (typeof prefix.execution !== 'string' || !Number.isInteger(prefix.consumed) || prefix.consumed < 0))
+        throw new TypeError('Invalid retained consumed prefix');
       // This installed factory is the finite registry family. A retained
       // catalogue consumer needs its actual root-bound native resolver; it
       // cannot borrow this request's finite selected Type registrations.
@@ -4044,10 +4047,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (page.use.observation !== q.snapshot.observation) return m.unavailable('observation_lost');
         use = page.use;
       } else {
-        const acquired = m.take(await custody.acquire(q, context, true));
-        if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
+        const previousExecution =
+          page?.id === null && mixed && config.discoveryBookView && q.snapshot.kind === 'pit'
+            ? prefix?.execution
+            : undefined;
+        const acquired = await custody.acquire(q, context, true, previousExecution);
+        if (acquired.status !== 'acquired') {
+          m.take(acquired);
+          return m.unavailable('observation_lost');
+        }
+        // The reference needs cleanup even when the returned window exceeds the remaining budget.
         use = acquired.use;
+        m.take(acquired);
         enrolledWork = acquired.consumerWork;
+        enrolledWindow = acquired.previousWindow;
         if (page && acquired.bookRankCut) page.bookRankCut = acquired.bookRankCut;
       }
       const bookCut = page?.bookCut;
@@ -4118,30 +4131,30 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       let after = 'purpose' in plan ? undefined : plan.after;
       let reused: RetainedWindow['raw'] = [];
       if (prefix) {
-        if (typeof prefix.execution !== 'string' || !Number.isInteger(prefix.consumed) || prefix.consumed < 0)
-          throw new TypeError('Invalid retained consumed prefix');
-        const observation = q.snapshot.observation;
-        const grouped =
-          !localRefill &&
-          page &&
-          groupControl(page, 'previousWindow', observation, observation, null, () => [
-            locatorHome(observation),
-            observation,
-            prefix.execution,
-          ]);
-        const row = localRefill
-          ? { consumer_window: localRefill.window }
-          : grouped
+        if (localRefill) previousEncoded = localRefill.window;
+        else if (enrolledWindow !== undefined) previousEncoded = enrolledWindow;
+        else {
+          const observation = q.snapshot.observation;
+          const home = locatorHome(observation);
+          const grouped =
+            page &&
+            groupControl(page, 'previousWindow', observation, observation, null, () => [
+              home,
+              observation,
+              prefix.execution,
+            ]);
+          const row = grouped
             ? await grouped
             : (
                 await m.sql<{ consumer_window: string | null }>(
                   'SELECT consumer_window FROM search.public_filter_execution WHERE (partition_no,observation,id)=($1,$2,$3)',
-                  [locatorHome(q.snapshot.observation), q.snapshot.observation, prefix.execution],
+                  [home, observation, prefix.execution],
                 )
               ).rows[0];
-        if (!row?.consumer_window) return m.unavailable('observation_lost');
-        previousEncoded = row.consumer_window;
-        previous = decodeState<RetainedWindow>(row.consumer_window);
+          previousEncoded = row?.consumer_window ?? null;
+        }
+        if (!previousEncoded) return m.unavailable('observation_lost');
+        previous = decodeState<RetainedWindow>(previousEncoded);
         if (previous.continuation === false) return m.unavailable('observation_lost');
         if (prefix.consumed > previous.raw.length) throw new TypeError('Consumed prefix exceeds retained execution');
         // Only the actual latest execution may branch; a consumed prefix never admits caller keysets.
