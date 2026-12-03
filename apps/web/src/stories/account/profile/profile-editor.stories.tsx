@@ -9,7 +9,7 @@ import type { Failure, ProfilePage } from '../../../accounts/profile-editor/data
 import { createBrowserSettingsAmbient } from '../../../settings/adapters/ambient';
 import { officialProfileRead, type ProfileValues } from '../../../settings/ports/profile-editor';
 import { m } from '../../../paraglide/messages.js';
-import publishedProfile from '../../../kernel/recorded/agent-page.json';
+import recordedProfile from '../../../kernel/recorded/agent-page.json';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { PageStory } from '../../page';
 
@@ -79,6 +79,12 @@ export const Denied: Story = { args: { failure: 'denied' } };
 export const Missing: Story = { args: { failure: 'missing' } };
 export const Unavailable: Story = { args: { failure: 'unavailable' } };
 
+// The private editor and follower-count routes require standard UUID variant bits.
+const publishedProfile = JSON.parse(
+  JSON.stringify(recordedProfile)
+    .replaceAll(recordedProfile.account, '0192f3a0-6c1e-7b2a-8001-000000000002')
+    .replaceAll(recordedProfile.subject, '0192f3a0-6c1e-7b2a-8002-000000000001'),
+) as typeof recordedProfile;
 const published = publishedProfile.reads.r1.body.accounts[0]!;
 const ownerBiography = 'Only visible in the editable profile';
 const privateCollection = 'Private manuscript notes';
@@ -119,7 +125,7 @@ function prepareVisitorPreview() {
           const read = publishedProfile.reads.r13;
           const ownerCollection = {
             ...read.body.collections[0]!,
-            id: '0192f3a0-6c1e-7b2a-d001-000000009999',
+            id: '0192f3a0-6c1e-7b2a-8003-000000009999',
             title: privateCollection,
             visibility: 'private',
           };
@@ -131,14 +137,32 @@ function prepareVisitorPreview() {
             },
           });
         }
+        return Response.json(publishedProfile);
       }
     }
+    if (
+      request.method === 'GET' &&
+      url.pathname === '/v1/accounts' &&
+      (url.searchParams.get('ids') === published.id || url.searchParams.get('handle') === published.handle)
+    )
+      return Response.json({ accounts: [published], next: null });
     if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
       const body = (await request.json()) as { resources?: Array<{ id: string; type: string }> };
-      if (body.resources?.some(({ id, type }) => id === published.id && type === 'access.account'))
+      if (body.resources?.some(({ id, type }) => id === published.id && type === 'access.account')) {
         reads.personal.push(url.pathname);
+        if (authenticated)
+          return Response.json({ resources: [{ type: 'access.account', id: published.id, viewerActions: [] }] });
+      }
     }
-    if (url.pathname === privateCountPath) reads.personal.push(url.pathname);
+    if (url.pathname === privateCountPath) {
+      reads.personal.push(url.pathname);
+      if (authenticated)
+        return Response.json({
+          targetType: 'subject',
+          targetId: publishedProfile.subject,
+          followerCount: 271,
+        });
+    }
     return previousFetch(input, init);
   }) as typeof fetch;
   globalThis.fetch = recorded;

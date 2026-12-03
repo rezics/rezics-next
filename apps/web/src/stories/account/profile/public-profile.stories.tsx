@@ -45,7 +45,10 @@ function Example({
       ? { profile: { automated: true, operatorId: 'public-operator', displayName: 'Reading Assistant' } }
       : {}),
     ...(mode === 'private'
-      ? { profile: { publicViews: { posts: false, reviews: false, collections: false, realms: false } } }
+      ? {
+          accountOnly: true,
+          profile: { publicViews: { posts: false, reviews: false, collections: false, realms: false } },
+        }
       : {}),
     ...(mode === 'long'
       ? {
@@ -60,7 +63,7 @@ function Example({
           },
         }
       : {}),
-    empty: mode === 'empty',
+    empty: mode === 'empty' || mode === 'private',
     ...(mode === 'denied' ? { activityStatus: 403 } : {}),
   });
   if (mode === 'long' && page.account) page.account = { ...page.account, handle: longHandle };
@@ -236,8 +239,19 @@ export const HandlelessOperator: Story = {
 export const PrivateActivity: Story = {
   render: () => <Example mode="private" />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('link', { name: m.public_account_realms() })).toBeNull();
-    await expect(canvasElement.querySelector('[data-slot="account-posts"]')).toBeNull();
+    const profile = await profileShellReady(canvasElement, 'Mira Okabe');
+    await expect(profile.queryByRole('link', { name: m.public_account_realms() })).toBeNull();
+    for (const name of [
+      m.subject_posts(),
+      m.subject_reviews(),
+      m.subject_discussion(),
+      m.subject_lists(),
+      m.subject_collections(),
+    ])
+      await expect(profile.queryByRole('heading', { level: 2, name, exact: true })).toBeNull();
+    await expect(canvasElement.querySelector('main [data-slot="count"]')).toBeNull();
+    await expect(profile.queryByText(m.subject_section_failed())).toBeNull();
+    await expect(profile.queryByRole('link', { name: m.subject_section_retry(), exact: true })).toBeNull();
   },
 };
 export const LongContent: Story = {
