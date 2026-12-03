@@ -1,21 +1,29 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { CollectionGuideStart } from '../../library/collection-public-reading/guide-start';
-import { readSharedCollectionMember } from '../../library/collection-public-reading/guide-start-query';
+import {
+  readSharedCollectionContext,
+  readSharedCollectionMember,
+} from '../../library/collection-public-reading/guide-start-query';
 import { m } from '../../paraglide/messages.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/collections/$id_/members/$memberId')({
-  validateSearch: (search: Record<string, unknown>): { layout?: 'grid' | 'list' } =>
-    search.layout === 'grid' || search.layout === 'list' ? { layout: search.layout } : {},
+  validateSearch: (search: Record<string, unknown>): { layout?: 'grid' | 'list'; view?: 'context' } => ({
+    ...(search.layout === 'grid' || search.layout === 'list' ? { layout: search.layout } : {}),
+    ...(search.view === 'context' ? { view: search.view } : {}),
+  }),
+  loaderDeps: ({ search }) => ({ view: search.view }),
   // Keep the blocking loader object in the route module. The splitter handles function loaders only.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
   loader: {
     staleReloadMode: 'blocking',
-    handler: ({ params }) =>
-      readSharedCollectionMember({ data: { collectionId: params.id, memberId: params.memberId } }),
+    handler: ({ params, deps }) => {
+      const data = { collectionId: params.id, memberId: params.memberId };
+      return deps.view === 'context' ? readSharedCollectionContext({ data }) : readSharedCollectionMember({ data });
+    },
   },
   head: ({ loaderData, match }) =>
     pageHead(

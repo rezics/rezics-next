@@ -20,6 +20,8 @@ Do not encode a viewport in a story ID or retain a size-only export as a hidden 
 under an outcome name and exercise it at supported widths on the same URL. Do not use the removed
 `parameters.viewport.defaultViewport` setting. The preview canvas uses white in light mode and black in dark mode;
 shared application colors remain unchanged. Project defaults belong in `initialGlobals`, so reviewers can override them.
+Previously published size-specific Web links can resolve to the canonical outcome in the manager and direct preview.
+Their saved size is a toolbar selection, and their former IDs stay out of the catalogue index.
 
 Decision: publish one behavior URL per admitted fixture outcome, including recovery, language and viewer differences;
 retire every display-only URL and hidden size alias. The recovered comparison is

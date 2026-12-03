@@ -166,7 +166,6 @@ export const SparseDirectory: Story = {
 
 export const BrowseAndEnter: Story = {
   tags: ['!dev', 'interaction'],
-  globals: { viewport: { value: 'desktop1440' } },
   render: () => (
     <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowseReturn} onReady={captureBrowsePage} />
   ),
