@@ -50,6 +50,7 @@ export interface ContentAccessPort {
     readonly resolveRetention: typeof NativeAccess.resolveRetention;
     readonly resourceAuthorization: typeof NativeAccess.resourceAuthorization;
     readonly resourceAuthorizationPage: typeof NativeAccess.resourceAuthorizationPage;
+    readonly shareAccount: typeof NativeAccess.shareAccount;
     readonly verifiedBearerExpiry: typeof NativeAccess.verifiedBearerExpiry;
     readonly within: typeof NativeAccess.within;
 }
@@ -102,5 +103,6 @@ export declare const resolveLateErasureItem: typeof NativeAccess.resolveLateEras
 export declare const resolveRetention: typeof NativeAccess.resolveRetention;
 export declare const resourceAuthorization: typeof NativeAccess.resourceAuthorization;
 export declare const resourceAuthorizationPage: typeof NativeAccess.resourceAuthorizationPage;
+export declare const shareAccount: typeof NativeAccess.shareAccount;
 export declare const verifiedBearerExpiry: typeof NativeAccess.verifiedBearerExpiry;
 export declare const within: typeof NativeAccess.within;
