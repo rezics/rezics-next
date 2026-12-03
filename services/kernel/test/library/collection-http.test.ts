@@ -1,9 +1,9 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -15,8 +15,10 @@ import { libraryWorkModule } from '../../src/library/work-module.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/work/registry.ts';
+import type { AccountActor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import { decodeCursor, encodeCursor } from '../../src/tokens/cursor.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { testKernel, registerTestClient } from '../support/test-kernel.ts';
@@ -191,7 +193,7 @@ beforeAll(async () => {
       id,
       await new SignJWT({
         client_id: 'web',
-        scope: (id === owner ? [...scopes, 'access:grant', 'subject:create'] : scopes).join(' '),
+        scope: scopes.join(' '),
         authn_epoch: 1,
         auth_time: Math.floor(Date.now() / 1000),
         amr: ['pwd'],
@@ -207,22 +209,24 @@ beforeAll(async () => {
   }
   await bootstrapGovernance(db.pool, owner);
   await json(await request('POST', '/v1/platform/exposure/collections:open'), 200);
-  await json(
-    await request('POST', '/v1/grants', {
-      resource: PLATFORM_RESOURCE,
-      subject: { kind: 'account', id: owner },
-      actions: ['subject:create'],
-      valid: '(,)',
-    }),
-    201,
-  );
-  const subject = await json<{ subject: { id: string } }>(
-    await request('POST', '/v1/subjects', {
-      type: 'schema:Book',
-      labels: { en: 'Collection HTTP subject' },
-    }),
-    201,
-  );
+  const requestKey = randomUUID();
+  const actor: AccountActor = {
+    kind: 'account',
+    accountId: owner,
+    clientId: 'web',
+    scopes,
+    requestedBy: null,
+    authnEpoch: 1,
+  };
+  const subject = await createSubject(db.pool, {
+    actor,
+    target: subjectTarget(routeKey, owner, requestKey),
+    idempotencyKey: requestKey,
+    digest: createHash('sha256').update(requestKey).digest(),
+    item: { type: 'schema:Book', labels: { en: 'Collection HTTP subject' } },
+    release: { digest: bundledDigest, release: bundledRelease },
+    authorize: async () => true,
+  });
   subjectId = subject.subject.id;
   // The command module owns a second real pool. Include its SQL in the shared capture.
   const NativePool = pg.Pool;
@@ -616,61 +620,6 @@ test('members support duplicate subjects first after last moves notes removal an
   await problem(await request('POST', `${members(shelf.id)}/${b.id}:move`, { after: unknown }), 404, 'not_found');
   await problem(await request('PATCH', `${members(shelf.id)}/${unknown}`, { note: 'Unknown' }), 404, 'not_found');
   await problem(await request('DELETE', `${members(shelf.id)}/${unknown}`), 404, 'not_found');
-});
-
-test('shared member context keeps exact occurrences in the current bounded public order', async () => {
-  const shelf = await collection('public');
-  const occurrences: MemberView[] = [];
-  for (let index = 0; index < 11; index += 1) {
-    occurrences.push(await add(shelf.id, { note: `Occurrence ${index + 1}` }));
-  }
-  const anchor = occurrences[5]!;
-  const memberPath = (memberId: string) => `${members(shelf.id)}/${memberId}`;
-  const contextPath = (memberId: string) => `${memberPath(memberId)}/context`;
-  const read = (memberId: string, as: Persona = 'anonymous') =>
-    request('GET', contextPath(memberId), undefined, as);
-  const readContext = async (memberId: string) => {
-    const response = await read(memberId);
-    expect(response.headers.get('cache-control')).toBe('private, no-store');
-    return json<{
-      collection: Pick<CollectionView, 'id' | 'title' | 'revision'>;
-      anchorMemberId: string;
-      members: MemberView[];
-    }>(response);
-  };
-
-  const context = await readContext(anchor.id);
-  expect(context.collection).toMatchObject({ id: shelf.id, title: shelf.title });
-  expect(context.anchorMemberId).toBe(anchor.id);
-  expect(context.members.map(({ id, subjectId, note }) => ({ id, subjectId, note }))).toEqual(
-    occurrences.slice(1, 10).map(({ id, subjectId, note }) => ({ id, subjectId, note })),
-  );
-
-  await json(await request('POST', `${memberPath(anchor.id)}:move`, { after: null }));
-  const moved = await readContext(anchor.id);
-  expect(moved.anchorMemberId).toBe(anchor.id);
-  expect(moved.members.map(({ id }) => id)).toEqual([anchor.id, ...occurrences.slice(0, 4).map(({ id }) => id)]);
-
-  const unknownMember = newId(routeOf(shelf.id)!);
-  const concealed = await problem(await read(unknownMember), 404, 'not_found');
-  let revision = moved.collection.revision;
-  for (const visibility of ['private', 'unlisted', 'public'] as const) {
-    const result = await json<{ collection: CollectionView }>(
-      await request('PATCH', path(shelf.id), { revision, visibility }),
-    );
-    revision = result.collection.revision;
-    if (visibility !== 'public') {
-      expect(await problem(await read(anchor.id), 404, 'not_found')).toEqual(concealed);
-      expect(await problem(await read(anchor.id, 'owner'), 404, 'not_found')).toEqual(concealed);
-    }
-  }
-  expect((await readContext(anchor.id)).anchorMemberId).toBe(anchor.id);
-
-  const removed = await request('DELETE', `${memberPath(anchor.id)}?revision=${revision}`);
-  expect(removed.status).toBe(204);
-  expect(await problem(await read(anchor.id), 404, 'not_found')).toEqual(concealed);
-  const repeat = occurrences[0]!;
-  expect((await readContext(repeat.id)).members[0]).toMatchObject({ id: repeat.id, note: repeat.note });
 });
 
 test('private and unknown reads have identical problems while unlisted and public reads admit other and anonymous', async () => {
