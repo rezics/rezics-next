@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -10,6 +10,7 @@ import { LoanControls } from './loan-controls';
 import { LoanFacts } from './loan-reading';
 import { CopyLabel } from './copy-reading-context/copy-label';
 import { displayLibraryTitle } from './title';
+import { loanAddressId } from './loans-query';
 
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const compactWrap = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -140,6 +141,10 @@ function CopyLoanVisit({
   if (!current) return null;
   const outcome = read?.outcome;
   const found = outcome?.kind === 'found' ? outcome.item : outcome === undefined && read?.item ? read.item : null;
+  const loanId = found?.loan.copyId === copy.id ? loanAddressId(found.loan.id) : undefined;
+  const guardLoanLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!source.isCurrent('copy.list')) event.preventDefault();
+  };
   const exhausted = outcome?.kind === 'exhausted' || (outcome === undefined && !!read && !read.item);
   const continuation = outcome?.kind === 'continuation' ? outcome.cursor : null;
   const controlsDisabled = disabled || searching || failed;
@@ -200,6 +205,19 @@ function CopyLoanVisit({
             <>
               {!searching && !failed ? <p className="text-sm">{m.library_loans_open_copy()}</p> : null}
               <LoanFacts loan={found.loan} today={read.page.boundary?.today ?? null} />
+              {loanId && !searching && !failed ? (
+                <Link
+                  to="/library/loans/$id"
+                  params={{ id: loanId }}
+                  preload={false}
+                  className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+                  onClick={guardLoanLink}
+                  onAuxClick={guardLoanLink}
+                  onContextMenu={guardLoanLink}
+                >
+                  {m.library_loan_exact_heading()}
+                </Link>
+              ) : null}
             </>
           ) : exhausted ? (
             !searching && !failed ? (

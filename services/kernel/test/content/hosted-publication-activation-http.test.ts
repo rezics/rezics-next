@@ -1,61 +1,18 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
-import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 
 setDefaultTimeout(240_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
-let candidate: Kernel;
 
 beforeAll(async () => {
   f = await hostedChaptersFixture();
-  candidate = createKernel({
-    receiptKeys: testReceiptKeys(),
-    requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
-    pool: f.native.pool,
-    routeKey: f.native.system.routeKey,
-    tokens: f.native.system.tokenKeys,
-    access: () => f.native.system.access,
-  });
 });
 
 afterAll(async () => {
   await f?.close();
 });
-
-async function activationCall(
-  method: string,
-  path: string,
-  body?: unknown,
-  options: { other?: boolean; anonymous?: boolean; key?: string } = {},
-) {
-  const response = await candidate.handle(
-    new Request(`https://content.test${path}`, {
-      method,
-      headers: {
-        ...(options.anonymous
-          ? {}
-          : {
-              authorization: `Bearer ${(options.other ? f.native.system.actors.other : f.native.author).bearer}`,
-            }),
-        ...(method === 'GET'
-          ? {}
-          : {
-              'idempotency-key': JSON.stringify(options.key ?? crypto.randomUUID()),
-            }),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  return {
-    status: response.status,
-    value: (await response.json()) as Record<string, any>,
-  };
-}
 
 async function newBook() {
   const thread = await f.native.thread();
@@ -102,7 +59,7 @@ async function newBook() {
     },
     200,
   );
-  return { ...book, path, target, publicChapter, created, published };
+  return { ...book, path, target, placements, publicChapter, created, published };
 }
 
 async function selectedRelease(catalogueId: string): Promise<string | null> {
@@ -144,13 +101,24 @@ async function sealedCandidate(book: Awaited<ReturnType<typeof newBook>>) {
   return { stageId, path: stagePath(book.path, stageId), candidate: sealed.value.candidate };
 }
 
+async function bumpObservedAuthority(catalogueId: string, stageId: string) {
+  const result = await f.native.pool.query(
+    `UPDATE core.publication_authority_epoch e
+     SET epoch = e.epoch + 1
+     FROM content.hosted_publication_activation_dependency d
+     WHERE e.home_no = d.home_no AND d.route=$1 AND d.catalogue_id=$2 AND d.stage_id=$3`,
+    [routeOf(catalogueId), catalogueId, stageId],
+  );
+  expect(result.rowCount ?? 0).toBeGreaterThan(0);
+}
+
 test('ordinary Kernel activation selects, replays and keeps A after stale authority', async () => {
   const book = await newBook();
   const sealed = await sealedCandidate(book);
 
   const startKey = crypto.randomUUID();
-  const started = await activationCall('POST', `${sealed.path}:startActivation`, {}, { key: startKey });
-  expect(started.status).toBe(200);
+  const started = await f.native.call('POST', `${sealed.path}:startActivation`, {}, { key: startKey });
+  expect(started.status, JSON.stringify(started.value)).toBe(200);
   expect(started.value).toMatchObject({
     catalogueId: book.catalogueId,
     stageId: sealed.stageId,
@@ -162,13 +130,13 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
     totalTargetCount: '2',
   });
   expect(started.value.passId).toEqual(expect.any(String));
-  const replayedStart = await activationCall('POST', `${sealed.path}:startActivation`, {}, { key: startKey });
+  const replayedStart = await f.native.call('POST', `${sealed.path}:startActivation`, {}, { key: startKey });
   expect(replayedStart.status).toBe(200);
   expect(replayedStart.value).toEqual(started.value);
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 
   const advanceKey = crypto.randomUUID();
-  const firstPage = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: advanceKey });
+  const firstPage = await f.native.call('POST', `${sealed.path}:advanceActivation`, {}, { key: advanceKey });
   expect(firstPage.status).toBe(200);
   // Both selected chapter occurrences pin the catalogue opening.
   expect(firstPage.value).toMatchObject({
@@ -180,18 +148,12 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
     checkedTargetCount: '1',
     totalTargetCount: '1',
   });
-  const replayedAdvance = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: advanceKey });
+  const replayedAdvance = await f.native.call('POST', `${sealed.path}:advanceActivation`, {}, { key: advanceKey });
   expect(replayedAdvance.status).toBe(200);
   expect(replayedAdvance.value).toEqual(firstPage.value);
 
-  await f.native.pool.query(
-    `UPDATE core.publication_authority_epoch e
-     SET epoch = e.epoch + 1
-     FROM content.hosted_publication_activation_dependency d
-     WHERE e.home_no = d.home_no AND d.route=$1 AND d.catalogue_id=$2 AND d.stage_id=$3`,
-    [routeOf(book.catalogueId), book.catalogueId, sealed.stageId],
-  );
-  const stale = await activationCall('POST', `${sealed.path}:activate`, {});
+  await bumpObservedAuthority(book.catalogueId, sealed.stageId);
+  const stale = await f.native.call('POST', `${sealed.path}:activate`, {});
   expect(stale.status).toBe(200);
   expect(stale.value).toMatchObject({
     state: 'restart',
@@ -203,7 +165,7 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 
   const resumeKey = crypto.randomUUID();
-  const resumed = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
+  const resumed = await f.native.call('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
   expect(resumed.status).toBe(200);
   expect(resumed.value).toMatchObject({
     state: 'ready',
@@ -213,11 +175,11 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   });
   expect(resumed.value.passId).toEqual(expect.any(String));
   expect(resumed.value.passId).not.toBe(started.value.passId);
-  const replayedResume = await activationCall('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
+  const replayedResume = await f.native.call('POST', `${sealed.path}:advanceActivation`, {}, { key: resumeKey });
   expect(replayedResume.status).toBe(200);
   expect(replayedResume.value).toEqual(resumed.value);
   const activateKey = crypto.randomUUID();
-  const activated = await activationCall('POST', `${sealed.path}:activate`, {}, { key: activateKey });
+  const activated = await f.native.call('POST', `${sealed.path}:activate`, {}, { key: activateKey });
   expect(activated.status).toBe(200);
   expect(activated.value).toMatchObject({
     catalogueId: book.catalogueId,
@@ -247,7 +209,7 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
     },
     200,
   );
-  const replayedActivate = await activationCall('POST', `${sealed.path}:activate`, {}, { key: activateKey });
+  const replayedActivate = await f.native.call('POST', `${sealed.path}:activate`, {}, { key: activateKey });
   expect(replayedActivate.status).toBe(200);
   expect(replayedActivate.value).toEqual(activated.value);
   expect(await selectedRelease(book.catalogueId)).toBe(activated.value.publicationId);
@@ -262,6 +224,41 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   expect(published.value.items?.length).toBeGreaterThan(0);
 });
 
+test('a changed draft refuses activation even when observed authority also changed', async () => {
+  const book = await newBook();
+  const sealed = await sealedCandidate(book);
+  const started = await f.native.call('POST', `${sealed.path}:startActivation`, {});
+  expect(started.status, JSON.stringify(started.value)).toBe(200);
+  const ready = await f.native.call('POST', `${sealed.path}:advanceActivation`, {});
+  expect(ready.status).toBe(200);
+  expect(ready.value.state).toBe('ready');
+
+  const revised = await f.native.command(
+    `${book.path}:revise`,
+    {
+      expectedRevisionId: book.created.revisionId,
+      placements: [
+        ...book.placements,
+        { occurrenceId: book.newId(), kind: 'part', title: 'New draft part', parentId: null, position: 2 },
+      ],
+    },
+    200,
+  );
+  expect(revised.revisionId).not.toBe(book.created.revisionId);
+  await bumpObservedAuthority(book.catalogueId, sealed.stageId);
+
+  const refused = await f.native.call('POST', `${sealed.path}:activate`, {});
+  expect(refused.status).toBe(412);
+  expect(refused.value).toMatchObject({
+    type: 'https://rezics.com/problems/precondition_failed',
+    effect_status: 'not_applied',
+  });
+  expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
+  const retained = await f.native.call('POST', `${sealed.path}:startActivation`, {});
+  expect(retained.status).toBe(200);
+  expect(retained.value).toEqual(ready.value);
+});
+
 test('activation maps author denial, missing locators, extra fields and unsealed conflict', async () => {
   const book = await newBook();
   const collecting = await f.native.call('POST', `${book.path}:prepareRelease`, {
@@ -272,24 +269,24 @@ test('activation maps author denial, missing locators, extra fields and unsealed
   });
   expect(collecting.status).toBe(202);
   const collectingPath = stagePath(book.path, collecting.value.stageId as string);
-  const unsealed = await activationCall('POST', `${collectingPath}:startActivation`, {});
-  expect(unsealed.status).toBe(412);
+  const unsealed = await f.native.call('POST', `${collectingPath}:startActivation`, {});
+  expect(unsealed.status, JSON.stringify(unsealed.value)).toBe(412);
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 
   const sealed = await sealedCandidate(book);
-  const denied = await activationCall('POST', `${sealed.path}:startActivation`, {}, { other: true });
+  const denied = await f.native.call('POST', `${sealed.path}:startActivation`, {}, { other: true });
   expect(denied.status).toBe(403);
-  const extra = await activationCall('POST', `${sealed.path}:startActivation`, { passId: book.newId() });
+  const extra = await f.native.call('POST', `${sealed.path}:startActivation`, { passId: book.newId() });
   expect(extra.status).toBe(400);
-  const missing = await activationCall('POST', `${stagePath(book.path, book.newId())}:startActivation`, {});
+  const missing = await f.native.call('POST', `${stagePath(book.path, book.newId())}:startActivation`, {});
   expect(missing.status).toBe(404);
-  const beforeReady = await activationCall('POST', `${sealed.path}:activate`, {});
+  const beforeReady = await f.native.call('POST', `${sealed.path}:activate`, {});
   expect(beforeReady.status).toBe(404);
 
-  const started = await activationCall('POST', `${sealed.path}:startActivation`, {});
-  expect(started.status).toBe(200);
+  const started = await f.native.call('POST', `${sealed.path}:startActivation`, {});
+  expect(started.status, JSON.stringify(started.value)).toBe(200);
   expect(started.value.state).toBe('checking');
-  const incomplete = await activationCall('POST', `${sealed.path}:activate`, {});
+  const incomplete = await f.native.call('POST', `${sealed.path}:activate`, {});
   expect(incomplete.status).toBe(412);
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
 });

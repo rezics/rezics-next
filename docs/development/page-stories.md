@@ -135,6 +135,12 @@ The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acc
 These stories use synthetic account responses. The published catalogue at `30ea08f445ef` indexed all ten
 new entries and retained the seven Check-in IDs. Browser acceptance is pending.
 
+The [Knowledge Notebook Directory story](https://storybook.rezics.com/?path=/story/pages-knowledge-notebook-directory--open-notebook-and-retry)
+starts a synthetic owner at the installed Web `/knowledge` route. Open the owned notebook at
+`/knowledge/notebooks/$notebookId`, then choose **Retry this page** after the initial outline read fails.
+The recovered outline links to the exact document in that notebook.
+The CSF export is `OpenNotebookAndRetry` in `apps/web/src/stories/content/knowledge/knowledge-notebook-directory.stories.tsx`.
+
 ## Exact Collection sharing and installed Settings recovery
 
 | Route and journey | CSF exports | Story IDs |

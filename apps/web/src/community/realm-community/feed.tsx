@@ -1,3 +1,5 @@
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { useId, useRef, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
@@ -96,6 +98,12 @@ export function RealmDiscussionFeed({
     Boolean(realm.boardNext) ||
     realm.boards.some((board) => board.recent?.state === 'current' && !board.recent.complete);
   const home = realmViewHref(path, 'home');
+  const categories = realmViewHref(path, 'categories');
+  const canBrowsePublicDiscussions =
+    !partial &&
+    !unavailable &&
+    origin.publicRealm &&
+    realm.boards.some((board) => board.purpose === 'discussion' && board.visibility === 'published');
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const heading = m.realm_board_recent();
   const unavailableMessage = m.realm_board_recent_unavailable();
@@ -155,10 +163,17 @@ export function RealmDiscussionFeed({
         }}
         getItemKey={({ thread }) => thread.id}
         itemPresentation={itemPresentation}
+        emptyActions={
+          canBrowsePublicDiscussions ? (
+            <a href={categories} className={cn(buttonVariants({ variant: 'outline' }), 'pointer-coarse:min-h-11')}>
+              {m.realm_view_categories()}
+            </a>
+          ) : undefined
+        }
         nextControl={
           partial ? (
             <a
-              href={realmViewHref(path, 'categories')}
+              href={categories}
               className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
             >
               {m.realm_view_categories()}

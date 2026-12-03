@@ -192,6 +192,90 @@ oldest pending age, time to first review, false-positive disposition and reviewe
 detection if the Board-local observation misses material cases across minute or Board boundaries and the
 responsible owner has an admissible evidence scope. Those results can inform a later Access decision on restrictions.
 
+## When sign-in succeeds and the earlier Web task is unavailable
+
+2026-12-03 · Follow-up for Web, Accounts and receiving route owners.
+[First-public scope](../scope.md#public-systems) ·
+[REZICS source inspected](https://github.com/rezics/rezics-next/commit/98b0250a98bd75e06440685b177ab5892900f3e0).
+
+The user should be able to tell whether sign-in worked, whether the original task can continue, and which
+destination offers a useful next step. When the exact task is terminal, favor a stable explanation and
+one named destination that the current viewer can use. Use a generic public destination when the parent
+cannot be disclosed. A fresh sign-in and a fresh resource read are independent decisions.
+
+### What the precedents show
+
+- **Discourse · keep a useful terminal page.** BrowserOS opened a public topic and a fabricated
+  nonexistent topic on Meta. The second rendered a combined missing/private message with Home, Search,
+  and popular and recent topics. Search was prefilled from the fabricated slug. In v3.5.0, the login route
+  records a valid destination or internal topic referrer. The passkey path consumes the destination and
+  returns to it. The topic controller can collapse inaccessible and missing results, and the unavailable
+  template excludes its own login button once it has a current user. Detailed mode can disclose additional
+  group or deletion information. For REZICS, take the stable explanation and reachable exits. Populate a
+  contextual link only from separately admitted data. A slug copied into Search or a detailed group hint
+  could disclose private context. [Observed missing route](https://meta.discourse.org/t/research-unavailable-example/2147483647) ·
+  [Pinned destination capture](https://github.com/discourse/discourse/blob/05a304006600f36c3e45d19c9c5919f43f5541c9/app/assets/javascripts/discourse/app/routes/login.js#L27-L65) ·
+  [Pinned destination consumption](https://github.com/discourse/discourse/blob/05a304006600f36c3e45d19c9c5919f43f5541c9/app/assets/javascripts/discourse/app/controllers/login.js#L127-L146) ·
+  [Pinned topic admission outcomes](https://github.com/discourse/discourse/blob/05a304006600f36c3e45d19c9c5919f43f5541c9/app/controllers/topics_controller.rb#L120-L163) ·
+  [Pinned fallback template](https://github.com/discourse/discourse/blob/05a304006600f36c3e45d19c9c5919f43f5541c9/app/views/exceptions/not_found.html.erb#L11-L35) ·
+  [Search prefill](https://github.com/discourse/discourse/blob/05a304006600f36c3e45d19c9c5919f43f5541c9/app/controllers/application_controller.rb#L889-L902).
+- **Gitea · return to the target, then preserve usable context.** BrowserOS opened a fabricated issue
+  address and its list on the official demo. Both stopped at sign-in with different exact
+  `redirect_to` values. Public Explore was usable. The authenticated leg comes from v1.24.7 source.
+  Successful login consumes a same-site return. Repository and issue-unit admission run before the issue
+  lookup. Missing repository access can produce 404 before repository name data is assigned. When the
+  host has supplied repository context, the 404 template can retain its header, and the template displays
+  a Back link only if a destination is supplied. Use the admitted-parent distinction. A generic
+  home redirect saves a click. The REZICS comprehension check should test whether it also leaves the
+  outcome of sign-in or the earlier task ambiguous.
+  [Official demo](https://demo.gitea.com/explore/repos) ·
+  [Pinned sign-in return](https://github.com/go-gitea/gitea/blob/99053ce4fa2b45f1bca5837418c0c57f793ca824/routers/web/auth/auth.go#L359-L379) ·
+  [Pinned route gates](https://github.com/go-gitea/gitea/blob/99053ce4fa2b45f1bca5837418c0c57f793ca824/routers/web/web.go#L1205-L1224) ·
+  [Pinned repository admission](https://github.com/go-gitea/gitea/blob/99053ce4fa2b45f1bca5837418c0c57f793ca824/services/context/repo.go#L336-L375) ·
+  [Pinned issue lookup](https://github.com/go-gitea/gitea/blob/99053ce4fa2b45f1bca5837418c0c57f793ca824/routers/web/repo/issue_view.go#L276-L289) ·
+  [Pinned unavailable template](https://github.com/go-gitea/gitea/blob/99053ce4fa2b45f1bca5837418c0c57f793ca824/templates/status/404.tmpl#L1-L17).
+
+BrowserOS observations used public routes or signed-out entry screens. The authenticated branches above
+are source evidence from this read-only study.
+
+### REZICS alternatives and acceptance
+
+The Website callback already consumes a bound login transaction, starts a current session, and redirects
+to its validated return address. The session guard distinguishes signed out from an indeterminate check.
+Community already retries a concealed anonymous miss once for the current signed-in reader and then
+reaches the common missing page when the personal read still misses. That page already offers localized
+Home and Search. The narrower design question is when a feature can truthfully supply a better exit from
+that state. Use the existing route-state component and the receiving feature's admitted results.
+[Callback and return](../../apps/web/src/session/routes.ts#L118) ·
+[Session installation](../../apps/web/src/session/routes.ts#L196) ·
+[Session guard](../../apps/web/src/session/guard.ts#L72) ·
+[Community retry](../../apps/web/src/community/protected-route.tsx#L11) ·
+[Shared recovery controls](../../apps/web/src/shell/route-state.tsx#L120).
+
+| Current outcome                                                       | Suggested copy and primary action                                                                                                                                                                                                                             | Acceptance that would reject the design                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Exact child cannot be opened and its parent is independently readable | “This reply is unavailable.” Offer **Open Thread** when that Thread is independently admitted, or **Open Board** when only its Board is verified. For an unavailable Collection occurrence with a readable parent, offer **Open Collection**.                 | Sign in from an exact route, remove the child before return, and choose the offered parent. Its loader must admit it independently. If another occurrence of the same work survives, opening the parent must never focus that occurrence as the one the user requested. Revoke the parent before a separate run and require the generic outcome below. |
+| Missing or concealed target and no proved parent                      | “This link is unavailable.” Offer localized **Search** or **Home**, whichever gives the journey a useful public start. Keep the other as a secondary exit. Provide account switching only where the current flow already admits it as a deliberate choice.    | Use a missing target and a private target concealed from the current account. Require the same heading, explanation and safe links. No private title, slug copied into Search, ID in generated links, membership hint or repeated redirect to sign-in. One working exit must remain after the user opens the URL directly in a new tab.                |
+| Trusted expired task and the current reader can start again           | “This link has expired. Choose a draft to continue.” Offer **Open my drafts** to the current account's inventory, or the equivalent current Library destination for a personal Library task. Retain only the locale and fresh owner-admitted browse settings. | Expire the exact task or cursor while signing in. Require the first current inventory page with its own admission. Opening this recovery path sends no old mutation, stale pagination cursor or another account's data. A submitted task with an uncertain outcome uses its existing exact receipt or reconciliation path.                             |
+| Sign-in or resource read remains indeterminate                        | “We couldn’t check this yet.” Offer **Retry** for that read and the existing safe sign-in action where the session contract permits it.                                                                                                                       | Fail the dependency once, then restore it. Require a retry of the same admitted read with no loss of valid context. A definitive miss on retry changes to the terminal explanation. The recovery sign-in path omits prior private query state.                                                                                                         |
+
+Use the nearest verified parent first. An explicit fresh start in an owner's inventory is useful when an
+expired task is known and no exact step can be recovered. Silent redirection hides the outcome, and a
+global fallback is safer when the parent remains concealed. The exact Collection member loader and
+signed-in Drafts inventory are existing boundaries for those alternatives. The sign-in return or old
+URL supplies a locator for a current read. It cannot resume a command or confer access.
+[Exact Collection member route](../../apps/web/src/routes/collections/$id_.members.$memberId.tsx#L12) ·
+[Current Drafts inventory route](../../apps/web/src/routes/drafts.tsx#L8) ·
+[Bounded session recovery path](../../apps/web/src/session/unavailable.ts#L7).
+
+For a focused first-public review, pair each terminal case with an authorized exact-return control.
+Use keyboard at phone and desktop widths, and check the heading and first actionable link after
+sign-in, reload and Back. Ask whether sign-in succeeded, whether the original task is still possible,
+and where the primary action goes. A first click that opens the wrong item, starts sign-in again or
+does not reach a useful destination is a failed recovery. Use one existing Board or shared Collection
+fixture and one current-account inventory fixture. This proposal stays with the research owner while
+the route owners retain delivery and mounted verification.
+
 [discourse-guide]: https://meta.discourse.org/t/discourse-moderation-guide-part-3-managing-content/406266
 [discourse-flags]: https://meta.discourse.org/t/understanding-post-flags-in-discourse/275
 [discourse-reviewable]: https://github.com/discourse/discourse/blob/d452f325649fb2daae49cdc103180b10a3bd0f14/app/models/reviewable.rb#L29-L72
