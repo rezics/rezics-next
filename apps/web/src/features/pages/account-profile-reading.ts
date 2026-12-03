@@ -10,6 +10,7 @@ export type AccountProfile = {
   kind: string;
   handle: string | null;
   movedTo?: string;
+  reportProfileVersion?: string;
   displayName: string | null;
   bio: string | null;
   links: { label: string; url: string }[];
@@ -33,6 +34,9 @@ export function accountOf(body: unknown): AccountProfile | undefined {
     kind: typeof account.kind === 'string' ? account.kind : 'actor',
     handle: typeof account.handle === 'string' ? account.handle : null,
     ...(typeof account.movedTo === 'string' ? { movedTo: account.movedTo } : {}),
+    ...(typeof account.reportProfileVersion === 'string' && /^[a-f0-9]{64}$/.test(account.reportProfileVersion)
+      ? { reportProfileVersion: account.reportProfileVersion }
+      : {}),
     displayName: typeof account.displayName === 'string' && account.displayName ? account.displayName : null,
     bio: typeof account.bio === 'string' && account.bio ? account.bio : null,
     links: (Array.isArray(account.links) ? account.links : []).flatMap((link) =>

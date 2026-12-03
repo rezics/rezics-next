@@ -223,7 +223,8 @@ test('actual submitted report page resolves its owned source and renders exactly
     const client = createKernelClient('http://kernel.local', {
       fetch: (async (input, init) => {
         const request = new Request(input, init);
-        calls.push(`${request.method} ${new URL(request.url).pathname}`);
+        const url = new URL(request.url);
+        calls.push(`${request.method} ${url.pathname}${url.search}`);
         expect(request.headers.get('authorization')).toBe('Bearer reporter');
         return recordedFetch(request);
       }) as typeof fetch,
@@ -241,7 +242,7 @@ test('actual submitted report page resolves its owned source and renders exactly
       resolvedAt: '2026-10-28T08:00:00.000Z',
       targetAvailability: 'unavailable',
     });
-    expect(calls).toEqual([`GET /v1/reports/${id}`]);
+    expect(calls).toEqual([`GET /v1/reports/${id}?view=reporter`]);
     if (!report) throw new Error('The submitted report fixture must resolve');
 
     let failed = false;
@@ -396,7 +397,8 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
   const client = createKernelClient('https://kernel.test', {
     fetch: (async (input, init) => {
       const request = new Request(input, init);
-      calls.push(`${request.method} ${new URL(request.url).pathname}`);
+      const url = new URL(request.url);
+      calls.push(`${request.method} ${url.pathname}${url.search}`);
       expect(request.headers.get('authorization')).toBe(`Bearer ${browser.subject}`);
       const responseStatus = status;
       const responseReport = { ...report, reporterId: browser.subject };
@@ -616,7 +618,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
     await mount();
     await act(async () => root.render(null));
     expect(host.textContent).toBe('');
-    expect(calls.every((call) => call === `GET /v1/reports/${id}`)).toBe(true);
+    expect(calls.every((call) => call === `GET /v1/reports/${id}?view=reporter`)).toBe(true);
   } finally {
     release?.();
     await act(async () => root.unmount());
@@ -631,11 +633,12 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
 });
 
 test('all native own target kinds preserve exact identity and disposition with translated labels and no target links', () => {
-  for (const kind of ['board', 'thread', 'post', 'subject', 'space', 'realm'] as const) {
+  for (const kind of ['board', 'thread', 'post', 'subject', 'space', 'realm', 'account'] as const) {
     for (const outcome of [null, 'actioned', 'dismissed'] as const) {
       const own = {
         ...submission,
         target: { kind, id: submission.target.id },
+        revisionId: kind === 'account' ? null : submission.revisionId,
         outcome,
         resolvedAt: outcome ? '2026-10-31T10:00:00.000Z' : null,
       };
@@ -647,6 +650,7 @@ test('all native own target kinds preserve exact identity and disposition with t
     }
   }
   for (const invalid of [
+    // A public profile is versioned at admission, with no Post or Thread revision in the receipt.
     { target: { kind: 'account', id: submission.target.id } },
     { target: { kind: 'realm', id: '' } },
     { id: '' },

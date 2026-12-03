@@ -8,7 +8,7 @@ export type SubjectReportPost = Omit<KernelReportPost, 'target'> & {
 
 export type NativeModerationReport = {
   id: string;
-  target: { kind: 'subject' | 'board' | 'thread' | 'post'; id: string };
+  target: { kind: 'subject' | 'account' | 'board' | 'thread' | 'post'; id: string };
   revisionId: string | null;
   reason: string;
   evidence: string | null;
@@ -34,7 +34,7 @@ type CatalogueReportsClient = Omit<KernelClient, 'catalogue' | 'reports' | 'subj
   catalogue: {
     reports: {
       get(options: {
-        query: { limit: number; cursor?: string };
+        query: { limit: number; cursor?: string; targetKind?: 'account' };
         headers: { authorization: string };
         fetch?: { cache: 'no-store'; signal?: AbortSignal };
       }): Promise<NativeResult<CatalogueReportPage>>;

@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
-import type { CatalogueReport } from '../src/moderation/catalogue-reports-read';
+import type { CatalogueReport, CatalogueReportsReader } from '../src/moderation/catalogue-reports-read';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -107,6 +107,7 @@ async function mountCurrent(
   cache: InstanceType<typeof QueryClient>,
   initial: Awaited<ReturnType<typeof preparedPage>>,
   options: {
+    readPage?: CatalogueReportsReader;
     readSubject: (id: string) => Promise<Awaited<ReturnType<typeof readCatalogueSubject>>>;
     action: (
       input: Parameters<typeof sendCatalogueReportAction>[1],
@@ -136,7 +137,7 @@ async function mountCurrent(
         { client: cache },
         React.createElement(CatalogueReportsCurrent, {
           initial,
-          readPage: pageReader,
+          readPage: options.readPage ?? pageReader,
           readSubject,
           action,
           onNext: options.next ?? (() => {}),
@@ -394,6 +395,80 @@ test('mounted queue can dismiss a pending report with an unavailable Subject and
     expect(calls[0]).toMatchObject({ action: 'dismiss', reportId, subjectId });
     expect(calls[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/iu);
     expect(mounted.host.textContent).toContain(m.moderation_dismissed());
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+test('Account queue keeps exact moderator advice and dismisses the report without a Subject action', async () => {
+  const { cache, origin } = await privateCache();
+  const accountId = id(302);
+  const accountReport = { ...report, target: { kind: 'account', id: accountId } };
+  let canDismiss = false;
+  let currentProfile = false;
+  const { client, requests } = nativeClient(async (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/v1/catalogue/reports')
+      return Response.json({ reports: [{ ...report, id: id(402) }, accountReport], next: null });
+    if (pathname === `/v1/reports/${reportId}` && request.method === 'GET')
+      return Response.json({
+        report: accountReport,
+        inspection: {
+          currentTarget: currentProfile
+            ? {
+                state: 'available',
+                value: { id: accountId, handle: 'current-account', displayName: 'Current profile' },
+                destination: null,
+              }
+            : { state: 'unavailable', value: null, destination: null },
+          reportedRevision: { state: 'unavailable', value: null, destination: null },
+          viewer: { canDismiss, canTakeDown: false },
+        },
+      });
+    if (request.method === 'POST' && pathname === `/v1/reports/${reportId}:dismiss`)
+      return Response.json({ reportId, outcome: 'dismissed' });
+    return Response.json({}, { status: 404 });
+  });
+  const readPage: CatalogueReportsReader = (input) =>
+    prepareCatalogueReportsRead(
+      cache,
+      input.cursor,
+      (request) => readCatalogueReports(client, request, authorization, origin),
+      undefined,
+      input.reportId,
+      input.targetKind,
+    );
+  const cursor = 'Account queue cursor / exact';
+  const initial = await readPage(catalogueReportsSearch({ targetKind: 'account', cursor }));
+  const mounted = await mountCurrent(cache, initial, {
+    readPage,
+    readSubject: async () => {
+      throw new Error('An Account report must not read a Subject');
+    },
+    action: (input) => sendCatalogueReportAction(client, input, authorization),
+  });
+  try {
+    expect(requests[0]?.url.searchParams.get('targetKind')).toBe('account');
+    expect(requests[0]?.url.searchParams.get('cursor')).toBe(cursor);
+    expect(mounted.host.textContent).toContain(accountId);
+    expect(mounted.host.textContent).toContain(m.moderation_target_unavailable());
+    expect(mounted.host.querySelector('a[href$="/@current-account"]')).toBeNull();
+    expect(mounted.host.textContent).not.toContain(subjectId);
+    expect(button(mounted.host, m.moderation_dismiss())).toBeUndefined();
+    expect(button(mounted.host, m.catalogue_reports_hide_subject())).toBeUndefined();
+    expect(button(mounted.host, m.catalogue_reports_restore_subject())).toBeUndefined();
+    canDismiss = true;
+    currentProfile = true;
+    await act(async () => button(mounted.host, accountId)?.click());
+    expect(mounted.host.querySelector('a[href$="/@current-account"]')?.textContent).toContain('@current-account');
+    await act(async () => button(mounted.host, m.moderation_dismiss())?.click());
+    expect(mounted.host.textContent).toContain(m.moderation_dismissed());
+    expect(requests.map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['GET', '/v1/catalogue/reports'],
+      ['GET', `/v1/reports/${reportId}`],
+      ['GET', `/v1/reports/${reportId}`],
+      ['POST', `/v1/reports/${reportId}:dismiss`],
+    ]);
   } finally {
     await mounted.cleanup();
   }
