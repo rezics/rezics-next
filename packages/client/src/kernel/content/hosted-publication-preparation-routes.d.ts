@@ -20030,6 +20030,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;
@@ -43677,6 +43678,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;

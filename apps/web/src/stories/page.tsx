@@ -28,7 +28,7 @@ import { selectLabelStory } from '../kernel/fake/library-labels';
 import { selectRatingsFixture, type RatingsFixtureName } from '../kernel/fake/ratings';
 import { threadHref } from '../threads/thread-href';
 import { RatingsPreviewContext } from '../features/pages/subject-ratings-view';
-import type { Ratings, RatingSources } from '../features/pages/subject-ratings';
+import { PUBLIC_RATING_SCALE, type Ratings, type RatingSources } from '../features/pages/subject-ratings';
 import boardRecording from '../kernel/recorded/board.json';
 import boardThreadsRecording from '../kernel/recorded/board-threads.json';
 import searchEmptyRecording from '../kernel/recorded/search-empty.json';
@@ -563,11 +563,18 @@ export async function searchTypedReady(context: { canvasElement: HTMLElement }) 
 
 export async function searchRatingReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
+  const locale = getLocale();
   await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('rating');
-  await view.findByText(m.search_global_score());
-  await listItemWithLink(view, getLocale() === 'zh-Hans' ? '心' : 'Kokoro');
-  await expect(view.getByText('8.6', { exact: true })).toBeVisible();
-  const unscoredTitle = getLocale() === 'zh-Hans' ? '尚无评分的故事' : 'An Unscored Story';
+  await expect(await view.findByLabelText(m.search_population_label())).toHaveDisplayValue(
+    m.search_population_global(),
+  );
+  const book = await view.findByRole('link', { name: locale === 'zh-Hans' ? '心' : 'Kokoro' });
+  const rating = book.closest('[data-slot="list-row"]')?.querySelector('[data-slot="public-rating-figure"]');
+  const number = new Intl.NumberFormat(locale);
+  await expect(rating).toHaveTextContent(
+    m.rating_public_mean({ mean: number.format(8.6), maximum: number.format(PUBLIC_RATING_SCALE.max) }),
+  );
+  const unscoredTitle = locale === 'zh-Hans' ? '尚无评分的故事' : 'An Unscored Story';
   const unscoredLink = await view.findByRole('link', { name: unscoredTitle });
   const unscoredRow = unscoredLink.closest('[data-slot="list-row"]');
   await expect(unscoredRow?.querySelector('[data-slot="public-rating-figure"]')).toBeNull();
