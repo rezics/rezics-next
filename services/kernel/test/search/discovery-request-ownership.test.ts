@@ -19,7 +19,7 @@ import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
 import { encodeDiscoveryCursor } from '../../src/search/cursor.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
-import type { DiscoveryReadContext, DiscoveryRegistry } from '../../src/search/discovery.ts';
+import type { DiscoveryEngineHit, DiscoveryReadContext, DiscoveryRegistry } from '../../src/search/discovery.ts';
 import type {
   PublicCanonicalCaptureInput,
   PublicDiscoveryConsumerOperations,
@@ -33,6 +33,9 @@ import * as hydration from '../../src/search/discovery-hydration.ts';
 import * as publicRuntime from '../../src/search/public-runtime.ts';
 import * as freshness from '../../src/search/freshness.ts';
 import * as generations from '../../src/search/generations.ts';
+import * as currentDiscovery from '../../src/search/discovery-current.ts';
+import * as copyWork from '../../src/semantic/copy-work-application.ts';
+import * as figures from '../../src/rating/public-figure-http.ts';
 
 const now = 1_000;
 const id = '018f0000-0000-7000-8000-00a000000001';
@@ -593,6 +596,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   const deadline = Date.now() + 30_000;
   let refuseCapability = false;
   let combinedClose = true;
+  let rankedHits: DiscoveryEngineHit[] = [];
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
     captureDiscovery: unused,
@@ -618,8 +622,8 @@ test('default Book Discovery finishes current authority before closing an exhaus
           queried,
           execution: 'execution',
           start: { observation: 'start' },
-          result: { hits: [] },
-          window: { positions: [], examined: 0, exhausted: true },
+          result: { hits: rankedHits },
+          window: { positions: rankedHits.map((_, index) => index), examined: rankedHits.length, exhausted: true },
           cost,
         };
       },
@@ -726,6 +730,101 @@ test('default Book Discovery finishes current authority before closing an exhaus
     await fallback.finish();
     await fallback.close();
     expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+
+    calls.length = 0;
+    combinedClose = true;
+    const key = { owner: 'semantic', kind: 'schema:Book', route: 160, id } as const;
+    rankedHits = [{ key, index: scope.uuid, sourcePosition: '1', revision: '1', matched: ['t0'], sort: [1, id] }];
+    const cardStarted = deferred();
+    const finishCardOpen = deferred();
+    let figureReads = 0;
+    let updateFigure = false;
+    spies.push(
+      spyOn(currentDiscovery, 'currentDiscoveryCandidates').mockImplementation(
+        async (_registry, candidates) =>
+          new Map(
+            candidates.map((candidate) => [
+              candidate,
+              {
+                key,
+                summary: {
+                  kind: 'subject' as const,
+                  value: { id, type: key.kind, types: [key.kind], creativeWork: true, label: null, cover: null },
+                },
+              },
+            ]),
+          ),
+      ),
+      spyOn(copyWork, 'prepareListPresentationFacts').mockImplementation(async (_deps, originals) => {
+        expect(originals).toEqual([id]);
+        calls.push('card-open');
+        cardStarted.resolve();
+        await finishCardOpen.promise;
+        return {
+          async finish() {
+            calls.push('card-close');
+            return new Map([[id, { id, facts: {} }]]);
+          },
+        };
+      }),
+      spyOn(figures, 'observePublicFigureViews').mockImplementation(async (_pool, ids) => {
+        expect(ids).toEqual([id]);
+        calls.push(++figureReads === 1 ? 'rating-open' : 'rating-close');
+        return new Map([
+          [
+            id,
+            {
+              revision: updateFigure && figureReads === 2 ? '2' : '1',
+              figure: {
+                questionId: id,
+                populationId: id,
+                scale: { min: 0, max: 10, displayStep: 1 },
+                count: 5,
+                state: 'ready',
+                mean: 7,
+                score: 6,
+              },
+            },
+          ],
+        ]);
+      }),
+    );
+    const page = discovery.search('anonymous', request, { access, actor: { kind: 'anonymous' }, deadline });
+    try {
+      await Promise.race([cardStarted.promise, page]);
+      expect(calls).toEqual(['freshness', 'card-open', 'rating-open']);
+    } finally {
+      finishCardOpen.resolve();
+      await page.catch(() => {});
+    }
+    expect(await page).toMatchObject({ hits: [{ key, facts: {}, figure: { mean: 7, score: 6 } }], next: null });
+    expect(calls).toEqual([
+      'freshness',
+      'card-open',
+      'rating-open',
+      'card-close',
+      'rating-close',
+      'native-final',
+      'capability',
+      'close-exhausted',
+    ]);
+    calls.length = 0;
+    figureReads = 0;
+    updateFigure = true;
+    await expect(
+      discovery.search('anonymous', request, { access, actor: { kind: 'anonymous' }, deadline }),
+    ).rejects.toMatchObject({
+      code: 'search_restart_required',
+    });
+    expect(calls).toEqual([
+      'freshness',
+      'card-open',
+      'rating-open',
+      'card-close',
+      'rating-close',
+      'dispose',
+      'close-observation',
+    ]);
   } finally {
     await discovery.close();
   }

@@ -944,6 +944,19 @@ for admission and ranking, and for current owner validation and presentation, ev
 warm sample. These sequential fixture requests do not establish a traffic percentile.
 [Installed request stages](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-withdrawal-restart-ffd68346bb5a.log#L123)
 
+The same trace records the remaining 2,000 ms server request budget at entry to native FINAL.
+Elapsed server time at entry minus client elapsed time at QUERY gives a conservative lower bound
+on post-query work before native FINAL, up to millisecond clock rounding. It is about 107–149 ms
+for the seven subsequent first pages and about 219 ms for the cold page. This prices the interval
+together; the trace does not distinguish Semantic card work from Rating observations.
+
+Anonymous Book pages now start the Semantic card and public Rating observations together using
+the chosen result IDs. Both openings settle before card closing, Rating closing and native FINAL.
+The composed Search control blocks Semantic opening, observes the Rating start, then checks that
+an advanced Rating revision with the same displayed number withholds the page before native FINAL.
+The installed paired request still needs its latency and occupied leases measured.
+[Composed Search control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
+
 The critical path has two independently priced boundaries. The seven later first pages still spent
 129.37–178.21 ms after QUERY. The earlier first page had already spent 426.22 ms by that point.
 Make the next decision from a paired full-request ledger on one retained generation. Check the

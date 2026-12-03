@@ -152,19 +152,36 @@ async function enrichDiscoveryPage(
   const languages = context.languages ?? ['en'];
   const subjects = page.hits.filter((hit): hit is SemanticDiscoveryHit => hit.summary.kind === 'subject');
   const originals = subjects.map(({ key }) => key.id);
-  const visit = await prepareListPresentationFacts(
-    {
-      pool: config.pool,
-      coLocatedHomes: true,
-      access: config.access,
-      actor: context.actor,
-      routeKey: config.routeKey,
-      deadline: context.deadline,
-    },
-    originals,
-    { languages, workContext: true },
-  );
   const figureIds = [...new Set(subjects.filter(({ summary }) => summary.value.creativeWork).map(({ key }) => key.id))];
+  const preparePresentation = () =>
+    prepareListPresentationFacts(
+      {
+        pool: config.pool,
+        coLocatedHomes: true,
+        access: config.access,
+        actor: context.actor,
+        routeKey: config.routeKey,
+        deadline: context.deadline,
+      },
+      originals,
+      { languages, workContext: true },
+    );
+  const observeFigures = () => observePublicFigureViews(config.pool, figureIds, context.deadline);
+  let guestFigures: Awaited<ReturnType<typeof observeFigures>> | undefined;
+  let visit: Awaited<ReturnType<typeof preparePresentation>>;
+  if (
+    context.actor.kind === 'anonymous' &&
+    figureIds.length > 0 &&
+    subjects.length === page.hits.length &&
+    subjects.every(({ key }) => key.kind === 'schema:Book')
+  ) {
+    // Both openings use the selected Book IDs. Drain both before any closing observation or refusal.
+    const [presentation, rating] = await Promise.allSettled([preparePresentation(), observeFigures()]);
+    if (presentation.status === 'rejected') throw presentation.reason;
+    if (rating.status === 'rejected') throw rating.reason;
+    visit = presentation.value;
+    guestFigures = rating.value;
+  } else visit = await preparePresentation();
   let prepared: PreparedViewerFacts | undefined;
   let viewerActor: AccountActor | undefined;
   let viewerFacts: ViewerFactsPage | null =
@@ -203,7 +220,7 @@ async function enrichDiscoveryPage(
         },
         { deadlineError: () => new SearchUnavailableError('Search discovery read deadline expired') },
       )
-    : { viewerFacts: null, figures: await observePublicFigureViews(config.pool, figureIds, context.deadline) };
+    : { viewerFacts: null, figures: guestFigures === undefined ? await observeFigures() : guestFigures };
   if (viewer) viewerFacts = snapshot.viewerFacts;
   const { figures } = snapshot;
   if (figures) {
