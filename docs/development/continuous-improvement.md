@@ -362,14 +362,16 @@ the edited Post through the exact Unread Inbox return and found the Answered row
 and anchor in its link. The touch activation then failed to show the expected Thread heading. The phone's
 historical revision and return are still open. Board and Thread own the touch activation diagnosis.
 
-### CI-KEYBOARD-01 · Keep narrow-page keyboard focus clear of the Shell · routed verified
+### CI-KEYBOARD-01 and CI-KEYBOARD-02 · Keep narrow-page keyboard focus visible · routed verified
 
 Chromium Tab and Shift+Tab on the public Question Board story at 390×844 and 320×650 produced 30 and 25 fully
 hidden content focus stops respectively. The Shell uses the live chrome bounds after a trusted Tab at phone
 width to scroll document controls clear. Source `e3f8b582e14f` is on `dev`. The public Storybook replay on
-`541e57685648` checked 121 stops per width and found the document controls clear in both directions. The
-intentional no-scroll focus check retained the document and nested scroll positions. The fixed Editor Bold
-button stayed covered in both directions. The Editor owner owns that toolbar placement in CI-KEYBOARD-02.
+`541e57685648` found the document controls clear in both directions and isolated the remaining obstruction to
+the docked Editor Bold button. Editor published `db70e7e29b00` to place the docked bar above the greater of the
+keyboard inset and the Shell navigation height. The public Storybook from that revision checked 121 stops per
+width and found zero covered stops. Physical ArrowRight and ArrowLeft moved between Bold and Italic above the
+bottom navigation in both directions. Intentional no-scroll focus retained the document and nested scroll positions.
 [Question Board story](https://storybook.rezics.com/?path=/story/walks-community-question-board--author-accepts-and-replaces-answer)
 
 ### WEB-REALM-HOME-EMPTY · Find a discussion Board from an empty Realm feed · routed verified
