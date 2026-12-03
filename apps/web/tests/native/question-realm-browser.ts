@@ -15,6 +15,7 @@ type RealmQuestionBrowser = {
   web: string;
   fixture: RealmQuestionFixture;
   activate(locator: Locator): Promise<void>;
+  waitForMembership(expected: 'member' | 'none'): Promise<unknown>;
   stage(label: string): void;
 };
 
@@ -25,7 +26,14 @@ async function waitForHydration(page: Page) {
 }
 
 /** Open the fixture Realm through its public directory card, then wait for joined standing. */
-export async function joinQuestionRealm({ page, web, fixture, activate, stage }: RealmQuestionBrowser) {
+export async function joinQuestionRealm({
+  page,
+  web,
+  fixture,
+  activate,
+  waitForMembership,
+  stage,
+}: RealmQuestionBrowser) {
   const origin = new URL(web).origin;
   const realmPath = `/en/realms/${fixture.realmId}`;
   const homePath = fixture.spaceAddress ? `/en/spaces/${encodeURIComponent(fixture.spaceAddress)}` : realmPath;
@@ -40,18 +48,26 @@ export async function joinQuestionRealm({ page, web, fixture, activate, stage }:
   await realm.waitFor({ state: 'visible' });
   await activate(realm);
 
-  stage('Join the exact Realm on its canonical home');
+  stage('Open the canonical home for the exact Realm');
   await page.waitForURL((url) => url.origin === origin && url.pathname === homePath && !url.searchParams.has('view'));
   await waitForHydration(page);
+  stage('Read the Realm and its carrying Space');
   const home = page.locator('[data-slot="realm-home-presentation"]');
   await home.getByRole('heading', { name: fixture.realmTitle, exact: true }).waitFor({ state: 'visible' });
   if (fixture.spaceAddress)
     await home.getByRole('heading', { name: fixture.spaceTitle, level: 1, exact: true }).waitFor({ state: 'visible' });
   const membership = home.getByRole('region', { name: 'Membership', exact: true });
+  stage('Use Join with the ordinary Realm nonmember');
+  await membership.and(page.locator('[data-member-state="none"]')).waitFor({ state: 'visible' });
   const join = membership
     .getByRole('button', { name: 'Join', exact: true })
     .and(page.locator('button:enabled:not([aria-disabled="true"])'));
   await activate(join);
+  stage('Confirm the browser Join through the native membership workflow');
+  await waitForMembership('member');
+  stage('Read the joined standing on the same Realm');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
   await membership.and(page.locator('[data-member-state="member"]')).waitFor({ state: 'visible' });
   await membership.getByRole('button', { name: 'Leave', exact: true }).waitFor({ state: 'visible' });
   const url = new URL(page.url());
@@ -64,6 +80,7 @@ export async function openQuestionFromRealm({
   web,
   fixture,
   activate,
+  waitForMembership,
   typeText,
   observeCreation,
   stage,
@@ -71,7 +88,7 @@ export async function openQuestionFromRealm({
   typeText(locator: Locator, value: string): Promise<void>;
   observeCreation(boardId: string, title: string): Promise<() => Promise<Opening>>;
 }) {
-  const realmUrl = await joinQuestionRealm({ page, web, fixture, activate, stage });
+  const realmUrl = await joinQuestionRealm({ page, web, fixture, activate, waitForMembership, stage });
   const realm = new URL(realmUrl);
   const boardPath = `/en/boards/${fixture.boardId}`;
   stage('Open the same Realm’s Categories and exact question Board');

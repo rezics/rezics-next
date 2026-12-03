@@ -58,8 +58,7 @@ async function draftMovieTable({ canvas, canvasElement, userEvent }: Interaction
   await expect(await types.findByText('schema:Movie', { exact: true })).toBeVisible();
 
   await userEvent.click(types.getByRole('combobox', { name: m.settings_shelf_type_layout() }));
-  const layouts = within(await popup.findByRole('listbox'));
-  await userEvent.click(layouts.getByRole('option', { name: m.library_layout_table() }));
+  await userEvent.click(await popup.findByRole('option', { name: m.library_layout_table(), exact: true }));
   await expect(await types.findByText(m.settings_shelf_type_unsaved())).toBeVisible();
   await expect(types.getByText(m.settings_shelf_type_override({ layout: m.library_layout_table() }))).toBeVisible();
   await expect(save).toBeEnabled();
@@ -181,6 +180,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     const readsBeforeSettings = preferences.reads();
     await router.navigate({ href: `/${getLocale()}/settings#display` });
     await canvas.findByRole('heading', { level: 1, name: m.settings_heading() });
+    await waitFor(() => expect(preferences.reads()).toBeGreaterThan(readsBeforeSettings));
     const reopened = within(canvas.getByRole('main'));
     const types = within(await reopened.findByRole('region', { name: m.settings_shelf_types_heading() }));
     await userEvent.click(await types.findByRole('combobox', { name: m.settings_shelf_type() }));
@@ -190,7 +190,6 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     );
     await expect(types.getByText(m.settings_shelf_type_override({ layout: m.library_layout_table() }))).toBeVisible();
     await expect(reopened.getByRole('button', { name: m.settings_shelf_save() })).toBeDisabled();
-    await expect(preferences.reads()).toBeGreaterThan(readsBeforeSettings);
     await expect(preferences.calls).toHaveLength(1);
     await expect(preferences.current()).toMatchObject({ version: 1, shelf: { layouts: { [movie]: 'table' } } });
   },

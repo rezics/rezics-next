@@ -504,10 +504,14 @@ nativeTest(
     const observedAt = stack.kernelRequests().length;
     let pendingReadCount: number | undefined;
     let callbackLocation: string | null | undefined;
+    let returnDocumentStatus: number | undefined;
+    const pageErrors = new Set<string>();
     const { continueOnPage } = await auth.signIn('alice', {
       context,
+      sessionOnly: true,
       returnTo: address,
       observePage: async (page) => {
+        page.on('pageerror', (error) => pageErrors.add(error.name));
         page.on('request', (request) => {
           const requested = new URL(request.url());
           if (requested.origin !== target.origin || requested.pathname !== '/auth/sign-in') return;
@@ -522,12 +526,11 @@ nativeTest(
         });
         page.on('response', (response) => {
           const requested = new URL(response.url());
-          if (
-            requested.origin === target.origin &&
-            requested.pathname === '/auth/callback' &&
-            response.status() === 303
-          )
+          if (requested.origin !== target.origin) return;
+          if (requested.pathname === '/auth/callback' && response.status() === 303)
             callbackLocation = response.headers()['location'];
+          if (callbackLocation && requested.pathname === target.pathname && response.request().isNavigationRequest())
+            returnDocumentStatus = response.status();
         });
       },
       openSignIn: async (page) => {
@@ -538,13 +541,23 @@ nativeTest(
     const page = await continueOnPage();
     expect(pendingReadCount).toBe(0);
     expect(callbackLocation).toBe(address);
+    console.info('Cold Settings Website callback verified with zero pre-admission preference reads');
     await browserExpect(page).toHaveURL(target.href);
-    await browserExpect(page.locator('html')).toHaveAttribute('lang', 'fr');
-    const panel = page.locator('[data-settings-panel="notifications"]');
-    await browserExpect(panel.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
-    await browserExpect(
-      panel.locator('form:has(input[name="notificationKind"][value="reply"]) [role="switch"]'),
-    ).toBeFocused();
+    await auth.settlePageApp({ requestRetirement: true });
+    try {
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 30_000 });
+      await browserExpect(page.locator('html')).toHaveAttribute('lang', 'fr');
+      const panel = page.locator('[data-settings-panel="notifications"]');
+      await browserExpect(panel.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+      await browserExpect(
+        panel.locator('form:has(input[name="notificationKind"][value="reply"]) [role="switch"]'),
+      ).toBeFocused();
+    } catch (cause) {
+      throw new Error(
+        `Cold Settings mount failed: document status=${returnDocumentStatus ?? 'missing'}, browser errors=${[...pageErrors].join(',') || 'none'}`,
+        { cause },
+      );
+    }
   },
   lifecycle,
 );
