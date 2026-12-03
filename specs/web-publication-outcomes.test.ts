@@ -399,12 +399,12 @@ describe('public-discovery-and-cache', () => {
     const withdrawn = new Set(book.urls);
     expect(withdrawn.size).toBeGreaterThan(data.locales.length);
     for (const url of withdrawn) expect(actual.has(url)).toBe(true);
-    const openedLocales = ['en', 'zh-Hans'];
-    for (const locale of openedLocales) {
+    const localizedTitles = { en: data.subjects.book.title, 'zh-Hans': data.subjects.book.zhHansTitle };
+    for (const [locale, title] of Object.entries(localizedTitles)) {
       const url = book.overviews[locale]!;
       expect(withdrawn.has(url)).toBe(true);
       const page = await document(url);
-      expect(page.visible).toContain(data.subjects.book.title);
+      expect(page.visible).toContain(title);
       expect((await elements(page.html, 'html'))[0]!.attrs.lang).toBe(locale);
       expect((await elements(page.html, 'link[rel="canonical"]')).map(({ attrs }) => attrs.href)).toEqual([url]);
       const xDefault = absolute(new URL(url).pathname.replace(/^\/[^/]+/, ''));
@@ -415,13 +415,13 @@ describe('public-discovery-and-cache', () => {
     }
 
     await driver.withdrawSitemapBook();
-    for (const locale of openedLocales) {
+    for (const locale of Object.keys(localizedTitles)) {
       const url = book.overviews[locale]!;
       const response = await driver.request(url, 'anonymous', locale === 'en' ? { 'if-none-match': '*' } : undefined);
       expect(response.status).toBe(404);
       expect(response.headers.get('cache-control')).toContain('no-store');
       const html = decode(await response.text());
-      expect(html).not.toContain(data.subjects.book.title);
+      for (const title of Object.values(localizedTitles)) expect(html).not.toContain(title);
       expect(html).not.toContain(data.subjects.book.description);
     }
 
