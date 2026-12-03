@@ -359,6 +359,13 @@ function projectionSearch(search: OpenSearch, context?: DiscoveryProjectionConte
           },
         }
       : {}),
+    ...(search.verifyRefreshedSource
+      ? {
+          verifyRefreshedSource: (
+            ...[expected, options]: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>
+          ) => dispatch((options) => search.verifyRefreshedSource!(expected, options), options),
+        }
+      : {}),
   };
 }
 
@@ -816,7 +823,8 @@ export function createDiscoveryProjection(options: {
             throw new Error('Discovery native position cannot resurrect its keyed deletion');
           if (copy.settled && !repair) {
             // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
-            await readDiscoveryRepairWinner(transport, index, action);
+            if (birthOnly && oneServingCopy) await verifyDiscoveryBookBirthVisibility(transport, index, [action]);
+            else await readDiscoveryRepairWinner(transport, index, action);
             if (bookDelete) withdrawals.set(action, key);
             continue;
           }

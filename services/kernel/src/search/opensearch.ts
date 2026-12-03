@@ -35,6 +35,11 @@ export type OpenSearch = {
     body: string,
     options?: { query?: SearchQuery; timeoutMs?: number; signal?: AbortSignal },
   ): Promise<T>;
+  /** Exact original JSON source proof for a keyed write already behind a refresh barrier. */
+  verifyRefreshedSource?(
+    expected: Readonly<{ index: string; id: string; version: bigint; source: string }>,
+    options?: Pick<SearchRequestOptions, 'timeoutMs' | 'signal'>,
+  ): Promise<void>;
 };
 
 export class OpenSearchError extends Error {
@@ -63,6 +68,72 @@ export class OpenSearchResponseTooLargeError extends SearchUnavailableError {}
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+const SOURCE_FIELD = Buffer.from(',"_source":');
+type SourceProof = Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>[0];
+
+export function parseOpenSearchJson(text: string): unknown {
+  // Preserve native integers outside the JS safe range without touching quoted strings.
+  const exact = /\d{16}/.test(text)
+    ? text.replace(/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (token) =>
+        /^-?\d+$/.test(token) && !Number.isSafeInteger(Number(token)) ? JSON.stringify(token) : token,
+      )
+    : text;
+  return JSON.parse(exact);
+}
+
+/** Unfiltered document GET puts the stored JSON source after its identity metadata. */
+async function verifyDocumentStream(response: Response, controller: AbortController, proof: SourceProof) {
+  if (!response.body) throw new SearchUnavailableError();
+  const reader = response.body.getReader();
+  try {
+    const expected = Buffer.from(proof.source + '}');
+    const header = Buffer.alloc(4096);
+    let headerBytes = 0;
+    let compared = 0;
+    let verifiedHeader = false;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      let bytes = value;
+      if (!verifiedHeader) {
+        const copied = Math.min(bytes.length, header.length - headerBytes);
+        header.set(bytes.subarray(0, copied), headerBytes);
+        const end = headerBytes + copied;
+        const field = header.subarray(0, end).indexOf(SOURCE_FIELD, Math.max(0, headerBytes - SOURCE_FIELD.length));
+        if (field < 0) {
+          if (end === header.length) throw new SearchUnavailableError();
+          headerBytes = end;
+          continue;
+        }
+        const metadata = parseOpenSearchJson(
+          new TextDecoder('utf-8', { fatal: true }).decode(header.subarray(0, field)) + '}',
+        ) as { found?: boolean; _index?: string; _id?: string; _version?: string | number } | null;
+        if (
+          metadata?.found !== true ||
+          metadata._index !== proof.index ||
+          metadata._id !== proof.id ||
+          String(metadata._version) !== proof.version.toString()
+        )
+          throw new SearchUnavailableError();
+        verifiedHeader = true;
+        bytes = bytes.subarray(field + SOURCE_FIELD.length - headerBytes);
+      }
+      if (
+        bytes.length > expected.length - compared ||
+        !expected.subarray(compared, compared + bytes.length).equals(bytes)
+      )
+        throw new SearchUnavailableError();
+      compared += bytes.length;
+    }
+    if (!verifiedHeader || compared !== expected.length) throw new SearchUnavailableError();
+  } catch (error) {
+    controller.abort();
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 async function readResponse(
   response: Response,
@@ -141,7 +212,8 @@ export function createOpenSearch(
     body: string | undefined,
     contentType: string | undefined,
     requestOptions: SearchRequestOptions,
-    span?: Span,
+    span: Span | undefined,
+    proof?: SourceProof,
   ): Promise<{ status: number; body: T }> {
     const work = requestOptions.work;
     const inputBytes = Buffer.byteLength(body ?? '', 'utf8');
@@ -185,6 +257,10 @@ export function createOpenSearch(
     try {
       response = await fetch(target, request);
       span?.setAttribute('http.response.status_code', response.status);
+      if (proof && response.status === 200) {
+        await verifyDocumentStream(response, controller, proof);
+        return { status: 200, body: undefined as T };
+      }
       responseText = await readResponse(response, controller, limit, work);
     } catch (error) {
       // Fetch/parser errors can carry configured credentials or response excerpts. Do not retain them as causes.
@@ -201,14 +277,7 @@ export function createOpenSearch(
     let responseBody: unknown;
     if (responseText) {
       try {
-        // An integer outside the safe range has at least sixteen consecutive digits.
-        // When one is possible, tokenize strings first to preserve quoted and escaped digits.
-        const exact = /\d{16}/.test(responseText)
-          ? responseText.replace(/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (token) =>
-              /^-?\d+$/.test(token) && !Number.isSafeInteger(Number(token)) ? JSON.stringify(token) : token,
-            )
-          : responseText;
-        responseBody = JSON.parse(exact) as unknown;
+        responseBody = parseOpenSearchJson(responseText);
       } catch {
         if (response.status < 400) throw new SearchUnavailableError();
         // Non-JSON native errors retain their HTTP classification without retaining a raw response payload.
@@ -224,8 +293,9 @@ export function createOpenSearch(
     body: string | undefined,
     contentType: string | undefined,
     requestOptions: SearchRequestOptions = {},
+    proof?: SourceProof,
   ) {
-    if (!kernelTelemetryEnabled()) return execute<T>(method, path, body, contentType, requestOptions);
+    if (!kernelTelemetryEnabled()) return execute<T>(method, path, body, contentType, requestOptions, undefined, proof);
     const operation =
       /\/(?:_|%5F)(search|msearch|bulk|count|mget|refresh|alias|settings|pit)(?:\/|$)/i
         .exec(path)?.[1]
@@ -235,7 +305,7 @@ export function createOpenSearch(
       'db.operation.name': operation,
       'http.request.method': method,
     });
-    const result = execute<T>(method, path, body, contentType, requestOptions, span);
+    const result = execute<T>(method, path, body, contentType, requestOptions, span, proof);
     if (!span) return result;
     return result.then(
       (value) => {
@@ -250,6 +320,17 @@ export function createOpenSearch(
   }
 
   return {
+    async verifyRefreshedSource(proof, requestOptions) {
+      const { status } = await send(
+        'GET',
+        `/${encodeURIComponent(proof.index)}/_doc/${encodeURIComponent(proof.id)}`,
+        undefined,
+        undefined,
+        { ...requestOptions, query: { realtime: false, version: proof.version.toString() } },
+        proof,
+      );
+      if (status !== 200) throw new SearchUnavailableError();
+    },
     bulkRaw<T = unknown>(
       body: string,
       requestOptions?: { query?: SearchQuery; timeoutMs?: number; signal?: AbortSignal },

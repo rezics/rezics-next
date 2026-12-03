@@ -1,5 +1,10 @@
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
-import { OpenSearchResponseTooLargeError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
+import {
+  OpenSearchResponseTooLargeError,
+  SearchUnavailableError,
+  parseOpenSearchJson,
+  type OpenSearch,
+} from './opensearch.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { DiscoveryRegistry } from './discovery.ts';
 import {
@@ -198,7 +203,15 @@ export async function verifyDiscoveryBookBirthVisibility(
       { query: { allow_partial_search_results: false } },
     );
   } catch (error) {
-    if (!(error instanceof OpenSearchResponseTooLargeError) || actions.length < 2) throw error;
+    if (!(error instanceof OpenSearchResponseTooLargeError) || !actions.length) throw error;
+    if (actions.length === 1) {
+      const action = actions[0]!;
+      if (action.op !== 'index' || !search.verifyRefreshedSource) throw error;
+      const source = JSON.stringify(action.document);
+      if (!isDeepStrictEqual(parseOpenSearchJson(source), action.document)) throw error;
+      await search.verifyRefreshedSource({ index, id: action.id, version: action.version, source });
+      return;
+    }
     // All subsets read after the same refresh. The caller settles only after
     // the complete batch has proved its winners.
     const middle = Math.floor(actions.length / 2);

@@ -88,6 +88,14 @@ function runnerSearch(search: OpenSearch, signal: AbortSignal): OpenSearch {
           },
         }
       : {}),
+    ...(search.verifyRefreshedSource
+      ? {
+          verifyRefreshedSource: (
+            ...[expected, options]: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>
+          ) =>
+            searchForTurn(search).verifyRefreshedSource!(expected, { ...options, signal: combined(options?.signal) }),
+        }
+      : {}),
   };
 }
 

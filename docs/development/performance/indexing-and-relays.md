@@ -180,8 +180,14 @@ paths now bisect the IDs after a successful HTTP response exceeds the cap. The t
 read after the existing refresh under the original writer custody. All winners must establish
 exact index, ID, external version, full body and single-copy completion before settlement.
 The replay control exercised mixed conflicting and successful bulk items. A changed winner
-in the second half withheld the replay result. A single accumulated document can still exceed
-the cap after edits. Its original attempt stays pending when a complete exact proof is unavailable.
+in the second half withheld the replay result. An accumulated Book document can exceed the cap
+on its own. After that refusal the same one-copy writer can use a keyed, version-constrained
+non-realtime document GET under the original custody. It checks the physical index, ID and exact
+version in the metadata, then compares the entire stored JSON with the original write as bytes
+arrive. The fallback consumes the already-refreshed copy with no additional refresh and uses a
+4 KiB metadata buffer. A different raw representation, truncated response or changed body
+withholds settlement. A local HTTP control exercises large source, conflict and mismatch
+replies using the same streaming client. Installed OpenSearch confirmation remains open.
 [Bounded winner control](../../../services/kernel/test/search/discovery-book-visibility.test.ts)
 
 The focused native control exercises Create, its outbox, the ordinary projector and the

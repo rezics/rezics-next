@@ -1243,6 +1243,11 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   Malformed successful JSON fails unavailable; bounded native 4xx JSON retains internal `OpenSearchError` diagnostic
   metadata, while printable messages omit response payloads and native failures have no credential-bearing cause.
   Gateway failures (502/503/504), network loss, abort and oversized responses remain unavailable.
+- The ordinary single-copy Book publisher can verify an oversized singleton with a dedicated
+  version-constrained, non-realtime document GET after the existing refresh. It parses at most
+  4 KiB of retained response metadata, checks index, ID and version, then compares each chunk
+  against the locally serialized write. The successful raw-source response needs no aggregate
+  response buffer. The request deadline, cancellation and bounded error decoder still apply.
 - Growth check: [native transport acceptance](../../test/search/opensearch.test.ts) checks actual byte counts and
   one native request at three unrelated engine populations, exact/boundary+1 bytes, split multibyte UTF-8, length
   faults, error bodies, deadlines, cancellation, cleanup and subsequent native recovery. Successful query/bulk/search

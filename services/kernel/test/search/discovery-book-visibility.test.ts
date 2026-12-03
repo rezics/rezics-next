@@ -63,6 +63,24 @@ test('a refresh with more than one serving copy withholds its group and lets lat
   await refresh();
 });
 
+function bookRegistry() {
+  const unused = async (): Promise<never> => assert.fail('Unexpected owner lookup');
+  return createDiscoveryRegistry({
+    release: bundledRelease,
+    semantic: {
+      source: { read: unused, count: unused },
+      hydrate: unused,
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+    accounts: {
+      source: { read: unused, page: unused, count: unused },
+      hydrate: unused,
+      labels: { en: 'Accounts' },
+      icon: 'account',
+    },
+  });
+}
+
 test('a wide home batch proves exact Book winners after the same refresh on publication and replay', async () => {
   const index = 'book-size-discovery-g1';
   const route = 160;
@@ -79,21 +97,7 @@ test('a wide home batch proves exact Book winners after the same refresh on publ
     },
   };
   assert.deepEqual(checkSubjectInput(input, bundledRelease).violations, []);
-  const unused = async (): Promise<never> => assert.fail('Unexpected owner lookup');
-  const registry = createDiscoveryRegistry({
-    release: bundledRelease,
-    semantic: {
-      source: { read: unused, count: unused },
-      hydrate: unused,
-      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
-    },
-    accounts: {
-      source: { read: unused, page: unused, count: unused },
-      hydrate: unused,
-      labels: { en: 'Accounts' },
-      icon: 'account',
-    },
-  });
+  const registry = bookRegistry();
   const keys = Array.from({ length: 48 }, () => ({
     owner: 'semantic' as const,
     kind: input.type,
@@ -253,6 +257,139 @@ test('a wide home batch proves exact Book winners after the same refresh on publ
     await assert.rejects(writeDiscoveryActions(engine, registry, index, actions, true), /winner changed/);
     assert.deepEqual(searches, split);
     assert.deepEqual([writes, refreshes], [2, 3]);
+  } finally {
+    await server.stop(true);
+  }
+});
+
+test('a single oversized Book proves the complete refreshed source on publication and conflict replay', async () => {
+  const index = 'large-book-discovery-g1';
+  const route = 160;
+  const position = 9_007_199_254_740_997n;
+  const registry = bookRegistry();
+  const key = { owner: 'semantic', id: newId(route), kind: 'schema:Book', route } as const;
+  const [created] = discoveryDocumentActions(
+    registry,
+    {
+      owner: 'semantic',
+      snapshot: {
+        partition: partitionOf(route),
+        position,
+        subjects: [
+          {
+            id: key.id,
+            type: key.kind,
+            visibility: 'visible',
+            redirect: null,
+            securityRevision: 1,
+            labels: [{ language: 'en', value: 'Wide Book' }],
+            aliases: [],
+            descriptions: [],
+            statements: [],
+          },
+        ],
+      },
+    },
+    [key],
+    new Map(),
+  );
+  assert.ok(created?.op === 'index');
+  const facts = Array.from({ length: 85 }, () => ({
+    property: 'schema:author',
+    value: newId(route),
+    qualifiers: Array.from({ length: 12 }, (_, slot) => 'wdt:P1932=' + slot + '書'.repeat(1400)),
+  }));
+  const action = { ...created, document: { ...created.document, facts } };
+  const source = JSON.stringify(action.document);
+  assert.ok(Buffer.byteLength(source) > 4 * 1024 * 1024);
+  const wrongSource = source.replace('Wide Book', 'Old  Book');
+  let fault: 'version' | 'id' | 'index' | 'source' | 'truncated' | 'trailing' | undefined;
+  const calls: string[] = [];
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const { pathname, searchParams } = new URL(request.url);
+      if (pathname === '/_bulk') {
+        calls.push('bulk');
+        assert.equal(searchParams.get('refresh'), 'false');
+        assert.ok((await request.text()).endsWith('\n' + source + '\n'));
+        return Response.json({
+          errors: true,
+          items: [
+            {
+              index: {
+                _index: index,
+                _id: action.id,
+                status: 409,
+                error: {
+                  type: 'version_conflict_engine_exception',
+                  reason: 'same version already applied',
+                  index,
+                  index_uuid: 'large-book-index',
+                  shard: '0',
+                },
+              },
+            },
+          ],
+        });
+      }
+      if (pathname === '/' + index + '/_refresh') {
+        calls.push('refresh');
+        return Response.json({ _shards: { total: 1, successful: 1, failed: 0 } });
+      }
+      if (pathname === '/' + index + '/_search') {
+        calls.push('search');
+        assert.equal(request.method, 'POST');
+        return Response.json({
+          timed_out: false,
+          _shards: { total: 1, successful: 1, failed: 0, skipped: 0 },
+          hits: { hits: [{ _index: index, _id: action.id, _version: position.toString(), _source: action.document }] },
+        });
+      }
+      calls.push('source');
+      assert.equal(pathname, '/' + index + '/_doc/' + encodeURIComponent(action.id));
+      assert.equal(request.method, 'GET');
+      assert.deepEqual(Object.fromEntries(searchParams), { realtime: 'false', version: position.toString() });
+      const metadata = JSON.stringify({
+        _index: fault === 'index' ? index + '-other' : index,
+        _id: fault === 'id' ? action.id + '-other' : action.id,
+      }).slice(0, -1);
+      const version = fault === 'version' ? position + 1n : position;
+      const header = Buffer.from(
+        metadata + ',"_version":' + version + ',"_seq_no":1,"_primary_term":1,"found":true,"_so',
+      );
+      const body = Buffer.from('urce":' + (fault === 'source' ? wrongSource : source));
+      const split = body.indexOf(Buffer.from('書')) + 1;
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          async start(stream) {
+            stream.enqueue(header);
+            await Bun.sleep(1);
+            stream.enqueue(body.subarray(0, split));
+            await Bun.sleep(1);
+            stream.enqueue(body.subarray(split));
+            if (fault !== 'truncated') stream.enqueue(Buffer.from(fault === 'trailing' ? '}{}' : '}'));
+            stream.close();
+          },
+        }),
+      );
+    },
+  });
+  try {
+    const engine = createOpenSearch(server.url.toString());
+    await createDiscoveryBookRefresh(engine, index)();
+    await verifyDiscoveryBookBirthVisibility(engine, index, [action]);
+    assert.deepEqual(calls.splice(0), ['refresh', 'search', 'source']);
+
+    assert.ok((await writeDiscoveryActions(engine, registry, index, [action], true))?.recoveryRefresh);
+    assert.deepEqual(calls.splice(0), ['bulk', 'refresh', 'search', 'source']);
+
+    for (const changed of ['version', 'id', 'index', 'source', 'truncated', 'trailing'] as const) {
+      fault = changed;
+      await assert.rejects(verifyDiscoveryBookBirthVisibility(engine, index, [action]), /unavailable/);
+      assert.deepEqual(calls.splice(0), ['search', 'source'], changed);
+    }
   } finally {
     await server.stop(true);
   }

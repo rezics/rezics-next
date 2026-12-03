@@ -181,6 +181,13 @@ export function admitSearchTurn(context: SearchTurnContext = {}) {
               },
             }
           : {}),
+        ...(search.verifyRefreshedSource
+          ? {
+              verifyRefreshedSource: (
+                ...[expected, options]: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>
+              ) => call(() => search.verifyRefreshedSource!(expected, requestOptions(options))),
+            }
+          : {}),
       };
     },
     close() {
