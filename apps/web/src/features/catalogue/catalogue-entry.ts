@@ -16,6 +16,7 @@ import { graphPublicOriginHref, type GraphPublicOrigin } from '../pages/graph-br
 import { musicContextAddressHref, validatedMusicContextReturn } from './music-context-profile/navigation';
 import { createRelationPublicOrigin, relationPublicCorrectionHref } from './relation-public-visit';
 import { authoredPublicCorrectionHref, type AuthoredPublicOrigin } from './authored-public-visit';
+import { publicationEditorHref } from './publication-editor-address';
 
 export type ContributionGroup = 'create' | 'edit' | 'review' | 'read';
 export type CatalogueEntry = { group: ContributionGroup; label: string; href: string };
@@ -211,10 +212,12 @@ export const catalogueEntries = {
     label: id ? m.screen_edit({}, options(locale)) : m.screen_title({}, options(locale)),
     href: id ? `${subject({ id, label: label ?? '', locale })}/screen` : `/${locale}/catalogue/screen`,
   }),
-  publication: ({ work, locale }: Locale & { work: string }): CatalogueEntry => ({
+  publication: (
+    address: Locale & ({ work: string; isbn?: string | undefined } | { isbn: string; work?: undefined }),
+  ): CatalogueEntry => ({
     group: 'create',
-    label: m.publication_add({}, options(locale)),
-    href: `/${locale}/catalogue/publication?work=${encodeURIComponent(work)}`,
+    label: m.publication_add({}, options(address.locale)),
+    href: publicationEditorHref(address),
   }),
   character: ({
     id,
