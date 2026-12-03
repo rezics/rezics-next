@@ -153,10 +153,13 @@ export async function openBookThroughEdition(
   await browserExpect(search).toHaveURL(editionsUrl);
   await search.close();
 
-  const workLink = edition
-    .getByRole('main')
+  const details = edition.getByRole('main').locator('details[data-slot="book-details-disclosure"]');
+  await details.locator(':scope > summary').getByText('More details', { exact: true }).click();
+  await browserExpect(details).toHaveJSProperty('open', true);
+  const workLink = details
     .getByRole('link', { name: book.label, exact: true })
     .and(edition.locator(`a[href^="${subjectPathPrefix(book.id)}"]`));
+  await browserExpect(workLink, 'The selected Edition discloses its exact Work link').toBeVisible();
   await workLink.click();
   await edition.waitForURL((url) => url.pathname === new URL(workUrl).pathname);
   await browserExpect(edition.getByRole('heading', { level: 1, name: book.label, exact: true })).toBeVisible();
