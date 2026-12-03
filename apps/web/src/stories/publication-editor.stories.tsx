@@ -1,8 +1,11 @@
 import { chooseSelectValue, expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { defaultParseSearch } from '@tanstack/react-router';
 import { PublicationEditor } from '../features/catalogue/publication-editor-form';
+import { publicationEditorHref, publicationEditorSearch } from '../features/catalogue/publication-editor-address';
+import { PublicationIsbnWorkPicker } from '../features/catalogue/publication-isbn-work-picker';
 import { publicationCreatedId, publicationFixture, type PublicationScenario } from '../kernel/fake/publication-editor';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -49,6 +52,50 @@ function PublicationStory({
     </PatternStory>
   );
 }
+const handoffIsbn = '9780140328721';
+const bookTitle = 'Example Book';
+function IsbnHandoffStory() {
+  const locale = getLocale();
+  const fixture = useMemo(() => publicationFixture('ready', locale), [locale]);
+  const [work, setWork] = useState('');
+  return (
+    <PatternStory path={publicationEditorHref({ locale, isbn: handoffIsbn })} visitor="Signed In">
+      <AppShell>
+        {work ? (
+          <PublicationEditor
+            work={work}
+            initialIsbn={handoffIsbn}
+            locale={locale}
+            session="signed-in"
+            transport={fixture.transport}
+            search={async () => []}
+            onNavigate={() => {}}
+          />
+        ) : (
+          <PublicationIsbnWorkPicker
+            isbn={handoffIsbn}
+            locale={locale}
+            guest={false}
+            search={async () => [
+              {
+                id: fixture.work.subject.id,
+                title: bookTitle,
+                types: ['schema:Book'],
+                typeLabel: 'Book',
+                cover: null,
+              },
+            ]}
+            onNavigate={(href) => {
+              const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
+              if (address.isbn === handoffIsbn) setWork(address.work);
+            }}
+          />
+        )}
+      </AppShell>
+    </PatternStory>
+  );
+}
+
 const meta = {
   title: 'Catalogue/Editorial Workspace/Publication Editor',
   id: 'pages-catalogue-publication-editor',
@@ -94,6 +141,21 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: m.publication_submit() }));
   return canvas;
 }
+export const IsbnHandoff: Story = {
+  render: () => <IsbnHandoffStory />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const picker = await canvas.findByRole('combobox', { name: m.publication_choose_book() });
+    await userEvent.type(picker, 'Example');
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Example Book/ }),
+    );
+    const isbn = await canvas.findByRole('textbox', { name: m.correction_value() });
+    await expect(isbn).toHaveValue(handoffIsbn);
+    await userEvent.clear(isbn);
+    await userEvent.type(isbn, '9780140444308');
+    await expect(isbn).toHaveValue('9780140444308');
+  },
+};
 export const Ready: Story = {};
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const NoReleasedProfile: Story = { args: { scenario: 'empty' } };
