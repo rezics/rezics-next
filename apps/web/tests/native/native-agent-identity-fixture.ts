@@ -1,3 +1,4 @@
+import { expect } from 'bun:test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { nativeAuthFixtureRequest, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -138,6 +139,56 @@ export async function settledPage(page: Page, url: string): Promise<PlaywrightRe
   const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   return response;
+}
+
+export const nativeProfileName = 'Alice Native';
+export const nativeProfileBiography = 'A public biography edited through Settings.';
+
+export async function createPublicCollection(stack: NativeWebStack, title: string, description?: string) {
+  const response = await postKernel(stack, '/v1/collections', { title, description, visibility: 'public' }, 'alice');
+  const created = (await requireStatus(response, 201, 'create a public Collection')) as {
+    collection?: { id?: unknown };
+  } | null;
+  if (typeof created?.collection?.id !== 'string') throw new Error('Native Collection creation returned no ID');
+  return created.collection.id;
+}
+
+export async function saveOwnerProfile(page: Page, web: string) {
+  await settledPage(page, `${web}/en/settings#profile`);
+  await page.getByLabel('Display name', { exact: true }).fill(nativeProfileName);
+  await page.getByLabel('Biography', { exact: true }).fill(nativeProfileBiography);
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await page.locator('#profile').getByText('Saved', { exact: true }).waitFor();
+}
+
+type ProfileActivity = 'Posts' | 'Collections';
+
+export async function hideOwnerActivity(
+  page: Page,
+  web: string,
+  hidden: readonly ProfileActivity[],
+  beforeSave?: () => Promise<void>,
+) {
+  await settledPage(page, `${web}/en/settings#public-activity`);
+  const activity = page.locator('#public-activity');
+  for (const name of hidden) await activity.getByRole('switch', { name, exact: true }).click();
+  await activity.getByText('Unsaved activity choices', { exact: true }).waitFor();
+  await beforeSave?.();
+  await activity.getByRole('button', { name: 'Save activity choices', exact: true }).click();
+  await activity.getByText('Saved', { exact: true }).waitFor();
+}
+
+export async function readBackOwnerProfile(page: Page, web: string, hidden: readonly ProfileActivity[]) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  const activity = page.locator('#public-activity');
+  for (const name of ['Posts', 'Collections'] as const)
+    expect(await activity.getByRole('switch', { name, exact: true }).getAttribute('aria-checked')).toBe(
+      String(!hidden.includes(name)),
+    );
+  await settledPage(page, `${web}/en/settings#profile`);
+  expect(await page.getByLabel('Display name', { exact: true }).inputValue()).toBe(nativeProfileName);
+  expect(await page.getByLabel('Biography', { exact: true }).inputValue()).toBe(nativeProfileBiography);
 }
 
 export async function submitAccountOperation(

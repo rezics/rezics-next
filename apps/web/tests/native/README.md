@@ -13,6 +13,22 @@ the Web host runner does not supply that scope. The W17 suite uses a shared owne
 case uses a case-level owner. [W17 example](./first-public-personal.host.test.ts) ·
 [Public identity example](./native-agent-identity.host.test.ts) · [Lifecycle](./lifecycle.ts)
 
+## 18C public Profile Collection withdrawal
+
+The standalone 18C case signs in the owner once and reuses that Auth journey page for Settings. It retires
+the Auth page app before opening a fresh anonymous context in the same Chromium process. The anonymous
+context has separate cookies and storage. The case closes the owner context after the save and readback,
+then observes Back to the original Profile, revisits the exact former cursor and opens the same public
+Collection link. The agent-identity suite separately keeps the owner, member and anonymous projection checks.
+
+Select this case through the managed Web host lane. From `apps/web`, retain its bounded case receipt.
+
+```sh
+bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/native-case.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^18C Profile Collection withdrawal$' \
+  tests/native/native-profile-collection-withdrawal.host.test.ts
+```
+
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
