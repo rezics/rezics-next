@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
 
-test('same-lane pending Subject writers keep the repair clock quiet until their proof changes', async () => {
+test('ordinary Subject writers can settle a retained acknowledgement without writing the shared repair revision', async () => {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
   const pool = new pg.Pool({ connectionString: url, max: 3 });
@@ -30,6 +30,15 @@ test('same-lane pending Subject writers keep the repair clock quiet until their 
       `UPDATE search.identity_writer SET dispatch_state='dispatched',relay_intent='exact-intent'
        WHERE (partition_no,physical_target,original_id)=($1,$2,$3) AND dispatch_state='enrolled'`,
       [home, name, id],
+    );
+  const settle = (client: pg.PoolClient, home: number, id: string) =>
+    client.query(
+      `UPDATE search.identity_writer SET
+         writer_token=NULL,relay_receipt=NULL,dispatch_state='settled',
+         source_position=2,settled_transaction_id=$4,settled_position=3,
+         visible_transaction_id=$4,visible_position=3
+       WHERE (partition_no,physical_target,original_id)=($1,$2,$3) AND relay_receipt='exact-receipt'`,
+      [home, target, id, crypto.randomUUID()],
     );
 
   try {
@@ -89,16 +98,36 @@ test('same-lane pending Subject writers keep the repair clock quiet until their 
       expect((await firstWriter.query(revisionSql, [target])).rows[0]?.revision).toBe(String(pending));
 
       await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-      await reader.query(revisionSql, [target]);
-      const settled = await firstWriter.query(
-        `UPDATE search.identity_writer SET
-           writer_token=NULL,relay_receipt=NULL,dispatch_state='settled',
-           source_position=2,settled_transaction_id=$4,settled_position=3,
-           visible_transaction_id=$4,visible_position=3
-         WHERE (partition_no,physical_target,original_id)=($1,$2,$3) AND relay_receipt='exact-receipt'`,
-        [first, target, firstId, crypto.randomUUID()],
+      await reader.query(revisionSql + ' FOR SHARE', [target]);
+      await firstWriter.query('BEGIN');
+      await firstWriter.query("SET LOCAL statement_timeout = '1500ms'");
+      expect((await settle(firstWriter, first, firstId)).rowCount).toBe(1);
+      await firstWriter.query('COMMIT');
+      // A snapshot on the same revision still cannot use a row it saw pending.
+      await expect(
+        reader.query(
+          `SELECT writer_token FROM search.identity_writer
+           WHERE (partition_no,physical_target,original_id)=($1,$2,$3) FOR SHARE`,
+          [first, target, firstId],
+        ),
+      ).rejects.toMatchObject({ code: '40001' });
+      await reader.query('ROLLBACK');
+      const fresh = await reader.query(
+        `SELECT writer_token,dispatch_state,visible_position::text FROM search.identity_writer
+         WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+        [first, target, firstId],
       );
-      expect(settled.rowCount).toBe(1);
+      expect(fresh.rows).toEqual([{ writer_token: null, dispatch_state: 'settled', visible_position: '3' }]);
+      expect((await reader.query(revisionSql, [target])).rows[0]?.revision).toBe(String(pending));
+
+      await secondWriter.query(
+        `UPDATE search.identity_writer SET repair_locator='original-repair'
+         WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+        [second, target, secondId],
+      );
+      await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await reader.query(revisionSql, [target]);
+      expect((await settle(secondWriter, second, secondId)).rowCount).toBe(1);
       await expect(reader.query(revisionSql + ' FOR SHARE', [target])).rejects.toMatchObject({ code: '40001' });
       await reader.query('ROLLBACK');
     } finally {

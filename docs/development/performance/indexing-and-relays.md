@@ -388,10 +388,10 @@ custody can leave the shared repair revision unchanged. The gate enrollment
 counter still advances for native publication barriers. The repair verifier
 checks gate custody and the writer's live eligibility.
 
-Writer insertion, removal, entry from a token-free state, settlement or
-other token clearance, and changes to native custody still invalidate the
-revision. Gate creation, removal and fence changes also invalidate it.
-Discovery continues to advance its existing replacement witness.
+Writer insertion, removal, entry from a token-free state, and changes to
+native custody still invalidate the revision. Gate creation, removal and
+fence changes also invalidate it. Discovery continues to advance its
+existing replacement witness.
 [Winner verification](../../../services/kernel/src/search/public-filter-custody.ts) ·
 [Revision triggers](../../../services/kernel/db/search/migrations/20261203124854_skip_blocked_writer_repair_revisions.sql)
 
@@ -407,6 +407,33 @@ The outbox checkout alone varied from 8.35 to 29.52 ms in those samples.
 The comparison establishes removed shared writes and the lock outcome.
 [PostgreSQL control](../../../services/kernel/test/search/subject-writer-repair-authority.test.ts) ·
 [Signed Book comparison](../../../.temp/subject-writer-repair-revisions/)
+
+An exact acknowledged Subject relay can also settle without a new shared
+revision when the same writer attempt clears its token and records settled
+visibility. Enrollment already invalidated any earlier cursor. At the
+enrolled revision, a new cursor cannot advance past a relevant live token.
+The native reader still locks the exact writer when it reaches that key.
+Recovery without a retained positive receipt, cancellation, repair evidence,
+and changes to writer custody require their own revision.
+
+Under a held shared clock lock, the candidate settled an acknowledged
+ordinary writer and the reference waited on the clock write. A snapshot
+from before settlement could still be refused by the exact writer row.
+Settlement with retained repair evidence invalidated the old clock.
+The signed Book fixture with an existing gate and a controlled engine
+reply emitted one versioned bulk and covered Create in both runs. Shared
+revision writes through settlement went from two to one. The local
+checkout timings varied between the two runs.
+[Exact writer control](../../../services/kernel/test/search/subject-writer-repair-authority.test.ts) ·
+[Publication controls](../../../.temp/subject-repair-acknowledged-settlement/)
+
+On OpenSearch 3.10.1, the native maintenance verifier finished a prepared
+repair and retained its winner basis. An unrelated Book was created after
+that cut. The same verification succeeded after the Book's ordinary relay
+had saved the positive receipt and again after settlement. The stored
+winner basis was identical across those last two verifications. This
+covers continuation of that original proof alongside publication.
+[Prepared repair control](../../../.temp/subject-repair-acknowledged-settlement/population-proof.log)
 
 ### Ordinary Book publication and the cost of delayed enrollment
 
