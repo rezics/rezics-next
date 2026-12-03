@@ -231,21 +231,29 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
   const fail = async (): Promise<never> => {
     throw new Error('Unexpected engine bulk');
   };
-  const open = async (track: boolean, duringOpen?: () => Promise<unknown>) => {
+  const attemptOpen = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>) => {
     const claim = await seedClaim();
     let calls = 0;
     let granted = false;
+    const pit = 'fixture-' + claim.id;
+    const deleted: string[] = [];
     const engine: OpenSearch = {
       bulk: fail,
-      async request<T>(method: string, path: string) {
+      async request<T>(method: string, path: string, body?: unknown) {
         calls++;
         if (method === 'GET' && path === '/' + physical + '/_settings')
           return { status: 200, body: { [physical]: { settings: { index: { uuid: target.uuid } } } } as T };
+        if (method === 'DELETE') {
+          assert.equal(path, '/_search/point_in_time');
+          assert.deepEqual(body, { pit_id: [pit] });
+          deleted.push(pit);
+          return { status: 200, body: { pits: [{ pit_id: pit, successful: true }] } as T };
+        }
         assert.equal(method, 'POST');
         assert.equal(path, '/' + physical + '/_search/point_in_time?keep_alive=30000ms');
         assert.equal(granted, true);
         await duringOpen?.();
-        return { status: 200, body: { pit_id: 'fixture-' + claim.id, _shards: { failed: 0 } } as T };
+        return { status: 200, body: { pit_id: pit, _shards: { failed: 0 } } as T };
       },
     };
     const result = await custody.openPit(
@@ -254,7 +262,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         claim: claim.observation,
         covered: { observation: claim.observation },
         keepAliveMs: 30_000,
-        ...(track && { retainBookRankCopyCut: true as const }),
+        ...(track && { retainBookRankCopyCut: track }),
       },
       engine,
       context(),
@@ -268,10 +276,14 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         };
       },
     );
+    return { result, claim, cut: await readCut(claim.observation), calls, granted, deleted, pit };
+  };
+  const open = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>) => {
+    const { result, cut, calls } = await attemptOpen(track, duringOpen);
     if (result.status !== 'retained') throw new Error(JSON.stringify(result));
     assert.equal(calls, 3);
-    assert.equal((await readCut(claim.observation)) !== undefined, true);
-    return { result, cut: await readCut(claim.observation) };
+    assert.notEqual(cut, undefined);
+    return { result, cut };
   };
   try {
     await q(
@@ -315,7 +327,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     );
     const ordinary = await open(false);
     assert.equal(ordinary.cut, null);
-    const stable = await open(true);
+    const stable = await open('required');
     assert.equal(stable.cut.allocation, target.incarnation);
     assert.deepEqual(stable.cut.lanes, ['0', '0', '0', '0']);
     assert.equal(stable.result.cost.statements, ordinary.result.cost.statements);
@@ -331,7 +343,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         .rows[0]?.pending,
       true,
     );
-    const accountSettlesDuringOpen = await open(true, () => settle('account'));
+    const accountSettlesDuringOpen = await open('required', () => settle('account'));
     assert.deepEqual(accountSettlesDuringOpen.cut, stable.cut);
     assert.equal(
       (
@@ -405,20 +417,46 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
       );
     await take(1n, prior);
     assert.deepEqual(await booked(), { prior: null, intended: prior, settled: false });
+    const unknownBirth = await attemptOpen('required');
+    assert.ok('reason' in unknownBirth.result && unknownBirth.result.reason === 'identity_pending');
+    assert.equal(unknownBirth.cut, undefined);
+    assert.equal(unknownBirth.calls, 0);
+    assert.equal(unknownBirth.granted, false);
     await settleEdit(1n);
-    await take(2n, possible);
-    await take(2n, possible);
+    const beforeDisjoint = await open('required');
+    await take(2n, prior);
+    const whileDisjoint = await open('required', () => settleEdit(2n));
+    assert.deepEqual(whileDisjoint.cut, beforeDisjoint.cut);
+    const crossing = await attemptOpen('required', async () => {
+      await take(3n, possible);
+      await take(3n, prior);
+    });
+    assert.ok('reason' in crossing.result && crossing.result.reason === 'binding_mismatch');
+    assert.equal(crossing.cut, undefined);
+    assert.deepEqual(crossing.deleted, [crossing.pit]);
+    assert.equal(
+      (await q('SELECT FROM search.public_filter_pit_claim WHERE bootstrap=$1', crossing.claim.id)).rowCount,
+      0,
+    );
+    assert.equal(
+      (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', crossing.claim.id)).rows[0]
+        ?.state,
+      'aborted',
+    );
+    await settleEdit(3n);
+    await take(4n, possible);
+    await take(4n, possible);
     assert.deepEqual(await booked(), { prior, intended: possible, settled: false });
     // The earlier possible match may already be visible even if its reply was lost.
-    await take(2n, prior);
+    await take(4n, prior);
     assert.deepEqual(await booked(), { prior: null, intended: prior, settled: false });
-    await take(3n, prior);
-    assert.equal((await settleEdit(2n)).rowCount, 0);
+    await take(5n, prior);
+    assert.equal((await settleEdit(4n)).rowCount, 0);
     assert.deepEqual(await booked(), { prior: null, intended: prior, settled: false });
-    await settleEdit(3n);
-    await take(4n, possible, true);
+    await settleEdit(5n);
+    await take(6n, possible, true);
     assert.deepEqual(await booked(), { prior, intended: prior, settled: false });
-    await settleEdit(4n);
+    await settleEdit(6n);
     assert.deepEqual(await booked(), { prior: null, intended: prior, settled: true });
     const lease = await custody.acquire(stable.result.queried, context());
     if (lease.status !== 'acquired') throw new Error(JSON.stringify(lease));

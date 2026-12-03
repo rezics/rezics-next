@@ -271,6 +271,22 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     if (!view) throw new Error('No physically verified Book publication for the first visitor request');
     const predecessor = view;
     const ordered = [edge.id, longer.id].sort();
+    const assertLiveRankCut = async (filter: DiscoveryFilterDocument) => {
+      const { rows } = await fixture.inspect<{ tracked: boolean }>(
+        `SELECT EXISTS (
+           SELECT FROM semantic.public_filter_read_definition d
+           JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.read_definition)=(d.partition_no,d.read_definition)
+           JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(b.partition_no,b.queried)
+           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
+           WHERE d.partition_no=0 AND d.release_digest=$1 AND r.physical_target=$2
+             AND semantic.public_filter_native_json(d.capture::jsonb)->'filterDocument'=$3::jsonb
+             AND semantic.discovery_book_view_capture(d.capture) AND o.state='open'
+             AND o.book_rank_copy_cut IS NOT NULL
+         ) AS tracked`,
+        [fixture.release.digest, predecessor.index, JSON.stringify(filter)],
+      );
+      expect(rows).toEqual([{ tracked: true }]);
+    };
     const first = page(initial, predecessor.generation);
     exactHits(first.hits, ordered);
     expect(visible).toBe(ids.length);
@@ -279,6 +295,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const ordinarySplit = page(await send(1), predecessor.generation);
     expect(ordinarySplit.hits).toEqual(first.hits.slice(0, 1));
     expect(ordinarySplit.next).toEqual(expect.any(String));
+    await assertLiveRankCut(request.filter);
     const ordinaryLast = page(await send(1, ordinarySplit.next!), predecessor.generation);
     expect(ordinaryLast.hits).toEqual(first.hits.slice(1));
     expect(ordinaryLast.next).toBeNull();
@@ -288,14 +305,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     const split = page(await send(1, undefined, 'editor'), predecessor.generation);
     expect(split.hits).toEqual(editorPage.hits.slice(0, 1));
     expect(split.next).toEqual(expect.any(String));
-    const { rows: groupedProof } = await fixture.inspect<{ eligible: boolean }>(
-      `SELECT semantic.discovery_book_view_capture(capture) AS eligible
-       FROM semantic.public_filter_read_definition
-       WHERE partition_no=0 AND release_digest=$1
-         AND semantic.public_filter_native_json(capture::jsonb)->'filterDocument'=$2::jsonb`,
-      [fixture.release.digest, JSON.stringify(authoredFilter)],
-    );
-    expect(groupedProof).toContainEqual({ eligible: true });
+    await assertLiveRankCut(authoredFilter);
     await until(
       'Subject setup never published its separate alias',
       30_000,

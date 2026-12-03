@@ -14,7 +14,7 @@ import { encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 
 const statement = {
-  name: 'search_discovery_book_rank_delta_v1',
+  name: 'search_discovery_book_rank_delta_v2',
   text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
 };
 const maximumChangedBooks = 24;
@@ -28,6 +28,16 @@ export type BookRankDelta =
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function hasLiteralBookRankKind(registry: DiscoveryRegistry, meaning: PublicFilterProjectionMeaning): boolean {
+  // The copy interval stamps literal Book documents. The type filter can expand
+  // to descendants under another pinned release.
+  const bookKinds = registry.entries.filter(
+    ({ owner, kind }) =>
+      owner === 'semantic' && (kind === 'schema:Book' || meaning.release.types[kind]?.bases?.includes('schema:Book')),
+  );
+  return bookKinds.length === 1 && bookKinds[0]!.kind === 'schema:Book';
 }
 
 /** The exact ranked predicate already broadens relation overflow. Each requested
@@ -56,14 +66,7 @@ export async function readDiscoveryBookRankDelta(
     queried.consumer.physicalTarget !== index
   )
     return { status: 'unproven' };
-  // The copy interval only stamps literal Book documents. The same compiled
-  // type filter may expand to descendants under another pinned release.
-  const bookKinds = input.registry.entries.filter(
-    ({ owner, kind }) =>
-      owner === 'semantic' &&
-      (kind === 'schema:Book' || input.meaning.release.types[kind]?.bases?.includes('schema:Book')),
-  );
-  if (bookKinds.length !== 1 || bookKinds[0]!.kind !== 'schema:Book') return { status: 'unproven' };
+  if (!hasLiteralBookRankKind(input.registry, input.meaning)) return { status: 'unproven' };
   const limit = Math.min(
     maximumChangedBooks,
     input.remainingInputs - discoveryDeltaKeys - DISCOVERY_BOOK_RANK_CUT_KEYS - 1,

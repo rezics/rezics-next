@@ -19,10 +19,13 @@ WITH retained AS MATERIALIZED (
     AND (s.original->'lanes'->>l.lane)::bigint BETWEEN
       coalesce(clock.book_rank_floor,0) AND (s.current->'lanes'->>l.lane)::bigint
 ), changed AS MATERIALIZED (
-  SELECT copy.route,copy.source_id::text AS id,copy.position::text AS version,copy.deleted
+  SELECT copy.route,copy.source_id::text AS id,copy.position::text AS version,copy.deleted,
+    search.book_rank_filter_excludes(copy.book_rank_filter) AND
+      (copy.settled OR search.book_rank_filter_excludes(copy.book_rank_previous_filter)) AS disjoint
   FROM (SELECT * FROM lanes WHERE (SELECT count(*) FROM lanes)=4) lane
   CROSS JOIN LATERAL (
-    SELECT c.route,c.source_id,c.position,c.deleted FROM search.discovery_copy c
+    SELECT c.route,c.source_id,c.position,c.deleted,c.settled,c.book_rank_filter,c.book_rank_previous_filter
+    FROM search.discovery_copy c
     WHERE (c.prefix,c.generation,(c.route/16)%4)=($3::text,$6::bigint,lane.lane)
       AND c.kind='schema:Book' AND c.book_rank_revision>lane.since
     ORDER BY c.book_rank_revision LIMIT ($7::integer+1)
@@ -35,5 +38,5 @@ SELECT CASE WHEN NOT same_writer THEN 'unproven'
   original AS original_cut,current AS copy_cut,
   (SELECT count(*)::integer FROM changed) AS examined,
   coalesce((SELECT jsonb_agg(jsonb_build_object('route',route,'id',id,'version',version))
-    FROM changed WHERE NOT deleted),'[]'::jsonb) AS live
+    FROM changed WHERE NOT deleted AND NOT disjoint),'[]'::jsonb) AS live
 FROM scope

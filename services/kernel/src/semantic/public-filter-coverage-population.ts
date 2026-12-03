@@ -122,9 +122,11 @@ export const discoveryPopulationFinal = discoveryRoles.final
     (o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
     CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
       THEN (o.book_rank_copy_cut=i.rank_original
+        AND semantic.discovery_book_view_capture(d.capture)
         AND search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation)=i.rank_current) IS TRUE
       WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
-      THEN (search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation)=o.book_rank_copy_cut) IS TRUE
+      THEN (semantic.discovery_book_view_capture(d.capture)
+        AND search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
   )
   .replace(
@@ -740,7 +742,7 @@ async function readPopulations(
             ? 'semantic_privacy_publication_final_v3'
             : 'semantic_privacy_published_page_final_v2'
           : discovery
-            ? `semantic_privacy_discovery_${role}_v${final ? 12 : 10}`
+            ? `semantic_privacy_discovery_${role}_v${final ? 13 : 10}`
             : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,

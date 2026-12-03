@@ -188,7 +188,8 @@ export interface PublicFilterCustody {
       covered: PrivacyReductionStart;
       keepAliveMs: number;
       claim?: string;
-      retainBookRankCopyCut?: true;
+      /** Required cuts must bracket the entire physical open before the PIT can be retained. */
+      retainBookRankCopyCut?: true | 'required';
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,

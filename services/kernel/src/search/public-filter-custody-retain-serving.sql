@@ -10,7 +10,7 @@ target AS MATERIALIZED (
   JOIN search.public_filter_registration r USING(partition_no,physical_target)
   JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
     consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text,
-    book_rank_copy_cut jsonb)
+    book_rank_copy_cut jsonb,require_book_rank boolean)
     ON i.registration=r.id AND i.consumer=r.consumer
   WHERE r.state='active'
   ORDER BY r.id,i.bootstrap FOR SHARE OF r
@@ -27,6 +27,8 @@ target AS MATERIALIZED (
     AND (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap) AND b.state='begun'
     AND b.snapshot_kind='pit' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
     AND b.publication_job IS NULL
+    AND (i.require_book_rank IS NOT TRUE OR
+      (i.book_rank_copy_cut=(SELECT cut FROM current_book_rank)) IS TRUE)
   RETURNING c.partition_no,c.bootstrap
 ), retained AS (
   INSERT INTO search.public_filter_observation(

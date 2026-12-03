@@ -349,6 +349,17 @@ END $$;
 
 
 --
+-- Name: book_rank_filter_excludes(jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_filter_excludes(value jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT coalesce($1->'keywords'='[]'::jsonb OR $1->'wordCount'='[]'::jsonb,false)
+$_$;
+
+
+--
 -- Name: capture_freshness_position(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -804,7 +815,7 @@ CREATE FUNCTION search.discovery_book_rank_copy_cut(target text, index_uuid text
   WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$'))
   SELECT jsonb_build_object(
     'allocation',g.incarnation::text,
-    'lineage',core.subject_retention_store_v1()||'/'||restore.restore_generation::text,
+    'lineage',core.subject_retention_store_v1()||'/'||restore.restore_generation::text||'/book-facets-v1',
     'lanes',(
       SELECT jsonb_agg(coalesce(a.book_rank_tip,0)::text ORDER BY lane.number)
       FROM generate_series(0,3) lane(number)
@@ -818,7 +829,9 @@ CREATE FUNCTION search.discovery_book_rank_copy_cut(target text, index_uuid text
   JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton
   WHERE g.state IN ('ready','active','retiring')
     AND NOT EXISTS (SELECT FROM search.discovery_copy c
-      WHERE (c.prefix,c.generation,c.kind)=(g.prefix,g.generation,'schema:Book') AND NOT c.settled)
+      WHERE (c.prefix,c.generation,c.kind)=(g.prefix,g.generation,'schema:Book') AND NOT c.settled
+      AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter)
+        AND search.book_rank_filter_excludes(c.book_rank_filter)))
     AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
 $_$;
 
@@ -1373,7 +1386,9 @@ BEGIN
     ELSE
       PERFORM search.advance_public_filter_repair_authority(OLD.prefix||'discovery-g'||OLD.generation,OLD.route/16);
     END IF;
-  ELSIF NEW.kind<>'schema:Book' THEN
+  ELSIF NEW.kind<>'schema:Book' OR (NOT NEW.settled
+    AND search.book_rank_filter_excludes(NEW.book_rank_previous_filter)
+    AND search.book_rank_filter_excludes(NEW.book_rank_filter)) THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
   ELSIF NOT NEW.settled THEN
     PERFORM search.advance_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
@@ -2561,9 +2576,17 @@ BEGIN
     NEW.book_rank_revision := NULL;
   END IF;
   IF NEW.settled THEN
+    IF TG_OP='UPDATE' AND NOT OLD.settled AND OLD.position=NEW.position AND OLD.deleted=NEW.deleted
+      AND OLD.book_rank_filter=NEW.book_rank_filter
+      AND search.book_rank_filter_excludes(OLD.book_rank_previous_filter)
+      AND search.book_rank_filter_excludes(NEW.book_rank_filter) THEN
+      PERFORM search.advance_public_filter_repair_authority(
+        NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
+    ELSE
+      NEW.book_rank_revision := search.advance_discovery_book_rank(
+        NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
+    END IF;
     NEW.book_rank_previous_filter := NULL;
-    NEW.book_rank_revision := search.advance_discovery_book_rank(
-      NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
   END IF;
   RETURN NEW;
 END $$;
@@ -5387,6 +5410,13 @@ ALTER TABLE ONLY search.type_collection_rank_publication
 
 ALTER TABLE ONLY search.type_collection_rank_settlement
     ADD CONSTRAINT type_collection_rank_settlement_pkey PRIMARY KEY (partition_no, physical_target, incarnation, subject);
+
+
+--
+-- Name: discovery_book_rank_unproved_intent; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX discovery_book_rank_unproved_intent ON search.discovery_copy USING btree (prefix, generation) WHERE ((kind = 'schema:Book'::text) AND (NOT settled) AND (NOT (search.book_rank_filter_excludes(book_rank_previous_filter) AND search.book_rank_filter_excludes(book_rank_filter))));
 
 
 --

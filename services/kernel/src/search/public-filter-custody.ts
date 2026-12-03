@@ -1939,7 +1939,8 @@ export function createPublicFilterCustody(
       lifetime(input.keepAliveMs);
       requireValue((input.claim !== undefined) === (admitPhysicalOpen !== undefined));
       if (claimWork) requireValue(input.claim !== undefined);
-      const trackBookRank = input.retainBookRankCopyCut === true;
+      const trackBookRank = input.retainBookRankCopyCut !== undefined;
+      const requireBookRank = input.retainBookRankCopyCut === 'required';
       if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.claim !== undefined) {
         requireValue(
@@ -1971,6 +1972,7 @@ export function createPublicFilterCustody(
         );
         const owner = owners ? await owners : await registeredOwner(input.registration, meter, trackBookRank);
         if (!owner) throw new Failure('definition_missing');
+        if (requireBookRank && owner.book_rank_copy_cut == null) throw new Failure('identity_pending');
         const encoding: string = owner.consumer;
         const consumer = decode<PublicFilterConsumer>(encoding);
         publicFilterCatalogue(consumer);
@@ -2065,6 +2067,7 @@ export function createPublicFilterCustody(
               hash: digest(opened.pit_id),
               pit: opened.pit_id,
               book_rank_copy_cut: trackBookRank ? owner.book_rank_copy_cut : undefined,
+              require_book_rank: requireBookRank,
             };
             const persist = (items: readonly (typeof item)[], shared: Meter) =>
               transaction(shared, async (client) => {
@@ -2079,7 +2082,7 @@ export function createPublicFilterCustody(
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v2', text: retainServing },
+                  { name: 'search_retain_serving_pit_v3', text: retainServing },
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
                   { points: 2 + 5 * count + rankKeys, keys: 4 + 12 * count + rankKeys, writes: 0 },
                 );

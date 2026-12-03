@@ -3,7 +3,7 @@ import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
-import { readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
+import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
@@ -2587,6 +2587,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
   }
 
+  function requiresBookRank(plan: PublicCanonicalCaptureInput): plan is DiscoveryConsumerCaptureInput {
+    return (
+      config.discoveryBookView === true &&
+      config.discoveryPreparation === undefined &&
+      config.registry !== undefined &&
+      'representation' in plan &&
+      hasLiteralBookRankKind(config.registry, meaning) &&
+      isPublishedBookDiscovery(plan)
+    );
+  }
+
   async function advanceCapture(
     work: ConsumerWork,
     encoded: string,
@@ -2709,6 +2720,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // observation, adoption and repair still belong to the activation turn.
     if (m.enrollmentOnly) return { status: 'preparing', repair: job, cost: m.cost };
     const bookCut = bookPage && recovery.status === 'begun' ? recovery.bootstrap : undefined;
+    const rankRequired =
+      page !== undefined &&
+      !publication &&
+      work.bootstrap.snapshot === 'pit' &&
+      work.bootstrap.coveragePublication !== undefined &&
+      requiresBookRank(recovery.bootstrap.definition.capture);
     // Recover the original committed physical adoption, never open a replacement PIT.
     if (recovery.status === 'adopted') {
       if (work.queried !== null && !isDeepStrictEqual(work.queried, recovery.queried))
@@ -2721,6 +2738,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // The original claim may have opened a physical PIT before losing its response.
       // Recovery can adopt that exact committed observation, but cannot issue another open.
       if (work.independentPit && !freshPit) return { status: 'preparing', repair: job, cost: m.cost };
+      if (rankRequired && !work.independentPit) return m.unavailable('source_pending');
       const retained = m.take(
         await custody.openPit(
           {
@@ -2728,6 +2746,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             covered: work.bootstrap.covered,
             keepAliveMs: materializationPitLifetimeMs,
             ...(work.independentPit ? { claim: work.bootstrap.id } : {}),
+            ...(rankRequired && { retainBookRankCopyCut: 'required' as const }),
           },
           config.search,
           context,
@@ -3981,13 +4000,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (!work.adopted || !isDeepStrictEqual(work.bootstrap.covered, cut.covered))
         return m.unavailable('observation_lost');
       if (
-        page?.bookRankTracked &&
-        config.discoveryBookView &&
-        !config.discoveryPreparation &&
+        page &&
+        q.snapshot.kind === 'pit' &&
         work.bootstrap.coveragePublication !== undefined &&
-        'representation' in plan &&
-        isPublishedBookDiscovery(plan)
+        requiresBookRank(plan)
       ) {
+        if (!page.bookRankTracked) return m.unavailable(restoringMixed ? 'observation_lost' : 'source_pending');
         page.bookRankPlan = plan;
         if (restoringMixed) page.bookRankContinuation = true;
       }

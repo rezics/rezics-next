@@ -512,15 +512,14 @@ Keep that distinction when using the copied keys to check the original ranked pr
 moved cut only under the pinned ranking contract or with an exact current prefix proof. Direct
 engine changes also need independent physical evidence.
 
-The original PIT opener can now persist an optional managed-copy cut with the retained
+The first PIT opener supported an optional managed-copy cut with the retained
 observation. The existing owner read captures four lane revisions, allocation and restore
 lineage before dispatch. The existing receipt write compares the same fields after dispatch,
 with an indexed absence check for pending physical writes on both sides. If a write crosses the
 open or the first snapshot is already pending, custody can retain the PIT with an absent cut.
 A renewed or rotated PIT locator leaves the original observation's cut in place. The isolated
 stable open used the same five database statements and three engine requests as an untracked
-open, with 18 additional metered input keys. Keep capture opt-in until the consumer uses it and
-prices the complete ranked path, including wide pages and PIT rotation.
+open, with 18 additional metered input keys.
 [PIT retention](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql) ·
 [Bracket and rotation receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-pit-rank-cut-pg19/regression.log)
 
@@ -547,7 +546,7 @@ The full three-rotation ledger therefore needs a physical reduction of at least 
 to fit even this one live changed copy, including the 18-key PIT bracket. These controls leave
 ranking to the original PIT and use scripted engine responses for the predicate result. The
 release comparison must still demonstrate the actual engine's predicate, changed prefix and
-cursor outcome. Keep the production guard opt-in while replacing overlapping foreground work.
+cursor outcome.
 [PostgreSQL and predicate transport control](../../../.temp/book-rank-suffix-control/native.log)
 
 The ordinary Discovery FINAL now compares an opted-in PIT's stored Book copy cut with the
@@ -585,8 +584,7 @@ an overflow-only match as possible, and withheld a mismatched indexed version. T
 delta uses a separate query and charges 15 fixed inputs, plus the scanned copies and any
 engine keys. FINAL charges its existing nine inputs. Including the 18-key PIT bracket, the
 earlier 945-key closure ledger would be 987 for a stable interval and 989 for one live changed
-copy. The combined installed path still needs verification. Ordinary capture still omits the
-bracket.
+copy. The combined installed path still needs verification.
 [PostgreSQL witness controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Keyed predicate reader](../../../services/kernel/src/search/discovery-book-rank-delta.ts)
 
@@ -606,9 +604,8 @@ targets a different physical index. Losing a Book copy also advances the floor. 
 unsettled index now includes kind, so the Book lookup stays bounded without adding an index
 write per intent.
 
-Before enabling ordinary capture, exercise concurrent Book edits for both ranked query forms.
-An unsettled Book still withholds the cut. Establish which overlapping Book writes can be
-excluded by the actual query and quantify the wait in a mixed Create and Search window.
+Exercise concurrent Book edits for both ranked query forms in the installed comparison.
+Quantify the remaining wait from unproved overlapping writes in a mixed Create and Search window.
 Same-index writes outside the managed publisher still need independent physical evidence.
 [Scoped Book watermark](../../../services/kernel/db/search/migrations/20261203050000_scope_discovery_book_rank_cuts.sql) ·
 [PIT and pending controls](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
@@ -635,6 +632,28 @@ copy interval.
 [Writer evidence](../../../services/kernel/src/search/discovery-copy-intent.ts) ·
 [Supersession control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [Ordinary projector control](../../../.temp/book-rank-filter-write/projector-replay.log)
+
+The ordinary positive Book route with a literal Book-only candidate kind now requires the
+managed cut before it dispatches a fresh PIT. The same statement that retains the PIT checks
+that the cut still holds. A changed cut refuses retention and closes the exact opened PIT.
+Existing signed cursors without the required original cut request a restart on this route.
+Source FINAL validates the mandatory Book predicate shape and compares the live cut against the
+original or the exact ranked delta. A possible newly eligible predecessor withholds disclosure.
+
+Both the preceding and intended indexed body can rule out every positive Book request when
+either mandatory filter dimension is empty. Those intents use the ordinary repair clock
+without moving the Book rank clock. The Book cut looks up only unproved pending intents using
+the partial index. The native control kept the original cut across a disjoint Book settlement
+and across a same-UUID Account settlement. A first inventory entry without evidence of its
+predecessor withheld the cut before the engine open. A possibly matching write superseded
+inside the open also withheld it, deleted the exact PIT and aborted the original claim.
+The ordinary title-only Create needs independent first-copy evidence before its initial write
+can use the disjoint path. The 34 focused cases cover custody, delta and current disclosure.
+Both installed Web request forms and wide continuation under ordinary publishing still need
+the complete-route comparison.
+[Strict custody and pending writes](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
+[Exact final result controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
+[Book rank scope](../../../services/kernel/db/search/migrations/20261203052000_exclude_disjoint_book_rank_writes.sql)
 
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
@@ -849,11 +868,10 @@ That revision's recovery experiment was reverted. These readings price one histo
 
 The historical Search-only 150/s cell refused 41.3% of originals before scored search and was
 already near its capacity bound from permit residence. Improving ranked execution alone cannot
-account for the gap in the HTTP trace or that cell. The current ordinary capture still does not
-request the optional Book rank bracket. The cross-home positive-insertion control shows that the
-ordinary untracked FINAL can finish an older page after an earlier tied Book becomes eligible.
-Further detached rank checks earn component evidence. The milestone requires their exact proof
-to replace repeat foreground work in the installed path.
+account for the gap in the HTTP trace or that cell. The cross-home positive-insertion control
+showed that the untracked FINAL could finish an older page after an earlier tied Book became
+eligible. The ordinary compound route now requires that evidence through the retained PIT and
+FINAL. The milestone still requires a complete-route comparison with ordinary publication active.
 [Admission enclosure](single-a-work-bounds.md#which-work-was-present-at-150-offered-searchess) ·
 [Ordinary capture](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [Positive-insertion control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-positive-final-pg19/identity.log)
@@ -1035,7 +1053,7 @@ attachment. An observed absence of published coverage rechecks scalar custody be
 to ordinary recovery. An uncertain statement reply still leaves the original claim to its owner.
 The PostgreSQL control attaches clean and withdrawal cuts, then confirms that changed definition
 bytes, a moved target and competing registrations cannot leave a new cut or claim. Installed
-HTTP timing, the latest wide-page work totals and the ordinary positive rank guard remain open.
+HTTP timing and the latest wide-page work totals remain open.
 [Source attachment](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
 [Search registration custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
 [Native controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
