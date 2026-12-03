@@ -43,14 +43,19 @@ at `0b4af9e08e522` passed built-in play and separate physical keyboard and touch
 same receipt. Each manual replay opened that exact receipt, exposed one main landmark and had zero axe violations.
 [Public Storybook build](https://github.com/rezics/rezics-next/actions/runs/47018818061)
 
-### CI-MOD-04 · Observe six Board publications across a minute boundary · P1
+### CI-MOD-04 · Observe six Board publications across a minute boundary · verified in shadow
 
-The native baseline `fcef06dde64f3` passed 73 assertions on B `mx6xi2m9-151f068d`. It sent 24 committed first
-publications through the installed detector and read each Board queue as an admitted moderator. The same-minute
-25-second group produced one signal. The 24-second cross-minute group split into three and three with no signal.
-The 119-second sparse and exact 60-second controls also produced none. Out-of-order delivery and exact replay
-preserved those results. Source and cleanup settled. Content and Accounts now own the event-time shadow comparison,
-bounded durable handoff and account-erasure fence. Keep the existing human review authority.
+The native aligned baseline `fcef06dde64f3` passed 73 assertions on B `mx6xi2m9-151f068d`. Six committed first
+publications across two UTC minutes in 24 seconds produced no aligned signal. The same-minute 25-second group
+produced one. The sparse and exact 60-second controls stayed below the rule.
+
+The durable event-time shadow on `e00011a9f345` passed eight native tests and 310 assertions on B
+`mx706zt7-c8408fcf`. It retained the exact cross-minute anchor, settled while idle, and covered out-of-order delivery,
+replay, withdrawal, microsecond boundaries, and explicit incomplete coverage. Real Account deletion closed admission
+while a prior permit was in flight. Content acknowledgement waited for the Board state and its Account locator to be
+removed, and stale replay could not recreate them. The existing Board queue, human review and classifier kept their
+existing entry points. Official Content schema and client declarations came from A `mx6z1qd6-ff873ac1`.
+[Content owner contract](../../services/kernel/src/content/publication-frequency.md#event-time-shadow-comparison)
 
 ### CI-READ-01 · Exact quotation return · verified
 
@@ -330,4 +335,4 @@ It proposes an advisory pilot and evidence requirements for one reversible actio
 [Board event-time observation](../research/board-publication-event-time-codex.md) landed in `4c22b48107e4`.
 The capped adjacent-minute comparison missed a valid later burst when early publications filled its slots.
 The durable proposal carries explicit lateness and overflow, recovery and an erasure interlock. CI-MOD-04
-holds the native baseline and remaining implementation acceptance.
+records the matched native baseline and verified shadow implementation.
