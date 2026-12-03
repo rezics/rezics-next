@@ -45,11 +45,12 @@ same receipt. Each manual replay opened that exact receipt, exposed one main lan
 
 ### CI-MOD-04 · Observe six Board publications across a minute boundary · P1
 
-The coordinator owns the native comparison fixture. It sends committed first publications through the installed
-detector and reads each Board queue as an admitted moderator. Use a same-minute positive, a 24-second burst
-split across adjacent minutes, a 119-second sparse negative and the exact 60-second cutoff. The current and
-candidate observers must agree on replays and the same Board scope. Content and Accounts own completion of the
-event-time observer, bounded handoff and account-erasure fence after the managed baseline result.
+The native baseline `fcef06dde64f3` passed 73 assertions on B `mx6xi2m9-151f068d`. It sent 24 committed first
+publications through the installed detector and read each Board queue as an admitted moderator. The same-minute
+25-second group produced one signal. The 24-second cross-minute group split into three and three with no signal.
+The 119-second sparse and exact 60-second controls also produced none. Out-of-order delivery and exact replay
+preserved those results. Source and cleanup settled. Content and Accounts now own the event-time shadow comparison,
+bounded durable handoff and account-erasure fence. Keep the existing human review authority.
 
 ### CI-READ-01 · Exact quotation return · verified
 
@@ -63,10 +64,16 @@ remote cleanup, transport reaping and frozen worktree removal.
 ### CI-ACCOUNT-01 · Find the data portability contact without signing in · P0
 
 Accounts/Auth owns the first-public contact defined by the [account contract](../accounts.md).
-The deletion review links the configured contact after sign-in. The journey audit could locate no ordinary
-signed-out entry for a former member or a person who only wants a copy. Verify the public entry first.
-If it is missing, expose the same configured contact through the ordinary Auth shell. Verify signed-out
-discovery and signed-in deletion review with the same admitted address and the unavailable configuration case.
+Source `e317a8442ee8` added the public Website footer and an anonymous Auth page that uses the same configured
+contact as deletion review. Nine focused cases passed and all eight locales were reviewed. The Auth entry follow-up
+owns the matched ordinary signed-out and signed-in readbacks, including the unavailable configuration case.
+
+### 18C · Distinguish a private account profile from a dependency failure · P1
+
+The anonymous Private Activity story showed unavailable Discussion and Lists even with activity hidden.
+Web published `a1f3d10213b47` to omit Subject sections for an account-only response and to use that shape in
+the story. Six focused cases passed, including the still-retryable linked-Subject 503. The same-revision browser
+replay and the independent owner-to-visitor visibility change remain with Accounts Web.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · P1
 
@@ -85,14 +92,15 @@ Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 
 Web Worker and ran the three selected Playwright fixtures. Source, remote cleanup and transport reaping verified.
 The product cases have independent remaining conditions in CI-BOOK-01, CI-READ-01 and CI-STUDIO-02.
 
-### CI-INFRA-01 · Bound native check snapshot history · locally verified
+### CI-INFRA-01 · Bound native check snapshot history · verified
 
 The coordinator owns the Git transfer path. A side branch merged into `dev` caused the same candidate to
 pack 51,246 commits even though its development merge base was unchanged. On that exact candidate and
 development revision, the bounded pack reduced the measured size from 248,800,118 to 70,274,761 bytes.
 The isolated restore retained both tips, their unique merge base and the affected diff. The synthetic
 regression also preserves a nonempty affected diff. Older candidate restore scripts retain the legacy
-pack format. The next eligible managed receipt can verify transfer and cleanup of the bounded pack.
+pack format. Managed B `mx6xi2m9-151f068d` staged a 70,343,828-byte bounded pack in 12.122 seconds, then ran
+the native fixture and verified source, remote cleanup, transport reaping and frozen-worktree removal.
 
 ### CI-WEB-03 · Production Studio offline packaging · verified
 
