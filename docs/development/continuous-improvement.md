@@ -52,15 +52,18 @@ remains open with CI-AUTH-01.
 
 ### CI-AUTH-01 · Auth Worker startup · P0
 
-All three journeys stopped in Auth setup after Web started. Fix `648e29572b5f` passed the resolver regression and
-served local `/login` with HTTP 200. Host B `mx6urq0a-21f82a7d` has the exact published revision for the shared
-Hosted Book publication, Reader quote return and Studio offline recovery proof.
+Fix `648e29572b5f` passed the resolver regression and served local `/login` with HTTP 200.
+Host B `mx6urq0a-21f82a7d` built the production Web Worker and started the Auth app in all three fixtures.
+The pinned Chromium was missing from the host cache, so the Hosted Book, Reader quote, and Studio offline
+cases did not reach browser assertions. Host B now starts the pinned Chromium inside a private namespace.
+The three browser verdicts remain open.
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
 
-The production service worker precaches 23 resources totaling 8.12 MB uncompressed. Eight locale emoji datasets
-account for 6.26 MB. Studio is bounding the required transfer and connecting the completion state to worker readiness.
-Verify offline editing, initial preparation and safe update on representative slow and interrupted connections.
+The prior production service worker precached 23 resources totaling 8.12 MB uncompressed. Eight locale emoji
+datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
+control in `6b6ad1bab97b`. Verify the new transfer, offline editing, and whether a failed update can leave the prior
+prepared editor available on a slow or interrupted connection.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -141,7 +144,8 @@ stable identity, exact observation, neutral receipt and separate enforcement acc
 The [accepted-answer study](../research/accepted-answer-recovery-codex.md) landed at `33ac15692584`.
 CI-QA-02 carries the independently authorized return and concealed-selection recovery observations.
 
-### CI-RESEARCH-08 · Offline preparation recovery · dispatched
+### CI-RESEARCH-08 · Offline preparation recovery · published
 
-The research owner is comparing preparation progress, retry and old-version recovery in mature offline Web tools.
-Studio retains the measured asset and runtime work in CI-STUDIO-02.
+[Offline preparation and failed updates](../research/studio-offline-preparation-recovery-codex.md) records BrowserOS
+observations, pinned open-source implementation details, and a phone acceptance sequence. Studio retains the measured
+transfer and browser verification in CI-STUDIO-02.
