@@ -1001,9 +1001,10 @@ async function answerPage(
       : undefined;
   let viewerEnvelope: ReturnType<typeof pageViewerActions> | undefined;
   let overviewTypeFrame: TypeDirectoryFrame | null | undefined;
-  if (input.subject) {
+  const subjectId = input.subject;
+  if (subjectId) {
     const composed = Object.entries(plan.reads).find(
-      ([, descriptor]) => descriptor.kind === 'subject' && descriptor.id === input.subject,
+      ([, descriptor]) => descriptor.kind === 'subject' && descriptor.id === subjectId,
     );
     const composedBody = composed ? reads[composed[0]!] : undefined;
     const type =
@@ -1013,7 +1014,8 @@ async function answerPage(
       typeof composedBody.body.subject.type === 'string'
         ? composedBody.body.subject.type
         : undefined;
-    if (type && !quotationTypeAdmitted(input.release, input.subjectType)) {
+    const readViewerActions = async () => {
+      if (!type || quotationTypeAdmitted(input.release, input.subjectType)) return;
       try {
         lifetime.check();
         input.budget.charge(1);
@@ -1025,12 +1027,12 @@ async function answerPage(
           new Request(new URL('/v1/viewerActions', input.execution.request.url), {
             method: 'POST',
             headers,
-            body: JSON.stringify({ resources: [{ type, id: input.subject }] }),
+            body: JSON.stringify({ resources: [{ type, id: subjectId }] }),
           }),
         );
         const result = await lifetime.result(viewerResponse);
         lifetime.check();
-        viewerEnvelope = pageViewerActions(type, input.subject, result);
+        viewerEnvelope = pageViewerActions(type, subjectId, result);
         lifetime.check();
         readSession = mergedSession(
           input.session.ring,
@@ -1041,29 +1043,32 @@ async function answerPage(
       } catch (error) {
         lifetime.check();
         if (error instanceof PageReadError || error instanceof SyntaxError)
-          viewerEnvelope = pageViewerActions(type, input.subject, { status: 503, body: null });
+          viewerEnvelope = pageViewerActions(type, subjectId, { status: 503, body: null });
         else throw error;
       }
-    }
+    };
     if (
       input.overviewLocale &&
-      input.overviewAddress?.id === input.subject &&
+      input.overviewAddress?.id === subjectId &&
       input.execution.actor.kind === 'anonymous' &&
       input.account === null &&
       input.subjectType === 'schema:Book' &&
       type === input.subjectType &&
       isRecord(composedBody?.body) &&
       isRecord(composedBody.body.subject) &&
-      composedBody.body.subject.id === input.subject &&
+      composedBody.body.subject.id === subjectId &&
       isRecord(composedBody.body.related)
-    )
-      overviewTypeFrame = await readOverviewTypeFrame(
-        input.execution,
-        lifetime,
-        input.budget,
-        type,
-        input.overviewLocale,
-      );
+    ) {
+      // The frame dispatch is anonymous and independent of the action read's session.
+      // Start the action read first to preserve its priority in the shared budget.
+      const [actions, frame] = await Promise.allSettled([
+        readViewerActions(),
+        readOverviewTypeFrame(input.execution, lifetime, input.budget, type, input.overviewLocale),
+      ]);
+      if (actions.status === 'rejected') throw actions.reason;
+      if (frame.status === 'rejected') throw frame.reason;
+      overviewTypeFrame = frame.value;
+    } else await readViewerActions();
   }
 
   lifetime.check();

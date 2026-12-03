@@ -199,6 +199,7 @@ test('a canonical guest Book overview carries one current mounted Type frame', a
   const frames: Request[] = [];
   let frameStatus = 200;
   let elapsedAtFrame = 0;
+  let heldViewer: { entered: () => void; release: Promise<void> } | undefined;
   const app = pageRoutes(createApp({ pool, access: realAccess.access, tokens, writeRate: realAccess.writeRate }), {
     pool,
     routeKey: new Uint8Array(32).fill(7),
@@ -207,7 +208,12 @@ test('a canonical guest Book overview carries one current mounted Type frame', a
     clock: () => new Date(),
     deadlineNow: () => Date.now() + elapsedAtFrame,
     async dispatch(request) {
-      if (new URL(request.url).pathname.endsWith('/frame')) {
+      const path = new URL(request.url).pathname;
+      if (path === '/v1/viewerActions' && heldViewer) {
+        heldViewer.entered();
+        await heldViewer.release;
+      }
+      if (path.endsWith('/frame')) {
         frames.push(request);
         if (frameStatus === 503) elapsedAtFrame = httpRequestDeadline(request, 30_000) - Date.now() + 1;
         if (frameStatus !== 200)
@@ -261,6 +267,27 @@ test('a canonical guest Book overview carries one current mounted Type frame', a
   const stale = await overview('old-address');
   expect(Object.keys(stale.body)).toEqual(['overviewAddress']);
   expect(frames).toHaveLength(3);
+
+  frameStatus = 200;
+  const viewerEntered = Promise.withResolvers<void>();
+  const releaseViewer = Promise.withResolvers<void>();
+  heldViewer = { entered: viewerEntered.resolve, release: releaseViewer.promise };
+  const pending = overview();
+  let framesWhileHeld: number;
+  try {
+    await viewerEntered.promise;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    framesWhileHeld = frames.length;
+  } finally {
+    heldViewer = undefined;
+    releaseViewer.resolve();
+  }
+  expect((await pending).body).toMatchObject({
+    subject: id,
+    overviewTypeFrame: standalone.body,
+    actions: body.actions,
+  });
+  expect(framesWhileHeld).toBe(4);
 });
 
 test('cold native links retain eventual success and explicit recovery admits the current terminal read', async () => {
