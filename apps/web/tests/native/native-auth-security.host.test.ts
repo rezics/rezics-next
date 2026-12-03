@@ -185,7 +185,9 @@ async function manageAccountSecurity() {
   const review = library.getByRole('region', { name: 'Review library state', exact: true });
   await review.getByText('No personal entry', { exact: true }).waitFor({ state: 'visible' });
   await review.getByRole('button', { name: 'Save state', exact: true }).click();
-  await library.getByRole('alert').filter({ hasText: 'Library state saved.' }).waitFor();
+  const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
+  await receipt.waitFor({ state: 'visible' });
+  expect(await receipt.innerText()).toBe(`Saved as ${fixture.book.planned.label}.`);
   const personalRead = await stack.kernel(
     `/v1/libraryEntries/${encodeURIComponent(fixture.book.id)}?view=FULL`,
     {},

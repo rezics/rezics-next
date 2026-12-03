@@ -619,6 +619,5 @@ export function knowledgeJourneyCopy() {
     exactKind: m.knowledge_exact_kind(),
     notFound: m.knowledge_not_found(),
     privateDenied: m.knowledge_private_denied(),
-    privateNotFound: m.knowledge_private_not_found(),
   };
 }
