@@ -1593,6 +1593,17 @@ its stored base. The initial and final Subject observations remain independent.
 [Definitions reader](../../../services/kernel/src/semantic/definition-release-read.ts) ·
 [PostgreSQL receipt](../../../.temp/book-detail-subject-release/definitions.log)
 
+The Web Subject overview uses the current Type directory's frame read for its localized label,
+effective cover ratio and explicit schema type. The frame and complete descriptor share
+Definitions authorization, the current directory head, readiness and exact property membership.
+The frame checks those IDs without reading their property bodies. A mounted PostgreSQL comparison
+returned the same Book frame fields in English and Simplified Chinese. The English response fell
+from 58,968 to 116 JSON bytes and the Simplified Chinese response from 58,963 to 123 bytes.
+Gzip encoding of the captured English responses used 19,979 and 114 bytes. This comparison
+prices the separate directory response. Installed click-to-readable remains unmeasured.
+[Type directory](../../../services/kernel/src/semantic/definition-type-directory.ts) ·
+[Mounted Book receipt](../../../.temp/book-detail-type-frame/book-verified.log)
+
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests
 the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work
 accounting in production until there is an equivalent justified charge. Change the largest measured
