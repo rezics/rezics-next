@@ -69,6 +69,10 @@ announcement was absent. The old response filter admitted any same-origin POST, 
 establish the report result. The witness now correlates the form payload with the Website response, records
 the exact native report requests and requires the visible receipt link for the independently read native ID.
 
+B `mx79qw9k-ea3082d2` filled the report but timed out waiting for the payload-matched Website response.
+The timeout preceded the fixture's native request sample. Content and Moderation owns checking verification
+readiness and recording the browser action and native report acknowledgement even if the wait fails.
+
 ### CI-READ-01 · Exact quotation return · verified
 
 Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
@@ -502,6 +506,13 @@ ordinary Book route, the independent reader found the same exact review in the f
 browser Back restored the filter and focused row. The focused link was fully within the viewport at
 1280 × 900 and 390 × 844. The separate cited edit and later private vote change remain open.
 
+The public Atlas same-document return separately reproduced an offscreen focused link at both widths.
+TanStack Router reset the scroll position after the review list restored focus. `ee4c3383cd12` reveals the
+still-focused review after the router renders, with clearance for the shell header and phone navigation.
+Published Storybook `0a5aa8c9d734` retained the same exact link and normalized filter through Back and
+showed the whole focused link at 390 × 844 by touch and 1280 × 900 by keyboard. Four focused history
+tests passed. [Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47063646033)
+
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
 The public comparison fixture in `48f8d065f45a3` presents exact ISBN, publisher and Edition links for
@@ -616,14 +627,15 @@ The [managed Web case](../../apps/web/tests/native/economy-fixed-price-shared-re
 journey with a disposable zero-fee test book. It loses the first accepted response at the browser, drives the native
 settlement work and retries the original command. Fresh participant pages reopen the same completed trade and read
 the native Wallet postings for its debit and proceeds. An admitted third viewer receives the missing-record state.
-Managed execution is pending.
+B `mx79qw9k-ea3082d2` stopped before the scenario because the fixed-price test imported Kernel SQL before
+the native stack registered Reylo. The Fixed-price Market owner is correcting that test entry.
 
 ```sh
 bun run --cwd apps/web test:host tests/native/economy-fixed-price-shared-receipt.host.test.ts \
   --test-name-pattern '^buyer and seller reopen one fixed-price trade after a lost purchase response$'
 ```
 
-### CI-ECON-05 · Read a finished sealed auction from each participant's account · P1
+### CI-ECON-05 · Read a finished sealed auction from each participant's account · verified
 
 Timed Auction owns the separate installed seller, winner and losing bidder readback. Read the same closed lot
 under the zero-fee test-point policy and compare exact item delivery, winner settlement and losing hold release.
@@ -634,7 +646,12 @@ The [independent managed Web case](../../apps/web/tests/native/README.md#settled
 is on `dev` at `541e57685648`. It uses the existing Market mount under an explicit auction grant, with an
 independently seeded test book and test-point funds. The ordinary Market reads the bid and settlement receipts
 and compares native item delivery and Wallet state. The focused Web adapter passed two tests and 24 assertions.
-The installed settlement run is pending.
+B `mx79qw9k-ea3082d2` passed the named installed settlement case on `7f11182437682`. Seller and
+winner reopened the same trade and item generation. The winner's hold was captured and the winning item
+appeared in their inventory. The losing bidder saw only their own refunded bid and released hold. An outsider
+received 404 for the exact lot, and revoking their Economy grant removed access to the Market. The seller
+and each bidder used their ordinary Market receipt with zero fees and test points. Managed cleanup settled.
+The grouped command retained separate failures for W32 and fixed-price Market.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
