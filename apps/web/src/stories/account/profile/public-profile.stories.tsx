@@ -150,6 +150,7 @@ export const ReportProfile: Story = {
     <PageStory
       visitor="Signed In"
       accountId={profileReporter}
+      credentialMode="session"
       path={`/@${profileReportHandle}`}
       prepareFixture={installPublicProfileReportFixture}
     />
