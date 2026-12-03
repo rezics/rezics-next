@@ -56,6 +56,12 @@ remained outside discovery while an older home was waiting to be issued. Its fir
 while the older home still owned the grant. The new home acquired the grant after release. The observed
 grant order therefore limits the value of scanning an existing queue again. [Scheduler control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/relay-admission-probe.log)
 
+The historical 350-offer/s window used about 8.78 of its nine shared relay grants. At
+the observed 764 grant-ms per Book for both indexes, filling all of that idle grant
+time would add at most about 0.29 fully published Books/s at the same cost. Earlier
+discovery can still affect individual waits. Increasing sustained publication requires
+reducing the work or wait charged to an occupied grant.
+
 A separate control locked a due `core.consumer_lag` row before discovery. The stock write waited on that
 transaction and withheld an available grant. With nonblocking lag updates, the home acquired the grant and
 committed its checkpoint while the lag row stayed locked. The next scan updated the heartbeat after release.
@@ -263,6 +269,16 @@ through the same scheduler and native checkpoint path. The contribution to insta
 Create-to-visible latency and sustained throughput remains unmeasured.
 [Scheduler receipt](../../../.temp/book-relay-captured-tail/after.log) ·
 [PostgreSQL checkpoint receipt](../../../.temp/book-relay-captured-tail/postgres.log)
+
+Ordinary homes waiting inside the same scheduler now also receive a turn at the
+batch boundary. The one-grant PostgreSQL control starts one home with 65 envelopes
+and another with a single Book birth. After the first home commits position 64, the
+waiting Book's home commits its checkpoint. The first home then resumes at 65
+using the captured head. With an empty local queue the portable control keeps one
+grant through both batches. The older mixed receipt does not attribute any share
+of its queue wait to this case.
+[Scheduler controls](../../../services/kernel/test/search/subject-relay-schedule-observation.test.ts) ·
+[PostgreSQL receipt](../../../.temp/book-relay-local-fairness/postgres.log)
 
 Ordinary Discovery now overlaps the independent collection-count read and physical name
 normalization after validating its Subject snapshot. Both reads finish before writer custody,

@@ -260,9 +260,9 @@ export function startRelays(
           return;
         }
         if (singleBatch || result.status === 'busy' || result.envelopes === 0 || result.position >= through) return;
-        if (priority.size > 0 || slots.hasWaiter()) {
-          // A successful ordinary batch can yield below the already observed head.
-          // Keep that remainder behind the waiting work even if the next scan is blocked.
+        if (pending.size > 0 || priority.size > 0 || slots.hasWaiter()) {
+          // Give waiting homes a turn at the batch boundary, including homes on this scheduler.
+          // Keep the captured remainder queued even if the next scan is blocked.
           reofferCaptured = advanced;
           return;
         }
