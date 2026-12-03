@@ -1625,6 +1625,17 @@ prices the separate directory response. Installed click-to-readable remains unme
 [Type directory](../../../services/kernel/src/semantic/definition-type-directory.ts) ·
 [Mounted Book receipt](../../../.temp/book-detail-type-frame/book-verified.log)
 
+The canonical anonymous Book overview now carries the mounted Type directory frame after the
+page and Subject checks. Web renders the same frame using the existing locale and display projection.
+The native request uses current directory authorization and never forwards reader credentials.
+A refusal yields optional display data, and exhaustion of the child deadline leaves the admitted
+page available with the original Web fallback. A mounted PostgreSQL test compares the embedded
+frame to the standalone route, exercises refusal and deadline, and confirms that an old slug
+does not dispatch it. The route loader comparison removes one Web-to-Kernel request for the
+normal overview. Installed click-to-readable latency remains open.
+[Mounted directory and page control](../../../services/kernel/test/presentation/pages.test.ts) ·
+[Web route control](../../../apps/web/tests/subject-private-read-signals.test.ts)
+
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests
 the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work
 accounting in production until there is an equivalent justified charge. Change the largest measured

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { subjectReadServerFixture } from './subject-read-server-fixture';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
-import { subjectOriginalLanguage, type SubjectOverviewAddress } from '@rezics/composition';
+import { subjectOriginalLanguage, type SubjectOverviewAddress, type TypeDirectoryFrame } from '@rezics/composition';
 import * as start from '../.storybook/react-start';
 import { QUESTION } from '../src/features/pages/subject-ratings-ids';
 import { subjectHref } from '../src/subject/subject-href';
@@ -31,6 +31,7 @@ let bookOverview:
       canonicalRequestCount?: number;
       address?: SubjectOverviewAddress;
       addressOnly?: boolean;
+      frame?: TypeDirectoryFrame | null;
       outcome?: number;
     }
   | undefined;
@@ -62,9 +63,16 @@ const native = createKernelClient('https://kernel.test', {
           },
         );
       return Response.json(
-        book.addressOnly ? { overviewAddress: address } : { ...recordedOverview, overviewAddress: address },
+        book.addressOnly
+          ? { overviewAddress: address }
+          : {
+              ...recordedOverview,
+              overviewAddress: address,
+              ...(book.frame === undefined ? {} : { overviewTypeFrame: book.frame }),
+            },
       );
     }
+    if (book?.frame && path.endsWith('/frame')) return Response.json(book.frame);
     await response; // Deliberately ignores cancellation: admission must still reject it.
     if (path.endsWith('/reaction'))
       return Response.json({ kind: null }, { status: ownReactionUnavailable ? 503 : 200 });
@@ -121,7 +129,18 @@ test('the public Book overview skips separate canonical reading and starts the s
   if (typeof load !== 'function') throw new Error('Expected the overview route loader');
   const client = new QueryClient();
   const finish = deferred<void>();
-  const book = { started: deferred<void>(), finish: finish.promise, canonicalRequestCount: 0 };
+  const book = {
+    started: deferred<void>(),
+    finish: finish.promise,
+    canonicalRequestCount: 0,
+    frame: {
+      typeId: 'schema:Book',
+      label: 'book',
+      language: 'en',
+      coverRatio: '5:7',
+      schemaOrgType: 'https://schema.org/Book',
+    },
+  };
   bookOverview = book;
   calls.length = serverSignals.length = 0;
   const id = recordedSubject.subject.id;
@@ -145,7 +164,12 @@ test('the public Book overview skips separate canonical reading and starts the s
     expect(book.canonicalRequestCount).toBe(0);
     expect(calls.filter(({ path }) => path === questionPath)).toMatchObject([{ authorization: null }]);
     finish.resolve();
-    expect(await pending).toMatchObject({ reader: null, page: { subject: id } });
+    expect(await pending).toMatchObject({
+      reader: null,
+      page: { subject: id },
+      type: { label: 'Book', ratio: '5:7', schemaOrgType: 'https://schema.org/Book' },
+    });
+    expect(calls.filter(({ path }) => path.endsWith('/frame'))).toHaveLength(0);
     expect(calls.filter(({ path }) => path === `/v1/subjects/${id}`)).toHaveLength(0);
     expect(calls.filter(({ path }) => path === questionPath)).toHaveLength(1);
   } finally {
@@ -155,6 +179,34 @@ test('the public Book overview skips separate canonical reading and starts the s
     client.clear();
   }
 });
+
+test.each([null, undefined])(
+  'the canonical Book frame only falls back when the page did not attempt it (%s)',
+  async (frame) => {
+    const { Route } = await import('../src/routes/subjects/$id_.$slug');
+    const load = Route.options.loader;
+    if (typeof load !== 'function') throw new Error('Expected the overview route loader');
+    const client = new QueryClient();
+    bookOverview = { started: deferred<void>(), finish: Promise.resolve(), ...(frame === null ? { frame } : {}) };
+    calls.length = 0;
+    try {
+      const id = recordedSubject.subject.id;
+      const { params } = subjectHref({ id, label: recordedSubject.subject.labels.en }, 'en');
+      const result = await load({
+        params,
+        deps: {},
+        location: { searchStr: '', hash: '' },
+        context: { queryClient: client },
+        abortController: new AbortController(),
+      } as never);
+      expect(result).toMatchObject({ page: { subject: id }, type: {} });
+      expect(calls.filter(({ path }) => path.endsWith('/frame'))).toHaveLength(frame === null ? 0 : 1);
+    } finally {
+      bookOverview = undefined;
+      client.clear();
+    }
+  },
+);
 
 test('the overview address redirects a renamed or merged Book without composing or rereading it', async () => {
   const { Route } = await import('../src/routes/subjects/$id_.$slug');

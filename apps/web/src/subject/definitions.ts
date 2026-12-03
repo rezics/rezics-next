@@ -1,4 +1,5 @@
 import type { LibraryProfile, LibraryProfileReference, TypeDefinition } from '@rezics/definitions';
+import type { TypeDirectoryFrame } from '@rezics/composition';
 import type { FilterRelease } from '@rezics/filter';
 import { parseCoverRatio, type CoverRatio } from '@rezics/ui/cover';
 import { configuredKernelOrigin, kernelClient, requestLocale } from '../kernel/client.ts';
@@ -139,8 +140,15 @@ export async function typeNames(types: Iterable<string>, locale: string): Promis
 export async function typeFrame(
   type: string,
   locale: string,
+  signal?: AbortSignal,
 ): Promise<{ label?: string; ratio?: CoverRatio; schemaOrgType?: string }> {
-  const frame = await readDirectoryFrame(kernelClient(locale), type, locale);
+  return displayTypeFrame(await readDirectoryFrame(kernelClient(locale), type, locale, signal), locale);
+}
+
+export function displayTypeFrame(
+  frame: TypeDirectoryFrame | null | undefined,
+  locale: string,
+): { label?: string; ratio?: CoverRatio; schemaOrgType?: string } {
   if (!frame) return {};
   const { label, language, coverRatio } = frame;
   const ratio = typeof coverRatio === 'string' ? parseCoverRatio(coverRatio) : undefined;

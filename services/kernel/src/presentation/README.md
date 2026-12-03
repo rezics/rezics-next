@@ -40,6 +40,15 @@ original language, before configured composition. Verified account routing keeps
 redirect. The public route checks current Presentation and Subject access before returning
 either successful address result.
 
+A current anonymous Book overview can also return `overviewTypeFrame`. After the
+admitted Subject and page checks, Presentation dispatches the existing Type directory
+frame operation with the address locale and anonymous credentials. The directory still
+checks its own current authorization, active head, readiness and property membership.
+The frame charges one page read and uses a child deadline within the remaining page
+lifetime. An absent member means the page did not complete the optional read. A null
+member records an unavailable or refused display frame. The page body remains usable in
+both cases.
+
 Decision: the fewest tests pin constructed-instance Character document bindings, selected
 published-A authority over working B, and port-supplied properties. Existing native and
 browser page walks remain the hourly acceptance.

@@ -24,7 +24,6 @@ import { subjectBody, subjectRead } from './subject-read';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { readSoftwareCurrentRelease, softwareApplicationType } from '../catalogue/software-releases/model';
 import { isRecord } from './shared';
-import type { SubjectPageData } from './page-model';
 import { loadContextSubject } from './context-subject';
 import {
   readRatings,
@@ -42,7 +41,6 @@ import { projectShareCardPage } from '../../media/share-card-page';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { assertSubjectPageReadActive } from './subject-page-read-lifetime';
-import type { KernelClient } from '@rezics/client';
 import { includeReleasedWorkCatalogue } from './subject-page-composition';
 import { enrichVisualNovelCharacters } from './visual-novel-characters/read';
 
@@ -169,6 +167,7 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
       // not depend on the historical catalogue release or any subsequent community decoration.
       const subject = loaded.kind === 'page' ? subjectRead(loaded.page) : undefined;
       const type = data.view === undefined && isRecord(subject?.body.related) ? subject?.subject.type : undefined;
+      const overviewTypeFrame = type === 'schema:Book' && loaded.kind === 'page' ? loaded.overviewTypeFrame : undefined;
       const compose = async () => {
         const enriched =
           loaded.kind === 'page'
@@ -214,9 +213,11 @@ const readSubjectPage = createServerFn({ method: 'GET', strict: false })
       const [composed, frame] = await Promise.all([
         compose(),
         type
-          ? import('../../subject/definitions').then(({ typeFrame }) => {
+          ? import('../../subject/definitions').then(({ displayTypeFrame, typeFrame }) => {
               assertSubjectPageReadActive(signal);
-              return typeFrame(type, data.locale);
+              return overviewTypeFrame === undefined
+                ? typeFrame(type, data.locale, signal)
+                : displayTypeFrame(overviewTypeFrame, data.locale);
             })
           : undefined,
       ]);

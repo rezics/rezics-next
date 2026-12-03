@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { parseTypeDirectoryFrame, type TypeDirectoryFrame } from '@rezics/composition';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
 
 type TypeDirectorySummary = {
@@ -25,13 +26,6 @@ export type CurrentTypeDescriptor = TypeDirectorySummary & {
 export type CurrentTypeRead =
   | { ok: true; descriptor: CurrentTypeDescriptor }
   | { ok: false; reason: 'missing' | 'unavailable' };
-type TypeDirectoryFrame = {
-  typeId: string;
-  label: string;
-  language: string | null;
-  coverRatio?: string;
-  schemaOrgType?: string;
-};
 type ApiResult<T> = { data?: T; error?: unknown };
 type DefinitionTypesApi = {
   get(input: {
@@ -60,21 +54,15 @@ export async function readDirectoryFrame(
   client: KernelClient,
   typeId: string,
   locale: string,
+  signal?: AbortSignal,
 ): Promise<TypeDirectoryFrame | undefined> {
   if (typeof typeId !== 'string' || !typeId.length || typeId.length > 4_194_304) return;
   try {
     const { data, error } = await definitionTypes(client)({ typeId }).frame.get({
       query: { locale },
-      fetch: { cache: 'no-store', redirect: 'manual' },
+      fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
     });
-    if (
-      error ||
-      data?.typeId !== typeId ||
-      typeof data.label !== 'string' ||
-      (data.language !== null && typeof data.language !== 'string')
-    )
-      return;
-    return data;
+    return error ? undefined : parseTypeDirectoryFrame(data, typeId);
   } catch {
     return undefined;
   }

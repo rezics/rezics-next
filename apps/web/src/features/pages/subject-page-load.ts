@@ -1,6 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import {
   planReads,
+  parseTypeDirectoryFrame,
+  type TypeDirectoryFrame,
   platformRegistry,
   type CompositionDocument,
   type PageContinuation,
@@ -25,7 +27,12 @@ const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 export type SubjectPageLoad =
   | { kind: 'missing' }
   | { kind: 'redirect'; id: string; target?: 'account' }
-  | { kind: 'page'; page: SubjectPageData; overviewAddress?: SubjectOverviewAddress };
+  | {
+      kind: 'page';
+      page: SubjectPageData;
+      overviewAddress?: SubjectOverviewAddress;
+      overviewTypeFrame?: TypeDirectoryFrame | null;
+    };
 
 type SubjectPageOptions = {
   realm?: string | undefined;
@@ -154,6 +161,8 @@ export async function loadSubjectPage(
     if (typeof survivor === 'string' && survivor !== id) return { kind: 'redirect', id: survivor };
     if (options.realm && !native.context) throw new PageReadError('dependency_unavailable', 503);
     const page = cataloguePageBody(native);
+    const rawFrame = overviewAddress && isRecord(data) ? data.overviewTypeFrame : undefined;
+    const overviewTypeFrame = rawFrame === null ? null : parseTypeDirectoryFrame(rawFrame, 'schema:Book');
     // Read the existing mounted Terms authority resource once, alongside this page reading.
     // An advice outage must never fail or conceal the admitted public page.
     const currentPage = page as SubjectPageData;
@@ -179,6 +188,7 @@ export async function loadSubjectPage(
     return {
       kind: 'page',
       ...(overviewAddress ? { overviewAddress } : {}),
+      ...(overviewTypeFrame === undefined ? {} : { overviewTypeFrame }),
       page: {
         ...page,
         subject: page.subject ?? null,

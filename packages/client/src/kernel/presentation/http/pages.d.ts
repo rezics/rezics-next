@@ -293,6 +293,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -630,6 +637,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -858,6 +872,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -1157,6 +1178,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -1385,6 +1413,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -1689,6 +1724,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                     labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                     originalLanguage: import("typebox").TOptional<import("typebox").TString>;
                 }>>;
+                overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                    typeId: import("typebox").TString;
+                    label: import("typebox").TString;
+                    language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                    schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+                }>, import("typebox").TNull]>>;
             }>, import("typebox").TObject<{
                 overviewAddress: import("typebox").TObject<{
                     id: import("typebox").TString;
@@ -2066,6 +2108,13 @@ declare function nativePageRoute<App, const Path extends string, const Draft ext
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -3453,6 +3502,13 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;
@@ -3686,6 +3742,13 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
                 labels: Record<string, string>;
                 originalLanguage?: string;
             };
+            overviewTypeFrame?: {
+                typeId: string;
+                label: string;
+                language: string | null;
+                coverRatio?: string;
+                schemaOrgType?: string;
+            } | null;
         };
         202: {
             preparing: true;
@@ -3867,6 +3930,13 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
                 labels: Record<string, string>;
                 originalLanguage?: string;
             };
+            overviewTypeFrame?: {
+                typeId: string;
+                label: string;
+                language: string | null;
+                coverRatio?: string;
+                schemaOrgType?: string;
+            } | null;
         };
         202: {
             preparing: true;
@@ -4048,6 +4118,13 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
                     labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                     originalLanguage: import("typebox").TOptional<import("typebox").TString>;
                 }>>;
+                overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                    typeId: import("typebox").TString;
+                    label: import("typebox").TString;
+                    language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                    coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                    schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+                }>, import("typebox").TNull]>>;
             }>, import("typebox").TObject<{
                 overviewAddress: import("typebox").TObject<{
                     id: import("typebox").TString;
@@ -4316,6 +4393,13 @@ export declare function pageRoutes<App>(app: App, dependencies: Parameters<typeo
                 labels: import("typebox").TRecord<"^.*$", import("typebox").TString>;
                 originalLanguage: import("typebox").TOptional<import("typebox").TString>;
             }>>;
+            overviewTypeFrame: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
+                typeId: import("typebox").TString;
+                label: import("typebox").TString;
+                language: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                coverRatio: import("typebox").TOptional<import("typebox").TString>;
+                schemaOrgType: import("typebox").TOptional<import("typebox").TString>;
+            }>, import("typebox").TNull]>>;
         }>, import("typebox").TObject<{
             overviewAddress: import("typebox").TObject<{
                 id: import("typebox").TString;

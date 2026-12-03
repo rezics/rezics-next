@@ -6,6 +6,8 @@ import {
   PageContinuationError,
   PageReadLimitError,
   planReads,
+  parseTypeDirectoryFrame,
+  type TypeDirectoryFrame,
   pickText,
   subjectOriginalLanguage,
   type SubjectOverviewAddress,
@@ -711,6 +713,46 @@ async function preparePublicSemanticPageMetadata(
   };
 }
 
+/** Forward the anonymous overview's optional frame through its mounted owner, after page admission. */
+async function readOverviewTypeFrame(
+  execution: PageExecution,
+  lifetime: PageReadLifetime,
+  budget: PageReadBudget,
+  type: string,
+  locale: string,
+): Promise<TypeDirectoryFrame | null | undefined> {
+  lifetime.check();
+  const now = execution.deadlineNow();
+  // Reserve the other half of the remaining lifetime for publishing the already admitted page.
+  const deadline = Math.floor(now + (lifetime.deadline - now) / 2);
+  if (deadline <= now) return;
+  try {
+    budget.charge(1);
+    const url = new URL(`/v1/definitionTypes/${encodeURIComponent(type)}/frame`, execution.request.url);
+    url.searchParams.set('locale', locale);
+    const request = new Request(url, {
+      headers: { 'accept-language': locale, 'cache-control': 'no-store' },
+      redirect: 'manual',
+      signal: lifetime.signal,
+    });
+    return await withPageReadLifetime(
+      request,
+      deadline,
+      async (read) => {
+        const response = await read.dispatch(execution.dispatch, request);
+        const result = await read.result(response);
+        if (result.status === 503 && isRecord(result.body) && result.body.code === 'deadline_exceeded') return;
+        return result.status === 200 ? (parseTypeDirectoryFrame(result.body, type) ?? null) : null;
+      },
+      execution.deadlineNow,
+    );
+  } catch (error) {
+    lifetime.check();
+    if (error instanceof PageReadError || (error instanceof ProblemError && error.code === 'deadline_exceeded')) return;
+    return null;
+  }
+}
+
 async function answerPage(
   application: PageApplication,
   ports: PageApplicationPorts,
@@ -730,6 +772,7 @@ async function answerPage(
     subject: string | null;
     subjectType: string | null;
     overviewAddress?: SubjectOverviewAddress;
+    overviewLocale?: string;
     account: PageAccount | null;
     probes: Map<string, PageReadResult>;
     budget: PageReadBudget;
@@ -957,6 +1000,7 @@ async function answerPage(
         : { kind: 'anonymous' as const }
       : undefined;
   let viewerEnvelope: ReturnType<typeof pageViewerActions> | undefined;
+  let overviewTypeFrame: TypeDirectoryFrame | null | undefined;
   if (input.subject) {
     const composed = Object.entries(plan.reads).find(
       ([, descriptor]) => descriptor.kind === 'subject' && descriptor.id === input.subject,
@@ -1001,6 +1045,25 @@ async function answerPage(
         else throw error;
       }
     }
+    if (
+      input.overviewLocale &&
+      input.overviewAddress?.id === input.subject &&
+      input.execution.actor.kind === 'anonymous' &&
+      input.account === null &&
+      input.subjectType === 'schema:Book' &&
+      type === input.subjectType &&
+      isRecord(composedBody?.body) &&
+      isRecord(composedBody.body.subject) &&
+      composedBody.body.subject.id === input.subject &&
+      isRecord(composedBody.body.related)
+    )
+      overviewTypeFrame = await readOverviewTypeFrame(
+        input.execution,
+        lifetime,
+        input.budget,
+        type,
+        input.overviewLocale,
+      );
   }
 
   lifetime.check();
@@ -1020,6 +1083,7 @@ async function answerPage(
     {
       ...(input.subject === null ? {} : { subject: input.subject }),
       ...(input.overviewAddress ? { overviewAddress: input.overviewAddress } : {}),
+      ...(overviewTypeFrame === undefined ? {} : { overviewTypeFrame }),
       ...(input.account === null ? {} : { account: input.account.id }),
       ...(input.context ? { context: input.context } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
@@ -1366,6 +1430,7 @@ async function readConfiguredPage(
     subject: subject?.id ?? null,
     subjectType: subject?.type ?? null,
     ...(overviewAddress ? { overviewAddress } : {}),
+    ...(request.overviewAddress ? { overviewLocale: request.overviewAddress.locale } : {}),
     account,
     probes,
     budget,

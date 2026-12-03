@@ -52,7 +52,24 @@ function pageResponse() {
       closed,
     );
     return t.Union([
-      extendPageResponseSchema({ overviewAddress: t.Optional(address) }),
+      extendPageResponseSchema({
+        overviewAddress: t.Optional(address),
+        overviewTypeFrame: t.Optional(
+          t.Union([
+            t.Object(
+              {
+                typeId: t.String(),
+                label: t.String(),
+                language: t.Union([t.String(), t.Null()]),
+                coverRatio: t.Optional(t.String()),
+                schemaOrgType: t.Optional(t.String()),
+              },
+              closed,
+            ),
+            t.Null(),
+          ]),
+        ),
+      }),
       t.Object({ overviewAddress: address }, closed),
     ]);
   });
