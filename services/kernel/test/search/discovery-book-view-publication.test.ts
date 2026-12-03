@@ -2,11 +2,23 @@ import { expect, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { discoveryIndexName } from '../../src/search/indices.ts';
 import { publishDiscoveryBookView } from '../../src/search/discovery-replacement.ts';
+import {
+  checkDiscoveryShardCheckpoint,
+  observeDiscoveryShardCheckpoint,
+} from '../../src/search/discovery-shard-custody.ts';
+import { encode } from '../../src/search/public-filter-codec.ts';
+import { readTerminalPhysicalCut } from '../../src/search/terminal-postings.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
 
 test('Book cutover keeps the predecessor until the named Source and engine receipts agree', async () => {
   const old = { prefix: 'book-', generation: 1, uuid: 'old-engine', incarnation: 'old-allocation' };
   const next = { ...old, generation: 2, uuid: 'new-engine', incarnation: 'new-allocation' };
-  const named = { registration: 'book-receiver', definition: 'book-definition', consumer: 'book-consumer' };
+  const index = discoveryIndexName(next.prefix, next.generation);
+  const named = {
+    registration: 'book-receiver',
+    definition: 'book-definition',
+    consumer: encode({ physicalTarget: index, incarnation: next.uuid, readDefinition: 'book-definition' }),
+  };
   const writes: unknown[][] = [];
   const renewals: unknown[][] = [];
   const identitiesLocked: string[] = [];
@@ -17,7 +29,47 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   let sourceRanges = Buffer.alloc(2048, 1);
   let sourceHead = 11;
   let sourceReceipt = 'book-receipt';
-  let checkpoint = 'other-checkpoint';
+  let position = 29;
+  const engine: OpenSearch = {
+    async request<T>(method: string, path: string) {
+      expect(method).toBe('GET');
+      expect([`/${index}/_stats/docs`, `/${index}/_stats/docs,refresh`]).toContain(path);
+      return {
+        status: 200,
+        body: {
+          _shards: { total: 1, successful: 1, failed: 0 },
+          indices: {
+            [index]: {
+              uuid: next.uuid,
+              shards: {
+                0: [
+                  {
+                    routing: { primary: true, node: 'node', state: 'STARTED', relocating_node: null },
+                    commit: { user_data: { history_uuid: 'history' } },
+                    seq_no: { max_seq_no: position, local_checkpoint: position, global_checkpoint: position },
+                    refresh: { external_total: position },
+                    retention_leases: { primary_term: 1 },
+                  },
+                ],
+              },
+            },
+          },
+        } as T,
+      };
+    },
+    async bulk() {
+      throw new Error('Unexpected Engine write');
+    },
+  };
+  const originalCheckpoint = await observeDiscoveryShardCheckpoint(engine, next);
+  if (!originalCheckpoint) throw new Error('Missing original engine checkpoint');
+  const repairProof = {
+    bootstrap: 'book-origin',
+    engine_checkpoint: originalCheckpoint,
+    can_replay: true,
+    retention_current: true,
+  };
+  position++;
   const engineReads: number[] = [];
   const client = {
     async query(sql: string, params: unknown[] = []) {
@@ -78,7 +130,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               release_head: sourceHead,
               release_digest: 'release',
               enrollment_root: 'original-root',
-              engine_checkpoint: 'original-checkpoint',
+              ...repairProof,
               receiver_receipt: sourceReceipt,
               privacy_baseline_clock: 'original-clock',
               privacy_baseline_continuity: '0',
@@ -100,7 +152,8 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   } as PoolClient;
   const open: Parameters<typeof publishDiscoveryBookView>[3] = async (copy) => {
     engineReads.push(copy.generation);
-    return (proof) => proof.engine_checkpoint === checkpoint;
+    const checkpoint = await observeDiscoveryShardCheckpoint(engine, copy);
+    return (proof, registration) => checkDiscoveryShardCheckpoint(copy, proof, registration, checkpoint).current;
   };
 
   expect(await publishDiscoveryBookView(client, next, named, open)).toBe(false);
@@ -108,7 +161,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(writes).toEqual([]);
   expect(stored.generation).toBe(1);
 
-  checkpoint = 'original-checkpoint';
+  position = 29;
   sourceHead = 10;
   expect(await publishDiscoveryBookView(client, next, named, open)).toBe(false);
   expect(writes).toEqual([]);
@@ -140,14 +193,22 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
 
   const renewal = { releaseHead: 11, releaseDigest: 'release', bootstrap: 'book-origin' };
   sourceReceipt = 'restored-receipt';
-  checkpoint = 'other-checkpoint';
+  // Model a settled write followed by a quiet reader interval on the same allocation.
+  // Its checkpoint is newer than the original repair checkpoint.
+  position++;
   expect(await publishDiscoveryBookView(client, next, named, open)).toBe(true);
   expect(await publishDiscoveryBookView(client, next, named, open, { ...renewal, bootstrap: 'other' })).toBe(false);
   expect(engineReads).toEqual([2, 2, 2]);
+  const work = { deadline: Date.now() + 1000, bytes: 64 * 1024, settle() {} };
+  const opening = await readTerminalPhysicalCut(engine, index, work);
+  expect(opening).toMatchObject({ uuid: next.uuid, refresh: 30 });
+  expect(await readTerminalPhysicalCut(engine, index, work, opening)).toEqual(opening);
+  const advancedCheckpoint = await observeDiscoveryShardCheckpoint(engine, next);
+  expect(checkDiscoveryShardCheckpoint(next, repairProof, named, advancedCheckpoint).current).toBe(false);
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(false);
   expect(renewals).toEqual([]);
 
-  checkpoint = 'original-checkpoint';
+  position = 29;
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
   expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt', ...writes[0]!.slice(10)]]);
   expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);

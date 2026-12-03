@@ -1081,6 +1081,49 @@ whole-route latency and throughput remain unmeasured for this change.
 [Native FINAL and rollback](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Close fence, references and PIT receipts](../../../services/kernel/test/search/discovery-book-pit-close.test.ts)
 
+#### Can a Book first page use a live reader?
+
+A short response from the physical index proves exhaustion for its actual engine query.
+Even an exact zero-hit response leaves open whether the reader covered the named Book
+population and whether a Book became eligible before disclosure. The current terminal Discovery
+path observes intrinsic properties and the active mixed alias. Book needs statement dependency
+coverage for keywords and word count and can read a ready or retiring allocation named independently
+of that alias. The Book case also needs the complete raw ranked window, including candidates
+rejected by current disclosure.
+
+The named view's original repair checkpoint can seed publication, but cannot serve as the
+expected live checkpoint on each request. The scripted control advances the physical shard's
+sequence number and refresh count to model an ordinary write. Two live observations agree on
+the new shard checkpoint and refresh count. The original published repair checkpoint still differs,
+and running the ordinary publisher again keeps the same pointer without refreshing that checkpoint.
+Requiring equality would send later requests back through retained custody even in a quiet interval.
+Accepting live equality alone would skip the Source proof that the reader covers newly eligible Books.
+[Publication and shard control](../../../services/kernel/test/search/discovery-book-view-publication.test.ts) ·
+[Physical reader observation](../../../services/kernel/src/search/terminal-postings.ts)
+
+Keep the original coverage root as a publication input. A live-reader candidate must attach a
+current Book rank cut to its engine window, then compare the exact named allocation, current
+release, relevant coverage, withdrawal evidence and rank cut inside the final authorization
+snapshot. It must use the original scorer and return the same match evidence. Reject a moved or
+missing cut, an incomplete shard response and a window with more raw hits than the first page
+can consume. The retained path still owns any cursor. Compare this candidate with reusing a
+publisher-owned frozen reader for both first and subsequent pages. That alternative must charge
+shared PIT turnover and invalidation and give each cursor an exact view and independent custody.
+The engine locks the original segments for PIT reads, including across merges.
+[OpenSearch PIT semantics](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/)
+
+Price the live-reader miss before enabling a speculative query. A straightforward separate-call
+design needs canonical index qualification, a physical cut on either side and one ranked query.
+Against the clean retained arm's six engine submissions through the first successful FINAL,
+those four submissions would need a direct success rate above two thirds merely to reduce mean
+engine submissions if every miss pays the retained path in full. A separate term-vector probe or
+repair checkpoint only raises that floor. This call-count comparison excludes database and wall
+time. The next local comparison should first show that the initial proof plus its measured
+fallback removes work on ordinary queries while an unrelated committed write leaves the fast
+path eligible and a newly matching predecessor or withdrawal withholds disclosure.
+[Retained call sites](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[PIT opening bracket](../../../services/kernel/src/search/public-filter-custody.ts)
+
 #### Route measurement
 
 The next Performance checkpoint is a complete ordinary Book page served from the published
