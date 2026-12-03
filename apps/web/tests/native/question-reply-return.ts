@@ -2,6 +2,7 @@ import { expect } from 'playwright/test';
 import type { Locator, Page } from 'playwright';
 import { communityKernel } from '../../scripts/first-public-scope-walk.ts';
 import type { Json } from '../../scripts/semantic-first-public-native.ts';
+import { settledWithin } from './lifecycle.ts';
 import { readInbox } from './native-notifications-fixture.ts';
 import { canonicalQuestionUrl, findAnsweredThread } from './question-answered-board.ts';
 import type { NativeWebStack } from './stack.ts';
@@ -22,6 +23,40 @@ type Reply = { id: string; revisionId: string };
 const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 const replyRow = (page: Page, id: string) => page.locator(`[id="post-${id}"]`);
 const acceptedCard = (page: Page) => page.locator('[data-slot="thread-accepted-answer"]');
+
+async function waitForReplySubmission(
+  stack: NativeWebStack,
+  path: string,
+  offset: number,
+  stage: (operation: string) => void,
+) {
+  const deadline = performance.now() + 30_000;
+  let sampled = false;
+  let observedPost = false;
+  do {
+    const requests = await settledWithin(stack.sampleKernelRequests(), 2_000);
+    if (requests) {
+      sampled = true;
+      const writes = requests
+        .slice(offset)
+        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === path);
+      if (writes.length > 1) {
+        stage('native-post-duplicated');
+        throw new Error('The reply dispatched more than one native POST');
+      }
+      const [write] = writes;
+      observedPost ||= write !== undefined;
+      if (write?.responseStatus !== undefined) {
+        stage(`native-post-http-${write.responseStatus}`);
+        if (write.responseStatus !== 201) throw new Error('Kernel did not accept the mounted reply');
+        return;
+      }
+    }
+    await Bun.sleep(250);
+  } while (performance.now() < deadline);
+  stage(observedPost ? 'native-post-pending' : sampled ? 'native-post-unobserved' : 'native-observation-unavailable');
+  throw new Error('The mounted reply did not return a native receipt before the deadline');
+}
 
 export async function answerQuestionAndReturn({
   stack,
@@ -52,8 +87,10 @@ export async function answerQuestionAndReturn({
   const original = `Original answer ${marker}`;
   const neighbor = `Another answer ${marker}`;
   const edited = `Edited answer ${marker}`;
-  const readReply = async (text: string) => {
-    const { status, value } = await communityKernel(origins, 'GET', `/v1/threads/${threadId}/posts`);
+  const postsPath = `/v1/threads/${threadId}/posts`;
+  const readReply = async (text: string, observeStatus?: (status: number) => void) => {
+    const { status, value } = await communityKernel(origins, 'GET', postsPath);
+    observeStatus?.(status);
     const matches = Array.isArray(value.posts)
       ? (value.posts as Json[]).filter(
           (post) =>
@@ -71,23 +108,42 @@ export async function answerQuestionAndReturn({
       throw new Error(`Expected one current native reply on the question (HTTP ${status})`);
     return { id: match.id, revisionId: match.revisionId } satisfies Reply;
   };
-  const publishReply = async (text: string) => {
+  const publishReply = async (reply: 'first' | 'second', text: string) => {
+    const mark = (operation: string) => stage(`reply-${reply}-${operation}`);
+    mark('open-exact-parent');
     await activate(replyRow(responder, openingPostId).getByRole('button', { name: 'Reply to this post', exact: true }));
     const composer = responder.getByRole('region', { name: 'Reply', exact: true });
-    await typeText(composer.getByRole('textbox', { name: 'Reply', exact: true }), text);
+    await composer
+      .getByText(`Board, thread, or reply: ${openingPostId}`, { exact: true })
+      .waitFor({ state: 'visible' });
+    mark('type-in-mounted-editor');
+    const editor = composer.locator(
+      '.thread-post-editor:not(.thread-editor-pending) .ProseMirror[contenteditable="true"]',
+    );
+    await typeText(editor, text);
+    await expect(editor).toHaveText(text);
+    mark('capture-native-baseline');
+    const offset = (await stack.sampleKernelRequests()).length;
+    mark('activate-send');
     await activate(composer.getByRole('button', { name: 'Send', exact: true }));
-    await responder.locator('[id^="post-"]').getByText(text, { exact: true }).waitFor();
-    const current = await readReply(text);
-    await expect(replyRow(responder, current.id)).toContainText(text);
+    mark('await-native-post');
+    await waitForReplySubmission(stack, postsPath, offset, mark);
+    mark('read-current-native-post');
+    const current = await readReply(text, (status) => mark(`read-current-native-post-http-${status}`));
+    mark('show-exact-post');
+    await replyRow(responder, current.id)
+      .locator('.post-reading-body')
+      .getByText(text, { exact: true })
+      .waitFor({ state: 'visible' });
     return current;
   };
 
-  stage('B writes two distinct replies on the mounted question');
+  stage('B opens the exact question before replying');
   await responder.goto(threadUrl, { waitUntil: 'domcontentloaded' });
   await hydrated(responder);
   await expect(responder.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  const reply = await publishReply(original);
-  const other = await publishReply(neighbor);
+  const reply = await publishReply('first', original);
+  const other = await publishReply('second', neighbor);
   if (reply.id === other.id) throw new Error('The two published replies had the same Post ID');
 
   stage('A accepts the first exact reply revision');
