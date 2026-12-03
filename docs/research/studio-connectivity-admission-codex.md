@@ -70,6 +70,15 @@ local recovery still needs its own previously enrolled scope, settled encrypted 
 
 ## Synthetic acceptance for the owner
 
+The current installed witness sets the disconnected hint before Auth and ordinary Web unlock, so a rerun can
+verify that a false-offline hint does not prevent real admission. Its disconnect helper changes the hint and
+transport together. To verify false-online recovery, hold the hint true through an actual same-origin cut.
+Exercise wrong-account or an expired epoch on an intact, unquarantined copy before the revocation story. The
+current final sign-in as a different account occurs after quarantine and with a true hint, when the shell also
+hides unlock for the original account. That sequence cannot distinguish which access rule refused the copy.
+[Native fixture](../../apps/web/tests/native/studio-device-draft.host.test.ts) ·
+[Current shell admission](../../apps/web/src/studio/device-draft-offline-app.tsx)
+
 Keep one active recheck for the account, authorization epoch, feature and exact draft visit.
 On mount, focus, return to visible, a hint transition or explicit retry, give the existing
 same-origin request a bounded client budget to establish admission. Require a fresh matching grant and exact native head

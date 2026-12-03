@@ -74,7 +74,9 @@ contact as deletion review. Nine focused cases passed and all eight locales were
 `337f41985226d` adds links from ordinary Auth Home and Login. Managed A `mx6y6rrb-4a90bf12` passed 32 HTTP
 assertions for valid, absent and invalid bindings. A `mx6ysndr-792e4079` passed 84 browser assertions for the
 ordinary Auth entries, exact contact parity with deletion review and access after account deletion and session
-removal. The Website 303 has a focused BFF check. Published witness `bae7c3d96efc` activates the anonymous
+removal. Auth fixture repair `d1b39c5eeb86` stopped the prior configured Worker before the ordinary mailto case.
+A `mx735oms-52858b94` passed three cases and 65 assertions in one process. The Website 303 has a focused BFF
+check. Published witness `bae7c3d96efc` activates the anonymous
 Website footer and reads the configured or unavailable state on the resulting Auth page. It still needs its own
 verdict. Public deployment is separate.
 
@@ -161,7 +163,10 @@ The prior production service worker precached 23 resources totaling 8.12 MB unco
 datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
 control in `6b6ad1bab97b`. A bounded slow Chromium probe reopened the sealed editor from a known bookmark after
 a candidate update failed. The mounted online editor still needs to show that usable bookmark while an update
-installs and distinguish a failed update from initial preparation. Host B `mx6v86i7-d85806dd` proved grant,
+installs and distinguish a failed update from initial preparation. The current control uses one preparation
+state for both facts. Studio owns splitting them and retaining independent account and epoch admission.
+[Scoped worker and candidate acceptance](../research/studio-offline-preparation-recovery-codex.md#falsifiable-phone-acceptance-for-the-existing-verifier)
+Host B `mx6v86i7-d85806dd` proved grant,
 sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 
@@ -249,7 +254,8 @@ chapter and saved block in a fresh tab without putting the private block ID in t
 receipts cover separate Search and Reader boundaries. On B `mx72v3gc-49eebb0d`, the exact Book result and its
 restored search passed, and the mounted browser opened the second Edition with the expected `via` address. It
 then timed out locating the exact Work link on that Edition, before the reader and Library Continue steps.
-The W36 owner is tracing the published relation, its presentation and the fixture selector.
+Both exact public Work relations had passed native readback. `faaf6a3869e54` opens the ordinary Edition's
+More details disclosure before looking for the named Work link. The corrected installed replay remains open.
 
 ### WEB-BOOK-NATIVE-REVIEW · Publish and return to the exact filtered Book review · P1
 
@@ -258,8 +264,10 @@ in `20cbf320a733`. An admitted author publishes from the exact Book and an indep
 review from the filtered Book list. The receiving fixture requires Back to restore the same query and focus the
 original visible review. `cfe1b92d4da8` follows the actual counted Reviews tab and the normalized return query.
 Public Atlas reproduced a lost focus after Back while the filter was restored. `966881d5e71a2` restores focus
-to the currently admitted exact review or to the region heading if that row is unavailable. The combined
-installed verdict remains open. The cited-edit and later-vote-change acceptance remains separate.
+to the currently admitted exact review or to the region heading if that row is unavailable. Public Atlas at
+1280 and 390 pixels restored the exact filtered review's focus. That same-document preview left the focused
+link below the fold. The installed viewport behavior and combined native verdict remain open. The cited-edit
+and later-vote-change acceptance remains separate.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
