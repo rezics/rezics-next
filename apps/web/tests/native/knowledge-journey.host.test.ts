@@ -453,9 +453,26 @@ nativeTest(
     await expect(bobPage.getByText(copy.exactKind)).toBeVisible();
     await expect(bobPage.getByRole('main')).toContainText(text.selectedBody);
     await expectPrivateTextsAbsent(bobPage);
-    await fixture.open(bobPage, fixture.privateHref(sourceNotebookId, firstHead.documentId));
-    await expect(bobPage.getByText(copy.privateDenied).or(bobPage.getByText(copy.privateNotFound))).toBeVisible();
-    await expectPrivateTextsAbsent(bobPage, [text.selectedBody, text.selectedTitle]);
+    const bobPrivateHref = fixture.privateHref(sourceNotebookId, firstHead.documentId);
+    await fixture.open(bobPage, bobPrivateHref);
+    await expect(bobPage).toHaveURL(new URL(bobPrivateHref, fixture.stack.web).href);
+    const bobPrivateMain = bobPage.getByRole('main');
+    const privateDenial = bobPrivateMain
+      .getByRole('region', { name: m.knowledge_lifecycle_heading(), exact: true })
+      .getByRole('alert');
+    await expect(privateDenial).toBeVisible();
+    await expect(privateDenial).toHaveText(m.knowledge_lifecycle_missing());
+    await expect(bobPrivateMain.getByLabel(copy.documentTitle, { exact: true })).toHaveCount(0);
+    await expect(bobPrivateMain.locator('.ProseMirror')).toHaveCount(0);
+    await expectPrivateTextsAbsent(bobPage, [
+      text.notebook,
+      text.parentTitle,
+      text.firstTitle,
+      text.selectedTitle,
+      text.selectedBody,
+      text.laterTitle,
+      text.reuseSeedTitle,
+    ]);
     await fixture.open(bobPage, fixture.liveHref(firstHead.documentId));
     await expect(bobPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(bobPage, text.parentBody, text.firstBody, text.laterBody);
