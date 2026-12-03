@@ -179,7 +179,8 @@ creation and Book organization canvases.
 Book parts retain their native nested order. The draft inventory lists only documents not already placed in that
 outline, avoiding repeated chapter navigation. Column series context stays distinct from independent articles.
 Both inventories use `studio-draft-navigation.tsx` for document rows, current-document highlighting and compact
-visibility descriptions; their existing opening guard remains with the workspace.
+visibility descriptions. Each draft button's accessible name includes its visible title and status. Choosing
+the current draft uses Shell's focus handoff to restore the existing editor's focus and selection after dismissal.
 The original `pages-studio-workbench--book` story renders this same workspace and controller in AppShell.
 
 Apply the shared [navigation and working-context rules](../../../../packages/ui/README.md#navigation-selection-and-working-context).

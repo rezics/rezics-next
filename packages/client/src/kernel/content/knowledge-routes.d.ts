@@ -20216,6 +20216,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;

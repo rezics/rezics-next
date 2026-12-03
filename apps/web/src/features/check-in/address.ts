@@ -8,6 +8,10 @@ export function checkInSubjectId(value: string): string | null {
   return routedUuid.test(value) ? value.toLowerCase() : null;
 }
 
+export function checkInSpaceId(value: unknown): string | undefined {
+  return typeof value === 'string' && routedUuid.test(value) ? value.toLowerCase() : undefined;
+}
+
 /** Extract identity from a pasted Subject address. Only the UUID goes to Kernel. */
 export function checkInSubjectFromInput(input: string, origin?: string): string | null {
   if (input.length > checkInSubjectInputLimit) return null;
