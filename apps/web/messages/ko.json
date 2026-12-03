@@ -4698,6 +4698,7 @@
   "knowledge_publication_replay": "같은 공개 작업 다시 시도",
   "knowledge_publication_reread": "저장된 버전 다시 읽기",
   "knowledge_publication_review": "저장된 버전 검토",
+  "knowledge_publication_revision": "공개된 리비전",
   "knowledge_publication_unavailable": "공개를 사용할 수 없습니다. 저장된 버전을 다시 읽거나 같은 작업을 다시 시도하세요.",
   "knowledge_publication_uncertain": "공개 결과를 알 수 없습니다. 다시 읽어도 해결되지 않습니다. 같은 공개 작업을 다시 시도하세요.",
   "knowledge_publication_withdraw_review": "공개 철회 검토",

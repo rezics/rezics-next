@@ -4975,6 +4975,7 @@
   "knowledge_publication_replay": "Retry the same publish action",
   "knowledge_publication_reread": "Read saved version again",
   "knowledge_publication_review": "Review saved version",
+  "knowledge_publication_revision": "Published revision",
   "knowledge_publication_unavailable": "Publishing is unavailable. Read the saved version again, or retry the same action.",
   "knowledge_publication_uncertain": "The publishing result is unknown. Reading again will not resolve it. Retry the same publish action.",
   "knowledge_publication_withdraw_review": "Review withdrawal",

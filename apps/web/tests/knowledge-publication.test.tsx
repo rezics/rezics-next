@@ -198,6 +198,38 @@ test('review saved A, publish A, save B privately, explicitly update B and withd
   }
 });
 
+test('a reopened editor shows the public revision beside the exact link after a later private save', async () => {
+  const page = await harness();
+  const source = fixture();
+  source.change({ publicationId: publicationA });
+  const readPublishedRevision = mock<NonNullable<KnowledgePrivateOperations['readPublishedRevision']>>(
+    async () => knowledgeRevisionId,
+  );
+  try {
+    const view = await page.mount(address, { ...source.operations, readPublishedRevision });
+    await view.findText(m.knowledge_publication_revision({}, en));
+    view.expectValue(m.knowledge_publication_revision({}, en), knowledgeRevisionId);
+    view.expectLink(exact(knowledgeRevisionId));
+    const title = await view.findInput('Document title');
+    await view.setInput(title, 'Private revision B');
+    await view.click(view.button(m.knowledge_private_save({}, en)));
+    await view.findText(m.knowledge_private_readback_confirmed({}, en));
+    view.expectValue(m.knowledge_publication_revision({}, en), knowledgeRevisionId);
+    view.expectLink(exact(knowledgeRevisionId));
+    view.expectNoLink(exact(revisionB));
+    expect(title.value).toBe('Private revision B');
+    expect(readPublishedRevision).toHaveBeenCalledTimes(1);
+    expect(readPublishedRevision).toHaveBeenCalledWith(
+      { documentId: knowledgeDocumentId, publicationId: publicationA, locale: 'en' },
+      { viewer, csrfToken },
+    );
+    expect(source.calls).toHaveLength(0);
+    view.expectMissingText(m.knowledge_publication_acknowledged({}, en));
+  } finally {
+    await page.close();
+  }
+});
+
 test('publication review awaits an exact projection and retires a preview that replies after a private reread', async () => {
   const page = await harness();
   const pending = Promise.withResolvers<KnowledgePublicationPreviewResult>();
@@ -536,6 +568,10 @@ async function harness() {
         }),
       expectText: (text: string) => expect(document.body.textContent).toContain(text),
       expectMissingText: (text: string) => expect(document.body.textContent).not.toContain(text),
+      expectValue: (label: string, value: string) => {
+        const term = [...document.querySelectorAll('dt')].find((node) => node.textContent === label);
+        expect(term?.nextElementSibling?.textContent).toBe(value);
+      },
       expectNoLink: (href: string) =>
         expect([...document.querySelectorAll('a')].some((node) => node.getAttribute('href') === href)).toBe(false),
       expectLink: (href: string) =>
