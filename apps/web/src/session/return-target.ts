@@ -4,6 +4,19 @@ import { safeRecoveryReturn } from './unavailable';
 
 export { returnTarget };
 
+export const settingsReturnSections: readonly string[] = [
+  '#account',
+  '#account-tools',
+  '#display',
+  '#notifications',
+  '#privacy',
+  '#profile',
+  '#public-activity',
+  '#reading',
+  '#verification',
+  '#watches',
+];
+
 export const websiteRecoverySignInPath = '/auth/sign-in?resume_recovery=1';
 
 export function websiteSignInHref(destination: string): string {

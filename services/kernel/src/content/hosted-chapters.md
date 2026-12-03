@@ -564,7 +564,9 @@ sparse Post revision restriction. An admitted author receives 412 with `catalogu
 stays fixed for a fresh review. Restriction transitions must advance the same source-home epoch in their native
 transaction; the Post restriction owner supplies that keyed transition. Persist only the dependency homes actually proved. A changed
 epoch restarts these authority pages against a fresh vector while preserving the sealed candidate and old public
-release. The final command locks and compares only those homes in ascending order on the catalogue command client;
+release. The final command checks the locked catalogue's pinned draft and publication before returning a restart.
+A changed pointer returns 412 and requires a new review. The command locks and compares only the recorded
+authority homes in ascending order on the catalogue command client before locking the catalogue;
 it holds them through the immutable descriptor write, root selection, publication-pointer CAS, receipt, event and
 COMMIT. It performs no per-target metadata/body reads and does no foreign checkout while those locks are held.
 

@@ -20,6 +20,10 @@ and focus has not moved elsewhere. Closing preserves the mounted selection, incl
 reopening. While pending or uncertain, another row cannot replace that selection. Hidden, missing, deleted and
 unsupported context stays explicit; concealed people have no guessed identity or destination.
 
+An Edition-filtered Copies inventory opens each holding by its own Copy ID. The exact Copy editor uses the same
+private loan panel as the inventory editor. Once that panel finds a loan for the selected holding, its Loan details
+link opens the exact Loan route for a fresh authorized read. Each holding keeps its own revision and loan history.
+
 An attempted command snapshots its operation, exact copy or loan revision, dates, untrimmed counterparty text, key
 and credential. Unavailable responses and thrown transport errors retain that snapshot. Retry dispatches exactly
 that command with its captured credential while the original visit remains current. A later refusal still leaves

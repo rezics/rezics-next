@@ -12,6 +12,8 @@ import { admitReferenceManifest, visitReferenceNodes, type KnowledgeReference } 
 
 export const knowledgePublicationDigest = /^[0-9a-f]{64}$/;
 
+export type KnowledgePublicationSelection = Readonly<{ documentId: string; publicationId: string; locale: string }>;
+
 export type KnowledgePublicationPreviewInput = Readonly<{
   notebookId: string;
   documentId: string;

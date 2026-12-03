@@ -7,12 +7,12 @@ import { kernelClient, requestLocale } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import {
   createPublication,
-  publicationUuid,
   readPublicationEditor,
   type PublicationCommand,
   type PublicationRead,
 } from './publication-editor';
 import type { CreateResult } from './create-subject';
+import { publicationUuid } from './publication-editor-address';
 
 export const loadPublicationEditor = createServerFn({ method: 'GET', strict: false })
   .validator((id: string) => (typeof id === 'string' && publicationUuid.test(id) ? id : ''))
