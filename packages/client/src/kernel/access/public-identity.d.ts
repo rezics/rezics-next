@@ -53,6 +53,7 @@ export type PublicHandleIdentity = PublicIdentityFields & {
 };
 export type PublicAccountProfile = PublicIdentityFields & {
     movedTo?: string;
+    reportProfileVersion?: string;
     bio: string | null;
     links: AccountLink[];
     avatar: AvatarSummary | null;
@@ -61,6 +62,13 @@ export type PublicAccountProfile = PublicIdentityFields & {
     subject: PublicSubject | null;
     verified: boolean;
 };
+/** Resolve an immutable Account ID back to its current ordinary public page. */
+export declare function readPublicAccountReportSource(client: Queryable, accountId: string): Promise<{
+    id: string;
+    handle: string;
+    displayName: string | null;
+    version: string;
+} | null>;
 /** Resolve an active claim or live former-handle forward, then read the account on its own anchor. */
 export declare function readPublicAccountByHandle(client: Pool, handle: string, at?: Date): Promise<(PublicIdentity | PublicHandleIdentity | PublicAccountProfile)[]>;
 /** Resolve a stored catalogue pointer or native graph link, then confirm current account authority. */

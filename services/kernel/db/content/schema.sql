@@ -2363,7 +2363,7 @@ CREATE TABLE content.catalogue_report_candidate (
     CONSTRAINT catalogue_report_candidate_check CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT catalogue_report_candidate_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
     CONSTRAINT catalogue_report_candidate_route_check CHECK ((route = 0)),
-    CONSTRAINT catalogue_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['subject'::text, 'space'::text, 'realm'::text])))
+    CONSTRAINT catalogue_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['subject'::text, 'space'::text, 'realm'::text, 'account'::text])))
 );
 
 
@@ -5387,7 +5387,7 @@ CREATE TABLE content.report (
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
     CONSTRAINT report_required_evidence CHECK ((reporter_erased OR (reason <> ALL (ARRAY['illegal'::text, 'other'::text])) OR ((evidence IS NOT NULL) AND (char_length(evidence) > 0)))),
     CONSTRAINT report_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT report_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'space'::text, 'realm'::text]))),
+    CONSTRAINT report_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'space'::text, 'realm'::text, 'account'::text]))),
     CONSTRAINT report_witness_bytes CHECK (((target_witness IS NULL) OR (octet_length((target_witness)::text) <= 16384)))
 );
 
@@ -5516,7 +5516,7 @@ CREATE TABLE content.report_target (
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
     CONSTRAINT report_target_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT report_target_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'space'::text, 'realm'::text])))
+    CONSTRAINT report_target_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'space'::text, 'realm'::text, 'account'::text])))
 );
 
 

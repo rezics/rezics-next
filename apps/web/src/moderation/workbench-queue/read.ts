@@ -7,7 +7,6 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
-import { catalogueReportsClient } from '../catalogue-reports-client';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../private-reader-origin';
 import {
   preparePrivateReaderRead,
@@ -385,14 +384,14 @@ function nativeSource(
       return page;
     },
     async catalogueReports(cursor, selection) {
-      const result = await catalogueReportsClient(client).catalogue.reports.get({
+      const result = await client.catalogue.reports.get({
         query: {
           limit: WORKBENCH_PAGE_SIZE,
           status: selection.status,
           order: selection.order,
           targetKind: 'subject',
           ...(cursor ? { cursor } : {}),
-        } as { limit: number; cursor?: string },
+        },
         ...headers,
       });
       if (result.error) throw new WorkbenchReadFailure(listFailure(result.status, result.error.value));

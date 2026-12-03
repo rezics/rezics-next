@@ -289,6 +289,10 @@
                                 ],
                                 "type": "object"
                               },
+                              "reportProfileVersion": {
+                                "pattern": "^[a-f0-9]{64}$",
+                                "type": "string"
+                              },
                               "speakersListed": {
                                 "type": "boolean"
                               },
@@ -83741,7 +83745,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -94805,7 +94810,8 @@
                 "post",
                 "subject",
                 "space",
-                "realm"
+                "realm",
+                "account"
               ],
               "type": "string"
             }
@@ -94924,7 +94930,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -536029,7 +536036,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -623527,7 +623535,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -633097,6 +633106,36 @@
                 "additionalProperties": false,
                 "allOf": [
                   {
+                    "else": {
+                      "not": {
+                        "required": [
+                          "profileVersion"
+                        ]
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "target": {
+                          "properties": {
+                            "kind": {
+                              "const": "account"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "not": {
+                        "required": [
+                          "revisionId"
+                        ]
+                      },
+                      "required": [
+                        "profileVersion"
+                      ]
+                    }
+                  },
+                  {
                     "if": {
                       "properties": {
                         "reason": {
@@ -633133,6 +633172,10 @@
                     "maxLength": 4096,
                     "type": "string"
                   },
+                  "profileVersion": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "type": "string"
+                  },
                   "reason": {
                     "enum": [
                       "off_topic",
@@ -633161,7 +633204,8 @@
                           "post",
                           "subject",
                           "space",
-                          "realm"
+                          "realm",
+                          "account"
                         ],
                         "type": "string"
                       }
@@ -634328,7 +634372,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -635068,7 +635113,7 @@
     },
     "/v1/reports/{id}": {
       "get": {
-        "description": "A reporter reads their submitted record through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports. Moderators may request bounded related case summaries for the current readable target. Advice is not command authority.",
+        "description": "Use view=reporter for the submitting account’s private receipt through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports. Moderators may request bounded related case summaries for supported current readable targets. Advice is not command authority.",
         "operationId": "report.get",
         "parameters": [
           {
@@ -635085,6 +635130,15 @@
             "required": false,
             "schema": {
               "const": "true",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "const": "reporter",
               "type": "string"
             }
           }
@@ -635340,7 +635394,8 @@
                                     "post",
                                     "subject",
                                     "space",
-                                    "realm"
+                                    "realm",
+                                    "account"
                                   ],
                                   "type": "string"
                                 }
@@ -635460,7 +635515,8 @@
                                     "post",
                                     "subject",
                                     "space",
-                                    "realm"
+                                    "realm",
+                                    "account"
                                   ],
                                   "type": "string"
                                 }
@@ -655578,7 +655634,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -696518,7 +696575,8 @@
                 "post",
                 "subject",
                 "space",
-                "realm"
+                "realm",
+                "account"
               ],
               "type": "string"
             }
@@ -696637,7 +696695,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }
@@ -754530,7 +754589,8 @@
                                   "post",
                                   "subject",
                                   "space",
-                                  "realm"
+                                  "realm",
+                                  "account"
                                 ],
                                 "type": "string"
                               }

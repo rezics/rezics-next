@@ -72,6 +72,7 @@ export type PublicHandleIdentity = PublicIdentityFields & {
 };
 export type PublicAccountProfile = PublicIdentityFields & {
   movedTo?: string;
+  reportProfileVersion?: string;
   bio: string | null;
   links: AccountLink[];
   avatar: AvatarSummary | null;
@@ -98,6 +99,38 @@ function readPublicHandleClaim(client: Queryable, handle: string) {
   return handleRead.run(client, { route, handle });
 }
 
+type PublicAccountRow = NonNullable<Awaited<ReturnType<typeof publicRead.run>>>;
+
+/** Only Account-owned fields that the ordinary handle page can disclose. */
+function reportProfileVersion(row: PublicAccountRow) {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        'access.public-account.report.v1',
+        row.accountId,
+        row.handle,
+        row.kind,
+        row.displayName,
+        row.biography,
+        row.links,
+        row.publicViews,
+        row.speakersListed,
+      ]),
+    )
+    .digest('hex');
+}
+
+/** Resolve an immutable Account ID back to its current ordinary public page. */
+export async function readPublicAccountReportSource(client: Queryable, accountId: string) {
+  const route = routeOf(accountId);
+  if (route === null) return null;
+  const row = await publicRead.run(client, { route, account_id: accountId });
+  if (!row?.handle || row.state === 'pending' || row.state === 'deleted') return null;
+  const claim = await readPublicHandleClaim(client, row.handle);
+  if (claim?.state !== 'active' || claim.accountId !== accountId) return null;
+  return { id: accountId, handle: row.handle, displayName: row.displayName, version: reportProfileVersion(row) };
+}
+
 /** Resolve an active claim or live former-handle forward, then read the account on its own anchor. */
 export async function readPublicAccountByHandle(
   client: Pool,
@@ -113,7 +146,12 @@ export async function readPublicAccountByHandle(
   // An active claim names the account's current spelling only; a stale claim must not stand in for it.
   if (claim.state === 'active' && row.handle !== handle) return [];
   if (forwards && (row.state !== 'active' || row.handle === null || row.handle === handle)) return [];
-  return publicIdentityForAccount(client, row, forwards ? row.handle! : undefined);
+  return publicIdentityForAccount(
+    client,
+    row,
+    forwards ? row.handle! : undefined,
+    claim.state === 'active' && !forwards ? reportProfileVersion(row) : undefined,
+  );
 }
 
 /** Resolve a stored catalogue pointer or native graph link, then confirm current account authority. */
@@ -273,8 +311,9 @@ async function readPublicIdentityPage(
 
 async function publicIdentityForAccount(
   client: Pool,
-  row: NonNullable<Awaited<ReturnType<typeof publicRead.run>>>,
+  row: PublicAccountRow,
   movedTo?: string,
+  reportVersion?: string,
 ): Promise<(PublicIdentity | PublicHandleIdentity | PublicAccountProfile)[]> {
   if (row.state === 'deleted') return [{ id: row.accountId, kind: row.kind, state: 'deleted' }];
   const identity: PublicIdentityFields & { movedTo?: string } = {
@@ -299,6 +338,7 @@ async function publicIdentityForAccount(
   return [
     {
       ...identity,
+      ...(reportVersion !== undefined ? { reportProfileVersion: reportVersion } : {}),
       bio: row.biography,
       links: row.links as AccountLink[],
       avatar,

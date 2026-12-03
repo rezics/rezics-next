@@ -9,9 +9,8 @@ import { moderationCommandHeaders, validateModerationKey } from './command-inten
 
 export type CatalogueReportActionInput = {
   reportId: string;
-  subjectId: string;
   idempotencyKey: string;
-} & ({ action: 'dismiss' } | { action: 'hide' | 'restore'; reason: string });
+} & ({ action: 'dismiss'; subjectId?: string } | { action: 'hide' | 'restore'; subjectId: string; reason: string });
 export type CatalogueReportActionResult =
   | { ok: true; result: { kind: 'dismissed'; reportId: string; outcome: 'dismissed' } }
   | {
@@ -84,20 +83,19 @@ function validateCatalogueReportAction(input: unknown): CatalogueReportActionInp
   if (
     typeof value.reportId !== 'string' ||
     !uuid.test(value.reportId) ||
-    typeof value.subjectId !== 'string' ||
-    !uuid.test(value.subjectId) ||
     (value.action !== 'dismiss' && value.action !== 'hide' && value.action !== 'restore')
   )
     throw new Error('Invalid report action');
   const base = {
     reportId: value.reportId,
-    subjectId: value.subjectId,
     idempotencyKey: validateModerationKey(value.idempotencyKey),
   };
-  if (value.action === 'dismiss') return { ...base, action: 'dismiss' };
+  if (value.action === 'dismiss' && value.subjectId === undefined) return { ...base, action: 'dismiss' };
+  if (typeof value.subjectId !== 'string' || !uuid.test(value.subjectId)) throw new Error('Invalid report target');
+  if (value.action === 'dismiss') return { ...base, action: 'dismiss', subjectId: value.subjectId };
   const reason = reasonText(value.reason);
   if (!reason) throw new Error('Invalid report action reason');
-  return { ...base, action: value.action, reason };
+  return { ...base, action: value.action, subjectId: value.subjectId, reason };
 }
 
 export const actOnCatalogueReport = createServerFn({ method: 'POST' })

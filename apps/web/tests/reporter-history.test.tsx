@@ -60,6 +60,35 @@ test('exact selection and concealed targets remain independent from sparse conti
     expect(() => reporterHistoryPage(invalid, { cursor: 'original', reportId: id })).toThrow();
 });
 
+test('account report history links only the current canonical public profile disclosed by the native read', () => {
+  const account = { ...entry, target: { kind: 'account', id: targetId } };
+  const query = { cursor: 'original', reportId: id };
+  const accountPage = (row: unknown) => reporterHistoryPage({ ...page, entries: [row] }, query);
+  const withTarget = (href: string) => ({
+    ...account,
+    targetSummary: { state: 'available', label: 'Public account', href },
+    actions: { ...account.actions, target: { method: 'GET', href } },
+  });
+  const current = withTarget('/@canonical-reader');
+  expect(accountPage(current).entries).toEqual([current]);
+  expect(accountPage(account).entries).toEqual([account]);
+  for (const href of [
+    `/accounts/${targetId}`,
+    `/v1/accounts?ids=${targetId}`,
+    'https://another.test/@canonical-reader',
+    '//@canonical-reader',
+    '/@FormerHandle',
+    '/@canonical-reader/posts',
+    '/@canonical-reader?return_to=/',
+    '/@canonical-reader#private',
+    '/@canonical-reader%2fposts',
+  ]) {
+    expect(() => accountPage(withTarget(href))).toThrow();
+  }
+  expect(() => accountPage({ ...account, actions: current.actions })).toThrow();
+  expect(() => accountPage({ ...current, actions: withTarget('/@other-reader').actions })).toThrow();
+});
+
 test('the generated own-history callable preserves exact operands, no-store reads and opaque native provenance', async () => {
   const calls: Array<{ query: unknown; fetch?: unknown }> = [];
   const success = {

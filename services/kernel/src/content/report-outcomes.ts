@@ -22,7 +22,7 @@ import { admitWorkEventEnvelope } from './core/index.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { withWritableNoticeRoute, writeNotices } from './notices.ts';
 import type { ReportDependencies, ReportTarget } from './reports.ts';
-import { reporterAccountIsCurrent, ReportUnavailableError } from './reports.ts';
+import { accountReportHumanReviewer, reporterAccountIsCurrent, ReportUnavailableError } from './reports.ts';
 import type { RequestContext } from './model.ts';
 import claimNotice from './claim-report-outcome-notice.sql';
 import read from './read-report-outcome.sql';
@@ -151,20 +151,29 @@ export async function dismissReport(deps: ReportDependencies, actor: Actor, id: 
     actor,
     action: 'moderation:takedown',
     anchor:
-      reference.target_kind === 'subject'
-        ? globalContextAnchor
-        : {
-            resource: { route: targetRoute, id: reference.target_id },
-            async validate(client) {
-              const partition = await readPartition(client, partitionOf(targetRoute));
+      reference.target_kind === 'account'
+        ? {
+            ...globalContextAnchor,
+            async validate(client, time) {
               return (
-                !!partition &&
-                partition.writeState !== 'moved' &&
-                (!nativeTarget ||
-                  (!!(await communityReportTargetFacts(client, nativeTarget)) && (await nativeRead!(client))))
+                (await globalContextAnchor.validate(client, time)) && (await accountReportHumanReviewer(client, actor))
               );
             },
-          },
+          }
+        : reference.target_kind === 'subject'
+          ? globalContextAnchor
+          : {
+              resource: { route: targetRoute, id: reference.target_id },
+              async validate(client) {
+                const partition = await readPartition(client, partitionOf(targetRoute));
+                return (
+                  !!partition &&
+                  partition.writeState !== 'moved' &&
+                  (!nativeTarget ||
+                    (!!(await communityReportTargetFacts(client, nativeTarget)) && (await nativeRead!(client))))
+                );
+              },
+            },
     context: { pool: deps.pool, partition: partitionOf(route), deadline: context.deadline },
   });
   const result = await runCommand(
@@ -402,7 +411,7 @@ export function createReportOutcomeEffect(pool: Pool): Effect {
           });
         return;
       }
-      if (target.kind === 'space' || target.kind === 'realm') return;
+      if (target.kind === 'space' || target.kind === 'realm' || target.kind === 'account') return;
       const chosen = await atPartition(pool, route, false, (client) =>
         decision.run(client, {
           route,

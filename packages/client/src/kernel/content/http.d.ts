@@ -8431,10 +8431,11 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                 post: {
                     body: {
                         target: {
-                            kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                            kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             id: string;
                         };
                         revisionId?: string;
+                        profileVersion?: string;
                         botToken?: string;
                         reason: "illegal" | "inappropriate" | "off_topic" | "other" | "spam";
                         evidence?: string;
@@ -8581,7 +8582,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 entries: {
                                     id: string;
                                     target: {
-                                        kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                                        kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                                         id: string;
                                     };
                                     revisionId: string | null;
@@ -8722,6 +8723,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                         };
                         query: {
                             includeRelatedCases?: "true";
+                            view?: "reporter";
                         };
                         headers: unknown;
                         response: {
@@ -9206,8 +9208,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             query: {
                                 cursor?: string;
                                 status?: "all" | "pending" | "resolved";
-                                targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                                 order?: "newest" | "oldest";
+                                targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                                 limit?: string | number;
                             };
                             headers: unknown;
@@ -9572,8 +9574,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                         query: {
                             cursor?: string;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             order?: "newest" | "oldest";
+                            targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             limit?: string | number;
                         };
                         headers: unknown;

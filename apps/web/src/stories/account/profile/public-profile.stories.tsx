@@ -2,17 +2,28 @@ import { defaultReader } from '../../../subject/reader';
 import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
 import preferences from '../../../kernel/recorded/settings-preferences.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
 import { storyAccountProfileBinding } from './public-profile-binding';
 import { PublicAccountState } from '../../../accounts/public-profile/view';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';
-import { getLocale } from '../../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory, PageStory, pageReady } from '../../page';
 import { profilePage } from './fixtures';
+import {
+  installPublicProfileReportFixture,
+  profileReportAccount,
+  profileReportChallenge,
+  profileReportHandle,
+  profileReportId,
+  profileReportProof,
+  profileReporter,
+  profileReportTraffic,
+  profileReportVersion,
+} from './public-profile-report-fixture';
 
 const longName = '世界各地的讀者與翻譯者共同維護的獨立閱讀室'.repeat(200).slice(0, 4096);
 const longHandle = 'international-reading-room'.padEnd(64, 'x');
@@ -130,6 +141,64 @@ export const SignedIn: Story = {
   render: () => <PageStory visitor="Signed In" path="/@mira" />,
   play: async ({ canvasElement }) => {
     await profileShellReady(canvasElement, 'Mira Okabe');
+  },
+};
+export const ReportProfile: Story = {
+  name: 'Report a public profile',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={profileReporter}
+      credentialMode="session"
+      path={`/@${profileReportHandle}`}
+      prepareFixture={installPublicProfileReportFixture}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('button', { name: m.account_menu() });
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    const trigger = await view.findByRole('button', { name: m.report_profile_more() });
+    await userEvent.click(trigger);
+    const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const actions = sheet
+      ? await screen.findByRole('dialog', { name: m.report_profile_more() })
+      : await screen.findByRole('menu');
+    await userEvent.click(
+      await within(actions).findByRole(sheet ? 'button' : 'menuitem', { name: m.report_profile_action() }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: m.report_profile_action() });
+    await userEvent.click(within(dialog).getByRole('radio', { name: m.report_spam() }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: profileReportChallenge }));
+    await userEvent.click(within(dialog).getByRole('button', { name: m.report_submit() }));
+
+    const traffic = profileReportTraffic();
+    await waitFor(() => expect(traffic.reports).toHaveLength(1));
+    await expect(traffic.reports[0]).toEqual({
+      authorization: 'Bearer recorded-story-token',
+      key: expect.stringMatching(/^"[0-9a-f-]{36}"$/i),
+      body: {
+        target: { kind: 'account', id: profileReportAccount },
+        profileVersion: profileReportVersion,
+        reason: 'spam',
+        botToken: profileReportProof,
+      },
+    });
+    await within(dialog).findByRole('status', { name: m.report_success() });
+    await waitFor(() => expect(dialog).not.toBeInTheDocument(), { timeout: 3000 });
+    const receipt = await view.findByRole('link', { name: m.reporter_status_view() });
+    await expect(receipt).toHaveAttribute('href', localizeHref(`/moderation/reports/${profileReportId}`));
+    await userEvent.click(receipt);
+    await canvas.findByRole('heading', { level: 1, name: m.reporter_status_heading() });
+    const status = within(canvas.getByRole('main'));
+    await expect(status.getByText(m.reporter_status_pending(), { exact: true })).toBeVisible();
+    await expect(status.getByText(m.public_account_heading(), { exact: true })).toBeVisible();
+    await userEvent.click(status.getByText(m.reporter_status_reference(), { exact: true }));
+    await expect(status.getByText(profileReportId, { exact: true })).toBeVisible();
+    await expect(status.getByText(`account ${profileReportAccount}`, { exact: true })).toBeVisible();
+    await expect(traffic.reports).toHaveLength(1);
+    await expect(traffic.reporterReads).toContain('reporter');
   },
 };
 export const Verified: Story = {
