@@ -7,7 +7,7 @@ import { shelfHref } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectOptionByName } from '../../select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { atView } from '../../support/book-showcase-story';
 
@@ -73,7 +73,7 @@ export const SaveBookState: Story = {
 
     const trigger = await state();
     await waitFor(() => expect(trigger).toBeEnabled());
-    await chooseSelectValue(trigger, plannedState);
+    await chooseSelectOptionByName(trigger, planned);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_review_save() }));
     const linkLabel = m.library_tracked_entries_state({ status: planned });
     const link = await canvas.findByRole('link', { name: linkLabel });
