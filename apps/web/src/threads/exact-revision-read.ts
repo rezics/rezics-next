@@ -6,6 +6,7 @@ import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
+  historicalActualMatches,
   historicalReadEnvelope,
   preparedReaderProvenance,
   validateHistoricalReadBinding,
@@ -45,15 +46,18 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     };
     const binding = validateHistoricalReadBinding('binding' in input ? input.binding : undefined, target);
     if (!binding) throw notFound();
-    return { ...target, binding };
+    const recoveryBoardId = 'recoveryBoardId' in input ? input.recoveryBoardId : undefined;
+    if (recoveryBoardId !== undefined && (typeof recoveryBoardId !== 'string' || !contentId.test(recoveryBoardId)))
+      throw notFound();
+    return { ...target, binding, recoveryBoardId };
   })
   .handler(async ({ data }): Promise<HistoricalReadEnvelope<Awaited<ReturnType<typeof loadExactRevision>>>> => {
     setResponseHeader('cache-control', 'private, no-store');
+    const request = getRequest();
     let authorization: string | null = null;
     let subject: string | undefined;
     if (data.credentialMode === 'session') {
       try {
-        const request = getRequest();
         await prepareSession(request, env as Partial<SessionEnv>);
         authorization = viewerCredential(request);
         subject = sessionSubject(request);
@@ -62,15 +66,37 @@ export const readExactRevision = createServerFn({ method: 'GET' })
         subject = undefined;
       }
     }
-    const page = await loadExactRevision(
-      kernelClient(),
-      { postId: data.postId, revisionId: data.revisionId },
-      authorization,
-    );
+    const client = kernelClient();
+    const binding = data.binding as HistoricalReadBinding;
+    const reader = preparedReaderProvenance(authorization, subject);
+    const { postId, revisionId, recoveryBoardId } = data;
+    let page = await loadExactRevision(client, { postId, revisionId }, authorization);
+    if (
+      page.state === 'unavailable' &&
+      recoveryBoardId &&
+      reader.credentialMode === data.credentialMode &&
+      historicalActualMatches(binding, reader) &&
+      !request.signal.aborted
+    ) {
+      try {
+        const result = await client.boards({ id: recoveryBoardId }).get({
+          ...(authorization ? { headers: { authorization } } : {}),
+          fetch: { cache: 'no-store', signal: request.signal },
+        });
+        const board = result.data?.board;
+        if (
+          !request.signal.aborted &&
+          result.status === 200 &&
+          !result.error &&
+          board?.id === recoveryBoardId &&
+          board.visibility === 'published' &&
+          board.availability === 'available'
+        )
+          page = { ...page, recoveryBoardId };
+      } catch {
+        // Recovery may only expose an independently admitted Board.
+      }
+    }
     if (page.state === 'unavailable' || page.state === 'problem') setResponseStatus(page.status);
-    return historicalReadEnvelope(
-      data.binding as HistoricalReadBinding,
-      preparedReaderProvenance(authorization, subject),
-      page,
-    );
+    return historicalReadEnvelope(binding, reader, page);
   });

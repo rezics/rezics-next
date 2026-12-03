@@ -214,6 +214,9 @@ type QuestionStatus = NonNullable<BoardPageResponse['questions']>[number]['statu
 
 const questionSelections = new Map<string, QuestionSelection>();
 const questionCommands = new Map<string, string>();
+let questionConcealment:
+  | { answer: NonNullable<QuestionSelection['answer']>; denyBoard: boolean; concealed: boolean }
+  | undefined;
 
 function answerReference(post: AvailablePost) {
   return { postId: post.id, revisionId: post.revisionId };
@@ -222,6 +225,7 @@ function answerReference(post: AvailablePost) {
 export function resetQuestionExamples() {
   questionSelections.clear();
   questionCommands.clear();
+  questionConcealment = undefined;
   for (const value of questionThreads) accepted.delete(value.id);
   questionSelections.set(otherAuthorsQuestionThread.id, {
     selectionId: id(91),
@@ -233,6 +237,13 @@ export function seedAcceptedQuestionAnswer(index = 0) {
   const answer = questionReplies[index];
   if (!answer) throw new Error('The accepted answer fixture must identify a supplied reply');
   questionSelections.set(questionThread.id, { selectionId: id(92), answer: answerReference(answer) });
+}
+
+/** The card stays readable until its exact link reaches the fixture's native revision read. */
+export function concealQuestionAnswerOnExactRead({ denyBoard = false } = {}) {
+  const answer = questionSelections.get(questionThread.id)?.answer;
+  if (!answer) throw new Error('Seed a selected question answer before concealing its revision');
+  questionConcealment = { answer, denyBoard, concealed: false };
 }
 
 function questionViewer(request: Request): string | undefined {
@@ -384,8 +395,11 @@ function suppliedQuestionReplies(value: Thread): AvailablePost[] {
 }
 
 function publicQuestionReplies(value: Thread): AvailablePost[] {
+  const concealed = questionConcealment?.concealed ? questionConcealment.answer : undefined;
   return [...suppliedQuestionReplies(value), ...(accepted.get(value.id) ?? [])].filter(
-    (reply) => reply.visibility === 'published',
+    (reply) =>
+      reply.visibility === 'published' &&
+      !(concealed && reply.id === concealed.postId && reply.revisionId === concealed.revisionId),
   );
 }
 
@@ -407,22 +421,23 @@ function questionWindow(request: Request) {
   const status = search.get('questionStatus');
   if (status && !['answered', 'unaccepted', 'no-public-replies'].includes(status)) return null;
   const query = search.get('query')?.toLowerCase();
-  const matches = questionThreads
+  const cursor = search.get('cursor');
+  const sort = search.get('sort') ?? 'active';
+  // The opaque frontier divides the fixture's candidate order, including rows which leave this filter.
+  const continuation = !query && status === 'answered' ? answeredQuestionCursor(sort) : null;
+  if (cursor !== null && cursor !== continuation) return null;
+  const candidates =
+    continuation === null ? questionThreads : cursor === null ? questionThreads.slice(0, 1) : questionThreads.slice(1);
+  const rows = candidates
     .map((value) => ({ value, status: questionStatusOf(value) }))
     .filter(
       ({ value, status: current }) =>
         (!status || current === status) && (!query || documentText(value.firstPost.body).toLowerCase().includes(query)),
     );
-  const cursor = search.get('cursor');
-  const sort = search.get('sort') ?? 'active';
-  // The second answered window is a distinct public candidate cut for the mounted return journey.
-  const next = !query && status === 'answered' && matches.length > 1 ? answeredQuestionCursor(sort) : null;
-  if (cursor !== null && cursor !== next) return null;
-  const rows = next === null ? matches : cursor === null ? matches.slice(0, 1) : matches.slice(1);
   return {
     threads: rows.map(({ value }) => value),
     questions: rows.map(({ value, status }) => ({ threadId: value.id, status })),
-    next: cursor === null ? next : null,
+    next: cursor === null ? continuation : null,
   };
 }
 
@@ -554,16 +569,17 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
       : undefined;
   const signedIn = viewerId !== undefined;
   const cursor = new URL(request.url).searchParams.get('cursor');
-  const replies =
-    value.id === conversationDiscussion.id
+  const replies = isQuestion
+    ? publicQuestionReplies(value)
+    : value.id === conversationDiscussion.id
       ? conversationDiscussionReplies
       : value.id === conversationReview.id
         ? reviewReplies
         : value.id === conversationFailure.id
           ? failureReplies
-          : suppliedQuestionReplies(value);
+          : [];
   const largeThread = value.id === largeConversationThread.id;
-  const savedReplies = accepted.get(value.id) ?? [];
+  const savedReplies = isQuestion ? [] : (accepted.get(value.id) ?? []);
   const total = (largeThread ? largeThreadReplyCount : replies.length) + savedReplies.length;
   const start = largeThread ? pageOffset(cursor, 'replies', total) : 0;
   if (start === null) return null;
@@ -762,6 +778,8 @@ export const routes: FakeRoute[] = [
               ? board
               : null;
       if (!selected) return;
+      if (selected.id === questionBoardId && questionConcealment?.concealed && questionConcealment.denyBoard)
+        return { status: 404, code: 'not_found' };
       if (!match?.[2]) return { status: 200, board: selected };
       if (selected.id === questionBoardId) {
         const window = questionWindow(request);
@@ -785,15 +803,17 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/accepted-answer$/,
-    story: ({ match }) => {
+    story: ({ request, match }) => {
       const value = questionThreads.find(({ id }) => id === match?.[1]);
       if (!value) return;
       const selection = questionSelections.get(value.id);
+      const reply = selectedQuestionReply(value);
+      const mayReadSelection = reply || questionViewer(request) === value.firstPost.authorId;
       return {
         status: 200,
         headers: { 'cache-control': 'private, no-store' },
-        selectionId: selection?.selectionId ?? null,
-        answer: selection?.answer && selectedQuestionReply(value) ? selection.answer : null,
+        selectionId: mayReadSelection ? (selection?.selectionId ?? null) : null,
+        answer: reply ? answerReference(reply) : null,
       };
     },
   },
@@ -809,6 +829,14 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/posts\/([^/]+)\/revisions\/([^/]+)$/,
     story: ({ match }) => {
+      if (
+        questionConcealment &&
+        match?.[1] === questionConcealment.answer.postId &&
+        match[2] === questionConcealment.answer.revisionId
+      ) {
+        questionConcealment.concealed = true;
+        return { status: 404, code: 'not_found' };
+      }
       const post = questionThreads.flatMap(publicQuestionReplies).find(({ id }) => id === match?.[1]);
       if (!post) return;
       return post.revisionId === match?.[2]
