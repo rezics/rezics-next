@@ -1,5 +1,7 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
-import { retainDiscoveryCopyIntent } from './discovery-copy-intent.ts';
+import { retainDiscoveryCopyIntent, settleDiscoveryBookCopyIntents } from './discovery-copy-intent.ts';
+import { createDiscoveryBookRefresh } from './discovery-book-visibility.ts';
+import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
@@ -29,8 +31,18 @@ import {
   type DiscoveryDocumentKey,
   type SecondScopeDiscoveryIndexAction,
 } from './discovery-documents.ts';
-import { discoveryIndexName, discoveryPhysicalTargetMatches, requireDiscoveryIndexFormat } from './indices.ts';
-import { writeDiscoveryActions, validateRefreshResponse, validateDiscoveryWriteReceipt } from './write-actions.ts';
+import {
+  discoveryIndexName,
+  discoveryPhysicalTargetMatches,
+  matchDiscoveryPhysicalTarget,
+  requireDiscoveryIndexFormat,
+} from './indices.ts';
+import {
+  writeDiscoveryActions,
+  validateRefreshResponse,
+  validateDiscoveryWriteReceipt,
+  verifyDiscoveryBookBirthVisibility,
+} from './write-actions.ts';
 import { validateObservation } from './indexer.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
@@ -342,6 +354,16 @@ function projectionSearch(search: OpenSearch, context?: DiscoveryProjectionConte
           },
         }
       : {}),
+    ...(search.verifyRefreshedSource
+      ? {
+          verifyRefreshedSource(
+            expected: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>[0],
+            options?: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>[1],
+          ) {
+            return dispatch((options) => search.verifyRefreshedSource!(expected, options), options);
+          },
+        }
+      : {}),
   };
 }
 
@@ -455,10 +477,11 @@ async function withPhysicalDiscoveryTarget<T>(
   pool: Pool,
   search: OpenSearch,
   target: DiscoveryTarget,
-  work: (client: PoolClient, index: string) => Promise<T>,
+  work: (client: PoolClient, index: string, oneServingCopy: boolean) => Promise<T>,
   purge: boolean,
   context?: DiscoveryProjectionContext,
   ordinaryHome?: number,
+  servingCopies?: true,
   afterPhysicalCheck?: (client: PoolClient, result: T) => Promise<void>,
 ): Promise<T> {
   const index = discoveryIndexName(target.prefix, target.generation);
@@ -500,10 +523,13 @@ async function withPhysicalDiscoveryTarget<T>(
         (!purge && (row.state === 'quarantined' || (row.state === 'retiring' && row.book_retained !== true)))
       )
         throw new DiscoveryPhysicalTargetChangedError();
-      if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
+      const opening = await matchDiscoveryPhysicalTarget(transport, target, 'current', servingCopies);
+      if (!opening) throw new DiscoveryPhysicalTargetChangedError();
       if (context) projectionRemaining(context);
-      const value = await work(client, index);
-      if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
+      const value = await work(client, index, opening.oneServingCopy === true);
+      const closing = await matchDiscoveryPhysicalTarget(transport, target, 'current', opening.oneServingCopy);
+      if (!closing || (opening.oneServingCopy && !closing.oneServingCopy))
+        throw new DiscoveryPhysicalTargetChangedError();
       if (afterPhysicalCheck) await afterPhysicalCheck(client, value);
       return value;
     } finally {
@@ -587,6 +613,7 @@ export function createDiscoveryProjection(options: {
   metadataProducers?: DiscoveryMetadataProducers;
 }) {
   const { pool, search, registry, listing, target } = options;
+  const awaitBookRefresh = createDiscoveryBookRefresh(search, discoveryIndexName(target.prefix, target.generation));
   const metadataProducers = options.metadataProducers ?? {};
   let metadataPopulationOwners: Promise<ReadonlySet<string>> | undefined;
   let documentMapping: Promise<void> | undefined;
@@ -674,17 +701,30 @@ export function createDiscoveryProjection(options: {
     actions: readonly Action[],
     repair: boolean,
     captureKey: ((id: string) => Key) | null,
-    custody: { held?: HeldDiscoveryTarget; ordinaryHome?: number } = {},
+    custody: { held?: HeldDiscoveryTarget; ordinaryHome?: number; births?: ReadonlySet<string> } = {},
   ) {
-    const { held, ordinaryHome } = custody;
+    const { held, ordinaryHome, births } = custody;
     const context = held?.context;
     const transport = projectionSearch(search, context);
     const live = () => {
       if (context) projectionRemaining(context);
     };
     const effects: DiscoveryWriteEffect<Action, Key>[] = [];
-    const apply = async (client: PoolClient, index: string) => {
+    type BookWrite = { action: Action; key: DiscoveryDocumentKey; version: bigint; bookWriteAttempt: string };
+    const birthOnly =
+      ordinaryHome !== undefined &&
+      births !== undefined &&
+      actions.length > 0 &&
+      actions.every(
+        (action) => action.op === 'index' && action.document.kind === 'schema:Book' && births.has(action.document.id),
+      );
+    const settleBooks = async (client: PoolClient, books: readonly BookWrite[]) => {
+      if (books.length && !(await settleDiscoveryBookCopyIntents(client, target, books)))
+        throw new SearchUnavailableError('Discovery Book copy changed before settlement');
+    };
+    const apply = async (client: PoolClient, index: string, oneServingCopy = false) => {
       const pending: Action[] = [];
+      const bookAttempts = new Map<string, string>();
       for (const action of actions) {
         live();
         const key = parseDiscoveryDocumentKey(registry, action.id);
@@ -715,6 +755,10 @@ export function createDiscoveryProjection(options: {
         });
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
         if (copy.retained) {
+          if (key.kind === 'schema:Book' && action.op === 'index') {
+            if (!copy.bookWriteAttempt) throw new SearchUnavailableError('Discovery Book write attempt is unavailable');
+            bookAttempts.set(action.id, copy.bookWriteAttempt);
+          }
           pending.push(action);
           continue;
         }
@@ -732,7 +776,8 @@ export function createDiscoveryProjection(options: {
             throw new Error('Discovery native position cannot resurrect its keyed deletion');
           if (copy.settled && !repair) {
             // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
-            await readDiscoveryRepairWinner(transport, index, action);
+            if (birthOnly && oneServingCopy) await verifyDiscoveryBookBirthVisibility(transport, index, [action]);
+            else await readDiscoveryRepairWinner(transport, index, action);
             continue;
           }
         }
@@ -752,7 +797,13 @@ export function createDiscoveryProjection(options: {
         : transport;
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
-      await writeDiscoveryActions(writer, registry, index, pending);
+      const receipt = await writeDiscoveryActions(
+        writer,
+        registry,
+        index,
+        pending,
+        birthOnly && oneServingCopy ? true : undefined,
+      );
       if (captureKey && pending.length > 0) {
         if (!record(bulk) || !Array.isArray(bulk.items) || bulk.items.length !== pending.length)
           throw new Error('Discovery repair has no exact native response');
@@ -786,19 +837,32 @@ export function createDiscoveryProjection(options: {
         live();
         await client.query('BEGIN');
       }
-      const books: { route: number; source_id: string; position: string }[] = [];
+      const books: BookWrite[] = [];
       try {
         for (const action of pending) {
           live();
           const key = parseDiscoveryDocumentKey(registry, action.id);
-          if (ordinaryHome !== undefined && key.kind === 'schema:Book' && action.op === 'index') {
-            books.push({ route: key.route, source_id: key.id, position: action.version.toString() });
+          const bookWriteAttempt = bookAttempts.get(action.id);
+          if (ordinaryHome !== undefined && bookWriteAttempt) {
+            books.push({ action, key, version: action.version, bookWriteAttempt });
             continue;
           }
-          await client.query(
-            `UPDATE search.discovery_copy SET settled=true WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5 AND position=$6`,
-            [key.route, key.id, target.prefix, target.generation, key.kind, action.version.toString()],
+          const settled = await client.query(
+            `UPDATE search.discovery_copy SET settled=true
+             WHERE (route,source_id,prefix,generation,kind,position)=($1,$2,$3,$4,$5,$6)
+               AND ($7::uuid IS NULL OR book_write_attempt=$7)`,
+            [
+              key.route,
+              key.id,
+              target.prefix,
+              target.generation,
+              key.kind,
+              action.version.toString(),
+              bookWriteAttempt ?? null,
+            ],
           );
+          if (bookWriteAttempt && settled.rowCount !== 1)
+            throw new SearchUnavailableError('Discovery Book copy changed before settlement');
         }
         if (held) {
           live();
@@ -814,11 +878,11 @@ export function createDiscoveryProjection(options: {
         }
         throw error;
       }
-      return books;
+      return { books, needsRefresh: receipt?.visibilityPending === true };
     };
     if (held) await apply(held.client, held.index);
-    else
-      await withPhysicalDiscoveryTarget(
+    else {
+      const deferred = await withPhysicalDiscoveryTarget(
         pool,
         search,
         target,
@@ -826,32 +890,42 @@ export function createDiscoveryProjection(options: {
         false,
         undefined,
         ordinaryHome,
-        async (client, books) => {
-          if (books.length === 0) return;
-          // The ordinary writer holds generation and home custody until the verified positions settle together.
-          const result = await client.query({
-            name: 'search_settle_ordinary_discovery_book_positions_v1',
-            text: `WITH requested AS MATERIALIZED (
-            SELECT * FROM jsonb_to_recordset($3::jsonb) AS i(route integer,source_id uuid,position bigint)
-          ), locked AS MATERIALIZED (
-            SELECT c.route,c.source_id FROM requested i JOIN search.discovery_copy c
-              ON (c.route,c.source_id,c.prefix,c.generation,c.kind)=(i.route,i.source_id,$1,$2,'schema:Book')
-            WHERE c.position=i.position AND NOT c.settled AND NOT c.deleted
-            ORDER BY c.route,c.source_id FOR UPDATE OF c
-          ), complete AS (
-            SELECT count(DISTINCT (route,source_id))=(SELECT count(*) FROM requested) AS matched FROM locked
-          )
-          UPDATE search.discovery_copy c SET settled=true FROM locked l CROSS JOIN complete
-          WHERE complete.matched AND (c.route,c.source_id,c.prefix,c.generation,c.kind)=(l.route,l.source_id,$1,$2,'schema:Book')`,
-            values: [target.prefix, target.generation, JSON.stringify(books)],
-          });
-          if (result.rowCount !== books.length)
-            throw new SearchUnavailableError('Discovery Book copy changed before settlement');
+        birthOnly ? true : undefined,
+        async (client, batch) => {
+          if (!batch.needsRefresh) await settleBooks(client, batch.books);
         },
       );
+      if (deferred.needsRefresh) {
+        await awaitRelayTransport(pool, awaitBookRefresh, 'visibility');
+        await withPhysicalDiscoveryTarget(
+          pool,
+          search,
+          target,
+          async (_client, index, oneServingCopy) => {
+            if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
+            await verifyDiscoveryBookBirthVisibility(
+              transport,
+              index,
+              deferred.books.map(({ action }) => action),
+            );
+          },
+          false,
+          undefined,
+          ordinaryHome,
+          true,
+          (client) => settleBooks(client, deferred.books),
+        );
+      }
+    }
     return effects;
   }
-  async function project(partition: number, input: readonly DiscoveryKey[], atLeast = 0n, repair = false) {
+  async function project(
+    partition: number,
+    input: readonly DiscoveryKey[],
+    atLeast = 0n,
+    repair = false,
+    births?: ReadonlySet<string>,
+  ) {
     const unique = new Map(
       input.map((input) => {
         const key = registry.key(input);
@@ -869,7 +943,12 @@ export function createDiscoveryProjection(options: {
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
         )
           throw new RangeError('Foreign discovery action');
-        await applyActions(actions, repair, null, !repair && actions.length > 0 ? { ordinaryHome: partition } : {});
+        await applyActions(
+          actions,
+          repair,
+          null,
+          !repair && actions.length > 0 ? { ordinaryHome: partition, births } : {},
+        );
       }
     }
   }

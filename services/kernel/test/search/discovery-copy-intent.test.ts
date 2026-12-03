@@ -28,21 +28,37 @@ test('retains the native Discovery intent and returns the original high water on
     ).rows[0]!.revision;
   try {
     await client.query('BEGIN');
-    const created = { retained: true, position: String(bookPosition), revision: '0', deleted: false, settled: false };
-    expect(await intent(book, bookPosition)).toEqual(created);
-    expect(await intent(book, bookPosition)).toEqual(created); // An unsettled dispatch can be retried.
+    const created = {
+      retained: true,
+      position: String(bookPosition),
+      revision: '0',
+      deleted: false,
+      settled: false,
+      bookWriteAttempt: expect.any(String),
+    };
+    const original = await intent(book, bookPosition);
+    const retry = await intent(book, bookPosition);
+    expect(original).toEqual(created);
+    expect(retry).toEqual(created);
+    expect(retry?.bookWriteAttempt).not.toBe(original?.bookWriteAttempt);
     await settled(book.id);
     const settledRevision = await authorityRevision();
-    expect(await intent(book, bookPosition)).toEqual({ ...created, retained: false, settled: true });
+    expect(await intent(book, bookPosition)).toEqual({
+      ...created,
+      retained: false,
+      settled: true,
+      bookWriteAttempt: null,
+    });
     expect(await intent(book, bookPosition - 1n, 0n, true, true)).toEqual({
       ...created,
       retained: false,
       settled: true,
+      bookWriteAttempt: null,
     });
     expect(await authorityRevision()).toBe(settledRevision);
     expect(await intent(book, bookPosition, 0n, false, true)).toEqual(created);
 
-    const removed = { ...created, deleted: true, position: String(bookPosition + 1n) };
+    const removed = { ...created, deleted: true, position: String(bookPosition + 1n), bookWriteAttempt: null };
     expect(await intent(book, bookPosition + 1n, 0n, true)).toEqual(removed);
     expect(await intent(book, bookPosition + 1n, 0n, false, true)).toEqual({ ...removed, retained: false });
     expect(await intent(book, bookPosition + 2n)).toEqual({ ...created, position: String(bookPosition + 2n) });

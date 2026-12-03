@@ -188,6 +188,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
           envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
         apply: async (envelopes) => {
           const subjects = new Set<string>(),
+            births = new Set<string>(),
             accounts = new Set<string>(),
             collections = new Set<string>(),
             spaces = new Set<string>();
@@ -221,6 +222,14 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 continue;
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
               if (changedSubject) subjects.add(event.subject);
+              if (
+                envelope.partition === partition &&
+                event.type === 'com.rezics.subject.created.v1' &&
+                lookupEventType(event.type)?.Check(event.data) === true &&
+                record(event.data) &&
+                event.data.id === event.subject
+              )
+                births.add(event.subject);
               if (event.type === 'com.rezics.rating.public_figure.changed.v1') {
                 const data = event.data;
                 if (
@@ -291,8 +300,11 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               )
                 collect(await projection.creditDependents({ staleRelease: event.data.digest }));
           // Only the event's own home inherits its captured outbox position.
-          for (const [home, group] of byHome)
-            await projection.project(home, group, home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n);
+          for (const [home, group] of byHome) {
+            const through = home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n;
+            if (home === partition && births.size) await projection.project(home, group, through, false, births);
+            else await projection.project(home, group, through);
+          }
           if (collections.size > 0 && projection.metadataProducers?.collection)
             await projection.projectOwner('collection', partition, [...collections]);
           if (spaces.size > 0 && projection.metadataProducers?.space)

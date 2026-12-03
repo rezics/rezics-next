@@ -1,5 +1,5 @@
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
-import type { OpenSearch } from './opensearch.ts';
+import { OpenSearchResponseTooLargeError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { DiscoveryRegistry } from './discovery.ts';
 import {
@@ -177,22 +177,100 @@ export function validateDiscoveryWriteReceipt(
   if (validateBulkResponse(response, target, actions, true)) throw new IndexWriteError([response]);
 }
 
-/** Native mixed writer. A conflict settles only an identical, actually search-visible keyed winner. */
+function needsWireSourceProof(value: unknown): boolean {
+  if (typeof value === 'string') return /^-?\d{16,}$/.test(value) && !Number.isSafeInteger(Number(value));
+  if (typeof value === 'number') return Number.isInteger(value) && !Number.isSafeInteger(value);
+  return value !== null && typeof value === 'object' && Object.values(value).some(needsWireSourceProof);
+}
+
+async function verifyOriginalBookSource(search: OpenSearch, index: string, action: AnyDiscoveryIndexAction) {
+  if (action.op !== 'index' || !search.verifyRefreshedSource)
+    throw new SearchUnavailableError('Exact Discovery Book source proof is unavailable');
+  const source = JSON.stringify(action.document);
+  if (!isDeepStrictEqual(JSON.parse(source), action.document))
+    throw new SearchUnavailableError('Exact Discovery Book source cannot be serialized');
+  await search.verifyRefreshedSource({ index, id: action.id, version: action.version, source });
+}
+
+/** Prove every original Book winner inside the caller's physical writer custody. */
+export async function verifyDiscoveryBookBirthVisibility(
+  search: OpenSearch,
+  index: string,
+  actions: readonly AnyDiscoveryIndexAction[],
+): Promise<void> {
+  type Reply = { _shards?: { total?: number }; hits?: { hits?: unknown[] } };
+  let observed: { status: number; body: Reply };
+  try {
+    observed = await search.request<Reply>(
+      'POST',
+      `/${index}/_search`,
+      {
+        size: actions.length,
+        version: true,
+        track_total_hits: false,
+        query: { ids: { values: actions.map(({ id }) => id) } },
+      },
+      { query: { allow_partial_search_results: false } },
+    );
+  } catch (error) {
+    if (!(error instanceof OpenSearchResponseTooLargeError) || !actions.length) throw error;
+    if (actions.length === 1) return verifyOriginalBookSource(search, index, actions[0]!);
+    // All subsets read after the same refresh. The caller settles only after
+    // the complete batch has proved its winners.
+    const middle = Math.floor(actions.length / 2);
+    await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(0, middle));
+    await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(middle));
+    return;
+  }
+  const { status, body } = observed;
+  assertCompleteSearch(body);
+  const hits = body.hits?.hits;
+  if (status !== 200 || body._shards?.total !== 1 || !Array.isArray(hits) || hits.length !== actions.length)
+    throw new SearchUnavailableError('Discovery Book publication is not search-visible');
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const hit of hits) {
+    if (!isRecord(hit) || typeof hit._id !== 'string' || hit._index !== index || byId.has(hit._id))
+      throw new SearchUnavailableError('Discovery Book publication winner changed');
+    byId.set(hit._id, hit);
+  }
+  for (const action of actions) {
+    const hit = byId.get(action.id);
+    if (action.op !== 'index' || !hit || String(hit._version) !== action.version.toString())
+      throw new SearchUnavailableError('Discovery Book publication winner changed');
+    // The general transport normalizes unsafe wire integers to strings.
+    // Compare the stored bytes wherever that could conceal a source type change.
+    if (needsWireSourceProof(action.document)) await verifyOriginalBookSource(search, index, action);
+    else if (!isDeepStrictEqual(hit._source, action.document))
+      throw new SearchUnavailableError('Discovery Book publication winner changed');
+  }
+}
+
+/** Native mixed writer. Only the original Book birth relay can defer the visibility proof. */
 export async function writeDiscoveryActions(
   search: OpenSearch,
   registry: DiscoveryRegistry,
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
-): Promise<void> {
+  deferVisibility?: true,
+): Promise<{ bulk: unknown; recoveryRefresh?: RefreshResponse; visibilityPending?: true } | undefined> {
   if (actions.length === 0) return;
   if (!search.bulkRaw) throw new TypeError('Discovery requires the native exact-version transport');
   const response = await search.bulkRaw<unknown>(
     discoveryBulkBody(registry, index, actions, { writeAlias: `${index}-write`, replayDeletes: true }),
-    { query: { refresh: 'wait_for', require_alias: true, wait_for_active_shards: 'all' } },
+    { query: { refresh: deferVisibility ? 'false' : 'wait_for', require_alias: true, wait_for_active_shards: 'all' } },
   );
-  if (!validateBulkResponse(response, index, actions, true)) return;
+  if (!validateBulkResponse(response, index, actions, true)) {
+    if (deferVisibility) return { bulk: response, visibilityPending: true };
+    return { bulk: response };
+  }
   const refreshed = await search.request<RefreshResponse>('POST', `/${index}/_refresh`);
   validateRefreshResponse(refreshed.status, refreshed.body);
+  if (deferVisibility) {
+    if (!isRecord(refreshed.body._shards) || refreshed.body._shards.total !== 1) return writeError([refreshed.body]);
+    // A bare bulk also needs to qualify its successful siblings.
+    await verifyDiscoveryBookBirthVisibility(search, index, actions);
+    return { bulk: response, recoveryRefresh: refreshed.body };
+  }
   if (!isRecord(response) || !Array.isArray(response.items)) return writeError([response]);
   const receiptItems: unknown[] = response.items;
   const conflicts = actions.filter((action, offset) => {
@@ -229,6 +307,7 @@ export async function writeDiscoveryActions(
     )
       return writeError([winner]);
   }
+  return { bulk: response, recoveryRefresh: refreshed.body };
 }
 
 export function validateRefreshResponse(status: number, response: unknown): void {

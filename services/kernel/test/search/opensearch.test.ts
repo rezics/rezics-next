@@ -555,3 +555,33 @@ test('streamed byte accounting and one native query stay fixed across three unre
     await native.request('DELETE', `/${index}`);
   }
 });
+
+test('the versioned source proof reads a large original body only from the refreshed native reader', async () => {
+  const index = 'exact-source-proof-' + crypto.randomUUID();
+  const id = 'discovery-v1:schema%3ABook:' + crypto.randomUUID();
+  const version = 9_007_199_254_740_997n;
+  const source = JSON.stringify({ payload: { text: '書'.repeat(1_500_000), number: 1e-7 } });
+  expect(Buffer.byteLength(source)).toBeGreaterThan(MAX_BYTES);
+  await native.request('PUT', '/' + index, {
+    settings: { number_of_shards: 1, number_of_replicas: 0, refresh_interval: '-1' },
+    mappings: { properties: { payload: { type: 'object', enabled: false } } },
+  });
+  try {
+    const identity = JSON.stringify({ _index: index, _id: id, version_type: 'external' }).slice(0, -1);
+    const write = await native.bulkRaw!<{ errors: boolean }>(
+      '{"index":' + identity + ',"version":' + version + '}}\n' + source + '\n',
+    );
+    expect(write.errors).toBeFalse();
+
+    const proof = { index, id, version, source };
+    await expect(native.verifyRefreshedSource!(proof)).rejects.toBeInstanceOf(OpenSearchError);
+    await native.request('POST', '/' + index + '/_refresh');
+    await native.verifyRefreshedSource!(proof);
+    await expect(native.verifyRefreshedSource!({ ...proof, version: version + 1n })).rejects.toBeInstanceOf(
+      OpenSearchError,
+    );
+    await unavailable(native.verifyRefreshedSource!({ ...proof, source: source.replace('1e-7', '2e-7') }));
+  } finally {
+    await native.request('DELETE', '/' + index);
+  }
+});
