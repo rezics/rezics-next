@@ -3,10 +3,7 @@ import { Pool } from 'pg';
 import type { Locator, Page, Route } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
-import { createNativeEconomyMarket } from '../../../../services/kernel/src/composition/economy-market.ts';
 import type { EconomyResult, WalletStatement } from '../../../../services/kernel/src/economy/contract.ts';
-import { createEconomyLedger } from '../../../../services/kernel/src/economy/ledger.ts';
-import { bookFixtureDatabase } from '../../../../services/kernel/test/economy/fixtures/book-reconciliation-native.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { nativeTest } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -87,6 +84,12 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
   };
   const itemId = `test-item-${crypto.randomUUID()}`;
   const stack = await startNativeWebStack({ economy });
+  // Kernel HTTP composition uses Reylo in the stack child. The case drives the owner stores against its test book.
+  const [{ createNativeMarket }, { createEconomyLedger }, { bookFixtureDatabase }] = await Promise.all([
+    import('../../../../services/kernel/src/economy/storage/market-runner.ts'),
+    import('../../../../services/kernel/src/economy/ledger.ts'),
+    import('../../../../services/kernel/test/economy/fixtures/book-reconciliation-native.ts'),
+  ]);
   const auth = await startAuthStack(stack);
   const buyer = await stack.authPersona('alice');
   const seller = await stack.authPersona('bob');
@@ -95,14 +98,15 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
 
   const pool = new Pool({ connectionString: stack.databaseUrl });
   try {
-    const market = createNativeEconomyMarket(pool, { bookId: economy.bookId, node: economy.node, ...economy.market });
-    const ledger = createEconomyLedger(bookFixtureDatabase(pool), economy.bookId);
+    const database = bookFixtureDatabase(pool);
+    const market = createNativeMarket(database, { bookId: economy.bookId, itemHomeId: economy.market.itemHomeId });
+    const ledger = createEconomyLedger(database, economy.bookId);
     value(await ledger.provisionAsset({ id: assetId, scale: 0, transferable: true }), 'Provision test points');
     value(
       await ledger.issue({ accountId: buyer.accountId, assetId, operationId: 'opening', amount: openingBalance }),
       'Issue buyer test points',
     );
-    expect(await market.custody.register({ itemId, holderId: seller.accountId, marketable: true })).toMatchObject({
+    expect(await market.item.register({ itemId, holderId: seller.accountId, marketable: true })).toMatchObject({
       kind: 'ok',
     });
     const itemPath = `${marketApi}/items/${itemId}`;
@@ -277,7 +281,7 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
       await page.close();
     }
 
-    expect(await market.custody.readItem(itemId)).toMatchObject({ holderId: buyer.accountId, generation: 2n });
+    expect(await market.item.readItem(itemId)).toMatchObject({ holderId: buyer.accountId, generation: 2n });
     expect(await read(stack, itemPath, 'alice')).toEqual({
       itemId,
       generation: '2',

@@ -2761,9 +2761,10 @@ fixtures; these stories do not claim visual, browser or native completion.
   The shared presentation renderer applies the Zone's appearance tokens around the configured document. A subject link
   leaves the Zone and uses the subject's global URL.
 - **Closed source routes:** Zone subject targets, saved-scope and mounted-Collection reads, and source preparation are
-  not exposed by the web routes. Direct `/zones/<id>/subjects/<subjectId>` URLs are not found while those capabilities
-  remain closed. The global header can clear its contextual Zone scope. Zone search inputs and source operations
-  require the matching capability.
+  gated by native admission. For direct `/zones/<id>/subjects/<subjectId>` URLs and their views, Web presents the
+  native `403 platform_closed` decision as a concealed 404 without reading the Global Subject.
+  The global header can clear its contextual Zone scope. Zone search inputs and source operations require the
+  matching capability.
 - **Bound:** A static route reads its selected page once and does not enumerate other Zones, subjects, or Collections.
   Private and unknown Zones render the same not-found outcome to an anonymous reader. Current read-time withholding is
   reflected in the next page and metadata response; page reads use `private, no-store` so an authorized response cannot
