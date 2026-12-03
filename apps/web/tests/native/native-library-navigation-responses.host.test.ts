@@ -34,8 +34,8 @@ function textOf(body: unknown): string {
   return JSON.stringify(body);
 }
 
-async function checkNavigationResponses() {
-  const fixture = await createNativeLibraryNavigationResponsesFixture(stack, auth);
+async function checkNavigationResponses(signal: AbortSignal) {
+  const fixture = await createNativeLibraryNavigationResponsesFixture(stack, auth, signal);
   expect(fixture.binding).toBeDefined();
   expect(fixture.binding.sourceIdentity).toMatch(/^(known|unknown)$/u);
   if (fixture.binding.sourceIdentity === 'known') {
