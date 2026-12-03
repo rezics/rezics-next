@@ -1,5 +1,5 @@
 import { websiteWorkerScopes } from './scripts/website-configuration.ts';
-import { releaseWebOutput } from './scripts/bundled-web-startup.ts';
+import { prebuiltSitemapFixture, releaseWebOutput } from './scripts/bundled-web-startup.ts';
 
 const releaseOutput = releaseWebOutput(process.env);
 const stagedRelease = releaseOutput && releaseOutput === process.env.NATIVE_WEB_PREVIEW_ROOT;
@@ -12,13 +12,14 @@ const nativeSitemapExportToken =
   process.env.REZICS_TEST_RUNTIME === '1' && process.env.WEB_TEST_STATE_INSTANCE_DIR
     ? process.env.NATIVE_WEB_SITEMAP_EXPORT_TOKEN
     : undefined;
+const nativeSitemapExport = prebuiltSitemapFixture(process.env) || Boolean(nativeSitemapExportToken);
 const nativeCollectionFilters =
   process.env.REZICS_TEST_RUNTIME === '1' && process.env.NATIVE_WEB_COLLECTION_FILTERS === '1';
 
 export default {
   worker: {
     name: 'rezics-web',
-    entrypoint: nativeSitemapExportToken ? './tests/native/sitemap-export-worker.ts' : './src/server.ts',
+    entrypoint: nativeSitemapExport ? './tests/native/sitemap-export-worker.ts' : './src/server.ts',
     compatibilityDate: '2026-10-25',
     triggers: [{ type: 'scheduled', schedule: '0 3 * * *' }],
     // Declaring the class with SQLite storage provisions its initial migration.
@@ -30,8 +31,8 @@ export default {
       ...(stagedRelease || process.env.AUTH_TEST_LOOPBACK_ORIGIN
         ? { AUTH_TEST_LOOPBACK_ORIGIN: fixtureBinding(process.env.AUTH_TEST_LOOPBACK_ORIGIN ?? '') }
         : {}),
-      ...(nativeSitemapExportToken
-        ? { NATIVE_WEB_SITEMAP_EXPORT_TOKEN: { type: 'text', value: nativeSitemapExportToken } }
+      ...(nativeSitemapExport
+        ? { NATIVE_WEB_SITEMAP_EXPORT_TOKEN: fixtureBinding(nativeSitemapExportToken ?? '') }
         : {}),
       ...(nativeCollectionFilters ? { COLLECTION_FILTERS: { type: 'text', value: 'true' } } : {}),
       BUILD_ID: { type: 'text', value: process.env.BUILD_ID ?? process.env.GITHUB_SHA ?? 'development' },

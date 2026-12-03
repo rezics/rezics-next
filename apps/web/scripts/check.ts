@@ -36,7 +36,8 @@ import { ensureLocalWorkerVars } from './dev-vars.ts';
 import { withCommandPhase } from '../../../services/kernel/scripts/command-phases.ts';
 import { compilePreparedWebPrograms } from './typecheck.ts';
 import { ensureMessagesReady } from './messages-ready.ts';
-import { releaseWebOutputEnv } from './bundled-web-startup.ts';
+import { prebuiltSitemapFixtureEnv, releaseWebOutputEnv } from './bundled-web-startup.ts';
+import { publicationFixtureSelection } from '../tests/native/publication-fixture-selection.ts';
 import { nativeViteEnvironment } from '../tests/native/vite-environment.ts';
 import {
   admitWebHostTestCommand,
@@ -730,8 +731,9 @@ export async function runWebHostTests(
   if (nativeFiles.length > 0) {
     try {
       if (env.NATIVE_WEB_BUNDLED_CLIENT === 'prebuild') {
+        const sitemap = selection && publicationFixtureSelection(selection)?.sitemap;
         await withPrebuiltWebBundle(
-          env,
+          { ...env, [prebuiltSitemapFixtureEnv]: sitemap ? '1' : undefined },
           (bundleEnv) => runNative(nativeFiles, bundleEnv, nativeExecution),
           execute,
           directory,
