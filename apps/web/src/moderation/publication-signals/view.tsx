@@ -7,7 +7,13 @@ import { threadLocation } from '../../threads/thread-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { BoardModerationHeader } from '../board-moderation-header';
 import { ModerationReadNotice, ModerationReference } from '../presentation';
-import { boardPublicationSignalsHref, type PublicationSignal, type PublicationSignalsPage } from './model';
+import {
+  boardPublicationSignalsHref,
+  type PublicationSignal,
+  type PublicationSignalsPage,
+  type PublicationSignalState,
+} from './model';
+import { PublicationSignalReview, type PreparePublicationSignalReview } from './review-control';
 
 const categories = {
   none: m.moderation_signals_category_none,
@@ -25,9 +31,13 @@ const dispositions = {
 function SignalRow({
   item,
   guard,
+  canCommand,
+  prepareReview,
 }: {
   item: PublicationSignal;
   guard: (event: MouseEvent<HTMLAnchorElement>) => void;
+  canCommand: (() => boolean) | undefined;
+  prepareReview: PreparePublicationSignalReview | undefined;
 }) {
   const heading = useId();
   const locale = getLocale();
@@ -86,6 +96,7 @@ function SignalRow({
             },
           ]}
         />
+        <PublicationSignalReview item={item} date={date} canCommand={canCommand} prepareReview={prepareReview} />
       </ContentItemFrame>
     </li>
   );
@@ -94,15 +105,21 @@ function SignalRow({
 export function PublicationSignalsView({
   boardId,
   cursor,
+  state = 'pending',
   page,
   isCurrent,
+  canCommand,
+  prepareReview,
   onRetry,
   onNavigate,
 }: {
   boardId: string;
   cursor?: string | undefined;
+  state?: PublicationSignalState | undefined;
   page: PublicationSignalsPage;
   isCurrent?: () => boolean;
+  canCommand?: (() => boolean) | undefined;
+  prepareReview?: PreparePublicationSignalReview;
   onRetry?: () => void;
   onNavigate?: (href: string) => void;
 }) {
@@ -116,7 +133,8 @@ export function PublicationSignalsView({
     onNavigate(event.currentTarget.getAttribute('href')!);
   };
   const ready = page.state === 'ready';
-  const restartHref = localizeHref(boardPublicationSignalsHref(boardId));
+  const queue = ready ? page.queue : state;
+  const restartHref = localizeHref(boardPublicationSignalsHref(boardId, undefined, queue));
   const first = (
     <a
       className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
@@ -145,14 +163,48 @@ export function PublicationSignalsView({
       />
       {ready ? (
         <>
+          <nav aria-label={m.moderation_signals_title()} className="flex min-w-0 flex-wrap gap-2">
+            {(['pending', 'reviewed'] as const).map((tab) => {
+              const label = tab === 'pending' ? m.moderation_filter_pending() : m.moderation_signals_reviewed();
+              const className = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+              return queue === tab ? (
+                <span key={tab} aria-current="page" className={buttonVariants({ variant: 'secondary', className })}>
+                  {label}
+                </span>
+              ) : (
+                <a
+                  key={tab}
+                  className={buttonVariants({ variant: 'outline', className })}
+                  href={localizeHref(boardPublicationSignalsHref(boardId, undefined, tab))}
+                  onClick={guard}
+                >
+                  {label}
+                </a>
+              );
+            })}
+          </nav>
           {page.items.length ? (
             <ol className="grid min-w-0 gap-3">
               {page.items.map((item) => (
-                <SignalRow key={item.id} item={item} guard={guard} />
+                <SignalRow
+                  key={item.id}
+                  item={item}
+                  guard={guard}
+                  canCommand={canCommand}
+                  prepareReview={
+                    queue === 'pending' && page.viewer.markReviewed === 'permitted' ? prepareReview : undefined
+                  }
+                />
               ))}
             </ol>
           ) : (
-            <p role="status">{page.nextCursor ? m.moderation_signals_sparse() : m.moderation_signals_empty()}</p>
+            <p role="status">
+              {page.nextCursor
+                ? m.moderation_signals_sparse()
+                : queue === 'pending'
+                  ? m.moderation_signals_empty()
+                  : m.moderation_signals_reviewed_empty()}
+            </p>
           )}
           {cursor || page.nextCursor || onRetry ? (
             <nav aria-label={m.moderation_signals_title()} className="flex flex-wrap gap-2">
@@ -160,7 +212,7 @@ export function PublicationSignalsView({
               {page.nextCursor ? (
                 <a
                   className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
-                  href={localizeHref(boardPublicationSignalsHref(boardId, page.nextCursor))}
+                  href={localizeHref(boardPublicationSignalsHref(boardId, page.nextCursor, queue))}
                   onClick={guard}
                 >
                   {m.threads_next_page()}

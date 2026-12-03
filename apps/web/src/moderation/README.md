@@ -290,9 +290,18 @@ Native dismissal advice may still permit resolving the report when its current t
 The standalone Board review destination at `/boards/{id}/moderation/signals` is reachable from admitted Board
 Reports and the Board Workbench. The read delegates authorization and target disclosure to the native
 `GET /v1/boards/{id}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
-10-item page. The route owns signed-in visit, Board/cursor, locale, and session replacement. Sparse continuation,
-denial, expiry, unavailability, and completed emptiness have different presentations.
+10-item page. The normal entry opens Pending. Reviewed opens the same Board's retained reviewed signals. Changing
+the queue starts at its first page, and pagination retains the current queue and opaque cursor. The route owns the
+signed-in visit, Board, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,
+unavailability and completed emptiness have different presentations.
 
 A rapid-posting signal shows its detection time and rule threshold with an exact Post and revision reference.
-The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded version separately through the exact revision reader and its current disclosure check. Optional automated assessment advice may disclose its category, confidence and priority
-without creating a report or a moderation command. Board rows retain native order.
+The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded
+version separately through the exact revision reader and its current disclosure check. Optional automated assessment
+advice may disclose its category, confidence and priority. Board rows retain native order.
+
+Only the native mark-reviewed advice and a current private command owner present Mark as reviewed. The POST uses
+the exact Board and signal IDs, the same-session CSRF token and one idempotency key. A lost response retains the
+original operands and sender for an explicit retry. A later refusal leaves the pending acknowledgement unresolved.
+The exact native confirmation replaces the button on that row, and keyboard activation hands focus to the receipt
+within the same visit. Refreshing Pending or navigating to Reviewed loads the current native disposition.

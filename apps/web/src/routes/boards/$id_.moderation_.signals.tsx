@@ -3,7 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import { createPrivateReaderLifetime } from '../../moderation/private-reader-lifetime';
-import { publicationSignalsReadKey, publicationSignalsSearch } from '../../moderation/publication-signals/model';
+import { markBoardPublicationSignalReviewed } from '../../moderation/publication-signals/action';
+import {
+  publicationSignalsReadKey,
+  publicationSignalsSearch,
+  type SendPublicationSignalReview,
+} from '../../moderation/publication-signals/model';
 import { preparePublicationSignalsRead } from '../../moderation/publication-signals/read';
 import { PublicationSignalsView } from '../../moderation/publication-signals/view';
 import { m } from '../../paraglide/messages.js';
@@ -11,6 +16,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
+import { csrfHeaders } from '../../threads/composer';
 
 export const Route = createFileRoute('/boards/$id_/moderation_/signals')({
   beforeLoad: requireSignedIn,
@@ -63,15 +69,23 @@ function BoardPublicationSignals() {
         : read.page;
   return (
     <PublicationSignalsView
+      key={read.readerBinding?.id}
       {...read.input}
       page={page}
       isCurrent={current}
+      canCommand={owner?.canCommand}
+      prepareReview={captureReviewSender}
       onNavigate={(href) => void router.navigate({ href })}
       onRetry={() => {
         if (!owner || owner.canRecover()) void router.invalidate({ sync: true });
       }}
     />
   );
+}
+
+function captureReviewSender(): SendPublicationSignalReview {
+  const headers = new Headers(csrfHeaders());
+  return (data) => markBoardPublicationSignalReviewed({ data, headers });
 }
 
 const subscribeIdle = () => () => {};

@@ -1,9 +1,11 @@
 import * as v from 'valibot';
+import { validateModerationKey } from '../command-intent';
 
 export const publicationSignalsPageSize = 10;
 
 const id = v.pipe(v.string(), v.uuid());
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
+const reviewState = v.picklist(['pending', 'reviewed']);
 const timestamp = v.pipe(
   v.string(),
   v.isoTimestamp(),
@@ -30,49 +32,90 @@ const row = v.object({
   windowSeconds: positiveInteger,
   threshold: positiveInteger,
   assessment: v.nullish(assessment),
+  reviewedAt: v.nullable(timestamp),
 });
 
 const page = v.object({
+  state: reviewState,
   items: v.pipe(v.array(row), v.maxLength(publicationSignalsPageSize)),
   nextCursor: v.nullable(cursor),
+  viewer: v.object({ markReviewed: v.picklist(['permitted', 'denied']) }),
 });
 
-const input = v.object({ boardId: id, cursor: v.optional(cursor) });
+const input = v.object({ boardId: id, cursor: v.optional(cursor), state: v.optional(reviewState) });
+const reviewInput = v.object({ boardId: id, signalId: id, idempotencyKey: v.string() });
+const reviewReceipt = v.object({ boardId: id, signalId: id, reviewedAt: timestamp });
 
 export type PublicationSignalsInput = v.InferOutput<typeof input>;
+export type PublicationSignalState = v.InferOutput<typeof reviewState>;
 export type PublicationSignal = v.InferOutput<typeof row>;
 export type PublicationSignalsPage =
-  | ({ state: 'ready' } & v.InferOutput<typeof page>)
+  | ({ state: 'ready'; queue: PublicationSignalState } & Omit<v.InferOutput<typeof page>, 'state'>)
   | { state: 'loading' | 'denied' | 'stale' | 'unavailable' };
+export type PublicationSignalReviewInput = v.InferOutput<typeof reviewInput>;
+export type PublicationSignalReviewResult =
+  | { state: 'reviewed'; receipt: v.InferOutput<typeof reviewReceipt> }
+  | { state: 'uncertain' | 'forbidden' | 'unavailable' };
+export type SendPublicationSignalReview = (
+  input: PublicationSignalReviewInput,
+) => Promise<PublicationSignalReviewResult>;
 
 export function parsePublicationSignalsInput(value: unknown): PublicationSignalsInput {
   return v.parse(input, value);
 }
 
-export function publicationSignalsSearch(search: Record<string, unknown>): { cursor?: string } {
-  const value = v.safeParse(cursor, search.cursor);
-  return value.success ? { cursor: value.output } : {};
+export function publicationSignalsSearch(search: Record<string, unknown>): Omit<PublicationSignalsInput, 'boardId'> {
+  const position = v.safeParse(cursor, search.cursor);
+  const state = v.safeParse(reviewState, search.state);
+  return {
+    ...(position.success ? { cursor: position.output } : {}),
+    ...(state.success ? { state: state.output } : {}),
+  };
 }
 
-export function publicationSignalsReadKey({ boardId, cursor }: PublicationSignalsInput): string {
-  return JSON.stringify(['board-publication-signals', boardId, cursor ?? null]);
+export function publicationSignalsReadKey({ boardId, cursor, state = 'pending' }: PublicationSignalsInput): string {
+  return JSON.stringify(['board-publication-signals', boardId, state, cursor ?? null]);
 }
 
-export function boardPublicationSignalsHref(boardId: string, cursor?: string): string {
+export function boardPublicationSignalsHref(
+  boardId: string,
+  cursor?: string,
+  state: PublicationSignalState = 'pending',
+): string {
   const path = `/boards/${encodeURIComponent(boardId)}/moderation/signals`;
-  return cursor ? `${path}?${new URLSearchParams({ cursor })}` : path;
+  const search = new URLSearchParams();
+  if (state !== 'pending') search.set('state', state);
+  if (cursor) search.set('cursor', cursor);
+  return search.size ? `${path}?${search}` : path;
 }
 
 /** Keep one native page. Reject mixed-board, duplicate or non-advancing pages rather than displaying prefixes. */
 export function decodePublicationSignalsPage(value: unknown, input: PublicationSignalsInput): PublicationSignalsPage {
   const result = v.safeParse(page, value);
   if (!result.success) return { state: 'unavailable' };
-  const { items, nextCursor } = result.output;
+  const { state: queue, items, nextCursor, viewer } = result.output;
   if (
+    queue !== (input.state ?? 'pending') ||
     (nextCursor !== null && nextCursor === input.cursor) ||
-    items.some((item) => item.boardId !== input.boardId) ||
+    items.some((item) => item.boardId !== input.boardId || (item.reviewedAt !== null) !== (queue === 'reviewed')) ||
     new Set(items.map((item) => item.id)).size !== items.length
   )
     return { state: 'unavailable' };
-  return { state: 'ready', items, nextCursor };
+  return { state: 'ready', queue, items, nextCursor, viewer };
+}
+
+export function parsePublicationSignalReviewInput(value: unknown): PublicationSignalReviewInput {
+  const parsed = v.parse(reviewInput, value);
+  validateModerationKey(parsed.idempotencyKey);
+  return parsed;
+}
+
+export function decodePublicationSignalReview(
+  value: unknown,
+  input: PublicationSignalReviewInput,
+): PublicationSignalReviewResult {
+  const result = v.safeParse(reviewReceipt, value);
+  if (!result.success || result.output.boardId !== input.boardId || result.output.signalId !== input.signalId)
+    return { state: 'uncertain' };
+  return { state: 'reviewed', receipt: result.output };
 }
