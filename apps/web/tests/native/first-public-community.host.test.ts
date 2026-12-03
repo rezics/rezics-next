@@ -337,27 +337,39 @@ async function leaveQuestionRealm(
 
 async function runQuestionJourney() {
   const evidence: unknown[] = [];
-  let stage = 'open the two ordinary Auth sessions';
+  let stage = 'open the ordinary Auth sessions';
   try {
     for (const device of ['desktop-keyboard', 'phone-touch'] as const) {
       const phone = device === 'phone-touch';
-      stage = `${device}: open the two ordinary Auth sessions`;
+      const mark = (value: string) => {
+        stage = `${device}: ${value}`;
+        console.info(`[CI-QA-01] ${stage}`);
+      };
       const options = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : undefined;
+      mark('auth-alice-context');
       const askerContext = await auth.newContext('alice', options);
       try {
+        mark('auth-bob-context');
         const responderContext = await auth.newContext('bob', options);
         try {
-          const asker = (await auth.signIn('alice', { context: askerContext })).continueOnPage();
-          const responder = (await auth.signIn('bob', { context: responderContext })).continueOnPage();
+          const asker = (
+            await auth.signIn('alice', {
+              context: askerContext,
+              onStage: (operation) => mark(`auth-alice-${operation}`),
+            })
+          ).continueOnPage();
+          const responder = (
+            await auth.signIn('bob', {
+              context: responderContext,
+              onStage: (operation) => mark(`auth-bob-${operation}`),
+            })
+          ).continueOnPage();
+          mark('auth-confirm-distinct-sessions');
           if (askerContext === responderContext) throw new Error('The asker and responder shared a browser session');
           if (phone && !(await asker.evaluate(() => navigator.maxTouchPoints > 0 && window.innerWidth <= 400)))
             throw new Error('The phone journey did not have a touch viewport');
           for (const page of [asker, responder]) page.setDefaultTimeout(25_000);
           const input = questionInput(phone);
-          const mark = (value: string) => {
-            stage = `${device}: ${value}`;
-            console.info(`[CI-QA-01] ${stage}`);
-          };
           const question = await openQuestionFromRealm({
             page: asker,
             web: origins.web,

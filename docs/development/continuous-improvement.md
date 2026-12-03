@@ -230,14 +230,15 @@ CI-QA-02 retains authority and recovery qualification for hidden selections.
 The [scoped native Web case](../../apps/web/tests/native/README.md#realm-question-and-answer-return)
 extends the CI-QA-01 entry with this mounted journey. Managed B run `mx6zrd0g-a023a9b3` confirmed desktop
 membership, question and reply publication, acceptance, the reply edit, and the exact Inbox return to
-the original Unread window. The case then stopped in the Answered Board segment. The isolated Board
-filter, revision read, return, and phone walk still need a managed witness. `5262482c4fed` makes the
-witness follow the Board's bounded visible continuation and retains fixed operation labels for the exact
+the original Unread window. The case then stopped in the Answered Board segment. `5262482c4fed` makes
+the witness follow the Board's bounded visible continuation and retains fixed operation labels for the exact
 row and historical revision. Seven Chromium fixture cases and seven focused Board checks passed.
 
-On `b377e7fe2c28a`, B `mx72v3gc-49eebb0d` reached the full desktop Answered Board return. It opened the
-selected historical revision, checked the immutable body, and returned to the exact reply and Board window.
-The same run stopped during the independent phone Auth session setup. The phone touch journey remains open.
+On `b377e7fe2c28a`, B `mx72v3gc-49eebb0d` completed the desktop walk. It read the selected historical
+revision, returned to the exact reply and Answered Board row and window, and left the Realm. The phone walk
+stopped during Alice's first sign-in attempt. The Auth fixture now verifies the signed-in shell and the visible
+account control at the active width. The receipt records the actor and fixed sign-in operation. The full phone
+journey still needs a managed witness.
 
 ### W36 · Find a Book and resume its exact saved block · P0
 
