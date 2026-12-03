@@ -1,12 +1,12 @@
 WITH retained AS MATERIALIZED (
-  SELECT o.book_rank_copy_cut AS original,
+  SELECT o.book_rank_copy_cut AS original,r.consumer,
     search.discovery_book_rank_copy_cut($4,$5) AS current
   FROM search.public_filter_observation o
   JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
   WHERE (o.partition_no,o.observation)=(0,$1) AND o.queried=$2 AND o.state='open'
     AND r.physical_target=$4 AND r.state='active'
 ), scope AS MATERIALIZED (
-  SELECT original,current,
+  SELECT original,current,consumer,
     (original->>'allocation'=current->>'allocation' AND original->>'lineage'=current->>'lineage'
       AND jsonb_array_length(original->'lanes')=4
       AND jsonb_array_length(current->'lanes')=4) IS TRUE AS same_writer
@@ -18,11 +18,16 @@ WITH retained AS MATERIALIZED (
   WHERE s.same_writer AND s.original IS DISTINCT FROM s.current
     AND (s.original->'lanes'->>l.lane)::bigint BETWEEN
       coalesce(clock.book_rank_floor,0) AND (s.current->'lanes'->>l.lane)::bigint
+), predicate AS MATERIALIZED (
+  SELECT search.book_rank_registered_predicate(consumer) AS filter FROM scope
+  WHERE same_writer AND original IS DISTINCT FROM current
 ), changed AS MATERIALIZED (
   SELECT copy.route,copy.source_id::text AS id,copy.position::text AS version,copy.deleted,
-    search.book_rank_filter_excludes(copy.book_rank_filter) AND
-      (copy.settled OR search.book_rank_filter_excludes(copy.book_rank_previous_filter)) AS disjoint
+    CASE WHEN copy.settled THEN search.book_rank_filter_excludes(copy.book_rank_filter,predicate.filter)
+      ELSE search.book_rank_filter_excludes(copy.book_rank_filter)
+        AND search.book_rank_filter_excludes(copy.book_rank_previous_filter) END AS disjoint
   FROM (SELECT * FROM lanes WHERE (SELECT count(*) FROM lanes)=4) lane
+  CROSS JOIN predicate
   CROSS JOIN LATERAL (
     SELECT c.route,c.source_id,c.position,c.deleted,c.settled,c.book_rank_filter,c.book_rank_previous_filter
     FROM search.discovery_copy c

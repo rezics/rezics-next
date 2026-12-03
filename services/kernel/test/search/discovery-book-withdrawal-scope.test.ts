@@ -769,7 +769,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           reserve: () => {},
           search: {
             async request() {
-              assert.fail('A lane move with no changed Book needs no engine read');
+              assert.fail('This cut only has changes outside the query');
             },
             async bulk() {
               assert.fail('Ranking never writes to the index');
@@ -792,6 +792,66 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       assert.deepEqual(await rankDelta(), { status: 'stable' });
       assert.equal((await readFinal()).status, 'observed');
       await q('ROLLBACK TO stable_book_rank');
+
+      const predicate = { keywords: wideTags, wordCount: { unit: '1', gte: 100 } };
+      assert.deepEqual(
+        (await q('SELECT search.book_rank_registered_predicate($1) AS predicate', clauses(child))).rows[0]?.predicate,
+        predicate,
+      );
+      for (const [evidence, excluded] of [
+        [{ keywords: [unrelatedTag], wordCount: null }, true],
+        [{ keywords: null, wordCount: [10, 99] }, true],
+        [{ keywords: [tagged], wordCount: [10, 100] }, false],
+        [{ keywords: null, wordCount: [150, 100] }, false],
+        [{ keywords: [unrelatedTag, null], wordCount: null }, false],
+        [{ keywords: null, wordCount: null }, false],
+      ] as const) {
+        assert.equal(
+          (
+            await q(
+              'SELECT search.book_rank_filter_excludes($1::jsonb,$2::jsonb) AS excluded',
+              JSON.stringify(evidence),
+              JSON.stringify(predicate),
+            )
+          ).rows[0]?.excluded,
+          excluded,
+        );
+      }
+      await q('SAVEPOINT settled_disjoint_book');
+      const outsideBook = newId(route);
+      assert.equal(
+        (
+          await retainDiscoveryCopyIntent(client, { id: outsideBook, route, kind: 'schema:Book' }, target, {
+            position: 1n,
+            revision: 1n,
+            deleted: false,
+            repair: false,
+            bookRankFilter: { keywords: [unrelatedTag], wordCount: [150, 300] },
+          })
+        )?.retained,
+        true,
+      );
+      assert.deepEqual(await rankDelta(), { status: 'unproven' });
+      assert.equal(
+        (
+          await q(
+            `UPDATE search.discovery_copy SET settled=true
+             WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,'schema:Book')`,
+            route,
+            outsideBook,
+            target.prefix,
+            target.generation,
+          )
+        ).rowCount,
+        1,
+      );
+      const outside = await rankDelta();
+      assert.equal(outside.status, 'disjoint');
+      assert.equal(
+        (await withBookRankFinalCuts(context, queried, execution, outside.cuts, readFinal)).status,
+        'observed',
+      );
+      await q('ROLLBACK TO settled_disjoint_book');
       // Changes after the PIT's retained cut must be rejected by the exact statement
       // that finishes the page, even when all existing Source evidence still holds.
       await q('SELECT search.advance_discovery_book_rank($1,1,false)', physicalTarget);

@@ -14,11 +14,11 @@ import { encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 
 const statement = {
-  name: 'search_discovery_book_rank_delta_v2',
+  name: 'search_discovery_book_rank_delta_v3',
   text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
 };
 const maximumChangedBooks = 24;
-const discoveryDeltaKeys = 15;
+const discoveryDeltaKeys = 16;
 const possible = 'book_rank_possible';
 const disjoint = 'book_rank_disjoint';
 

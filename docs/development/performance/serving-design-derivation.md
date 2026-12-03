@@ -540,6 +540,16 @@ Keep that distinction when using the copied keys to check the original ranked pr
 moved cut only under the pinned ranking contract or with an exact current prefix proof. Direct
 engine changes also need independent physical evidence.
 
+For a moved Book cut, Search reads the filter from the registration's immutable child
+definition. A settled copy with a complete keyword set disjoint from the requested tags
+or a unit-one count interval outside the requested range needs no further engine query.
+The bounded changed-copy inventory, original PIT scores and native FINAL still govern
+the retained page. When neither dimension can exclude a possible match, Search uses
+the existing engine check. Unsettled copies use the
+generation-wide gate. The native control finished a page after a disjoint settlement
+without an engine query and withheld the same page while the write remained pending.
+[Changed-copy control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
 The first PIT opener supported an optional managed-copy cut with the retained
 observation. The existing owner read captures four lane revisions, allocation and restore
 lineage before dispatch. The existing receipt write compares the same fields after dispatch,
