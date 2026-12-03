@@ -159,9 +159,11 @@ still need the combined installed receipt.
 
 The prior production service worker precached 23 resources totaling 8.12 MB uncompressed. Eight locale emoji
 datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
-control in `6b6ad1bab97b`. A bounded slow Chromium probe reopened the sealed editor from a known bookmark after
-a candidate update failed. The mounted online editor still needs to show that usable bookmark while an update
-installs and distinguish a failed update from initial preparation. Host B `mx6v86i7-d85806dd` proved grant,
+control in `6b6ad1bab97b`. A focused Chromium fixture mounted the Studio control and opened the encrypted
+draft through the same bookmark while an update was held and again after HTTP 503. It checked the older worker's
+scoped activation and exact cache entries before both opens. Retry fetched and activated the replacement, which
+served the same draft offline. A fresh profile showed first-install failure and Retry before any bookmark appeared.
+Host B `mx6v86i7-d85806dd` proved grant,
 sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 

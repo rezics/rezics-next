@@ -1,6 +1,7 @@
 import { deviceDraftAddress, type DeviceDraftScope } from './device-draft';
 
 const shell = '/studio-offline/';
+const script = shell + 'worker.js';
 
 export function deviceDraftOfflineHref(scope: DeviceDraftScope) {
   const { accountId, authorizationEpoch, projectId, postId } = scope;
@@ -23,21 +24,33 @@ export function deviceDraftOfflineScope(hash: string): DeviceDraftScope | null {
 
 export type DeviceDraftOfflinePreparation = 'ready' | 'failed' | 'cancelled';
 
-/** Observe the worker returned for this registration, independently of the Studio document's scope. */
+/** Report the usable scoped worker separately from the outcome of this installation or update. */
 export function prepareDeviceDraftOffline(
   signal: AbortSignal,
-  container?: Pick<ServiceWorkerContainer, 'register'>,
+  onAvailability: (available: boolean) => void,
+  container?: Pick<ServiceWorkerContainer, 'getRegistration' | 'register'>,
 ): Promise<DeviceDraftOfflinePreparation> {
   if (signal.aborted) return Promise.resolve('cancelled');
   return new Promise((resolve) => {
+    let registration: ServiceWorkerRegistration | undefined;
+    let incumbent: ServiceWorker | null = null;
     let worker: ServiceWorker | undefined;
+    let available: boolean | undefined;
     let finished = false;
+
+    function reportAvailability(next: boolean) {
+      if (available === next) return;
+      available = next;
+      onAvailability(next);
+    }
 
     function finish(result: DeviceDraftOfflinePreparation) {
       if (finished) return;
       finished = true;
+      registration?.removeEventListener('updatefound', updateFound);
       worker?.removeEventListener('statechange', changed);
       signal.removeEventListener('abort', cancelled);
+      if (result === 'ready') reportAvailability(true);
       resolve(result);
     }
 
@@ -50,22 +63,59 @@ export function prepareDeviceDraftOffline(
       finish('cancelled');
     }
 
-    async function register() {
+    function watch(candidate: ServiceWorker | null | undefined) {
+      if (!candidate || worker || finished) return;
+      worker = candidate;
+      worker.addEventListener('statechange', changed);
+      changed();
+    }
+
+    function updateFound() {
+      if (!registration) return;
+      const { installing, waiting, active } = registration;
+      watch(installing ?? waiting ?? (active !== incumbent ? active : null));
+    }
+
+    async function prepare() {
       try {
         const source = container ?? (typeof navigator === 'undefined' ? undefined : navigator.serviceWorker);
         if (!source) return finish('failed');
-        const registration = await source.register(shell + 'worker.js', { scope: shell });
+        const existing = await source.getRegistration(shell);
         if (finished) return;
-        worker = registration.installing ?? registration.waiting ?? registration.active ?? undefined;
-        if (!worker) return finish('failed');
-        worker.addEventListener('statechange', changed);
-        changed();
+        const existingWorker = existing?.installing ?? existing?.waiting ?? existing?.active;
+        if (
+          existing &&
+          existing.scope === new URL(shell, existing.scope).href &&
+          existingWorker?.scriptURL === new URL(script, existing.scope).href
+        ) {
+          registration = existing;
+          incumbent = existing.active;
+          reportAvailability(incumbent?.state === 'activated' && incumbent.scriptURL === existingWorker.scriptURL);
+          registration.addEventListener('updatefound', updateFound);
+          updateFound();
+          if (worker) return;
+          if (incumbent?.state === 'activating') return watch(incumbent);
+          // Registering an unchanged address can return the incumbent after a failed update.
+          await registration.update();
+          if (finished || worker) return;
+          updateFound();
+          if (worker) return;
+        } else {
+          reportAvailability(false);
+          const registered = await source.register(script, { scope: shell });
+          if (finished) return;
+          registration = registered;
+          reportAvailability(registered.active?.state === 'activated');
+        }
+        const candidate = registration.installing ?? registration.waiting ?? registration.active;
+        if (candidate) watch(candidate);
+        else finish('failed');
       } catch {
-        finish('failed');
+        if (!worker) finish('failed');
       }
     }
 
     signal.addEventListener('abort', cancelled, { once: true });
-    void register();
+    void prepare();
   });
 }
