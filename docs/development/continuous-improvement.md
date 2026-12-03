@@ -101,7 +101,10 @@ member readback. [Discovery and existing-link acceptance](../research/collection
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
 selects the exact Space without paging or writing attendance. Fifteen focused Web cases passed 130 assertions for
 the current member, account replacement, membership loss and Global-only XP admission. Space attendance worked
-while Space XP and history stayed withheld. The ordinary deployed browser menu and visit remain open for acceptance.
+while Space XP and history stayed withheld. The published Storybook follows the exact Check-in address but does
+not exercise the Space More menu. Progression and Realm Web own the mounted witness from that menu. The current
+member enters the selected Space without a write, then records one attendance command for the exact Space.
+With a Global-only grant the Space controls send no XP or history request.
 [Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
@@ -158,6 +161,8 @@ unlinked private Book and binds a public Subject from another home through Studi
 An anonymous Subject visit must omit the Book until activation. After the author explicitly publishes one
 selected chapter, the same anonymous Subject must lead to the exact release, occurrence and body digest.
 Studio and Content retain the stale write and post-publication rejection checks.
+The [installed case](../../apps/web/tests/native/hosted-book-journey.host.test.ts) landed in `97b57849d854`.
+The direct Content regression covers the opening's exact revision, replay and both publication boundaries.
 
 ### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
 
@@ -183,6 +188,10 @@ R2, both export comparisons and reuse. After withdrawal, the open reader display
 removed the old content and transfer controls. The old witness expected the fresh-route not-found message in
 the retained tab. `9950ab3e533d` checks the open tab's unavailable notice and removal, with no new download.
 The native export 404 and a fresh visit to the same address remain separate checks in the pending verdict.
+A `mx758ar0-57ab7121` stopped before any browser assertion when sustained memory pressure interrupted Web
+prebuild. B built the same production inputs for QA and Studio. The supported runner keeps that bundle within
+its original invocation, so the corrected W38 and Book cases use one new prebuild on B under the existing
+resource guards.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -215,7 +224,11 @@ private Web grant and exact head while the hint reports offline, and verifies a 
 quarantine it tests an intact Alice bookmark against a newer locally simulated epoch and against a real Bob
 sign-in with the epoch held constant. It checks the current standalone policy during a real transport cut with
 the hint online, then changes only the hint and recovers the same draft with its passphrase. The existing
-installed verifier owns the native run.
+installed verifier owns the native run. B `mx759pmw-83d10455` reached the real grant and exact head with the
+offline hint, activated the worker, and made offline edits after a real transport cut. The Save control stayed
+disabled. The case timed out obtaining the offline bookmark before reopening the standalone shell. The owner
+is checking that the bookmark preparation completed and whether the control was withdrawn after the cut.
+The later foreign account, epoch and revocation checks remain unreached on this run.
 
 ### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
@@ -284,6 +297,21 @@ journey still needs a managed witness. B `mx73zdpx-18deca26` passed both desktop
 and question creation. It stopped in the combined reply stage, before answer selection. The witness now
 confirms the mounted editor and exact parent for each reply, then records the native POST status, independent
 Post readback, and visibility of the exact reading row as separate operations. Both receipts remain available.
+
+B `mx759pmw-83d10455` completed the desktop walk again on `a8603f8b53ad`. On the phone both distinct
+replies returned native 201 and an independent current Post read returned 200 for each. The first reply became
+visible. The second never met the exact mounted row assertion. Thread and Board own replay of the writer's
+response, current reading page, composer acknowledgement and exact row visibility. The phone acceptance,
+historical revision and Answered Board return remain open.
+
+### WEB-REALM-HOME-EMPTY · Find a discussion Board from an empty Realm feed · routed verified
+
+`b76d680d0aa48` links the complete empty feed to Categories when the current projection contains a readable
+public discussion Board. BrowserOS completed the public keyboard story to the exact Reading together Board.
+A separate 390-pixel Chromium replay recorded trusted touch on Categories and the same Board link. The Board
+showed the normal signed-out guidance to start a thread. The reviews-only control had no contextual discussion
+link and exposed the review Board through Categories. Both checks used the committed public
+Storybook fixtures. [Discussion destination](https://storybook.rezics.com/?path=/story/community-realms-realm-directory--quiet-realm-discussion)
 
 ### W36 · Find a Book and resume its exact saved block · verified
 
@@ -379,6 +407,19 @@ and independent keyboard and touch replays for both seller stories at 1280 and 3
 [Seller lifecycle](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-lifecycle) ·
 [Cancellation refusal](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-cancellation-rejected) ·
 [Retained 250 bps buyer example](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--sealed-bid-receipt)
+
+### CI-ECON-02 · Find the granted wallet from the ordinary account menu · P1
+
+Economy and Web own the missing entry from the signed-in shell. Use the existing current-account Economy
+operations to disclose a destination without reading wallet balances or trades from the shell. Qualify desktop
+and phone. An ungranted, signed-out or revoked reader gets no entry or account data. The direct route keeps
+its existing authority and the test points contract.
+
+### CI-ECON-03 · Review a fixed-price listing before and after expiry · P2
+
+Fixed-price Market owns the public Storybook fixture that pairs a fixed past expiry with a confirmable mock
+purchase. The active listing should have a verifiable future expiry. The separate expired state should explain
+unavailability and issue no purchase command. Keep native timestamp, generation and permission checks.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
