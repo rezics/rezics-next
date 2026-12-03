@@ -115,8 +115,52 @@ test('workbench is a signed-in route and keeps catalogue off a board scope', () 
     workbenchCaseHref({ kind: 'appeal', id: appealId }, workbenchSearch({ board: boardId, queue: 'appeals' })),
   ).toContain(`case=${appealId}`);
   expect(workbenchCaseHref({ kind: 'report', id: reportId }, workbenchSearch({ scope: 'catalogue' }))).toBe(
-    '/moderation/catalogue',
+    `/moderation/catalogue?reportId=${reportId}`,
   );
+});
+
+test('catalogue row links send only their own exact report ID to the localized case page', async () => {
+  const anotherReportId = '0192f3a0-6c1e-7b2a-9d4e-000000000402';
+  const search = workbenchSearch({
+    scope: 'catalogue',
+    queue: 'resolved',
+    cursor: 'workbench-frontier+/2',
+    directory: true,
+    directoryCursor: 'discovery-frontier',
+  });
+  const resolved = { ...report, outcome: 'dismissed' as const, resolvedAt: '2026-10-28T11:00:00.000Z' };
+  const native = source({
+    async catalogueReports() {
+      return {
+        reports: [
+          { ...resolved, target: { kind: 'subject', id: 'subject-1' } },
+          { ...resolved, id: anotherReportId, target: { kind: 'subject', id: 'subject-2' } },
+        ],
+        next: 'next-workbench-frontier',
+      };
+    },
+  });
+  const page = await readWorkbench(native, search);
+  const openings: { id: string; href: string }[] = [];
+  const loaded = await mount(
+    <WorkbenchView page={page} onSearch={() => undefined} onOpenCase={({ id }, href) => openings.push({ id, href })} />,
+  );
+
+  for (const id of [reportId, anotherReportId]) {
+    const link = [...loaded.querySelectorAll('a')].find(
+      (candidate) => candidate.getAttribute('aria-label') === m.moderation_workbench_open_case({ id }),
+    );
+    expect(link?.getAttribute('href')).toBe(`/en/moderation/catalogue?reportId=${id}`);
+    await act(async () => link?.click());
+  }
+  expect(openings).toEqual([
+    { id: reportId, href: `/en/moderation/catalogue?reportId=${reportId}` },
+    { id: anotherReportId, href: `/en/moderation/catalogue?reportId=${anotherReportId}` },
+  ]);
+  expect(workbenchCaseHref({ kind: 'report', id: 'report+/2?#' }, search)).toBe(
+    '/moderation/catalogue?reportId=report%2B%2F2%3F%23',
+  );
+  expect(workbenchCaseHref({ kind: 'appeal', id: appealId }, search)).toBe('/moderation/catalogue');
 });
 
 test('board queues stay distinct, continue with the native cursor, and never call catalogue', async () => {
@@ -167,6 +211,7 @@ test('catalogue denial stays denied without cases, and catalogue appeals do not 
 test('the workbench view covers preparation, empty, denied, unavailable recovery and a case link', async () => {
   const searches: unknown[] = [];
   const retries: number[] = [];
+  const moves: string[] = [];
   const search = workbenchSearch({ board: boardId, queue: 'reports' });
   const preparing = await mount(<WorkbenchPreparing />);
   expect(preparing.textContent).toContain(m.moderation_workbench_preparing());
@@ -210,6 +255,7 @@ test('the workbench view covers preparation, empty, denied, unavailable recovery
         next: 'native-report-cursor',
       }}
       onSearch={(value) => searches.push(value)}
+      onWindowMove={(move) => moves.push(move)}
     />,
   );
   const link = loaded.querySelector(`a[href*="/moderation/cases/${reportId}"]`);
@@ -219,5 +265,5 @@ test('the workbench view covers preparation, empty, denied, unavailable recovery
   await act(async () => {
     [...loaded.querySelectorAll('button')].find((button) => button.textContent === m.threads_next_page())?.click();
   });
-  expect(searches.at(-1)).toMatchObject({ cursor: 'native-report-cursor', board: boardId, queue: 'reports' });
+  expect(moves).toEqual(['next']);
 });

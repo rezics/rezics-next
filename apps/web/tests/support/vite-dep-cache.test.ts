@@ -79,18 +79,18 @@ test('the installed Elysia graph fails first on typebox/type and resolves it thr
   );
 });
 
-test('client optimizer inputs and the browser shim mapping are part of the shared cache identity', () => {
+test('client optimizer inputs and the shared shim mapping are part of the cache identity', () => {
   expect(webViteOptimizerIdentity.client).toBe(webViteTestClientOptimizeDeps);
   expect(webViteOptimizerIdentity.client.include).toEqual(
     expect.arrayContaining(['typebox/type', 'typebox/compile', 'typebox/system']),
   );
   expect(webViteOptimizerIdentity.walkClient.noDiscovery).toBe(true);
   expect(webViteOptimizerIdentity.walkClient.include).toContain('@base-ui/react/*');
-  expect(webViteOptimizerIdentity.clientResolveAliases).toHaveLength(1);
-  expect(webViteOptimizerIdentity.clientResolveAliases[0]?.replacement).toBe('react');
+  expect(webViteOptimizerIdentity.selectorShimAliases).toHaveLength(1);
+  expect(webViteOptimizerIdentity.selectorShimAliases[0]?.replacement).toBe('react');
   const withoutShimAlias = {
     ...webViteOptimizerIdentity,
-    clientResolveAliases: [],
+    selectorShimAliases: [],
   };
   expect(hashViteDepCacheIdentity({ lockBytes: 'lock', optimizer: webViteOptimizerIdentity })).not.toBe(
     hashViteDepCacheIdentity({ lockBytes: 'lock', optimizer: withoutShimAlias }),

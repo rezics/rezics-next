@@ -6,6 +6,7 @@ import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { boardReturnMatches } from './board-navigation';
 import { Byline } from './byline';
 import { NativeDocumentImage } from './document-media';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
@@ -20,6 +21,7 @@ export function ExactRevisionView({
   identity,
   page,
   historyReturn,
+  boardReturn,
   onRetry,
   readingIdentity,
   isReadingCurrent,
@@ -27,6 +29,7 @@ export function ExactRevisionView({
   identity: ExactRevisionIdentity;
   page: ExactRevisionState;
   historyReturn?: HistoryReturnTarget;
+  boardReturn?: string;
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
@@ -39,8 +42,14 @@ export function ExactRevisionView({
   ) {
     page = { state: 'unavailable', status: 404 };
   }
+  const origin =
+    page.state === 'ready' && boardReturn && boardReturnMatches(boardReturn, page.thread.boardId, locale)
+      ? boardReturn
+      : undefined;
   const fallbackHref =
-    page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+    page.state === 'ready'
+      ? threadLocation(locale, page.thread, undefined, page.revision.id, undefined, origin)
+      : undefined;
   return (
     <ContentItemFrame
       as="article"

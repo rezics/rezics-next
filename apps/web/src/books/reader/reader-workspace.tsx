@@ -5,6 +5,7 @@ type ReaderWorkspaceProps = {
   headingId: string;
   headingRef: Ref<HTMLHeadingElement>;
   title: ReactNode;
+  titleNote?: string | null;
   titleLabel?: ReactNode;
   identity?: ReactNode;
   contents?: ReactNode;
@@ -24,6 +25,7 @@ export function ReaderWorkspace({
   headingId,
   headingRef,
   title,
+  titleNote,
   titleLabel,
   identity,
   contents,
@@ -36,6 +38,7 @@ export function ReaderWorkspace({
   pinReadingPosition,
   mobileToolsHidden,
 }: ReaderWorkspaceProps) {
+  const titleNoteId = titleNote ? `${headingId}-note` : undefined;
   return (
     <section
       ref={rootRef}
@@ -55,11 +58,17 @@ export function ReaderWorkspace({
           <h1
             ref={headingRef}
             id={headingId}
+            aria-describedby={titleNoteId}
             tabIndex={-1}
             className="min-w-0 max-w-[34ch] rounded-sm font-work-title text-2xl font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-4xl"
           >
             {title}
           </h1>
+          {titleNote ? (
+            <p id={titleNoteId} className="text-sm leading-relaxed text-muted-foreground">
+              {titleNote}
+            </p>
+          ) : null}
         </div>
       </header>
       {controls}

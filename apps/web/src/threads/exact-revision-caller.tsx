@@ -221,6 +221,7 @@ export function ExactRevisionCaller({
   loading,
   onRetry,
   historyReturnToken,
+  boardReturn,
 }: {
   visit: ExactRevisionVisit;
   identity: ExactRevisionIdentity;
@@ -229,6 +230,7 @@ export function ExactRevisionCaller({
   loading: boolean;
   onRetry: () => void;
   historyReturnToken?: string;
+  boardReturn?: string;
 }) {
   const queryClient = useQueryClient();
   const source = historicalReaderSource(queryClient);
@@ -324,6 +326,7 @@ export function ExactRevisionCaller({
         identity={identity}
         page={page}
         {...(historyReturn ? { historyReturn } : {})}
+        {...(boardReturn ? { boardReturn } : {})}
         onRetry={retry}
         readingIdentity={visit}
         isReadingCurrent={() =>

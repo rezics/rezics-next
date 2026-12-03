@@ -1,7 +1,8 @@
-import type { BoardPageResponse, ReadingPageResponse } from '@rezics/client';
-import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import type { BoardPageResponse, KernelClient, ReadingPageResponse } from '@rezics/client';
+import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
+import { storyAccountId, storyViewerId } from './identities';
 import { authoredReadingPage } from './thread-reading-page';
 import recordedSubject from '../recorded/subject.json';
 
@@ -9,6 +10,10 @@ import recordedSubject from '../recorded/subject.json';
 const id = (value: number) => `0193c100-0000-7000-8000-${String(value).padStart(12, '0')}`;
 export const conversationBoardId = id(1);
 export const largeConversationBoardId = id(2);
+export const questionBoardId = id(3);
+export const questionBoardTitle = 'Questions about translation';
+const answeredQuestionCursor = (sort: string) => `questions/${sort}/answered+next==`;
+export const questionBoardAnsweredCursor = answeredQuestionCursor('hot');
 export const largeConversationBoardTitle = 'The translation forum';
 export const largeBoardThreadCount = 246;
 export const largeThreadReplyCount = 237;
@@ -153,6 +158,85 @@ export const conversationUntitled = thread(
   null,
   'A question from the margins: what did you notice on your last reading?',
 );
+
+function questionOpening(index: number, title: string, body: string, authorId: string): Thread {
+  const value = thread(index, title, body);
+  return {
+    ...value,
+    boardId: questionBoardId,
+    authorId,
+    firstPost: { ...value.firstPost, boardId: questionBoardId, authorId },
+  };
+}
+
+function questionReply(value: Thread, index: number, body: string): AvailablePost {
+  return { ...post(value.id, index, body, value.firstPost.id), boardId: questionBoardId };
+}
+
+export const questionThread = questionOpening(
+  5,
+  'Which translation keeps the repeated line?',
+  'I found two translations in the library. Which translation repeats the line at the end of each visit?',
+  storyViewerId,
+);
+export const unansweredQuestionThread = questionOpening(
+  6,
+  'Where can I find the translator’s notes?',
+  'My edition has a short introduction. Is there a translation with notes on the recurring imagery?',
+  authors[1]!.id,
+);
+export const otherAuthorsQuestionThread = questionOpening(
+  7,
+  'Does the illustrated edition use the original translation?',
+  'I would like to compare the original translation with the edition we borrowed for the reading group.',
+  authors[2]!.id,
+);
+export const questionReplyTexts = [
+  'The library translation repeats the line at the end of all three visits.',
+  'The revised translation keeps the repeated line and restores the pause before it.',
+] as const;
+export const questionReplies = questionReplyTexts.map((body, index) =>
+  questionReply(questionThread, 101 + index, body),
+);
+const otherAuthorsAnswer = questionReply(
+  otherAuthorsQuestionThread,
+  141,
+  'The copyright page credits the original translation. The new illustrator is listed separately.',
+);
+const questionThreads = [otherAuthorsQuestionThread, questionThread, unansweredQuestionThread];
+
+type AcceptedAnswerResource = ReturnType<KernelClient['threads']>['accepted-answer'];
+type QuestionSelection = NonNullable<Awaited<ReturnType<AcceptedAnswerResource['get']>>['data']>;
+type QuestionCommand = Parameters<AcceptedAnswerResource['put']>[0];
+type QuestionStatus = NonNullable<BoardPageResponse['questions']>[number]['status'];
+
+const questionSelections = new Map<string, QuestionSelection>();
+const questionCommands = new Map<string, string>();
+
+function answerReference(post: AvailablePost) {
+  return { postId: post.id, revisionId: post.revisionId };
+}
+
+export function resetQuestionExamples() {
+  questionSelections.clear();
+  questionCommands.clear();
+  for (const value of questionThreads) accepted.delete(value.id);
+  questionSelections.set(otherAuthorsQuestionThread.id, {
+    selectionId: id(91),
+    answer: answerReference(otherAuthorsAnswer),
+  });
+}
+
+export function seedAcceptedQuestionAnswer(index = 0) {
+  const answer = questionReplies[index];
+  if (!answer) throw new Error('The accepted answer fixture must identify a supplied reply');
+  questionSelections.set(questionThread.id, { selectionId: id(92), answer: answerReference(answer) });
+}
+
+function questionViewer(request: Request): string | undefined {
+  return request.headers.get('authorization') === 'Bearer recorded-story-token' ? storyAccountId() : undefined;
+}
+
 const boardTopics = [
   'The translation we borrowed from the library',
   'An illustrated edition with unusually generous margins',
@@ -235,6 +319,7 @@ const board: BoardPageResponse['board'] = {
   availability: 'available',
   createdAt,
 };
+const questionBoard = { ...board, id: questionBoardId, title: questionBoardTitle };
 
 export const conversationDiscussionReplies = [
   post(
@@ -288,6 +373,57 @@ export function resetConversationExamples() {
   watching.clear();
 }
 
+function suppliedQuestionReplies(value: Thread): AvailablePost[] {
+  return value.id === questionThread.id
+    ? questionReplies
+    : value.id === otherAuthorsQuestionThread.id
+      ? [otherAuthorsAnswer]
+      : [];
+}
+
+function publicQuestionReplies(value: Thread): AvailablePost[] {
+  return [...suppliedQuestionReplies(value), ...(accepted.get(value.id) ?? [])].filter(
+    (reply) => reply.visibility === 'published',
+  );
+}
+
+function selectedQuestionReply(value: Thread): AvailablePost | undefined {
+  const answer = questionSelections.get(value.id)?.answer;
+  if (!answer) return;
+  return publicQuestionReplies(value).find(
+    ({ id, revisionId }) => id === answer.postId && revisionId === answer.revisionId,
+  );
+}
+
+function questionStatusOf(value: Thread): QuestionStatus {
+  if (selectedQuestionReply(value)) return 'answered';
+  return publicQuestionReplies(value).length > 0 ? 'unaccepted' : 'no-public-replies';
+}
+
+function questionWindow(request: Request) {
+  const search = new URL(request.url).searchParams;
+  const status = search.get('questionStatus');
+  if (status && !['answered', 'unaccepted', 'no-public-replies'].includes(status)) return null;
+  const query = search.get('query')?.toLowerCase();
+  const matches = questionThreads
+    .map((value) => ({ value, status: questionStatusOf(value) }))
+    .filter(
+      ({ value, status: current }) =>
+        (!status || current === status) && (!query || documentText(value.firstPost.body).toLowerCase().includes(query)),
+    );
+  const cursor = search.get('cursor');
+  const sort = search.get('sort') ?? 'active';
+  // The second answered window is a distinct public candidate cut for the mounted return journey.
+  const next = !query && status === 'answered' && matches.length > 1 ? answeredQuestionCursor(sort) : null;
+  if (cursor !== null && cursor !== next) return null;
+  const rows = next === null ? matches : cursor === null ? matches.slice(0, 1) : matches.slice(1);
+  return {
+    threads: rows.map(({ value }) => value),
+    questions: rows.map(({ value, status }) => ({ threadId: value.id, status })),
+    next: cursor === null ? next : null,
+  };
+}
+
 function card(value: Thread, signedIn: boolean, index: number): BoardPageResponse['threads'][number] {
   const author = authors.find((item) => item.id === value.authorId)!;
   return {
@@ -328,11 +464,43 @@ function card(value: Thread, signedIn: boolean, index: number): BoardPageRespons
 const largeBoard = { ...board, id: largeConversationBoardId, title: largeConversationBoardTitle };
 
 function suppliedThread(threadId: string | undefined) {
-  const current = allThreads.find((thread) => thread.id === threadId);
+  const current =
+    allThreads.find((thread) => thread.id === threadId) ?? questionThreads.find((thread) => thread.id === threadId);
   if (current) return current;
   const candidate = /^0193c100-0000-7000-8000-(\d{12})$/.exec(threadId ?? '');
   const index = Number(candidate?.[1]) - 100 - threadIndexStart;
   return index >= 0 && index < largeBoardThreadCount ? largeBoardThread(index) : undefined;
+}
+
+function questionBoardPage(
+  request: Request,
+  window: NonNullable<ReturnType<typeof questionWindow>>,
+): BoardPageResponse {
+  const signedIn = questionViewer(request) !== undefined;
+  return {
+    board: questionBoard,
+    pinRevision: '1',
+    pinnedThreads: [],
+    threads: window.threads.map((value) => {
+      const replies = publicQuestionReplies(value);
+      return {
+        ...card(value, signedIn, 0),
+        comments: {
+          state: 'current',
+          cohort: 'public',
+          count: { kind: 'exact', value: replies.length },
+          lastActivityAt: replies.at(-1)?.createdAt ?? null,
+          source,
+        },
+      };
+    }),
+    next: window.next,
+    questions: window.questions,
+    rankRefreshedAt: null,
+    reactionsAsOf: null,
+    viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
+    actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
+  };
 }
 
 function boardPage(request: Request, selectedBoard: BoardPageResponse['board']): BoardPageResponse | null {
@@ -375,7 +543,13 @@ function boardPage(request: Request, selectedBoard: BoardPageResponse['board']):
 }
 
 function readingPage(value: Thread, request: Request): ReadingPageResponse | null {
-  const signedIn = request.headers.has('authorization');
+  const isQuestion = value.boardId === questionBoardId;
+  const viewerId = isQuestion
+    ? questionViewer(request)
+    : request.headers.has('authorization')
+      ? storyViewerId
+      : undefined;
+  const signedIn = viewerId !== undefined;
   const cursor = new URL(request.url).searchParams.get('cursor');
   const replies =
     value.id === conversationDiscussion.id
@@ -384,7 +558,7 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
         ? reviewReplies
         : value.id === conversationFailure.id
           ? failureReplies
-          : [];
+          : suppliedQuestionReplies(value);
   const largeThread = value.id === largeConversationThread.id;
   const savedReplies = accepted.get(value.id) ?? [];
   const total = (largeThread ? largeThreadReplyCount : replies.length) + savedReplies.length;
@@ -399,7 +573,7 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     : [...replies, ...savedReplies];
   const page = authoredReadingPage(value, cursor === conversationThreadCursor ? [] : currentReplies, authors);
   page.query.cursor = cursor;
-  page.viewer = signedIn ? { kind: 'account', id: 'story-viewer' } : { kind: 'anonymous' };
+  page.viewer = viewerId ? { kind: 'account', id: viewerId } : { kind: 'anonymous' };
   page.replies.next = largeThread
     ? pageCursor('replies', end, total)
     : value.id === conversationDiscussion.id && cursor === null
@@ -452,6 +626,18 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     })),
   };
   page.currentness.actions = 'current';
+  if (isQuestion && viewerId === value.firstPost.authorId) {
+    page.actions.references.push({
+      type: 'content.post',
+      id: value.firstPost.id,
+      sourceRevisionId: value.firstPost.revisionId,
+      state: 'current',
+      operations: [{ operationId: 'post.revise', action: 'post:revise', state: 'available' }],
+    });
+  }
+  const answer = isQuestion ? selectedQuestionReply(value) : undefined;
+  if (answer)
+    page.acceptedAnswer = { ...answerReference(answer), excerpt: documentText(answer.body).slice(0, 320) || null };
   page.watch = !signedIn
     ? { state: 'sign_in_required' }
     : value.id === conversationFailure.id
@@ -500,11 +686,51 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
   return page;
 }
 
+async function changeQuestionAnswer(request: Request, value: Thread): Promise<KernelRecording> {
+  const viewerId = questionViewer(request);
+  if (!viewerId) return { status: 401, code: 'authentication_required' };
+  if (viewerId !== value.firstPost.authorId) return { status: 403, code: 'forbidden' };
+  const key = request.headers.get('idempotency-key');
+  const command = (await request.json().catch(() => undefined)) as QuestionCommand | undefined;
+  if (
+    !key ||
+    !command ||
+    (command.expectedSelectionId !== null && typeof command.expectedSelectionId !== 'string') ||
+    (command.answer !== null &&
+      (!command.answer || typeof command.answer.postId !== 'string' || typeof command.answer.revisionId !== 'string'))
+  )
+    return { status: 400, code: 'invalid_request' };
+
+  const keyScope = `${value.id}:${key}`;
+  const intent = JSON.stringify([command.expectedSelectionId, command.answer?.postId, command.answer?.revisionId]);
+  const replay = questionCommands.get(keyScope);
+  if (replay !== undefined) return replay === intent ? { status: 204 } : { status: 422, code: 'idempotency_conflict' };
+  if ((questionSelections.get(value.id)?.selectionId ?? null) !== command.expectedSelectionId)
+    return { status: 412, code: 'precondition_failed' };
+  const answer = command.answer;
+  if (
+    answer &&
+    !publicQuestionReplies(value).some(({ id, revisionId }) => id === answer.postId && revisionId === answer.revisionId)
+  )
+    return { status: 412, code: 'precondition_failed' };
+
+  questionSelections.set(value.id, { selectionId: crypto.randomUUID(), answer });
+  questionCommands.set(keyScope, intent);
+  return { status: 204 };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
     story: ({ match }) => {
+      const question = questionThreads.find(({ id }) => id === match?.[1]);
+      if (question) {
+        const postId = match?.[2];
+        return question.firstPost.id === postId || publicQuestionReplies(question).some(({ id }) => id === postId)
+          ? { status: 200, cursor: null }
+          : { status: 404, code: 'not_found' };
+      }
       if (match?.[1] !== largeConversationThread.id) return;
       if (match[2] === largeConversationThread.firstPost.id) return { status: 200, cursor: null };
       const candidate = /^0193c100-0000-7000-8000-(\d{12})$/.exec(match[2] ?? '');
@@ -518,14 +744,69 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/page)?$/,
+    path: /^\/v1\/boards\/([^/]+)(\/page|\/threads)?$/,
     story: ({ request, match }) => {
       const selected =
-        match?.[1] === largeConversationBoardId ? largeBoard : match?.[1] === conversationBoardId ? board : null;
+        match?.[1] === questionBoardId
+          ? questionBoard
+          : match?.[1] === largeConversationBoardId
+            ? largeBoard
+            : match?.[1] === conversationBoardId
+              ? board
+              : null;
       if (!selected) return;
       if (!match?.[2]) return { status: 200, board: selected };
+      if (selected.id === questionBoardId) {
+        const window = questionWindow(request);
+        if (!window)
+          return {
+            status: 400,
+            code:
+              match[2] === '/page' && new URL(request.url).searchParams.has('cursor')
+                ? 'invalid_cursor'
+                : 'invalid_request',
+          };
+        if (match[2] === '/threads') return { status: 200, pinnedThreads: [], rankRefreshedAt: null, ...window };
+        return { status: 200, ...questionBoardPage(request, window) };
+      }
+      if (new URL(request.url).searchParams.has('questionStatus')) return { status: 400, code: 'invalid_request' };
+      if (match[2] === '/threads') return;
       const page = boardPage(request, selected);
       return page ? { status: 200, ...page } : { status: 400, code: 'invalid_cursor' };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/accepted-answer$/,
+    story: ({ match }) => {
+      const value = questionThreads.find(({ id }) => id === match?.[1]);
+      if (!value) return;
+      const selection = questionSelections.get(value.id);
+      return {
+        status: 200,
+        headers: { 'cache-control': 'private, no-store' },
+        selectionId: selection?.selectionId ?? null,
+        answer: selection?.answer && selectedQuestionReply(value) ? selection.answer : null,
+      };
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/v1\/threads\/([^/]+)\/accepted-answer$/,
+    story: ({ request, match }) => {
+      const value = questionThreads.find(({ id }) => id === match?.[1]);
+      if (value) return changeQuestionAnswer(request, value);
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/posts\/([^/]+)\/revisions\/([^/]+)$/,
+    story: ({ match }) => {
+      const post = questionThreads.flatMap(publicQuestionReplies).find(({ id }) => id === match?.[1]);
+      if (!post) return;
+      return post.revisionId === match?.[2]
+        ? { status: 200, post, headers: { etag: JSON.stringify(post.revisionId) } }
+        : { status: 404, code: 'not_found' };
     },
   },
   {
@@ -565,6 +846,8 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }): Promise<KernelRecording | undefined> => {
       const value = suppliedThread(match?.[1]);
       if (!value) return;
+      const viewerId = value.boardId === questionBoardId ? questionViewer(request) : storyViewerId;
+      if (!viewerId) return { status: 401, code: 'authentication_required' };
       const key = `${value.id}:${request.headers.get('idempotency-key')}`;
       if (value.id === conversationFailure.id && !failedCommands.has(key)) {
         failedCommands.add(key);
@@ -576,7 +859,7 @@ export const routes: FakeRoute[] = [
         ...post(value.id, 300 + commands.size, '', body.parentId ?? null),
         boardId: value.boardId,
         body: body.body,
-        authorId: 'story-viewer',
+        authorId: viewerId,
       };
       commands.set(key, reply);
       accepted.set(value.id, [...(accepted.get(value.id) ?? []), reply]);

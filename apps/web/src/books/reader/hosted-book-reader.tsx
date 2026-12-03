@@ -235,6 +235,14 @@ function BookReaderView({
   const display = useBookDisplay();
   const pinNavigation = display.display.navigation === 'pinned';
   const page = state.page;
+  const selectedRelease = page?.address.publication.releaseRevisionId;
+  const earlierRelease =
+    state.state === 'ready' &&
+    page?.kind === 'chapter' &&
+    !offline &&
+    selectedRelease &&
+    page.currentReleaseRevisionId &&
+    selectedRelease !== page.currentReleaseRevisionId;
   const pinCheckpoint = page?.kind === 'chapter' && pinNavigation && !!renderCheckpoint;
   const isPageCurrent = useCallback(
     () => reader.current() && reader.getSnapshot() === state && state.state === 'ready',
@@ -492,6 +500,7 @@ function BookReaderView({
         headingId={headingId}
         headingRef={heading}
         title={<bdi>{title}</bdi>}
+        titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : null}
         titleLabel={
           page ? (
             <p className="text-xs font-medium text-muted-foreground">

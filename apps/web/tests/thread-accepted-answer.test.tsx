@@ -221,23 +221,28 @@ async function withReader(
 test('a discussion writer chooses, replaces and clears the observed selection through the mounted reader', async () => {
   await withReader(
     page({ selectionId: null, answer: null }),
-    async ({ button, cardLink, click, commands, refreshes, respond }) => {
+    async ({ button, cardLink, click, commands, host, refreshes, respond }) => {
+      const confirmation = () => host.querySelector('[data-slot="thread-answer-confirmation"]')?.textContent;
       expect(button(choose, opening.id)).toBeUndefined();
       expect(button(choose, withheld.id)).toBeUndefined();
       expect(cardLink()).toBeUndefined();
+      expect(confirmation()).toBe('');
 
       respond('changed', page(firstSelection));
       await click(choose, reply.id);
       expect(cardLink()).toEndWith(`/posts/${reply.id}/revisions/${reply.revisionId}`);
       expect(button(replace, reply.id)).toBeUndefined();
+      expect(confirmation()).toBe('Answer accepted.');
 
       respond('changed', page(otherSelection));
       await click(replace, other.id);
       expect(cardLink()).toEndWith(`/posts/${other.id}/revisions/${other.revisionId}`);
+      expect(confirmation()).toBe('Accepted answer replaced.');
 
       respond('changed', page({ selectionId: id(13), answer: null }));
       await click(clear);
       expect(cardLink()).toBeUndefined();
+      expect(confirmation()).toBe('Accepted answer cleared.');
       expect(refreshes()).toBe(3);
       expect(new Set(commands.map(({ data }) => data.idempotencyKey)).size).toBe(3);
       expect(commands.map(({ data: { idempotencyKey: _key, ...data }, csrf }) => ({ ...data, csrf }))).toEqual([
@@ -260,6 +265,15 @@ test('a discussion writer chooses, replaces and clears the observed selection th
     },
     { otherOwnerToken: 'B'.repeat(22) },
   );
+});
+
+test('an acknowledged write does not announce a different answer returned by a fresh read', async () => {
+  await withReader(page({ selectionId: null, answer: null }), async ({ cardLink, click, host, respond }) => {
+    respond('changed', page(otherSelection));
+    await click(choose, reply.id);
+    expect(cardLink()).toEndWith(`/posts/${other.id}/revisions/${other.revisionId}`);
+    expect(host.querySelector('[data-slot="thread-answer-confirmation"]')?.textContent).toBe('');
+  });
 });
 
 test('a stale reply needs a separate refresh and a new deliberate change of its current revision', async () => {

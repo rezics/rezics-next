@@ -31,7 +31,7 @@ const { privateReaderFingerprint } = await import('../src/moderation/private-rea
 const { catalogueReportsReadKey, prepareCatalogueReportsRead, readCatalogueReports, readCatalogueSubject } =
   await import('../src/moderation/catalogue-reports-read');
 const { sendCatalogueReportAction } = await import('../src/moderation/catalogue-reports-actions');
-const { CatalogueReportsCurrent } = await import('../src/moderation/catalogue-reports-page');
+const { CatalogueReportsCurrent, catalogueReportsSearch } = await import('../src/moderation/catalogue-reports-page');
 const { createCatalogueReportsJourney } = await import('../src/moderation/catalogue-reports-journey');
 const { submitReport, validateReport } = await import('../src/report/submit.server');
 
@@ -240,6 +240,90 @@ test('catalogue and current Subject reads use native response shapes, exact cont
   expect(subjectReports.url.searchParams.get('order')).toBe('newest');
   expect(requests.every((request) => request.headers.get('authorization') === authorization)).toBe(true);
   expect(catalogueReportsReadKey(cursor)).not.toBe(catalogueReportsReadKey('next-native-cursor'));
+});
+
+test('a Workbench report selection opens only its exact private moderator receipt', async () => {
+  const origin = { subject: moderatorId, csrfFingerprint: 'current-reader-fingerprint' };
+  const inspection = {
+    currentTarget: { state: 'unavailable', value: null, destination: null },
+    reportedRevision: { state: 'unavailable', value: null, destination: null },
+    viewer: { canDismiss: true, canTakeDown: false },
+  };
+  const { client, requests } = nativeClient(() => Response.json({ report, inspection }));
+  const exact = await readCatalogueReports(
+    client,
+    { reportId, cursor: 'unrelated-list-cursor' },
+    authorization,
+    origin,
+  );
+  expect(exact).toMatchObject({
+    reportId,
+    cursor: null,
+    result: { state: 'loaded', reports: [{ id: reportId, evidence: report.evidence }], next: null },
+  });
+  expect(exact.result.reports).toHaveLength(1);
+  expect(JSON.stringify(exact)).not.toContain(reporterId);
+  expect(requests.map(({ method, url }) => [method, url.pathname, url.search])).toEqual([
+    ['GET', `/v1/reports/${reportId}`, ''],
+  ]);
+  expect(requests[0]?.headers.get('authorization')).toBe(authorization);
+  expect(catalogueReportsReadKey(undefined, reportId)).not.toBe(catalogueReportsReadKey());
+  expect(catalogueReportsReadKey(undefined, reportId)).not.toBe(catalogueReportsReadKey(undefined, id(402)));
+
+  for (const response of [
+    { report },
+    { report: { ...report, id: id(402) }, inspection },
+    { report: { ...report, target: { kind: 'post', id: subjectId } }, inspection },
+  ]) {
+    const refused = nativeClient(() => Response.json(response));
+    const result = await readCatalogueReports(refused.client, { reportId }, authorization, origin);
+    expect(result.result).toMatchObject({ reports: [], next: null });
+    expect(refused.requests.map(({ url }) => url.pathname)).toEqual([`/v1/reports/${reportId}`]);
+  }
+  const malformed = nativeClient(() => Response.json({ report, inspection }));
+  expect(
+    (await readCatalogueReports(malformed.client, { reportId: 'invalid' }, authorization, origin)).result,
+  ).toMatchObject({ reports: [], next: null });
+  expect(malformed.requests).toHaveLength(0);
+});
+
+test('refresh keeps a workbench selection bound to the same exact case instead of the catalogue list', async () => {
+  const { cache, origin } = await privateCache();
+  const reads: (string | undefined)[] = [];
+  const readPage = ({ cursor, reportId: selected }: { cursor?: string; reportId?: string }) =>
+    prepareCatalogueReportsRead(
+      cache,
+      cursor,
+      async (input) => {
+        reads.push(input.reportId);
+        return {
+          cursor: null,
+          reportId: input.reportId ?? null,
+          readerOrigin: origin,
+          result: { state: 'loaded', reports: [report], next: null },
+        };
+      },
+      undefined,
+      selected,
+    );
+  const initial = await readPage(catalogueReportsSearch({ reportId, cursor: 'unrelated-list-cursor' }));
+  const journey = createCatalogueReportsJourney({
+    cache,
+    initial,
+    readPage,
+    readSubject: async (id) => ({ subjectId: id, readerOrigin: origin, result: { state: 'unavailable' } }),
+    action: async () => ({ ok: false, state: 'forbidden' }),
+  });
+  try {
+    await journey.refresh();
+    expect(reads).toEqual([reportId, reportId]);
+    expect(journey.snapshot()).toMatchObject({ state: 'loaded', selectedId: reportId, next: null });
+    expect(catalogueReportsSearch({ reportId: ['invalid'], cursor: 'unrelated-list-cursor' })).toEqual({
+      reportId: '',
+    });
+  } finally {
+    journey.retire();
+  }
 });
 
 test('dismissal and Subject visibility adapters expose only native confirmed receipts and keep lost writes uncertain', async () => {

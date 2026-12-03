@@ -43,9 +43,9 @@ existing process-tree owner, forwarding interruption, escalating ignored termina
 Decision: interactive Web uses the installed TanStack Start route splitter with `codeSplittingOptions` for loaders and
 page components; route-safe Subject data helpers stay outside React view modules, and the Semantic renderer installs
 only from the lazy Subject component. The root shell imports Inbox and Settings adapters from their view-free leaves.
-Ordinary serve disables optimizer discovery and prebundles the pinned shell graph. The client resolves Base UI's
-CommonJS `use-sync-external-store/shim` to React's `useSyncExternalStore` export, and that alias is part of the shared
-cache identity.
+Ordinary serve disables optimizer discovery and prebundles the pinned shell graph. The top-level Vite resolver maps
+Base UI's CommonJS `use-sync-external-store/shim` to the installed React hook for both the browser and Worker.
+The shared cache identity includes that mapping.
 The authored cold `/en` gate asserts hydration, Home mount and shell interaction; browser acceptance remains unverified
 until the deferred owner run.
 
@@ -224,8 +224,8 @@ after the entry stage or on the explicit operator path. Readiness still requires
 hydration assertions.
 Decision: Vite owns test fixture transformation. `server.ts` does not import fixture bindings or honour a request
 header overlay; `WEB_TEST_WORKER_BINDINGS` is captured when Vite starts and injected into `test-runtime-bindings.ts`.
-The Worker selector shim resolves `use-sync-external-store/shim/with-selector` to the ESM adapter and leaves the
-client on the package implementation. Loan product semantics stay with Commerce. Source modules stay worktree-current; only the
+The selector shim resolves `use-sync-external-store/shim/with-selector` to the Web ESM adapter in both environments.
+Loan product semantics stay with Commerce. Source modules stay worktree-current; only the
 dependency output is shared until the lock changes. The runner stops that Vite process tree, including descendants that
 left the process group, when the invocation ends or is interrupted. Lifecycle, fixture-lock and lock-hash cache tests
 pin that composed-run behaviour; existing browser page assertions stay unchanged. Decision: wrap optimizer init from a
@@ -2216,6 +2216,8 @@ reporter's own receipt. This is the consumer of Content's Subject-report contrac
 The existing native Subject-report owner supplies `subject_report.list` and `catalogue_report.list`; the
 interface follows that delivery. Catalogue inspection requires `moderation:read_reports` on the Global Context.
 Use newest-first native keyset pages of at most 50 reports, without board traversal or browser refill.
+Opening a Workbench catalogue case passes its exact report ID to this route. The route admits a single Subject
+report through the current native moderator inspection and keeps the captured Workbench visit in browser history.
 Keep submitted evidence separate from currently readable Subject content. Reuse native dismissal and Semantic's
 existing Subject visibility/takedown operations; never offer a Content appeal for a catalogue sanction.
 An admitted pending report can be dismissed even when its Subject is unavailable to the ordinary reader.

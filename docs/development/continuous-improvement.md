@@ -10,12 +10,26 @@ Coordinate any overlap with the standing Performance owner before changing its b
 
 ## Active and ready increments
 
-### CI-MOD-01 · Board signal disposition · P1
+### CI-MOD-01 · Board signal disposition · verified
 
 Community and Moderation owns the [Content signal](../../services/kernel/src/content/publication-frequency.md) and its
-Web queue. A reviewed signal now stays pending until expiry. Full Access and the normal Board route are verified. Content
-and Web implementation are underway. Accept one authorized exact disposition, denial with read-only or revoked authority,
-idempotent replay, and usable pending/history navigation with keyboard and phone. Synchronize any schema and SDK change.
+Web queue. The review command, pending/history controls and generated contracts are on `dev` at `7717c80e2b4b`.
+Six focused Web cases passed. The mounted HTTP case passed 47 assertions for precise disposition, replay and
+revoked authority. Public Storybook at `41e3a62d8248` passed eight desktop and phone cases with no accessibility
+violations. The physical keyboard and touch journeys preserved the receipt and queue destination.
+
+### CI-MOD-02 · Open the exact Catalogue report · P1
+
+Community and Moderation published the Workbench-to-Catalogue link and exact report read in 41e3a62d8248.
+Nineteen focused Web cases passed, covering exact identity, refresh, return and hidden Subject refusal.
+Verify the ordinary Workbench route opens the selected report and returns to its captured queue.
+
+### CI-MOD-03 · Report an exact public Account profile · P1
+
+Content and Moderation owns the ordinary profile report journey. Accounts and Access own the exact profile
+evidence and reviewer authority. Accept an eligible reporter's receipt, a scoped human review of the same case,
+withdrawal, and refusal without exposing private profile or suspension information. Profile contributions retain
+their individual report targets.
 
 ### CI-READ-01 · Exact quotation return · P1
 
@@ -26,14 +40,36 @@ and selected in CI-VERIFY-01. Accept the second exact Range and restored focus i
 ### CI-VERIFY-01 · Hosted Book browser admission · P1
 
 Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
-`mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. The Web build then stopped at the Collection
-member route before either browser case. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-01.
+`mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. Host A `mx6t32em-88f9e440` verified
+51,657 prepared files and settled cleanup. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-03.
 
-### CI-WEB-01 · Web build at the public Collection member route · P0
+### CI-WEB-03 · Production Studio offline asset entry · P0
 
-Supermanager owns the route split fix at `3fe518fae84f`. The installed compiler regression failed on the original
-route and passed with the blocking disclosure loader in the route module and the member view lazy. Accept the
-complete production Web build. Use that same build for the existing Hosted Book and Reader browser cases.
+The original Studio device-draft owner published the isolated asset bundle in `3cc423b4f13d`. Its focused pack
+probe verified one Start entry and 22 same-origin offline assets. One managed invocation on that exact source
+combines the production build, Hosted Book publication, Reader quote return and Studio offline recovery.
+
+### CI-WEB-01 · Public Collection member route split · verified
+
+Fix `3fe518fae84f` keeps the blocking disclosure loader in the route and the member view lazy. The compiler
+regression passed and the real production client completed module transforms. The later manifest failure is CI-WEB-03.
+
+### CI-COLL-01 · Public Collection sharing context · P1
+
+The existing 06B owner will surface the already admitted occurrence note on the exact share landing. Verify
+distinct notes for duplicate work entries and no stale details after withdrawal. Coordinate a separate bounded
+read with Library if returning to the exact entry within the Collection requires it.
+
+### CI-QA-01 · Operable question and answer previews · P1
+
+Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
+announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
+`8865a85f6064`. Verify desktop keyboard, phone and accessibility with the existing configured Board gate.
+
+### CI-WEB-02 · Base UI shim resolution · verified
+
+Fix `306d0aca6974` places the React shim alias in the installed Vite top-level resolver and changes the shared
+cache identity. The client startup and cache suites passed 15 tests against the installed resolver and optimizer.
 
 ### CI-RESEARCH-01 · Moderation and Hosted Book precedents · published
 
@@ -47,7 +83,30 @@ The [measurement study](../research/moderation-review-measurement-codex.md) is p
 Its synthetic control shows how completed-case timing can improve while review coverage and wait worsen. The next
 moderation comparison needs an actual CI-MOD-01 candidate and paired cases that include unreviewed signals.
 
-### CI-RESEARCH-03 · Exact public Collection links · dispatched
+### CI-RESEARCH-03 · Exact public Collection links · published
 
-The research owner is comparing stable occurrence identity, sender context and withdrawal in mature open-source
-collections. The current REZICS member route and its original authority contract are the baseline.
+The [sharing study](../research/collection-occurrence-sharing-codex.md) landed at `cb5ff0ac4580`.
+PeerTube demonstrates the value and limitations of returning to a list by position. Hypothesis demonstrates a
+useful standalone landing even when the source context cannot load. CI-COLL-01 carries the relevant findings.
+
+### CI-RESEARCH-04 · Multilingual Book return · published
+
+The [multilingual return study](../research/hosted-book-language-version-return-codex.md) is on `dev` at
+`d9760319e379`. Existing share, bookmark and Continue preserve exact bodies. An earlier release can look current
+when its chapter is still present in the current outline.
+
+### CI-READ-02 · Identify earlier released chapters · P1
+
+Reader published the exact two-release French chapter fixture in `ae31af62b851`. Reproduce the earlier-release
+gap on the ordinary route, then verify the cue with the selected body, language, focus and withdrawal boundary.
+
+### CI-RESEARCH-05 · Publication burst observation · published
+
+The [rolling observation study](../research/publication-frequency-rolling-window-codex.md) landed at `4a34adb75410`.
+Thirteen synthetic cases cover time boundaries, replays, late events, protected evidence and ordinary live activity.
+Content can use the Board-local shadow comparison to measure coverage and benign escalation before changing the detector.
+
+### CI-RESEARCH-06 · Public profile report evidence · dispatched
+
+The research owner is comparing exact profile targets, reporter receipts and enforcement authority in mature
+open-source communities. The result supports CI-MOD-03 without delaying its existing Content and Accounts work.
