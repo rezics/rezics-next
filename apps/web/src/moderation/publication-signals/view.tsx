@@ -163,7 +163,7 @@ export function PublicationSignalsView({
       />
       {ready ? (
         <>
-          <nav aria-label={m.moderation_signals_title()} className="flex min-w-0 flex-wrap gap-2">
+          <nav aria-label={m.moderation_filter_status()} className="flex min-w-0 flex-wrap gap-2">
             {(['pending', 'reviewed'] as const).map((tab) => {
               const label = tab === 'pending' ? m.moderation_filter_pending() : m.moderation_signals_reviewed();
               const className = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
