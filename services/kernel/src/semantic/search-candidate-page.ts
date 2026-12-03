@@ -26,6 +26,7 @@ import {
   readRelease,
   verifiedBaseRelease,
 } from './definition-release-read.ts';
+import { completedLocatorSources, SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
@@ -120,16 +121,28 @@ async function bookAnchorsUnaffected(
   bookHeaders: boolean,
 ): Promise<boolean> {
   const protectedIds = new Set(ids);
+  const openings = new Map(advances.map(({ partition, after }) => [partition, after]));
   const births: BookBirth[] = [];
+  const locators: { home: number; epoch: number; source_position: string }[] = [];
   const complete = await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
     envelopes.every((envelope) => {
-      const { partition, events } = envelope;
+      const { partition, epoch, events } = envelope;
       const [event] = events;
       if (events.length === 1 && event && event.subject === undefined) {
         if (event.type === CANONICAL_GENERATION_CONTINUATION)
           return (event.data as { after: number }).after === partition;
         if (event.type === CANONICAL_GENERATION_COMMITTED)
           return (event.data as { partition: number }).partition === partition;
+        if (bookHeaders && event.type === SEMANTIC_LOCATOR_ADVANCED) {
+          const { position } = event.data as { position: string };
+          if (!/^\d{1,19}$/.test(position)) return false;
+          const source = BigInt(position);
+          const canonical = source.toString();
+          if (source <= 0n || source > openings.get(partition)!) return false;
+          if (position !== canonical && position !== canonical.padStart(19, '0')) return false;
+          locators.push({ home: partition, epoch, source_position: canonical });
+          return true;
+        }
       }
       // These events can populate the result set. This proof only covers the
       // existing candidate anchors. Native rank and Source FINAL still close the page.
@@ -139,7 +152,25 @@ async function bookAnchorsUnaffected(
       return true;
     }),
   );
-  if (!complete || !births.length) return complete;
+  if (!complete) return false;
+  if (locators.length) {
+    // A completed locator cursor observes an earlier command. Its receipt must
+    // belong to the original source in this home and epoch.
+    const { rows } = await client.query<{ proved: boolean }>({
+      name: 'semantic_search_book_anchor_locators_v1',
+      text: `SELECT NOT EXISTS (
+        SELECT 1 FROM jsonb_to_recordset($1::jsonb) AS wanted(home integer, epoch integer, source_position bigint)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM (${completedLocatorSources}) delivery
+          WHERE (delivery.partition_no,delivery.epoch,delivery.source_position)=
+            (wanted.home,wanted.epoch,wanted.source_position)
+        )
+      ) AS proved`,
+      values: [JSON.stringify(locators)],
+    });
+    if (!rows[0]?.proved) return false;
+  }
+  if (!births.length) return true;
   // Bind the envelope to the original authored creation. Imported Subjects
   // can share the same creation event but do not initialize authored grants.
   const verified = await client.query<{ id: string }>({
@@ -426,8 +457,8 @@ export function searchCandidatePage(
           subjects.set(subject.id, subject);
         }
         if (!properties || !headers.length) {
-          // Standalone recovery commands only announce an already committed generation or
-          // emit the inventory cursor. Erasure always emits its own event in the same envelope.
+          // Standalone cursor and generation receipts can leave the Book
+          // anchors current. Changes to a protected Subject still retire them.
           if (
             advances.length &&
             (await bookAnchorsUnaffected(

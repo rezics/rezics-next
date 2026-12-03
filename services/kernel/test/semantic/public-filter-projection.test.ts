@@ -3,9 +3,12 @@ import { releaseDigest } from '@rezics/definitions';
 import { parseText } from '@rezics/search-text';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
 import { runCommand } from '../../src/command/command.ts';
+import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
+import { createSemanticLocatorEffect } from '../../src/semantic/account-erasure.ts';
 import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-generation-delivery.ts';
 import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/canonical-generation-events.ts';
+import { SEMANTIC_LOCATOR_ADVANCED } from '../../src/semantic/erasure-locator-receipt.ts';
 import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
@@ -218,6 +221,101 @@ test('native Book anchors stay current across another qualified birth on the sam
     }
     await f.create('schema:Person', {}, sameHomeKey());
     expect((await reader.readAnchors([id], deadline, positions)).get(home)?.bookUnchangedSince).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
+test('native Book anchors stay current across completed locator delivery for an existing Book', async () => {
+  const f = await fixture({ isolated: true, bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const authorHome = partitionOf(routeOf(f.accounts.editor)!);
+    const key = Array.from({ length: 16 }, (_, index) => `book-locator-anchor-${index}`).find(
+      (key) => partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) !== authorHome,
+    );
+    if (!key) throw new Error('Could not allocate a Book outside the author home');
+    const id = await f.create(
+      'schema:Book',
+      {
+        'schema:keywords': [statement('schema:keywords', tag)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+      },
+      key,
+    );
+    const home = partitionOf(routeOf(id)!);
+    expect(home).not.toBe(authorHome);
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {});
+    const events: CloudEvent[] = [];
+    await readBatch(f.db.pool, {
+      partition: home,
+      consumer: 'test_book_anchor_locators',
+      async apply(envelopes) {
+        events.push(...envelopes.flatMap(({ events }) => events));
+      },
+    });
+    const birth = events.find((event) => event.type === 'com.rezics.subject.created.v1' && event.subject === id);
+    if (!birth) throw new Error('Missing native Book creation event');
+    const sourcePosition = BigInt(birth.sequence);
+    const effect = createSemanticLocatorEffect(f.db.pool);
+    const deliver = async () => {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const opening = (await reader.readBookFilterCandidates([id]))!.get(home)!;
+        const positions = new Map([[home, { epoch: opening.epoch!, position: opening.position }]]);
+        const read = async () => (await reader.readAnchors([id], readContext().deadline, positions)).get(home)!;
+        const initial = await read();
+        await effect.run(birth);
+        const terminal = await f.db.admin.query<{ position: string; data: { position: string } }>(
+          `SELECT position::text,data FROM core.outbox
+           WHERE partition_no=$1 AND position>$2 AND type=$3 AND subject IS NULL AND event_count=1`,
+          [home, opening.position.toString(), SEMANTIC_LOCATOR_ADVANCED],
+        );
+        if (terminal.rows.length) return { read, initial, opening, terminal: terminal.rows };
+        expect((await read()).bookUnchangedSince).toBeUndefined();
+      }
+      throw new Error('Native Book locator did not reach its completed delivery');
+    };
+    const { read, initial, opening, terminal } = await deliver();
+    expect(sourcePosition).toBeLessThanOrEqual(opening.position);
+    const terminalPosition = String(opening.position + 1n);
+    expect(terminal).toEqual([{ position: terminalPosition, data: { position: birth.sequence } }]);
+    expect(await read()).toEqual({
+      ...initial,
+      position: opening.position + 1n,
+      bookUnchangedSince: opening.position,
+    });
+
+    const setPointer = (position: string) =>
+      f.db.admin.query(
+        `UPDATE core.outbox SET data=jsonb_build_object('position',$3::text)
+        WHERE (partition_no,position,event_seq)=($1,$2,0)`,
+        [home, terminalPosition, position],
+      );
+    try {
+      await setPointer(sourcePosition.toString());
+      expect((await read()).bookUnchangedSince).toBe(opening.position);
+      await setPointer(sourcePosition.toString().padStart(18, '0'));
+      expect((await read()).bookUnchangedSince).toBeUndefined();
+    } finally {
+      await setPointer(birth.sequence);
+    }
+    const receipt = [home, sourcePosition.toString()];
+    await f.db.admin.query(
+      'UPDATE semantic.erasure_delivery SET complete=false WHERE (partition_no,source_position)=($1,$2)',
+      receipt,
+    );
+    try {
+      expect((await read()).bookUnchangedSince).toBeUndefined();
+    } finally {
+      await f.db.admin.query(
+        'UPDATE semantic.erasure_delivery SET complete=true WHERE (partition_no,source_position)=($1,$2)',
+        receipt,
+      );
+    }
+    await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw after the locator completed' });
+    const withdrawn = await read();
+    expect(withdrawn.bookUnchangedSince).toBeUndefined();
+    expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
   } finally {
     await f.close();
   }
