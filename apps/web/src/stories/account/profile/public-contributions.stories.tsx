@@ -219,12 +219,14 @@ type ActivityInteraction = Parameters<NonNullable<Story['play']>>[0];
 async function openLaterActivity({ canvasElement, userEvent }: ActivityInteraction) {
   const canvas = within(canvasElement);
   const heading = () => canvas.findByRole('heading', { name: activityReturnProfile.name, level: 1 });
-  const posts = () => canvas.findByRole('region', { name: m.subject_posts(), exact: true });
+  const posts = async () => {
+    await heading();
+    return canvas.findByRole('region', { name: m.subject_posts(), exact: true });
+  };
   const postName = m.profile_contribution_open_post({ title: activityReturnPost.title });
   const threadName = m.profile_contribution_open_thread({ title: activityReturnPost.title });
   const exact = async () => within(await posts()).findByRole('link', { name: postName, exact: true });
   const conversation = async () => within(await posts()).findByRole('link', { name: threadName, exact: true });
-  await heading();
   const first = within(await posts());
   await expect(
     await first.findByRole('link', { name: m.profile_contribution_open_post({ title: activityReturnFirstTitle }) }),
@@ -275,7 +277,8 @@ export const RoutedActivityBack: Story = {
   play: async (context) => {
     const { back, checkOrigin, conversation, exact, leave } = await openLaterActivity(context);
     back();
-    await waitFor(async () => expect(await exact()).toHaveFocus());
+    const returnedPost = await exact();
+    await waitFor(() => expect(returnedPost).toHaveFocus());
     checkOrigin();
     await context.userEvent.tab();
     await context.userEvent.tab();
@@ -283,7 +286,8 @@ export const RoutedActivityBack: Story = {
     expect(thread.searchParams.has('post')).toBe(false);
     expect(thread.hash).toBe('');
     back();
-    await waitFor(async () => expect(await conversation()).toHaveFocus());
+    const returnedThread = await conversation();
+    await waitFor(() => expect(returnedThread).toHaveFocus());
     checkOrigin();
   },
 };
