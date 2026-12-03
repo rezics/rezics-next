@@ -1251,6 +1251,41 @@ uncompressed application bytes. Installed latency and RPS await measurement.
 [Mapping transport control](../../../services/kernel/test/search/release-search-mixed-calendar.test.ts) ·
 [OpenSearch response filtering](https://docs.opensearch.org/latest/api-reference/common-parameters/#filtered-responses)
 
+The ordinary ranked first page sends clean Source attachment and the exact claim
+grant as two primary database calls. Attachment creates the Source cut and the
+`new` claim. The grant sees a later read-committed snapshot, classifies the current
+Book rank cut and installs the opening work. Keep that later snapshot. A writable
+CTE shares its snapshot with its siblings and cannot lock and update the claim it
+just inserted through a sibling base-table scan. Inserting `opening` from the
+attachment snapshot also admits a stale cut if a matching Book write commits while
+attachment waits.
+
+A private PostgreSQL 19 control wrapped both production statements in a static
+`VOLATILE` function. Its two internal commands preserved the later snapshot and
+completed through one application call. On the clean Book fixture the grant's
+consumer, rank cut and initial work bytes matched the two-call path. A second
+grant of the same claim was refused. An expired request left the exact claim
+`new`. In the interleave a second connection made a tag- and word-count-matching
+Book copy pending while attachment waited on its registration foreign key. The
+grant saw the committed rank change and left the claim `new` without opening
+work. The variant also refused a quarantined allocation at the same boundary.
+[Primary attachment](../../../services/kernel/src/semantic/public-filter-discovery-book-attach.sql) ·
+[Original claim grant](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
+[Native comparison](../../../.temp/book-attach-rank-native/static-fresh.log) ·
+[Concurrent allocation control](../../../.temp/book-attach-rank-native/race-final.log) ·
+[PostgreSQL function snapshots](https://www.postgresql.org/docs/current/xfunc-volatility.html) ·
+[PostgreSQL writable CTE snapshots](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING)
+
+A serving version can save one primary checkout, wire round trip and commit.
+The two owner commands and independent physical and post-open rank guards still
+run. Keep one definition of each command and bind the publication UUID in the
+Search-owned initial-work encoding. Close accounting refusal and confirmed
+pre-dispatch failure for the exact original. If the combined reply is lost, only the
+original claim may retain the unknown outcome, and no caller without a confirmed
+grant can dispatch. Verify these boundaries at the mounted first-page entry point,
+including the original fallbacks and a lost grant or POST. The prototype has no
+installed latency or throughput result.
+
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.
 Against the clean retained arm's six engine submissions through the first successful FINAL,
