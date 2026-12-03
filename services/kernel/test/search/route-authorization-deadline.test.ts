@@ -121,6 +121,7 @@ test('the mounted anonymous Book result closes both gates and current subject ac
   const groups = ['search', 'search_advanced'];
   const trace: string[] = [];
   let revoke: string | undefined;
+  let completeNativeClose = true;
   const finalClient = {
     async query(input: string | { text: string }) {
       const sql = typeof input === 'string' ? input : input.text;
@@ -167,8 +168,15 @@ test('the mounted anonymous Book result closes both gates and current subject ac
     async discovery(_principal, request, context) {
       expect(isBookViewRequest(request)).toBe(true);
       trace.push('projected');
-      await context.checkBookDisclosure!(finalClient);
-      return { hits: [], kinds: { values: [], next: null, omitted: [] }, next: 'retained', as_of: at };
+      await context.bookDisclosure!.check(finalClient);
+      if (completeNativeClose) context.bookDisclosure!.confirmed();
+      return {
+        hits: [],
+        kinds: { values: [], next: null, omitted: [] },
+        next: 'retained',
+        as_of: at,
+        bookDisclosureChecked: true as const,
+      };
     },
   });
   app.compile();
@@ -180,8 +188,9 @@ test('the mounted anonymous Book result closes both gates and current subject ac
     ],
   };
   for (const form of [filter, { and: [filter] }]) {
-    for (const changed of [undefined, ...groups, 'subject:read']) {
-      revoke = changed;
+    for (const changed of [undefined, ...groups, 'subject:read', 'shared']) {
+      completeNativeClose = changed !== 'shared';
+      revoke = completeNativeClose ? changed : undefined;
       trace.length = 0;
       const response = await app.handle(
         new Request('http://kernel.test/v1/subjects:search', {
@@ -197,14 +206,17 @@ test('the mounted anonymous Book result closes both gates and current subject ac
         'current gates',
         ...(changed && groups.includes(changed) ? [] : ['current subject']),
       ]);
-      if (changed) {
+      if (revoke) {
         expect(response.status).toBe(403);
         expect(body).toMatchObject({ code: changed === 'subject:read' ? 'forbidden' : 'platform_closed' });
         expect(body).not.toHaveProperty('hits');
         expect(body).not.toHaveProperty('next');
+        expect(body).not.toHaveProperty('bookDisclosureChecked');
       } else {
         expect(response.status).toBe(200);
         expect(body).toMatchObject({ hits: [], next: 'retained' });
+        if (completeNativeClose) expect(body).toHaveProperty('bookDisclosureChecked', true);
+        else expect(body).not.toHaveProperty('bookDisclosureChecked');
       }
     }
   }

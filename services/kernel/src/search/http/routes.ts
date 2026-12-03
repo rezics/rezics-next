@@ -591,7 +591,8 @@ export function searchRoutes<App>(
                   }
                 : null;
             };
-            const page = discoveryHttpPage(
+            const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
+            const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
               await searchHttpExecute(nativeBody, () =>
                 discovery(
                   searchHttpPrincipal(actor),
@@ -602,15 +603,21 @@ export function searchRoutes<App>(
                     deadline: job.deadline,
                     ...(needsAdvanced && actor.kind === 'anonymous'
                       ? {
-                          async checkBookDisclosure(client: Parameters<AccessCheck>[0]) {
-                            const time = await mintReadTime(client, clock);
-                            try {
-                              const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
-                              if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
-                              if (!(await check(client, time))) throw new ProblemError('forbidden');
-                            } finally {
-                              releaseOperationalTime(time);
-                            }
+                          bookDisclosure: {
+                            async check(client: Parameters<AccessCheck>[0]) {
+                              const time = await mintReadTime(client, clock);
+                              try {
+                                const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
+                                if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+                                if (!(await check(client, time))) throw new ProblemError('forbidden');
+                                bookDisclosure.state = 'checked';
+                              } finally {
+                                releaseOperationalTime(time);
+                              }
+                            },
+                            confirmed() {
+                              if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
+                            },
                           },
                         }
                       : {}),
@@ -629,7 +636,11 @@ export function searchRoutes<App>(
               { count: page.hits.length, next: page.next, as_of: page.as_of },
               ownerAccess ? { access: ownerAccess, actor, deadline: job.deadline, routeKey } : undefined,
             );
-            return emptyRecovery ? { ...page, emptyRecovery } : page;
+            return {
+              ...page,
+              ...(emptyRecovery ? { emptyRecovery } : {}),
+              ...(bookDisclosure.state === 'confirmed' ? { bookDisclosureChecked: true as const } : {}),
+            };
           });
         }
         async function catalogue(): Promise<SearchHttpResponse> {

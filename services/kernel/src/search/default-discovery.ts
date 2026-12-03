@@ -453,14 +453,16 @@ export function createDefaultDiscoverySearch(
             if (!page) throw new Error('Native page was not opened');
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
+            const disclosure = book && actor.kind === 'anonymous' ? context.bookDisclosure : undefined;
             try {
-              await native.finish(book && actor.kind === 'anonymous' ? context.checkBookDisclosure : undefined);
+              await native.finish(disclosure?.check);
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);
               throw error;
             }
             await confirmCapability();
+            disclosure?.confirmed();
             observe('final', 'finished', remaining);
           },
           get closeExhausted() {

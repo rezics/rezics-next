@@ -57,6 +57,7 @@ import { discoveryRequest, isBookCatalogueSearch, realmSearchRequest } from './s
 import { applicableRefinementProperties } from './refinement/model';
 import { Refinement } from './refinement/refinement';
 import { readRefinement } from './refinement/server';
+import type { FacetState, RequestedFacet } from './refinement/request';
 import { createRangeDraftState, rangeFromDraft, updateRangeDraft, type RangeDraft } from './refinement/range-draft';
 import { readDiscoveryKinds, type DiscoveryKindsState } from './discovery';
 import {
@@ -82,7 +83,7 @@ import {
   searchFilterWithScope,
   type SearchResourceScope,
 } from './advanced-scope';
-import { requestParams } from './search-application';
+import { applySearchFacetState, requestParams } from './search-application';
 import { validateSearchInput } from './search-query-input';
 import type { SearchPageData } from './search-query-contract';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
@@ -335,6 +336,37 @@ function AdvancedScope({
   );
 }
 
+function readPageRefinement(
+  state: SearchLoaderDeps,
+  facets: RequestedFacet[],
+  locale: string,
+  signal: AbortSignal,
+  reader?: string | null,
+) {
+  return readRefinement({
+    data: {
+      query: state.query,
+      ...(state.syntax ? { syntax: state.syntax } : {}),
+      locale,
+      ...(reader ? { reader } : {}),
+      conditions: {
+        ...(state.type ? { type: state.type } : {}),
+        facetValues: withoutResourceLanguageSelection(state).facets,
+        ...(state.kinds ? { kinds: state.kinds } : {}),
+        ...(state.languages ? { languages: state.languages } : {}),
+        ...(state.filter ? { filter: state.filter } : {}),
+        ...(state.resourceScope ? { resourceScope: state.resourceScope } : {}),
+        ...(state.ratingPopulation ? { ratingPopulation: state.ratingPopulation } : {}),
+        ...(state.ranges ? { ranges: state.ranges } : {}),
+        ...(state.condition ? { condition: state.condition } : {}),
+      },
+      facets,
+    },
+    signal,
+    ...(reader !== undefined ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
+  });
+}
+
 export function SearchPage({
   query,
   cursor,
@@ -382,14 +414,46 @@ export function SearchPage({
   const sourceData = data;
   const currentData = useRef(data);
   currentData.current = data;
+  const currentView = useRef(isCurrent);
+  currentView.current = isCurrent;
+  const locale = localeProp ?? getLocale();
+  const [initialOptions, setInitialOptions] = useState<{ owner: SearchPageData; state: FacetState }>();
   const [invalidation, setInvalidation] = useState<{ owner: SearchPageData; state: SearchRecoveryState }>();
-  if (data) data = searchPageForRecovery(data, invalidation?.owner === data ? invalidation.state : data.recovery);
+  useEffect(() => {
+    const requested = sourceData?.refinement?.deferred;
+    if (!overlay || !requested || !sourceData?.queryState || !currentView.current()) return;
+    const controller = new AbortController();
+    const receive = (state: FacetState) => {
+      if (controller.signal.aborted || currentData.current !== sourceData || !currentView.current()) return;
+      const refusal = facetSearchInvalidation(state, 'checked-book');
+      if (refusal) setInvalidation({ owner: sourceData, state: refusal });
+      else setInitialOptions({ owner: sourceData, state });
+    };
+    void readPageRefinement(sourceData.queryState, requested, locale, controller.signal).then(
+      receive,
+      (error: unknown) =>
+        receive({ status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' }),
+    );
+    return () => controller.abort();
+  }, [sourceData, overlay, locale]);
+  data = useMemo(
+    () =>
+      sourceData && initialOptions?.owner === sourceData
+        ? applySearchFacetState(sourceData, initialOptions.state, locale)
+        : sourceData,
+    [sourceData, initialOptions, locale],
+  );
+  if (data)
+    data = searchPageForRecovery(
+      data,
+      invalidation && invalidation.owner === sourceData ? invalidation.state : data.recovery,
+    );
+  const initialOptionsPending = Boolean(data?.refinement?.deferred && !data.refinement.initial);
   const [hydrated, setHydrated] = useState(false);
   const [filterSurface, setFilterSurface] = useState<'desktop' | 'mobile' | undefined>();
   const router = useRouter({ warn: false });
   const typeControlId = useId();
   const applyDescriptionId = useId();
-  const locale = localeProp ?? getLocale();
   const filterCopy = filterApplicationCopy(locale);
   const filterPanelId = overlay ? 'header-search-filters' : 'search-filters';
   const personal = useDiscoveryPersonalResults({
@@ -665,7 +729,9 @@ export function SearchPage({
           ? selectedLanguage?.needsRepair
             ? m.search_resource_language_repair({ value }, options)
             : (selectedLanguage?.canonical ?? value)
-          : m.search_constraint_identity_value_unavailable({}, options);
+          : initialOptionsPending
+            ? m.candidate_loading({}, options)
+            : m.search_constraint_identity_value_unavailable({}, options);
       add(
         `facet:${property}:${value}`,
         `${
@@ -1283,13 +1349,17 @@ export function SearchPage({
           }
         />
       )}
-      {(!data?.refinement ||
+      {(initialOptionsPending ||
+        !data?.refinement ||
         scopeChanged ||
         Object.entries(draftFacets).some(
           ([property]) => !filterRefinementProperties.some((entry) => entry.property === property),
         )) &&
         Object.entries(draftFacets).flatMap(([property, values]) =>
-          !data?.refinement || scopeChanged || !filterRefinementProperties.some((entry) => entry.property === property)
+          initialOptionsPending ||
+          !data?.refinement ||
+          scopeChanged ||
+          !filterRefinementProperties.some((entry) => entry.property === property)
             ? values.map((value) => (
                 <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
               ))
@@ -1366,7 +1436,12 @@ export function SearchPage({
           )}
         </section>
       )}
-      {data?.refinement && filterRefinementProperties.length > 0 && (
+      {initialOptionsPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.candidate_loading({}, options)}
+        </p>
+      )}
+      {!initialOptionsPending && data?.refinement && filterRefinementProperties.length > 0 && (
         <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
           <h2 className="mb-3 text-sm font-medium">{m.refinement_property({}, options)}</h2>
           <Refinement
@@ -1410,36 +1485,46 @@ export function SearchPage({
             query={query}
             locale={locale}
             load={async (facets, signal) => {
-              const response = await readRefinement({
-                data: {
+              const response = await readPageRefinement(
+                {
                   query,
                   ...(committedState.syntax ? { syntax: committedState.syntax } : {}),
-                  locale,
-                  ...(requiresCurrentReader && session ? { reader: session } : {}),
-                  conditions: {
-                    ...(type ? { type } : {}),
-                    facetValues: withoutResourceLanguageSelection({
-                      ...committedState,
-                      facets: selectedFacets,
-                    }).facets,
-                    ...(data.queryState?.kinds ? { kinds: data.queryState.kinds } : {}),
-                    ...(data.queryState?.languages ? { languages: data.queryState.languages } : {}),
-                    ...(data.queryState?.filter ? { filter: data.queryState.filter } : {}),
-                    ...(data.queryState?.resourceScope ? { resourceScope: data.queryState.resourceScope } : {}),
-                    ...(data.queryState?.ratingPopulation
-                      ? { ratingPopulation: data.queryState.ratingPopulation }
-                      : {}),
-                    ...(data.ranges ? { ranges: data.ranges } : {}),
-                    ...(data.condition ? { condition: data.condition } : {}),
-                  },
-                  facets,
+                  type,
+                  facets: selectedFacets,
+                  cursor: undefined,
+                  sort: undefined,
+                  ...(data.queryState?.kinds ? { kinds: data.queryState.kinds } : {}),
+                  ...(data.queryState?.languages ? { languages: data.queryState.languages } : {}),
+                  ...(data.queryState?.filter ? { filter: data.queryState.filter } : {}),
+                  ...(data.queryState?.resourceScope ? { resourceScope: data.queryState.resourceScope } : {}),
+                  ...(data.queryState?.ratingPopulation ? { ratingPopulation: data.queryState.ratingPopulation } : {}),
+                  ...(data.ranges ? { ranges: data.ranges } : {}),
+                  ...(data.condition ? { condition: data.condition } : {}),
                 },
+                facets,
+                locale,
                 signal,
-                ...(requiresCurrentReader ? { headers: { 'X-CSRF-Token': sessionCsrfToken() ?? '' } } : {}),
-              });
-              const state = facetSearchInvalidation(response, requiresCurrentReader ? 'personal' : 'public-anonymous');
-              if (!signal.aborted && sourceData && currentData.current === sourceData && state)
-                setInvalidation({ owner: sourceData, state });
+                requiresCurrentReader ? session : undefined,
+              );
+              const state = facetSearchInvalidation(
+                response,
+                data.refinement?.deferred ? 'checked-book' : requiresCurrentReader ? 'personal' : 'public-anonymous',
+              );
+              if (!signal.aborted && sourceData && currentData.current === sourceData && currentView.current()) {
+                if (state) setInvalidation({ owner: sourceData, state });
+                else if (
+                  response.status === 'ready' &&
+                  data.refinement?.initial?.status !== 'ready' &&
+                  data.refinement?.deferred?.length === facets.length &&
+                  data.refinement.deferred.every(
+                    ({ property, size }, index) =>
+                      property === facets[index]?.property &&
+                      size === facets[index]?.size &&
+                      facets[index]?.cursor === undefined,
+                  )
+                )
+                  setInitialOptions({ owner: sourceData, state: response });
+              }
               return response;
             }}
             {...(data.sort === 'rating' ? { sort: 'rating' as const } : {})}

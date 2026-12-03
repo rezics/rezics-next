@@ -1024,6 +1024,18 @@ this exact guard and FINAL completed. A Book-shaped request can still use the sh
 [Mounted authorization](../../../services/kernel/src/search/http/routes.ts#L600) ·
 [Mounted refusal control](../../../services/kernel/test/search/route-authorization-deadline.test.ts#L118)
 
+The HTTP response marks a checked Book page only after requested authority and native close complete.
+The interactive Search overlay can publish that page before reading its original bounded batch of
+sidebar options. The sidebar and condition editor receive the options and selected labels from the
+same page owner. An option restart retries that batch or its affected property without restarting
+the ranked cursor. A late current-access refusal retires the visible page. Navigation cancels the
+old option read and excludes its response. This deferral applies to the interactive global anonymous
+route with the confirmed Book view. The mounted overlay test holds options pending while results
+are usable, retries a sidebar restart and checks both current and retired revocation responses.
+[Overlay orchestration](../../../apps/web/src/search/search.tsx#L413) ·
+[Overlay interaction check](../../../apps/web/tests/search-window-journey.test.tsx#L422) ·
+[Installed fixture assertion](../../../services/kernel/test/search/book-word-filter-http.test.ts#L229)
+
 First compare the two paths with a delayed options response, a session or scope revocation before
 result disclosure, a release or ranked-cursor change, and an independent facet-cursor restart. Reject
 early page release if any of the old invalidations exposes an unauthorized or unproved result under the

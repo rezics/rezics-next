@@ -204,7 +204,7 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
 };
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
-  checkBookDisclosure?: BookPageDisclosureCheck;
+  bookDisclosure?: Readonly<{ check: BookPageDisclosureCheck; confirmed(): void }>;
   languages?: readonly string[];
   collectionQuery?: import('../library/collection-discovery-source.ts').CollectionDiscoveryQuery;
   descriptions?: boolean;

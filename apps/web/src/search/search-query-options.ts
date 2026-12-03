@@ -64,6 +64,7 @@ export function searchQueryOptions(
     params,
     reader,
   ),
+  deferBookFacets = false,
 ) {
   const scoped = searchRequiresCurrentReader(params);
   return queryOptions({
@@ -90,6 +91,7 @@ export function searchQueryOptions(
           signal,
           data: {
             query: params.query,
+            ...(deferBookFacets ? { deferBookFacets: true as const } : {}),
             ...(params.syntax ? { syntax: params.syntax } : {}),
             kinds: params.kinds,
             languages: params.languages,

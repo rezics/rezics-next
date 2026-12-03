@@ -84,6 +84,7 @@ export function DiscoveryPageSchema() {
         collectionFollows: t.Optional(FollowDiscoverySchema),
         accountFollows: t.Optional(FollowDiscoverySchema),
         emptyRecovery: t.Optional(EmptyRecoverySchema),
+        bookDisclosureChecked: t.Optional(t.Literal(true)),
       },
       closed,
     ),

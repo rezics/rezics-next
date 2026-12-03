@@ -572,7 +572,7 @@ function RefinementInstance({
           {waiting && state.status !== 'refused' && state.status !== 'withheld' && (
             <p>{m.search_recovery_wait({}, options)}</p>
           )}
-          {state.status === 'restart' ? (
+          {state.status === 'restart' && !data.deferred ? (
             <a
               ref={(node) => {
                 recoveryAction.current = node;
@@ -595,12 +595,17 @@ function RefinementInstance({
                 disabled={busy || waiting}
                 onClick={(event) => {
                   const attempt = lastRead.current;
-                  const property = attempt?.more ?? attempt?.facets[0]?.property ?? shown[0];
+                  const restart = state.status === 'restart';
+                  const more = restart ? undefined : attempt?.more;
+                  const requested =
+                    restart && attempt
+                      ? attempt.facets.map(({ cursor: _cursor, ...facet }) => facet)
+                      : (attempt?.facets ?? data.deferred);
+                  if (restart) for (const { property } of requested ?? []) continuations.current.reset(property);
+                  const property = more ?? requested?.[0]?.property ?? shown[0];
                   if (!property) return;
-                  const id = bindFocus(event.currentTarget, property, attempt?.more ? 'more' : 'load');
-                  void (attempt
-                    ? readRequested(attempt.facets, attempt.more, id, true)
-                    : read(shown, undefined, id, true));
+                  const id = bindFocus(event.currentTarget, property, more ? 'more' : 'load');
+                  void (requested ? readRequested(requested, more, id, true) : read(shown, undefined, id, true));
                 }}
               >
                 {m.search_facet_retry({}, options)}

@@ -98,6 +98,7 @@ export function validateSearchInput(input: unknown): SearchRequestParams {
       : {}),
     ...(input.condition ? { condition: parseFilter(input.condition) } : {}),
     ...(input.representation === 'subjects-v1' ? { representation: 'subjects-v1' } : {}),
+    ...(input.deferBookFacets === true ? { deferBookFacets: true as const } : {}),
     ...(typeof input.kindCursor === 'string' ? { kindCursor: input.kindCursor } : {}),
   };
 }

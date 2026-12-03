@@ -10,6 +10,19 @@ import { SEARCH_WINDOW_STATE } from '../src/search/search-window/history';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { readSearchOutcome, searchPageForRecovery, searchUnavailablePage } from '../src/search/search-recovery';
 import { discoveryRequest } from '../src/search/search-request';
+import type { FacetState, RequestedFacet } from '../src/search/refinement/request';
+
+let checkedBook = false;
+const bookTag = '01a1a000-0000-7000-8000-000000000821';
+const facetReads: {
+  data: { query: string; facets: RequestedFacet[]; conditions: { facetValues: Record<string, string[]> } };
+  signal: AbortSignal;
+  finish: (state: FacetState) => void;
+}[] = [];
+mock.module('../src/search/refinement/server', () => ({
+  readRefinement: ({ data, signal }: Pick<(typeof facetReads)[number], 'data' | 'signal'>) =>
+    new Promise<FacetState>((finish) => facetReads.push({ data, signal, finish })),
+}));
 
 const reads: { params: SearchLoaderDeps; signal?: AbortSignal; finish: (status?: number, asOf?: string) => void }[] =
   [];
@@ -44,6 +57,7 @@ mock.module('../src/search/search-query-options', () => ({
                   status,
                   data: {
                     ...discoveryExample,
+                    ...(checkedBook ? { bookDisclosureChecked: true } : {}),
                     ...(asOf === undefined ? {} : { as_of: asOf, freshness: { state: 'current' } }),
                     next: params.cursor ? null : 'native-next',
                   },
@@ -51,7 +65,29 @@ mock.module('../src/search/search-query-options', () => ({
                 }),
                 signal,
               );
-              resolve({ ...searchUnavailablePage(params), ...outcome });
+              resolve({
+                ...searchUnavailablePage(params),
+                ...outcome,
+                ...(outcome.bookDisclosureChecked
+                  ? {
+                      facetsAvailable: true,
+                      refinementApplicability: { type: 'all', statement: 'all' },
+                      refinement: {
+                        key: 'book-refinement',
+                        properties: [
+                          {
+                            property: 'schema:keywords',
+                            mode: 'values',
+                            datatype: 'wikibase-item',
+                            labels: { en: 'Tags' },
+                            units: [],
+                          },
+                        ],
+                        deferred: [{ property: 'schema:keywords', size: 10 }],
+                      },
+                    }
+                  : {}),
+              });
             } catch (error) {
               reject(error);
             }
@@ -72,6 +108,8 @@ const globals = {
   Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: window.scrollTo,
   IS_REACT_ACT_ENVIRONMENT: true,
 };
@@ -194,6 +232,8 @@ afterEach(async () => {
   root = undefined;
   client?.clear();
   host.replaceChildren();
+  checkedBook = false;
+  facetReads.length = 0;
 });
 afterAll(() => {
   window.happyDOM.abort();
@@ -377,4 +417,74 @@ test('the Book overlay cancels replaced and closed searches and respects moved f
     closing.finish();
   });
   expect(host.querySelector('[data-search-results]')).toBeNull();
+});
+
+test('checked Book results can page while options load and only current authority refusals retire their window', async () => {
+  checkedBook = true;
+  const params = new URLSearchParams({
+    q: 'Mira',
+    type: 'schema:Book',
+    'f.schema:keywords': bookTag,
+    'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
+  });
+  await show(searchOverlayHref('/en', params, true));
+  expect(Boolean(link('next'))).toBe(true);
+  expect(facetReads).toHaveLength(1);
+  expect(facetReads[0]!.data).toMatchObject({
+    query: 'Mira',
+    conditions: { facetValues: { 'schema:keywords': [bookTag] } },
+    facets: [{ property: 'schema:keywords', size: 10 }],
+  });
+  await act(async () =>
+    facetReads[0]!.finish({
+      status: 'ready',
+      page: {
+        as_of: discoveryExample.as_of,
+        facets: [
+          { property: 'schema:keywords', next: null, values: [{ value: bookTag, labels: { en: 'Sea stories' } }] },
+        ],
+      },
+    }),
+  );
+  expect(host.textContent).toContain('Sea stories');
+
+  await click('next');
+  await finish();
+  expect(link('previous')).not.toBeNull();
+  await act(async () => facetReads[1]!.finish({ status: 'restart', httpStatus: 409, code: 'search_restart_required' }));
+  expect(link('previous')).not.toBeNull();
+  expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
+  const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('#header-search-filter-form button')).find(
+    (button) => button.textContent?.trim() === 'Try again',
+  );
+  const requests = reads.length;
+  expect(Boolean(retry)).toBe(true);
+  await act(async () => retry!.click());
+  expect(facetReads.at(-1)!.data.facets).toEqual([{ property: 'schema:keywords', size: 10 }]);
+  expect(reads).toHaveLength(requests);
+  await act(async () =>
+    facetReads.at(-1)!.finish({
+      status: 'ready',
+      page: {
+        as_of: discoveryExample.as_of,
+        facets: [
+          { property: 'schema:keywords', next: null, values: [{ value: bookTag, labels: { en: 'Sea stories' } }] },
+        ],
+      },
+    }),
+  );
+  expect(host.textContent).toContain('Sea stories');
+
+  await click('previous');
+  await finish();
+  expect(link('next')).not.toBeNull();
+  const retired = facetReads.at(-1)!;
+  await click('next');
+  await finish();
+  expect(retired.signal.aborted).toBe(true);
+  await act(async () => retired.finish({ status: 'refused', httpStatus: 403, code: 'forbidden' }));
+  expect(link('previous')).not.toBeNull();
+  expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
+  await act(async () => facetReads.at(-1)!.finish({ status: 'refused', httpStatus: 403, code: 'forbidden' }));
+  expect(host.querySelector('[data-search-results]')?.textContent).not.toContain('Mira Reading Room');
 });

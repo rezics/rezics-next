@@ -4,7 +4,7 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
 import { bookCatalogueSearchRequest, realmSearchRequest } from './search-request';
 import { applicableRefinementProperties, refinementProperties, type RefinementApplicability } from './refinement/model';
-import { readFacetPage, facetProblem, refinementKey, type FacetState } from './refinement/request';
+import { readFacetPage, facetProblem, refinementKey, type FacetState, type RequestedFacet } from './refinement/request';
 import { scopedRefinementRequests } from './refinement/scoped-refinement';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { conditionMetadata } from './condition-editor-model';
@@ -123,6 +123,27 @@ function selectedFacetValueLabels(
       ];
     }),
   );
+}
+
+/** The initial options have the same presentation whether Search awaited them or the overlay received them later. */
+export function applySearchFacetState(
+  page: SearchPageData,
+  result: FacetState | undefined,
+  locale: string,
+): SearchPageData {
+  return {
+    ...page,
+    ...(page.refinement && result ? { refinement: { ...page.refinement, initial: result } } : {}),
+    resourceLanguage: resourceLanguageRefinement(
+      page.refinement?.properties ?? [],
+      page.selectedFacets[RESOURCE_LANGUAGE_PROPERTY] ?? [],
+      result ?? (page.facetsAvailable ? undefined : { status: 'unavailable', code: 'release_unavailable' }),
+      page.facetsAvailable,
+      page.refinementApplicability?.statement,
+    ),
+    selectedFacetLabels: selectedFacetValueLabels(page.selectedFacets, result, locale),
+    facetIndexNotReady: result?.status === 'preparing',
+  };
 }
 
 export type SearchApplicationAdapters = Readonly<{
@@ -256,6 +277,17 @@ async function readSearch(
     .slice(0, 8)
     .map(({ property }) => ({ property, size: 10 }));
   let facetResult: FacetState | undefined;
+  let deferred: RequestedFacet[] | undefined;
+  const canDefer =
+    data.deferBookFacets === true &&
+    reader === undefined &&
+    data.reader === undefined &&
+    !data.geo &&
+    !queryState.resourceScope &&
+    !requiresCurrentReader &&
+    outcome &&
+    'bookDisclosureChecked' in outcome &&
+    outcome.bookDisclosureChecked === true;
   if (body && (discovery?.status === 'ready' || (realmCatalogue && result !== undefined)) && requestedFacets.length) {
     // The type picker uses released definitions. Native type options only back an existing type facet selection.
     // Keep the current admission request and the same remaining properties in the bounded public batch.
@@ -269,7 +301,8 @@ async function readSearch(
         adapters.requestLanguages(data.locale),
         options,
       );
-      if (optionRequest.facets)
+      if (optionRequest.facets && canDefer) deferred = options;
+      else if (optionRequest.facets)
         facetResult = await readFacetPage(optionRequest.facets, (request) =>
           kernel().subjects.$facets.post(request, {
             ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
@@ -303,7 +336,7 @@ async function readSearch(
   if (release)
     for (const subject of result?.subjects ?? [])
       if (allowedType(release, subject.type)) hitTypes[subject.type] = release.types[subject.type]?.labels ?? {};
-  return searchPageForRecovery({
+  const page: SearchPageData = {
     queryState,
     ...(recovery ? { recovery } : {}),
     ...(release ? { conditionMetadata: conditionMetadata(release) } : {}),
@@ -334,27 +367,21 @@ async function readSearch(
               mode: requiresCurrentReader ? 'personal' : 'public-anonymous',
             }),
             properties: roster,
-            ...(facetResult ? { initial: facetResult } : {}),
+            ...(deferred ? { deferred } : {}),
           },
         }
       : {}),
-    resourceLanguage: resourceLanguageRefinement(
-      roster,
-      data.facetValues[RESOURCE_LANGUAGE_PROPERTY] ?? [],
-      facetResult ?? (release ? undefined : { status: 'unavailable', code: 'release_unavailable' }),
-      release !== undefined,
-      applicability?.statement,
-    ),
     ...(data.ranges ? { ranges: data.ranges } : {}),
     ...(data.condition ? { condition: data.condition } : {}),
     selectedFacets: data.facetValues,
-    selectedFacetLabels: selectedFacetValueLabels(data.facetValues, facetResult, data.locale),
+    selectedFacetLabels: {},
     facetsAvailable: release !== undefined,
     facetRetry: false,
-    facetIndexNotReady: facetResult?.status === 'preparing',
+    facetIndexNotReady: false,
     staleCursorRestarted: false,
     sort: data.sort ?? 'relevance',
     ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
     ...(realmRatingUnavailable ? { ratingReadiness: { status: 'unavailable' as const } } : {}),
-  });
+  };
+  return searchPageForRecovery(applySearchFacetState(page, facetResult, data.locale));
 }

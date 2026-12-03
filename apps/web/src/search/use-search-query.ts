@@ -55,7 +55,7 @@ export function useSearchQuery(
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
   const queryKey = observerKey(locale, params, reader, routeOwner);
-  const options = searchQueryOptions(locale, params, reader, queryKey);
+  const options = searchQueryOptions(locale, params, reader, queryKey, routeOwner?.overlay === true);
   // Open the header with a fresh read, including when Back restores its earlier address.
   const query = useQuery({
     ...options,

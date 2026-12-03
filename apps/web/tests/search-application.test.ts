@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { createSearchApplication } from '../src/search/search-application';
+import { applySearchFacetState, createSearchApplication } from '../src/search/search-application';
 import { searchLoaderDeps } from '../src/search/search-params';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
@@ -77,6 +77,7 @@ test('filtered Book windows request visible facet options and retain native refu
   const searches: NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>[] = [];
   const options: FacetRequest[] = [];
   let refuse = false;
+  let proved = false;
   const app = createSearchApplication({
     readRelease: async () => bundledRelease,
     requestLanguages: () => ['en'],
@@ -93,6 +94,7 @@ test('filtered Book windows request visible facet options and retain native refu
                   hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book'),
                   applicability: { type: 'all', statement: 'all' },
                   next: body.cursor ? null : 'book-cursor',
+                  ...(proved ? { bookDisclosureChecked: true } : {}),
                 },
               };
             },
@@ -133,8 +135,25 @@ test('filtered Book windows request visible facet options and retain native refu
   expect(options[0]!.facets).toEqual(visible.filter(({ property }) => property !== 'type'));
 
   refuse = true;
-  const denied = await app.read({ ...request, cursor: 'book-cursor' }, { signal });
+  const denied = await app.read({ ...request, cursor: 'book-cursor', deferBookFacets: true }, { signal });
   expect(options).toHaveLength(4);
   expect(denied.recovery).toMatchObject({ status: 'denied' });
   expect(denied.discovery).toBeUndefined();
+
+  proved = true;
+  for (const inputs of [request, { ...request, cursor: 'book-cursor' }]) {
+    const deferred = await app.read({ ...inputs, deferBookFacets: true }, { signal });
+    expect(options).toHaveLength(4);
+    expect(deferred.discovery).toMatchObject({ status: 'ready' });
+    expect(deferred.refinement?.deferred).toEqual(options[0]!.facets);
+    expect(deferred.refinement?.initial).toBeUndefined();
+    expect(applySearchFacetState(deferred, first.refinement?.initial, 'en')).toMatchObject({
+      selectedFacetLabels: first.selectedFacetLabels,
+      resourceLanguage: first.resourceLanguage,
+      refinement: { initial: first.refinement?.initial },
+    });
+  }
+  const document = await app.read(request, { signal });
+  expect(options).toHaveLength(5);
+  expect(document.recovery).toMatchObject({ status: 'denied' });
 });

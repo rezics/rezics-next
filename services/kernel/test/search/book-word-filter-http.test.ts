@@ -217,7 +217,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
       });
-      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string } = await response.json();
+      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string; bookDisclosureChecked?: true } =
+        await response.json();
       const ms = performance.now() - start;
       const timing = observations.slice(before);
       const serving = timing.map(({ observation }) => observation);
@@ -235,6 +236,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         expect.objectContaining({ stage: 'allocation', result: 'book-view', generation }),
       ]);
       expect(serving).toContainEqual(expect.objectContaining({ stage: 'final', result: 'finished', generation }));
+      expect(body.bookDisclosureChecked).toBe(true);
       expect(Array.isArray(body.hits)).toBe(true);
       return { hits: body.hits!, next: body.next, ms };
     }
