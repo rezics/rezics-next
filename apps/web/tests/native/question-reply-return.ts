@@ -3,6 +3,7 @@ import type { Locator, Page } from 'playwright';
 import { communityKernel } from '../../scripts/first-public-scope-walk.ts';
 import type { Json } from '../../scripts/semantic-first-public-native.ts';
 import { readInbox } from './native-notifications-fixture.ts';
+import { canonicalQuestionUrl, findAnsweredThread } from './question-answered-board.ts';
 import type { NativeWebStack } from './stack.ts';
 
 export type QuestionJourneyInput = {
@@ -21,11 +22,6 @@ type Reply = { id: string; revisionId: string };
 const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 const replyRow = (page: Page, id: string) => page.locator(`[id="post-${id}"]`);
 const acceptedCard = (page: Page) => page.locator('[data-slot="thread-accepted-answer"]');
-const canonical = (href: string) => {
-  const url = new URL(href);
-  url.searchParams.sort();
-  return url.href;
-};
 
 export async function answerQuestionAndReturn({
   stack,
@@ -169,46 +165,69 @@ export async function answerQuestionAndReturn({
   await expect(replyRow(asker, reply.id).getByText(edited, { exact: true })).toBeVisible();
   const openedFromNotice = asker.url();
   await asker.goBack({ waitUntil: 'domcontentloaded' });
-  await expect.poll(() => canonical(asker.url())).toBe(canonical(inboxWindow));
+  await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(inboxWindow));
   await expect(inboxFilter).toHaveAttribute('aria-pressed', 'true');
   await expect(notice).toHaveCount(1);
 
-  stage('A opens the Answered filter on the original Board');
-  await asker.goto(boardUrl, { waitUntil: 'domcontentloaded' });
+  stage('answered-board-admission');
+  const originalBoard = new URL(boardUrl);
+  const boardDocument = await asker.goto(boardUrl, { waitUntil: 'domcontentloaded' });
+  if (!boardDocument || boardDocument.status() !== 200) throw new Error('The original Board document was not admitted');
+  const landedBoard = new URL(boardDocument.url());
+  if (landedBoard.origin !== originalBoard.origin || landedBoard.pathname !== originalBoard.pathname)
+    throw new Error('The document did not open the original Board');
   await hydrated(asker);
-  const answered = asker.getByRole('link', { name: 'Answered', exact: true });
-  await activate(answered);
-  await expect(answered).toHaveAttribute('aria-current', 'page');
-  const boardWindow = asker.url();
-  stage('Find the exact answered Thread and verify its Board return');
-  const result = asker.getByRole('link', { name: title, exact: true });
-  await expect(result).toBeVisible();
+  const { answered, row, result, boardWindow, pagesVisited } = await findAnsweredThread(
+    asker,
+    { id: threadId, title },
+    activate,
+    stage,
+  );
+  stage('answered-row-return-link');
   const resultTarget = new URL((await result.getAttribute('href')) ?? '/', boardWindow);
   const boardReturn = resultTarget.searchParams.get('boardReturn');
-  if (!boardReturn || canonical(new URL(boardReturn, boardWindow).href.split('#')[0]!) !== canonical(boardWindow))
+  const rowAnchor = await row.getAttribute('id');
+  const returnUrl = boardReturn && new URL(boardReturn, boardWindow);
+  if (
+    resultTarget.origin !== originalBoard.origin ||
+    !resultTarget.pathname.split('/').includes(threadId) ||
+    !returnUrl ||
+    !rowAnchor ||
+    returnUrl.hash !== `#${rowAnchor}`
+  )
+    throw new Error('The Answered result did not retain the exact Thread and Board row');
+  const returnWindow = new URL(returnUrl);
+  returnWindow.hash = '';
+  if (canonicalQuestionUrl(returnWindow.href) !== canonicalQuestionUrl(boardWindow))
     throw new Error('The Answered result did not retain the caller’s Board window');
-  stage('Open the exact Thread and verify its selected revision link');
+  stage('answered-thread-admission');
   await activate(result);
   await expect(asker.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  stage('answered-selected-revision-link');
   const answer = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   await expect(answer).toBeVisible();
   const exact = new URL((await answer.getAttribute('href')) ?? '/', asker.url());
-  if (exact.pathname !== exactRevisionPath || exact.searchParams.get('boardReturn') !== boardReturn)
+  if (
+    exact.origin !== originalBoard.origin ||
+    exact.pathname !== exactRevisionPath ||
+    exact.searchParams.get('boardReturn') !== boardReturn
+  )
     throw new Error('The accepted card did not retain the selected historical revision and original Board window');
-  stage('Read the original answer at its immutable revision');
+  stage('answered-revision-admission');
   await activate(answer);
   await asker.waitForURL((url) => url.pathname === exactRevisionPath);
+  stage('answered-immutable-body');
   const revisionPage = asker.getByRole('main');
   await revisionPage.getByRole('heading', { name: 'Recorded revision', level: 1, exact: true }).waitFor();
   const revisionBody = revisionPage.locator('[data-slot="post-reading-body"]');
   await revisionBody.getByText(original, { exact: true }).waitFor();
   await expect(revisionBody.getByText(edited, { exact: true })).toHaveCount(0);
-  stage('Return from the recorded revision to the same reply');
+  stage('answered-exact-reply-return');
   await activate(asker.getByRole('link', { name: 'Back to thread', exact: true }));
   await asker.waitForURL((url) => url.searchParams.get('post') === reply.id);
-  stage('Return to the exact Answered Board window and question');
+  stage('answered-board-window-return');
   await activate(asker.getByRole('link', { name: 'Back to this board', exact: true }));
-  await expect.poll(() => canonical(asker.url())).toBe(canonical(new URL(boardReturn, boardWindow).href));
+  await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(returnUrl.href));
   await expect(answered).toHaveAttribute('aria-current', 'page');
   await expect(result).toBeVisible();
   return {
@@ -222,5 +241,6 @@ export async function answerQuestionAndReturn({
     inboxWindow,
     exactRevision: exact.href,
     boardWindow,
+    answeredPagesVisited: pagesVisited,
   };
 }

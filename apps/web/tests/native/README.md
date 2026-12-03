@@ -6,7 +6,9 @@ The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 com
 boundaries. One owned native stack configures one published discussion Board. On desktop with keyboard and on
 a 390-pixel touch viewport, the browser actors join the same Realm, publish a question and two distinct replies,
 and accept the first reply. Its author edits the Post after acceptance. The asker's reply notification reaches the
-current Post, while the Answered Board opens the immutable accepted revision. Each return preserves its list.
+current Post, while the Answered Board follows up to six exposed Next links to the exact Thread and opens the
+immutable accepted revision. Each return preserves its list, including the Answered cursor and row. If the case
+fails, the receipt identifies the fixed Board, exact row, revision, or return operation.
 
 From `apps/web`, build the Worker before starting the native stack. Return the scoped evidence with the run.
 
