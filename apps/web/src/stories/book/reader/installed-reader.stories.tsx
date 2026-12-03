@@ -1,11 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { hostedBookSubjectHref } from '../../../books/reader/address';
+import { Suspense, use } from 'react';
+import { hostedBookAddressHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
   prepareStressCheckpoint,
   stressCheckpointChapter,
   stressCheckpointReader,
 } from '../../../kernel/fake/book-catalogue-stress';
+import {
+  prepareWithdrawnRelease,
+  releaseStoryChapter,
+  type ReleaseStoryEdition,
+} from '../../../kernel/fake/hosted-book-release-story';
 import {
   catalogueStressChapterTitle,
   catalogueStressPartLabel,
@@ -76,4 +82,39 @@ export const ContinueReading: Story = {
     await userEvent.click(resume);
     await expect(await canvas.findByText(chapterText(stressCheckpointChapter))).toBeVisible();
   },
+};
+
+function ExactRelease({ edition, withdrawn }: { edition: ReleaseStoryEdition; withdrawn?: boolean }) {
+  const { address } = use(releaseStoryChapter(edition));
+  return (
+    <PageStory
+      visitor="Signed Out"
+      path={hostedBookAddressHref(address, 'en')}
+      {...(withdrawn ? { prepareFixture: prepareWithdrawnRelease } : {})}
+    />
+  );
+}
+
+export const EarlierPublishedVersion: Story = {
+  render: () => (
+    <Suspense fallback={null}>
+      <ExactRelease edition="earlier" />
+    </Suspense>
+  ),
+};
+
+export const CurrentPublishedVersion: Story = {
+  render: () => (
+    <Suspense fallback={null}>
+      <ExactRelease edition="current" />
+    </Suspense>
+  ),
+};
+
+export const WithdrawnEarlierVersion: Story = {
+  render: () => (
+    <Suspense fallback={null}>
+      <ExactRelease edition="earlier" withdrawn />
+    </Suspense>
+  ),
 };
