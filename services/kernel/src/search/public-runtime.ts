@@ -28,7 +28,7 @@ import type { Access } from '../request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { KernelClock } from '../clock.ts';
 import { retainNativePublicFilterMeaning } from './public-filter-meaning.ts';
-import { createPublicFilterCustody } from './public-filter-custody.ts';
+import { closeFencedBookLease, createPublicFilterCustody } from './public-filter-custody.ts';
 import { createRatedSubjectSource } from './rated-source.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { subjectConsumer } from './runner.ts';
@@ -191,6 +191,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   closeRetainedObservation(
     queried: PublicFilterQueriedObservation,
     context: PublicFilterConsumerContext,
+    book?: true,
   ): Promise<void>;
   /** Typed currentness and aggregate proofs over retained capture/query/repair. */
   privacy(operations: PublicFilterConsumerOperations): QueryPrivacyConsumer;
@@ -302,6 +303,13 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   let closing: Promise<void> | undefined;
   let cleanupFailure: { error: unknown } | undefined;
   let publicationBindingFailure: string | undefined;
+  function scheduleBookClose(start: () => Promise<void>): boolean {
+    if (closed || closingObservations.size >= (config.pool.options.max ?? 10)) return false;
+    const close = start();
+    closingObservations.add(close);
+    void close.finally(() => closingObservations.delete(close)).catch(() => {});
+    return true;
+  }
   const track = <T>(operation: () => Promise<T>): Promise<T> => {
     if (closed) return Promise.reject(new ProblemError('index_not_ready'));
     const promise = operation();
@@ -437,7 +445,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       ...(registry === undefined ? {} : { registry, discoveryAccess: config.access }),
       ...(scope && { discoveryTarget: scope }),
       ...(preparation && { discoveryPreparation: preparation }),
-      ...(bookView && { discoveryBookView: true }),
+      ...(bookView && { discoveryBookView: true, scheduleBookClose }),
     });
     // Native factory close drains owned observations; shutdown and replacement use this wrapper.
     let draining: Promise<void> | undefined;
@@ -1028,9 +1036,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (backpressure) await close;
       });
     },
-    closeRetainedObservation(queried, context) {
+    closeRetainedObservation(queried, context, book) {
       return track(async () => {
         const target = queried.consumer.physicalTarget;
+        if (book) {
+          const generation = Number(/discovery-g([1-9][0-9]*)$/.exec(target)?.[1]);
+          if (
+            queried.snapshot.kind !== 'pit' ||
+            !Number.isSafeInteger(generation) ||
+            target !== discoveryIndexName(config.prefix, generation)
+          )
+            notReady();
+          await closeFencedBookLease(custody, queried, config.search, context);
+          return;
+        }
         const generation = Number(/subjects-g([1-9][0-9]*)$/.exec(target)?.[1]);
         const digest = queried.consumer.meaningDigest;
         if (!digest || !Number.isSafeInteger(generation) || target !== subjectIndexName(config.prefix, generation))

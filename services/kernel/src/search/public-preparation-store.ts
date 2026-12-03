@@ -7,7 +7,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { DBOS_SCHEMA, enqueueWorkIntent, WORK_APPLICATION, type WorkClient } from '../work/client.ts';
 import { TERMINAL_WORKFLOW_STATUSES } from '../work/contract/index.ts';
 import { SearchUnavailableError } from './opensearch.ts';
-import { decode, encode } from './public-filter-codec.ts';
+import { decode, encode, tree } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation, PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 
 export const PUBLIC_PREPARATION_WORKFLOW = 'search.publicPreparation';
@@ -35,7 +35,7 @@ export type PreparationLocator =
       bookView?: { target: DiscoveryTarget; retryUntil: number };
     });
 
-type CloseLocator = { kind: 'close'; key: string; observation: string };
+type CloseLocator = { kind: 'close'; key: string; observation: string; book?: true };
 export type PreparationRecord = {
   id: string;
   revision: string;
@@ -77,36 +77,63 @@ export async function retainPublicClose(
   prefix: string,
   queried: PublicFilterQueriedObservation,
   deadline: number,
+  fencedBookClient?: Pick<PoolClient, 'query'>,
 ) {
   const { observation } = queried.snapshot;
+  if (
+    fencedBookClient &&
+    (queried.snapshot.kind !== 'pit' ||
+      !/^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(observation) ||
+      !queried.consumer.physicalTarget.startsWith(prefix) ||
+      !/^discovery-g[1-9][0-9]*$/.test(queried.consumer.physicalTarget.slice(prefix.length)))
+  )
+    return { status: 'changed' } as const;
   const encoded = encode(queried);
-  const locator: CloseLocator = { kind: 'close', observation, key: createHash('sha256').update(encoded).digest('hex') };
+  const locator: CloseLocator = {
+    kind: 'close',
+    observation,
+    key: createHash('sha256').update(encoded).digest('hex'),
+    ...(fencedBookClient && { book: true as const }),
+  };
   const id = randomUUID();
-  const lease = Date.now() + PUBLIC_PREPARATION_BUDGET_MS;
-  const result = await withBoundedReadConnection(
-    pool,
-    deadline,
-    (client) =>
-      client.query<{ id: string }>(
-        `INSERT INTO search.public_preparation AS stored
+  const lease = Math.max(fencedBookClient ? deadline : 0, Date.now() + PUBLIC_PREPARATION_BUDGET_MS);
+  const retain = (client: Pick<PoolClient, 'query'>) =>
+    client.query<{ id: string }>(
+      `INSERT INTO search.public_preparation AS stored
        (partition_no,prefix,id,kind,locator,due_at,lease_until,expires_at)
-     SELECT 0,$1,$2,'close',$3,$4,$4,$5 FROM search.public_filter_observation
-     WHERE (partition_no,observation,queried)=($6,$7,$8)
+     SELECT 0,$1,$2,'close',$3,$4,$4,$5 FROM search.public_filter_observation o
+     WHERE (o.partition_no,o.observation,o.queried)=($6,$7,$8)${
+       fencedBookClient
+         ? ` AND o.state='closing' AND o.consumer_bootstrap=o.observation AND o.consumer_work IS NOT NULL
+       AND EXISTS (
+         SELECT FROM semantic.public_filter_bootstrap b JOIN core.partition p USING(partition_no)
+         WHERE (b.partition_no,b.bootstrap)=(o.partition_no,substring($7::text from 3)::uuid)
+           AND b.queried=o.observation AND b.consumer=$9 AND b.read_definition::text=$10
+           AND b.owner_epoch=p.epoch AND p.write_state='active' AND p.moved_to IS NULL
+           AND b.snapshot_kind='pit' AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
+           AND b.state='adopted' AND NOT EXISTS (
+             SELECT FROM search.public_filter_pit_claim c WHERE (c.partition_no,c.bootstrap)=(b.partition_no,b.bootstrap))
+       )`
+         : ''
+     }
      ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
+       WHERE stored.locator=EXCLUDED.locator
      RETURNING id`,
-        [
-          closePrefix(prefix),
-          id,
-          JSON.stringify(locator),
-          lease,
-          Number.MAX_SAFE_INTEGER,
-          Number(observation.split(':', 1)[0]),
-          observation,
-          encoded,
-        ],
-      ),
-    lifetimeOptions,
-  );
+      [
+        closePrefix(prefix),
+        id,
+        JSON.stringify(locator),
+        lease,
+        Number.MAX_SAFE_INTEGER,
+        Number(observation.split(':', 1)[0]),
+        observation,
+        encoded,
+        ...(fencedBookClient ? [JSON.stringify(tree(queried.consumer, 'value')), queried.consumer.readDefinition] : []),
+      ],
+    );
+  const result = fencedBookClient
+    ? await retain(fencedBookClient)
+    : await withBoundedReadConnection(pool, deadline, retain, lifetimeOptions);
   if (!result.rowCount) return { status: 'changed' } as const;
   if (result.rows[0]!.id !== id) return { status: 'retained' } as const;
   return { status: 'claimed' as const, ...publicCloseLease(pool, prefix, id, '1', lease) };

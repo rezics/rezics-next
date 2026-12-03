@@ -1,6 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
-import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import {
+  closeFencedBookLease,
+  createPublicFilterCustody,
+  stepRetainedObservationErasure,
+} from '../../src/search/public-filter-custody.ts';
+import { claimDuePublicClose, readPublicClose, retainPublicClose } from '../../src/search/public-preparation-store.ts';
 import { encode, tree } from '../../src/search/public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from '../../src/search/public-filter-consumer-contract.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -21,7 +26,7 @@ async function seed(hasClaim = false) {
   const configuration = crypto.randomUUID();
   const prefix = 'close-' + bootstrap + '-';
   const physicalTarget = prefix + 'discovery-g1';
-  const registration = crypto.randomUUID();
+  const registration = crypto.randomUUID().replaceAll('-', '').repeat(2);
   const observation = '0:' + bootstrap;
   const context = { deadline: Date.now() + 20_000 };
   const first: PublicFilterQueriedObservation = {
@@ -77,7 +82,7 @@ async function seed(hasClaim = false) {
     if (acquired.status !== 'acquired') throw new Error(acquired.reason);
     return acquired.use;
   };
-  return { context, first, reference, state };
+  return { context, first, prefix, registration, reference, state };
 }
 
 test('an exhausted independent Book PIT closes all rotations and the exact Source cut together', async () => {
@@ -146,10 +151,115 @@ test('an exhausted independent Book PIT closes all rotations and the exact Sourc
 
   const stillClaimed = await seed(true);
   const claimUse = await stillClaimed.reference(stillClaimed.first);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    expect(await custody.fenceExhaustedBook(stillClaimed.first, claimUse, client, stillClaimed.context)).toMatchObject({
+      status: 'fenced',
+    });
+    expect(
+      await retainPublicClose(pool, stillClaimed.prefix, stillClaimed.first, stillClaimed.context.deadline, client),
+    ).toEqual({ status: 'changed' });
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
   const closed = await custody.closeObservation(stillClaimed.first, engine, stillClaimed.context, claimUse, true);
   expect(closed.status).toBe('closed');
   expect('sourceRetired' in closed).toBe(false);
   expect(await stillClaimed.state()).toEqual({ search: 'closed', source: 'adopted', owned: 0 });
+}, 30_000);
+
+test('a restarted Book closer settles the durable FINAL lease and its original Source', async () => {
+  const f = await seed();
+  const use = await f.reference(f.first);
+  const receiptRows = () =>
+    pool.query(
+      `SELECT revision FROM search.public_preparation
+       WHERE partition_no=0 AND prefix=$1 AND kind='close' AND locator->>'observation'=$2`,
+      ['close:' + f.prefix, use.observation],
+    );
+  const client = await pool.connect();
+  const retain = async () => {
+    expect(await custody.fenceExhaustedBook(f.first, use, client, f.context)).toMatchObject({ status: 'fenced' });
+    expect(await retainPublicClose(pool, f.prefix, f.first, f.context.deadline, client)).toMatchObject({
+      status: 'claimed',
+    });
+  };
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await retain();
+    expect((await receiptRows()).rowCount).toBe(0);
+    await client.query('ROLLBACK');
+    expect((await receiptRows()).rowCount).toBe(0);
+    expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await retain();
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  expect(await claimDuePublicClose(pool, f.prefix, f.context.deadline)).toBeUndefined();
+  const expireLease = () =>
+    pool.query(
+      `UPDATE search.public_preparation SET due_at=0,lease_until=0
+       WHERE partition_no=0 AND prefix=$1 AND kind='close' AND locator->>'observation'=$2`,
+      ['close:' + f.prefix, use.observation],
+    );
+  await expireLease();
+  expect(await claimDuePublicClose(pool, f.prefix + 'foreign-', f.context.deadline)).toBeUndefined();
+  const pickedUp = await claimDuePublicClose(pool, f.prefix, f.context.deadline);
+  if (!pickedUp) throw new Error('Expected the original Book lease after the serving owner was lost');
+  expect(pickedUp.locator.book).toBe(true);
+  const original = await readPublicClose(pool, pickedUp.locator, f.context.deadline);
+  expect(original).toEqual(f.first);
+  if (!original) throw new Error('Missing original tuple');
+  expect(await readPublicClose(pool, { ...pickedUp.locator, key: 'foreign' }, f.context.deadline)).toBeNull();
+
+  let deletes = 0;
+  const engine: OpenSearch = {
+    async request<T>() {
+      deletes++;
+      return { status: 200, body: { pits: [{ pit_id: 'pit0', successful: true }] } as T };
+    },
+    async bulk() {
+      throw new Error('Unexpected engine bulk');
+    },
+  };
+  // A different owner can complete the native close before the recovery lease runs.
+  expect(await custody.closeObservation(original, engine, f.context)).toMatchObject({ status: 'closed' });
+  expect(await f.state()).toEqual({ search: 'closed', source: 'adopted', owned: 0 });
+  const copy = {
+    partition: 0,
+    registration: f.registration,
+    observation: use.observation,
+    incarnation: f.first.consumer.incarnation,
+  };
+  expect(await stepRetainedObservationErasure(pool, copy, engine, f.context)).toMatchObject({ state: 'more' });
+  expect(await stepRetainedObservationErasure(pool, copy, engine, f.context)).toMatchObject({
+    state: 'pending',
+    reason: 'in-use',
+  });
+  const restarted = createPublicFilterCustody(pool);
+  try {
+    expect(await closeFencedBookLease(restarted, original, engine, f.context)).toMatchObject({ engineRequests: 0 });
+    expect(await f.state()).toEqual({ search: 'closed', source: 'aborted', owned: 0 });
+    await expireLease();
+    const replay = await claimDuePublicClose(pool, f.prefix, f.context.deadline);
+    if (!replay) throw new Error('Expected replay after settlement without acknowledgement');
+    await pickedUp.complete();
+    expect((await receiptRows()).rowCount).toBe(1);
+    expect(await closeFencedBookLease(restarted, original, engine, f.context)).toMatchObject({ engineRequests: 0 });
+    expect(deletes).toBe(1);
+    await replay.complete();
+    expect((await receiptRows()).rowCount).toBe(0);
+    expect(await stepRetainedObservationErasure(pool, copy, engine, f.context)).toMatchObject({ state: 'removed' });
+  } finally {
+    await restarted.close();
+  }
 }, 30_000);
 
 test('Book FINAL can commit the close fence before a fresh reference drain', async () => {
@@ -204,13 +314,14 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
   expect(await references()).toEqual([sibling.token]);
   expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 1 });
   expect(await custody.acquire(f.first, f.context)).toMatchObject({ status: 'unready', reason: 'observation_lost' });
-  expect(await drain({ deadline: Date.now() + 250 })).toMatchObject({ status: 'unavailable', reason: 'deadline' });
+  await expect(closeFencedBookLease(custody, f.first, engine, { deadline: Date.now() + 250 })).rejects.toMatchObject({
+    reason: 'deadline',
+  });
   expect(deleted).toEqual([]);
   expect(await custody.release(sibling, f.context)).toMatchObject({ status: 'released' });
-  expect(await drain()).toMatchObject({
-    status: 'closed',
-    sourceRetired: true,
-    cost: { statements: 2, engineRequests: 1 },
+  expect(await closeFencedBookLease(custody, f.first, engine, f.context)).toMatchObject({
+    statements: 2,
+    engineRequests: 1,
   });
   expect(deleted).toEqual([{ pit_id: ['pit0'] }]);
   expect(await f.state()).toEqual({ search: 'closed', source: 'aborted', owned: 0 });

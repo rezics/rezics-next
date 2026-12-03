@@ -201,6 +201,7 @@ export type PublicFilterConsumerOperationsFactory = (
     discoveryTarget?: import('./account-discovery.ts').DiscoveryTarget;
     discoveryPreparation?: 'enrollment' | 'repair';
     discoveryBookView?: true;
+    scheduleBookClose?: (close: () => Promise<void>) => boolean;
     search: OpenSearch;
     clock: KernelClock;
     context: PublicFilterConsumerContext;

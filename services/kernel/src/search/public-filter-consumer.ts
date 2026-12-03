@@ -749,6 +749,7 @@ import {
 } from './public-filter-preparation-segment.ts';
 import {
   createPublicFilterCustody,
+  closeFencedBookLease,
   stepRetainedObservationErasure,
   retireServingPitClaim,
   encodePublicFilterNativeState as encodeNative,
@@ -794,6 +795,7 @@ import {
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';
+import { retainPublicClose } from './public-preparation-store.ts';
 
 const emptyConsumerCost = (): CustodyCost => ({
   inputKeys: 0,
@@ -1486,6 +1488,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     busy: boolean;
     use: CustodyUse | null;
     bookCloseFence?: CustodyUse;
+    bookCloseLease?: Readonly<{ deadline: number; complete(): Promise<void> }>;
   };
   const captures = new WeakMap<Extract<PublicFilterConsumerCapture, { status: 'captured' }>, Page>();
   function newPage(context: PublicFilterConsumerContext, ownsCapture = false): Page {
@@ -5431,6 +5434,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ? page.use
               : null;
           let closeFenceCost: CustodyCost | undefined;
+          let closeLease: Page['bookCloseLease'];
+          let closeLeaseCost: CustodyCost | undefined;
           const readRank = async () => {
             const rank =
               page.bookRankPlan && bookScope && config.registry
@@ -5548,6 +5553,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               const fenced = await custody.fenceExhaustedBook(page.queried!, fenceUse, page.roleClient, context);
               if (fenced.status !== 'fenced') throw new ConsumerFailure('observation_lost');
               closeFenceCost = fenced.cost;
+              if (bookScope && config.scheduleBookClose) {
+                const leaseMeter = meter(context, true);
+                reservePageWork({ m: leaseMeter }, { points: 6, keys: 16, writes: 1 });
+                const lease = await retainPublicClose(
+                  config.pool,
+                  bookScope.prefix,
+                  page.queried!,
+                  context.deadline,
+                  leaseMeter.observeClient(page.roleClient),
+                );
+                closeLeaseCost = leaseMeter.cost;
+                if (lease.status === 'claimed') closeLease = lease;
+              }
             }
             return true;
           };
@@ -5579,6 +5597,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             page.m.add(closeFenceCost);
             page.bookCloseFence = fenceUse;
             page.use = null;
+            if (closeLease) page.bookCloseLease = closeLease;
+            if (closeLeaseCost) page.m.add(closeLeaseCost);
           }
           if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
@@ -5592,6 +5612,26 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page.disposed = true;
         const use = page.bookCloseFence ?? page.use;
         page.use = null;
+        const lease = page.bookCloseLease;
+        if (
+          lease &&
+          config.scheduleBookClose?.(() => {
+            const close = withRequestDeadline(lease.deadline, async () => {
+              try {
+                await closeFencedBookLease(custody, q, config.search, { deadline: lease.deadline });
+                await lease.complete();
+              } catch {
+                // The worker will reclaim the exact durable lease after expiry.
+              }
+            });
+            pending.add(close);
+            void close.finally(() => pending.delete(close)).catch(() => {});
+            return close;
+          })
+        ) {
+          owned.delete(q.snapshot.observation);
+          return (exhaustion = disposal = Promise.resolve());
+        }
         return (exhaustion = disposal =
           closeExact(
             q,

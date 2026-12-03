@@ -509,7 +509,15 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
             const receipt = await claimDuePublicClose(options.pool, options.prefix, closeDeadline);
             if (!receipt) break;
             const queried = await readPublicClose(options.pool, receipt.locator, closeDeadline);
-            if (queried) await options.runtime.closeRetainedObservation(queried, { deadline: closeDeadline });
+            if (queried) {
+              await options.runtime.closeRetainedObservation(
+                queried,
+                { deadline: closeDeadline },
+                receipt.locator.book,
+              );
+            } else if (receipt.locator.book) {
+              throw new Error('Exact fenced Book close was not found');
+            }
             await receipt.complete();
             failures.delete('close');
           }

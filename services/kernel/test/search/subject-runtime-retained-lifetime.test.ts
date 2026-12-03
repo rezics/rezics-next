@@ -17,6 +17,7 @@ import type {
   PublicFilterQueriedObservation,
 } from '../../src/search/public-filter-consumer-contract.ts';
 import * as consumer from '../../src/search/public-filter-consumer.ts';
+import * as custody from '../../src/search/public-filter-custody.ts';
 import * as definitions from '../../src/semantic/definitions.ts';
 import { hasPublicFilterMeaningShape } from '../../src/semantic/public-filter-source-contract.ts';
 import * as indices from '../../src/search/indices.ts';
@@ -143,11 +144,11 @@ function queriedOf(physicalTarget: string, observation: string): PublicFilterQue
   };
 }
 
-function runtime(discoveryProducers?: DiscoveryProducerEntry) {
+function runtime(discoveryProducers?: DiscoveryProducerEntry, max = 10) {
   composeSearchSemanticSource();
   composeSemanticAdapters();
   return createDefaultPublicFilterRuntime({
-    pool: { connect: async () => ({}), query: async () => ({ rows: [] }) } as unknown as Pool,
+    pool: { connect: async () => ({}), query: async () => ({ rows: [] }), options: { max } } as unknown as Pool,
     routeKey: new Uint8Array(32),
     access: { authorize: async () => false, authenticate: async () => ({ kind: 'anonymous' }) } as unknown as Access,
     search: { request: async () => ({ status: 200, body: {} }), bulk: async () => ({}) } as OpenSearch,
@@ -156,6 +157,75 @@ function runtime(discoveryProducers?: DiscoveryProducerEntry) {
     clock: () => new Date(),
   });
 }
+
+test('the runtime bounds detached Book closes, drains them on shutdown and fences worker prefixes', async () => {
+  const precedingFactoryCount = factories.length;
+  const publicRuntime = runtime(undefined, 1);
+  const scope = {
+    prefix: 'unit-',
+    generation: 1,
+    uuid: 'incarnation',
+    incarnation: 'allocation-1',
+    state: 'ready',
+    metadataKinds: [],
+    capability: null,
+  };
+  const tail = Promise.withResolvers<void>();
+  let calls = 0;
+  const drain = spyOn(custody, 'closeFencedBookLease').mockImplementation(async () => {
+    calls++;
+    await tail.promise;
+    return { ...cost, statements: 0, rows: 0, bytes: 0, engineRequests: 0 };
+  });
+  try {
+    const opened = { digest, head: 1, release, scope };
+    await publicRuntime.openDiscovery(
+      { entries: [] } as unknown as DiscoveryRegistry,
+      scope,
+      digest,
+      context(),
+      undefined,
+      'book-view',
+      opened,
+    );
+    const schedule = factory.mock.calls.at(-1)?.[0].scheduleBookClose;
+    if (!schedule) throw new Error('Expected the Book close scheduler');
+    const q = {
+      ...queriedOf('unit-discovery-g1', 'observation'),
+      snapshot: { kind: 'pit' as const, observation: 'observation', pit: 'pit' },
+    };
+    await expect(
+      publicRuntime.closeRetainedObservation(
+        { ...q, consumer: { ...q.consumer, physicalTarget: 'other-discovery-g1' } },
+        context(),
+        true,
+      ),
+    ).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(calls).toBe(0);
+    expect(schedule(() => publicRuntime.closeRetainedObservation(q, context(), true))).toBe(true);
+    expect(
+      schedule(async () => {
+        throw new Error('The extra close must stay with its owner');
+      }),
+    ).toBe(false);
+    expect(calls).toBe(1);
+    let stopped = false;
+    const closing = publicRuntime.close().then(() => {
+      stopped = true;
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(stopped).toBe(false);
+    expect(schedule(async () => {})).toBe(false);
+    tail.resolve();
+    await closing;
+    expect(stopped).toBe(true);
+  } finally {
+    tail.resolve();
+    await publicRuntime.close();
+    drain.mockRestore();
+    factories.splice(precedingFactoryCount);
+  }
+});
 
 test('a Subject continuation and multistep repair survive request cleanup; explicit exhaustion and runtime shutdown release actual native resources without an unbounded factory history', async () => {
   const publicRuntime = runtime();

@@ -1070,11 +1070,14 @@ original preparation and checks pending privacy work. FINAL takes its own observ
 
 When the anonymous first Book page proves that it consumed the entire native window and
 reached its end, its successful FINAL transaction can also mark the exact PIT observation
-closing and release the page's reference. This shares the existing commit. After commit
-and the live capability check, cleanup takes a fresh snapshot to find the remaining
-references and exact owned PIT locators. A reference committed before the closing barrier
-still delays deletion. Physical deletion and Source retirement keep their existing receipts.
-Continuations and pages without an exhausted window use ordinary custody.
+closing, release the page's reference and retain an exact cleanup lease in the same commit.
+After the live capability check, a bounded slot can take that lease so the response can
+return while cleanup drains remaining references and closes the exact PIT locators. If
+there is no slot, the request keeps the synchronous close. The preparation worker
+reclaims an expired lease and acknowledges it only after the exact independent Source cut
+is retired. The closing barrier still protects references admitted before FINAL.
+Continuations and pages without an exhausted window use ordinary custody. Installed
+whole-route latency and throughput remain unmeasured for this change.
 [Native FINAL and rollback](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Close fence, references and PIT receipts](../../../services/kernel/test/search/discovery-book-pit-close.test.ts)
 

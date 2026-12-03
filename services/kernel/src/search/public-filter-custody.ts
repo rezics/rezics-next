@@ -3235,7 +3235,7 @@ export function createPublicFilterCustody(
       if (release) requireValue(release.observation === input.snapshot.observation);
       const ownBookSource =
         retireBookSource &&
-        release &&
+        (release || committedFence) &&
         input.snapshot.kind === 'pit' &&
         typeof input.consumer.readDefinition === 'string' &&
         /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget) &&
@@ -3270,7 +3270,7 @@ export function createPublicFilterCustody(
               pool,
               meter,
               committedFence
-                ? `SELECT o.state,CASE WHEN o.state='closed' THEN o.consumer_work END AS consumer_work,inventory.*
+                ? `SELECT o.state,inventory.*
                    FROM search.public_filter_observation o
                    LEFT JOIN (${lastReferenceOrPits}) inventory ON o.state='closing'
                    WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state IN ('closing','closed')`
@@ -3279,12 +3279,12 @@ export function createPublicFilterCustody(
             );
             if (committedFence) {
               if (!refs.rowCount) throw new Failure('observation_lost');
-              if (refs.rows[0].state === 'closed')
-                return {
-                  status: 'closed' as const,
-                  consumerWork: refs.rows[0].consumer_work as string | null,
-                  cost: meter,
-                };
+              if (refs.rows[0].state === 'closed') {
+                // The receipt may outlive a native close completed by another owner.
+                // Check exact Source retirement again, with no physical work to repeat.
+                owned = [];
+                break;
+              }
             }
             const last = refs.rows[0]?.expires_at;
             if (last == null) {
@@ -3425,6 +3425,20 @@ export function createPublicFilterCustody(
   };
   return api;
 }
+
+/** A durable Book close receipt is settled only after both PIT and independent Source custody are retired. */
+export async function closeFencedBookLease(
+  custody: PublicFilterCustody,
+  queried: PublicFilterQueriedObservation,
+  search: OpenSearch,
+  context: PublicFilterConsumerContext,
+) {
+  const result = await custody.closeObservation(queried, search, context, undefined, true, true);
+  if (result.status !== 'closed') throw new Failure(result.reason);
+  if (!result.sourceRetired) throw new Failure('owner_unavailable');
+  return result.cost;
+}
+
 function addCost(target: Meter, value: CustodyCost) {
   for (const key of Object.keys(target) as (keyof Meter)[]) target[key] += value[key];
 }
@@ -4008,13 +4022,25 @@ export async function stepRetainedObservationErasure(
         [copy.partition, copy.registration, q.snapshot.build, q.snapshot.generation.toString(), encode([])],
       );
     }
-    await sql(
+    const bookPrefix =
+      q?.snapshot.kind === 'pit' && copy.partition === 0
+        ? /^(.*)discovery-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
+        : undefined;
+    const removed = await sql(
       pool,
       meter,
       `DELETE FROM search.public_filter_observation WHERE (partition_no,observation)=($1,$2)
-       AND state IN ('closing','closed')`,
-      keys,
+       AND state IN ('closing','closed')${
+         bookPrefix !== undefined
+           ? ` AND NOT EXISTS (
+         SELECT FROM search.public_preparation WHERE partition_no=0 AND prefix=$3 AND kind='close'
+           AND locator->>'key'=$4 AND locator->>'book'='true'
+       )`
+           : ''
+       }`,
+      bookPrefix !== undefined ? [...keys, `close:${bookPrefix}`, digest(q)] : keys,
     );
+    if (bookPrefix !== undefined && !removed.rowCount) return { state: 'pending', reason: 'in-use', cost: meter };
     return { state: 'removed', cost: meter };
   } catch (error) {
     // Lost native responses and missing endpoints retain the locator for retry. A generic 404 isn't proof.
