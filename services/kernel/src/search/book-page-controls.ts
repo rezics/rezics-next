@@ -74,19 +74,24 @@ const sealPage = (inputs: 'input' | 'qualified' | 'ranked') => `UPDATE search.pu
             AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END${inputs === 'input' ? '' : '\n      AND i.book_bound'}${inputs === 'ranked' ? ' AND i.rank_matches' : ''}
     RETURNING p.id${inputs === 'ranked' ? ',p.tail,i.rank_cut' : ''}`;
 
-export function bookTargetBinding(operands: string): string {
-  return `FROM search.discovery_book_view b
+const publishedBookView = `FROM search.discovery_book_view b
     JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
       (b.partition_no,b.prefix,b.generation,b.index_uuid,b.incarnation) AND g.state IN ('ready','active','retiring')
     JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) release
-      ON (release.head,release.digest)=(b.release_head,b.release_digest)
+      ON (release.head,release.digest)=(b.release_head,b.release_digest)`;
+
+export function bookTargetBinding(operands: string): string {
+  return `${publishedBookView}
     WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=${operands}`;
 }
+// A missing current publication yields NULL. Only an admitted successor proves replacement.
 const qualifyBookSeal = `, qualified AS MATERIALIZED (
-      SELECT i.*, EXISTS(
-        SELECT 1 ${bookTargetBinding('(i.prefix,i.generation,i.index_uuid,i.allocation,i.digest)')}
-      ) AS book_bound
-      FROM input i
+      SELECT i.*,current_book.matches IS TRUE AS book_bound,current_book.matches IS FALSE AS book_replaced
+      FROM input i LEFT JOIN LATERAL (
+        SELECT (b.generation,b.index_uuid,b.incarnation,b.release_digest)=
+          (i.generation,i.index_uuid,i.allocation,i.digest) AS matches
+        ${publishedBookView} WHERE b.prefix=i.prefix
+      ) current_book ON true
     )`;
 export const pageControls = {
   previousWindow: control(
@@ -231,9 +236,9 @@ export const pageControls = {
   sealBook: control(
     bookSealColumns,
     `${qualifyBookSeal}, sealed AS (${sealPage('qualified')})
-    SELECT id,true AS book_bound FROM sealed
+    SELECT id,true AS book_bound,false AS book_replaced FROM sealed
     UNION ALL
-    SELECT page,false FROM qualified WHERE NOT book_bound`,
+    SELECT page,false,book_replaced FROM qualified WHERE NOT book_bound`,
   ),
   sealStableBook: control(
     { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text', scoped: 'boolean' },
@@ -255,10 +260,10 @@ export const pageControls = {
           AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
       ) rank_check ON true
     ), sealed AS (${sealPage('ranked')})
-    SELECT id,true AS book_bound,false AS book_rank_moved,tail AS rank_seal_execution,
+    SELECT id,true AS book_bound,false AS book_replaced,false AS book_rank_moved,tail AS rank_seal_execution,
       pg_current_xact_id()::text AS rank_seal_transaction,rank_cut AS rank_seal_cut FROM sealed
     UNION ALL
-    SELECT page,book_bound,rank_matches IS FALSE,NULL,NULL,NULL FROM ranked
+    SELECT page,book_bound,book_replaced,rank_matches IS FALSE,NULL,NULL,NULL FROM ranked
       WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
 };
@@ -269,7 +274,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v4' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v5' : phase === 'seal' || phase === 'sealBook' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),
@@ -278,6 +283,7 @@ export const singlePageControls = Object.fromEntries(
 export type ControlRow = {
   id: string;
   book_bound?: boolean;
+  book_replaced?: boolean;
   book_rank_moved?: boolean;
   rank_seal_execution?: string | null;
   rank_seal_transaction?: string | null;

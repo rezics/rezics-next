@@ -5571,7 +5571,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ],
               page.roleClient,
             );
-            if (bookScope && sealed.book_bound !== true) throw new ConsumerFailure('incarnation_changed');
+            if (bookScope && sealed.book_bound !== true) {
+              if (page.bookRankContinuation && sealed.book_replaced === true)
+                throw new ProblemError('search_restart_required');
+              throw new ConsumerFailure('incarnation_changed');
+            }
             if (sealed.book_rank_moved) return false;
             if (!requireStableRank) await checkDisclosure();
             if (

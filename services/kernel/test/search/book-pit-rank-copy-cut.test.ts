@@ -1415,31 +1415,6 @@ test('the Book seal refuses a moved publication even while its old physical gene
           incarnation,
           bundledDigest,
         );
-      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false }]);
-      assert.deepEqual(
-        (
-          await run(
-            'SELECT state,tail_consumed FROM search.public_filter_coverage_page WHERE partition_no=0 AND id=$1',
-            page,
-          )
-        ).rows,
-        [{ state: 'open', tail_consumed: null }],
-      );
-      await run(
-        'UPDATE search.discovery_book_view SET generation=1,index_uuid=$2,incarnation=$3 WHERE prefix=$1',
-        prefix,
-        uuid,
-        allocation,
-      );
-      assert.deepEqual((await seal(1, crypto.randomUUID())).rows, [{ id: page, book_bound: false }]);
-      await run(
-        'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
-        head + 1,
-        bundledDigest,
-        command,
-      );
-      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false }]);
-      await run('UPDATE search.discovery_book_view SET release_head=$2 WHERE prefix=$1', prefix, head + 1);
       const sealStable = (consumed: number, queried = encode(opened.queried)) =>
         run(
           pageControls.sealStableBook(1),
@@ -1459,6 +1434,51 @@ test('the Book seal refuses a moved publication even while its old physical gene
           target,
           false,
         );
+      const unbound = async (replaced: boolean) => {
+        assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false, book_replaced: replaced }]);
+        assert.deepEqual((await sealStable(1)).rows, [
+          {
+            id: page,
+            book_bound: false,
+            book_replaced: replaced,
+            book_rank_moved: false,
+            rank_seal_execution: null,
+            rank_seal_transaction: null,
+            rank_seal_cut: null,
+          },
+        ]);
+      };
+      await unbound(true);
+      assert.deepEqual(
+        (
+          await run(
+            'SELECT state,tail_consumed FROM search.public_filter_coverage_page WHERE partition_no=0 AND id=$1',
+            page,
+          )
+        ).rows,
+        [{ state: 'open', tail_consumed: null }],
+      );
+      await run('SAVEPOINT no_book_publication');
+      await run('DELETE FROM search.discovery_book_view WHERE prefix=$1', prefix);
+      await unbound(false);
+      await run('ROLLBACK TO SAVEPOINT no_book_publication');
+      await run(
+        'UPDATE search.discovery_book_view SET generation=1,index_uuid=$2,incarnation=$3 WHERE prefix=$1',
+        prefix,
+        uuid,
+        allocation,
+      );
+      assert.deepEqual((await seal(1, crypto.randomUUID())).rows, [
+        { id: page, book_bound: false, book_replaced: true },
+      ]);
+      await run(
+        'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+        head + 1,
+        bundledDigest,
+        command,
+      );
+      await unbound(false);
+      await run('UPDATE search.discovery_book_view SET release_head=$2 WHERE prefix=$1', prefix, head + 1);
       assert.deepEqual((await sealStable(1)).rows, []);
       const stored = await run(
         `UPDATE search.public_filter_observation SET book_rank_copy_cut=search.discovery_book_rank_copy_cut($2,$3)
@@ -1472,6 +1492,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
       const moved = {
         id: page,
         book_bound: true,
+        book_replaced: false,
         book_rank_moved: true,
         rank_seal_execution: null,
         rank_seal_transaction: null,
@@ -1519,6 +1540,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
       const finishedSeal = (await sealStable(1)).rows[0];
       assert.equal(finishedSeal?.id, page);
       assert.equal(finishedSeal?.book_bound, true);
+      assert.equal(finishedSeal?.book_replaced, false);
       assert.equal(finishedSeal?.book_rank_moved, false);
       assert.equal(finishedSeal?.rank_seal_execution, tail);
       assert.match(finishedSeal?.rank_seal_transaction, /^[0-9]+$/);
@@ -1526,7 +1548,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
       assert.deepEqual((await sealStable(1)).rows, []);
       await run('ROLLBACK TO SAVEPOINT before_stable');
       assert.deepEqual((await seal(3)).rows, []);
-      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: true }]);
+      assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: true, book_replaced: false }]);
       assert.deepEqual((await seal(1)).rows, []);
     } finally {
       await client.query('ROLLBACK');
