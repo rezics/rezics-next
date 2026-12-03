@@ -900,9 +900,14 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const finishFreshness = deferred();
     const cardStarted = deferred();
     const finishCardOpen = deferred();
+    const finishCardClose = deferred();
+    const finishRatingClose = deferred();
     const bookFacts = { 'schema:wordCount': [{ kind: 'quantity' as const, amount: 120_000, unit: '1' }] };
     let figureReads = 0;
     let updateFigure = false;
+    let holdCardClose: Promise<void> | undefined = finishCardClose.promise;
+    let holdRatingClose: Promise<void> | undefined = finishRatingClose.promise;
+    let cardClosing = deferred();
     spies.push(
       spyOn(currentDiscovery, 'currentDiscoveryCandidates').mockImplementation(async (_registry, candidates) => {
         currentStarted.resolve();
@@ -928,18 +933,22 @@ test('default Book Discovery finishes current authority before closing an exhaus
         return {
           async finish() {
             calls.push('card-close');
+            cardClosing.resolve();
+            await holdCardClose;
             return new Map([[id, { id, facts: bookFacts }]]);
           },
         };
       }),
       spyOn(figures, 'observePublicFigureViews').mockImplementation(async (_pool, ids) => {
         expect(ids).toEqual([id]);
-        calls.push(++figureReads === 1 ? 'rating-open' : 'rating-close');
+        const opening = ++figureReads === 1;
+        calls.push(opening ? 'rating-open' : 'rating-close');
+        if (!opening) await holdRatingClose;
         return new Map([
           [
             id,
             {
-              revision: updateFigure && figureReads === 2 ? '2' : '1',
+              revision: updateFigure && !opening ? '2' : '1',
               figure: {
                 questionId: id,
                 populationId: id,
@@ -963,10 +972,20 @@ test('default Book Discovery finishes current authority before closing an exhaus
       finishFreshness.resolve();
       await Promise.race([cardStarted.promise, page]);
       expect(calls).toEqual(['freshness', 'card-open', 'rating-open']);
+      finishCardOpen.resolve();
+      await Promise.race([cardClosing.promise, page]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const closing = ['freshness', 'card-open', 'rating-open', 'card-close', 'rating-close'];
+      expect(calls).toEqual(closing);
+      finishCardClose.resolve();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls).toEqual(closing);
     } finally {
       finishCurrent.resolve();
       finishFreshness.resolve();
       finishCardOpen.resolve();
+      finishCardClose.resolve();
+      finishRatingClose.resolve();
       await page.catch(() => {});
     }
     const result = await page;
@@ -989,7 +1008,21 @@ test('default Book Discovery finishes current authority before closing an exhaus
     calls.length = 0;
     figureReads = 0;
     updateFigure = true;
-    await expect(discovery.search('anonymous', request, readContext)).rejects.toMatchObject({
+    cardClosing = deferred();
+    const changedCardClose = deferred();
+    holdCardClose = changedCardClose.promise;
+    holdRatingClose = undefined;
+    const changedFigure = discovery.search('anonymous', request, readContext);
+    void changedFigure.catch(() => {});
+    try {
+      await Promise.race([cardClosing.promise, changedFigure]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls).toEqual(['freshness', 'card-open', 'rating-open', 'card-close', 'rating-close']);
+    } finally {
+      changedCardClose.resolve();
+      await changedFigure.catch(() => {});
+    }
+    await expect(changedFigure).rejects.toMatchObject({
       code: 'search_restart_required',
     });
     expect(calls).toEqual([

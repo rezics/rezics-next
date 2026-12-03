@@ -117,8 +117,6 @@ type SemanticDiscoveryHit = Extract<DiscoveryUnionHit, { summary: { kind: 'subje
 type EnrichedDiscoveryPage = Readonly<{
   page: DiscoveryPage;
   spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
-  figureIds: readonly string[];
-  figures: Awaited<ReturnType<typeof readPublicFigureViews>>;
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
 }>;
 
@@ -237,10 +235,29 @@ async function enrichDiscoveryPage(
       config.spaceEntryFollow ??
       spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
   });
-  const presentation = await visit.finish();
-  if (!presentation) {
-    config.observeServing?.({ generation: null, stage: 'presentation', result: 'list_facts_changed' });
-    throw new ProblemError('search_restart_required');
+  const finishPresentation = async () => {
+    const presentation = await visit.finish();
+    if (!presentation) {
+      config.observeServing?.({ generation: null, stage: 'presentation', result: 'list_facts_changed' });
+      throw new ProblemError('search_restart_required');
+    }
+    return presentation;
+  };
+  const finishFigures = async () => {
+    if (figureIds.length && !isDeepStrictEqual(figures, await observeFigures())) {
+      config.observeServing?.({ generation: null, stage: 'presentation', result: 'public_figures_changed' });
+      throw new ProblemError('search_restart_required');
+    }
+  };
+  let presentation: Awaited<ReturnType<typeof finishPresentation>>;
+  if (guestFigures !== undefined) {
+    // Both openings have settled. The independent owner checks must both settle before native FINAL.
+    const [cards, rating] = await Promise.allSettled([finishPresentation(), finishFigures()]);
+    if (cards.status === 'rejected') throw cards.reason;
+    if (rating.status === 'rejected') throw rating.reason;
+    presentation = cards.value;
+  } else {
+    presentation = await finishPresentation();
   }
   const facts = subjects.map((hit) => {
     const value = presentation.get(hit.key.id);
@@ -250,7 +267,7 @@ async function enrichDiscoveryPage(
   const contexts = boundWorkContexts(subjects.map((hit) => presentation.get(hit.key.id)?.workContext));
   const byContext = new Map(subjects.map((hit, index) => [hit.key.id, contexts[index]]));
   const bySubject = new Map(subjects.map((hit, index) => [hit.key.id, facts[index]!]));
-  return {
+  const enriched: EnrichedDiscoveryPage = {
     page: {
       ...spaces.page,
       hits: spaces.page.hits.map((hit) => {
@@ -283,10 +300,10 @@ async function enrichDiscoveryPage(
           : viewerFacts,
     },
     spaces,
-    figureIds,
-    figures,
     viewer,
   };
+  if (guestFigures === undefined) await finishFigures();
+  return enriched;
 }
 
 /** Default public catalogue/Account candidates, also consumed by the home feed with its current Actor.
@@ -694,13 +711,6 @@ export function createDefaultDiscoverySearch(
             ...context,
             descriptions: request.descriptions === true,
           });
-          const finalFigures = enriched.figureIds.length
-            ? await observePublicFigureViews(config.pool, enriched.figureIds, context.deadline)
-            : enriched.figures;
-          if (!isDeepStrictEqual(enriched.figures, finalFigures)) {
-            config.observeServing?.({ generation: null, stage: 'presentation', result: 'public_figures_changed' });
-            throw new ProblemError('search_restart_required');
-          }
           const targets = enriched.page.hits.flatMap((hit) => {
             if (hit.summary.kind !== 'collection') return [];
             const card = hit.summary.value.card;
