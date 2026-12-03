@@ -9,8 +9,12 @@ import { factDataTypes, itemFacts, resolveItem } from '../../src/semantic/core/i
 import { createDiscoveryBookRefresh } from '../../src/search/discovery-book-visibility.ts';
 import { discoveryDocumentActions } from '../../src/search/discovery-documents.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
-import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
-import { verifyDiscoveryBookBirthVisibility, writeDiscoveryActions } from '../../src/search/write-actions.ts';
+import { createOpenSearch, OpenSearchResponseTooLargeError, type OpenSearch } from '../../src/search/opensearch.ts';
+import {
+  verifyDiscoveryBookBirthGroups,
+  verifyDiscoveryBookBirthVisibility,
+  writeDiscoveryActions,
+} from '../../src/search/write-actions.ts';
 
 test('Book refresh coalesces ready acknowledgments and a later application needs a new barrier', async () => {
   const released = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
@@ -62,6 +66,59 @@ test('a refresh with more than one serving copy withholds its group and lets lat
   total = 1;
   await refresh();
 });
+
+test.each(['present', 'missing', 'changed', 'oversized'] as const)(
+  'homes share one readback and prove their own complete batch when a peer is %s',
+  async (peer) => {
+    const index = 'book-g1';
+    const action = (id: string) =>
+      ({ op: 'index', id, version: 501n, document: { id } }) as Parameters<
+        typeof verifyDiscoveryBookBirthVisibility
+      >[2][number];
+    const first = action('home-a-1');
+    const second = action('home-a-2');
+    const peerAction = action('home-b-1');
+    const calls: string[][] = [];
+    const search: OpenSearch = {
+      async request<T>(method: string, path: string, body?: unknown) {
+        assert.equal(method, 'POST');
+        assert.equal(path, `/${index}/_search`);
+        const ids = (body as { query: { ids: { values: string[] } } }).query.ids.values;
+        calls.push(ids);
+        if (calls.length === 1 && peer === 'oversized')
+          throw new OpenSearchResponseTooLargeError('Combined Book source is too large');
+        const hits = ids
+          .filter((id) => peer !== 'missing' || id !== peerAction.id)
+          .toReversed()
+          .map((id) => ({
+            _index: index,
+            _id: id,
+            _version: 501,
+            _source: { id: peer === 'changed' && id === peerAction.id ? 'replacement' : id },
+          }));
+        return {
+          status: 200,
+          body: { timed_out: false, _shards: { total: 1, successful: 1, failed: 0, skipped: 0 }, hits: { hits } } as T,
+        };
+      },
+      async bulk() {
+        assert.fail('A visibility readback does not write documents');
+      },
+    };
+    const outcomes = await Promise.allSettled(
+      verifyDiscoveryBookBirthGroups(search, index, [[first, second], [peerAction]]),
+    );
+    const peerVisible = peer === 'present' || peer === 'oversized';
+    assert.deepEqual(
+      outcomes.map(({ status }) => status),
+      ['fulfilled', peerVisible ? 'fulfilled' : 'rejected'],
+    );
+    assert.deepEqual(calls, [
+      [first.id, second.id, peerAction.id],
+      ...(peer === 'oversized' ? [[first.id, second.id], [peerAction.id]] : []),
+    ]);
+  },
+);
 
 function bookRegistry() {
   const unused = async (): Promise<never> => assert.fail('Unexpected owner lookup');

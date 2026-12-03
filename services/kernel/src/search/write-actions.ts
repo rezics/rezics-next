@@ -198,20 +198,9 @@ export async function verifyDiscoveryBookBirthVisibility(
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
 ): Promise<void> {
-  type Reply = { _shards?: { total?: number }; hits?: { hits?: unknown[] } };
-  let observed: { status: number; body: Reply };
+  let winners: Awaited<ReturnType<typeof readDiscoveryBookWinners>>;
   try {
-    observed = await search.request<Reply>(
-      'POST',
-      `/${index}/_search`,
-      {
-        size: actions.length,
-        version: true,
-        track_total_hits: false,
-        query: { ids: { values: actions.map(({ id }) => id) } },
-      },
-      { query: { allow_partial_search_results: false } },
-    );
+    winners = await readDiscoveryBookWinners(search, index, actions);
   } catch (error) {
     if (!(error instanceof OpenSearchResponseTooLargeError) || !actions.length) throw error;
     if (actions.length === 1) return verifyOriginalBookSource(search, index, actions[0]!);
@@ -222,17 +211,68 @@ export async function verifyDiscoveryBookBirthVisibility(
     await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(middle));
     return;
   }
-  const { status, body } = observed;
+  await verifyDiscoveryBookWinners(search, index, actions, winners);
+}
+
+/** Share the physical read while each caller continues to hold its own writer custody. */
+export function verifyDiscoveryBookBirthGroups(
+  search: OpenSearch,
+  index: string,
+  groups: readonly (readonly AnyDiscoveryIndexAction[])[],
+): Promise<void>[] {
+  const winners = readDiscoveryBookWinners(search, index, groups.flat());
+  return groups.map((actions) =>
+    winners.then(
+      (hits) => verifyDiscoveryBookWinners(search, index, actions, hits),
+      (error: unknown) => {
+        if (error instanceof OpenSearchResponseTooLargeError)
+          return verifyDiscoveryBookBirthVisibility(search, index, actions);
+        throw error;
+      },
+    ),
+  );
+}
+
+async function readDiscoveryBookWinners(
+  search: OpenSearch,
+  index: string,
+  actions: readonly AnyDiscoveryIndexAction[],
+) {
+  type Reply = { _shards?: { total?: number }; hits?: { hits?: unknown[] } };
+  const ids = new Set(actions.map(({ id }) => id));
+  if (ids.size !== actions.length) throw new SearchUnavailableError('Discovery Book publication winner changed');
+  const { status, body } = await search.request<Reply>(
+    'POST',
+    `/${index}/_search`,
+    {
+      size: actions.length,
+      version: true,
+      track_total_hits: false,
+      query: { ids: { values: [...ids] } },
+    },
+    { query: { allow_partial_search_results: false } },
+  );
   assertCompleteSearch(body);
   const hits = body.hits?.hits;
-  if (status !== 200 || body._shards?.total !== 1 || !Array.isArray(hits) || hits.length !== actions.length)
+  if (status !== 200 || body._shards?.total !== 1 || !Array.isArray(hits) || hits.length > actions.length)
     throw new SearchUnavailableError('Discovery Book publication is not search-visible');
   const byId = new Map<string, Record<string, unknown>>();
   for (const hit of hits) {
-    if (!isRecord(hit) || typeof hit._id !== 'string' || hit._index !== index || byId.has(hit._id))
+    if (!isRecord(hit) || typeof hit._id !== 'string' || !ids.has(hit._id) || hit._index !== index || byId.has(hit._id))
       throw new SearchUnavailableError('Discovery Book publication winner changed');
     byId.set(hit._id, hit);
   }
+  return byId;
+}
+
+async function verifyDiscoveryBookWinners(
+  search: OpenSearch,
+  index: string,
+  actions: readonly AnyDiscoveryIndexAction[],
+  byId: ReadonlyMap<string, Record<string, unknown>>,
+) {
+  if (actions.some(({ id }) => !byId.has(id)))
+    throw new SearchUnavailableError('Discovery Book publication is not search-visible');
   for (const action of actions) {
     const hit = byId.get(action.id);
     if (action.op !== 'index' || !hit || String(hit._version) !== action.version.toString())
