@@ -107,11 +107,15 @@ export async function answerQuestionAndReturn({
 
   stage('B edits the selected Post without changing its Post ID');
   const originalRow = replyRow(responder, reply.id);
-  await activate(originalRow.getByRole('button', { name: 'More actions' }));
-  await activate(responder.getByRole('menuitem', { name: 'Edit', exact: true }));
+  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }));
+  const editMenuItem = responder.getByRole('menuitem', { name: 'Edit', exact: true });
+  const editSheetButton = responder
+    .getByRole('dialog', { name: 'More actions', exact: true })
+    .getByRole('button', { name: 'Edit', exact: true });
+  await activate(editMenuItem.or(editSheetButton));
   await typeText(originalRow.locator('.ProseMirror[contenteditable="true"]'), edited);
   await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }));
-  const renderedEdit = originalRow.locator('[data-slot="post-reading-body"]').getByText(edited, { exact: true });
+  const renderedEdit = originalRow.locator('.post-reading-body').getByText(edited, { exact: true });
   const completeEdit = originalRow.getByRole('button', { name: 'Complete and return', exact: true });
   await renderedEdit.or(completeEdit).first().waitFor();
   if (!(await renderedEdit.isVisible())) await activate(completeEdit);
