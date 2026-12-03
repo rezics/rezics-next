@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { Link, useNavigate } from '@tanstack/react-router';
 import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { EllipsisIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
@@ -702,14 +704,40 @@ function SpaceHome({
   const sourceIsCurrent = lifetime ? () => lifetime.current() : undefined;
   const waitingForReader =
     application.session.state === 'unknown' || (viewer !== null && lifetime?.admission.credentialMode === 'anonymous');
-  const spaceReport =
+  const checkInEntry: MenuEntry | null =
+    lifetime?.admission.target.kind === 'space' &&
+    managementReader &&
+    !orphaned &&
+    showCommunity &&
+    (!visit || currentView === 'home') &&
+    nativeObservation?.viewer.state === 'member' &&
+    nativeObservation.viewer.membership === 'member'
+      ? {
+          type: 'link',
+          label: m.checkin_title(),
+          href: `/${locale}/check-in?${new URLSearchParams({ space: page.space.id })}`,
+        }
+      : null;
+  const spaceActions =
     verification && !spaceRemoved ? (
       <PostActions
         target={{ kind: 'space', id: page.space.id }}
         verification={verification}
         labels={{ moreActions: m.report_space_actions(), report: m.report_space_title() }}
         waitingForReader={waitingForReader}
+        {...(checkInEntry ? { extraEntries: [checkInEntry] } : {})}
         {...(sourceIsCurrent ? { sourceIsCurrent } : {})}
+      />
+    ) : checkInEntry ? (
+      <Menu
+        title={m.report_space_actions()}
+        entries={[checkInEntry]}
+        closeOnNavigation
+        trigger={
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={m.report_space_actions()}>
+            <EllipsisIcon aria-hidden="true" />
+          </Button>
+        }
       />
     ) : null;
   const realmReport =
@@ -772,7 +800,7 @@ function SpaceHome({
             realm={page.realm}
             space={page.space}
             participation={participation}
-            spaceActions={spaceReport}
+            spaceActions={spaceActions}
             realmActions={realmReport}
             showDetails={!showViews}
           />
@@ -792,7 +820,7 @@ function SpaceHome({
               <div className="min-w-0 space-y-4 px-4 py-6 sm:px-6 sm:py-8">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <PageHeading className="min-w-0">{page.space.title}</PageHeading>
-                  {spaceReport}
+                  {spaceActions}
                 </div>
                 {page.space.summary && !spaceRemoved ? (
                   <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">
