@@ -216,7 +216,6 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
             'semantic.subject',
             'community.space',
             'community.realm',
-            'access.account',
           ],
           'x-exposure': 'public',
           'x-action': 'report:create',
