@@ -20029,6 +20029,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;
