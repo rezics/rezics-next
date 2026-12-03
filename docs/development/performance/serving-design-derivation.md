@@ -1038,6 +1038,17 @@ response time has not been measured.
 [Mounted first-page and cursor control](../../../services/kernel/test/search/discovery-request-ownership.test.ts) ·
 [Mixed Discovery contract](../../../services/kernel/src/search/discovery-query.md#kinds-and-applicability)
 
+Native Search now retains the canonical capture returned by its mixed compiler. Source
+compares that capture against the exact stored bytes, dependency keys, coverage keys, release
+and active owner epoch. On a retained hit whose decoded capture equals the submitted root,
+Source reuses the dependency keys it just computed. A separately loaded definition or a
+decoded root that differs from the submission still goes through the ordinary derivation.
+The paired controls show one registry compilation at native capture and one dependency
+compilation at warm Source resolution, each down from two. The warm Source still submits
+one SQL statement and performs no writes. These counts establish removed work before ranking.
+[Search capture control](../../../services/kernel/test/search/discovery-registry.test.ts) ·
+[Source resolution and codec control](../../../services/kernel/test/semantic/public-filter-source-binding.test.ts)
+
 The fresh ranked Book PIT now reads its exact active registration and original rank cut
 as it grants the existing Source opening claim. The paired component control removed one
 PostgreSQL round trip with the same retained consumer and first-page reference. An expired

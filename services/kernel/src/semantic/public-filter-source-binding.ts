@@ -1164,6 +1164,7 @@ function restoreDefinition(
   row: DefinitionRow,
   release: PublicFilterProjectionMeaning['release'],
   search: NativeSourceBindingPorts['search'],
+  compiled?: Pick<PublicFilterSourceDefinition, 'capture' | 'dependencyKeys'>,
 ): PublicFilterSourceDefinition {
   let capture: PublicSourceCaptureInput;
   let keys: readonly PublicFilterDependencyKey[];
@@ -1173,7 +1174,12 @@ function restoreDefinition(
   };
   try {
     capture = decode<PublicSourceCaptureInput>(row.capture);
-    keys = search.deriveDependencyKeys(meaning, capture);
+    // The retained lookup matched these exact bytes and checked the release.
+    // Recompile if the persisted encoding changed the input's representation.
+    keys =
+      compiled && isDeepStrictEqual(capture, compiled.capture)
+        ? compiled.dependencyKeys
+        : search.deriveDependencyKeys(meaning, capture);
   } catch {
     throw new BindingError('binding_mismatch');
   }
@@ -3579,7 +3585,10 @@ export function createNativePublicFilterSourceBinding(
         if (!release || !isDeepStrictEqual(release, meaning.release) || Object.keys(release.types).length === 0)
           throw new BindingError('definition_missing');
         if (retained) {
-          const definition = restoreDefinition(retained.read_definition, retained, release, ports.search);
+          const definition = restoreDefinition(retained.read_definition, retained, release, ports.search, {
+            capture,
+            dependencyKeys: keys,
+          });
           freeze(definition);
           if (!readOnly) resolvedDefinitions.add(definition);
           return { status: 'resolved' as const, definition, cost };

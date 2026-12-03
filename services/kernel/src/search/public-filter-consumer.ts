@@ -792,7 +792,6 @@ import {
   type DiscoveryReadContext,
 } from './discovery.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
-import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { isBookFilterPopulationCapture } from './discovery-candidate-coverage.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';
 
@@ -3531,10 +3530,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let canonical: PublicCanonicalCaptureInput;
     if ('representation' in plan) {
       if (plan.text !== undefined) validateText(plan.text);
-      compileDiscoveryConsumerCapture(plan, meaning, config.registry);
-      canonical = freeze(
-        structuredClone(config.registry ? compileDiscoveryCapture(plan, config.registry, meaning.release) : plan),
-      );
+      const compiled = compileDiscoveryConsumerCapture(plan, meaning, config.registry);
+      canonical = freeze(structuredClone(compiled.capture));
     } else if ('purpose' in plan) {
       validatePublicSuggestionInput(plan);
       canonical = freeze(structuredClone(plan));

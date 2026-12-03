@@ -13,9 +13,12 @@ import { readPublicFilterCreationPrefix } from '../../src/semantic/public-filter
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { encode as encodeSearch, tree } from '../../src/search/public-filter-codec.ts';
+import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery-api.ts';
+import * as discoveryFilter from '../../src/search/discovery-filter.ts';
+import { admitText } from '../../src/search/text.ts';
 import { checkGrowth, seed } from '../support/growth.ts';
 import { publicationJob } from './support/public-filter-binding.ts';
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import {
   createPublicFilterSourceBinding,
   advanceNativePublicFilterPreparation,
@@ -35,6 +38,70 @@ import {
 } from './support/public-filter-source.ts';
 
 type SourceBinding = ReturnType<typeof createPublicFilterSourceBinding>;
+
+test('retained compound Book definitions compile once and retain their canonical inputs', async () => {
+  const { publicFilterSource } = await nativeProducer();
+  const f = await fixture({ isolated: true, bookSearchFacets: true });
+  const compile = spyOn(discoveryFilter, 'compileDiscoveryConsumerCapture');
+  try {
+    const binding = createPublicFilterSourceBinding(f.db.pool, f.config.routeKey, f.config.access);
+    const source = publicFilterSource(f.config);
+    const tag = newId(160);
+    const capture: DiscoveryConsumerCaptureInput = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      text: admitText('catalogue book'),
+      sort: 'relevance',
+      size: 21,
+      pageSize: 10,
+      filterDocument: {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: 'schema:keywords', in: [tag] } },
+          { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100_000 } } },
+        ],
+      },
+    };
+    const stored = await binding.resolve({ source, meaning: f.meaning, capture }, readContext());
+    if (stored.status !== 'resolved') throw new Error(stored.reason);
+    expect(compile).toHaveBeenCalledTimes(2);
+
+    compile.mockClear();
+    const request = { source, meaning: stored.definition.meaning, capture, readOnly: true };
+    const hit = await binding.resolve(request, readContext());
+    if (hit.status !== 'resolved') throw new Error(hit.reason);
+    expect(hit.cost).toMatchObject({ statements: 1, inputKeys: 12, resultWrites: 0 });
+    expect(hit.definition).toEqual(stored.definition);
+    expect(compile).toHaveBeenCalledTimes(1);
+
+    compile.mockClear();
+    const independent = await binding.readDefinition!({ source, id: hit.definition.readDefinition }, readContext());
+    expect(independent).toMatchObject({ status: 'resolved', definition: hit.definition });
+    expect(compile).toHaveBeenCalledTimes(1);
+    expect(
+      await binding.resolve({ ...request, capture: { ...capture, text: admitText('another book') } }, readContext()),
+    ).toMatchObject({ status: 'unready', reason: 'definition_missing' });
+
+    // The tagged encoding stores both signed zeroes as 0. A retained hit still
+    // recompiles the decoded root when it differs from the compiled submission.
+    const after = [0, tag, 'schema:Book', 'semantic'] as const;
+    const normalized = await binding.resolve(
+      { ...request, readOnly: false, capture: { ...capture, after } },
+      readContext(),
+    );
+    if (normalized.status !== 'resolved') throw new Error(normalized.reason);
+    compile.mockClear();
+    const replay = await binding.resolve(
+      { ...request, capture: { ...capture, after: [-0, ...after.slice(1)] } },
+      readContext(),
+    );
+    expect(replay).toMatchObject({ status: 'resolved', definition: normalized.definition });
+    expect(compile).toHaveBeenCalledTimes(2);
+  } finally {
+    compile.mockRestore();
+    await f.close();
+  }
+});
 
 test('native public-filter decoding preserves ordered children and the last value for a repeated key', async () => {
   const pool = createPool(process.env.DATABASE_URL!);

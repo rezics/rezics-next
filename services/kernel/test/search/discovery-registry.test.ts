@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import assert from 'node:assert/strict';
+import type { Pool } from 'pg';
 import release from '../../../../packages/definitions/release/rezics.json';
 import subjectsMapping from '../../db/search/indices/subjects.json';
 import {
@@ -9,8 +10,10 @@ import {
   defaultHomeDiscoveryPlan,
   isBookFilterPopulationCapture,
 } from '../../src/search/discovery-candidate-coverage.ts';
-import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
+import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
+import { createPublicFilterConsumerOperations } from '../../src/search/public-filter-consumer.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
+import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import {
   discoveryBulkBody,
   discoveryDocumentActions,
@@ -96,7 +99,7 @@ const subject: IndexedSubject = {
   statements: [{ property: 'schema:inLanguage', value: 'en', facet: { kind: 'code' } }],
 };
 
-test('Book filter dependencies are stable across query operands and differ from Home', () => {
+test('Book filter dependencies are stable across query operands and differ from Home', async () => {
   const book = bookFilterPopulationPlan(registry, bundledRelease);
   const home = defaultHomeDiscoveryPlan(registry);
   assert.ok(book && home);
@@ -136,6 +139,66 @@ test('Book filter dependencies are stable across query operands and differ from 
   expect(homeKeys).not.toContainEqual(bookOrder);
   expect(homeKeys).toContainEqual(homeField);
   expect(bookKeys).not.toContainEqual(homeField);
+
+  let directoryReads = 0;
+  const observedRegistry = {
+    ...registry,
+    get entries() {
+      directoryReads++;
+      return registry.entries;
+    },
+  };
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const canonical = compileDiscoveryCapture(visitor, registry, meaning.release);
+  compileDiscoveryConsumerCapture(visitor, meaning, observedRegistry);
+  const oneCompilation = directoryReads;
+  expect(oneCompilation).toBeGreaterThan(0);
+  directoryReads = 0;
+  let resolved = 0;
+  const context = { deadline: Date.now() + 10_000 };
+  const consumer = await createPublicFilterConsumerOperations({
+    pool: { connect: noRead, query: noRead } as unknown as Pool,
+    source: {} as PublicFilterSource,
+    binding: {
+      async resolve({ capture }) {
+        resolved++;
+        expect(capture).toEqual(canonical);
+        return {
+          status: 'unready',
+          reason: 'definition_missing',
+          cost: {
+            inputKeys: 0,
+            candidates: 0,
+            accessPoints: 0,
+            dependencyPoints: 0,
+            engineSearches: 0,
+            engineIteratorSteps: 0,
+            outputSlots: 0,
+            resultWrites: 0,
+            frontierWrites: 0,
+          },
+        };
+      },
+      join: noRead,
+    },
+    registry: observedRegistry,
+    search: { request: noRead, bulk: noRead },
+    clock: () => new Date(),
+    context,
+    physicalTarget: 'book-discovery-g1',
+    meaning,
+  });
+  try {
+    await consumer.captureDiscovery({ plan: visitor, snapshot: 'pit' }, context);
+    expect(directoryReads).toBe(oneCompilation);
+    const forged = { ...visitor, query: { match_all: {} } };
+    await expect(consumer.captureDiscovery({ plan: forged, snapshot: 'pit' }, context)).rejects.toThrow(
+      'Compiled mixed evidence disagrees with the admitted root',
+    );
+    expect(resolved).toBe(1);
+  } finally {
+    await consumer.close();
+  }
 });
 
 test('refinement applicability comes from registered domains for the selected population', () => {
