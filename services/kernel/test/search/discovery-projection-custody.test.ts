@@ -180,3 +180,110 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
     }
   }
 }, 120_000);
+
+test('an ordinary Book batch settles together only on the confirmed physical target', async () => {
+  const f = await createCoverageFixture();
+  const prefix = `closing-custody-${crypto.randomUUID().slice(0, 8)}-`;
+  const index = discoveryIndexName(prefix, 1);
+  const copies = async () =>
+    (
+      await f.admin.query<{ id: string; position: string; settled: boolean }>(
+        'SELECT source_id::text AS id,position::text,settled FROM search.discovery_copy WHERE prefix=$1 ORDER BY source_id',
+        [prefix],
+      )
+    ).rows;
+  let allocated = false;
+  let written = false;
+  let bulk = 0;
+  let fault: 'physical' | 'copy' | undefined;
+  const search: OpenSearch = {
+    ...f.search,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      const response = await f.search.request<T>(...args);
+      if (args[0] !== 'GET' || args[1] !== `/${index}` || !written) return response;
+      written = false;
+      const observed = await copies();
+      expect(observed.map(({ settled }) => settled)).toEqual([false, false]);
+      if (fault === 'physical') {
+        const body = response.body as Record<string, { settings: { index: { uuid: string } } }>;
+        body[index]!.settings.index.uuid = 'different-physical-index';
+      }
+      if (fault === 'copy')
+        await f.admin.query('UPDATE search.discovery_copy SET position=position+1 WHERE prefix=$1 AND source_id=$2', [
+          prefix,
+          observed[0]!.id,
+        ]);
+      return response;
+    },
+    async bulkRaw<T>(...args: Parameters<NonNullable<OpenSearch['bulkRaw']>>) {
+      bulk++;
+      const response = await f.search.bulkRaw!<T>(...args);
+      written = true;
+      return response;
+    },
+  };
+  try {
+    const registry = await nativeDiscoveryRegistry(f.pool, f.routeKey, f.source);
+    await allocateDiscovery(f.pool, prefix, registry);
+    const [target] = await discoveryGenerations(f.pool, prefix);
+    if (!target) throw new Error('Missing discovery generation');
+    await createDiscoveryIndex(f.search, prefix, 1, target.incarnation);
+    allocated = true;
+    target.uuid = await discoveryIndexUuid(f.search, index);
+    await f.pool.query("UPDATE search.discovery_generation SET index_uuid=$2,state='populating' WHERE prefix=$1", [
+      prefix,
+      target.uuid,
+    ]);
+
+    const firstReceipt = crypto.randomUUID();
+    const routeFor = (receipt: string) => anchorRoute(f.routeKey, `${f.accountId}\nsubject.create\n${receipt}`);
+    const home = partitionOf(routeFor(firstReceipt));
+    let secondReceipt: string | undefined;
+    for (let i = 0; i < 65_536 && !secondReceipt; i++) {
+      const receipt = `book-settlement-${firstReceipt}-${i}`;
+      if (partitionOf(routeFor(receipt)) === home) secondReceipt = receipt;
+    }
+    if (!secondReceipt) throw new Error('Missing same-home receipt');
+    const keys = [];
+    for (const receipt of [firstReceipt, secondReceipt]) {
+      const {
+        subject: { id },
+      } = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: receipt } }, receipt);
+      keys.push({ owner: 'semantic' as const, kind: 'schema:Book', id, route: routeOf(id)! });
+    }
+    const projection = createDiscoveryProjection({ pool: f.pool, search, registry, listing: f.listing, target });
+    expect(keys.every(({ route }) => partitionOf(route) === home)).toBe(true);
+
+    fault = 'physical';
+    await expect(projection.project(home, keys)).rejects.toThrow(
+      'Discovery physical incarnation is no longer writable',
+    );
+    const pending = await copies();
+    expect(pending).toHaveLength(2);
+    expect(pending.every(({ settled }) => !settled)).toBe(true);
+    expect(bulk).toBe(1);
+
+    fault = 'copy';
+    await expect(projection.project(home, keys)).rejects.toThrow('Discovery Book copy changed before settlement');
+    expect((await copies()).every(({ settled }) => !settled)).toBe(true);
+    expect(bulk).toBe(2);
+    fault = undefined;
+    await expect(projection.project(home, keys)).rejects.toThrow('Discovery Book has a newer unsettled copy');
+    expect(bulk).toBe(2);
+
+    await f.admin.query('UPDATE search.discovery_copy SET position=$3 WHERE prefix=$1 AND source_id=$2', [
+      prefix,
+      pending[0]!.id,
+      pending[0]!.position,
+    ]);
+    await projection.project(home, keys);
+    expect(await copies()).toEqual(pending.map((copy) => ({ ...copy, settled: true })));
+    expect(bulk).toBe(3);
+  } finally {
+    try {
+      if (allocated) await f.search.request('DELETE', `/${index}`);
+    } finally {
+      await f.close();
+    }
+  }
+}, 120_000);

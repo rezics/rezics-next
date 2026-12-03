@@ -459,6 +459,7 @@ async function withPhysicalDiscoveryTarget<T>(
   purge: boolean,
   context?: DiscoveryProjectionContext,
   ordinaryHome?: number,
+  afterPhysicalCheck?: (client: PoolClient, result: T) => Promise<void>,
 ): Promise<T> {
   const index = discoveryIndexName(target.prefix, target.generation);
   const transport = projectionSearch(search, context);
@@ -503,6 +504,7 @@ async function withPhysicalDiscoveryTarget<T>(
       if (context) projectionRemaining(context);
       const value = await work(client, index);
       if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
+      if (afterPhysicalCheck) await afterPhysicalCheck(client, value);
       return value;
     } finally {
       try {
@@ -721,6 +723,8 @@ export function createDiscoveryProjection(options: {
         const position = BigInt(copy.position);
         if (position > action.version) {
           if (captureKey || held) throw new Error('Discovery source version is behind its permanent copy high water');
+          if (key.kind === 'schema:Book' && !copy.settled)
+            throw new SearchUnavailableError('Discovery Book has a newer unsettled copy');
           continue;
         }
         if (position === action.version) {
@@ -782,10 +786,15 @@ export function createDiscoveryProjection(options: {
         live();
         await client.query('BEGIN');
       }
+      const books: { route: number; source_id: string; position: string }[] = [];
       try {
         for (const action of pending) {
           live();
           const key = parseDiscoveryDocumentKey(registry, action.id);
+          if (ordinaryHome !== undefined && key.kind === 'schema:Book' && action.op === 'index') {
+            books.push({ route: key.route, source_id: key.id, position: action.version.toString() });
+            continue;
+          }
           await client.query(
             `UPDATE search.discovery_copy SET settled=true WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5 AND position=$6`,
             [key.route, key.id, target.prefix, target.generation, key.kind, action.version.toString()],
@@ -805,9 +814,41 @@ export function createDiscoveryProjection(options: {
         }
         throw error;
       }
+      return books;
     };
     if (held) await apply(held.client, held.index);
-    else await withPhysicalDiscoveryTarget(pool, search, target, apply, false, undefined, ordinaryHome);
+    else
+      await withPhysicalDiscoveryTarget(
+        pool,
+        search,
+        target,
+        apply,
+        false,
+        undefined,
+        ordinaryHome,
+        async (client, books) => {
+          if (books.length === 0) return;
+          // The ordinary writer holds generation and home custody until the verified positions settle together.
+          const result = await client.query({
+            name: 'search_settle_ordinary_discovery_book_positions_v1',
+            text: `WITH requested AS MATERIALIZED (
+            SELECT * FROM jsonb_to_recordset($3::jsonb) AS i(route integer,source_id uuid,position bigint)
+          ), locked AS MATERIALIZED (
+            SELECT c.route,c.source_id FROM requested i JOIN search.discovery_copy c
+              ON (c.route,c.source_id,c.prefix,c.generation,c.kind)=(i.route,i.source_id,$1,$2,'schema:Book')
+            WHERE c.position=i.position AND NOT c.settled AND NOT c.deleted
+            ORDER BY c.route,c.source_id FOR UPDATE OF c
+          ), complete AS (
+            SELECT count(DISTINCT (route,source_id))=(SELECT count(*) FROM requested) AS matched FROM locked
+          )
+          UPDATE search.discovery_copy c SET settled=true FROM locked l CROSS JOIN complete
+          WHERE complete.matched AND (c.route,c.source_id,c.prefix,c.generation,c.kind)=(l.route,l.source_id,$1,$2,'schema:Book')`,
+            values: [target.prefix, target.generation, JSON.stringify(books)],
+          });
+          if (result.rowCount !== books.length)
+            throw new SearchUnavailableError('Discovery Book copy changed before settlement');
+        },
+      );
     return effects;
   }
   async function project(partition: number, input: readonly DiscoveryKey[], atLeast = 0n, repair = false) {
