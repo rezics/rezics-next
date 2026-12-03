@@ -1388,8 +1388,10 @@ export async function readPublicFilterRepairSettlement(
         priorFence.sourceEpoch === retained.definition.source.epoch;
       const refresh = retainedRefresh ? priorFence.refresh : await refreshed();
       validateRefreshResponse(200, refresh);
+      // The retained fence already passed the current checkpoint and physical
+      // observations above. Only a new refresh needs to be bracketed again.
       if (
-        !(subjectPublication && retainedRefresh) &&
+        !retainedRefresh &&
         (engineVersion !== (await checkpoint()) || !isDeepStrictEqual(await physicalFor(db), physical))
       )
         throw new Failure('binding_mismatch');
