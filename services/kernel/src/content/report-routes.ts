@@ -216,6 +216,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
             'semantic.subject',
             'community.space',
             'community.realm',
+            'access.account',
           ],
           'x-exposure': 'public',
           'x-action': 'report:create',
@@ -228,6 +229,8 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
         // it once, before runCommand and before receipt disclosure.
         set.headers['cache-control'] = 'private, no-store';
         const { botToken, ...input } = body;
+        if (input.target.kind === 'account' && actor.kind !== 'account')
+          throw new ProblemError('authentication_required');
         const context = reportRequestContext(actor, request, job.deadline, botToken);
         return reportOperation(
           () =>
@@ -284,39 +287,52 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       '/v1/reports/:id',
       {
         params,
-        query: t.Object({ includeRelatedCases: t.Optional(t.Literal('true')) }, { additionalProperties: true }),
+        query: t.Object(
+          { includeRelatedCases: t.Optional(t.Literal('true')), view: t.Optional(t.Literal('reporter')) },
+          { additionalProperties: true },
+        ),
         response: { 200: withHeaders(strictContentSchema(ReportResponseSchema), privateHeaders()), ...readFailures() },
         detail: {
           operationId: 'report.get',
           'x-exposure': 'public',
           'x-action': 'account:read',
           description:
-            'A reporter reads their submitted record through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports. Moderators may request bounded related case summaries for the current readable target. Advice is not command authority.',
+            'Use view=reporter for the submitting account’s private receipt through account:read. A moderator receives the exact report, separately observed reported revision and current target, and current command advice through moderation:read_reports. Moderators may request bounded related case summaries for supported current readable targets. Advice is not command authority.',
           security: [{ bearerAuth: [] }],
         },
       },
       async ({ params: { id }, query, request, actor, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         existingId(id);
-        if (new URL(request.url).searchParams.getAll('includeRelatedCases').length > 1)
+        const search = new URL(request.url).searchParams;
+        const ownOnly = query.view === 'reporter';
+        if (
+          search.getAll('includeRelatedCases').length > 1 ||
+          search.getAll('view').length > 1 ||
+          (ownOnly && query.includeRelatedCases !== undefined)
+        )
           throw new ProblemError('invalid_request');
+        if (ownOnly && actor.kind !== 'account') throw new ProblemError('authentication_required');
         return reportOperation(
           () =>
             admission.run('normal', job, async () => {
-              const inspection = await readReportInspection(
-                dependencies,
-                id,
-                { actor, deadline: job.deadline },
-                query.includeRelatedCases === 'true',
-              );
-              if (inspection.value) {
-                session.record(component(inspection.anchor));
-                return {
-                  report: reportReadView(inspection.value.report),
-                  inspection: inspection.value.inspection,
-                };
+              const context = { actor, deadline: job.deadline };
+              if (!ownOnly) {
+                const inspection = await readReportInspection(
+                  dependencies,
+                  id,
+                  context,
+                  query.includeRelatedCases === 'true',
+                );
+                if (inspection.value) {
+                  session.record(component(inspection.anchor));
+                  return {
+                    report: reportReadView(inspection.value.report),
+                    inspection: inspection.value.inspection,
+                  };
+                }
               }
-              const result = await readReport(dependencies, id, { actor, deadline: job.deadline });
+              const result = await readReport(dependencies, id, context, ownOnly);
               if (!result.value) throw new ProblemError('not_found');
               session.record(component(result.anchor));
               return { report: reportReadView(result.value) };

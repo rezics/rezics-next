@@ -5,6 +5,7 @@ import { readRealm } from '../community/realm.ts';
 import { readSpaceForViewer } from '../community/space.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { discloseThreads, readBoards, readNoticePostContexts, snapshot } from './reads.ts';
+import { readPublicAccountReportSource } from './access-port.ts';
 import type { ReportDependencies, ReportTarget } from './reports.ts';
 import postLocations from './reporter-history-posts.sql';
 
@@ -156,6 +157,18 @@ async function observeTargets(
           label: summary.label?.value ?? null,
           href: `/v1/subjects/${target.id}`,
         });
+    }
+  }
+  for (const target of unique.filter((target) => target.kind === 'account')) {
+    const { value: profile } = await snapshot({ ...readers, ...context }, target.id, context, (client) =>
+      readPublicAccountReportSource(client, target.id),
+    );
+    if (profile) {
+      output.set(key(target), {
+        state: 'available',
+        label: profile.displayName,
+        href: `/@${encodeURIComponent(profile.handle)}`,
+      });
     }
   }
   const at = dependencies.clock().toISOString();

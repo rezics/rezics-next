@@ -18,6 +18,8 @@ import { accessRoot } from './derived-access.ts';
 export type { accessRoot } from './derived-access.ts';
 import { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
 export type { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
+import { readPublicAccountReportSource } from './public-identity.ts';
+export type { readPublicAccountReportSource } from './public-identity.ts';
 import { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 export type { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 import { accountStandingCheck } from './account-standing.ts';
@@ -133,6 +135,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     readErasureStatus,
     readKnowledgeCollaborationRolePage,
     readNativeAccessTime,
+    readPublicAccountReportSource,
     readPublicIdentities,
     readPublicIdentityObservations,
     readViewerActions,
