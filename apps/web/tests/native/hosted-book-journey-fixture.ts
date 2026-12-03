@@ -46,6 +46,7 @@ export type HostedReaderControl = Readonly<{
   opening: JourneyPost;
   chapter: JourneyPost;
   disclosureId: string;
+  nextChapter?: Readonly<{ occurrenceId: string; title: string; post: JourneyPost }>;
 }>;
 
 type GeneratedResult<T> = Readonly<{ status: number; error: unknown; data: T | null | undefined }>;
@@ -219,7 +220,12 @@ export async function readNativePost(client: KernelClient, postId: string) {
 export async function createPrepublishedReaderControl(
   stack: NativeWebStack,
   chapterBody: string | DocumentSnapshot = 'A separate reader control keeps its own lantern beside the harbor steps.',
-  options: { publicationTitle?: string; chapterTitle?: string; chapterLicence?: string } = {},
+  options: {
+    publicationTitle?: string;
+    chapterTitle?: string;
+    chapterLicence?: string;
+    nextChapter?: { title: string; body: string | DocumentSnapshot };
+  } = {},
 ): Promise<HostedReaderControl> {
   const publicationTitle = options.publicationTitle ?? 'Prepublished reader control';
   const chapterTitle = options.chapterTitle ?? 'Control chapter · Beside the harbor steps';
@@ -243,30 +249,40 @@ export async function createPrepublishedReaderControl(
   );
   const creationKey = randomUUID();
   const occurrenceId = await hostedOccurrenceId(opening.postId, creationKey);
-  const target = {
-    threadId: chapter.threadId,
-    postId: chapter.postId,
-    revisionId: chapter.revisionId,
-    sha256: chapter.sha256,
-  };
+  const nextChapter = options.nextChapter
+    ? {
+        occurrenceId: await hostedOccurrenceId(opening.postId, randomUUID()),
+        title: options.nextChapter.title,
+        post: await createPost(
+          base.author,
+          base.board.boardId,
+          base.subjectId,
+          `${publicationTitle} · Next chapter draft`,
+          options.nextChapter.body,
+          'draft',
+          options.chapterLicence,
+        ),
+      }
+    : undefined;
+  const chapters = [{ occurrenceId, title: chapterTitle, post: chapter }];
+  if (nextChapter) chapters.push(nextChapter);
+  const placements = chapters.map(({ occurrenceId, title, post }, position) => ({
+    occurrenceId,
+    parentId: null,
+    position,
+    title,
+    kind: 'chapter' as const,
+    target: { threadId: post.threadId, postId: post.postId, revisionId: post.revisionId, sha256: post.sha256 },
+  }));
   const created = await base.author.hostedCatalogues.post(
     {
       postId: opening.postId,
       threadId: opening.threadId,
-      placements: [
-        {
-          occurrenceId,
-          parentId: null,
-          position: 0,
-          title: chapterTitle,
-          kind: 'chapter',
-          target,
-        },
-      ],
+      placements,
     },
     { headers: { 'idempotency-key': JSON.stringify(creationKey) } },
   );
-  const structure = admitted(created, 201, 'Generated one-chapter control outline creation') as {
+  const structure = admitted(created, 201, 'Generated control outline creation') as {
     catalogueId: string;
     revisionId: string;
   };
@@ -274,24 +290,28 @@ export async function createPrepublishedReaderControl(
     throw new Error('Generated control outline changed its catalogue identity');
   // Selecting a draft in a public catalogue does not itself disclose the source.
   // Only the exact revision is readable through this Book; the direct Post must remain private.
-  const consent = await base.author
-    .posts({ id: chapter.postId })
-    .$issueRevisionDisclosure.post(
-      { catalogueId: structure.catalogueId, target },
-      { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
-    );
-  const permission = admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
-  if (permission.catalogueId !== structure.catalogueId || permission.state !== 'issued')
-    throw new Error('Generated control permission did not acknowledge the selected Book');
+  const disclosures: string[] = [];
+  for (const { target } of placements) {
+    const consent = await base.author
+      .posts({ id: target.postId })
+      .$issueRevisionDisclosure.post(
+        { catalogueId: structure.catalogueId, target },
+        { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
+      );
+    const permission = admitted(consent, 200, 'Generated exact Book-scoped chapter consent');
+    if (permission.catalogueId !== structure.catalogueId || permission.state !== 'issued')
+      throw new Error('Generated control permission did not acknowledge the selected Book');
+    disclosures.push(permission.disclosureId);
+  }
   const published = await base.author.hostedCatalogues({ id: opening.postId }).$publish.post(
     {
       expectedRevisionId: structure.revisionId,
       expectedPublicationId: null,
-      occurrenceIds: [occurrenceId],
+      occurrenceIds: placements.map(({ occurrenceId }) => occurrenceId),
     },
     { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
   );
-  const release = admitted(published, 200, 'Generated one-chapter control publication') as {
+  const release = admitted(published, 200, 'Generated control publication') as {
     catalogueId: string;
     revisionId: string;
   };
@@ -312,7 +332,8 @@ export async function createPrepublishedReaderControl(
     chapterTitle,
     opening,
     chapter,
-    disclosureId: permission.disclosureId,
+    disclosureId: disclosures[0]!,
+    ...(nextChapter ? { nextChapter } : {}),
   };
 }
 
