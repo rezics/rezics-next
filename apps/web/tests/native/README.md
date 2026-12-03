@@ -86,6 +86,26 @@ NATIVE_WEB_BUNDLED_CLIENT=prebuild \
   bun scripts/check.ts --host --test-name-pattern '^CI-QA-01 ' tests/native/first-public-community.host.test.ts
 ```
 
+## Withdrawn accepted answer recovery
+
+The CI-QA-02 selection uses the same single configured discussion Board. Ordinary Realm members
+publish one question and two distinct replies through native Content. The author accepts the first
+reply in Web, and an independent anonymous reader opens it from the Answered Board. The existing
+Content moderation command withdraws the exact selected reply under a grant scoped to that Post.
+
+The reader's same-visit transition to the former exact revision preserves the original filtered
+Board window. Fresh reads show a withheld Thread row and a neutral old revision. The copied link
+alone grants no Board recovery. The author clears the hidden selection and accepts the other reply
+in Web. The reader confirms the replacement points to the expected exact revision.
+
+From `apps/web`, select the case independently and return the community evidence.
+
+```sh
+NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun scripts/check-placement.ts --returns .temp/goal/web/community-native-host/evidence.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^CI-QA-02 ' tests/native/first-public-community.host.test.ts
+```
+
 ## Library Everything continuation
 
 The W17 case opts into Collection filters when it runs against a prebuilt Worker.

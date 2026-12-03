@@ -298,8 +298,10 @@ announcement after confirmed selection in `4dbf1220c59b`. All eight locales have
 Board and Thread owns recovery on the exact revision and Thread routes. The independently admitted Board return
 landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Official Client and OpenAPI in
 `73ca09772018` carry the current native clear capability. Host C `mx6wv8sq-e149bf15` passed 124 HTTP and
-11 schema assertions for the withdrawn selection, current audience and safe withheld row. Verify the installed
-browser journey with that exact capability, an authorized clear, and no disclosure of the concealed former reply.
+11 schema assertions for the withdrawn selection, current audience and safe withheld row. The independently
+selectable [CI-QA-02 native Web case](../../apps/web/tests/native/README.md#withdrawn-accepted-answer-recovery)
+exercises the installed journey from withdrawal through author clear and replacement, including the admitted
+Board return and a separate cold-link read. The managed browser run remains to be qualified.
 
 ### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
 

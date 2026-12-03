@@ -56,6 +56,7 @@ test('release qualification reaches admission with a closed native HTTP selectio
 
 test.each([
   ['tests/native/first-public-personal.host.test.ts', '^W17 ', undefined],
+  ['tests/native/first-public-community.host.test.ts', '^CI-QA-02 ', undefined],
   [
     'tests/native/web-publication-outcomes.host.test.ts',
     'public-discovery-and-cache: robots and every sitemap shard publish exactly eligible native feed URLs$',

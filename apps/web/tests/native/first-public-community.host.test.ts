@@ -21,6 +21,7 @@ import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
+import { runHiddenAnswerJourney } from './question-hidden-answer.ts';
 import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
 import { answerQuestionAndReturn } from './question-reply-return.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -41,6 +42,7 @@ const cases = [
   ['W29', 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'],
   ['W31', 'W31 adds the exact Realm member'],
   ['CI-QA-01', 'CI-QA-01 joins a Realm and returns to the same Post and selected answer revision'],
+  ['CI-QA-02', 'CI-QA-02 recovers a withdrawn accepted answer without disclosing its reply'],
 ] as const;
 type Case = (typeof cases)[number][0];
 const pattern = webTestNamePatterns(readWebTestSelectionContext()?.normalizedArgv ?? []).at(-1);
@@ -188,11 +190,12 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   source = await sourceRevision();
   await retain();
   try {
+    const mountedCreation = selected.includes('W29') || selected.includes('CI-QA-01');
+    const questionBoard = selected.includes('CI-QA-01') || selected.includes('CI-QA-02');
     stack = await startNativeWebStack({
       localShowcaseBoardCreation: true,
-      ...(selected.includes('W29') || selected.includes('CI-QA-01')
-        ? { bundledClient: true, observeThreadCreation: true }
-        : {}),
+      ...(mountedCreation || questionBoard ? { bundledClient: true } : {}),
+      ...(mountedCreation ? { observeThreadCreation: true } : {}),
     });
     setup = 'native Auth Pages';
     auth = await startAuthStack(stack);
@@ -205,7 +208,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     setup = 'current fixture identities';
     const [owner, outsider] = await Promise.all([activePersona('alice'), activePersona('bob')]);
     if (owner.accountId === outsider.accountId) throw new Error('Community fixture actors were not distinct');
-    if (selected.includes('CI-QA-01')) {
+    if (questionBoard) {
       setup = 'one public question Realm and configured discussion Board';
       questionActors = { aliceId: owner.accountId, bobId: outsider.accountId };
       const editor = await stack.authPersona('editor');
@@ -222,7 +225,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
       }, bearer(creator));
       await stack.configureAcceptedAnswerBoard(questionRealm.boardId);
     }
-    if (selected.some((id) => id !== 'CI-QA-01')) {
+    if (selected.includes('W29') || selected.includes('W31')) {
       setup = 'governor grants';
       await grantCommunitySetup(owner.accountId, communityOwnerActions);
       setup = 'scoped creator credential';
@@ -435,6 +438,11 @@ for (const [id, name] of cases) {
       try {
         if (id === 'CI-QA-01') {
           const evidence = await runQuestionJourney();
+          results[id] = { status: 'PASS', elapsedMs: Math.round(performance.now() - started), evidence };
+          return;
+        }
+        if (id === 'CI-QA-02') {
+          const evidence = await runHiddenAnswerJourney({ stack, auth, fixture: questionRealm });
           results[id] = { status: 'PASS', elapsedMs: Math.round(performance.now() - started), evidence };
           return;
         }
