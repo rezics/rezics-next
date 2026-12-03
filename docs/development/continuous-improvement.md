@@ -406,8 +406,18 @@ admitted the delayed exact heading. Published Storybook touch controls also reac
 anonymous and recorded signed-in sessions. The installed phone walk remains pending.
 
 B `mx78rcn2-449a5782` on `e4822d369e14` passed both desktop reply writes and readbacks, acceptance, the edit
-and exact Inbox return. It stopped finding the exact Answered row after the filter was admitted. The later
-Thread entry assertions and touch walk did not run. Board and Thread retain the receipt for the row diagnosis.
+and exact Inbox return. It stopped at the first Answered window, before attempting Next or entering
+the Thread. The receipt does not establish that the rendered window had settled when the exact row
+and Next were sampled.
+
+A Chromium control reproduced that failure when the filter was already selected and the exact row
+or Next appeared after hydration. The witness now waits for the current member Board and records
+the exact row, title link, empty state and exposed Next together. It follows only a valid Next in
+the same filter and sort. On a miss, a bounded native comparison records whether the same filtered
+window and the unfiltered starting page contain the question, whether the filter has a continuation,
+and whether the original selected revision is still public. Six browser controls covered immediate and
+delayed windows, member admission, sparse continuation, an invalid Next and a settled empty window.
+The managed journey remains pending.
 
 ### CI-REALM-CATALOGUE-RETURN · Preserve a shared Catalogue when returning from a Book · routed verified
 

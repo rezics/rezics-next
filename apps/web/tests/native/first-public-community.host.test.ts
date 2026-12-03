@@ -24,7 +24,7 @@ import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import type { AnsweredThreadEntry } from './question-answered-board.ts';
 import { runHiddenAnswerJourney } from './question-hidden-answer.ts';
 import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
-import { answerQuestionAndReturn } from './question-reply-return.ts';
+import { answerQuestionAndReturn, type AnsweredBoardEntry } from './question-reply-return.ts';
 import { startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native community');
@@ -342,11 +342,13 @@ async function leaveQuestionRealm(
 async function runQuestionJourney() {
   const evidence: unknown[] = [];
   let answeredThreadEntry: AnsweredThreadEntry | undefined;
+  let answeredBoardEntry: AnsweredBoardEntry | undefined;
   let stage = 'open the ordinary Auth sessions';
   try {
     for (const device of ['desktop-keyboard', 'phone-touch'] as const) {
       const phone = device === 'phone-touch';
       answeredThreadEntry = undefined;
+      answeredBoardEntry = undefined;
       const mark = (value: string) => {
         stage = `${device}: ${value}`;
         console.info(`[CI-QA-01] ${stage}`);
@@ -403,6 +405,10 @@ async function runQuestionJourney() {
             question,
             input,
             stage: mark,
+            recordAnsweredBoardEntry(entry) {
+              answeredBoardEntry = entry;
+              console.info(`[CI-QA-01] ${device}: answered-board-entry ${JSON.stringify(entry)}`);
+            },
             recordAnsweredThreadEntry(entry) {
               answeredThreadEntry = entry;
               console.info(`[CI-QA-01] ${device}: answered-thread-entry ${JSON.stringify(entry)}`);
@@ -435,6 +441,7 @@ async function runQuestionJourney() {
         realmId: questionRealm.realmId,
         boardId: questionRealm.boardId,
         ...(answeredThreadEntry ? { answeredThreadEntry } : {}),
+        ...(answeredBoardEntry ? { answeredBoardEntry } : {}),
       },
     });
   }

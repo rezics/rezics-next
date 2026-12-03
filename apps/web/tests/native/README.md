@@ -81,6 +81,9 @@ immutable accepted revision. Each return preserves its list, including the Answe
 fails, the receipt identifies the actor and operation during sign-in or the fixed Board, exact row, revision,
 or return operation. It records trusted input on the Answered row, fixed status evidence for the exact Thread
 document, and visibility of the conversation's level-one heading after the exact URL is committed.
+Before following Next or opening the exact row, the witness waits for the hydrated member Board.
+A missing actionable row or continuation retains the current window's visible state and a bounded
+native comparison of the filtered window, unfiltered starting page, and selected historical revision.
 
 For each of the two replies, the case waits for the exact parent and mounted editor, checks the single native
 POST result, reads the exact current Post, and verifies its visible reading body. Reply failure receipts

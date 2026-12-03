@@ -16,18 +16,45 @@ function withoutCursor(url: URL) {
   return canonicalQuestionUrl(window.href);
 }
 
+export type AnsweredWindowGap = {
+  phase: 'initial' | 'timeout';
+  window: number;
+  cursorPresent: boolean;
+  urlCurrent: boolean;
+  hydrated: boolean;
+  filterCurrent: boolean;
+  memberReady: boolean | null;
+  rows: number;
+  exactRows: number;
+  visibleTitleLinks: number;
+  visibleNextLinks: number;
+  empty: boolean;
+  restart: boolean;
+};
+
 /** Follow the mounted Next controls used by the routed Answered story, including sparse pages. */
 export async function findAnsweredThread(
   page: Page,
   thread: { id: string; title: string },
   activate: (locator: Locator) => Promise<void>,
   stage: (operation: string) => void,
+  options: { member?: boolean; recordGap?: (gap: AnsweredWindowGap) => void } = {},
 ) {
   const questions = page.getByRole('region', { name: 'Questions', exact: true });
   const answered = questions.getByRole('link', { name: 'Answered', exact: true });
   const row = questions.locator(`[data-thread-id="${thread.id}"]`);
   const result = row.getByRole('link', { name: thread.title, exact: true });
   const next = questions.getByRole('link', { name: 'Next page', exact: true });
+  const hydrated = page.locator('html[data-hydrated]');
+  const currentFilter = answered.and(page.locator('[aria-current="page"]')).filter({ visible: true });
+  const memberStart = options.member
+    ? page
+        .locator('[data-slot="create-thread"]')
+        .and(page.getByRole('link', { name: 'Start a new thread', exact: true }))
+        .filter({ visible: true })
+    : undefined;
+  const visibleResult = result.filter({ visible: true });
+  const visibleNext = next.filter({ visible: true });
   const expectAnswered = () =>
     expect(answered).toHaveAttribute('aria-current', 'page', { timeout: boardWindowTimeout });
 
@@ -46,10 +73,62 @@ export async function findAnsweredThread(
   await expectAnswered();
 
   const visited = new Set([filterWindow]);
+  let expectedWindow = filterWindow;
   for (;;) {
+    stage('answered-window-ready');
+    const readWindow = async () => ({
+      urlCurrent: canonicalQuestionUrl(page.url()) === expectedWindow,
+      hydrated: (await hydrated.count()) === 1,
+      filterCurrent: (await currentFilter.count()) === 1,
+      memberReady: memberStart ? (await memberStart.count()) === 1 : null,
+      exactRows: await row.count(),
+      visibleTitleLinks: await visibleResult.count(),
+      visibleNextLinks: await visibleNext.count(),
+    });
+    type Window = Awaited<ReturnType<typeof readWindow>>;
+    const canAct = (state: Window) =>
+      state.urlCurrent &&
+      state.hydrated &&
+      state.filterCurrent &&
+      state.memberReady !== false &&
+      ((state.exactRows === 1 && state.visibleTitleLinks === 1) ||
+        (state.exactRows === 0 && state.visibleNextLinks === 1));
+
+    let state = await readWindow();
+    const retainGap = async (phase: AnsweredWindowGap['phase']) => {
+      if (!options.recordGap) return;
+      options.recordGap({
+        ...state,
+        phase,
+        window: visited.size,
+        cursorPresent: new URL(expectedWindow).searchParams.has('cursor'),
+        rows: await questions.locator('[data-thread-id]').count(),
+        empty: (await questions.locator('[data-slot="board-feed-empty"]').filter({ visible: true }).count()) > 0,
+        restart: (await questions.locator('[data-slot="board-reading-restart"]').filter({ visible: true }).count()) > 0,
+      });
+    };
+    if (!canAct(state)) {
+      await retainGap('initial');
+      try {
+        // The transferred markup can select Answered before hydration admits the current feed.
+        await expect
+          .poll(
+            async () => {
+              state = await readWindow();
+              return canAct(state);
+            },
+            { timeout: boardWindowTimeout },
+          )
+          .toBe(true);
+      } catch (cause) {
+        await retainGap('timeout');
+        throw new Error('The current Answered window did not expose the exact question or a continuation', { cause });
+      }
+    }
+
     stage('answered-exact-row');
-    if (await result.isVisible()) return { answered, row, result, boardWindow: page.url(), pagesVisited: visited.size };
-    if (!(await next.isVisible())) throw new Error('The exact question was absent at the end of the Answered list');
+    if (state.visibleTitleLinks === 1)
+      return { answered, row, result, boardWindow: page.url(), pagesVisited: visited.size };
     if (visited.size > maxContinuations) {
       stage('answered-continuation-limit');
       throw new Error('The Answered list exceeded the test continuation limit');
@@ -68,6 +147,7 @@ export async function findAnsweredThread(
     const destination = canonicalQuestionUrl(target.href);
     if (visited.has(destination)) throw new Error('The Next link repeated an Answered Board window');
     visited.add(destination);
+    expectedWindow = destination;
 
     stage('answered-continuation-commit');
     await activate(next);

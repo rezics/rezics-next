@@ -1,5 +1,5 @@
 import { expect } from 'playwright/test';
-import type { Locator, Page } from 'playwright';
+import type { Locator, Page, Response } from 'playwright';
 import { communityKernel } from '../../scripts/first-public-scope-walk.ts';
 import type { Json } from '../../scripts/semantic-first-public-native.ts';
 import { settledWithin } from './lifecycle.ts';
@@ -9,6 +9,7 @@ import {
   findAnsweredThread,
   openAnsweredThread,
   type AnsweredThreadEntry,
+  type AnsweredWindowGap,
 } from './question-answered-board.ts';
 import type { NativeWebStack } from './stack.ts';
 
@@ -63,6 +64,71 @@ async function waitForReplySubmission(
   throw new Error('The mounted reply did not return a native receipt before the deadline');
 }
 
+async function readAnsweredBoardEvidence(
+  stack: NativeWebStack,
+  window: URL,
+  boardId: string,
+  threadId: string,
+  reply: Reply,
+) {
+  async function read(path: string, persona?: 'alice') {
+    try {
+      const response = await stack.kernel(path, { signal: AbortSignal.timeout(8_000) }, persona);
+      if (!response.ok) {
+        await response.body?.cancel();
+        return { status: response.status };
+      }
+      return { status: response.status, value: (await response.json()) as Json };
+    } catch {
+      return { status: null };
+    }
+  }
+
+  const sort = window.searchParams.get('sort');
+  const firstPage = new URLSearchParams({ sort: sort === 'hot' || sort === 'new' ? sort : 'active' });
+  const filteredPage = new URLSearchParams(firstPage);
+  filteredPage.set('questionStatus', 'answered');
+  const cursor = window.searchParams.get('cursor');
+  if (cursor) filteredPage.set('cursor', cursor);
+  const path = `/v1/boards/${boardId}/page`;
+  const [filtered, unfiltered, selection] = await Promise.all([
+    read(`${path}?${filteredPage}`, 'alice'),
+    read(`${path}?${firstPage}`, 'alice'),
+    read(`/v1/threads/${threadId}/accepted-answer`),
+  ]);
+  const describeWindow = ({ status, value }: Awaited<ReturnType<typeof read>>) => {
+    const rows =
+      Array.isArray(value?.threads) && Array.isArray(value?.pinnedThreads)
+        ? [...value.threads, ...value.pinnedThreads]
+        : undefined;
+    const question = Array.isArray(value?.questions)
+      ? (value.questions as Json[]).find((item) => item?.threadId === threadId)?.status
+      : undefined;
+    return {
+      status,
+      exactRow: rows?.some((card: { thread?: { id?: string } }) => card?.thread?.id === threadId) ?? null,
+      question:
+        question === 'answered' || question === 'unaccepted' || question === 'no-public-replies' ? question : null,
+      hasNext: typeof value?.next === 'string' ? true : value?.next === null ? false : null,
+    };
+  };
+  const answer = selection.value?.answer as Json | null | undefined;
+  return {
+    filtered: describeWindow(filtered),
+    unfilteredFirstPage: describeWindow(unfiltered),
+    publicSelection: {
+      status: selection.status,
+      exactHistoricalAnswer: answer?.postId === reply.id && answer.revisionId === reply.revisionId,
+    },
+  };
+}
+
+export type AnsweredBoardEntry = {
+  gaps: AnsweredWindowGap[];
+  documentStatuses: number[];
+  native?: Awaited<ReturnType<typeof readAnsweredBoardEvidence>>;
+};
+
 export async function answerQuestionAndReturn({
   stack,
   origins,
@@ -75,6 +141,7 @@ export async function answerQuestionAndReturn({
   input,
   stage,
   recordAnsweredThreadEntry,
+  recordAnsweredBoardEntry,
 }: {
   stack: NativeWebStack;
   origins: Parameters<typeof communityKernel>[0];
@@ -87,6 +154,7 @@ export async function answerQuestionAndReturn({
   input: QuestionJourneyInput;
   stage: (name: string) => void;
   recordAnsweredThreadEntry: (entry: AnsweredThreadEntry) => void;
+  recordAnsweredBoardEntry: (entry: AnsweredBoardEntry) => void;
 }) {
   const { threadId, openingPostId, title, threadUrl, boardUrl } = question;
   const { activate, typeText } = input;
@@ -248,12 +316,42 @@ export async function answerQuestionAndReturn({
   if (landedBoard.origin !== originalBoard.origin || landedBoard.pathname !== originalBoard.pathname)
     throw new Error('The document did not open the original Board');
   await hydrated(asker);
+  const gaps: AnsweredWindowGap[] = [];
+  const documentStatuses: number[] = [];
+  const readBoardDocument = (response: Response) => {
+    const url = new URL(response.url());
+    const request = response.request();
+    if (
+      url.origin === originalBoard.origin &&
+      url.pathname === originalBoard.pathname &&
+      request.isNavigationRequest() &&
+      request.method() === 'GET' &&
+      documentStatuses.length < 8
+    )
+      documentStatuses.push(response.status());
+  };
+  asker.on('response', readBoardDocument);
   const { answered, row, result, boardWindow, pagesVisited } = await findAnsweredThread(
     asker,
     { id: threadId, title },
     activate,
     stage,
-  );
+    { member: true, recordGap: (gap) => gaps.push(gap) },
+  )
+    .catch(async (error: unknown) => {
+      const window = new URL(asker.url());
+      const matchedBoard =
+        window.origin === originalBoard.origin &&
+        window.pathname === originalBoard.pathname &&
+        window.searchParams.get('questionStatus') === 'answered';
+      recordAnsweredBoardEntry({
+        gaps,
+        documentStatuses,
+        ...(matchedBoard ? { native: await readAnsweredBoardEvidence(stack, window, boardId, threadId, reply) } : {}),
+      });
+      throw error;
+    })
+    .finally(() => asker.off('response', readBoardDocument));
   stage('answered-row-return-link');
   const resultTarget = new URL((await result.getAttribute('href')) ?? '/', boardWindow);
   const boardReturn = resultTarget.searchParams.get('boardReturn');
@@ -318,6 +416,7 @@ export async function answerQuestionAndReturn({
     exactRevision: exact.href,
     boardWindow,
     answeredPagesVisited: pagesVisited,
+    ...(gaps.length ? { answeredWindowGaps: gaps } : {}),
     answeredThreadEntry,
   };
 }
