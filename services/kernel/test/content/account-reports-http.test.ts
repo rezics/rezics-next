@@ -332,7 +332,9 @@ test('current public Account reports keep exact private receipts and use indepen
     body: { reason: independentReason },
   });
   expect(suspended.status).toBe(200);
-  expect(suspended.body).toMatchObject({ accountId: differentProfile.id, state: 'suspended' });
+  expect(suspended.body).toMatchObject({
+    suspension: { accountId: differentProfile.id, state: 'suspended' },
+  });
   const stillPublic = await publicProfile(differentProfile.id, 'other');
   expect(stillPublic).toMatchObject({ id: differentProfile.id, state: 'active' });
   expect(JSON.stringify(stillPublic)).not.toContain(independentReason);
