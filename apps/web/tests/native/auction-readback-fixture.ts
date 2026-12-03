@@ -5,6 +5,7 @@ import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/govern
 import type {
   AuctionBidReceipt,
   AuctionLocator,
+  AuctionOptions,
   AuctionView,
 } from '../../../../services/kernel/src/economy/auction/contract.ts';
 import { createAuctionStore } from '../../../../services/kernel/src/economy/auction/store.ts';
@@ -151,6 +152,16 @@ export async function prepareAuctionReadback(stack: NativeWebStack, pool: Pool) 
     await market.item.register({ itemId, holderId: accounts.seller, marketable: true }),
     'register the seller item',
   );
+  const options = await readJson<AuctionOptions>(
+    await stack.kernel(`${auctionsPath}/options`, {}, actors.seller),
+    'read active auction terms before arming the cutoff',
+  );
+  expect(options).toEqual({
+    assets: [{ assetId, scale: 0 }],
+    feeBps: '0',
+    feePolicyVersion: '1',
+    feeAccountId,
+  });
 
   const { rows } = await pool.query<{ cutoff: string }>(
     'SELECT (floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint + 20000)::text AS cutoff',
@@ -163,7 +174,7 @@ export async function prepareAuctionReadback(stack: NativeWebStack, pool: Pool) 
     assetId,
     openingAmount: '40',
     closesAt,
-    feePolicyVersion: '1',
+    feePolicyVersion: options.feePolicyVersion,
   };
   const { auctionId } = await readJson<AuctionLocator>(
     await stack.kernel(auctionsPath, jsonCommand(listing), actors.seller),
