@@ -127,6 +127,9 @@ When an exact answer becomes unavailable during an in-app visit, a same-entry re
 read under the current reader are required for the return link. The link rereads the original Board window.
 If the question has left the filter, focus moves to the results heading.
 
+When a selection is hidden, the reader offers Clear only with the native writer capability and current selection
+ID. It uses the same conditional command and only confirms the withdrawal after reading the new selection.
+
 The [Question Board journeys](../stories/community/threads/question-board-journey.stories.tsx) mount the ordinary
 Board, Thread and exact revision routes against a single designated fixture Board. They cover the anonymous
 keyboard round trip from a filtered continuation and the opening author's keyboard choice and replacement.

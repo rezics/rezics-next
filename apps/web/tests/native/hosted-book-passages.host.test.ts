@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Locator } from 'playwright';
 import { hostedBookHref } from '../../src/books/reader/address';
+import { SESSION_COOKIE } from '../../src/session/cookies';
 import { startAuthStack, type NativeAuthStack } from './auth-stack';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
@@ -228,6 +229,7 @@ nativeTest(
       bodySha256: fixture.chapter.sha256,
     };
     const href = hostedBookHref(fixture.catalogueId, 'en', exact);
+    const target = new URL(href, stack.web);
     const browser = (await auth.context('bob')).browser();
     if (!browser) throw new Error('The native Auth fixture needs its Chromium browser');
     const phone = await browser.newContext({
@@ -239,14 +241,24 @@ nativeTest(
       ignoreHTTPSErrors: new URL(auth.origin).hostname === 'auth.native.rezics.com',
     });
     try {
-      const journey = await auth.signIn('bob', { context: phone, returnTo: href });
+      // The mobile Reader hides the shell account button. Check its own signed-in arrival instead.
+      const journey = await auth.signIn('bob', { context: phone, returnTo: href, sessionOnly: true });
+      expect((await journey.response()).status()).toBe(200);
       const page = journey.continueOnPage();
       page.setDefaultTimeout(24_000);
+      await page.waitForURL(target.href, { waitUntil: 'domcontentloaded' });
+      expect(
+        (await phone.cookies(target.href)).some(
+          ({ name, secure, httpOnly, value }) => name === SESSION_COOKIE && secure && httpOnly && value.length > 0,
+        ),
+        'The phone received an HttpOnly, Secure website session for the exact Reader address',
+      ).toBe(true);
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
       expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(0);
       const article = page.locator('article.book-reading-display');
       const original = article.getByText(paragraph, { exact: true });
       await original.waitFor();
+      console.info('CI-READ-01 signed-in phone opened the exact hydrated chapter');
       const blockId = await original.evaluate((node) =>
         node.closest('p[data-block-id]')?.getAttribute('data-block-id'),
       );
@@ -334,7 +346,7 @@ nativeTest(
       await original.waitFor();
       await expectExactRange('cross-chapter keyboard reopen');
       const returned = new URL(page.url());
-      expect(returned.pathname).toBe(new URL(href, stack.web).pathname);
+      expect(returned.pathname).toBe(target.pathname);
       for (const [name, value] of Object.entries(exact)) expect(returned.searchParams.get(name)).toBe(value);
       expect(returned.href).not.toContain(blockId);
       expect(returned.href).not.toContain(encodeURIComponent(quotation));

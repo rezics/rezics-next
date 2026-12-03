@@ -5,7 +5,26 @@ import { storyViewerId } from './identities';
 export const auctionFixtureId = 'ad'.repeat(32);
 export const auctionFixtureBid = 'bc'.repeat(32);
 export const auctionFixtureAsset = 'TEST-AUCTION-CREDIT';
+export const sellerAuctionId = 'ac'.repeat(32);
+export const sellerAuctionItem = 'fixture-auction-seller-release';
+export const sellerAuctionAsset = 'points';
+export const sellerAuctionOpening = '40';
+
 const marketPath = '/v1/economy/market/auctions';
+const sellerGeneration = '7';
+const pilotFees = { feePolicyVersion: '1', feeBps: '0', feeAccountId: '0a300000-0000-4000-8000-000000000001' };
+const sellerCurrency = { assetId: sellerAuctionAsset, scale: 0 };
+const auctionReads = ['market.read_auctions', 'market.read_my_auctions', 'market.read_auction'];
+const buyerActions = [
+  { action: 'market:read', operations: auctionReads },
+  { action: 'market:buy', operations: ['market.bid_auction'] },
+];
+const sellerActions = [
+  { action: 'market:read', operations: [...auctionReads, 'market.read_auction_options', 'market.read_owned_item'] },
+  { action: 'market:list', operations: ['market.list_auction'] },
+  { action: 'market:cancel', operations: ['market.cancel_auction'] },
+];
+
 const open: Auction = {
   auctionId: auctionFixtureId,
   itemId: 'fixture-item-auction-release',
@@ -26,22 +45,86 @@ const open: Auction = {
   custodyReleaseStatus: null,
 };
 const bid = { bidId: auctionFixtureBid, amount: '215', feeAmount: '5', sellerAmount: '210' };
-let active: { operation: string | null } | undefined;
 
-export function prepareAuctionFixture() {
-  const fixture = { operation: null };
+type SellerFixture = {
+  kind: 'seller';
+  auction: Auction | null;
+  listOperation: string | null;
+  cancelOperation: string | null;
+};
+type AuctionFixture = { kind: 'buyer'; operation: string | null } | SellerFixture;
+let active: AuctionFixture | undefined;
+
+function activate(fixture: AuctionFixture) {
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
   };
 }
 
+export function prepareAuctionFixture() {
+  return activate({ kind: 'buyer', operation: null });
+}
+
+function openSellerAuction(openingAmount: string, closesAt: string): Auction {
+  return {
+    auctionId: sellerAuctionId,
+    itemId: sellerAuctionItem,
+    generation: sellerGeneration,
+    openingAmount,
+    closesAt,
+    ...sellerCurrency,
+    ...pilotFees,
+    isSeller: true,
+    canBid: false,
+    canCancel: true,
+    status: 'open',
+    ownBid: null,
+    settlement: null,
+    custodyReleaseStatus: null,
+  };
+}
+
+export function prepareAuctionSellerFixture(initial: 'unlisted' | 'open') {
+  return () =>
+    activate({
+      kind: 'seller',
+      auction: initial === 'open' ? openSellerAuction(sellerAuctionOpening, String(Date.now() + 86_400_000)) : null,
+      listOperation: null,
+      cancelOperation: null,
+    });
+}
+
+/** Advance the synthetic buyer while the seller still has a previously read auction. */
+export function acceptFixtureAuctionBid() {
+  if (active?.kind !== 'seller' || active.auction?.status !== 'open' || !active.auction.canCancel)
+    throw new Error('Expected an open seller auction before its first bid');
+  active.auction = { ...active.auction, canCancel: false };
+}
+
+/** Simulate the custody owner acknowledging release after cancellation. */
+export function releaseFixtureAuctionItem() {
+  if (active?.kind !== 'seller' || active.auction?.custodyReleaseStatus !== 'pending')
+    throw new Error('Expected a pending auction custody release');
+  active.auction = { ...active.auction, custodyReleaseStatus: 'released' };
+}
+
 function admitted(request: Request) {
   return request.headers.has('authorization') ? active : undefined;
 }
 
-function view(operation: string | null): Auction {
-  return operation ? { ...open, ownBid: { ...bid, status: 'accepted' } } : open;
+function auctionView(fixture: AuctionFixture): Auction | null {
+  if (fixture.kind === 'seller') return fixture.auction;
+  return fixture.operation ? { ...open, ownBid: { ...bid, status: 'accepted' } } : open;
+}
+
+async function readCommand(request: Request) {
+  const body: unknown = await request.json();
+  return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+}
+
+function isOperation(value: unknown): value is string {
+  return typeof value === 'string' && /^[\x20-\x7e]{1,255}$/.test(value);
 }
 
 export const routes: FakeRoute[] = [
@@ -49,24 +132,31 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
-      if (!admitted(request)) return;
+      const fixture = admitted(request);
+      if (!fixture) return;
       const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
       const resource = resources[0];
       if (resources.length !== 1 || resource?.type !== 'access.account' || resource.id !== storyViewerId) return;
       return {
         status: 200,
-        resources: [
-          {
-            ...resource,
-            viewerActions: [
-              {
-                action: 'market:read',
-                operations: ['market.read_auctions', 'market.read_my_auctions', 'market.read_auction'],
-              },
-              { action: 'market:buy', operations: ['market.bid_auction'] },
-            ],
-          },
-        ],
+        resources: [{ ...resource, viewerActions: fixture.kind === 'seller' ? sellerActions : buyerActions }],
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/economy/market/items/${sellerAuctionItem}`,
+    story: ({ request }) => {
+      const fixture = admitted(request);
+      if (fixture?.kind !== 'seller') return;
+      const reserved = !!fixture.auction && fixture.auction.custodyReleaseStatus !== 'released';
+      return {
+        status: 200,
+        itemId: sellerAuctionItem,
+        generation: sellerGeneration,
+        marketable: true,
+        reserved,
+        listing: null,
       };
     },
   },
@@ -75,7 +165,9 @@ export const routes: FakeRoute[] = [
     path: marketPath,
     story: ({ request }) => {
       const fixture = admitted(request);
-      if (fixture) return { status: 200, auctions: [view(fixture.operation)], next: null };
+      if (!fixture) return;
+      const auction = auctionView(fixture);
+      return { status: 200, auctions: auction?.status === 'open' ? [auction] : [], next: null };
     },
   },
   {
@@ -83,15 +175,76 @@ export const routes: FakeRoute[] = [
     path: `${marketPath}/mine`,
     story: ({ request }) => {
       const fixture = admitted(request);
-      if (fixture) return { status: 200, auctions: fixture.operation ? [view(fixture.operation)] : [], next: null };
+      if (!fixture) return;
+      const auction = auctionView(fixture);
+      return { status: 200, auctions: auction && (auction.isSeller || auction.ownBid) ? [auction] : [], next: null };
     },
   },
   {
     method: 'GET',
-    path: `${marketPath}/${auctionFixtureId}`,
+    path: `${marketPath}/options`,
     story: ({ request }) => {
       const fixture = admitted(request);
-      if (fixture) return { status: 200, __responseBody: view(fixture.operation) };
+      if (fixture?.kind === 'seller') return { status: 200, assets: [sellerCurrency], ...pilotFees };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/economy\/market\/auctions\/([a-f0-9]{64})$/,
+    story: ({ request, match }) => {
+      const fixture = admitted(request);
+      if (!fixture) return;
+      const auction = auctionView(fixture);
+      return auction && auction.auctionId === match?.[1]
+        ? { status: 200, __responseBody: auction }
+        : { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'POST',
+    path: marketPath,
+    story: async ({ request }) => {
+      const fixture = admitted(request);
+      if (fixture?.kind !== 'seller') return;
+      const { operationId, itemId, generation, assetId, openingAmount, closesAt, feePolicyVersion } =
+        await readCommand(request);
+      if (
+        !isOperation(operationId) ||
+        itemId !== sellerAuctionItem ||
+        generation !== sellerGeneration ||
+        assetId !== sellerAuctionAsset ||
+        typeof openingAmount !== 'string' ||
+        !/^[1-9][0-9]{0,18}$/.test(openingAmount) ||
+        typeof closesAt !== 'string' ||
+        !/^[1-9][0-9]{0,14}$/.test(closesAt) ||
+        feePolicyVersion !== pilotFees.feePolicyVersion
+      )
+        return { status: 400, code: 'invalid_request' };
+      if (fixture.auction && fixture.listOperation === operationId) {
+        return fixture.auction.openingAmount === openingAmount && fixture.auction.closesAt === closesAt
+          ? { status: 200, auctionId: sellerAuctionId }
+          : { status: 422, code: 'idempotency_conflict' };
+      }
+      if (fixture.auction || Number(closesAt) <= Date.now()) return { status: 409, code: 'conflict' };
+      fixture.auction = openSellerAuction(openingAmount, closesAt);
+      fixture.listOperation = operationId;
+      return { status: 200, auctionId: sellerAuctionId };
+    },
+  },
+  {
+    method: 'POST',
+    path: `${marketPath}/${sellerAuctionId}/cancel`,
+    story: async ({ request }) => {
+      const fixture = admitted(request);
+      if (fixture?.kind !== 'seller') return;
+      const { operationId } = await readCommand(request);
+      if (!isOperation(operationId)) return { status: 400, code: 'invalid_request' };
+      if (fixture.cancelOperation === operationId) return { status: 200, auctionId: sellerAuctionId };
+      if (!fixture.auction) return { status: 404, code: 'not_found' };
+      if (!fixture.auction.canCancel) return { status: 409, code: 'conflict' };
+      fixture.auction = { ...fixture.auction, status: 'cancelled', canCancel: false, custodyReleaseStatus: 'pending' };
+      fixture.cancelOperation = operationId;
+      return { status: 200, auctionId: sellerAuctionId };
     },
   },
   {
@@ -99,10 +252,8 @@ export const routes: FakeRoute[] = [
     path: `${marketPath}/${auctionFixtureId}/bids`,
     story: async ({ request }) => {
       const fixture = admitted(request);
-      if (!fixture) return;
-      const body: unknown = await request.json();
-      if (typeof body !== 'object' || body === null) return { status: 400, code: 'invalid_request' };
-      const { operationId, assetId, amount } = body as Record<string, unknown>;
+      if (fixture?.kind !== 'buyer') return;
+      const { operationId, assetId, amount } = await readCommand(request);
       if (typeof operationId !== 'string' || assetId !== auctionFixtureAsset || amount !== bid.amount)
         return { status: 400, code: 'invalid_request' };
       if (fixture.operation === operationId) return { status: 200, auctionId: auctionFixtureId, ...bid };

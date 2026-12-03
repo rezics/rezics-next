@@ -31,7 +31,8 @@ const { privateReaderFingerprint } = await import('../src/moderation/private-rea
 const { catalogueReportsReadKey, prepareCatalogueReportsRead, readCatalogueReports, readCatalogueSubject } =
   await import('../src/moderation/catalogue-reports-read');
 const { sendCatalogueReportAction } = await import('../src/moderation/catalogue-reports-actions');
-const { CatalogueReportsCurrent, catalogueReportsSearch } = await import('../src/moderation/catalogue-reports-page');
+const { CatalogueReportsCurrent, CatalogueReportsView, catalogueReportsSearch } =
+  await import('../src/moderation/catalogue-reports-page');
 const { createCatalogueReportsJourney } = await import('../src/moderation/catalogue-reports-journey');
 const { submitReport, validateReport } = await import('../src/report/submit.server');
 
@@ -159,6 +160,53 @@ async function mountCurrent(
 function button(host: HTMLElement, label: string) {
   return [...host.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
 }
+
+test('Catalogue loading, refusal and loaded views reuse the AppShell main landmark', async () => {
+  const host = document.createElement('main');
+  host.id = 'main-content';
+  document.body.append(host);
+  const root = createRoot(host);
+  const noop = () => {};
+  const pages: Parameters<typeof CatalogueReportsView>[0]['page'][] = [
+    { state: 'loading', reports: [], next: null },
+    { state: 'denied', reports: [], next: null },
+    {
+      state: 'loaded',
+      reports: [],
+      next: null,
+      selectedId: null,
+      subject: { state: 'idle' },
+      reason: '',
+      action: { state: 'idle' },
+    },
+  ];
+  try {
+    for (const page of pages) {
+      await act(async () =>
+        root.render(
+          React.createElement(CatalogueReportsView, {
+            page,
+            onSelect: noop,
+            onReason: noop,
+            onAct: noop,
+            onRetryAction: noop,
+            onRetryPage: noop,
+            onRetrySubject: noop,
+            onRefresh: noop,
+            onNext: noop,
+            onRestart: noop,
+          }),
+        ),
+      );
+      expect(host.querySelector('main')).toBeNull();
+      const section = host.querySelector('section[aria-labelledby="catalogue-reports-heading"]');
+      expect(section?.querySelector('h1#catalogue-reports-heading')?.textContent).toBe(m.moderation_reports_heading());
+    }
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 test('Subject report submission uses the delivered native target and returns the real reporter receipt id', async () => {
   const { client, requests } = nativeClient(async (request) =>

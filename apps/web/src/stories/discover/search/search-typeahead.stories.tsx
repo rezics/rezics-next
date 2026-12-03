@@ -230,13 +230,12 @@ export const StaleResponseAndDismissal: Story = {
 /** The installed Search redirect and overlay with constructed native suggestion responses. */
 export const BookTypeaheadFromCatalogue: Story = {
   name: 'Book typeahead from catalogue',
-  globals: { locale: 'ja', viewport: { value: 'phone390' } },
+  globals: { locale: 'ja' },
   parameters: { typedBook: true },
   render: () => <PageStory visitor="Signed In" path={bookEntry} onReady={captureBookVisit} />,
   play: async ({ canvas, userEvent }) => {
-    const dialog = await canvas.findByRole('dialog', { name: m.search_label() });
-    const input = await canvas.findByRole('combobox', { name: m.search_label() });
-    await expect(dialog).toContainElement(input);
+    const overlay = within(await canvas.findByRole('dialog', { name: m.search_label() }));
+    const input = await overlay.findByRole('combobox', { name: m.search_label() });
     await expect(input).toHaveValue(bookName);
     const href = bookVisit!.router.state.location.publicHref;
     const entry = new URLSearchParams(searchOverlayAt(href)?.search);
@@ -256,7 +255,7 @@ export const BookTypeaheadFromCatalogue: Story = {
     };
     const onlyBook = async () => {
       const option = await waitFor(() => {
-        const list = canvas.getByRole('listbox', { name: m.header_search_suggestions() });
+        const list = overlay.getByRole('listbox', { name: m.header_search_suggestions() });
         return within(list).getByRole('option');
       });
       await expect(within(option).getByRole('link').getAttribute('href')).toContain(`/subjects/${book.id}/`);
@@ -272,13 +271,13 @@ export const BookTypeaheadFromCatalogue: Story = {
     const held = heldBookResponse!;
     await assertType(heldBookPrefix);
     await edit('未刊航路');
-    await canvas.findByText(m.search_no_suggestions());
+    await overlay.findByText(m.search_no_suggestions());
     await assertType('未刊航路');
     await expect(held.signal.aborted).toBe(true);
     releaseLate?.();
     await waitFor(() => expect(held.decoded).toBe(true));
-    await expect(canvas.getByText(m.search_no_suggestions())).toBeVisible();
-    const list = canvas.getByRole('listbox', { name: m.header_search_suggestions() });
+    await expect(overlay.getByText(m.search_no_suggestions())).toBeVisible();
+    const list = overlay.getByRole('listbox', { name: m.header_search_suggestions() });
     await expect(within(list).queryAllByRole('option')).toHaveLength(0);
     await expect(input).not.toHaveAttribute('aria-activedescendant');
     await expect(input).toHaveFocus();
