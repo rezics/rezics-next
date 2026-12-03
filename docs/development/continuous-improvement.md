@@ -1,24 +1,53 @@
 # REZICS continuous improvement queue
 
-The Supermanager maintains this queue with the module owners. Rank increments by current user impact, reproducible
-evidence, dependency and cost to verify. Prioritize first-public correctness, accessibility and recovery.
-[Public scope](../scope.md) and owning contracts govern release and activation.
+The Supermanager and module owners rank work by user impact, reproducible evidence, dependencies and verification cost.
+Prioritize first-public correctness, accessibility and recovery. [Public scope](../scope.md) governs release and activation.
 
-Each owner confirms the problem on current `dev`, claims a disjoint write boundary and advances the journey through its
-ordinary entry point. Land coherent changes through the [delivery workflow](delivery.md#direct-source-integration).
-Keep the latest observed status and the smallest remaining acceptance here. Close a row with the published source and
-matching acceptance, or record the owning dependency and the observation that unblocks it. Runtime chat, worktree and
-check identities stay in the local owner record. Owners coordinate shared files and verification directly. The standing
-Performance owner continues the existing performance work and reviews any overlap before a new writer takes a boundary.
+Confirm the gap on current `dev` and claim a disjoint write boundary. Land coherent increments through the
+[delivery workflow](delivery.md#direct-source-integration). Close a row with published source and matching acceptance.
+Record dependencies that need an owner decision. Keep chat, worktree and check identities in the local owner record.
+Coordinate any overlap with the standing Performance owner before changing its boundary.
 
 ## Active and ready increments
 
-| ID and priority           | Current problem or question                                                                                                                                                                                         | Owner and write boundary                                                                                                                                     | Dependency                                                                                                               | Decisive acceptance                                                                                                                                                                                                 | Observed status                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| CI-MOD-01 · P1            | Board moderators can inspect high-frequency publication signals. A reviewed signal stays in the same list until it expires.                                                                                         | Community and Moderation owner. Content signal disposition and its Web queue. [Current contract](../../services/kernel/src/content/publication-frequency.md) | Existing scoped authority, idempotent native commands and shared API generation if the interface changes.                | A moderator with disposition authority marks one signal reviewed on the actual Board route. Read-only access, revocation and replay behave correctly. Pending history and keyboard or phone position remain usable. | In progress. Full Access and the normal Board entry are verified. Content and Web implementation are underway.                 |
-| CI-READ-01 · P1           | Establish whether current Book Reader correctly reopens the selected one of two identical quotations across navigation. Current `dev` includes the fix at `25b7fbb170bf8`, so the earlier failed run is historical. | Reader owner. Ordinary Book route, device passage reopening and its existing acceptance.                                                                     | Exact frozen chapter and current 02C route. Reuse admitted evidence before allocating a new native check.                | Open the second quotation by exact Range from the normal Book route, verify focus and return across chapters on phone and keyboard. Repair the first independently reproduced current gap.                          | Phone and keyboard passed on published Storybook. Native witness source `5005ca9f03dc` is on `dev`; its actual run is pending. |
-| CI-RESEARCH-01 · parallel | Compare real review and publication flows in mature projects to improve REZICS decisions.                                                                                                                           | Independent research owner. Research notes only.                                                                                                             | BrowserOS, public source repositories and current REZICS owner documents.                                                | Record pinned official source and design evidence, product behavior, trade-offs, a failure case and a REZICS acceptance proposal. Connect findings to the current owner.                                            | Active. BrowserOS and an isolated checkout are verified.                                                                       |
-| CI-VERIFY-01 · P1         | A Hosted Book Web run previously exceeded the prepared inventory's file count before browser start. PostgreSQL behavior was verified separately.                                                                    | Hosted Book acceptance and shared check-runner owners. Supermanager coordinates the custody boundary.                                                        | Establish live producer and receiver limits and check overlap with the current Performance owner before any shared edit. | Identify the exact prepared inventory by class. Preserve both source and receiver validation, then show that an ordinary bounded native browser run reaches its assertion.                                          | Runner repair and focused tests passed. The integrated Hosted Book browser check is next.                                      |
+### CI-MOD-01 · Board signal disposition · P1
 
-Performance baselines, release activation and live feature gates retain their existing owners. This queue starts a new
-improvement cycle. Earlier records are evidence when their source and workload still apply.
+Community and Moderation owns the [Content signal](../../services/kernel/src/content/publication-frequency.md) and its
+Web queue. A reviewed signal now stays pending until expiry. Full Access and the normal Board route are verified. Content
+and Web implementation are underway. Accept one authorized exact disposition, denial with read-only or revoked authority,
+idempotent replay, and usable pending/history navigation with keyboard and phone. Synchronize any schema and SDK change.
+
+### CI-READ-01 · Exact quotation return · P1
+
+Reader owns the ordinary Book route. Existing 02C fixes supersede the historical failure. Phone touch and desktop keyboard
+passed the second of two identical phrases across chapters on published Storybook. Native witness `5005ca9f03dc` is on `dev`
+and selected in CI-VERIFY-01. Accept the second exact Range and restored focus in the real route across chapters.
+
+### CI-VERIFY-01 · Hosted Book browser admission · P1
+
+Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
+`mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. The Web build then stopped at the Collection
+member route before either browser case. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-01.
+
+### CI-WEB-01 · Web build at the public Collection member route · P0
+
+Supermanager owns the route split fix at `3fe518fae84f`. The installed compiler regression failed on the original
+route and passed with the blocking disclosure loader in the route module and the member view lazy. Accept the
+complete production Web build. Use that same build for the existing Hosted Book and Reader browser cases.
+
+### CI-RESEARCH-01 · Moderation and Hosted Book precedents · published
+
+The independent BrowserOS research is registered and published at `9b9d274eb2cd`. Its workflows, source evidence and
+transfer decisions are in the [Discourse, Drupal and Pressbooks report](../research/continuous-improvement-precedents.md).
+The Moderation and Reader lanes can use its proposed acceptance without waiting for another study.
+
+### CI-RESEARCH-02 · Moderation review measurements · published
+
+The [measurement study](../research/moderation-review-measurement-codex.md) is published at `abd980fac7f0`.
+Its synthetic control shows how completed-case timing can improve while review coverage and wait worsen. The next
+moderation comparison needs an actual CI-MOD-01 candidate and paired cases that include unreviewed signals.
+
+### CI-RESEARCH-03 · Exact public Collection links · dispatched
+
+The research owner is comparing stable occurrence identity, sender context and withdrawal in mature open-source
+collections. The current REZICS member route and its original authority contract are the baseline.

@@ -16,6 +16,8 @@ import {
 import { passageBookmarkNameLimit, type PassageBookmarkChapter } from './passage-bookmarks';
 import type { BookChapterPage } from './source';
 
+const bookmarkActionClassName = 'h-auto min-h-8 max-w-full py-1 text-start wrap-anywhere whitespace-normal';
+
 export function DevicePassageBookmarks({
   chapter,
   page,
@@ -214,9 +216,9 @@ export function DevicePassageBookmarks({
           </span>
         }
       >
-        <div aria-busy={busy} className="grid max-h-48 min-w-0 gap-2 overflow-y-auto">
-          <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
-            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+        <div aria-busy={busy} className="grid max-h-48 min-w-0 grid-cols-1 gap-2 overflow-y-auto">
+          <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>
+            <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_bookmarks_name({}, options)}
               <Input
                 value={name}
@@ -224,7 +226,7 @@ export function DevicePassageBookmarks({
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
-            <label className="grid min-w-0 flex-1 gap-1 text-sm">
+            <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
               {m.book_reader_quotation_label({}, options)}
               <Input
                 value={quotation}
@@ -236,7 +238,7 @@ export function DevicePassageBookmarks({
                 }}
               />
             </label>
-            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+            <Button type="submit" size="sm" className={bookmarkActionClassName} disabled={busy || !name.trim()}>
               {quotation.trim() ? m.book_reader_quotation_find({}, options) : m.book_reader_bookmarks_save({}, options)}
             </Button>
           </form>
@@ -254,6 +256,7 @@ export function DevicePassageBookmarks({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className={bookmarkActionClassName}
                       disabled={busy}
                       onClick={() => void previewQuotation(match)}
                     >
@@ -263,6 +266,7 @@ export function DevicePassageBookmarks({
                       type="button"
                       variant="outline"
                       size="sm"
+                      className={bookmarkActionClassName}
                       disabled={busy || !name.trim()}
                       onClick={() => saveQuotation(match)}
                     >
