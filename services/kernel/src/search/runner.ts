@@ -500,7 +500,8 @@ export function startDiscoveryIndexing(options: {
   };
   let installation: Installation | undefined;
   const activeCoverage = createDiscoveryActiveCoverage(options.pool);
-  const nextPopulationAttempt = new Map<string, number>();
+  const maintenanceAttempts = new Map<string, { order: number; due: number }>();
+  let maintenanceOrder = 0;
   let lastRetirement = 0;
   let stopped = false,
     paused = false,
@@ -680,15 +681,19 @@ export function startDiscoveryIndexing(options: {
       if (installation === previous) installation = undefined;
     }
 
-    // One finite current-review page per live target, sharing this supervisor's lifecycle and transport.
+    const work: { key: string; interval: number; run(): Promise<unknown> }[] = [];
+    // Each live target can receive one finite current-Review page per turn.
     for (const target of relayTargets) {
-      if (stopped || paused) return;
-      await turn.call(async () => {
-        await installation?.receivers.get(target.generation)?.next();
-      });
+      const receiver = installation?.receivers.get(target.generation);
+      if (receiver)
+        work.push({
+          key: `review:${target.generation}:${target.uuid}:${target.incarnation}`,
+          interval: 0,
+          run: () => receiver.next({ deadline: turn.deadline }),
+        });
     }
-    if (stopped || paused) return;
-    if (options.publicPreparation) {
+    const preparation = options.publicPreparation;
+    if (preparation) {
       const homes = generations.some(({ state }) => state === 'active')
         ? [
             relayTargets.find(({ state }) => state === 'active'),
@@ -703,25 +708,33 @@ export function startDiscoveryIndexing(options: {
           .filter(({ state }) => state === 'retiring')
           .map((target) => ({ target, population: 'book-filters' as const })),
       ];
-      const attempts = populations.map(({ target, population }) => {
-        const key = `${target.generation}:${target.uuid}:${target.incarnation}:${target.state === 'active'}:${population}`;
-        return { target, population, key, due: nextPopulationAttempt.get(key) ?? 0 };
-      });
-      const live = new Set(attempts.map(({ key }) => key));
-      for (const key of nextPopulationAttempt.keys()) {
-        if (!live.has(key)) nextPopulationAttempt.delete(key);
-      }
-      // A turn can end after one attempt. Start untried families before retrying an older attempt.
-      attempts.sort((a, b) => a.due - b.due);
-      for (const { target, population, key, due } of attempts) {
-        if (stopped || paused) return;
-        const now = Date.now();
-        if (due > now) break;
-        turn.check();
-        nextPopulationAttempt.set(key, now + 30_000);
-        await options.publicPreparation.prepareDefaultHome(target, turn.deadline, population);
+      for (const { target, population } of populations)
+        work.push({
+          key: `${population}:${target.generation}:${target.uuid}:${target.incarnation}:${target.state === 'active'}`,
+          interval: 30_000,
+          run: () => preparation.prepareDefaultHome(target, turn.deadline, population),
+        });
+    }
+
+    const live = new Set(work.map(({ key }) => key));
+    for (const key of maintenanceAttempts.keys()) if (!live.has(key)) maintenanceAttempts.delete(key);
+    // Older and untried attempts go first when a receiver or preparation consumed an earlier turn.
+    work.sort((a, b) => (maintenanceAttempts.get(a.key)?.order ?? 0) - (maintenanceAttempts.get(b.key)?.order ?? 0));
+    const failures: unknown[] = [];
+    for (const { key, interval, run } of work) {
+      if (stopped || paused) return;
+      if ((maintenanceAttempts.get(key)?.due ?? 0) > Date.now()) continue;
+      try {
+        await turn.call(async () => {
+          maintenanceAttempts.set(key, { order: ++maintenanceOrder, due: Date.now() + interval });
+          await run();
+        });
+      } catch (error) {
+        failures.push(error);
+        if (turn.signal.aborted || Date.now() >= turn.deadline) break;
       }
     }
+    if (failures.length) throw failures[0];
     if (readiness) throw readiness;
   };
   let retirementFirst = false;

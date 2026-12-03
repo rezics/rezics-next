@@ -2,6 +2,7 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import * as accountDiscovery from '../../src/search/account-discovery.ts';
 import * as generations from '../../src/search/generations.ts';
 import * as indexer from '../../src/search/indexer.ts';
+import * as reviewDiscovery from '../../src/search/review-discovery-receiving.ts';
 import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
 
 const INTERVAL = 60_000;
@@ -38,7 +39,7 @@ mock.module('../../src/search/account-discovery.ts', () => ({
       maintenanceReached.resolve();
       await maintenanceRelease.promise;
     }
-    return {};
+    return { ownerAdapters: { review: { readiness: 'ready' } } };
   },
   createDiscoveryProjection: ({ target }: { target: { generation: number } }) => {
     if (failProjectionGeneration === target.generation) throw new Error('Controlled projection failure');
@@ -60,6 +61,10 @@ mock.module('../../src/search/indexer.ts', () => ({
     run: async () => ({ status: 'busy' }),
   }),
   createSubjectIndexer: () => ({ consumer: 'search_intent_subjects_g1', run: async () => ({ status: 'busy' }) }),
+}));
+mock.module('../../src/search/review-discovery-receiving.ts', () => ({
+  ...reviewDiscovery,
+  createReviewDiscoveryReceiving: ({ source }: { source: { next(): Promise<void> } }) => source,
 }));
 mock.module('../../src/events/relays.ts', () => ({
   relayConcurrencyForPool: (pool: { options?: { max?: number } }) =>
@@ -117,9 +122,19 @@ const search = {
   },
 } as RunnerOptions['search'];
 
-function runner(poolMax: number, concurrency?: number, publicPreparation?: RunnerOptions['publicPreparation']) {
+function runner(
+  poolMax: number,
+  concurrency?: number,
+  publicPreparation?: RunnerOptions['publicPreparation'],
+  nextReview?: () => Promise<void>,
+) {
   return startDiscoveryIndexing({
-    pool: { options: { max: poolMax } } as never,
+    pool: {
+      options: { max: poolMax },
+      ...(nextReview && {
+        connect: async () => ({ query: async () => ({ rows: [{}], rowCount: 1 }), release() {} }),
+      }),
+    } as never,
     search,
     source: {} as never,
     listing: {} as never,
@@ -128,6 +143,9 @@ function runner(poolMax: number, concurrency?: number, publicPreparation?: Runne
     intervalMs: INTERVAL,
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(publicPreparation === undefined ? {} : { publicPreparation }),
+    ...(nextReview && {
+      reviewSource: { next: nextReview } as unknown as NonNullable<RunnerOptions['reviewSource']>,
+    }),
   });
 }
 
@@ -330,6 +348,51 @@ test('untried Book filters run first after a Home preparation used the turn dead
     offset += 30_001;
     await active.refresh();
     expect(attempts).toEqual(['home', 'book-filters', 'home']);
+  } finally {
+    clock.mockRestore();
+    await active.stop();
+  }
+});
+
+test('repeated Review failures leave Home and Book preparation eligible on the same physical copy', async () => {
+  availableGenerations = [generation];
+  const review = mock(async () => {
+    throw new Error('Review receiver unavailable');
+  });
+  const prepareDefaultHome = mock(async () => true);
+  const active = runner(5, undefined, { prepareDefaultHome } as RunnerOptions['publicPreparation'], review);
+  try {
+    await expect(active.refresh()).rejects.toThrow('Review receiver unavailable');
+    await expect(active.refresh()).rejects.toThrow('Review receiver unavailable');
+    expect(review).toHaveBeenCalledTimes(2);
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [generation, expect.any(Number), 'home'],
+      [generation, expect.any(Number), 'book-filters'],
+    ]);
+  } finally {
+    await active.stop();
+  }
+});
+
+test('Review may consume a whole turn without again preceding untried Book preparation', async () => {
+  availableGenerations = [generation];
+  const realNow = Date.now;
+  let offset = 0;
+  const clock = spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+  const review = mock(async () => {
+    offset += 30_001;
+  });
+  const prepareDefaultHome = mock(async () => true);
+  const active = runner(5, undefined, { prepareDefaultHome } as RunnerOptions['publicPreparation'], review);
+  try {
+    await expect(active.refresh()).rejects.toThrow('Search maintenance deadline expired');
+    expect(prepareDefaultHome).not.toHaveBeenCalled();
+    await expect(active.refresh()).rejects.toThrow('Search maintenance deadline expired');
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [generation, expect.any(Number), 'home'],
+      [generation, expect.any(Number), 'book-filters'],
+    ]);
+    expect(review).toHaveBeenCalledTimes(2);
   } finally {
     clock.mockRestore();
     await active.stop();
