@@ -111,17 +111,23 @@ function populationRoles(statement: string) {
 }
 const subjectRoles = populationRoles(statement);
 const discoveryRoles = populationRoles(discoveryPopulationStatement(discoveryAttachment));
-// A bracketed PIT's settled Book cut must still hold in the very snapshot
-// that authorizes disclosure and finishes the page.
-export const discoveryPopulationFinal = discoveryRoles.final
-  .replace(
-    'terminal_step uuid,terminal_root text)',
-    'terminal_step uuid,terminal_root text,rank_original jsonb,rank_current jsonb)',
-  )
-  .replace(
-    'pending_scope.keys AS pending_keys,',
-    `pending_scope.keys AS pending_keys,
-    (o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
+function discoveryRankFinal(operands: string, rankProof: string) {
+  return discoveryRoles.final
+    .replace('terminal_step uuid,terminal_root text)', `terminal_step uuid,terminal_root text,${operands})`)
+    .replace(
+      'pending_scope.keys AS pending_keys,',
+      `pending_scope.keys AS pending_keys,
+    ${rankProof}`,
+    )
+    .replace(
+      "AND b.admitted AND b.execution_id IS NOT NULL AND pg.state='sealed'",
+      "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
+    );
+}
+// A bracketed PIT's Book cut must hold in the snapshot authorizing disclosure.
+export const discoveryPopulationFinal = discoveryRankFinal(
+  'rank_original jsonb,rank_current jsonb',
+  `(o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
     CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
       THEN (o.book_rank_copy_cut=i.rank_original
         AND semantic.discovery_book_view_capture(d.capture)
@@ -134,11 +140,17 @@ export const discoveryPopulationFinal = discoveryRoles.final
           THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer)
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
-  )
-  .replace(
-    "AND b.admitted AND b.execution_id IS NOT NULL AND pg.state='sealed'",
-    "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
-  );
+);
+const stableBookPopulationFinal = discoveryRankFinal(
+  'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text',
+  `false AS book_rank_checked,
+    (current_setting('transaction_isolation')='repeatable read'
+      AND pg_current_xact_id_if_assigned()::text=i.rank_seal_transaction
+      AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
+      AND pg.id=i.start_id AND b.snapshot_kind='pit'
+      AND o.book_rank_copy_cut=i.rank_original
+      AND semantic.discovery_book_view_capture(d.capture)) IS TRUE AS book_rank_verified,`,
+);
 const handedOffAttachment = `SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
        proof.tag_change_keys,proof.legacy_population_clock
@@ -627,6 +639,8 @@ async function readPopulations(
     requireDeadline();
     if (publication && bookPage) return unready();
     const admitted = requests.map((request) => structuredClone(request));
+    const joined =
+      handedOff?.client ?? (publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool));
     const members = admitted.map((request, slot) => {
       const q = request.queried;
       if (
@@ -661,6 +675,17 @@ async function readPopulations(
         final && !publication && !bookPage && request.execution !== undefined
           ? search.bookRankFinalCuts?.(requests[slot]!.context, q, request.execution)
           : undefined;
+      const seal =
+        !rank &&
+        !bookPage &&
+        final &&
+        joined &&
+        !publication &&
+        q.snapshot.kind === 'pit' &&
+        request.execution !== undefined
+          ? search.bookRankStableSeal?.(requests[slot]!.context, pool, joined, q, request.execution)
+          : undefined;
+      const stable = seal?.page === start ? seal : undefined;
       return {
         slot,
         observation: q.snapshot.observation,
@@ -676,8 +701,10 @@ async function readPopulations(
         publication_bootstrap: publication?.bootstrap,
         terminal_step: publication?.terminal.step,
         terminal_root: publication?.terminal.root,
-        rank_original: rank?.original,
+        rank_original: rank?.original ?? stable?.cut,
         rank_current: rank?.current,
+        rank_seal_page: stable?.page,
+        rank_seal_transaction: stable?.transaction,
       };
     });
     if (
@@ -715,6 +742,7 @@ async function readPopulations(
     // The publication seal binds one prepared execution with no page or window.
     // validBindings still decodes it and demands the exact start and empty own rows.
     const discovery = /discovery-g[1-9][0-9]*$/.test(members[0]!.physical_target);
+    const stableBook = discovery && members[0]!.rank_seal_transaction !== undefined;
     const role = final ? 'final' : 'start';
     const sql = (
       handedOff
@@ -725,7 +753,9 @@ async function readPopulations(
             : publishedPageStatement
           : discovery
             ? final
-              ? discoveryPopulationFinal
+              ? stableBook
+                ? stableBookPopulationFinal
+                : discoveryPopulationFinal
               : discoveryRoles.start
             : subjectRoles[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
@@ -750,15 +780,15 @@ async function readPopulations(
             ? 'semantic_privacy_publication_final_v3'
             : 'semantic_privacy_published_page_final_v2'
           : discovery
-            ? `semantic_privacy_discovery_${role}_v${final ? 15 : 10}`
+            ? stableBook
+              ? 'semantic_privacy_discovery_stable_book_final_v1'
+              : `semantic_privacy_discovery_${role}_v${final ? 15 : 10}`
             : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
       query_timeout: Math.max(1, deadline - Date.now()),
     };
-    const joined =
-      handedOff?.client ?? (publication ? undefined : search.coverageRoleClient?.(requests[0]!.context, pool));
-    // Only the fresh START shares the handoff snapshot. Other roles read current owner state.
+    // A linked role stays on its native transaction. Other roles read current owner state.
     const result = await withRequestDeadline(deadline, () =>
       joined
         ? joined.query<Row>(query)

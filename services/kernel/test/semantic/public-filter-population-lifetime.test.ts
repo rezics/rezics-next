@@ -9,8 +9,12 @@ import { readBookIdentities, type BookIdentityRead } from '../../src/search/comp
 import { bookPageObservation, runBookCatalogueRead } from '../../src/search/composed-book-reads.ts';
 import { createNativePublicFilterSource } from '../../src/semantic/public-filter-source.ts';
 import {
+  bookRankStableSeal,
   publicFilterCoverageStart,
+  publicFilterRoleClient,
+  withBookRankStableSeal,
   withPublicFilterCoverageStarts,
+  withPublicFilterRoleClient,
 } from '../../src/search/public-filter-coverage-page.ts';
 import { publicFilterCoverageKeys } from '../../src/semantic/public-filter-coverage-pending.ts';
 import {
@@ -191,6 +195,7 @@ function populationFixture(capture: Record<string, unknown> = { after: null, boo
     ],
     heads: [],
     own_homes: 0,
+    own_book_heads_reused: 0,
     own_subjects: 0,
   };
   return { routeKey, startId, executionId, start, queried, request, startRequest, row };
@@ -208,9 +213,10 @@ test('each physical target keeps its native family predicate in the prepared pop
     const backend = client(
       async (query) => {
         dispatched = true;
-        assert.ok(query.text.includes(`SELECT proof.* FROM semantic.public_filter_${proof}_coverage(`));
-        const guard = query.text.split(') proof WHERE b.coverage_publication IS NOT NULL AND r.physical_target ')[1];
-        assert.equal(guard?.split('\n')[0], `${operator} 'discovery-g[1-9][0-9]*$'`);
+        const attachment = query.text
+          .split(`FROM semantic.public_filter_${proof}_coverage(`)[1]
+          ?.split(/\bUNION ALL\b|\/\* semantic\.end-attached-coverage \*\//)[0];
+        assert.ok(attachment?.includes(`r.physical_target ${operator} 'discovery-g[1-9][0-9]*$'`));
         return { rows: [] };
       },
       () => {},
@@ -225,6 +231,91 @@ test('each physical target keeps its native family predicate in the prepared pop
     assert.ok(dispatched);
     assert.equal(result.status, 'unready');
   }
+});
+
+test('only the sealed Book page and exact linked transaction can omit the current rank read', async () => {
+  const fixture = populationFixture();
+  const original = fixture.request(Date.now() + 1000);
+  const request = {
+    ...original,
+    queried: {
+      ...original.queried,
+      snapshot: { ...original.queried.snapshot, kind: 'pit' as const, pit: 'retained-pit' },
+      consumer: { ...original.queried.consumer, physicalTarget: 'test-discovery-g1' },
+    },
+  };
+  const seen: { backend: string; query: NativeQuery }[] = [];
+  const backend = (label: string) =>
+    client(
+      async (query) => {
+        seen.push({ backend: label, query });
+        return { rows: [] };
+      },
+      () => {},
+    );
+  const owned = backend('owned');
+  const other = backend('other');
+  const samePool = pool(async () => other);
+  const binding = { ...search, coverageRoleClient: publicFilterRoleClient, bookRankStableSeal };
+  const seal = {
+    page: fixture.startId,
+    transaction: '42',
+    cut: { allocation: randomUUID(), lineage: 'fixture', lanes: ['0', '0', '0', '0'] },
+  };
+  const read = (input: PopulationRequest = request, adapter = binding) =>
+    readPublicFilterPopulation(samePool, fixture.routeKey, input, adapter, access);
+  const usingSeal = (run: () => Promise<void>) =>
+    withBookRankStableSeal(request.context, samePool, owned, request.queried, fixture.executionId, seal, run);
+  const expectRankRead = async (submit: () => Promise<unknown>, label = 'owned') => {
+    await submit();
+    const receipt = seen.at(-1)!;
+    assert.equal(receipt.backend, label);
+    assert.match(receipt.query.text, /search\.discovery_book_rank_copy_cut\(/);
+  };
+
+  await withPublicFilterRoleClient(
+    request.context,
+    samePool,
+    owned,
+    async () => {
+      await usingSeal(async () => {
+        await read();
+        const { backend: label, query } = seen.at(-1)!;
+        assert.equal(label, 'owned');
+        assert.match(query.text, /pg_current_xact_id_if_assigned\(\)/);
+        assert.match(query.text, /semantic\.discovery_book_view_capture\(d\.capture\)/);
+        assert.doesNotMatch(query.text, /search\.discovery_book_rank_(copy_cut|registered_cut)\(/);
+        assert.equal(JSON.parse(String(query.values[0]))[0]?.rank_seal_transaction, '42');
+        await expectRankRead(() => read({ ...request, execution: 'other-execution' }));
+        await expectRankRead(() =>
+          read({ ...request, start: { ...fixture.start, observation: `population:${randomUUID()}` } }),
+        );
+        await expectRankRead(() =>
+          read({
+            ...request,
+            queried: { ...request.queried, snapshot: { ...request.queried.snapshot, pit: 'other-pit' } },
+          }),
+        );
+        await expectRankRead(() => read(request, { ...binding, coverageRoleClient: () => other }), 'other');
+        await expectRankRead(() => read({ ...request, context: { ...request.context } }), 'other');
+      });
+      await assert.rejects(
+        usingSeal(async () => {
+          throw new Error('Failed FINAL');
+        }),
+        /Failed FINAL/,
+      );
+      await expectRankRead(() => read());
+    },
+    'REPEATABLE READ',
+  );
+  await withPublicFilterRoleClient(request.context, samePool, owned, async () => {
+    await assert.rejects(
+      usingSeal(async () => assert.fail('Read committed cannot reuse the seal')),
+      /Invalid Book rank seal lease/,
+    );
+    await expectRankRead(() => read());
+  });
 });
 
 test('ordinary type page FINAL binds the original receiver homes and charges the examined identities', async () => {

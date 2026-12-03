@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode } from '../../src/search/public-filter-codec.ts';
-import { singlePageControls } from '../../src/search/book-page-controls.ts';
+import { singlePageControls, type ControlRow } from '../../src/search/book-page-controls.ts';
 import {
   withBookRankFinalCuts,
+  withBookRankStableSeal,
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
 } from '../../src/search/public-filter-coverage-page.ts';
@@ -752,6 +753,78 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         ).rows[0]?.saved,
         true,
       );
+      const submitFinal = () =>
+        readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, search, access);
+      const readFinal = () => withPublicFilterRoleClient(context, pool, client, submitFinal);
+      const compareStableFinal = async (row: ControlRow, controls = false) => {
+        assert.equal(row.id, pageId);
+        assert.equal(row.book_bound, true);
+        assert.equal(row.book_rank_moved, false);
+        assert.equal(row.rank_seal_execution, execution);
+        assert.ok(typeof row.rank_seal_transaction === 'string');
+        assert.ok(row.rank_seal_cut && typeof row.rank_seal_cut === 'object');
+        const seal = { page: pageId, transaction: row.rank_seal_transaction, cut: row.rank_seal_cut };
+        const stableFinal = (receipt = seal) =>
+          withPublicFilterRoleClient(
+            context,
+            pool,
+            client,
+            () => withBookRankStableSeal(context, pool, client, queried, execution, receipt, submitFinal),
+            'REPEATABLE READ',
+          );
+        await q('SAVEPOINT compare_rank_final');
+        const ordinary = await readFinal();
+        assert.equal(ordinary.status, 'observed');
+        await q('ROLLBACK TO compare_rank_final');
+        if (controls) {
+          assert.equal(
+            (await stableFinal({ ...seal, transaction: String(BigInt(seal.transaction) + 1n) })).status,
+            'unready',
+          );
+          await q('ROLLBACK TO compare_rank_final');
+          await q(
+            `UPDATE search.public_filter_observation SET book_rank_copy_cut=jsonb_set(book_rank_copy_cut,'{lanes,0}','"999"')
+             WHERE (partition_no,observation)=(0,$1)`,
+            obs,
+          );
+          assert.equal((await stableFinal()).status, 'unready');
+          await q('ROLLBACK TO compare_rank_final');
+          await q('UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=0');
+          assert.equal((await stableFinal()).status, 'unready');
+          assert.equal(
+            (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
+            'sealed',
+          );
+          await q('ROLLBACK TO compare_rank_final');
+        }
+        const reused = await stableFinal();
+        assert.deepEqual({ ...reused, cost: ordinary.cost }, ordinary);
+        assert.equal(ordinary.cost.inputKeys - reused.cost.inputKeys, 9);
+        assert.equal(ordinary.cost.statements, reused.cost.statements);
+        await q('ROLLBACK TO compare_rank_final');
+      };
+      const scopedSeal = (scoped: boolean) =>
+        control(
+          'sealStableBook',
+          0,
+          pageId,
+          execution,
+          context.deadline,
+          'fixture',
+          0,
+          target.prefix,
+          target.generation,
+          target.uuid,
+          target.incarnation,
+          release,
+          obs,
+          encode(queried),
+          physicalTarget,
+          scoped,
+        );
+      await q('SAVEPOINT strict_book_seal');
+      await compareStableFinal((await scopedSeal(false)).rows[0]);
+      await q('ROLLBACK TO strict_book_seal');
       await q('SAVEPOINT scoped_book_seal');
       const disjointOperands = JSON.stringify({ keywords: [unrelatedTag], wordCount: [150, 300] });
       await q(
@@ -773,33 +846,10 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         clauses(child),
       );
       assert.equal(scopedCut.rows[0]?.scoped, true);
-      const scopedSeal = (scoped: boolean) =>
-        control(
-          'sealStableBook',
-          0,
-          pageId,
-          execution,
-          context.deadline,
-          'fixture',
-          0,
-          target.prefix,
-          target.generation,
-          target.uuid,
-          target.incarnation,
-          release,
-          obs,
-          encode(queried),
-          physicalTarget,
-          scoped,
-        );
       assert.deepEqual((await scopedSeal(false)).rows, []);
-      assert.deepEqual((await scopedSeal(true)).rows, [{ id: pageId, book_bound: true, book_rank_moved: false }]);
+      await compareStableFinal((await scopedSeal(true)).rows[0], true);
       await q('ROLLBACK TO scoped_book_seal');
       assert.equal((await control('seal', 0, pageId, execution, context.deadline, 'fixture', 0)).rows[0]?.id, pageId);
-      const readFinal = () =>
-        withPublicFilterRoleClient(context, pool, client, () =>
-          readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, search, access),
-        );
       const rankDelta = (scoped = false) =>
         readDiscoveryBookRankDelta({
           queried,

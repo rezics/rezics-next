@@ -19,7 +19,12 @@ import {
   readPublicFilterRepairSettlement,
   withPublicFilterRepairAllowance,
 } from './public-filter-custody.ts';
-import { bookRankFinalCuts, publicFilterCoverageStart, publicFilterRoleClient } from './public-filter-coverage-page.ts';
+import {
+  bookRankFinalCuts,
+  bookRankStableSeal,
+  publicFilterCoverageStart,
+  publicFilterRoleClient,
+} from './public-filter-coverage-page.ts';
 import { validateSearchAfter } from './query-payload.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { compileText } from './text.ts';
@@ -150,6 +155,7 @@ export function createSearchSourceBindingAdapter(
     decodeState: decodePublicFilterNativeState,
     coverageStart: publicFilterCoverageStart,
     bookRankFinalCuts,
+    bookRankStableSeal,
     coverageRoleClient: publicFilterRoleClient,
     readConsumerCustody: readPublicFilterConsumerCustody,
     readBookRegistrations,

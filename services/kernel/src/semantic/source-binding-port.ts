@@ -38,6 +38,11 @@ export type BookRankCopyCuts = Readonly<{
   original: Readonly<Record<string, unknown>>;
   current: Readonly<Record<string, unknown>>;
 }>;
+export type BookRankStableSeal = Readonly<{
+  page: string;
+  transaction: string;
+  cut: BookRankCopyCuts['original'];
+}>;
 /** Bounds one call to Search's native managed Book cut reader. */
 export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
 /** The indexed three-row candidate prefix and its immutable query definition. */
@@ -198,6 +203,13 @@ export type PublicFilterSearchBindingPort = Readonly<{
     queried: PublicFilterQueriedObservation,
     execution: string,
   ): BookRankCopyCuts | undefined;
+  bookRankStableSeal?(
+    context: PublicFilterConsumerContext,
+    pool: Pool,
+    client: PoolClient,
+    queried: PublicFilterQueriedObservation,
+    execution: string,
+  ): BookRankStableSeal | undefined;
   readConsumerCustody(
     pool: Pool,
     request: Readonly<{ queried: PublicFilterQueriedObservation; execution?: string }>,

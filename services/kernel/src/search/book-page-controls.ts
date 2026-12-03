@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { AdmissionYield } from '../http/request.ts';
+import type { BookRankCopyCuts } from '../semantic/source-binding-port.ts';
 
 function control(columns: Record<string, string>, sql: string) {
   const names = Object.keys(columns);
@@ -71,7 +72,7 @@ const sealPage = (inputs: 'input' | 'qualified' | 'ranked') => `UPDATE search.pu
         ELSE p.tail_consumed IS NULL AND EXISTS (
           SELECT FROM search.public_filter_execution e WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
             AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END${inputs === 'input' ? '' : '\n      AND i.book_bound'}${inputs === 'ranked' ? ' AND i.rank_matches' : ''}
-    RETURNING p.id`;
+    RETURNING p.id${inputs === 'ranked' ? ',p.tail,i.rank_cut' : ''}`;
 
 export function bookTargetBinding(operands: string): string {
   return `FROM search.discovery_book_view b
@@ -237,25 +238,28 @@ export const pageControls = {
   sealStableBook: control(
     { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text', scoped: 'boolean' },
     `${qualifyBookSeal}, ranked AS MATERIALIZED (
-      SELECT i.*, CASE WHEN i.book_bound THEN (
-        SELECT (o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
+      SELECT i.*,rank_check.rank_matches,rank_check.rank_cut
+      FROM qualified i LEFT JOIN LATERAL (
+        SELECT o.book_rank_copy_cut AS rank_cut,
+        (o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
           i.physical_target,i.index_uuid,(
             SELECT r.consumer FROM search.public_filter_registration r
             WHERE (r.partition_no,r.id)=(o.partition_no,o.registration)
               AND r.physical_target=i.physical_target AND r.state='active'
-          )) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END) IS TRUE
+          )) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END) IS TRUE AS rank_matches
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
-        WHERE (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
+        WHERE i.book_bound AND (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
           AND p.state='open' AND p.pending IS NULL AND o.state='open' AND o.queried=i.queried
           AND o.book_rank_copy_cut IS NOT NULL
           AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
-      ) END AS rank_matches
-      FROM qualified i
+      ) rank_check ON true
     ), sealed AS (${sealPage('ranked')})
-    SELECT id,true AS book_bound,false AS book_rank_moved FROM sealed
+    SELECT id,true AS book_bound,false AS book_rank_moved,tail AS rank_seal_execution,
+      pg_current_xact_id()::text AS rank_seal_transaction,rank_cut AS rank_seal_cut FROM sealed
     UNION ALL
-    SELECT page,book_bound,rank_matches IS FALSE FROM ranked WHERE NOT book_bound OR rank_matches IS FALSE`,
+    SELECT page,book_bound,rank_matches IS FALSE,NULL,NULL,NULL FROM ranked
+      WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
 };
 
@@ -265,7 +269,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v3' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v4' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),
@@ -275,6 +279,9 @@ export type ControlRow = {
   id: string;
   book_bound?: boolean;
   book_rank_moved?: boolean;
+  rank_seal_execution?: string | null;
+  rank_seal_transaction?: string | null;
+  rank_seal_cut?: BookRankCopyCuts['original'] | null;
   saved?: boolean;
   rounds?: number;
   charged?: number;

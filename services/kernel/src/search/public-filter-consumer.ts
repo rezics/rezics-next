@@ -50,6 +50,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   installPublicFilterCoveragePage,
   withBookRankFinalCuts,
+  withBookRankStableSeal,
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
   type BookPageDisclosureCheck,
@@ -5434,10 +5435,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             return rank;
           };
           const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current');
+          const checkDisclosure = async () => {
+            if (!checkBookDisclosure) return;
+            // Fixed checks: Global ownership, two platform openings, the Global
+            // Context floor and the current mounted Access decision.
+            page.m.cost.accessPoints += 5;
+            page.m.cost.inputKeys += 5;
+            page.m.check();
+            await checkBookDisclosure(page.m.observeClient(page.roleClient!));
+          };
           const sealAndObserve = async (rank?: BookRankDelta, requireStableRank = false) => {
             // The former qualification read also charged its allocation row.
             if (bookScope) page.m.cost.rows++;
             if (requireStableRank) {
+              // Access is allowed to query this transaction. Finish it before
+              // taking the rank proof that FINAL will reuse without another read.
+              await checkDisclosure();
               const scopeKeys = page.bookRankCut === 'scoped' ? DISCOVERY_BOOK_RANK_SCOPED_KEYS + 1 : 0;
               reservePageWork(page, {
                 points: DISCOVERY_BOOK_RANK_CUT_KEYS + 2 + scopeKeys,
@@ -5474,25 +5487,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             );
             if (bookScope && sealed.book_bound !== true) throw new ConsumerFailure('incarnation_changed');
             if (sealed.book_rank_moved) return false;
-            if (checkBookDisclosure) {
-              // Fixed checks: Global ownership, two platform openings, the Global
-              // Context floor and the current mounted Access decision.
-              page.m.cost.accessPoints += 5;
-              page.m.cost.inputKeys += 5;
-              page.m.check();
-              await checkBookDisclosure(page.m.observeClient(page.roleClient!));
-            }
+            if (!requireStableRank) await checkDisclosure();
+            if (
+              requireStableRank &&
+              (!page.roleClient ||
+                !sealed.rank_seal_transaction ||
+                !sealed.rank_seal_cut ||
+                sealed.rank_seal_execution !== page.tail)
+            )
+              throw new ConsumerFailure('observation_lost');
             const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
             const scopedFinal =
               rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';
-            if (scopedFinal)
+            if (scopedFinal && !requireStableRank)
               reservePageWork(page, {
                 points: DISCOVERY_BOOK_RANK_SCOPED_KEYS,
                 keys: DISCOVERY_BOOK_RANK_SCOPED_KEYS,
                 writes: 0,
               });
-            const final =
-              rank?.status === 'disjoint'
+            const final = requireStableRank
+              ? await withBookRankStableSeal(
+                  context,
+                  config.pool,
+                  page.roleClient!,
+                  page.queried!,
+                  page.tail!,
+                  {
+                    page: sealed.id,
+                    transaction: sealed.rank_seal_transaction!,
+                    cut: sealed.rank_seal_cut!,
+                  },
+                  readFinal,
+                )
+              : rank?.status === 'disjoint'
                 ? await withBookRankFinalCuts(context, page.queried!, page.tail!, rank.cuts, readFinal)
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');

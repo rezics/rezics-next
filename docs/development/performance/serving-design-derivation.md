@@ -722,6 +722,18 @@ Existing signed cursors without the required original cut request a restart on t
 Source FINAL validates the mandatory Book predicate shape and compares the live cut against the
 original or the exact ranked delta. A possible newly eligible predecessor withholds disclosure.
 
+On the ordinary anonymous stable path, Access completes before the stable seal in the same
+repeatable-read transaction. The seal returns its native transaction, page, execution and exact
+rank cut. Source FINAL uses that proof on the same role client and verifies the transaction,
+original PIT, execution, sealed page and retained cut. Its current coverage, withdrawal and
+native Book definition checks still run. A moved seal runs the existing delta path and checks
+Access again in the new snapshot. The stable path removes one rank resolver call while keeping
+the SQL statement count. It saves nine input keys for a strict cut and thirteen for a registered
+cut. The native control produced the same final page and withheld it under a privacy fence,
+changed stored cut or wrong transaction.
+[Stable Book seal](../../../services/kernel/src/search/book-page-controls.ts) ·
+[Exact FINAL control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
 Both the preceding and intended indexed body can rule out every positive Book request when
 either mandatory filter dimension is empty. Those intents use the ordinary repair clock
 without moving the Book rank clock. The Book cut looks up only unproved pending intents using

@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { AccessClient } from '../request/access.ts';
-import type { BookRankCopyCuts } from '../semantic/source-binding-port.ts';
+import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
@@ -144,7 +144,8 @@ export async function withBookRankFinalCuts<T>(
   cuts: BookRankCopyCuts,
   run: () => Promise<T>,
 ): Promise<T> {
-  if (rankFinalCuts.has(context)) throw new TypeError('Concurrent Book rank final roles');
+  if (rankFinalCuts.has(context) || roleClients.get(context)?.stableRank)
+    throw new TypeError('Concurrent Book rank final roles');
   rankFinalCuts.set(context, { queried: encode(queried), execution, cuts });
   try {
     return await run();
@@ -164,8 +165,54 @@ export function bookRankFinalCuts(
 
 const roleClients = new WeakMap<
   PublicFilterConsumerContext,
-  { pool: Pool; client: PoolClient; isolation: 'READ COMMITTED' | 'REPEATABLE READ' }
+  {
+    pool: Pool;
+    client: PoolClient;
+    isolation: 'READ COMMITTED' | 'REPEATABLE READ';
+    stableRank?: { queried: string; execution: string; seal: BookRankStableSeal };
+  }
 >();
+
+/** Carry the native stable seal directly into FINAL on the same role lease. */
+export async function withBookRankStableSeal<T>(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  client: PoolClient,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+  seal: BookRankStableSeal,
+  run: () => Promise<T>,
+): Promise<T> {
+  const role = roleClients.get(context);
+  if (
+    role?.pool !== pool ||
+    role.client !== client ||
+    role.isolation !== 'REPEATABLE READ' ||
+    role.stableRank ||
+    rankFinalCuts.has(context) ||
+    queried.snapshot.kind !== 'pit'
+  )
+    throw new TypeError('Invalid Book rank seal lease');
+  role.stableRank = { queried: encode(queried), execution, seal };
+  try {
+    return await run();
+  } finally {
+    delete role.stableRank;
+  }
+}
+
+export function bookRankStableSeal(
+  context: PublicFilterConsumerContext,
+  pool: Pool,
+  client: PoolClient,
+  queried: PublicFilterQueriedObservation,
+  execution: string,
+): BookRankStableSeal | undefined {
+  const role = roleClients.get(context);
+  if (role?.pool !== pool || role.client !== client || role.isolation !== 'REPEATABLE READ') return;
+  const proof = role.stableRank;
+  if (proof?.execution === execution && proof.queried === encode(queried)) return proof.seal;
+}
 
 /** Only the exact native Source role may join its page's bounded transaction. */
 export async function withPublicFilterRoleClient<T>(

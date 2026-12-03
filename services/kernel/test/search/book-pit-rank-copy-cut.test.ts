@@ -1363,12 +1363,20 @@ test('the Book seal refuses a moved publication even while its old physical gene
       );
       const originalCut = stored.rows[0]?.book_rank_copy_cut;
       assert.ok(originalCut);
+      const moved = {
+        id: page,
+        book_bound: true,
+        book_rank_moved: true,
+        rank_seal_execution: null,
+        rank_seal_transaction: null,
+        rank_seal_cut: null,
+      };
       await run(
         `UPDATE search.public_filter_observation SET book_rank_copy_cut=jsonb_set(book_rank_copy_cut,'{lanes,0}','"101"')
          WHERE (partition_no,observation)=(0,$1)`,
         observation,
       );
-      assert.deepEqual((await sealStable(1)).rows, [{ id: page, book_bound: true, book_rank_moved: true }]);
+      assert.deepEqual((await sealStable(1)).rows, [moved]);
       assert.equal(
         (await run('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', page)).rows[0]?.state,
         'open',
@@ -1393,7 +1401,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
         (await run('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', target, uuid)).rows[0]?.cut,
         null,
       );
-      assert.deepEqual((await sealStable(1)).rows, [{ id: page, book_bound: true, book_rank_moved: true }]);
+      assert.deepEqual((await sealStable(1)).rows, [moved]);
       assert.equal(
         (await run('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', page)).rows[0]?.state,
         'open',
@@ -1402,7 +1410,13 @@ test('the Book seal refuses a moved publication even while its old physical gene
       assert.deepEqual((await sealStable(1, 'wrong-tuple')).rows, []);
       assert.deepEqual((await sealStable(3)).rows, []);
       await run('SAVEPOINT before_stable');
-      assert.deepEqual((await sealStable(1)).rows, [{ id: page, book_bound: true, book_rank_moved: false }]);
+      const finishedSeal = (await sealStable(1)).rows[0];
+      assert.equal(finishedSeal?.id, page);
+      assert.equal(finishedSeal?.book_bound, true);
+      assert.equal(finishedSeal?.book_rank_moved, false);
+      assert.equal(finishedSeal?.rank_seal_execution, tail);
+      assert.match(finishedSeal?.rank_seal_transaction, /^[0-9]+$/);
+      assert.deepEqual(finishedSeal?.rank_seal_cut, originalCut);
       assert.deepEqual((await sealStable(1)).rows, []);
       await run('ROLLBACK TO SAVEPOINT before_stable');
       assert.deepEqual((await seal(3)).rows, []);
