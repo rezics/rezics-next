@@ -231,7 +231,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
   const fail = async (): Promise<never> => {
     throw new Error('Unexpected engine bulk');
   };
-  const attemptOpen = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>) => {
+  const attemptOpen = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>, firstPage = false) => {
     const claim = await seedClaim();
     let calls = 0;
     let granted = false;
@@ -256,6 +256,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         return { status: 200, body: { pit_id: pit, _shards: { failed: 0 } } as T };
       },
     };
+    const requestContext = context();
     const result = await custody.openPit(
       {
         registration: { partition: 0, id: reg },
@@ -263,9 +264,10 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         covered: { observation: claim.observation },
         keepAliveMs: 30_000,
         ...(track && { retainBookRankCopyCut: track }),
+        ...(firstPage && { retainRankedPageUse: true as const }),
       },
       engine,
-      context(),
+      requestContext,
       async () => {
         await q(
           "UPDATE search.public_filter_pit_claim SET state='opening',consumer_work='initial' WHERE bootstrap=$1",
@@ -276,7 +278,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         };
       },
     );
-    return { result, claim, cut: await readCut(claim.observation), calls, granted, deleted, pit };
+    return { result, claim, cut: await readCut(claim.observation), calls, granted, deleted, pit, requestContext };
   };
   const open = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>) => {
     const { result, cut, calls } = await attemptOpen(track, duringOpen);
@@ -332,6 +334,23 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     assert.deepEqual(stable.cut.lanes, ['0', '0', '0', '0']);
     assert.equal(stable.result.cost.statements, ordinary.result.cost.statements);
     assert.equal(stable.result.cost.inputKeys - ordinary.result.cost.inputKeys, 18);
+    const inline = await attemptOpen('required', undefined, true);
+    assert.equal(inline.result.status, 'retained');
+    if (inline.result.status !== 'retained' || !inline.result.rankedPageUse) throw new Error('Missing first-page use');
+    const use = inline.result.rankedPageUse;
+    assert.equal(use.observation, inline.claim.observation);
+    assert.deepEqual(inline.cut, stable.cut);
+    assert.equal(inline.result.cost.statements, stable.result.cost.statements);
+    assert.deepEqual(
+      (
+        await q(
+          'SELECT token,expires_at::float8 FROM search.public_filter_reference WHERE partition_no=0 AND observation=$1',
+          use.observation,
+        )
+      ).rows,
+      [{ token: use.token, expires_at: inline.requestContext.deadline }],
+    );
+    assert.equal((await custody.release(use, context())).status, 'released');
     await retainDiscoveryCopyIntent(pool, { ...book, kind: 'account' }, target, {
       position: 1n,
       revision: 1n,

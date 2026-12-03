@@ -1942,6 +1942,7 @@ export function createPublicFilterCustody(
       const trackBookRank = input.retainBookRankCopyCut !== undefined;
       const requireBookRank = input.retainBookRankCopyCut === 'required';
       if (trackBookRank) requireValue(input.claim !== undefined);
+      if (input.retainRankedPageUse) requireValue(requireBookRank);
       if (input.claim !== undefined) {
         requireValue(
           input.registration.partition === 0 &&
@@ -2041,17 +2042,21 @@ export function createPublicFilterCustody(
           throw error;
         }
         text(opened.pit_id);
+        const q: PublicFilterQueriedObservation = {
+          consumer,
+          snapshot: {
+            kind: 'pit',
+            observation: input.claim ?? `${input.registration.partition}:${randomUUID()}`,
+            pit: opened.pit_id,
+          },
+        };
+        const rankedPageUse = input.retainRankedPageUse
+          ? { observation: q.snapshot.observation, token: randomUUID() }
+          : undefined;
+        let attemptedRetention = false;
         try {
           if (opened._shards.failed) throw new Failure('observation_lost');
           if ((await checkTarget('afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
-          const q: PublicFilterQueriedObservation = {
-            consumer,
-            snapshot: {
-              kind: 'pit',
-              observation: input.claim ?? `${input.registration.partition}:${randomUUID()}`,
-              pit: opened.pit_id,
-            },
-          };
           if (input.claim) {
             const retainedWork = claimWork?.retained(q);
             const item = {
@@ -2068,7 +2073,10 @@ export function createPublicFilterCustody(
               pit: opened.pit_id,
               book_rank_copy_cut: trackBookRank ? owner.book_rank_copy_cut : undefined,
               require_book_rank: requireBookRank,
+              reference_token: rankedPageUse?.token,
+              reference_deadline: rankedPageUse ? context.deadline : undefined,
             };
+            const writesPerRow = rankedPageUse ? 4 : 3;
             const persist = (items: readonly (typeof item)[], shared: Meter) =>
               transaction(shared, async (client) => {
                 // Read the gate in a fresh snapshot after acquiring the publication lock.
@@ -2082,27 +2090,36 @@ export function createPublicFilterCustody(
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v3', text: retainServing },
+                  { name: 'search_retain_serving_pit_v4', text: retainServing },
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
-                  { points: 2 + 5 * count + rankKeys, keys: 4 + 12 * count + rankKeys, writes: 0 },
+                  {
+                    points: 2 + (rankedPageUse ? 6 : 5) * count + rankKeys,
+                    keys: 4 + (rankedPageUse ? 14 : 12) * count + rankKeys,
+                    writes: 0,
+                  },
                 );
-                shared.resultWrites += 3 * (result.rowCount ?? 0);
+                shared.resultWrites += writesPerRow * (result.rowCount ?? 0);
                 return result;
               });
+            attemptedRetention = true;
             const group = bookRows(
               'retain',
-              JSON.stringify(['serving', consumer.physicalTarget, consumer.incarnation]),
+              JSON.stringify(['serving', consumer.physicalTarget, consumer.incarnation, Boolean(rankedPageUse)]),
               item.observation,
               item,
               meter,
               persist,
-              3,
+              writesPerRow,
             );
-            if (!(group ? await group : (await persist([item], meter)).rows[0])) throw new Failure('binding_mismatch');
+            const saved = group ? await group : (await persist([item], meter)).rows[0];
+            if (!saved || (rankedPageUse && saved.reference_token !== rankedPageUse.token))
+              throw new Failure('binding_mismatch');
+            if (rankedPageUse) check(context);
             return {
               status: 'retained' as const,
               queried: q,
               ...(retainedWork === undefined ? {} : { claimWork: retainedWork }),
+              ...(rankedPageUse && { rankedPageUse }),
               cost: meter,
             };
           }
@@ -2161,6 +2178,15 @@ export function createPublicFilterCustody(
             const retirement = operationCost(pool, cleanup);
             try {
               await withRequestDeadline(cleanup.deadline, async () => {
+                if (rankedPageUse && attemptedRetention) {
+                  const outcome = await inspectFailedRankedOpen(retirement, input.registration.id, q);
+                  if (outcome === 'retained') {
+                    const closed = await api.closeObservation(q, search, cleanup, rankedPageUse);
+                    addCost(retirement, closed.cost);
+                    return;
+                  }
+                  if (outcome !== 'unretained') return;
+                }
                 await deletePit(opened.pit_id, search, cleanup, retirement);
                 await settleUnretainedServingPit(pool, retirement, input.registration.id, claim);
               });
@@ -3245,6 +3271,62 @@ async function deletePits(
 ) {
   const receipt = await engine(search, meter, context, 'DELETE', '/_search/point_in_time', { pit_id: pits });
   assertRetainedPitDeletions(pits, receipt);
+}
+
+/** Serialize an abandoned opener with its retention before deciding who may close the PIT. */
+function inspectFailedRankedOpen(meter: Meter, registration: string, q: PublicFilterQueriedObservation) {
+  const observation = q.snapshot.observation;
+  const owner = [registration, observation.slice(2)];
+  return transaction(
+    meter,
+    async (client) => {
+      const claim = await sql(
+        client,
+        meter,
+        `SELECT state FROM search.public_filter_pit_claim
+       WHERE (partition_no,registration,bootstrap)=(0,$1,$2) FOR UPDATE`,
+        owner,
+        { points: 1, keys: 2, writes: 0 },
+      );
+      const state = claim.rows[0]?.state;
+      if (!state) return;
+      // The claim lock may have waited for a transaction whose observation was
+      // still invisible when that statement started.
+      const retained = await sql(
+        client,
+        meter,
+        'SELECT registration,queried FROM search.public_filter_observation WHERE (partition_no,observation)=(0,$1)',
+        [observation],
+        { points: 1, keys: 1, writes: 0 },
+      );
+      const row = retained.rows[0];
+      if (row) {
+        if (row.registration !== registration || row.queried !== encode(q)) return;
+        if (state === 'uncertain')
+          await sql(
+            client,
+            meter,
+            `UPDATE search.public_filter_pit_claim SET state='retained'
+           WHERE (partition_no,registration,bootstrap)=(0,$1,$2) AND state='uncertain'`,
+            owner,
+            { points: 1, keys: 2, writes: 1 },
+          );
+        return 'retained' as const;
+      }
+      if (state !== 'opening' && state !== 'uncertain') return;
+      if (state === 'opening')
+        await sql(
+          client,
+          meter,
+          `UPDATE search.public_filter_pit_claim SET state='uncertain',consumer_work=NULL
+         WHERE (partition_no,registration,bootstrap)=(0,$1,$2) AND state='opening'`,
+          owner,
+          { points: 1, keys: 2, writes: 1 },
+        );
+      return 'unretained' as const;
+    },
+    'BEGIN ISOLATION LEVEL READ COMMITTED',
+  );
 }
 
 /** Called only by the single positively admitted opener with a pre-dispatch or exact physical deletion receipt. */

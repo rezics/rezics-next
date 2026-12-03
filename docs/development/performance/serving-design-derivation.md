@@ -1225,12 +1225,22 @@ throughput still require the same-journey comparison.
 [Serving path](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [Paired command trace](../../../.temp/book-inline-pit-handoff/commands.log)
 
-The clean first page still acquires its request reference after retaining the PIT. This uses
-a second checkout and transaction on the publication admission lock already used for retention.
-Test retaining the same bounded reference with the fresh rank cut. It must expire on the original
-deadline, keep the original claim recoverable if COMMIT acknowledgement is lost, and release before
-failed-capture retirement. A continuation must still obtain its own current reference.
-[PIT and reference custody](../../../services/kernel/src/search/public-filter-custody.ts)
+A clean inline Book first page retains its bounded request reference in the same transaction as
+its PIT and immutable rank cut. The first ranked query reuses this reference and the exact work
+accepted by the Source handoff. The reference expires by the original request deadline. Separate
+capture, withdrawal verification and continuations still enroll their own references.
+
+If the retention acknowledgement is lost, cleanup locks the original claim and reads its committed
+observation before acting. A retained observation drains through the close barrier, releasing
+the opener's reference. If retention never committed, cleanup fences the claim before deleting the
+exact engine PIT. An isolated PostgreSQL control with scripted engine transport verified one fewer
+checkout and four fewer SQL commands for PIT and reference enrollment. With a lost COMMIT reply,
+the exact claim can still retire and the engine PIT stays open until another admitted reader
+releases its reference. A rank cut that moves during the engine open receives no reference.
+Installed first-page latency and throughput are still unmeasured.
+[PIT and reference custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
+[PostgreSQL receipt](../../../.temp/book-initial-reference/custody.log) ·
+[Capture receipt](../../../.temp/book-initial-reference/capture.log)
 
 An ordinary Book PIT now checks the published allocation and latest release in the statement
 that seals its retained page. The same statement either seals the exact completed raw prefix

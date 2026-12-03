@@ -10,7 +10,7 @@ target AS MATERIALIZED (
   JOIN search.public_filter_registration r USING(partition_no,physical_target)
   JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
     consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text,
-    book_rank_copy_cut jsonb,require_book_rank boolean)
+    book_rank_copy_cut jsonb,require_book_rank boolean,reference_token uuid,reference_deadline bigint)
     ON i.registration=r.id AND i.consumer=r.consumer
   WHERE r.state='active'
   ORDER BY r.id,i.bootstrap FOR SHARE OF r
@@ -27,6 +27,7 @@ target AS MATERIALIZED (
     AND (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap) AND b.state='begun'
     AND b.snapshot_kind='pit' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
     AND b.publication_job IS NULL
+    AND (i.reference_token IS NULL OR (i.require_book_rank AND i.expires>input.now_ms AND i.reference_deadline>input.now_ms))
     AND (i.require_book_rank IS NOT TRUE OR
       (i.book_rank_copy_cut=(SELECT cut FROM current_book_rank)) IS TRUE)
   RETURNING c.partition_no,c.bootstrap
@@ -36,11 +37,18 @@ target AS MATERIALIZED (
   SELECT i.partition_no,i.observation,i.registration,i.queried,i.covered,i.expires,'open',
     CASE WHEN i.book_rank_copy_cut=(SELECT cut FROM current_book_rank) THEN i.book_rank_copy_cut END
     FROM claimed c JOIN registered i USING(partition_no,bootstrap)
-  RETURNING partition_no,observation
+  RETURNING partition_no,observation,book_rank_copy_cut
 ), owned AS (
   INSERT INTO search.public_filter_pit(partition_no,observation,id,locator,state)
   SELECT o.partition_no,o.observation,i.hash,i.pit,'owned'
     FROM retained o JOIN registered i USING(partition_no,observation)
-  RETURNING observation
+  RETURNING partition_no,observation
+), referenced AS (
+  INSERT INTO search.public_filter_reference(partition_no,observation,token,expires_at)
+  SELECT o.partition_no,o.observation,i.reference_token,least(i.reference_deadline,input.now_ms+300000)
+    FROM owned o JOIN retained r USING(partition_no,observation)
+    JOIN registered i USING(partition_no,observation) CROSS JOIN input
+  WHERE i.reference_token IS NOT NULL AND r.book_rank_copy_cut IS NOT NULL
+  RETURNING partition_no,observation,token
 )
-SELECT observation AS id FROM owned
+SELECT o.observation AS id,f.token AS reference_token FROM owned o LEFT JOIN referenced f USING(partition_no,observation)

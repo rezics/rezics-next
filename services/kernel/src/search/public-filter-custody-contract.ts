@@ -84,6 +84,8 @@ export type CustodyFound = Readonly<{
 export type CustodyRetained = Readonly<{
   status: 'retained';
   claimWork?: string;
+  /** Request reference retained with a required Book rank cut. */
+  rankedPageUse?: CustodyUse;
   queried: PublicFilterQueriedObservation;
   cost: CustodyCost;
 }>;
@@ -190,6 +192,8 @@ export interface PublicFilterCustody {
       claim?: string;
       /** Required cuts must bracket the entire physical open before the PIT can be retained. */
       retainBookRankCopyCut?: true | 'required';
+      /** The original opener also owns the first ranked page. */
+      retainRankedPageUse?: true;
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,

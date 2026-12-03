@@ -2764,23 +2764,30 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // Recovery can adopt that exact committed observation, but cannot issue another open.
       if (work.independentPit && !freshPit) return { status: 'preparing', repair: job, cost: m.cost };
       if (rankRequired && !work.independentPit) return m.unavailable('source_pending');
-      const retained = m.take(
-        await custody.openPit(
-          {
-            registration: work.registration,
-            covered: work.bootstrap.covered,
-            keepAliveMs: materializationPitLifetimeMs,
-            ...(work.independentPit ? { claim: work.bootstrap.id } : {}),
-            ...(rankRequired && { retainBookRankCopyCut: 'required' as const }),
-          },
-          config.search,
-          context,
-          freshPit?.admitPhysicalOpen,
-          work.independentPit && freshPit
-            ? { previous: encoded, retained: (queried) => boundedWork({ ...work, queried }) }
-            : undefined,
-        ),
+      const retainRankedPageUse =
+        page?.ownsCapture && rankRequired && freshPit?.transfer && freshPit.withdrawnDiscoveryBooks === undefined;
+      const retained = await custody.openPit(
+        {
+          registration: work.registration,
+          covered: work.bootstrap.covered,
+          keepAliveMs: materializationPitLifetimeMs,
+          ...(work.independentPit ? { claim: work.bootstrap.id } : {}),
+          ...(rankRequired && { retainBookRankCopyCut: 'required' as const }),
+          ...(retainRankedPageUse && { retainRankedPageUse: true as const }),
+        },
+        config.search,
+        context,
+        freshPit?.admitPhysicalOpen,
+        work.independentPit && freshPit
+          ? { previous: encoded, retained: (queried) => boundedWork({ ...work, queried }) }
+          : undefined,
       );
+      // The capture owns a returned token even if accounting refuses further work.
+      if (page && retained.status === 'retained' && retained.rankedPageUse) {
+        page.use = retained.rankedPageUse;
+        page.bookRankTracked = true;
+      }
+      m.take(retained);
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
       if (work.bootstrap.snapshot === 'prepared') work.materializing = retained.queried;
       else work.queried = retained.queried;
@@ -3923,17 +3930,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     } catch (error) {
       return failure(error, m);
     } finally {
+      const cleanupDeadline = Date.now() + 5_000;
       if (unpublished && page?.use?.observation === unpublished.bootstrap) {
         const use = page.use;
         page.use = null;
         // Release the failed capture's reference before attempting claim retirement.
-        await releaseUse(use, context, m).catch(() => {});
+        await withRequestDeadline(cleanupDeadline, () => custody.release(use, { deadline: cleanupDeadline }))
+          .then((released) => m.add(released.cost))
+          .catch(() => {});
       }
       if (unpublished && grantedOpen && !claimRetirement) {
         // No signed cursor has escaped this fresh invocation. Its persisted claim is
         // also the retry point if the cleanup reply or the original HTTP open was lost.
         const original = unpublished;
-        const deadline = Date.now() + 5_000;
+        const deadline = cleanupDeadline;
         const retirement = withRequestDeadline(deadline, () =>
           retireServingPitClaim(
             config.pool,
