@@ -13,6 +13,7 @@ import {
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
+import { createReleasedRelationDirectionResolver } from '@rezics/definitions/contract';
 import { fromPlainText } from '@rezics/document';
 import { literaryReaderType } from '../../features/catalogue/literary-reader/model';
 import type { SubjectPageData } from '../../features/pages/subject';
@@ -22,6 +23,7 @@ import {
   book,
   bookAuthor,
   bookContext,
+  bookEditions,
   bookId,
   bookLong,
   bookRealm,
@@ -56,6 +58,8 @@ import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const { digest, release } = bookShowcaseDefinitions;
+const catalogueDirection = createReleasedRelationDirectionResolver(release, digest);
+export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
   | 'rich'
   | 'sparse'
@@ -63,6 +67,7 @@ export type BookScenario =
   | 'limited'
   | 'long'
   | 'short'
+  | 'stale-edition-work'
   | 'withheld-author'
   | 'unavailable-author';
 function createBookVisit(scenario: BookScenario) {
@@ -263,6 +268,7 @@ export function bookShowcasePage(
     member?: boolean;
     failEditions?: boolean;
     withholdFirstAuthor?: boolean;
+    withdrawEditionWork?: boolean;
     reviewQuery?: SubjectReviewQuery;
   } = {},
 ): SubjectPageData {
@@ -299,29 +305,27 @@ export function bookShowcasePage(
   const selected = selectedNode === undefined ? undefined : plan.nodes[selectedNode];
   const reads: SubjectPageData['reads'] = {};
   const catalogueDirections: NonNullable<NonNullable<SubjectPageData['catalogue']>['directions']> = [];
-  const admittedDirections = new Set<string>();
+  const providedDirections = new Set<string>();
+  const addDirection = (property: string, direction: 'forward' | 'inverse') => {
+    const key = `${property}:${direction}`;
+    if (providedDirections.has(key)) return;
+    providedDirections.add(key);
+    catalogueDirections.push(catalogueDirection.resolve(item.type, property, direction));
+  };
+  // Native catalogue metadata includes declared relations even when this view does not stream them.
+  for (const property of release.types[item.type]!.properties)
+    if (release.properties[property]?.relation) addDirection(property, 'forward');
   for (const read of Object.values(plan.reads)) {
     if (read.kind !== 'links' && read.kind !== 'relations') continue;
-    const direction: 'forward' | 'inverse' = read.kind === 'links' ? 'inverse' : 'forward';
-    const key = `${read.property}:${direction}`;
-    if (admittedDirections.has(key)) continue;
-    admittedDirections.add(key);
-    catalogueDirections.push({
-      state: 'admitted',
-      property: read.property,
-      direction,
-      inverse: release.properties[read.property]?.relation?.inverse ?? null,
-      sourceTypes: [],
-      targetTypes: [],
-      release: digest,
-      qualifiers: [],
-    });
+    addDirection(read.property, read.kind === 'links' ? 'inverse' : 'forward');
   }
   const sparse = emptyCommunity(id);
   for (const [key, read] of Object.entries(plan.reads)) {
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
       const body = bookPageSubjectRead(id, locale, context.id);
+      if (options.withdrawEditionWork)
+        body.subject.statements = { ...body.subject.statements, 'schema:exampleOfWork': [] };
       if (options.withholdFirstAuthor && id === book.id) {
         const [first, ...later] = body.subject.statements['schema:author'] ?? [];
         if (first) {
@@ -443,6 +447,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       member: request.headers.has('authorization'),
       failEditions,
       withholdFirstAuthor: visit.scenario === 'withheld-author',
+      withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
     }),
   };

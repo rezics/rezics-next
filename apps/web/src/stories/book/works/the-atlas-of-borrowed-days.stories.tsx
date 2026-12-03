@@ -9,11 +9,13 @@ import {
   bookContents,
   bookEditions,
   bookParts,
+  bookPublisher,
   bookStoryLabels,
   bookSummary,
   bookRealm,
+  editionSpecs,
 } from '../../../kernel/fixtures/book-showcase';
-import { bookDiscussionTitles, bookReviewTitles } from '../../../kernel/fake/book-showcase';
+import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
@@ -397,6 +399,52 @@ export const EditionsPaginationInteraction: Story = {
     await expect(await canvas.findByRole('link', { name: bookEditions[14]!.labels.en! })).toBeVisible();
     await historyTo(context, 'back', 'editions');
     await expect(await canvas.findByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
+  },
+};
+export const EditionsComparisonInteraction: Story = {
+  name: 'Interaction · compare editions from a later page',
+  render: () => <BookStory view="editions" state="stale-edition-work" />,
+  tags: ['interaction'],
+  play: async (context) => {
+    await atView(context, 'editions');
+    const canvas = within(context.canvasElement);
+    const next = await canvas.findByRole('link', { name: m.subject_section_more({ label: m.subject_editions() }) });
+    const cursor = new URL(next.getAttribute('href')!, window.location.origin).searchParams.get('cursor');
+    await expect(cursor).toMatch(/^book-window-/);
+    await userEvent.click(next);
+
+    const editions = [bookEditions[12]!, bookEditions[13]!, staleComparisonEdition];
+    await canvas.findByRole('link', { name: editions[0]!.labels.en! });
+    const disclosure = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-edition-comparison"]')!;
+    await userEvent.click(disclosure.querySelector('summary')!);
+    const picker = within(disclosure);
+    for (const edition of editions) {
+      await userEvent.click(picker.getByRole('checkbox', { name: edition.labels.en!, exact: true }));
+    }
+    await userEvent.click(picker.getByRole('button', { name: m.literary_reader_editions(), exact: true }));
+    const results = within(await picker.findByRole('region', { name: m.literary_reader_editions() }));
+
+    for (const index of [12, 13] as const) {
+      const edition = bookEditions[index]!;
+      const title = edition.labels.en!;
+      const column = within(results.getByRole('heading', { name: title, exact: true }).closest('article')!);
+      await expect(await column.findByText(editionSpecs[index][4], { exact: true })).toBeVisible();
+      await expect(column.getByText(bookPublisher.label, { exact: true })).toBeVisible();
+      const link = column.getByRole('link', { name: title, exact: true });
+      const address = new URL(link.getAttribute('href')!, window.location.origin);
+      await expect(address.pathname.split('/')[3]).toBe(edition.id);
+      const returning = new URL(address.searchParams.get('via')!, window.location.origin);
+      await expect(returning.pathname).toContain(`/subjects/${book.id}/`);
+      await expect(returning.searchParams.get('cursor')).toBe(cursor);
+      await expect(returning.searchParams.get('focus')).toContain(edition.statements['schema:exampleOfWork']![0]!.id);
+    }
+
+    const staleTitle = staleComparisonEdition.labels.en!;
+    const stale = results.getByRole('heading', { name: staleTitle, exact: true }).closest('article')!;
+    const withheld = within(stale);
+    await expect(await withheld.findByText(m.literary_edition_compare_unavailable())).toBeVisible();
+    await expect(stale.querySelector('dl')).toBeNull();
+    await expect(withheld.queryByRole('link', { name: staleTitle, exact: true })).toBeNull();
   },
 };
 export const NestedContentsReturnInteraction: Story = {
