@@ -103,6 +103,13 @@ export const OwnerDiscovery: Story = {
     link.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('button', { name: m.library_journal_edit_entry() })).toBeVisible();
+
+    context.canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => {
+      const row = context.canvasElement.querySelector(`[data-progress-session-id="${originalHistorySessionId}"]`);
+      expect(row).toHaveFocus();
+    });
+    await expect(view.getByRole('button', { name: m.library_progress_index_previous() })).toBeEnabled();
   },
 };
 

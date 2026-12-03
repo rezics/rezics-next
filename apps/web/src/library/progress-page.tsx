@@ -263,7 +263,7 @@ function CurrentViewerProgressIndexContent({
   const allowed = hydrated ? progressIndexAdmission(client, 'progress_session.list', admitted) : loader.page.signedIn;
   const address = useHistoryAddress('/library/progress', requested.cursor, locale);
   const listEpisode = store.version('progress_session.list');
-  const scope = JSON.stringify([
+  const returnScope = JSON.stringify([
     viewer,
     scoped.viewer,
     listEpisode,
@@ -273,13 +273,14 @@ function CurrentViewerProgressIndexContent({
     profileId,
     cursor,
     locale,
-    address.key,
   ]);
+  // A returned entry opens a fresh address observation. Its request lifetime does not identify the entry.
+  const scope = JSON.stringify([returnScope, address.key]);
   const departureId = useRef<string | undefined>(undefined);
   const historyReturn = progressSearchRecord(progressSearchRecord(location.state).progressIndexBack);
   const browserReturnSelection =
     hydrated &&
-    historyReturn.scope === scope &&
+    historyReturn.scope === returnScope &&
     typeof historyReturn.id === 'string' &&
     historyReturn.id !== departureId.current
       ? progressIndexReturnSelectionFromLocationState(historyReturn, locale)
@@ -682,7 +683,11 @@ function CurrentViewerProgressIndexContent({
         entry.href,
         {
           ...entry.state,
-          progressIndexBack: { id, scope, ...progressIndexSelectionLocationState(context, context.startedAt) },
+          progressIndexBack: {
+            id,
+            scope: returnScope,
+            ...progressIndexSelectionLocationState(context, context.startedAt),
+          },
         } as never,
         { ignoreBlocker: true },
       );
