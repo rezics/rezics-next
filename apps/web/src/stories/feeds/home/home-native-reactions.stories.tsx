@@ -140,5 +140,5 @@ export const Anonymous: Story = { ...CurrentViewer, args: { anonymous: true } };
 
 export const ReviewWithCurrentAdvice: Story = {
   render: () => <AdvisedReview />,
-  globals: { viewport: { value: 'phone390' }, theme: 'light', locale: 'en' },
+  globals: { locale: 'en' },
 };

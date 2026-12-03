@@ -446,12 +446,10 @@ const inspectStructured: NonNullable<Story['play']> = async ({ canvasElement, ar
 
 export const StructuredServer: Story = {
   args: { scenario: 'structured-server' },
-  globals: { viewport: { value: 'desktop1280', isRotated: false } },
   play: inspectStructured,
 };
 export const StructuredRecovery: Story = {
   args: { scenario: 'structured-recovery' },
-  globals: { viewport: { value: 'phone390', isRotated: false } },
   play: async (context) => {
     await inspectStructured(context);
     const view = within(context.canvasElement);

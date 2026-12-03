@@ -1,6 +1,7 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import authMessages from '../../auth/project.inlang/paraglide.config.ts';
@@ -20,6 +21,8 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 // Keep the closed trial fixture in an opt-in local development catalogue.
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
+const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
+const preserveStoryLinks = (head: string) => `<script>${storyLinkScript}</script>${head}`;
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -31,6 +34,8 @@ if (result.error) throw result.error;
 if (result.status !== 0) throw new Error(`Could not generate the application route tree (exit ${result.status}).`);
 
 const config: StorybookConfig = {
+  managerHead: preserveStoryLinks,
+  previewHead: preserveStoryLinks,
   framework: {
     name: '@storybook/react-vite',
     options: { builder: { viteConfigPath: null } },
