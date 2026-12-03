@@ -111,7 +111,11 @@ export async function answerQuestionAndReturn({
   await activate(responder.getByRole('menuitem', { name: 'Edit', exact: true }));
   await typeText(originalRow.locator('.ProseMirror[contenteditable="true"]'), edited);
   await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }));
-  await expect(originalRow.getByText(edited, { exact: true })).toBeVisible();
+  const renderedEdit = originalRow.locator('[data-slot="post-reading-body"]').getByText(edited, { exact: true });
+  const completeEdit = originalRow.getByRole('button', { name: 'Complete and return', exact: true });
+  await renderedEdit.or(completeEdit).first().waitFor();
+  if (!(await renderedEdit.isVisible())) await activate(completeEdit);
+  await renderedEdit.waitFor();
   const current = await readReply(edited);
   if (current.id !== reply.id || current.revisionId === reply.revisionId)
     throw new Error('The edit did not produce a new revision on the selected Post');
@@ -187,8 +191,11 @@ export async function answerQuestionAndReturn({
     throw new Error('The accepted card did not retain the selected historical revision and original Board window');
   await activate(answer);
   await asker.waitForURL((url) => url.pathname === exactRevisionPath);
-  await expect(asker.getByRole('main').getByText(original, { exact: true })).toBeVisible();
-  await expect(asker.getByRole('main').getByText(edited, { exact: true })).toHaveCount(0);
+  const revisionPage = asker.getByRole('main');
+  await revisionPage.getByRole('heading', { name: 'Recorded revision', level: 1, exact: true }).waitFor();
+  const revisionBody = revisionPage.locator('[data-slot="post-reading-body"]');
+  await revisionBody.getByText(original, { exact: true }).waitFor();
+  await expect(revisionBody.getByText(edited, { exact: true })).toHaveCount(0);
   await activate(asker.getByRole('link', { name: 'Back to thread', exact: true }));
   await asker.waitForURL((url) => url.searchParams.get('post') === reply.id);
   await activate(asker.getByRole('link', { name: 'Back to this board', exact: true }));

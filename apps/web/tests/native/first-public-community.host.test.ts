@@ -347,6 +347,7 @@ async function runQuestionJourney() {
           const input = questionInput(phone);
           const mark = (value: string) => {
             stage = `${device}: ${value}`;
+            console.info(`[CI-QA-01] ${stage}`);
           };
           const question = await openQuestionFromRealm({
             page: asker,
