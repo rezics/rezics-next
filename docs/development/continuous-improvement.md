@@ -266,6 +266,12 @@ a real cut, offline editing and a closed-page reopen. The revised installed witn
 mounted preparation and a saved bookmark before cutting transport. It requires the same address after the
 cut and checks the exact title and body after closing the authoring page.
 
+Host B `mx77d3dv-6b18aa9e` on `c4478cb92083` reopened the exact bookmark after the real cut and restored
+the original block and first offline edit. The second edit exposed a witness input error at phone width.
+The End key moved to the end of the clicked visual line. At 390 pixels, a focused Chromium replay of the
+revised helper used Control+End to reach the single paragraph's text end and preserved the exact body and
+block. The epoch, Bob, conflict and revocation steps need the next installed run.
+
 ### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
 Studio published the focus handoff and draft names in `b2001b026ebf6` and the title/status text separator in
