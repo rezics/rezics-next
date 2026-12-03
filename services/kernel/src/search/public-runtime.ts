@@ -627,13 +627,14 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         const allocationKey = familyKey + JSON.stringify([target, scope.uuid, scope.incarnation, digest]);
         const kinds = discoveryKindDirectory(registry).map(({ kind }) => kind);
         const key = allocationKey + ':' + JSON.stringify([mode, kinds]);
-        const selectedFactory =
-          mode === 'book-view' &&
-          bookSelection?.scope === scope &&
-          bookSelection.digest === digest &&
-          originalBookFamily?.allocation === allocationKey
-            ? mixed.get(key)
+        const selectedBook =
+          mode === 'book-view' && bookSelection?.scope === scope && bookSelection.digest === digest
+            ? bookSelection
             : undefined;
+        const sameBookFamily = originalBookFamily?.allocation === allocationKey;
+        const selectedFactory = selectedBook && sameBookFamily ? mixed.get(key) : undefined;
+        const reuseSelection =
+          selectedBook && (selectedFactory !== undefined || (!queried && (!originalBookFamily || sameBookFamily)));
         const bookScopeUnavailable = () => {
           if (queried) throw new ProblemError('search_restart_required');
           notReady();
@@ -652,19 +653,17 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             bookScopeUnavailable();
           return book;
         };
-        // The route has just read this exact allocation and release. Reuse that
-        // observation only to reopen the same factory. Native capture, ranking
-        // and FINAL independently check their live serving bindings.
-        let release = selectedFactory
-          ? bookSelection
+        // Constructing a factory performs no native I/O. First-page capture
+        // qualifies the allocation and full physical format before registration.
+        // Switching families still needs a fresh read before retiring any factory.
+        let release = reuseSelection
+          ? selectedBook
           : mode === 'book-view'
             ? await currentBook()
             : await requestMeaning(context);
         if (!release) notReady();
         if (release.digest !== digest) throw new ProblemError('search_restart_required');
-        // The warm serving route opens this factory immediately before capture.
-        // Capture qualifies the live physical target and its canonical format before registration.
-        if (!selectedFactory || queried) {
+        if (!reuseSelection || queried) {
           const matches = mode === 'shared' ? discoveryAliasMatches : discoveryPhysicalTargetMatches;
           if (!(await matches(requestSearch(context), scope))) notReady();
         }

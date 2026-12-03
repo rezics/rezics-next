@@ -1018,6 +1018,16 @@ The physical PIT bracket, the check after rank reservation and FINAL retain thei
 observations. Installed click-to-results latency and throughput remain open.
 [Registration control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
+A cursorless Book request can construct its first read factory from the allocation and
+Definitions already observed by the route, including on an empty runtime cache. Factory
+construction has no native I/O. The opening saves one allocation read and one preliminary
+index read before capture. Native registration still observes the live named view and
+checks the complete physical format before granting a replay or writing a registration.
+A different Book allocation goes through the currentness checks before retiring another
+factory. A retained cursor still checks its physical target.
+[Runtime opening control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts) ·
+[Native registration control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
+
 The fresh ranked Book PIT now reads its exact active registration and original rank cut
 as it grants the existing Source opening claim. The paired component control removed one
 PostgreSQL round trip with the same retained consumer and first-page reference. An expired

@@ -407,7 +407,20 @@ test('the shared reader can move to a new copy while Book retains its original f
   const registry = { entries: [] } as unknown as DiscoveryRegistry;
   const oldCursor = queriedOf(indices.discoveryIndexName(first.prefix, first.generation), 'first-view');
   try {
-    const book = await publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view');
+    const initialRequest = context();
+    const initial = await discoveryOwners.readBookDiscoveryScope({} as Pool, first.prefix, initialRequest.deadline);
+    if (!initial?.scope) throw new Error('Expected the first page allocation');
+    const book = await publicRuntime.openDiscovery(
+      registry,
+      initial.scope,
+      digest,
+      initialRequest,
+      undefined,
+      'book-view',
+      initial,
+    );
+    expect(bookScope).toHaveBeenCalledTimes(1);
+    expect(physical).toHaveBeenCalledTimes(0);
     await publicRuntime.openDiscovery(registry, second, digest, context());
     for (const queried of [undefined, oldCursor]) {
       const before = bookScope.mock.calls.length;
@@ -423,7 +436,7 @@ test('the shared reader can move to a new copy while Book retains its original f
     }
     expect(factories[calls]?.closed).toBe(0);
     expect(alias.mock.calls.map(([, target]) => target.generation)).toEqual([2]);
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1]);
     expect(activeRelease.mock.calls.length - releaseReads).toBe(1);
 
     bookScope.mockResolvedValue({ ...observed, scope: undefined });
@@ -437,14 +450,21 @@ test('the shared reader can move to a new copy while Book retains its original f
     await expect(
       publicRuntime.openDiscovery(registry, first, digest, context(), undefined, 'book-view'),
     ).rejects.toMatchObject({ code: 'search_restart_required' });
-    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1, 1]);
+    expect(physical.mock.calls.map(([, target]) => target.generation)).toEqual([1]);
     expect(factories.length).toBe(calls + 2);
 
     bookScope.mockResolvedValue({ ...observed, scope: scopeOf(second, 'ready') });
     await expect(
       publicRuntime.openDiscovery(registry, second, digest, context(), oldCursor, 'book-view'),
     ).rejects.toMatchObject({ code: 'search_restart_required' });
-    await publicRuntime.openDiscovery(registry, second, digest, context(), undefined, 'book-view');
+    const nextRequest = context();
+    const next = await discoveryOwners.readBookDiscoveryScope({} as Pool, second.prefix, nextRequest.deadline);
+    if (!next?.scope) throw new Error('Expected the next page allocation');
+    const beforeSwitch = bookScope.mock.calls.length;
+    const checksBeforeSwitch = physical.mock.calls.length;
+    await publicRuntime.openDiscovery(registry, next.scope, digest, nextRequest, undefined, 'book-view', next);
+    expect(bookScope.mock.calls.length - beforeSwitch).toBe(1);
+    expect(physical.mock.calls.length - checksBeforeSwitch).toBe(1);
     await Promise.resolve();
     expect(factories[calls]?.closed).toBe(1);
     expect(factories[calls + 1]?.closed).toBe(0);
