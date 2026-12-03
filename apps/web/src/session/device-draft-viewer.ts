@@ -48,7 +48,12 @@ export function observeDeviceDraftSession(accountId: string | null, observedAt: 
 /** Call after fresh native admission to the exact current draft. */
 export function admitDeviceDraftViewer(accountId: string, authorizationEpoch: string, observedAt: number) {
   const current = marker();
-  if (current && current.accountId !== accountId && observedAt < current.observedAt) return false;
+  if (
+    current &&
+    observedAt < current.observedAt &&
+    (current.accountId !== accountId || current.authorizationEpoch !== authorizationEpoch)
+  )
+    return false;
   return store({ accountId, authorizationEpoch, observedAt: Math.max(observedAt, current?.observedAt ?? 0) });
 }
 

@@ -11,6 +11,7 @@ import { readStudioAuthoringAdmission } from './authoring-admission';
 import type { StudioController, WorkingDocument } from './controller';
 import type { DeviceDraftEntry, DeviceDraftScope } from './device-draft';
 import { openGrantedStudioDeviceDraft, quarantineStudioDeviceDraft } from './device-draft-vault';
+import { fetchStudioDeviceRead } from './device-draft-transport';
 import { canStoreDeviceDraft, DeviceDraftVisit, type DeviceDraftStatus } from './device-draft-visit';
 import { DeviceDraftVersions, deviceDraftCopy as copy } from './device-draft-versions';
 import { deviceDraftOfflineHref, prepareDeviceDraftOffline } from './device-draft-offline-link';
@@ -96,7 +97,7 @@ function DeviceDraftSelection({
     : status;
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!granted || visit || request.current || window.navigator.onLine === false) return;
+    if (!granted || visit || request.current) return;
     const form = event.currentTarget;
     const passphrase = new FormData(form).get('passphrase');
     if (typeof passphrase !== 'string') return;
@@ -115,6 +116,7 @@ function DeviceDraftSelection({
       const grant = await readStudioAuthoringAdmission({
         data: { accountId: scope.accountId, feature: 'studio_device_drafts' },
         signal,
+        fetch: fetchStudioDeviceRead,
       });
       if (!current()) return;
       if (grant !== 'available') {
@@ -128,9 +130,8 @@ function DeviceDraftSelection({
         return setStatus(head.error.kind === 'denied' ? 'denied' : 'unavailable');
       }
       const opened = await openGrantedStudioDeviceDraft(scope, passphrase, signal);
-      if (!current() || navigator.onLine === false) {
+      if (!current()) {
         if (opened.state === 'ready') opened.vault.close();
-        if (current()) setStatus('unavailable');
         return;
       }
       if (opened.state !== 'ready') return setStatus(opened.state === 'locked' ? 'locked' : 'unavailable');
@@ -200,7 +201,7 @@ function DeviceDraftSelection({
         </form>
       ) : null}
       {displayedStatus ? <p role="status">{copy[displayedStatus]}</p> : null}
-      {visit && status === 'unavailable' ? (
+      {visit && (status === 'unavailable' || status === 'offline') ? (
         <Button className="w-fit" variant="outline" onClick={visit.retry}>
           {copy.retry}
         </Button>
