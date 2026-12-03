@@ -777,11 +777,14 @@ Semantic snapshot. The source home and selected-row checks stay keyed to each Bo
 redirect step or qualifier target shared by several Books is read once in that snapshot, and
 each cut compares its own dependency observations. Provenance fences remain keyed to their
 source tuples. The read lease is released before one live Definitions head check for the
-group. Preparation, unresolved probes and their cursor work use their existing boundaries.
+group. A preparation group within one native probe width also shares a read-only snapshot
+for its selected statements, tag identities and active Definitions. An unreadied selection
+ends that attempt. The existing per-home path then performs the bounded rebuild after the
+read lease returns. The ordinary cursor writes still run outside these snapshots.
 
 The PostgreSQL comparison for one and two Book homes returned the same match and currentness
-results with fewer SQL submissions. The two-home case read the shared tag four times across
-preparation and both checks, with one tag read and one Definitions check in each read-only phase.
+results with fewer SQL submissions. The two-home case read the shared tag and active Definitions
+once in each of preparation, match validation and post-title validation.
 It retained three selected-row reads per Book and skipped cursor writes. Withdrawing either
 the selection disclosure or the shared tag retired the entire retained witness, and a later
 restore could only be used by a new page. Activating a different Definitions release and

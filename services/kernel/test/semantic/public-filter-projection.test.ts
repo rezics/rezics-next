@@ -28,6 +28,7 @@ import { subjectTarget } from '../../src/semantic/subject.ts';
 import readRelationSubjects from '../../src/semantic/search-source-subjects.sql';
 import readSelectedProbes from '../../src/semantic/search-selected-probe-batch.sql';
 import writeSelectedProgress from '../../src/semantic/search-selected-progress.sql';
+import rebuildSelection from '../../src/semantic/search-selected-rebuild.sql';
 import { retainedPublicFilterProjectionDependenciesCurrent } from '../../src/semantic/public-filter-projection.ts';
 import {
   capturedStep,
@@ -170,7 +171,7 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
 
     const source = relationSource(f.db.pool, f.config.routeKey);
     const observe = async (run: () => Promise<unknown>) => {
-      const reads = { all: 0, subjects: 0, tag: 0, definitions: 0, selected: 0, prefix: 0, progress: 0 };
+      const reads = { all: 0, subjects: 0, tag: 0, definitions: 0, selected: 0, prefix: 0, progress: 0, rebuild: 0 };
       const result = await withQueryAccounting(
         {
           connection: (dispatch) => dispatch(),
@@ -184,6 +185,7 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
             if (sql === readSelectedProbes['~standard'].query.text) reads.selected++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
             if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
+            if (sql === rebuildSelection['~standard'].query.text) reads.rebuild++;
             return dispatch();
           },
         },
@@ -207,9 +209,10 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
       expect(compact.result).toEqual(control.result);
       expect(compact.reads.prefix).toBe(0);
       expect(compact.reads.progress).toBe(0);
+      expect(compact.reads.rebuild).toBe(0);
       expect(compact.reads.selected).toBe(3 * subjects.length);
-      expect(compact.reads.tag).toBe(subjects.length + 2);
-      expect(compact.reads.definitions).toBe(subjects.length + 2);
+      expect(compact.reads.tag).toBe(3);
+      expect(compact.reads.definitions).toBe(3);
       expect(control.reads.tag).toBe(4 * subjects.length);
       expect(compact.reads.subjects).toBeLessThan(control.reads.subjects);
       expect(compact.reads.all).toBeLessThan(control.reads.all);
@@ -254,6 +257,27 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
     expect(await beforeHiddenTag.revalidate()).toBe(false);
     await f.post(`/v1/subjects/${tag}:restore`, { reason: 'Restore the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
+    expect((await prepare()).matches).toEqual([true, true]);
+
+    const secondKey = [routeOf(second), second];
+    await f.db.admin.query(
+      `UPDATE semantic.search_selection_state SET ready=false,phase='adoptions',
+        after_slot='ffffffff-ffff-4fff-8000-ffffffffffff',after_seq=2147483647
+        WHERE (route,subject_id)=($1,$2)`,
+      secondKey,
+    );
+    const repaired = await observe(async () => {
+      const page = await prepare();
+      return { matches: page.matches, current: await page.revalidate() };
+    });
+    expect(repaired.reads.rebuild).toBe(1);
+    expect(repaired.reads.progress).toBe(0);
+    expect(repaired.result).toEqual({ matches: ['not_proven', 'not_proven'], current: false });
+    const selection = await f.db.admin.query(
+      'SELECT ready FROM semantic.search_selection_state WHERE (route,subject_id)=($1,$2)',
+      secondKey,
+    );
+    expect(selection.rows).toEqual([{ ready: true }]);
     expect((await prepare()).matches).toEqual([true, true]);
   } finally {
     await f.close();

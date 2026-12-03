@@ -119,6 +119,15 @@ type NativeRelationSnapshot = {
   owners: Map<number, Partition>;
   bookKeywords?: true;
 };
+type BookKeywordOpening = {
+  phase: NativeRelationSnapshot;
+  runtime: Prepared['runtime'];
+  needsRepair: boolean;
+};
+
+function bookKeywordPhase(tx: CommandTransaction): NativeRelationSnapshot {
+  return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true };
+}
 
 async function readRelationOwner(client: CommandTransaction, partition: number, snapshot?: NativeRelationSnapshot) {
   const owner = snapshot?.owners.get(partition) ?? (await readPartition(client, partition));
@@ -547,6 +556,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     probes: readonly RelationFacetProbe[],
     deadline: number,
     bookKeywords = false,
+    opening?: BookKeywordOpening,
   ) {
     if (!Number.isInteger(partition) || partition < 0 || partition >= 4096 || !Array.isArray(probes))
       throw new TypeError('Invalid relation probe page');
@@ -611,16 +621,21 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       const scope = await readIdentitySubjectScope(client, value);
       return scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
     }
-    const snapshot = await inSearchSnapshot(pool, async (client) => {
-      const home = await readPartition(client, partition);
+    const readCut = async (client: CommandTransaction) => {
+      const home = await readRelationOwner(client, partition, opening?.phase);
       if (!home || home.writeState === 'moved') return null;
-      const runtime = await activeRelease(client);
+      const runtime = opening ? opening.runtime : await activeRelease(client);
       if (!runtime) return null;
       const local = await readSubjects.run(client, {
         partition_no: partition,
         routes: unique.map((p) => routeOf(p.subject)!),
         subject_ids: unique.map((p) => p.subject),
       });
+      const pending = local.find((subject) => !subject.selection_ready);
+      if (pending && opening) {
+        opening.needsRepair = true;
+        return null;
+      }
       const subjects = new Map(local.map((row) => [row.id, row]));
       for (const probe of unique) {
         const subject = subjects.get(probe.subject);
@@ -742,9 +757,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         keywordBases,
         ownerEpoch: home.epoch,
         activeOwner: home.writeState === 'active' && home.movedTo === null,
-        pending: local.find((subject) => !subject.selection_ready),
+        pending,
       };
-    });
+    };
+    const snapshot = opening ? await readCut(opening.phase.tx) : await inSearchSnapshot(pool, readCut);
     if (!snapshot) return null;
     const { runtime, subjects, releases, cursors, rows, absences, keywordBases, ownerEpoch, activeOwner, pending } =
       snapshot;
@@ -759,7 +775,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         },
       );
     const observations = new Map<string, string>();
-    const statements = await disclosed(rows, releases, subjects, runtime, observations);
+    if (opening) for (const [id, subject] of subjects) opening.phase.subjects.set(id, subject);
+    const statements = await disclosed(rows, releases, subjects, runtime, observations, undefined, opening?.phase);
     const admittedProbes = [...admitted.values()].flatMap(({ probes }) => probes);
     let bookKeywordsProven = false;
     if (
@@ -922,10 +939,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       shortlisted.set(subject, group);
     }
     const primary = [...shortlisted].flatMap(([subject, group]) => [...group].map((value) => witness(subject, value)));
-    const prepare = (probes: RelationFacetProbe[]) =>
+    const openPage = (probes: RelationFacetProbe[], opening?: BookKeywordOpening) =>
       prepareCharacterPersonPage(
         probes,
-        (partition, input) => prepareMatch(partition, input, deadline, true),
+        (partition, input) => prepareMatch(partition, input, deadline, true, opening),
         async (cuts) => {
           // A composed caller with its own snapshot keeps the normal nested read contract.
           if (currentReadSnapshot(pool)) {
@@ -943,7 +960,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           const current = await withReadTransaction(
             pool,
             async (tx) => {
-              const phase: NativeRelationSnapshot = { tx, owners: new Map(), subjects: new Map(), bookKeywords: true };
+              const phase = bookKeywordPhase(tx);
               for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
               return true;
             },
@@ -953,6 +970,21 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           return current && (await runtimeIsCurrent(runtime, deadline));
         },
       );
+    async function prepare(probes: RelationFacetProbe[]) {
+      // Keep one shared opening within the existing native probe width, including on the wide complement path.
+      if (probes.length > MAX_RELATION_FACET_PROBES || currentReadSnapshot(pool)) return openPage(probes);
+      const { page, needsRepair } = await withReadTransaction(
+        pool,
+        async (tx) => {
+          const opening = { phase: bookKeywordPhase(tx), runtime: await activeRelease(tx), needsRepair: false };
+          const page = await openPage(probes, opening);
+          return { page, needsRepair: opening.needsRepair };
+        },
+        deadline,
+      );
+      // An unreadied selector needs the ordinary command path after this lease has returned.
+      return needsRepair ? openPage(probes) : page;
+    }
     const selected = primary.length ? await prepare(primary) : undefined;
     const results = new Map(ids.map((id) => [id, [] as RelationFacetMatch[]]));
     const selectedMatches = selected ? await selected.match() : [];
