@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { realmCatalogueOverlayHost } from '../../community/realm-community/views';
 import { getLocale } from '../../paraglide/runtime.js';
 import { searchFormFields, searchLoaderDeps } from '../search-params';
 import { searchResourceScopeAction, searchResourceScopeName } from '../advanced-scope';
@@ -47,6 +48,8 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
   const address = searchOverlayAt(location.publicHref);
   const overlay = hydrated ? address : undefined;
   const host = location.publicHref.split('#')[0]!;
+  const realmHost = pageScope?.kind === 'Realm';
+  const overlayHost = realmHost ? realmCatalogueOverlayHost(location.publicHref) : host;
   const previousHost = useRef(host);
   if (!address) previousHost.current = location.publicHref;
   const committed = Boolean(overlay || preset?.committed);
@@ -130,7 +133,8 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
                 </Suspense>
               ),
               dismiss() {
-                const href = previousHost.current.split('#')[0] === host ? previousHost.current : host;
+                const previous = realmHost ? realmCatalogueOverlayHost(previousHost.current) : previousHost.current;
+                const href = previous.split('#')[0] === host ? previousHost.current : host;
                 void navigate({ href, replace: true, resetScroll: false, hashScrollIntoView: false });
               },
             }
@@ -144,7 +148,7 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
               ? selectedScope.id
               : null;
           void navigate({
-            href: searchOverlayHref(host, target.search, target.hash === '#search-filters', zone),
+            href: searchOverlayHref(overlayHost, target.search, target.hash === '#search-filters', zone),
             resetScroll: false,
             hashScrollIntoView: false,
           });

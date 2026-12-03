@@ -27,6 +27,14 @@ export function realmViewHref(path: string, view: RealmView): string {
   return view === 'home' ? path : `${path}?view=${view}`;
 }
 
+/** Preserve the Catalogue view when Search takes ownership of its fragment. */
+export function realmCatalogueOverlayHost(href: string): string {
+  const url = new URL(href, 'https://rezics.invalid');
+  if (parseRealmView(url.searchParams.get('view')) || returnedRealmView(url) !== 'catalogue') return href;
+  url.searchParams.set('view', 'catalogue');
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 function returnedRealmView(url: URL): RealmView {
   if (url.hash === '#realm-catalogue-works' || url.hash === '#search-results') return 'catalogue';
   if (url.hash === '#realm-reading-schedule') return 'about';

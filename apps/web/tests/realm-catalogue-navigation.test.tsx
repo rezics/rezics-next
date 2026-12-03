@@ -323,6 +323,44 @@ test('closing a directly opened Book search returns to the addressed community s
   expect(host.querySelector('[data-search-overlay-panel]')).toBeNull();
 });
 
+test('shared Catalogue links keep their view through Browse and header Search', async () => {
+  const shared = '/en/spaces/reading?node=publications&cursor=shelf%2Btwo#realm-catalogue-works';
+  await mount(page(), false, shared);
+  const expectCatalogueOverlay = () => {
+    const address = new URL(router.state.location.publicHref, 'https://site.test');
+    expect(address.searchParams.get('view')).toBe('catalogue');
+    expect(address.searchParams.get('node')).toBe('publications');
+    expect(address.searchParams.get('cursor')).toBe('shelf+two');
+    const overlay = searchOverlayAt(address.href)!;
+    expect(searchLoaderDeps(parseSearch(overlay.search)).resourceScope).toEqual({ kind: 'realm', id: id(2) });
+  };
+  const dismiss = async () => {
+    const close = host.querySelector<HTMLButtonElement>(
+      `[data-search-overlay-panel] button[aria-label="${m.header_search_close()}"]`,
+    )!;
+    await act(async () => {
+      close.click();
+      await tick();
+    });
+    expect(router.state.location.publicHref).toBe(shared);
+  };
+
+  await act(async () => {
+    browse().click();
+    await tick();
+  });
+  expectCatalogueOverlay();
+  await dismiss();
+
+  await query('Prince');
+  await act(async () => {
+    expect(cancelled(form(), 'submit')).toBe(true);
+    await tick();
+  });
+  expectCatalogueOverlay();
+  await dismiss();
+});
+
 test('Escape returns a search launched from a community section to its original anchor', async () => {
   const section = '/en/spaces/reading?node=publications#realm-published-heading';
   await mount(page(), false, section);
