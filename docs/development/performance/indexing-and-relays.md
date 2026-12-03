@@ -15,6 +15,15 @@ statement read and one empty relation selection read for each Book. The
 removes both reads when that snapshot proves the active prefix empty. Independent
 credit observations, physical writes, and visibility settlement still apply.
 
+The index-only credit producer uses the same active prefix in each of its two
+independent snapshots. A proven empty prefix skips the property-specific credit
+seek for a singleton. An empty-credit observation uses the exact work header
+and home epoch and can omit the canonical progress sequence read. This
+removes four SQL submissions per publisher for a ready title-only Book. The
+released credit plan still has to admit the work. A newly selected credit or
+changed epoch between observations causes a retry.
+[PostgreSQL control](../../../.temp/book-empty-credit-cut/focused.log)
+
 In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
 applications through drain. Subject held about 467 ms of grant time per birth; Discovery held about 297 ms.
 At the measured cost, nine grants exclusively for these two lanes imply `9 / 0.764 ≈ 11.8 births/s`. The target
@@ -93,6 +102,15 @@ settlement. This establishes a candidate handoff after a verified mutation ackno
 a bounded visibility barrier for all serving copies and evidence that the added proof and reacquisition cost
 leave room for effective publication. Coalesce ready waits by physical allocation and test lost acknowledgment,
 erasure and Book-view rotation with the original writer still active. [Native handoff control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/discovery-ack-visibility-native.log)
+
+A released writer also needs the identity of its exact retained intent. An
+unsettled copy can accept a replacement intent at the same external version.
+If the replacement fails before publication, the engine can still return the
+original exact winner. The current position-only settlement would then mark
+the replacement intent settled. The held session currently excludes that
+interleaving. Any split must compare a durable attempt identity when settling,
+including when a foreign credit edit changes the body at the same local
+position. [Same-version PostgreSQL control](../../../.temp/book-empty-credit-cut/settlement-control.log)
 
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for

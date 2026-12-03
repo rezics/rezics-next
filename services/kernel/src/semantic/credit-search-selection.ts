@@ -1,5 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CreditSearchQualifier } from '../search/credit-search.ts';
 import { hasVerifiedReleaseDigest, readBaseReleases, readRelease } from './definition-release-read.ts';
@@ -9,6 +10,7 @@ import { semanticCopyWorkApplication } from './copy-work-application.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import {
   ZERO_UUID,
+  emptySelectionObservationOf,
   installedLimits,
   isRecord,
   observationOf,
@@ -19,6 +21,7 @@ import {
   type WorkHeader,
 } from './credit-search-cut.ts';
 import { inSearchSnapshot, readPartition, readSearchCanonicalGeneration } from './search-source.ts';
+import readPosition from './search-source-position.sql';
 import readSubjects from './search-source-subjects.sql';
 import rebuildSelection from './search-selected-rebuild.sql';
 import readCreditPage from './credit-search-page.sql';
@@ -87,23 +90,31 @@ export async function workCut(pool: Pool, workId: string): Promise<WorkCut | 'un
 
 /** One home snapshot for the work headers, released plans and raw selected-key seeks. */
 export async function emptyCreditObservations(pool: Pool, partition: number, ids: readonly string[]) {
-  const routes = ids.map(routeOf);
   const empty = new Map<string, string>();
-  if (routes.some((route) => route === null || partitionOf(route) !== partition)) return empty;
+  const routes: number[] = [];
+  for (const id of ids) {
+    const route = routeOf(id);
+    if (route === null || partitionOf(route) !== partition) return empty;
+    routes.push(route);
+  }
+  const subjectIds = [...ids];
+  const singleton = ids.length === 1;
   return inSearchSnapshot(pool, async (client) => {
-    const home = await readPartition(client, partition);
+    const home = await nativeSourceQuery(client, readPosition, {
+      partition_no: partition,
+      singleton_routes: singleton ? routes : [],
+      singleton_ids: singleton ? subjectIds : [],
+    });
     if (!home || home.writeState === 'moved') return empty;
-    const generation = await readSearchCanonicalGeneration(client);
     const rows = (await readSubjects.run(client, {
       partition_no: partition,
-      routes: routes as number[],
-      subject_ids: [...ids],
+      routes,
+      subject_ids: subjectIds,
     })) as WorkHeader[];
     const cuts = rows
       .map((work) => ({
         work,
         epoch: home.epoch,
-        generation,
         ready: work.selection_ready && work.current_revision !== null,
       }))
       .filter(publicWorkCut);
@@ -126,9 +137,10 @@ export async function emptyCreditObservations(pool: Pool, partition: number, ids
       }
       if (!properties.length) continue;
       requests.push({ route: work.route, subject_id: work.id, properties });
-      empty.set(work.id, observationOf(cut, 'empty-selection'));
+      empty.set(work.id, emptySelectionObservationOf(cut));
     }
-    if (requests.length) {
+    // Both this snapshot's witness and the property-specific seek require an active selection.
+    if (requests.length && !(singleton && home.no_active_statements === true)) {
       const nonempty = await readNonemptyCreditKeys.run(client, {
         partition_no: partition,
         requests,
@@ -278,7 +290,7 @@ export async function parsePage(
   return parsed;
 }
 
-export function publicWorkCut(cut: WorkCut): boolean {
+export function publicWorkCut(cut: Pick<WorkCut, 'work' | 'ready'>): boolean {
   return cut.work.visibility === 'visible' && !cut.work.redirect && cut.ready;
 }
 

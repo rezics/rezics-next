@@ -24,6 +24,7 @@ import {
 import { currentReadSnapshot, withIndependentReadSnapshots, withReadTransaction } from './read.ts';
 import {
   digestOf,
+  emptySelectionObservationOf,
   installedLimits,
   readCursor,
   selectedCursorOf,
@@ -181,7 +182,7 @@ function creditSearchReader(
         return {
           state: 'current',
           workId,
-          observation: observationOf(cut, 'empty-selection'),
+          observation: emptySelectionObservationOf(cut),
           entries: [],
           next: null,
         };
@@ -246,7 +247,7 @@ function creditSearchReader(
     async unchanged(workId, observation) {
       const cut = await workCut(pool, workId);
       if (cut === 'moved' || cut === 'unavailable') return false;
-      if (observationOf(cut, 'empty-selection') === observation) {
+      if (emptySelectionObservationOf(cut) === observation) {
         // A truly empty native selection has no foreign creator dependencies.
         // Recheck the exact work and one raw selected key on one fresh snapshot.
         return withReadTransaction(pool, async () => {
@@ -255,7 +256,7 @@ function creditSearchReader(
             current === 'moved' ||
             current === 'unavailable' ||
             !publicWorkCut(current) ||
-            observationOf(current, 'empty-selection') !== observation
+            emptySelectionObservationOf(current) !== observation
           )
             return false;
           const plan = await creditPlan(pool, current.work);

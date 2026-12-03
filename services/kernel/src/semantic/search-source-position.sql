@@ -1,4 +1,4 @@
-SELECT p.position::text AS position, p.write_state AS "writeState", p.moved_to AS "movedTo",
+SELECT p.position::text AS position, p.write_state AS "writeState", p.moved_to AS "movedTo", p.epoch,
        (
          SELECT CASE WHEN requested.subject_id IS NOT NULL AND requested.route / 16 = p.partition_no THEN NOT EXISTS (
            SELECT FROM semantic.search_selected selected
