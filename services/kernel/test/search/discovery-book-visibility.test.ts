@@ -394,3 +394,44 @@ test('a single oversized Book proves the complete refreshed source on publicatio
     await server.stop(true);
   }
 });
+test('a refreshed Book source cannot replace a large integer string with a JSON number', async () => {
+  const index = 'book-typed-discovery-g1';
+  const position = '9007199254740997';
+  const action = {
+    op: 'index',
+    id: 'book-original',
+    version: BigInt(position),
+    document: { source_position: position },
+  } as Parameters<typeof verifyDiscoveryBookBirthVisibility>[2][number];
+  let stringSource = false;
+  let streamed = 0;
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(request) {
+      const source = `{"source_position":${stringSource ? JSON.stringify(position) : position}}`;
+      const hit = `"_index":"${index}","_id":"book-original","_version":${position}`;
+      if (request.method === 'POST')
+        return new Response(
+          `{"timed_out":false,"_shards":{"total":1,"successful":1,"failed":0,"skipped":0},"hits":{"hits":[{${hit},"_source":${source}}]}}`,
+          { headers: { 'content-type': 'application/json' } },
+        );
+      streamed++;
+      const url = new URL(request.url);
+      assert.equal(url.searchParams.get('realtime'), 'false');
+      assert.equal(url.searchParams.get('version'), position);
+      return new Response(`{${hit},"found":true,"_source":${source}}`, {
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  try {
+    const search = createOpenSearch(server.url.toString());
+    await assert.rejects(verifyDiscoveryBookBirthVisibility(search, index, [action]));
+    stringSource = true;
+    await verifyDiscoveryBookBirthVisibility(search, index, [action]);
+    assert.equal(streamed, 2);
+  } finally {
+    server.stop(true);
+  }
+});

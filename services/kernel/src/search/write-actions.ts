@@ -1,10 +1,5 @@
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
-import {
-  OpenSearchResponseTooLargeError,
-  SearchUnavailableError,
-  parseOpenSearchJson,
-  type OpenSearch,
-} from './opensearch.ts';
+import { OpenSearchResponseTooLargeError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { DiscoveryRegistry } from './discovery.ts';
 import {
@@ -182,6 +177,21 @@ export function validateDiscoveryWriteReceipt(
   if (validateBulkResponse(response, target, actions, true)) throw new IndexWriteError([response]);
 }
 
+function needsWireSourceProof(value: unknown): boolean {
+  if (typeof value === 'string') return /^-?\d{16,}$/.test(value) && !Number.isSafeInteger(Number(value));
+  if (typeof value === 'number') return Number.isInteger(value) && !Number.isSafeInteger(value);
+  return value !== null && typeof value === 'object' && Object.values(value).some(needsWireSourceProof);
+}
+
+async function verifyOriginalBookSource(search: OpenSearch, index: string, action: AnyDiscoveryIndexAction) {
+  if (action.op !== 'index' || !search.verifyRefreshedSource)
+    throw new SearchUnavailableError('Exact Discovery Book source proof is unavailable');
+  const source = JSON.stringify(action.document);
+  if (!isDeepStrictEqual(JSON.parse(source), action.document))
+    throw new SearchUnavailableError('Exact Discovery Book source cannot be serialized');
+  await search.verifyRefreshedSource({ index, id: action.id, version: action.version, source });
+}
+
 /** Prove every original Book winner inside the caller's physical writer custody. */
 export async function verifyDiscoveryBookBirthVisibility(
   search: OpenSearch,
@@ -204,14 +214,7 @@ export async function verifyDiscoveryBookBirthVisibility(
     );
   } catch (error) {
     if (!(error instanceof OpenSearchResponseTooLargeError) || !actions.length) throw error;
-    if (actions.length === 1) {
-      const action = actions[0]!;
-      if (action.op !== 'index' || !search.verifyRefreshedSource) throw error;
-      const source = JSON.stringify(action.document);
-      if (!isDeepStrictEqual(parseOpenSearchJson(source), action.document)) throw error;
-      await search.verifyRefreshedSource({ index, id: action.id, version: action.version, source });
-      return;
-    }
+    if (actions.length === 1) return verifyOriginalBookSource(search, index, actions[0]!);
     // All subsets read after the same refresh. The caller settles only after
     // the complete batch has proved its winners.
     const middle = Math.floor(actions.length / 2);
@@ -232,12 +235,12 @@ export async function verifyDiscoveryBookBirthVisibility(
   }
   for (const action of actions) {
     const hit = byId.get(action.id);
-    if (
-      action.op !== 'index' ||
-      !hit ||
-      String(hit._version) !== action.version.toString() ||
-      !isDeepStrictEqual(hit._source, action.document)
-    )
+    if (action.op !== 'index' || !hit || String(hit._version) !== action.version.toString())
+      throw new SearchUnavailableError('Discovery Book publication winner changed');
+    // The general transport normalizes unsafe wire integers to strings.
+    // Compare the stored bytes wherever that could conceal a source type change.
+    if (needsWireSourceProof(action.document)) await verifyOriginalBookSource(search, index, action);
+    else if (!isDeepStrictEqual(hit._source, action.document))
       throw new SearchUnavailableError('Discovery Book publication winner changed');
   }
 }
