@@ -262,7 +262,7 @@ export async function proposeStatement(
       {
         headers: {
           authorization,
-          'idempotency-key': command.key,
+          'idempotency-key': JSON.stringify(command.key),
           ...(continuity?.session ? { 'rezics-session-token': continuity.session } : {}),
         } as { 'idempotency-key': string },
       },

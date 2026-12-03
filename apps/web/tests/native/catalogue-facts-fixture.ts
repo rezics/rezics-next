@@ -13,6 +13,7 @@ const published = {
 
 export type CatalogueFactsStatement = {
   id: string;
+  rank: 'normal' | 'preferred' | 'deprecated';
   value: { type: string; content: unknown };
   qualifiers: unknown[];
   references: { parts: { property: { id: string }; value: unknown }[] }[];
@@ -57,7 +58,10 @@ function cited(property: string, content: unknown, citation: string) {
 }
 
 /** Provision an emitted Type through admitted APIs; Alice owns the later user action. */
-export async function startCatalogueFactsFixture(type = 'schema:Book'): Promise<CatalogueFactsFixture> {
+export async function startCatalogueFactsFixture(
+  type = 'schema:Book',
+  { signInFromChanges = false }: { signInFromChanges?: boolean } = {},
+): Promise<CatalogueFactsFixture> {
   const stack = await startNativeWebStack();
   let auth: NativeAuthStack | undefined;
   try {
@@ -119,7 +123,11 @@ export async function startCatalogueFactsFixture(type = 'schema:Book'): Promise<
       201,
       'POST /v1/subjects',
     );
-    const alice = await auth.signIn('alice');
+    const path = subjectHref({ id: created.subject.id, label }, 'en').href;
+    const alice = await auth.signIn(
+      'alice',
+      signInFromChanges ? { returnTo: `${path}/changes`, sessionOnly: true } : undefined,
+    );
     if ((await alice.response()).status() !== 200) throw new Error('Alice must sign in through the served Auth forms');
 
     const current = async (): Promise<CatalogueFactsSubject> => {
@@ -143,8 +151,8 @@ export async function startCatalogueFactsFixture(type = 'schema:Book'): Promise<
       digest: bundledDigest,
       type,
       label,
-      path: `${subjectHref({ id: created.subject.id, label }, 'en').href}/edit`,
-      identifiersPath: `${subjectHref({ id: created.subject.id, label }, 'en').href}/identifiers`,
+      path: `${path}/edit`,
+      identifiersPath: `${path}/identifiers`,
       published,
       language: 'en',
       url: 'https://example.org/catalogue-facts/book',
