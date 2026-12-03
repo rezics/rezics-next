@@ -656,20 +656,33 @@ nativeTest(
     await knowledgeJourneyClick(page, copy.confirmWithdrawal);
     await fixture.waitStatus(page, copy.withdrawn);
     await page.close();
+    const exactReaderUrl = new URL(ownerExactHref, fixture.stack.web).href;
+    const openExactReader = exportPage.getByRole('main');
+    const saveAgain = openExactReader.getByRole('button', { name: m.knowledge_transfer_save_again(), exact: true });
+    await expect(openExactReader).toContainText(text.selectedBody);
+    await expect(saveAgain).toBeVisible();
     let downloadedAfterWithdrawal = false;
     exportPage.once('download', () => {
       downloadedAfterWithdrawal = true;
     });
     await knowledgeJourneyClick(exportPage, m.knowledge_transfer_export());
-    await expect(exportPage.getByText(copy.notFound, { exact: true })).toBeVisible();
-    await expect(exportPage.getByRole('button', { name: m.knowledge_transfer_save_again(), exact: true })).toHaveCount(
+    const sourceLostAlert = openExactReader.getByRole('alert');
+    await expect(sourceLostAlert).toBeVisible();
+    await expect(sourceLostAlert).toHaveText(m.knowledge_unavailable());
+    await expect(exportPage).toHaveURL(exactReaderUrl);
+    await expect(openExactReader).not.toContainText(text.selectedTitle);
+    await expect(openExactReader).not.toContainText(text.selectedBody);
+    await expect(openExactReader.getByRole('region', { name: copy.reuseHeading, exact: true })).toHaveCount(0);
+    await expect(openExactReader.getByRole('button', { name: m.knowledge_transfer_export(), exact: true })).toHaveCount(
       0,
     );
-    expect(downloadedAfterWithdrawal).toBe(false);
+    await expect(saveAgain).toHaveCount(0);
     await exportPage.close();
+    expect(downloadedAfterWithdrawal).toBe(false);
     expect((await fixture.stack.kernel(exactExportPath)).status).toBe(404);
     publicPage = await newPublicPage();
-    await fixture.open(publicPage, returnPath);
+    await fixture.open(publicPage, ownerExactHref);
+    await expect(publicPage).toHaveURL(exactReaderUrl);
     await expect(publicPage.getByText(copy.notFound, { exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).not.toContainText(text.selectedBody);
     await expect(publicPage.getByRole('region', { name: copy.reuseHeading, exact: true })).toHaveCount(0);
