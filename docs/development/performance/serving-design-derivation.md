@@ -939,8 +939,8 @@ birth control as cursor availability evidence. The first-page and click-to-reada
 the rate of successful original actions and the acknowledgement-to-searchable clock decide the
 user outcome once the installed run window opens.
 
-Use that sample to screen the proposed repair. Reaching 200 ms in the browser would require at
-least 481.51 ms off the historical HTTP path even if network and rendering outside HTTP were free.
+Use the 681.51 ms HTTP sample to screen the proposed repair. Reaching 200 ms in the browser would
+require at least 481.51 ms off that path even if network and rendering outside HTTP were free.
 Eliminating the entire 222.62 ms CAPTURE-to-QUERY interval would leave 458.89 ms. The historical
 150-arrival/s Search-only run independently needs more than 154.99 ms less mean permit residence
 even with every permit assigned to Search. Its 1,240 overloads stopped before ranking. The two
@@ -980,14 +980,34 @@ requires agreement from Search and product before implementation.
 [Shared freshness contract](../../filtered-lists.md#freshness)
 
 The first paired page should record registration and Source admission, PIT attach and engine wall time,
-owner candidate and card reads, final currentness and HTTP response separately. In the browser, use the
-two actual Book query forms and record page release and the additional request for refinement options.
-Use one successful singleton and one multi-result first page with a tie at the cursor boundary. Capture
-the same findings during a subsequent ordinary publication, including response refusals and retries.
-Compare the absolute foreground savings against the whole first-page gap. A code change confined to a
-single short stage cannot account for that gap. The current structural candidates are reuse of the
-publisher's ready view in admission and page-sized reads of current identity, relations and card facts
-under the required owner observations. Stage evidence should decide which cut to implement next.
+owner candidate and card reads, final currentness and HTTP response separately. Use both actual Book
+query forms, one singleton and one multi-result first page with a tie at the cursor boundary. Include
+the same checks during ordinary publication. Compare the ready-view reader with the previous full path
+on the same revision, generation and input. Charge refusals, exact fallback and retries to the original
+action. The comparison must show which full foreground waits disappeared and how much permit time they
+actually held. A smaller statement count only gives a work comparison until the complete page is timed.
+
+For Web, compare the current serial Search and facet requests with a Search-owned result disclosure cut.
+Discovery already closes current ranked coverage after projection. The separate facet route acquires
+its own normal permit and checks subject access again. Web uses the later 401, 403 or 409 to invalidate
+the page, subject to the separate anonymous advanced-search gate. The candidate moves the common
+session, scope, release and continuation checks that govern the result itself to Search's existing
+closing observation. The sidebar can then request options under its own gate and validate its label,
+value and cursor proofs independently. An option cursor restart can reset the sidebar once it can be
+distinguished from invalidation of the result itself. Keep applied title, tag and word-count predicates
+in the ranked operation and keep the session and scope recovery paths.
+[Discovery close](../../../services/kernel/src/search/disclosure-application.ts#L105) ·
+[Facet route admission](../../../services/kernel/src/search/http/routes.ts#L808) ·
+[Web page release](../../../apps/web/src/search/search-application.ts#L240) ·
+[Web refusal controls](../../../apps/web/tests/search-application.test.ts#L68)
+
+First compare the two paths with a delayed options response, a session or scope revocation before
+result disclosure, a release or ranked-cursor change, and an independent facet-cursor restart. Reject
+early page release if any of the old invalidations exposes an unauthorized or unproved result under the
+proposed cut. Then measure from submission to clickable results and from the click to readable Detail.
+The current Detail route awaits canonical identity before fetching the overview. Test whether that
+overview can also attest the current Book address and redirects before removing the separate read.
+[Detail loader](../../../apps/web/src/routes/subjects/$id_.$slug.tsx#L274)
 
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests
 the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work
