@@ -26,7 +26,8 @@ export function Home() {
     sessionSource.snapshot,
     sessionSource.serverSnapshot,
   );
-  const viewer = sessionSource.read() ? homeFeedViewer(session) : null;
+  const settledSession = sessionSource.read();
+  const viewer = settledSession ? homeFeedViewer(session) : null;
   const subject = viewer?.subject;
   const csrf = session.csrfToken;
   const read = useCallback(
@@ -87,6 +88,7 @@ export function Home() {
       }
       locale={locale}
       signedIn={viewer !== null}
+      signedOut={settledSession?.state === 'signed-out'}
       read={read}
       readKinds={readKinds}
       readSpace={readSpace}
