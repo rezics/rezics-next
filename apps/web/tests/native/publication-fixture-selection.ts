@@ -32,8 +32,9 @@ export const traversalSources = {
   relations: 'relations-work',
 } as const satisfies Record<RelationView, string>;
 
-export function publicationFixtureSelection(): PublicationFixtureSelection | undefined {
-  const selection = readWebTestSelectionContext();
+export function publicationFixtureSelection(
+  selection = readWebTestSelectionContext(),
+): PublicationFixtureSelection | undefined {
   if (
     selection?.selectedFiles.length !== 1 ||
     selection.selectedFiles[0] !== 'tests/native/web-publication-outcomes.host.test.ts'

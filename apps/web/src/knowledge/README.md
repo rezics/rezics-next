@@ -35,9 +35,11 @@ operation types, source-lifetime callers and existing routed stories, plus the r
 
 Remaining API limits: exact private heads and outline pages do not supply a notebook title or unvisited ancestor
 labels. The interface uses document identity and visited breadcrumbs rather than inventing those labels. The
-private publication observation supplies a publication identity, not the selected public revision body; exact
-reading links therefore follow the existing acknowledged selection receipt. Each public read admits its result
-independently. Native authorization and all command contracts remain with their existing owners.
+private publication observation supplies the publication identity. On a fresh editor visit, a separate anonymous
+public read matches that identity and returns the published revision for the visible label and exact link. An
+acknowledged command receipt can supply the same display immediately. A later private save keeps the display tied
+to the selected publication. Each public link checks current public access when opened. Native authorization and
+all command contracts remain with their existing owners.
 
 ## Public citation identity and disclosed bytes
 

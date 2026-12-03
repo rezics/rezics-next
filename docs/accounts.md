@@ -732,8 +732,9 @@ batches, then commit before maintenance. Production preference SQL and cost boun
 There is no email delivery or backfill. Web and Performance own Settings/account-page presentation; Content owns
 notice delivery. Consumers do not own native preference policy or infer success from an ambiguous response.
 Settings verification keeps original-command retry only while the command is uncertain without a matching receipt.
-Portability launches through the published privacy contact; no self-service export, block/mute or expiry policy is
-invented by these account interfaces.
+Portability launches through the published privacy contact. Auth's public `/privacy-contact` page links to the same configured
+contact as deletion review and is available before or after account deletion. Self-service account export, block/mute
+and expiry policy are outside these account interfaces.
 
 Auth is the configured OIDC issuer at `auth.rezics.com`; signing keys and its database credentials stay out of
 the kernel and clients. Login, consent and security pages belong to Auth, with main-site settings reached

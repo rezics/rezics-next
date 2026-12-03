@@ -82,6 +82,7 @@ import {
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
   readKnowledgePublicationPreviewVisit,
+  readKnowledgePublishedRevisionVisit,
   readKnowledgeHistoryVisit,
   readKnowledgeHistoryComparisonVisit,
   reviseKnowledgePrivateDocumentRequest,
@@ -103,7 +104,7 @@ import {
 } from './private-knowledge';
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
-import { KnowledgePublicationPanel } from './publication-panel';
+import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
 import type {
   KnowledgePublicationIntent,
   KnowledgePublicationPreviewInput,
@@ -244,6 +245,7 @@ export type KnowledgePrivateOperations = Readonly<{
   ) => Promise<NavigationRead<KnowledgeOutlinePage>>;
   createDocument: (intent: DocumentIntent) => Promise<PrivateOperationResult<KnowledgeDocumentReceipt>>;
   revise: (intent: RevisionIntent) => Promise<PrivateOperationResult<KnowledgeRevisionReceipt>>;
+  readPublishedRevision?: KnowledgePublicationOperations['readPublishedRevision'];
   preview?: (
     input: KnowledgePublicationPreviewInput,
     expected: Pick<Binding, 'viewer' | 'csrfToken'>,
@@ -312,6 +314,12 @@ const nativeOperations: KnowledgePrivateOperations = {
   preview(input, expected) {
     return readKnowledgePublicationPreviewVisit({
       data: { input, expected },
+      headers: { 'X-CSRF-Token': expected.csrfToken },
+    });
+  },
+  readPublishedRevision(selection, expected) {
+    return readKnowledgePublishedRevisionVisit({
+      data: { selection, expected },
       headers: { 'X-CSRF-Token': expected.csrfToken },
     });
   },

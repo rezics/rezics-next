@@ -15,6 +15,9 @@ export function AccountHomeGuide() {
               <small>{m.auth_home_rename_description()}</small>
             </span>
           </a>
+          <a className="auth-home-link" href="/privacy-contact">
+            <strong>{m.auth_privacy_contact_heading()}</strong>
+          </a>
           <a className="auth-home-link auth-home-delete" href="/account/delete">
             <span>
               <strong>{m.auth_home_delete()}</strong>

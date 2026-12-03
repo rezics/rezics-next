@@ -4721,6 +4721,7 @@
   "knowledge_publication_replay": "重试同一发布操作",
   "knowledge_publication_reread": "重读已保存版本",
   "knowledge_publication_review": "审阅已保存版本",
+  "knowledge_publication_revision": "已发布的修订版",
   "knowledge_publication_unavailable": "发布不可用。请再次阅读已保存的版本，或重试同一操作。",
   "knowledge_publication_uncertain": "发布结果未知。再次阅读也无法确定。请重试同一发布操作。",
   "knowledge_publication_withdraw_review": "审阅撤回",

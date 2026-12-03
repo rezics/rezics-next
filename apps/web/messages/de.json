@@ -4698,6 +4698,7 @@
   "knowledge_publication_replay": "Dieselbe Veröffentlichungsaktion erneut versuchen",
   "knowledge_publication_reread": "Gespeicherte Version erneut lesen",
   "knowledge_publication_review": "Gespeicherte Version prüfen",
+  "knowledge_publication_revision": "Veröffentlichte Fassung",
   "knowledge_publication_unavailable": "Veröffentlichen ist nicht verfügbar. Lies die gespeicherte Version erneut oder versuche dieselbe Aktion erneut.",
   "knowledge_publication_uncertain": "Das Ergebnis der Veröffentlichung ist unbekannt. Erneutes Lesen klärt es nicht. Versuche dieselbe Veröffentlichungsaktion erneut.",
   "knowledge_publication_withdraw_review": "Rücknahme prüfen",

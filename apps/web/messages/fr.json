@@ -4698,6 +4698,7 @@
   "knowledge_publication_replay": "Réessayer la même action de publication",
   "knowledge_publication_reread": "Relire la version enregistrée",
   "knowledge_publication_review": "Vérifier la version enregistrée",
+  "knowledge_publication_revision": "Révision publiée",
   "knowledge_publication_unavailable": "La publication est indisponible. Relisez la version enregistrée, ou réessayez la même action.",
   "knowledge_publication_uncertain": "Le résultat de la publication est inconnu. Relire ne le résoudra pas. Réessayez la même action de publication.",
   "knowledge_publication_withdraw_review": "Vérifier le retrait",
