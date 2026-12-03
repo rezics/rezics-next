@@ -1014,6 +1014,16 @@ Identify failure ownership before releasing the result or resetting only the sid
 [Ranked FINAL](../../../services/kernel/src/search/public-filter-consumer.ts#L5301) ·
 [Facet HTTP recovery](../../../services/kernel/src/search/http/native-recovery.ts#L94)
 
+The mounted anonymous request now hands its prepared subject authorization to the selected Book view.
+After projection, the native consumer charges the two openings, the current Global Context and Access
+decision, and their SQL on the original page budget. These checks and Source FINAL read one bounded
+repeatable-read transaction. A closed gate or a denied action withholds both hits and cursor. The mounted
+route control exercises both Web request forms and each late refusal through a scripted owner client.
+Installed timing and concurrent native revocation remain open. An early Web release needs evidence that
+this exact guard and FINAL completed. A Book-shaped request can still use the shared Discovery path.
+[Mounted authorization](../../../services/kernel/src/search/http/routes.ts#L600) ·
+[Mounted refusal control](../../../services/kernel/test/search/route-authorization-deadline.test.ts#L118)
+
 First compare the two paths with a delayed options response, a session or scope revocation before
 result disclosure, a release or ranked-cursor change, and an independent facet-cursor restart. Reject
 early page release if any of the old invalidations exposes an unauthorized or unproved result under the

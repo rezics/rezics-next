@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
@@ -32,6 +33,8 @@ export type PublicFilterCaptureWitness =
       reason: 'observation_has_consumer_work' | 'observation_without_consumer_work';
     }>;
 
+export type BookPageDisclosureCheck = (client: AccessClient) => Promise<void>;
+
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
  */
@@ -49,7 +52,7 @@ export type PublicFilterCoveragePage = Readonly<{
   /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
-  finish(): Promise<void>;
+  finish(checkBookDisclosure?: BookPageDisclosureCheck): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;
   /** Release this finished page's reference while closing its exhausted observation.

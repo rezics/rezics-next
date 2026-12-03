@@ -45,6 +45,7 @@ import {
   withBookRankFinalCuts,
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
+  type BookPageDisclosureCheck,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkFilter } from '@rezics/filter';
@@ -1367,6 +1368,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
       },
       sql,
+      observeClient: (client: PoolClient) => ({ query: queryMethod(wrapQuery(client)) }),
       unavailable,
       take,
       takePreparation,
@@ -5298,7 +5300,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ],
           );
         }),
-      finish: () =>
+      finish: (checkBookDisclosure?: BookPageDisclosureCheck) =>
         run(async () => {
           if (!page.queried || !page.id || !page.start || !page.tail || page.rounds < 1)
             throw new ConsumerFailure('observation_lost');
@@ -5327,7 +5329,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             throw new ProblemError('search_restart_required');
           if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
           await physical(page.queried, page.m, context, bookScope ? 'seal' : 'current');
-          await commitPopulationRole(page, async () => {
+          const sealAndObserve = async () => {
             // The former qualification read also charged its allocation row.
             if (bookScope) page.m.cost.rows++;
             const sealed = await pageControl(
@@ -5356,7 +5358,25 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
-          });
+          };
+          if (checkBookDisclosure) {
+            if (
+              !bookScope ||
+              !page.bookRankPlan ||
+              page.bookPopulation ||
+              publicFilterSourceOrigin(config.source)?.pool !== config.pool
+            )
+              throw new ConsumerFailure('source_pending');
+            await commitPageTransaction(page, 'REPEATABLE READ', async () => {
+              // Fixed checks: Global ownership, two platform openings, the Global
+              // Context floor and the current mounted Access decision.
+              page.m.cost.accessPoints += 5;
+              page.m.cost.inputKeys += 5;
+              page.m.check();
+              await checkBookDisclosure(page.m.observeClient(page.roleClient!));
+              await sealAndObserve();
+            });
+          } else await commitPopulationRole(page, sealAndObserve);
           if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),

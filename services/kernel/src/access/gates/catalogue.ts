@@ -120,21 +120,31 @@ export async function readExposureGroups(
 ) {
   if (groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
     throw new TypeError('Invalid exposure group page');
-  const at = authoritativeTimeValue(time);
+  authoritativeTimeValue(time);
   remaining(deadline);
   if (!groups.length) return [];
-  const open = await withManagementReadSnapshot(pool, deadline, async (client) => {
-    await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
-    const rows = await openGroups.run(client, { groups: [...groups], at });
-    const opened = new Set<string>();
-    for (const row of rows) {
-      if (typeof row.group !== 'string') throw new Error('Open group read failed');
-      opened.add(row.group);
-    }
-    return opened;
-  });
+  const result = await withManagementReadSnapshot(pool, deadline, (client) =>
+    readExposureGroupsAt(client, groups, time),
+  );
   authoritativeTimeValue(time);
-  return groups.map((group) => ({ group, at, open: !requiresExplicitExposureGrant(group) && open.has(group) }));
+  return result;
+}
+
+/** Observe group openings on the caller's existing snapshot with its native time. */
+export async function readExposureGroupsAt(client: AccessClient, groups: readonly string[], time: AuthoritativeTime) {
+  if (groups.length > 100 || groups.some((group) => !isExposureGroup(group)))
+    throw new TypeError('Invalid exposure group page');
+  const at = authoritativeTimeValue(time);
+  if (!groups.length) return [];
+  await requireExposurePartition(client, partitionOf(GLOBAL_CONTEXT.route));
+  const rows = await openGroups.run(client, { groups: [...groups], at });
+  const opened = new Set<string>();
+  for (const row of rows) {
+    if (typeof row.group !== 'string') throw new Error('Open group read failed');
+    opened.add(row.group);
+  }
+  authoritativeTimeValue(time);
+  return groups.map((group) => ({ group, at, open: !requiresExplicitExposureGrant(group) && opened.has(group) }));
 }
 
 /** The exposure read is a single temporal primary-key probe at the kernel's request T. */

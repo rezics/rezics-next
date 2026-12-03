@@ -454,9 +454,10 @@ export function createDefaultDiscoverySearch(
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             try {
-              await native.finish();
+              await native.finish(book && actor.kind === 'anonymous' ? context.checkBookDisclosure : undefined);
             } catch (error) {
-              if (config.observeServing) observe('final', native.failure(error).reason, remaining);
+              if (config.observeServing)
+                observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);
               throw error;
             }
             await confirmCapability();

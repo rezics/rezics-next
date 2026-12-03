@@ -5,6 +5,8 @@ import { ProblemError } from '../../src/http/problem-error.ts';
 import type { Access } from '../../src/request/access.ts';
 import { searchRoutes } from '../../src/search/http/routes.ts';
 import type { SearchService } from '../../src/search/service-scope.ts';
+import { isBookViewRequest } from '../../src/search/discovery-request.ts';
+import { authoritativeTimeValue } from '../../src/command/command.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
   let checkouts = 0;
@@ -111,4 +113,99 @@ test('an expired current check remains deadline_exceeded; current true and false
   const denied = fixture({ allowed: false });
   expect(await denied.request()).toMatchObject({ status: 403, body: { code: 'forbidden' } });
   expect([denied.checks, denied.serviceCalls]).toEqual([1, 0]);
+});
+
+test('the mounted anonymous Book result closes both gates and current subject access after projection', async () => {
+  const at = '2026-12-03T00:00:00.000Z';
+  const clock = () => new Date(at);
+  const groups = ['search', 'search_advanced'];
+  const trace: string[] = [];
+  let revoke: string | undefined;
+  const finalClient = {
+    async query(input: string | { text: string }) {
+      const sql = typeof input === 'string' ? input : input.text;
+      if (sql.includes('transaction_timestamp()')) return { rows: [{ at }] };
+      if (sql.includes('FROM core.partition')) return { rows: [['0', 'local', 'active', null, '1', '0']] };
+      if (sql.includes('FROM access.exposure_opening')) {
+        trace.push('current gates');
+        return { rows: groups.filter((group) => group !== revoke).map((group) => ({ group })) };
+      }
+      throw new Error('Unexpected final query');
+    },
+  } as PoolClient;
+  const pool = {
+    options: {},
+    async connect() {
+      return {
+        async query() {
+          return { rows: [{ open: true, at }] };
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  const access: Access = {
+    async authenticate() {
+      throw new Error('Unexpected authentication');
+    },
+    async authorize(client, actor, action, _resource, _evidence, time) {
+      expect(actor).toEqual({ kind: 'anonymous' });
+      expect(action).toBe('subject:read');
+      trace.push(client === finalClient ? 'current subject' : 'opening subject');
+      if (client !== finalClient) return true;
+      expect(authoritativeTimeValue(time!)).toBe(at);
+      return revoke !== 'subject:read';
+    },
+  };
+  const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32)]]) };
+  const app = searchRoutes(createApp({ pool, access, tokens, clock, requestDeadlineMs: 1_000 }), {
+    pool,
+    access,
+    tokens,
+    routeKey: new Uint8Array(32),
+    clock,
+    async discovery(_principal, request, context) {
+      expect(isBookViewRequest(request)).toBe(true);
+      trace.push('projected');
+      await context.checkBookDisclosure!(finalClient);
+      return { hits: [], kinds: { values: [], next: null, omitted: [] }, next: 'retained', as_of: at };
+    },
+  });
+  app.compile();
+  const filter = {
+    and: [
+      { type: { in: ['schema:Book'] } },
+      { statement: { property: 'schema:keywords', in: ['01a1a000-0000-7000-8000-000000000821'] } },
+      { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 90_000 } } },
+    ],
+  };
+  for (const form of [filter, { and: [filter] }]) {
+    for (const changed of [undefined, ...groups, 'subject:read']) {
+      revoke = changed;
+      trace.length = 0;
+      const response = await app.handle(
+        new Request('http://kernel.test/v1/subjects:search', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ representation: 'discovery-v1', text: 'Atlas', filter: form }),
+        }),
+      );
+      const body = await response.json();
+      expect(trace).toEqual([
+        'opening subject',
+        'projected',
+        'current gates',
+        ...(changed && groups.includes(changed) ? [] : ['current subject']),
+      ]);
+      if (changed) {
+        expect(response.status).toBe(403);
+        expect(body).toMatchObject({ code: changed === 'subject:read' ? 'forbidden' : 'platform_closed' });
+        expect(body).not.toHaveProperty('hits');
+        expect(body).not.toHaveProperty('next');
+      } else {
+        expect(response.status).toBe(200);
+        expect(body).toMatchObject({ hits: [], next: 'retained' });
+      }
+    }
+  }
 });

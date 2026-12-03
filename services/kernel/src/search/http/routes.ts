@@ -43,7 +43,8 @@ import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
 import { admitGroup } from '../../access/gates/admission.ts';
-import { GEO_READ_GATE } from '../../access/gates/catalogue.ts';
+import { GEO_READ_GATE, readExposureGroupsAt } from '../../access/gates/catalogue.ts';
+import { mintReadTime, releaseOperationalTime } from '../../command/command.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
 import type { GroupedReleaseSearchRequest } from '../service-contract.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
@@ -599,6 +600,20 @@ export function searchRoutes<App>(
                     access: ownerAccess,
                     actor,
                     deadline: job.deadline,
+                    ...(needsAdvanced && actor.kind === 'anonymous'
+                      ? {
+                          async checkBookDisclosure(client: Parameters<AccessCheck>[0]) {
+                            const time = await mintReadTime(client, clock);
+                            try {
+                              const groups = await readExposureGroupsAt(client, ['search', 'search_advanced'], time);
+                              if (groups.some((group) => !group.open)) throw new ProblemError('platform_closed');
+                              if (!(await check(client, time))) throw new ProblemError('forbidden');
+                            } finally {
+                              releaseOperationalTime(time);
+                            }
+                          },
+                        }
+                      : {}),
                     ...(body.languages === undefined ? {} : { languages: body.languages }),
                     descriptions: body.descriptions === true,
                     ...(body.spoilerThreshold === undefined
