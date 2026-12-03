@@ -240,7 +240,8 @@ export function HostedBookVisitView({
       : location?.search.view === 'catalogues'
         ? { subjectId: location.catalogueId, cursor: location.search.cursor ?? null }
         : null;
-  const workReturn = bookWorkReturn(location?.search.workReturn, locale);
+  // The originating Contents window owns its locale and cursor.
+  const workReturn = bookWorkReturn(location?.search.workReturn, visit.state === 'ready' ? undefined : locale);
   const catalogueReturn = chooser ? null : bookCatalogueReturn(location?.search ?? {});
   const catalogueScope = chooser ?? catalogueReturn;
   const catalogueIdentity = catalogueScope
