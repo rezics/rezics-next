@@ -106,10 +106,10 @@ export function CollectionMemberSummary({
   );
 }
 
-export function CollectionMemberNote({ note }: { note: string }) {
+export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: string; heading?: 'h3' | 'h4' }) {
   return (
     <section className="min-w-0 space-y-2 border-t border-border pt-4">
-      <h4 className="font-medium">{m.collection_reading_note()}</h4>
+      <Heading className="font-medium">{m.collection_reading_note()}</Heading>
       <p
         data-slot="collection-member-note"
         className="min-w-0 max-w-full whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"

@@ -267,7 +267,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         detail={
           sharedNote ? (
             <>
-              <CollectionMemberNote note={sharedNote} />
+              <CollectionMemberNote note={sharedNote} heading="h3" />
               {inspection}
             </>
           ) : (
