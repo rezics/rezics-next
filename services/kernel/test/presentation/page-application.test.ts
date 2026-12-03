@@ -21,6 +21,7 @@ function fakePorts(overrides: Partial<PageApplicationPorts> = {}): PageApplicati
     characterDocumentProperties: (_release, type, available) =>
       type === 'wd:Q95074' ? [...available].filter((id) => id === 'schema:description').sort() : [],
     activeRelease: async () => null,
+    hasVerifiedReleaseDigest: () => false,
     readItemTypes: async () => new Map(),
     readItemDetails: async () => new Map(),
     readSubjectPageStates: async () => [],

@@ -1570,6 +1570,19 @@ and throughput remain unmeasured.
 [Opening logic](../../../services/kernel/src/presentation/page-application.ts) ·
 [PostgreSQL receipt](../../../.temp/book-page-opening-snapshot/postgres.log)
 
+The Book catalogue closure is assembled once for the exact verified Definitions release selected
+by the current Page Application. Each request observes the current release and copies the
+retained closure into its response. The native Subject admission and independent final Subject
+observation both continue. A paired replay with the bundled release returned the same 175,929
+serialized catalogue bytes on every read. For 24 warm reads of the same Book metadata, assembly
+and serialization used 365.9–396.3 ms of process CPU before reuse and 28.0–28.4 ms with reuse.
+Public and editor Book pages passed the mounted Kernel correctness check on PostgreSQL.
+The Web overview leaves JSON-LD generation to its route head, while the standalone Subject
+renderer still supplies its own graph. Complete click-to-readable latency remains open.
+[Catalogue assembly](../../../services/kernel/src/presentation/catalogue-page-metadata/model.ts) ·
+[Local CPU receipt](../../../.temp/book-detail-definition-work/metadata-timing.log) ·
+[Mounted Book receipt](../../../.temp/book-detail-definition-work/native.log)
+
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests
 the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work
 accounting in production until there is an equivalent justified charge. Change the largest measured

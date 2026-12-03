@@ -37,6 +37,7 @@ export type PageSemanticPort = Readonly<{
     available: readonly string[],
   ): string[];
   activeRelease(pool: Pool | CommandTransaction, deadline?: number): Promise<PageActiveRelease | null>;
+  hasVerifiedReleaseDigest(release: Release, digest: string): boolean;
   readItemTypes(client: PageQueryable, ids: readonly string[]): Promise<Map<string, string>>;
   readItemDetails(client: PageQueryable, ids: readonly string[]): Promise<Map<string, PageItemDetails>>;
   readSubjectPageStates(client: PageQueryable, home: number, ids: readonly string[]): Promise<PageSubjectState[]>;

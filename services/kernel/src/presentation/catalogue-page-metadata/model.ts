@@ -150,3 +150,21 @@ export function cataloguePageMetadata(
     definitions: { types: typeDefinitions, properties },
   };
 }
+
+/** Reuse only the exact Book definitions already pinned by the current request. */
+export function createCataloguePageMetadataReader(
+  verified: (release: Release, digest: string) => boolean,
+): typeof cataloguePageMetadata {
+  let book: { release: Release; digest: string; metadata: CataloguePageMetadata } | undefined;
+  return (release, digest, type) => {
+    if (type !== 'schema:Book' || !release || !digest) return cataloguePageMetadata(release, digest, type);
+    if (book?.release === release && book.digest === digest) return structuredClone(book.metadata);
+    const metadata = cataloguePageMetadata(release, digest, type);
+    if (metadata?.state === 'released' && verified(release, digest)) {
+      book = { release, digest, metadata };
+      // An assembled response never owns or mutates the retained definition.
+      return structuredClone(metadata);
+    }
+    return metadata;
+  };
+}

@@ -37,7 +37,7 @@ import {
   CommandUnavailableError,
   requireAccessDeadline,
 } from '../access/unavailable.ts';
-import { cataloguePageMetadata } from './catalogue-page-metadata/index.ts';
+import { createCataloguePageMetadataReader, type CataloguePageMetadata } from './catalogue-page-metadata/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError, type FieldError } from '../http/problem-error.ts';
 import { SESSION_HEADER } from '../http/request.ts';
@@ -447,6 +447,7 @@ export type PageApplication = Readonly<{
   copyWorkDisclosureOverlay: typeof copyWorkDisclosureOverlay;
   semanticPageView: typeof semanticPageView;
   pageViewerActions: typeof pageViewerActions;
+  cataloguePageMetadata: ReturnType<typeof createCataloguePageMetadataReader>;
   readQuotationPageAuthority(deps: {
     pool: Pool;
     access: Access;
@@ -740,7 +741,7 @@ async function answerPage(
     continuation?: ConfiguredPageRequest['continuation'];
     stream?: string;
     finalGuard?: (session: string | null) => Promise<string | null>;
-    catalogue?: ReturnType<typeof cataloguePageMetadata>;
+    catalogue?: CataloguePageMetadata;
     overlay?: SemanticPageOverlay;
     viewer?: () => Promise<{
       state: 'anonymous' | 'account';
@@ -1297,7 +1298,7 @@ async function readConfiguredPage(
       : [];
   const plannedDocuments = documentRead(resolved.document, subject?.id ?? null, properties, selected?.context.id);
   const pageCatalogue = subject
-    ? cataloguePageMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type)
+    ? application.cataloguePageMetadata(definitionRelease?.release, definitionRelease?.digest, subject.type)
     : undefined;
   const identityOverlay =
     subject && definitionRelease?.release
@@ -1443,6 +1444,7 @@ export function createPageApplication(ports: PageApplicationPorts): PageApplicat
     copyWorkDisclosureOverlay,
     semanticPageView,
     pageViewerActions,
+    cataloguePageMetadata: createCataloguePageMetadataReader(ports.semantic.hasVerifiedReleaseDigest),
     readQuotationPageAuthority,
     readPeopleProducerPageAuthority: (deps: { access: Access; pool: Pool }, actor: Actor, deadline: number) =>
       readPeopleProducerPageAuthority(ports, deps, actor, deadline),
