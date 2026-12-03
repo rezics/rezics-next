@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { UI_LOCALES } from '@rezics/composition';
 import { slug } from '@rezics/definitions/slug';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import {
   createNativeStaticZoneGrowthResources,
   createNativeStaticZonesFixture,
@@ -43,22 +44,17 @@ const copy: Record<(typeof UI_LOCALES)[number], string> = {
   es: 'Una página Zone nativa.',
 };
 
+const lifecycle = new NativeTestLifecycle('native static Zones suite');
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 let fixture: Awaited<ReturnType<typeof createNativeStaticZonesFixture>>;
-const contexts: BrowserContext[] = [];
 
-beforeAll(async () => {
+nativeBeforeAll(lifecycle, 360_000, async () => {
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
   fixture = await createNativeStaticZonesFixture(stack);
-}, 360_000);
-
-afterAll(async () => {
-  for (const context of contexts.splice(0)) await context.close().catch(() => {});
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+});
+nativeAfterAll(lifecycle, 180_000);
 
 async function browserPage(context: BrowserContext, path: string, viewport: { width: number; height: number }) {
   const page = await context.newPage();
@@ -67,12 +63,6 @@ async function browserPage(context: BrowserContext, path: string, viewport: { wi
   await page.goto(`${stack.web}${path}`, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   return page;
-}
-
-async function ownContext(persona: 'anonymous' | 'alice' | 'bob') {
-  const context = await auth.context(persona);
-  if (!contexts.includes(context)) contexts.push(context);
-  return context;
 }
 
 function canonicalPath(page: Page) {
@@ -113,7 +103,7 @@ test('anonymous readers use native static Zone pages, actual subject links, and 
   expect(publicZone.zone).not.toHaveProperty('mounts');
   expect(publicZone.zone).not.toHaveProperty('configuration');
 
-  const anonymous = await ownContext('anonymous');
+  const anonymous = await auth.context('anonymous');
   const phone = await browserPage(anonymous, `/zh-Hans/zones/${fixture.publicZoneId}`, { width: 390, height: 844 });
   await phone.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await phone.getByRole('heading', { level: 1, name: titles['zh-Hans'] }).waitFor();
@@ -183,7 +173,7 @@ test('private and missing Zones are unknown-equivalent, while their native owner
   expect(missingProblem.code).toBe('not_found');
   expect(privateProblem.request_id).not.toBe(missingProblem.request_id);
 
-  const anonymous = await ownContext('anonymous');
+  const anonymous = await auth.context('anonymous');
   const hidden = await browserPage(anonymous, `/en/zones/${fixture.privateZoneId}`, { width: 1280, height: 860 });
   const unknown = await browserPage(anonymous, `/en/zones/${missingId}`, { width: 1280, height: 860 });
   await expect(hidden.locator('main').innerText()).resolves.toBe(await unknown.locator('main').innerText());
@@ -199,7 +189,6 @@ test('private and missing Zones are unknown-equivalent, while their native owner
   expect(await ownerPage.getByRole('button', { name: /scope|mount|prepare|edit/i }).count()).toBe(0);
   expect(await ownerPage.getByRole('searchbox').count()).toBe(0);
   expect((await alice.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
-  if (!contexts.includes(alice.context)) contexts.push(alice.context);
 
   const bob = await auth.signIn('bob');
   const bobPage = bob.context.pages().at(-1)!;
@@ -207,7 +196,6 @@ test('private and missing Zones are unknown-equivalent, while their native owner
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await expect(bobPage.locator('main').innerText()).resolves.toBe(await unknown.locator('main').innerText());
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.privateSentinel);
-  if (!contexts.includes(bob.context)) contexts.push(bob.context);
 });
 
 test('static Zone pages do not offer closed source operations or invoke source-dependent reads', async () => {
@@ -218,7 +206,7 @@ test('static Zone pages do not offer closed source operations or invoke source-d
   expect(saved.configuration.scope).toEqual([]);
   expect(saved.mounts).toEqual([]);
 
-  const anonymous = await ownContext('anonymous');
+  const anonymous = await auth.context('anonymous');
   const page = await browserPage(anonymous, `/en/zones/${fixture.publicZoneId}`, { width: 1280, height: 860 });
   expect(await page.getByRole('searchbox').count()).toBe(0);
   expect(await page.getByRole('button', { name: /mount|scope|save|prepare|union|direct/i }).count()).toBe(0);
@@ -286,7 +274,6 @@ test('current Zone takedown removes protected copy from page and metadata for th
   await alicePage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(previousResponse?.status()).toBe(200);
   await alicePage.getByText(fixture.protectedSentinel, { exact: true }).waitFor();
-  if (!contexts.includes(alice.context)) contexts.push(alice.context);
 
   const originalPage = await stack.kernel(
     `/v1/zones/${fixture.publicZoneId}:readPage`,
@@ -358,5 +345,4 @@ test('current Zone takedown removes protected copy from page and metadata for th
   await bobPage.reload({ waitUntil: 'domcontentloaded' });
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.protectedSentinel);
-  if (!contexts.includes(bob.context)) contexts.push(bob.context);
 });
