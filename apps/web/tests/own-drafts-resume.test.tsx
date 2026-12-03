@@ -400,6 +400,70 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
   }
 });
 
+test('comparison tables identify their draft source and remain keyboard focusable', async () => {
+  const { OwnDraftBodyPreview } = await import('../src/threads/own-drafts/body-preview');
+  const fixture = await mountOwnDrafts();
+  const table = () => ({
+    type: 'table',
+    attrs: { lang: 'ja' },
+    content: [
+      {
+        type: 'tableRow',
+        content: ['Column A', 'Column B'].map((text) => ({
+          type: 'tableHeader',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+        })),
+      },
+    ],
+  });
+  const prose = fromPlainText('Same body', 'blocks');
+  const document = {
+    ...prose,
+    doc: withDocumentIds({ ...prose.doc, content: [...prose.doc.content!, table(), table()] }),
+  };
+  const sources = ['server', 'browser', 'readback'] as const;
+  try {
+    await fixture.renderComponent(
+      createElement(
+        'div',
+        null,
+        sources.map((source) =>
+          createElement(OwnDraftBodyPreview, {
+            key: source,
+            document,
+            source,
+            visitKey: source,
+            documentLanguage: 'ja',
+            locale: 'en',
+            current: () => true,
+          }),
+        ),
+      ),
+    );
+    const regions = [...fixture.host.querySelectorAll<HTMLElement>('.wide-document-table-scroll[role="region"]')];
+    expect(regions).toHaveLength(6);
+    const linkedText = (element: HTMLElement, attribute: string) => {
+      const id = element.getAttribute(attribute);
+      return id ? fixture.window.document.getElementById(id)?.textContent : undefined;
+    };
+    expect(regions.map((region) => linkedText(region, 'aria-labelledby'))).toEqual(
+      [m.own_drafts_server_source(), m.own_drafts_browser_source(), m.own_drafts_readback_heading()].flatMap((name) => [
+        `${name} · ${m.wide_document_table_title()} 1`,
+        `${name} · ${m.wide_document_table_title()} 2`,
+      ]),
+    );
+    for (const region of regions) {
+      expect(linkedText(region, 'aria-describedby')).toBe(m.wide_document_table_scroll());
+      expect(region.querySelector('th')?.textContent).toBe('Column A');
+      expect(region.tabIndex).toBe(0);
+      region.focus();
+      expect(fixture.window.document.activeElement).toBe(region);
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('equal preview replacement retires disclosure, a wide inspector and late clipboard focus', async () => {
   const { OwnDraftBodyPreview } = await import('../src/threads/own-drafts/body-preview');
   const fixture = await mountOwnDrafts();

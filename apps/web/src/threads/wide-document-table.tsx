@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { WideDocumentDescriptor } from './wide-document-reading';
@@ -11,6 +11,7 @@ export function WideDocumentTable({
   language,
   direction,
   locale,
+  regionLabel,
   onInspect,
 }: {
   descriptor: WideDocumentDescriptor;
@@ -19,9 +20,13 @@ export function WideDocumentTable({
   language?: string | undefined;
   direction?: 'ltr' | 'rtl' | 'auto' | undefined;
   locale: string;
+  regionLabel?: string | undefined;
   onInspect: (inspection: WideDocumentInspection, trigger: HTMLButtonElement) => void;
 }) {
   const options = { locale: locale as never };
+  const labelId = useId();
+  const hintId = `${labelId}-hint`;
+  const scrollHint = m.wide_document_table_scroll({}, options);
   return (
     <section className="wide-document-table" data-slot="wide-document-table">
       <div className="wide-document-table-actions">
@@ -36,10 +41,18 @@ export function WideDocumentTable({
           {m.wide_document_table_inspect({}, options)}
         </Button>
       </div>
+      {regionLabel ? (
+        <span lang={locale} hidden>
+          <span id={labelId}>{regionLabel}</span>
+          <span id={hintId}>{scrollHint}</span>
+        </span>
+      ) : null}
       <div
         className="document-table-scroll wide-document-table-scroll"
         role="region"
-        aria-label={m.wide_document_table_scroll({}, options)}
+        aria-label={regionLabel ? undefined : scrollHint}
+        aria-labelledby={regionLabel ? labelId : undefined}
+        aria-describedby={regionLabel ? hintId : undefined}
         tabIndex={0}
         lang={language}
         dir={direction}
