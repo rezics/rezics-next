@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/public-profile-report-evidence-codex.md",
+      "topic": "public-profile-report-evidence",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/publication-frequency-rolling-window-codex.md",
       "topic": "publication-frequency-rolling-window",
       "researcher": "codex",
