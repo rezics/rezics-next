@@ -603,6 +603,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   const queried = { consumer, snapshot: { kind: 'pit' as const, observation: 'book-observation', pit: 'book-pit' } };
   const calls: string[] = [];
   const deadline = Date.now() + 30_000;
+  let releaseDigest = bundledDigest;
   let refuseCapability = false;
   let combinedClose = true;
   let holdFreshness: Promise<void> | undefined;
@@ -663,12 +664,12 @@ test('default Book Discovery finishes current authority before closing an exhaus
   });
   const createRuntime = publicRuntime.createDefaultPublicFilterRuntime;
   spies.push(
-    spyOn(ownerRegistry, 'readBookDiscoveryScope').mockResolvedValue({
+    spyOn(ownerRegistry, 'readBookDiscoveryScope').mockImplementation(async () => ({
       scope,
       head: 1,
       release: bundledRelease,
-      digest: bundledDigest,
-    }),
+      digest: releaseDigest,
+    })),
     spyOn(hydration, 'createNativeDiscoveryRegistry').mockImplementation(() => registry()),
     spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async (_pool, _route, _source, options) => ({
       ...registry(options?.ownerAdapters),
@@ -803,20 +804,15 @@ test('default Book Discovery finishes current authority before closing an exhaus
       after: kindFrontier,
     });
     const legacyKindCursor = await encodeSearchCursor(keys, kindBinding, { generation: 1, after: kindFrontier }, now);
-    const legacyHitCursor = await encodeDiscoveryCursor(
-      keys,
-      binding,
-      {
-        release: bundledDigest,
-        registry: digest,
-        queried,
-        after: [],
-        retained: { execution: 'execution', consumed: 1 },
-      },
-      now,
-    );
+    const retained = {
+      release: bundledDigest,
+      registry: digest,
+      queried,
+      after: [],
+      retained: { execution: 'execution', consumed: 1 },
+    };
     const continuations = [
-      { ...request, cursor: legacyHitCursor },
+      { ...request, cursor: await encodeDiscoveryCursor(keys, binding, retained, now) },
       { ...request, kindPage: { limit: 1, cursor: legacyKindCursor } },
     ];
     for (const next of continuations) {
@@ -826,6 +822,38 @@ test('default Book Discovery finishes current authority before closing an exhaus
       await continuation.close();
     }
     expect(closeFences).toEqual([true, undefined, undefined]);
+
+    const formerCardProperties = ['schema:author', 'schema:genre', 'schema:datePublished'];
+    const previous = { ...binding, request: { ...binding.request, properties: formerCardProperties } };
+    const explicitHitCursor = await encodeDiscoveryCursor(keys, previous, retained, now);
+    const explicitKindCursor = await encodeSearchCursor(
+      keys,
+      { ...previous, operation: kindBinding.operation },
+      { generation: 1, after: kindFrontier },
+      now,
+    );
+    const explicitContinuations = [
+      { ...request, cursor: explicitHitCursor },
+      { ...request, kindPage: { limit: 1, cursor: explicitKindCursor } },
+    ];
+    for (const next of explicitContinuations) {
+      const continuation = await open(next);
+      expect((await continuation.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      await continuation.finish();
+      await continuation.close();
+      await expect(open({ ...next, properties: [...formerCardProperties].reverse() })).rejects.toMatchObject({
+        code: 'invalid_request',
+      });
+      await expect(open({ ...next, text: 'a different book' })).rejects.toMatchObject({ code: 'invalid_request' });
+    }
+
+    const beforeReleaseMove = queries;
+    releaseDigest = bundledDigest + '-changed';
+    for (const next of [...continuations, ...explicitContinuations])
+      await expect(open(next)).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(queries).toBe(beforeReleaseMove);
+    releaseDigest = bundledDigest;
+
     // The omitted Review keeps the same displayed state, but its position changes.
     reviewState = 'preparing';
     const beforeRefusal = queries;
@@ -872,6 +900,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const finishFreshness = deferred();
     const cardStarted = deferred();
     const finishCardOpen = deferred();
+    const bookFacts = { 'schema:wordCount': [{ kind: 'quantity' as const, amount: 120_000, unit: '1' }] };
     let figureReads = 0;
     let updateFigure = false;
     spies.push(
@@ -899,7 +928,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
         return {
           async finish() {
             calls.push('card-close');
-            return new Map([[id, { id, facts: {} }]]);
+            return new Map([[id, { id, facts: bookFacts }]]);
           },
         };
       }),
@@ -940,7 +969,8 @@ test('default Book Discovery finishes current authority before closing an exhaus
       finishCardOpen.resolve();
       await page.catch(() => {});
     }
-    expect(await page).toMatchObject({ hits: [{ key, facts: {}, figure: { mean: 7, score: 6 } }], next: null });
+    const result = await page;
+    expect(result).toMatchObject({ hits: [{ key, facts: bookFacts, figure: { mean: 7, score: 6 } }], next: null });
     expect(calls).toEqual([
       'freshness',
       'card-open',
@@ -951,6 +981,11 @@ test('default Book Discovery finishes current authority before closing an exhaus
       'capability',
       'close-exhausted',
     ]);
+    figureReads = 0;
+    const oldPage = await discovery.search('anonymous', { ...request, properties: formerCardProperties }, readContext);
+    expect(oldPage.hits).toEqual(result.hits);
+    expect(oldPage.next).toBe(result.next);
+
     calls.length = 0;
     figureReads = 0;
     updateFigure = true;

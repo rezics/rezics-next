@@ -1,8 +1,8 @@
 import type { KernelClient } from '@rezics/client';
-import { facetProperties } from '@rezics/filter';
+import { searchCardProperties } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
-import { bookCatalogueSearchRequest, realmSearchRequest } from './search-request';
+import { bookCatalogueSearchRequest, isFilteredBookSearch, realmSearchRequest } from './search-request';
 import { applicableRefinementProperties, refinementProperties, type RefinementApplicability } from './refinement/model';
 import { readFacetPage, facetProblem, refinementKey, type FacetState, type RequestedFacet } from './refinement/request';
 import { scopedRefinementRequests } from './refinement/scoped-refinement';
@@ -31,44 +31,12 @@ import type {
 } from './search-query-contract';
 import type { SearchLoaderDeps } from './search-params';
 
-const FACT_PROPERTIES = 2;
-const YEAR_PROPERTIES = 4;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function allowedType(release: Release, type: unknown): type is string {
   return typeof type === 'string' && Object.hasOwn(release.types, type) && isRecord(release.types[type]);
-}
-
-/** Properties whose values a result row can show: items, years, quantities and codes with a declared pattern. */
-export function factProperties(release: Release, type: string): string[] {
-  return facetProperties(release, [type])
-    .filter((property) => {
-      const definition = Object.hasOwn(release.properties, property) ? release.properties[property] : undefined;
-      if (!definition) return false;
-      if (['wikibase-item', 'time', 'quantity'].includes(definition.datatype)) return true;
-      return definition.datatype === 'string' && !!definition.value?.pattern;
-    })
-    .slice(0, FACT_PROPERTIES);
-}
-
-/**
- * Time properties that give a hit its year: the type's own first one, or on a search across types the first of
- * every returnable type, so each result can show a year without more than four properties in the request.
- */
-export function yearProperties(release: Release, type?: string): string[] {
-  const candidates = type
-    ? facetProperties(release, [type])
-    : Object.keys(release.types).flatMap((id) => facetProperties(release, [id]));
-  const found = new Set<string>();
-  for (const property of candidates) {
-    if (found.size >= (type ? 1 : YEAR_PROPERTIES)) break;
-    const definition = Object.hasOwn(release.properties, property) ? release.properties[property] : undefined;
-    if (definition?.datatype === 'time') found.add(property);
-  }
-  return [...found];
 }
 
 /** Keep the page's pure request state available to secondary Search operations such as kind traversal. */
@@ -189,35 +157,6 @@ async function readSearch(
       fetch: { signal, cache: 'no-store' },
     });
 
-  // The ordinary catalogue request has no display-definition operands.
-  const [release, bookOutcome] = await Promise.all([
-    Promise.resolve()
-      .then(() => adapters.readRelease())
-      .catch(() => undefined),
-    bookRequest && hasSearch ? readSearchOutcome(bookRequest, sendSearch, signal, 'subjects') : undefined,
-  ]);
-  const knownType = release && allowedType(release, type) ? type : undefined;
-  const selectedSemanticKinds =
-    release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
-  const years = release
-    ? knownType
-      ? yearProperties(release, knownType)
-      : selectedSemanticKinds
-        ? [...new Set(selectedSemanticKinds.flatMap((kind) => yearProperties(release, kind)))].slice(0, YEAR_PROPERTIES)
-        : yearProperties(release)
-    : [];
-  const properties = release
-    ? [
-        ...new Set([
-          ...(knownType
-            ? factProperties(release, knownType)
-            : (selectedSemanticKinds?.flatMap((kind) => factProperties(release, kind)) ?? [])),
-          ...years,
-        ]),
-      ].slice(0, 4)
-    : [];
-  const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
-  const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
   let refinementRequests: ReturnType<typeof scopedRefinementRequests> | undefined;
   if (bookRequest === null) {
     try {
@@ -227,15 +166,40 @@ async function readSearch(
     }
   }
   const body = refinementRequests?.search;
+  const filteredBookRequest =
+    body &&
+    data.representation !== 'subjects-v1' &&
+    reader === undefined &&
+    data.reader === undefined &&
+    isFilteredBookSearch(queryState)
+      ? body
+      : undefined;
+  const earlyRequest = bookRequest ?? filteredBookRequest;
+  const [release, earlyOutcome] = await Promise.all([
+    Promise.resolve()
+      .then(() => adapters.readRelease())
+      .catch(() => undefined),
+    earlyRequest && hasSearch
+      ? readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
+      : undefined,
+  ]);
+  const knownType = release && allowedType(release, type) ? type : undefined;
+  const selectedSemanticKinds =
+    release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
+  const { years, properties } = release
+    ? searchCardProperties(release, knownType ? [knownType] : selectedSemanticKinds)
+    : { years: [], properties: [] };
+  const refinementTypes = knownType ?? (data.facetValues.type?.length ? data.facetValues.type : selectedSemanticKinds);
+  const roster = release && !data.geo ? refinementProperties(release, refinementTypes) : [];
   const realmRatingUnavailable = data.sort === 'rating' && data.ratingPopulation !== undefined;
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
     ? (async () => {
         // No installed Content complete-order adapter exists yet. Never ask Global Search and relabel it.
         if (realmRatingUnavailable) return { recovery: { status: 'unavailable' } as SearchRecoveryState };
-        if (bookOutcome) {
+        if (earlyOutcome) {
           signal.throwIfAborted();
-          return bookOutcome;
+          return earlyOutcome;
         }
         if (!body) return { recovery: { status: 'invalid' } as SearchRecoveryState };
         if (realmCatalogue || data.geo) {

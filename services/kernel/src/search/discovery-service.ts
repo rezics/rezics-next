@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
-import type { FilterRelease } from '@rezics/filter';
+import { searchCardProperties, type FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { snapshotReadActor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
@@ -442,6 +442,50 @@ function executeDiscoverySearch(
       request: { ...admitted.bindingRequest, spaceObservation: spacePopulation?.observation ?? null },
     };
     const now = config.now();
+    let cursorRequest: typeof binding.request | undefined;
+    const decodeCursor = async <Result extends { ok: boolean; reason?: 'expired' | 'invalid' }>(
+      operation: string,
+      decode: (candidate: typeof binding) => Promise<Result>,
+    ): Promise<Result> => {
+      const current = { ...binding, operation, request: cursorRequest ?? binding.request };
+      const result = await decode(current);
+      if (result.ok) cursorRequest = current.request;
+      if (
+        result.ok ||
+        result.reason !== 'invalid' ||
+        cursorRequest ||
+        principal !== 'anonymous' ||
+        request.properties !== undefined ||
+        typeof request.text !== 'string' ||
+        request.kindCountLeaf !== undefined ||
+        admitted.textField !== undefined ||
+        request.spaceId !== undefined
+      )
+        return result;
+
+      // The old anonymous Book overlay sent a release-derived list for card fields that the native
+      // mixed result already supplies. Keep every other part of a retained request bound as before.
+      const filter = admitted.filter;
+      if (
+        !filter ||
+        !('and' in filter) ||
+        filter.and.length !== 3 ||
+        !filter.and.some((leaf) => 'type' in leaf && leaf.type.in.length === 1 && leaf.type.in[0] === 'schema:Book') ||
+        !filter.and.some(
+          (leaf) => 'statement' in leaf && leaf.statement.property === 'schema:keywords' && 'in' in leaf.statement,
+        ) ||
+        !filter.and.some(
+          (leaf) => 'statement' in leaf && leaf.statement.property === 'schema:wordCount' && 'range' in leaf.statement,
+        )
+      )
+        return result;
+      const { properties } = searchCardProperties(release, ['schema:Book']);
+      if (!properties.length) return result;
+      const previous = { ...binding.request, properties };
+      const legacy = await decode({ ...current, request: previous });
+      if (legacy.ok) cursorRequest = previous;
+      return legacy;
+    };
     const nativeContext = { deadline: context.deadline };
     const prepare = (job: PublicFilterConsumerJob) =>
       config.prepare ? config.prepare(job) : config.consumer.repairStep(job, nativeContext);
@@ -466,12 +510,10 @@ function executeDiscoverySearch(
       let kindAfter = '';
       let kindPhysical: string | undefined;
       let terminalDirectory: { generation: number; scope: string } | undefined;
-      if (request.kindPage?.cursor) {
-        const token = await decodeSearchCursor(
-          config.keys,
-          { ...binding, operation: `${binding.operation}.kinds` },
-          request.kindPage.cursor,
-          now,
+      const kindCursor = request.kindPage?.cursor;
+      if (kindCursor) {
+        const token = await decodeCursor(`${binding.operation}.kinds`, (candidate) =>
+          decodeSearchCursor(config.keys, candidate, kindCursor, now),
         );
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/kindPage/cursor');
@@ -490,8 +532,11 @@ function executeDiscoverySearch(
           throw new ProblemError('search_restart_required');
         kindAfter = token.after[2];
       }
-      if (request.cursor) {
-        const token = await decodeDiscoveryCursor(config.keys, binding, request.cursor, now);
+      const hitCursor = request.cursor;
+      if (hitCursor) {
+        const token = await decodeCursor(binding.operation, (candidate) =>
+          decodeDiscoveryCursor(config.keys, candidate, hitCursor, now),
+        );
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/cursor');
         checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));

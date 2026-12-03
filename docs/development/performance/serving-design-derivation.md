@@ -1549,6 +1549,17 @@ are usable, retries a sidebar restart and checks both current and retired revoca
 [Overlay interaction check](../../../apps/web/tests/search-window-journey.test.tsx#L422) ·
 [Installed fixture assertion](../../../services/kernel/test/search/book-word-filter-http.test.ts#L229)
 
+The ordinary anonymous Web submission for a title, tags and word count now sends its single mixed
+Search request while display Definitions are still pending. The exact predicates and native card
+facts keep their owners. New opaque cursors bind the omitted properties. The reader can continue a
+same-release cursor sealed with the prior exact ordered Web property list without a second HTTP
+request. Kind continuation retains the original response options, including page size and descriptions.
+The delayed Definitions control observes one ranked request for both first page and continuation
+before the release resolves. The native boundary control preserves result facts and rejects changed
+query bindings and retired releases. Installed page latency and useful throughput remain open.
+[Web dispatch control](../../../apps/web/tests/search-application.test.ts) ·
+[Native retained cursor control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
+
 First compare the two paths with a delayed options response, a session or scope revocation before
 result disclosure, a release or ranked-cursor change, and an independent facet-cursor restart. Reject
 early page release if any of the old invalidations exposes an unauthorized or unproved result under the

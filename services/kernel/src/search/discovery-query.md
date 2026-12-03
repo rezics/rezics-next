@@ -71,6 +71,14 @@ inside that tree. The hit cursor is bound to the principal, admitted request, re
 metadata cursor pages the fixed configured-kind directory independently and never removes unshown kinds from hit
 search.
 
+The ordinary anonymous Book submission with a literal title, top-level Book type, tags and word-count range
+can omit display properties. Mixed Book cards obtain their released facts through current native disclosure.
+When an omitted request continues a page previously issued with the Web card defaults, Search can authenticate
+the retained token with that exact same-release ordered list. It preserves the actor, predicates, all other
+options, release and registry checks. Explicit property lists still use their own strict binding. An authenticated
+continuation with a changed release still restarts. Newly issued cursors use the properties from the current
+request, including omission.
+
 A filter picker can send `kindPage: { metadataOnly: true, limit, cursor? }` with the Discovery representation and
 optional languages. The Search gate and current read authorization apply on each page. The directory reads the
 active generation and verified release, checks owner readiness and the live alias, and confirms the observation

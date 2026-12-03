@@ -65,6 +65,58 @@ test.each([false, true])('ordinary catalogue Search overlaps display definitions
   expect(searches).toEqual(submitted);
 });
 
+test.each([undefined, 'retained-book-page'])(
+  'filtered Book dispatches with unresolved display definitions, cursor = %s',
+  async (cursor) => {
+    const release = Promise.withResolvers<typeof bundledRelease>();
+    const searches: Array<Parameters<KernelClient['subjects']['$search']['post']>[0]> = [];
+    const app = createSearchApplication({
+      readRelease: () => release.promise,
+      requestLanguages: () => ['en'],
+      createClient: () =>
+        ({
+          subjects: {
+            $search: {
+              async post(body: (typeof searches)[number]) {
+                searches.push(body);
+                return {
+                  status: 200,
+                  data: {
+                    ...discoveryExample,
+                    hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book'),
+                    applicability: { type: 'all', statement: 'all' },
+                    next: cursor ? null : 'retained-book-page',
+                    bookDisclosureChecked: true,
+                  },
+                };
+              },
+            },
+          },
+        }) as unknown as KernelClient,
+    });
+    const page = app.read(
+      {
+        query: 'Atlas',
+        type: 'schema:Book',
+        locale: 'en',
+        facetValues: { 'schema:keywords': ['01a1a000-0000-7000-8000-000000000821'] },
+        ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
+        ...(cursor ? { cursor } : {}),
+        deferBookFacets: true,
+      },
+      { signal: new AbortController().signal },
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const submitted = searches.slice();
+    release.resolve(bundledRelease);
+    expect(await page).toMatchObject({
+      discovery: { status: 'ready', page: { next: cursor ? null : 'retained-book-page' } },
+    });
+    expect(submitted).toHaveLength(1);
+    expect(searches).toEqual(submitted);
+  },
+);
+
 test('filtered Book windows request visible facet options and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {
