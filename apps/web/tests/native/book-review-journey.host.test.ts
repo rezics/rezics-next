@@ -131,15 +131,31 @@ nativeTest(
         subjectId: book.id,
         boardId: realm.boardId,
       })}`;
-      evidence.stage = 'verify the exact review destination refuses an ordinary nonmember';
-      const beforeJoin = await requestNativeCommunity(stack, 'alice', 'GET', destination);
-      expect(beforeJoin.status).toBe(200);
-      expect(beforeJoin.data).toMatchObject({
+      evidence.stage = 'verify the exact review destination refuses an anonymous caller';
+      const anonymousDestination = await requestNativeCommunity(stack, 'anonymous', 'GET', destination);
+      expect(anonymousDestination.status).toBe(200);
+      expect(anonymousDestination.data).toEqual({
         state: 'denied',
         viewer: { state: 'denied' },
+        context: null,
+        items: [],
+        next: null,
+      });
+
+      evidence.stage = 'verify the public review Board admits the ordinary author before Join';
+      const authorDestination = await requestNativeCommunity(stack, 'alice', 'GET', destination);
+      expect(authorDestination.status).toBe(200);
+      expect(authorDestination.data).toMatchObject({
+        state: 'choices',
+        viewer: { state: 'current' },
         context: { subject: { id: book.id }, realm: { id: realm.realmId } },
       });
-      expect(beforeJoin.data.items).toEqual([]);
+      expect(authorDestination.data.items).toHaveLength(1);
+      expect(authorDestination.data.items[0]).toMatchObject({
+        id: realm.boardId,
+        actions: { createReview: 'allowed' },
+        native: { kind: 'review', boardId: realm.boardId, subjectIds: [book.id] },
+      });
 
       evidence.stage = 'sign in the ordinary author and separate reader';
       const authorVisit = await auth.signIn('alice', { sessionOnly: true });
@@ -150,6 +166,7 @@ nativeTest(
       const reviewer = readerVisit.continueOnPage();
       writer.setDefaultTimeout(30_000);
       reviewer.setDefaultTimeout(30_000);
+      // Join establishes membership for the Book picker's joined-Realm list.
       await joinQuestionRealm({
         page: writer,
         web: stack.web,
@@ -157,21 +174,6 @@ nativeTest(
         activate: (control) => control.click(),
         waitForMembership: (expected) => waitForRealmMembership(stack, realm.realmId, 'alice', expected),
         stage: (stage) => (evidence.stage = stage),
-      });
-
-      evidence.stage = 'verify the public review Board admits the joined author';
-      const afterJoin = await requestNativeCommunity(stack, 'alice', 'GET', destination);
-      expect(afterJoin.status).toBe(200);
-      expect(afterJoin.data).toMatchObject({
-        state: 'choices',
-        viewer: { state: 'current' },
-        context: { subject: { id: book.id }, realm: { id: realm.realmId } },
-      });
-      expect(afterJoin.data.items).toHaveLength(1);
-      expect(afterJoin.data.items[0]).toMatchObject({
-        id: realm.boardId,
-        actions: { createReview: 'allowed' },
-        native: { kind: 'review', boardId: realm.boardId, subjectIds: [book.id] },
       });
 
       evidence.stage = 'choose the exact Realm and review Board from Book Overview';
