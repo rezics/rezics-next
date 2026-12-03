@@ -1,6 +1,75 @@
 import { expect } from 'bun:test';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
+import { prepareLibraryDirectory } from './library-directory-readiness.ts';
 import type { NativeWebStack } from './stack.ts';
+
+type LibraryNavigationOwner = { accountId: string; authorization: string };
+type LibraryNavigationPersona = 'alice' | 'bob';
+
+export function libraryNavigationCollectionsPath(accountId: string) {
+  return `/v1/collections?curatorAccountId=${encodeURIComponent(accountId)}&limit=100`;
+}
+
+export async function prepareLibraryNavigationDirectory(
+  stack: NativeWebStack,
+  owner: LibraryNavigationOwner,
+  persona: LibraryNavigationPersona,
+  signal: AbortSignal,
+) {
+  const collectionId = await prepareLibraryDirectory(stack, owner.accountId, signal);
+  console.log(
+    `Native Library owner directory ready: ${JSON.stringify({
+      path: libraryNavigationCollectionsPath(owner.accountId),
+      persona,
+      phase: 'ready',
+      pendingPin: false,
+      logicalEverything: collectionId !== null,
+    })}`,
+  );
+}
+
+export async function readLibraryNavigationOwnerCollections(
+  stack: NativeWebStack,
+  owner: LibraryNavigationOwner,
+  persona: LibraryNavigationPersona,
+) {
+  const path = libraryNavigationCollectionsPath(owner.accountId);
+  const headers = { authorization: owner.authorization };
+  const response = await stack.kernel(path, { headers }, persona);
+  if (response.status === 200) return response;
+
+  const contentType = response.headers.get('content-type');
+  const problem: unknown = contentType?.startsWith('application/problem+json')
+    ? await response.json().catch(() => null)
+    : null;
+  const exposure =
+    response.status === 503
+      ? await stack
+          .kernel('/v1/platform/exposure', { headers, signal: AbortSignal.timeout(5_000) }, persona)
+          .then(async (result) => {
+            const body = (await result.json().catch(() => null)) as { admitted?: unknown } | null;
+            const groups = Array.isArray(body?.admitted) ? body.admitted : null;
+            return {
+              status: result.status,
+              collections: groups?.includes('collections') ?? null,
+              personalLibrary: groups?.includes('personal_library') ?? null,
+            };
+          })
+          .catch(() => null)
+      : undefined;
+  throw new Error(
+    `Native Library owner directory expected 200: ${JSON.stringify({
+      method: 'GET',
+      path,
+      persona,
+      status: response.status,
+      contentType,
+      retryAfter: response.headers.get('retry-after'),
+      problem,
+      exposure,
+    })}`,
+  );
+}
 
 /** Unique typed Global grant on the mounted createGrantCommands path; must return 201.
  * Matches grant-routes: PLATFORM_RESOURCE, account subject, open interval, governor bearer.

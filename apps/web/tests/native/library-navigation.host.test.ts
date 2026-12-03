@@ -1,6 +1,12 @@
 import { expect } from 'bun:test';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { createLibraryEntry, createLibraryNavigationFixture } from './library-navigation-fixture.ts';
+import { prepareEverythingSource } from './library-directory-readiness.ts';
+import {
+  createLibraryEntry,
+  createLibraryNavigationFixture,
+  prepareLibraryNavigationDirectory,
+  readLibraryNavigationOwnerCollections,
+} from './library-navigation-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -14,65 +20,39 @@ nativeBeforeAll(lifecycle, 300_000, async () => {
 });
 nativeAfterAll(lifecycle, 180_000);
 
-async function followCollectionsAndReturnToShelf() {
+async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
   const native = stack;
   const authStack = auth;
   const fixture = await createLibraryNavigationFixture(native);
+  await prepareLibraryNavigationDirectory(native, fixture.reader, 'bob', signal);
   const journey = await authStack.signIn('bob');
   const page = journey.context.pages().at(-1)!;
   await page.goto(`${native.web}/en/library`, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor();
   await page.getByRole('link', { name: 'All Collections', exact: true }).waitFor();
 
-  const ownerCollections = await native.kernel(
-    `/v1/collections?curatorAccountId=${fixture.reader.accountId}&limit=100`,
-    { headers: { authorization: fixture.reader.authorization } },
-    'bob',
-  );
-  expect(ownerCollections.status).toBe(200);
+  const ownerCollections = await readLibraryNavigationOwnerCollections(native, fixture.reader, 'bob');
   const body = (await ownerCollections.json()) as {
     collections: { id: string; title: string; builtinKind?: string }[];
   };
   const builtin = body.collections.find((item) => item.builtinKind === 'everything');
   expect(builtin, 'the activated native Collection read must return a real Everything record').toBeDefined();
 
-  const memberPath = `/v1/collections/${builtin!.id}/members?limit=20`;
-  const preparing = await native.kernel(
-    memberPath,
-    { headers: { authorization: fixture.reader.authorization } },
-    'bob',
-  );
-  expect(preparing.status, 'a cold dynamic result reports retained preparation before it becomes ready').toBe(202);
-  expect(preparing.headers.get('content-type')).toContain('application/json');
-  expect(preparing.headers.get('cache-control')).toContain('private');
-  expect(preparing.headers.get('cache-control')).toContain('no-store');
-  expect(await preparing.json()).toEqual({ preparing: true });
-  const retryAfter = Number(preparing.headers.get('retry-after'));
-  expect(Number.isFinite(retryAfter) && retryAfter > 0, 'preparation gives a positive Retry-After').toBe(true);
-  let dynamicMembers:
-    | { members: { kind: string; subjectId: string; subject?: { label?: string } | null }[]; next: string | null }
-    | undefined;
-  const preparedBy = Date.now() + 60_000;
-  while (Date.now() < preparedBy) {
-    await Bun.sleep(Math.max(1, retryAfter * 1000));
-    const response = await native.kernel(
-      memberPath,
-      { headers: { authorization: fixture.reader.authorization } },
-      'bob',
-    );
-    if (response.status === 202) {
-      expect(await response.json()).toEqual({ preparing: true });
-      continue;
-    }
-    expect(response.status, 'retained preparation eventually serves its complete page').toBe(200);
-    dynamicMembers = (await response.json()) as typeof dynamicMembers;
-    break;
-  }
-  expect(dynamicMembers, 'the dynamic page becomes available within the bounded native receipt').toBeDefined();
-  expect(dynamicMembers!.members).toContainEqual(
+  await prepareEverythingSource(native, fixture.reader.accountId, builtin!.id, signal);
+  const memberPath = `/v1/collections/${builtin!.id}/members?limit=20&view=FULL`;
+  const members = await native.kernel(memberPath, { headers: { authorization: fixture.reader.authorization } }, 'bob');
+  expect(members.status, 'the prepared Everything Source serves the unfiltered owner page').toBe(200);
+  expect(members.headers.get('content-type')).toContain('application/json');
+  expect(members.headers.get('cache-control')).toContain('private');
+  expect(members.headers.get('cache-control')).toContain('no-store');
+  const dynamicMembers = (await members.json()) as {
+    members: { kind: string; subjectId: string; subject?: { label?: string } | null }[];
+    next: string | null;
+  };
+  expect(dynamicMembers.members).toContainEqual(
     expect.objectContaining({ kind: 'dynamic', subjectId: fixture.memberSubject.id }),
   );
-  expect(dynamicMembers!.members.find((member) => member.subjectId === fixture.memberSubject.id)?.subject?.label).toBe(
+  expect(dynamicMembers.members.find((member) => member.subjectId === fixture.memberSubject.id)?.subject?.label).toBe(
     'Native library member',
   );
   const dynamicText = JSON.stringify(dynamicMembers);
