@@ -18,6 +18,7 @@ const deviceViewerKey = 'rezics:studio-device-viewer:v1';
 const passphrase = 'Daily work follows the tide';
 const baseTitle = 'The ferry schedule';
 const baseText = 'The ferry waited at the harbor steps.';
+const preparedTitle = 'The ferry schedule, prepared for recovery';
 const localTitle = 'The ferry schedule, device notes';
 const localSuffix = ' Keep the extra stop.';
 const offlineTitle = 'The ferry schedule, revised on this device';
@@ -215,10 +216,27 @@ nativeTest(
       expect(await exactHead.text()).toContain(original.revisionId);
       expect(await first.evaluate(() => navigator.onLine)).toBe(false);
       await expectPage(panel.getByRole('status')).toHaveText('Device draft protection is active.');
-      await first.waitForFunction(async () => {
-        const worker = await navigator.serviceWorker.getRegistration('/studio-offline/');
-        return worker?.active?.state === 'activated';
-      });
+      await expectPage
+        .poll(() =>
+          first.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration('/studio-offline/');
+            return registration?.active?.state;
+          }),
+        )
+        .toBe('activated');
+      const preparation = panel.locator('[data-slot="studio-device-offline-preparation"]');
+      await expectPage(preparation.getByText('The offline editor is ready.', { exact: true })).toBeVisible();
+      // Establish both shell readiness and a committed device copy before interrupting transport.
+      await studioTitle(first).fill(preparedTitle);
+      const recovery = panel.getByRole('link', { name: 'Open or bookmark the offline draft', exact: true });
+      await expectPage(recovery).toBeVisible();
+      const bookmark = await recovery.getAttribute('href');
+      if (!bookmark) throw new Error('Native Studio recovery link omitted its address');
+      const bookmarkUrl = new URL(bookmark, studioHref);
+      expect(bookmarkUrl.origin).toBe(origin);
+      expect(bookmarkUrl.pathname).toBe('/studio-offline/');
+      expect(new URLSearchParams(bookmarkUrl.hash.slice(1)).get('postId')).toBe(postId);
+      const offlineHref = bookmarkUrl.href;
       await setStudioConnectivityHint(context, origin, false);
       await setStudioTransport(context, origin, true);
       expect(await first.evaluate(() => navigator.onLine)).toBe(true);
@@ -231,14 +249,15 @@ nativeTest(
         ),
       ).toBe(true);
       await expectPage(panel.getByRole('status')).toContainText('Offline.');
+      await expectPage(recovery).toBeVisible();
+      await expectPage(recovery).toHaveAttribute('href', bookmark);
       await studioTitle(first).fill(localTitle);
       await addText(first, localSuffix);
       await expectPage(paragraph(first)).toHaveText(baseText + localSuffix);
       await expectPage(panel.getByRole('status')).toContainText('Offline.');
       await expectPage(first.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
-      const recovery = panel.getByRole('link', { name: 'Open or bookmark the offline draft', exact: true });
-      const offlineHref = new URL((await recovery.getAttribute('href')) ?? '', studioHref).href;
-      expect(new URL(offlineHref).pathname).toBe('/studio-offline/');
+      await expectPage(recovery).toBeVisible();
+      await expectPage(recovery).toHaveAttribute('href', bookmark);
       await first.close();
 
       // The standalone shell still requires an offline hint and an explicit passphrase.

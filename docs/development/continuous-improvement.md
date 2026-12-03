@@ -215,7 +215,13 @@ private Web grant and exact head while the hint reports offline, and verifies a 
 quarantine it tests an intact Alice bookmark against a newer locally simulated epoch and against a real Bob
 sign-in with the epoch held constant. It checks the current standalone policy during a real transport cut with
 the hint online, then changes only the hint and recovers the same draft with its passphrase. The existing
-installed verifier owns the native run.
+installed verifier owns the native run. Host B `mx759pmw-83d10455` passed the 390-pixel sign-in, exact grant
+and head, protected offline editing and disabled native Save. It stopped at the first bookmark lookup. A focused
+Chromium replay showed that the prior async Playwright waiter returned a false result while the worker was still
+installing. Cutting transport at that point left a saved encrypted draft without a bookmark. A prepared bookmark
+stayed available through a real cut, offline editing and a closed-page reopen. The revised installed witness
+confirms scoped activation, mounted preparation and a saved bookmark before cutting transport. It requires the
+same address after the cut and checks the exact title and body after closing the authoring page.
 
 ### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
