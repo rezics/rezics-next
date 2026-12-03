@@ -9,6 +9,7 @@ import { lookupEventType } from '../events/catalogue.ts';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { Relay } from '../events/relays.ts';
+import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
@@ -261,7 +262,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               else byHome.set(home, [dependent]);
             }
           }
-          if (subjects.size) collect(await projection.creditDependents({ creators: ids }));
+          // The outbox and key reads have released their connections. This reverse
+          // lookup only visits OpenSearch; reacquire the grant before applying its result.
+          if (subjects.size)
+            collect(await awaitRelayTransport(pool, () => projection.creditDependents({ creators: ids })));
           // An activated release can change every credited name's release stamp. Only its own partition's relay
           // sees the event, so each stale work is refreshed once for the whole family.
           for (const envelope of envelopes)

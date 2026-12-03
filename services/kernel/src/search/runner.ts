@@ -671,7 +671,12 @@ export function startDiscoveryIndexing(options: {
         startRelays(
           options.pool,
           prepared.map(({ relay }) => relay),
-          { paused, intervalMs: options.intervalMs ?? 100, concurrency: relayConcurrency },
+          {
+            paused,
+            intervalMs: options.intervalMs ?? 100,
+            concurrency: relayConcurrency,
+            maxTransportHomes: relayConcurrency,
+          },
         ),
       );
       installation = { bindings, receivers: nextReceivers, relay };

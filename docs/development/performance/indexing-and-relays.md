@@ -117,6 +117,20 @@ and prove visibility across serving copies before settlement.
 [Same-version counterexample](../../../.temp/book-empty-credit-cut/settlement-control.log) ·
 [Native settlement control](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
 
+In OpenSearch 3.10.1, the explicit refresh response aggregates counts from
+replication actions. Skipped copies can increase the total without increasing
+the failure count. A segment-replicated replica can also acknowledge a refresh
+whose engine method does no work. An exact hit proves the view of the copy
+selected by that query. A deferred-write comparison needs to bind the concrete
+allocation and verify the serving topology. The installed one-primary,
+zero-replica index definition is the starting profile for that proof. Freeze
+each refresh batch before sending the request so later acknowledgments receive
+their own barrier.
+[Refresh aggregation](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/action/support/replication/TransportBroadcastReplicationAction.java) ·
+[Replication groups](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/shard/ReplicationGroup.java) ·
+[Segment-replica engine](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/engine/NRTReplicationEngine.java) ·
+[Discovery index definition](../../../services/kernel/db/search/indices/discovery.json)
+
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
 lower durable input rate and worse per-route service.
@@ -342,6 +356,17 @@ without losing a path for catch-up. Prove no skipped dependency, bounded memory/
 handling and correct handling of a changing source version.
 
 ### Sharing a fresh negative reverse-credit lookup
+
+The ordinary Discovery relay now returns its shared grant during the
+creator-dependent OpenSearch read, after its outbox and key reads release their
+database connections. The scheduler counts parked homes against the same
+Discovery concurrency cap and reacquires a grant before the relay uses the
+result. An incomplete read still leaves the source checkpoint pending. The
+write uses its existing visible bulk acknowledgment. The gated local control
+checks that an independent relay starts during the lookup and commits before
+Discovery can apply the lookup result. The mixed receipts leave the
+occupancy saved by this read unpriced.
+[PostgreSQL scheduler control](../../../.temp/book-discovery-credit-parking/postgres.log)
 
 All 3,498 archived Book births emitted their own Subject-created event, across 2,332 source homes. The Discovery consumer runs its reverse-credit lookup for a nonempty batch of changed Subjects, including a Book that has only a label. A continuously enrolled generation consuming these events once without retries or unrelated inputs would incur 2,332–3,498 logical creator lookups. The final G3 reader contained zero reverse postings for these IDs. Neither that reader nor a covering checkpoint establishes how many same-reader lookups were ready together during publication. A prepared burst of five negative homes reduced five physical POSTs to two. Independent singletons saved zero. Give the combined candidate capacity credit only for the measured distribution during a live worker run. [Outbox join, runtime conditions and physical reader](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/reverse-credit/matched/book-birth-exposure.md)
 
