@@ -5,6 +5,11 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import {
+  startRelays,
+  type RelayProjectionObservation,
+  type RelayScheduleObservation,
+} from '../../src/events/relays.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
@@ -48,6 +53,10 @@ async function publish(
     (await q('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', index, target.uuid)).rows[0]?.cut;
   const waitForBulk = mode === 'mixed-target' || mode === 'multi-copy-target';
   const replicas = mode === 'multi-copy-target' ? 1 : 0;
+  const reverseCredit =
+    mode === 'ordinary' && amount === '+0'
+      ? { started: Promise.withResolvers<void>(), reply: Promise.withResolvers<void>() }
+      : undefined;
   try {
     const receipt = crypto.randomUUID();
     const wordCount = 'schema:wordCount';
@@ -208,7 +217,8 @@ async function publish(
           return { status: 200, body: { tokens } as T };
         }
         if (method === 'POST' && path === '/' + index + '/_search') {
-          const ids = (body as { query: { ids?: { values: string[] } } }).query.ids;
+          const { query } = body as { query: { ids?: { values: string[] }; bool?: { filter: unknown[] } } };
+          const ids = query.ids;
           if (ids) {
             assert.ok(applied);
             assert.deepEqual(ids.values, [applied._id]);
@@ -218,6 +228,12 @@ async function publish(
             assert.equal((await copy())?.settled, false);
             assert.equal(await checkpoint(), String(through - 1n));
             if (mode === 'changed-target' && writes === 1) replaceAtFinalCheck = true;
+          } else if (reverseCredit) {
+            assert.deepEqual(query.bool?.filter.at(-1), {
+              nested: { path: 'credited_names', query: { terms: { 'credited_names.targetId': [id] } } },
+            });
+            reverseCredit.started.resolve();
+            await reverseCredit.reply.promise;
           }
           return {
             status: 200,
@@ -383,8 +399,83 @@ async function publish(
         if (existing) assert.equal((await copy(existing))?.settled, false);
       }
     }
-    const replay = await run();
-    assert.equal(replay.status, 'read');
+    if (reverseCredit) {
+      await q(
+        `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+         SELECT partition_no,$2,CASE WHEN position=0 THEN NULL ELSE epoch END,position
+         FROM core.partition WHERE partition_no<>$1`,
+        home,
+        consumer,
+      );
+      const completed = Promise.withResolvers<string>();
+      const schedule: RelayScheduleObservation[] = [];
+      const phases: RelayProjectionObservation[] = [];
+      const scheduler = startRelays(pool, [relay], {
+        concurrency: 1,
+        maxTransportHomes: 2,
+        intervalMs: 60_000,
+        observeSchedule(edge) {
+          schedule.push(edge);
+          if (edge.kind === 'claim' && edge.partition === home) parked = false;
+          if (edge.kind !== 'release' || edge.partition !== home) return;
+          if (edge.outcome === 'parked') parked = true;
+          else completed.resolve(edge.outcome);
+        },
+        observeProjection: (edge) => phases.push(edge),
+      });
+      const timeout = setTimeout(() => completed.reject(new Error('Discovery did not release the Book home')), 5000);
+      let releasedCreditAt: number;
+      try {
+        await Promise.race([
+          reverseCredit.started.promise,
+          completed.promise.then((outcome) =>
+            assert.fail(`Discovery released the home before reverse credit: ${outcome}`),
+          ),
+        ]);
+        assert.equal(parked, true);
+        assert.equal(writes, 0);
+        assert.equal(await copy(), undefined);
+        assert.equal(await checkpoint(), String(through - 1n));
+        releasedCreditAt = performance.now();
+        reverseCredit.reply.resolve();
+        assert.equal(await completed.promise, 'read');
+      } finally {
+        clearTimeout(timeout);
+        reverseCredit.reply.resolve();
+        await scheduler.stop();
+      }
+      assert.deepEqual(
+        phases.map(({ progress }) => progress.phase),
+        ['read', 'read_complete', 'apply', 'apply_complete', 'checkpoint', 'checkpoint_advanced'],
+      );
+      assert.deepEqual(phases[1]!.progress, {
+        phase: 'read_complete',
+        checkpointBefore: String(through - 1n),
+        checkpointEpoch: through === 1n ? null : births.rows[0]!.epoch,
+        firstValidated: String(through),
+        validatedThrough: String(batchEnd),
+        validatedEpoch: births.rows[0]!.epoch,
+        envelopes: Number(batchEnd - through + 1n),
+        fastCheckpointCommitted: false,
+      });
+      const initial = schedule.find((edge) => edge.kind === 'claim' && edge.partition === home);
+      const creditResumed = schedule.find((edge) => edge.kind === 'claim' && edge.partition === home && edge.resumed);
+      const resumed = schedule.findLast((edge) => edge.kind === 'claim' && edge.partition === home && edge.resumed);
+      assert.ok(initial && creditResumed?.kind === 'claim' && resumed && creditResumed !== resumed);
+      assert.equal(creditResumed.parkedGrantSequence, initial.sequence);
+      assert.ok(creditResumed.transportSettledAtMs !== undefined);
+      assert.ok(releasedCreditAt <= creditResumed.transportSettledAtMs);
+      assert.ok(creditResumed.transportSettledAtMs <= creditResumed.atMs);
+      assert.equal(phases[0]!.grantSequence, initial.sequence);
+      assert.equal(phases.at(-1)!.grantSequence, resumed.sequence);
+      assert.ok(
+        phases.every(
+          (edge) => edge.session === initial.session && edge.consumer === consumer && edge.partition === home,
+        ),
+      );
+    } else {
+      assert.equal((await run()).status, 'read');
+    }
     assert.equal(writes, mode === 'ordinary' ? 1 : 2);
     assert.equal(refreshes, waitForBulk ? 0 : writes);
     assert.equal(BigInt(await checkpoint()), batchEnd);

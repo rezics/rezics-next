@@ -153,10 +153,11 @@ const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   return {
     consumer,
-    run(partition) {
+    run(partition, trace) {
       return projectBatch(pool, {
         consumer,
         partition,
+        ...(trace ? { trace } : {}),
         noEffects: (envelopes) =>
           envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
         apply: async (envelopes) => {

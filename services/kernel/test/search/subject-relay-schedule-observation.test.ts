@@ -407,7 +407,7 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
   const projections: RelayProjectionObservation[] = [];
   const started: number[] = [];
   const sending: number[] = [];
-  const replied: number[] = [];
+  const replied = new Map<number, number>();
   const checkpointed: number[] = [];
   const failed: number[] = [];
   const peerStarted: number[] = [];
@@ -474,7 +474,7 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
                   ]);
                   expect(result).toMatchObject({ kind: 'response', items: [expect.any(String)] });
                 } finally {
-                  replied.push(partition);
+                  replied.set(partition, performance.now());
                 }
               });
             } catch (error) {
@@ -556,13 +556,14 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
     expect(sending).toEqual(started);
 
     pendingReplies.get(first.partition_no)!.resolve();
-    await until(() => replied.includes(first.partition_no), 'The first transport reply did not arrive');
+    await until(() => replied.has(first.partition_no), 'The first transport reply did not arrive');
     expect(checkpointed).toEqual([]);
     let drained = false;
     const draining = scheduler[control]().then(() => {
       drained = true;
     });
     expect(drained).toBe(false);
+    const releasedPeerAt = performance.now();
     peerReplies.get(peers[1]!.partition_no)!.resolve();
     await until(
       () => checkpointed.includes(first.partition_no),
@@ -581,6 +582,15 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
       const claims = events.filter((event) => event.kind === 'claim' && event.partition === home.partition_no);
       expect(claims).toHaveLength(2);
       expect(claims[1]).toMatchObject({ resumed: true, parkedGrantSequence: claims[0]!.sequence });
+      const resumed = claims[1]!;
+      if (resumed.kind !== 'claim') throw new Error('Expected a resumed relay grant');
+      const { atMs, transportSettledAtMs } = resumed;
+      expect(transportSettledAtMs).toBeGreaterThanOrEqual(replied.get(home.partition_no)!);
+      expect(transportSettledAtMs).toBeLessThanOrEqual(atMs);
+      if (home === first) {
+        expect(transportSettledAtMs).toBeLessThanOrEqual(releasedPeerAt);
+        expect(atMs).toBeGreaterThanOrEqual(releasedPeerAt);
+      }
       const read = projections.find(
         (event) => event.partition === home.partition_no && event.progress.phase === 'read',
       );

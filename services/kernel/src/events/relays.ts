@@ -16,9 +16,10 @@ export type Relay = {
 };
 
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
+type RelayResume = { resumed: true; parkedGrantSequence: number; transportSettledAtMs: number };
 type RelayScheduleEdge = { consumer: string } & (
   | { kind: 'scan'; homes: { partition: number; through: string }[] }
-  | { kind: 'claim'; partition: number; through: string; resumed?: true; parkedGrantSequence?: number }
+  | ({ kind: 'claim'; partition: number; through: string } & Partial<RelayResume>)
   | { kind: 'release'; partition: number; outcome: RelayRelease }
   | { kind: 'reset' }
 );
@@ -180,7 +181,7 @@ export function startRelays(
     let covered = home.checkpoint;
     let reofferCaptured = false;
     let grantSequence = sequence;
-    const claim = (parkedGrantSequence?: number) => {
+    const claim = (resume?: RelayResume) => {
       grantSequence = sequence;
       if (observeSchedule)
         observe({
@@ -188,7 +189,7 @@ export function startRelays(
           consumer: relay.consumer,
           partition,
           through: String(through),
-          ...(parkedGrantSequence !== undefined && { resumed: true, parkedGrantSequence }),
+          ...resume,
         });
     };
     claim();
@@ -204,12 +205,15 @@ export function startRelays(
         dispatch();
         return await response;
       } finally {
+        const resume: RelayResume | undefined = observeSchedule
+          ? { resumed: true, parkedGrantSequence: grantSequence, transportSettledAtMs: performance.now() }
+          : undefined;
         // Drain admitted home work even if the scheduler stopped accepting new homes.
         await new Promise<void>((resolve) => {
           resumptions.push(() => {
             active++;
             holdingGrant = true;
-            claim(grantSequence);
+            claim(resume);
             resolve();
           });
           dispatch();

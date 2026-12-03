@@ -15,11 +15,13 @@ const generation = {
   kinds: [] as string[],
 };
 const secondGeneration = { ...generation, generation: 2, uuid: 'g2', incarnation: '2' };
+type RelayOptions = NonNullable<Parameters<typeof import('../../src/events/relays.ts').startRelays>[2]>;
 type RelayControl = {
   paused: boolean;
   stopped: boolean;
   hold: boolean;
   concurrency: number | undefined;
+  options: RelayOptions;
   consumers: string[];
   reached: PromiseWithResolvers<void>;
   release: PromiseWithResolvers<void>;
@@ -69,16 +71,13 @@ mock.module('../../src/search/review-discovery-receiving.ts', () => ({
 mock.module('../../src/events/relays.ts', () => ({
   relayConcurrencyForPool: (pool: { options?: { max?: number } }) =>
     Math.min(4, Math.max(1, (pool.options?.max ?? 10) - 1)),
-  startRelays(
-    _pool: unknown,
-    relays: { consumer: string }[],
-    options: { paused?: boolean; concurrency?: number } = {},
-  ) {
+  startRelays(_pool: unknown, relays: { consumer: string }[], options: RelayOptions = {}) {
     const relay: RelayControl = {
       paused: options.paused ?? false,
       stopped: false,
       hold: false,
       concurrency: options.concurrency,
+      options,
       consumers: relays.map(({ consumer }) => consumer),
       reached: Promise.withResolvers(),
       release: Promise.withResolvers(),
@@ -270,6 +269,30 @@ test('Home and Book preparations reconcile the current physical generation once 
       [secondGeneration, expect.any(Number), 'home'],
       [secondGeneration, expect.any(Number), 'book-filters'],
     ]);
+  } finally {
+    await active.stop();
+  }
+});
+
+test('the Discovery runner attaches its observers to the ordinary relay installation', async () => {
+  created.length = 0;
+  availableGenerations = [generation];
+  const relayObservers = { observeSchedule: mock(), observeProjection: mock() };
+  const active = startDiscoveryIndexing({
+    pool: { options: { max: 5 } } as never,
+    search,
+    source: {} as never,
+    listing: {} as never,
+    prefix: 'intent-',
+    routeKey: new Uint8Array(32),
+    intervalMs: INTERVAL,
+    relayObservers,
+  });
+  try {
+    await active.refresh();
+    expect(created).toHaveLength(1);
+    expect(created[0]!.options.observeSchedule).toBe(relayObservers.observeSchedule);
+    expect(created[0]!.options.observeProjection).toBe(relayObservers.observeProjection);
   } finally {
     await active.stop();
   }

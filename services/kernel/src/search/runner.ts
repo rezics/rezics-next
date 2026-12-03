@@ -36,7 +36,12 @@ import {
   currentSubjectTransportMode,
 } from './subject-schedule-observation.ts';
 import type { Pool, PoolClient } from 'pg';
-import { relayConcurrencyForPool, startRelays, type RelayScheduleObservation } from '../events/relays.ts';
+import {
+  relayConcurrencyForPool,
+  startRelays,
+  type RelayProjectionObservation,
+  type RelayScheduleObservation,
+} from '../events/relays.ts';
 import {
   OpenSearchError,
   SearchUnavailableError,
@@ -123,6 +128,11 @@ function queueSearchTurn(
 // Each home releases PostgreSQL before waiting for its refresh-visible bulk receipt.
 const REFRESH_VISIBLE_RELAY_HOMES = 16;
 
+type DiscoveryRelayObservers = {
+  observeSchedule: (observation: RelayScheduleObservation) => void;
+  observeProjection?: (observation: RelayProjectionObservation) => void;
+};
+
 export async function startSearchIndexing(options: {
   pool: Pool;
   search: OpenSearch;
@@ -141,6 +151,7 @@ export async function startSearchIndexing(options: {
     routeKey: Uint8Array;
     requiredKinds?: readonly string[];
     producers: DiscoveryProducerEntry;
+    relayObservers?: DiscoveryRelayObservers;
   };
   publicPreparation?: PublicPreparation;
   discoveryShardCheckpoint?: true;
@@ -174,11 +185,9 @@ export async function startSearchIndexing(options: {
   const mixed = options.discovery
     ? startDiscoveryIndexing({
         ...options,
+        ...options.discovery,
         search,
-        routeKey: options.discovery.routeKey,
         source: options.discovery.producers.subjects,
-        producers: options.discovery.producers,
-        ...(options.discovery.requiredKinds ? { requiredKinds: options.discovery.requiredKinds } : {}),
       })
     : undefined;
   let current: ReturnType<typeof startRelays> | undefined;
@@ -499,6 +508,7 @@ export function startDiscoveryIndexing(options: {
   reviewSource?: ReviewDiscoverySource;
   publicPreparation?: PublicPreparation;
   discoveryShardCheckpoint?: true;
+  relayObservers?: DiscoveryRelayObservers;
 }) {
   const poolConcurrency = relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES);
   const configuredConcurrency = options.concurrency ?? poolConcurrency;
@@ -690,6 +700,7 @@ export function startDiscoveryIndexing(options: {
             intervalMs: options.intervalMs ?? 100,
             concurrency: relayConcurrency,
             maxTransportHomes: relayConcurrency,
+            ...options.relayObservers,
           },
         ),
       );
