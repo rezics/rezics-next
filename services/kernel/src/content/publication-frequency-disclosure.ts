@@ -36,8 +36,7 @@ export async function preparePublicationSignalInspection(
     (await check(client, time)) &&
     (
       await client.query(
-        `SELECT 1 FROM content.board WHERE route=$1 AND board_id=$2
-           AND visibility IN ('published','protected') AND availability='available'`,
+        `SELECT 1 FROM content.board WHERE route=$1 AND board_id=$2 AND visibility IN ('published','protected')`,
         [resource.route, resource.id],
       )
     ).rows.length === 1;
