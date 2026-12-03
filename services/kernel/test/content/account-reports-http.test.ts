@@ -258,7 +258,7 @@ test('current public Account reports keep exact private receipts and use indepen
   expect((await call('GET', receiptPath, reporterReader)).body.report.outcome).toBe('dismissed');
 
   expect(
-    (await call('PATCH', profilePath, { ...accountReader, body: { displayName: 'Changed public profile' } })).status,
+    (await call('PATCH', profilePath, { ...accountReader, body: { biography: 'Changed public biography' } })).status,
   ).toBe(200);
   const current = await publicProfile(targetId, handle);
   expect(current.reportProfileVersion).not.toBe(shown.reportProfileVersion);
@@ -315,5 +315,21 @@ test('current public Account reports keep exact private receipts and use indepen
     state: 'unavailable',
     value: null,
     destination: null,
+  });
+
+  const independentReason = 'Independent native Account action';
+  const suspended = await call('POST', `/v1/accounts/${differentProfile.id}:suspend`, {
+    bearer: nativeGrantor(system).bearer,
+    body: { reason: independentReason },
+  });
+  expect(suspended.status).toBe(200);
+  expect(suspended.body).toMatchObject({ accountId: differentProfile.id, state: 'suspended' });
+  const stillPublic = await publicProfile(differentProfile.id, 'other');
+  expect(stillPublic).toMatchObject({ id: differentProfile.id, state: 'active' });
+  expect(JSON.stringify(stillPublic)).not.toContain(independentReason);
+  expect((await call('GET', receiptPath, reporterReader)).body.report).toMatchObject({
+    id: reportId,
+    target,
+    outcome: 'dismissed',
   });
 }, 120_000);
