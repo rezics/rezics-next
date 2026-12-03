@@ -119,10 +119,22 @@ The Reader case completed the 303 callback and reached its saved mobile destinat
 
 ### CI-BOOK-01 · Recover from a stale private Book preparation · P0
 
-Studio owns the next exact author-to-reader proof. Host B `mx6v86i7-d85806dd` created and sealed the private
-English/French selection. A second author visit edited the draft. Explicit activation showed an authority restart,
-while the automated scenario expected a generic refusal. Verify the current recovery action, the exact native
-412, the absent publication and anonymous 404, then rebuild the selection and publish through Studio.
+Studio published the activation fix and mounted witness in `1f57ab29d1b25`. Host A `mx6wz43g-70adf611` passed
+three native HTTP tests with 86 assertions. The mounted run `mx6ycas5-e1300b99` used the existing Studio and
+Books routes. It observed one stale POST returning 412, an absent publication, an anonymous 404, exact
+reselection and deliberate publication. The anonymous reader opened the exact English and French chapters
+from the frozen contents and saw no later private edit. The mounted file ended at the Library selector before
+Bob could save and resume the book. The published witness targets the ordinary Overview's Library landmark.
+Bob's saved state and exact reading checkpoint still need the installed browser readback.
+
+### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
+
+Knowledge Web published the reopened editor disclosure in `ff74974c5b9a` and the export witness in
+`9e6d171224a6`. Focused publication, public read and wire checks passed 17 cases with 186 assertions. The
+owner keeps private R2 in the editor while the current disclosure names the exact public R1. The installed
+witness follows that same link anonymously, compares the downloaded export with the native bytes and digests,
+and verifies refusal from the open page and a fresh visit after withdrawal. The combined installed receipt
+remains open. [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
 
@@ -165,12 +177,13 @@ The exact share landing shows the full admitted curator note. Host B passed twel
 the final content and heading layout, including different notes on duplicate work entries, withdrawal and
 privatization. Source is published at `811677a3ba59` and its task worktree is retired.
 
-### CI-COLL-02 · Locate the same entry in the Collection · P1
+### CI-COLL-02 · Locate the same entry in the Collection · verified
 
 Native Library and generated artifacts landed in `da8196823922`, followed by the Web route in `496ce18ee213`.
 Chromium at both widths opened the same later-page occurrence after reorder and restored keyboard or touch
-focus. Withdrawal and privacy cases concealed the original and neighboring rows. The focused native Library
-case still needs a verdict after the managed fixture's worker route-key setup was corrected.
+focus. The ordinary native Library case B `mx6yf0ho-2f151697` passed 87 assertions for the exact later duplicate,
+its new position after reorder, private and unlisted refusal, and the surviving occurrence after withdrawal.
+The native witness is on `dev` at `98b0250a98bd` and its worktree is retired.
 
 ### CI-QA-01 · Operable question and answer previews · P1
 
@@ -181,8 +194,10 @@ announcement after confirmed selection in `4dbf1220c59b`. All eight locales have
 ### CI-QA-02 · Recover an unavailable accepted answer · P1
 
 Board and Thread owns recovery on the exact revision and Thread routes. The independently admitted Board return
-landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Verify the mounted journey with
-the exact current native capability, an authorized clear, and no disclosure of the concealed former reply.
+landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Official Client and OpenAPI in
+`73ca09772018` carry the current native clear capability. Host C `mx6wv8sq-e149bf15` passed 124 HTTP and
+11 schema assertions for the withdrawn selection, current audience and safe withheld row. Verify the installed
+browser journey with that exact capability, an authorized clear, and no disclosure of the concealed former reply.
 
 ### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
 
@@ -206,15 +221,27 @@ rating example. The story checks the current rating population field and each re
 Eight focused cases passed. At published `410c2c9ab89d`, ready and unavailable plays passed at 390 and 1280
 pixels in English and at 390 pixels in Simplified Chinese. The ready story showed the two rated Books in order
 and kept the unrated Book without a figure. The separate unavailable story retained the query and offered Retry.
-[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47022242775)
+Public `efefe6791962` also passed the 1280-pixel mixed result play after reacquiring the result-kind navigation
+on each transition. [Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47023574686)
 
 ### W35 · Verify public links and crawler discovery on an admitted preview · P0
 
 Web and the first-public coordinator own the existing W35 receipt. The December 3 ordinary Web probe returned
 a redirect from `rezics.com` to `www.rezics.com`, then the latter closed the TLS connection from the audit client.
-The public Storybook served its separate artifact. The next W35 run needs a reachable admitted candidate: open
-the ordinary localized page, compare its canonical and alternate URL responses with robots and sitemap inventory,
-then repeat after the existing authorized withdrawal case. Live publication requires its own matching observation.
+The public Storybook served its separate artifact. On an isolated installed candidate, A `mx6zekzf-f2bec4eb`
+prebuilt the Worker, exercised the exporter, and reached exact inventory equality after 39,047 assertions.
+The fixture omitted 40 released Gallery, System requirements and Releases URLs. The corrected fixture in
+`e21c95e1f0539` accounts for that exact difference. Repeat the full installed comparison with the corrected
+fixture, then verify the ordinary localized page's canonical and alternate URLs and the published-to-withdrawn
+transition on a reachable admitted candidate. Live publication requires its own matching observation.
+
+### CI-HOME-01 · Restore an older Following window on a cold return · P1
+
+Home Web published `4cbcbe930d1f5` in `b2b8beb7751cc`. With the browser session unresolved, Home
+keeps the prior Following selection and withholds private rows. When the same reader is admitted, it fetches the
+exact older window, and confirmed sign-out clears that selection. The mounted Home suite passed nine cases and
+1,027 assertions, including the exact older row and cursor. Physical browser Back and the separate W12
+Continue/account chronology still need their ordinary native evidence.
 
 ### CI-SB-01 · Stable Storybook review links · P2
 
