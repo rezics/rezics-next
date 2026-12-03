@@ -334,6 +334,47 @@ async function submitOrganizationWithFreshAuth(page: Page, accountId: string, em
   return attempts;
 }
 
+async function verifyProfilePublication(f: NativeAgentIdentityFixture, oldHandle: string) {
+  // The installed named view admits exactly 24 Collections on its first page.
+  const profileCollectionPageSize = 24;
+  const oldestTitle = 'Native profile cursor collection';
+  await createPublicCollection(f, oldestTitle);
+  for (let index = 1; index < profileCollectionPageSize; index++)
+    await createPublicCollection(f, `Native profile page collection ${index}`);
+  const collectionTitle = 'Native public collection';
+  const collectionDescription = 'This public Collection can be read at its own address.';
+  const collectionId = await createPublicCollection(f, collectionTitle, collectionDescription);
+
+  const profileName = 'Alice Native';
+  await settledPage(f.alice, `${f.stack.web}/en/settings#profile`);
+  await f.alice.getByLabel('Display name', { exact: true }).fill(profileName);
+  await f.alice.getByLabel('Biography', { exact: true }).fill('A public biography edited through Settings.');
+  await f.alice.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await f.alice.locator('#profile').getByText('Saved', { exact: true }).waitFor();
+
+  await checkCollectionWithdrawal(f, {
+    handle: oldHandle,
+    profileName,
+    profileCollectionPageSize,
+    oldestTitle,
+    collectionId,
+    collectionTitle,
+    collectionDescription,
+  });
+
+  await f.alice.reload({ waitUntil: 'domcontentloaded' });
+  await f.alice.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  const activity = f.alice.locator('#public-activity');
+  for (const name of ['Posts', 'Collections'])
+    expect(await activity.getByRole('switch', { name, exact: true }).getAttribute('aria-checked')).toBe('false');
+  await settledPage(f.alice, `${f.stack.web}/en/settings#profile`);
+  expect(await f.alice.getByLabel('Display name', { exact: true }).inputValue()).toBe(profileName);
+  expect(await f.alice.getByLabel('Biography', { exact: true }).inputValue()).toBe(
+    'A public biography edited through Settings.',
+  );
+  return collectionId;
+}
+
 async function verifyNativeAgentIdentity() {
   fixture = await createNativeAgentIdentityFixture();
   const f = fixture;
@@ -341,6 +382,7 @@ async function verifyNativeAgentIdentity() {
   const oldHandle = (await getIdentity(f, f.aliceId)).handle as string;
   const page = await f.stack.request(`${f.stack.web}/en/@${encodeURIComponent(oldHandle)}`);
   expect(page.status).toBe(200);
+  const collectionId = await verifyProfilePublication(f, oldHandle);
 
   const organizationHandle = `team-${crypto.randomUUID().slice(0, 8)}`;
   const organizationResponses: number[] = [];
@@ -500,44 +542,6 @@ async function verifyNativeAgentIdentity() {
   expect(new URL(f.anonymous.url()).pathname.startsWith(`/en/subjects/${automatedNativeSubject.id}/`)).toBe(true);
   expect(await f.anonymous.locator('body').innerText()).toContain(automatedNativeSubject.label);
   expect(await f.anonymous.content()).not.toContain(f.aliceEmail);
-
-  // The installed named view admits exactly 24 Collections on its first page.
-  const profileCollectionPageSize = 24;
-  const oldestTitle = 'Native profile cursor collection';
-  await createPublicCollection(f, oldestTitle);
-  for (let index = 1; index < profileCollectionPageSize; index++)
-    await createPublicCollection(f, `Native profile page collection ${index}`);
-  const collectionTitle = 'Native public collection';
-  const collectionDescription = 'This public Collection can be read at its own address.';
-  const collectionId = await createPublicCollection(f, collectionTitle, collectionDescription);
-
-  const profileName = 'Alice Native';
-  await settledPage(f.alice, `${f.stack.web}/en/settings#profile`);
-  await f.alice.getByLabel('Display name', { exact: true }).fill(profileName);
-  await f.alice.getByLabel('Biography', { exact: true }).fill('A public biography edited through Settings.');
-  await f.alice.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await f.alice.locator('#profile').getByText('Saved', { exact: true }).waitFor();
-
-  await checkCollectionWithdrawal(f, {
-    handle: oldHandle,
-    profileName,
-    profileCollectionPageSize,
-    oldestTitle,
-    collectionId,
-    collectionTitle,
-    collectionDescription,
-  });
-
-  await f.alice.reload({ waitUntil: 'domcontentloaded' });
-  await f.alice.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-  const activity = f.alice.locator('#public-activity');
-  for (const name of ['Posts', 'Collections'])
-    expect(await activity.getByRole('switch', { name, exact: true }).getAttribute('aria-checked')).toBe('false');
-  await settledPage(f.alice, `${f.stack.web}/en/settings#profile`);
-  expect(await f.alice.getByLabel('Display name', { exact: true }).inputValue()).toBe(profileName);
-  expect(await f.alice.getByLabel('Biography', { exact: true }).inputValue()).toBe(
-    'A public biography edited through Settings.',
-  );
 
   const updated = await publicProfile(f, oldHandle);
   expect(updated).toMatchObject({
