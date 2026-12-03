@@ -25,6 +25,7 @@ import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import { decodeCursor, encodeCursor } from '../../src/tokens/cursor.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -69,7 +70,7 @@ beforeAll(async () => {
     databaseUrl: pool.options.connectionString!,
     pool,
     client: workClient,
-    env: {},
+    env: workerTestEnv({ KERNEL_ROUTE_KEY: Buffer.from(routeKey).toString('base64url') }),
   });
   await worker.launch();
   signing = await generateKeyPair('ES256', { extractable: true });
