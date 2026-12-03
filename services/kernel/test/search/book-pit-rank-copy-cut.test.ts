@@ -1616,6 +1616,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
             book_bound: false,
             book_replaced: replaced,
             book_rank_moved: false,
+            book_rank_strict_unavailable: false,
             rank_seal_execution: null,
             rank_seal_transaction: null,
             rank_seal_cut: null,
@@ -1668,6 +1669,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
         book_bound: true,
         book_replaced: false,
         book_rank_moved: true,
+        book_rank_strict_unavailable: false,
         rank_seal_execution: null,
         rank_seal_transaction: null,
         rank_seal_cut: null,
@@ -1702,7 +1704,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
         (await run('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', target, uuid)).rows[0]?.cut,
         null,
       );
-      assert.deepEqual((await sealStable(1)).rows, [moved]);
+      assert.deepEqual((await sealStable(1)).rows, [{ ...moved, book_rank_strict_unavailable: true }]);
       assert.equal(
         (await run('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', page)).rows[0]?.state,
         'open',
@@ -1716,6 +1718,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
       assert.equal(finishedSeal?.book_bound, true);
       assert.equal(finishedSeal?.book_replaced, false);
       assert.equal(finishedSeal?.book_rank_moved, false);
+      assert.equal(finishedSeal?.book_rank_strict_unavailable, false);
       assert.equal(finishedSeal?.rank_seal_execution, tail);
       assert.match(finishedSeal?.rank_seal_transaction, /^[0-9]+$/);
       assert.deepEqual(finishedSeal?.rank_seal_cut, originalCut);

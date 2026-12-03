@@ -903,7 +903,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       await compareStableFinal((await scopedSeal(true)).rows[0], true);
       await q('ROLLBACK TO scoped_book_seal');
       assert.equal((await control('seal', 0, pageId, execution, context.deadline, 'fixture', 0)).rows[0]?.id, pageId);
-      const rankDelta = (scoped = false) =>
+      const rankDelta = (scoped = false, remainingInputs = 52) =>
         readDiscoveryBookRankDelta({
           queried,
           target,
@@ -911,7 +911,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           capture: decode<DiscoveryConsumerCaptureInput>(capture),
           meaning: definition.meaning as PublicFilterProjectionMeaning,
           read: (statement, values) => q(statement.text, ...values),
-          remainingInputs: 52,
+          remainingInputs,
           scoped,
           reserve: () => {},
           search: {
@@ -1013,6 +1013,8 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       const pendingOutside = await rankDelta();
       assert.equal(pendingOutside.status, 'disjoint');
       assert.equal(pendingOutside.cuts.current.scope, true);
+      assert.deepEqual(await rankDelta(false, 45), { status: 'unproven' });
+      assert.deepEqual(await rankDelta(true, 45), pendingOutside);
       const finishPending = () => withBookRankFinalCuts(context, queried, execution, pendingOutside.cuts, readFinal);
       await q('SAVEPOINT outside_is_pending');
       assert.equal((await finishPending()).status, 'observed');

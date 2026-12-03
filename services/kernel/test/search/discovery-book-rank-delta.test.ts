@@ -59,6 +59,7 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
     remainingInputs = 27,
     includeSubtype = false,
     pending = false,
+    scoped = false,
   ) => {
     let keys = 0;
     let calls = 0;
@@ -82,6 +83,7 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
         : meaning,
       capture,
       remainingInputs,
+      scoped,
       reserve: (count) => {
         keys += count;
       },
@@ -102,7 +104,7 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
           assert.equal(keys, 16);
           return { rows: [{ status: 'unproven', examined: 0, original_cut: original, copy_cut: null, live: [] }] };
         }
-        assert.equal(keys, 36);
+        assert.equal(keys, scoped ? 20 : 36);
         return {
           rows: [
             {
@@ -163,6 +165,16 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
   assert.deepEqual(await run([], 11, 49, false, true), {
     result: { status: 'unproven' },
     keys: 16,
+    calls: 0,
+  });
+  assert.deepEqual(await run([], 11, 34, false, true, true), {
+    result: { status: 'disjoint', cuts: { original, current: { ...current, scope: true } } },
+    keys: 20,
+    calls: 0,
+  });
+  assert.deepEqual(await run([], 11, 33, false, true, true), {
+    result: { status: 'unproven' },
+    keys: 0,
     calls: 0,
   });
 });

@@ -5499,7 +5499,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           let closeFenceCost: CustodyCost | undefined;
           let closeLease: Page['bookCloseLease'];
           let closeLeaseCost: CustodyCost | undefined;
-          const readRank = async () => {
+          const readRank = async (retryWithRegisteredCut = false) => {
             const rank =
               page.bookRankPlan && bookScope && config.registry
                 ? await readDiscoveryBookRankDelta({
@@ -5509,7 +5509,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     capture: page.bookRankPlan,
                     meaning,
                     remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
-                    scoped: page.bookRankCut === 'scoped',
+                    scoped: retryWithRegisteredCut || page.bookRankCut === 'scoped',
                     reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
                     read: (statement, values) => page.m.sql(statement, values, true),
                     search: page.m.native,
@@ -5576,7 +5576,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 throw new ProblemError('search_restart_required');
               throw new ConsumerFailure('incarnation_changed');
             }
-            if (sealed.book_rank_moved) return false;
+            if (sealed.book_rank_moved)
+              return sealed.book_rank_strict_unavailable ? 'strict-cut-unavailable' : 'rank-moved';
             if (!requireStableRank) await checkDisclosure();
             if (
               requireStableRank &&
@@ -5634,7 +5635,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 if (lease.status === 'claimed') closeLease = lease;
               }
             }
-            return true;
+            return 'sealed';
           };
           if (checkBookDisclosure) {
             if (
@@ -5646,10 +5647,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               throw new ConsumerFailure('source_pending');
             await checkPhysical();
             const stable = await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(undefined, true));
-            if (!stable) {
+            if (stable !== 'sealed') {
               // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.
-              const rank = await readRank();
+              // The seal only chooses the resolver. This read must still prove the current interval.
+              const rank = await readRank(stable === 'strict-cut-unavailable');
               await checkPhysical();
               await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(rank));
             }

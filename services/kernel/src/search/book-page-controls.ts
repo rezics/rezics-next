@@ -242,16 +242,16 @@ export const pageControls = {
   ),
   sealStableBook: control(
     { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text', scoped: 'boolean' },
-    `${qualifyBookSeal}, ranked AS MATERIALIZED (
-      SELECT i.*,rank_check.rank_matches,rank_check.rank_cut
+    `${qualifyBookSeal}, cuts AS MATERIALIZED (
+      SELECT i.*,rank_check.rank_cut,rank_check.current_cut
       FROM qualified i LEFT JOIN LATERAL (
         SELECT o.book_rank_copy_cut AS rank_cut,
-        (o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
+        CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
           i.physical_target,i.index_uuid,(
             SELECT r.consumer FROM search.public_filter_registration r
             WHERE (r.partition_no,r.id)=(o.partition_no,o.registration)
               AND r.physical_target=i.physical_target AND r.state='active'
-          )) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END) IS TRUE AS rank_matches
+          )) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
         WHERE i.book_bound AND (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
@@ -259,11 +259,16 @@ export const pageControls = {
           AND o.book_rank_copy_cut IS NOT NULL
           AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
       ) rank_check ON true
+    ), ranked AS MATERIALIZED (
+      SELECT cuts.*,CASE WHEN rank_cut IS NOT NULL THEN (rank_cut=current_cut) IS TRUE END AS rank_matches,
+        rank_cut IS NOT NULL AND NOT scoped AND current_cut IS NULL AS strict_unavailable
+      FROM cuts
     ), sealed AS (${sealPage('ranked')})
-    SELECT id,true AS book_bound,false AS book_replaced,false AS book_rank_moved,tail AS rank_seal_execution,
+    SELECT id,true AS book_bound,false AS book_replaced,false AS book_rank_moved,
+      false AS book_rank_strict_unavailable,tail AS rank_seal_execution,
       pg_current_xact_id()::text AS rank_seal_transaction,rank_cut AS rank_seal_cut FROM sealed
     UNION ALL
-    SELECT page,book_bound,book_replaced,rank_matches IS FALSE,NULL,NULL,NULL FROM ranked
+    SELECT page,book_bound,book_replaced,rank_matches IS FALSE,strict_unavailable,NULL,NULL,NULL FROM ranked
       WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
 };
@@ -274,7 +279,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v5' : phase === 'seal' || phase === 'sealBook' || phase === 'reserve' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v6' : phase === 'seal' || phase === 'sealBook' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),
@@ -285,6 +290,7 @@ export type ControlRow = {
   book_bound?: boolean;
   book_replaced?: boolean;
   book_rank_moved?: boolean;
+  book_rank_strict_unavailable?: boolean;
   rank_seal_execution?: string | null;
   rank_seal_transaction?: string | null;
   rank_seal_cut?: BookRankCopyCuts['original'] | null;
