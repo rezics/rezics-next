@@ -26,14 +26,19 @@ and selected in CI-VERIFY-01. Accept the second exact Range and restored focus i
 ### CI-VERIFY-01 · Hosted Book browser admission · P1
 
 Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
-`mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. The Web build then stopped at the Collection
-member route before either browser case. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-01.
+`mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. Host A `mx6t32em-88f9e440` verified
+51,657 prepared files and settled cleanup. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-03.
 
-### CI-WEB-01 · Web build at the public Collection member route · P0
+### CI-WEB-03 · Production Studio offline asset entry · P0
 
-Supermanager owns the route split fix at `3fe518fae84f`. The installed compiler regression failed on the original
-route and passed with the blocking disclosure loader in the route module and the member view lazy. Accept the
-complete production Web build. Use that same build for the existing Hosted Book and Reader browser cases.
+The original Studio device-draft owner is restoring the single Start entry while preserving the offline shell's
+static asset closure. On `mx6t32em-88f9e440`, Start rejected the main and offline chunks as two entries after
+transforming 22,853 modules. Reuse one complete build for the existing Hosted Book and Reader cases.
+
+### CI-WEB-01 · Public Collection member route split · verified
+
+Fix `3fe518fae84f` keeps the blocking disclosure loader in the route and the member view lazy. The compiler
+regression passed and the real production client completed module transforms. The later manifest failure is CI-WEB-03.
 
 ### CI-COLL-01 · Public Collection sharing context · P1
 
