@@ -128,6 +128,7 @@ const reportTarget = t.Object(
       t.Literal('subject'),
       t.Literal('space'),
       t.Literal('realm'),
+      t.Literal('account'),
     ]),
     id: ContentIdSchema,
   },
@@ -143,6 +144,7 @@ const reportReason = t.Union([
 const reportInput = {
   target: reportTarget,
   revisionId: t.Optional(ContentIdSchema),
+  profileVersion: t.Optional(t.String({ pattern: '^[a-f0-9]{64}$' })),
   botToken: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
 };
 export const ReportInputSchema = t.Object(
@@ -154,6 +156,11 @@ export const ReportInputSchema = t.Object(
   {
     ...closed,
     allOf: [
+      {
+        if: { properties: { target: { properties: { kind: { const: 'account' } } } } },
+        then: { required: ['profileVersion'], not: { required: ['revisionId'] } },
+        else: { not: { required: ['profileVersion'] } },
+      },
       {
         if: { properties: { reason: { enum: ['illegal', 'other'] } }, required: ['reason'] },
         then: { required: ['evidence'], properties: { evidence: { type: 'string', minLength: 1 } } },
@@ -2183,6 +2190,7 @@ export const ReportPageResponseSchema = t.Object(
 export const CatalogueReportPageQuerySchema = t.Object(
   {
     ...ReportPageQuerySchema.properties,
+    targetKind: t.Optional(t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account')])),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
   },
   closed,

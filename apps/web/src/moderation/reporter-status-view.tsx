@@ -377,6 +377,7 @@ export function ReporterStatusView({
           : { label: m.reporter_status_pending(), explanation: m.reporter_status_pending_explanation(), icon: Clock3 };
   const StatusIcon = status.icon;
   const targetKind = {
+    account: m.public_account_heading,
     board: m.reporter_status_board,
     thread: m.reporter_status_thread,
     post: m.reporter_status_post,

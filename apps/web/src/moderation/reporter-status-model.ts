@@ -36,11 +36,12 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
       record.target.kind !== 'post' &&
       record.target.kind !== 'subject' &&
       record.target.kind !== 'space' &&
-      record.target.kind !== 'realm') ||
+      record.target.kind !== 'realm' &&
+      record.target.kind !== 'account') ||
     !('id' in record.target) ||
     !isReporterStatusId(record.target.id) ||
     !('revisionId' in record) ||
-    (record.revisionId !== null && !isReporterStatusId(record.revisionId)) ||
+    (record.revisionId !== null && (record.target.kind === 'account' || !isReporterStatusId(record.revisionId))) ||
     !('reason' in record) ||
     (record.reason !== 'off_topic' &&
       record.reason !== 'inappropriate' &&

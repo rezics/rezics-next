@@ -151,10 +151,11 @@ export type WatchManagementItem = Static<typeof WatchManagementItemSchema>;
 export type WatchManagementPage = Static<typeof WatchManagementPageSchema>;
 export declare const ReportInputSchema: import("typebox").TObject<{
     target: import("typebox").TObject<{
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>;
         id: import("typebox").TString;
     }>;
     revisionId: import("typebox").TOptional<import("typebox").TString>;
+    profileVersion: import("typebox").TOptional<import("typebox").TString>;
     botToken: import("typebox").TOptional<import("typebox").TString>;
     reason: import("typebox").TUnion<[import("typebox").TLiteral<"off_topic">, import("typebox").TLiteral<"inappropriate">, import("typebox").TLiteral<"spam">, import("typebox").TLiteral<"illegal">, import("typebox").TLiteral<"other">]>;
     evidence: import("typebox").TOptional<import("typebox").TString>;
@@ -3119,8 +3120,8 @@ export declare const ReportPageResponseSchema: import("typebox").TObject<{
 export declare const CatalogueReportPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     status: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"resolved">]>>;
-    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">]>>;
     order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
 }>;
 export declare const CatalogueReportPageResponseSchema: import("typebox").TObject<{

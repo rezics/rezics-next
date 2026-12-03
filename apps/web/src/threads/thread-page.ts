@@ -42,6 +42,7 @@ export type AcceptedAnswerPreview = Readonly<{ postId: string; revisionId: strin
 export type AcceptedAnswerSelection = Readonly<{
   selectionId: string | null;
   answer: Pick<AcceptedAnswerPreview, 'postId' | 'revisionId'> | null;
+  canClear?: true;
 }>;
 
 export type LoadedThreadPage = {
@@ -138,6 +139,7 @@ async function readAcceptedAnswerSelection(
         readSignal.throwIfAborted();
         if (result.status !== 200 || !result.response || result.error || !result.data) return;
         const { selectionId, answer } = result.data;
+        const canClear = 'canClear' in result.data && result.data.canClear === true && selectionId !== null;
         if (selectionId !== null && (typeof selectionId !== 'string' || !uuid.test(selectionId))) return;
         if (
           answer === null
@@ -177,7 +179,11 @@ async function readAcceptedAnswerSelection(
           )
             return;
         }
-        return { selectionId, answer: preview && { postId: preview.postId, revisionId: preview.revisionId } };
+        return {
+          selectionId,
+          answer: preview && { postId: preview.postId, revisionId: preview.revisionId },
+          ...(canClear ? { canClear: true as const } : {}),
+        };
       },
       signal,
       answerAdviceTimeout,

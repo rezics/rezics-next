@@ -498,6 +498,7 @@ export function SubjectPage({
   messages,
   link,
   actions,
+  accountActions,
   nonce,
   renderJsonLd = true,
   reader,
@@ -557,6 +558,7 @@ export function SubjectPage({
   messages: PageMessages;
   link?: ComponentProps<typeof PageData>['link'];
   actions?: (subject: SubjectActionsInput) => ReactNode;
+  accountActions?: ReactNode;
   nonce?: string;
   renderJsonLd?: boolean;
   /** The reader's spoiler and suitability settings; anonymous readers get the defaults. */
@@ -1622,7 +1624,17 @@ export function SubjectPage({
       <SubjectArtworkSession locale={locale}>
         <ReadingDomainContext.Provider value={readingDomain}>
           <BookOverviewContext.Provider value={readingOverview}>
-            <PageHost actions={page.account ? renderedActions : null} afterHeader={header ? afterHeader : null}>
+            <PageHost
+              actions={
+                page.account ? (
+                  <>
+                    {renderedActions}
+                    {accountActions}
+                  </>
+                ) : null
+              }
+              afterHeader={header ? afterHeader : null}
+            >
               <PageData
                 artworkSource={page}
                 propertyLabels={

@@ -3,13 +3,16 @@ import { readStudioAuthoringAdmission } from './authoring-admission';
 import { sameExact, type StudioRevision } from './contract';
 import type { StudioController, WorkingDocument } from './controller';
 import type { DeviceDraft, DeviceDraftEntry, DeviceDraftScope } from './device-draft';
+import { DeviceDraftTransportError, fetchStudioDeviceRead } from './device-draft-transport';
 import {
   quarantineStudioDeviceDraft,
   subscribeStudioDeviceDraftQuarantine,
   type StudioDeviceDraftVault,
 } from './device-draft-vault';
 
-export type DeviceDraftStatus = 'ready' | 'saving' | 'changed' | 'unavailable' | 'offline' | 'rechecking';
+type AccessStatus = 'ready' | 'unavailable' | 'offline' | 'rechecking';
+type WriteFailure = 'changed' | 'unavailable';
+export type DeviceDraftStatus = AccessStatus | WriteFailure | 'saving';
 
 export function canStoreDeviceDraft(selected: WorkingDocument | null): selected is WorkingDocument {
   return selected?.source.visibility === 'draft' && selected.source.permissions.edit;
@@ -23,8 +26,8 @@ export class DeviceDraftVisit {
   private queued: DeviceDraft | 'remove' | null = null;
   private write: Promise<void> | null = null;
   private submissionUnknown: boolean;
-  private writeFailed = false;
-  private status: DeviceDraftStatus = 'ready';
+  private writeFailure: WriteFailure | null = null;
+  private access: AccessStatus = 'ready';
   private read: AbortController | null = null;
 
   constructor(
@@ -45,12 +48,21 @@ export class DeviceDraftVisit {
     return (
       !this.request.signal.aborted &&
       this.controller.current() &&
-      this.controller.snapshot().selected?.source.revision.exact.postId === this.scope.postId
+      this.controller.snapshot().selected?.source.revision.exact.postId === this.scope.postId &&
+      deviceDraftViewerMatches(this.scope.accountId, this.scope.authorizationEpoch)
     );
   }
 
   private report() {
-    if (this.isCurrent()) this.onStatus(this.status, this.entry);
+    if (!this.isCurrent()) return;
+    const access = this.write && (this.access === 'ready' || this.access === 'offline') ? 'saving' : this.access;
+    this.onStatus(this.writeFailure ?? access, this.entry);
+  }
+
+  private updateAccess(access: AccessStatus) {
+    this.access = access;
+    this.controller.setDeviceNativeBlocked(access !== 'ready');
+    this.report();
   }
 
   private observe() {
@@ -87,16 +99,16 @@ export class DeviceDraftVisit {
   }
 
   private flush() {
-    if (this.write || this.writeFailed || !this.queued || !this.isCurrent()) return;
+    if (this.write || this.writeFailure || !this.queued || !this.isCurrent()) return;
     this.write = this.drain().finally(() => {
       this.write = null;
+      this.report();
       this.flush();
     });
+    this.report();
   }
 
   private async drain() {
-    if (this.status === 'ready' || this.status === 'offline') this.status = 'saving';
-    this.report();
     try {
       while (this.queued && this.isCurrent()) {
         const action = this.queued;
@@ -119,52 +131,36 @@ export class DeviceDraftVisit {
         }
       }
     } catch {
-      this.writeFailed = true;
-      this.status = 'unavailable';
-    } finally {
-      if (this.status === 'saving') this.status = navigator.onLine === false ? 'offline' : 'ready';
-      this.report();
+      this.writeFailure = 'unavailable';
     }
   }
 
   private fail(state: string, action: DeviceDraft | 'remove') {
     this.queued ??= action;
-    this.writeFailed = true;
-    this.status = state === 'changed' ? 'changed' : 'unavailable';
+    this.writeFailure = state === 'changed' ? 'changed' : 'unavailable';
   }
 
   retry = () => {
-    if (this.status === 'changed') return;
-    if (this.writeFailed) {
-      this.writeFailed = false;
-      this.status = navigator.onLine ? 'ready' : 'offline';
+    if (this.writeFailure === 'changed') return;
+    if (this.writeFailure) {
+      this.writeFailure = null;
       void this.flush();
     }
     void this.recheck();
   };
 
-  offline = () => {
-    if (!this.isCurrent()) return;
-    this.read?.abort();
-    this.controller.setDeviceNativeBlocked(true);
-    if (!this.writeFailed) this.status = this.write ? 'saving' : 'offline';
-    this.report();
-  };
-
   recheck = async () => {
     if (!this.isCurrent()) return;
-    if (navigator.onLine === false) return this.offline();
     this.read?.abort();
     const request = new AbortController();
     this.read = request;
     const signal = AbortSignal.any([this.request.signal, request.signal]);
-    this.controller.setDeviceNativeBlocked(true);
-    if (!this.writeFailed) this.status = 'rechecking';
-    this.report();
+    this.updateAccess('rechecking');
     try {
       const grant = await readStudioAuthoringAdmission({
         data: { accountId: this.scope.accountId, feature: 'studio_device_drafts' },
         signal,
+        fetch: fetchStudioDeviceRead,
       });
       if (signal.aborted || !this.isCurrent()) return;
       if (grant === 'denied') return this.deny();
@@ -172,8 +168,7 @@ export class DeviceDraftVisit {
       if (signal.aborted || !this.isCurrent()) return;
       if (!head?.ok) {
         if (head?.error.kind === 'denied' || head?.error.kind === 'withdrawn') return this.deny();
-        if (!this.writeFailed) this.status = 'unavailable';
-        return;
+        return this.updateAccess('unavailable');
       }
       const changed = !sameExact(this.current.exact, head.value.revision.exact);
       this.current = head.value.revision;
@@ -181,12 +176,10 @@ export class DeviceDraftVisit {
       const selected = this.controller.snapshot().selected;
       if (changed && canStoreDeviceDraft(selected) && selected.dirty && !selected.snapshotPending && !selected.invalid)
         this.queue(selected);
-      this.controller.setDeviceNativeBlocked(false);
-      if (!this.writeFailed) this.status = this.write ? 'saving' : 'ready';
-    } catch {
-      if (!signal.aborted && !this.writeFailed) this.status = 'unavailable';
-    } finally {
-      if (!signal.aborted) this.report();
+      this.updateAccess('ready');
+    } catch (error) {
+      if (!signal.aborted && this.isCurrent())
+        this.updateAccess(error instanceof DeviceDraftTransportError ? 'offline' : 'unavailable');
     }
   };
 
@@ -196,6 +189,7 @@ export class DeviceDraftVisit {
   }
 
   private retire = () => {
+    if (this.request.signal.aborted) return;
     this.controller.retireDeviceSelection(this.scope.postId);
     this.onDenied();
     this.close();
@@ -204,19 +198,29 @@ export class DeviceDraftVisit {
   private beforeSave = async (signal: AbortSignal) => {
     const selected = this.controller.snapshot().selected;
     if (signal.aborted || !this.isCurrent() || !canStoreDeviceDraft(selected)) return false;
+    const lastCheck = this.read;
     const grant = await readStudioAuthoringAdmission({
       data: { accountId: this.scope.accountId, feature: 'studio_device_drafts' },
       signal,
-    });
-    if (signal.aborted || !this.isCurrent()) return false;
-    if (grant === 'denied') this.deny();
-    if (grant !== 'available') return false;
+      fetch: fetchStudioDeviceRead,
+    }).catch((error: unknown): 'offline' | 'unavailable' =>
+      error instanceof DeviceDraftTransportError ? 'offline' : 'unavailable',
+    );
+    if (signal.aborted || !this.isCurrent() || lastCheck !== this.read) return false;
+    if (grant === 'denied') {
+      this.deny();
+      return false;
+    }
+    if (grant !== 'available') {
+      this.updateAccess(grant);
+      return false;
+    }
     const live = this.controller.snapshot().selected;
     if (!canStoreDeviceDraft(live)) return false;
     this.submissionUnknown = true;
     this.queue(live);
     while (this.write && !signal.aborted && this.isCurrent()) await this.write;
-    return !signal.aborted && this.isCurrent() && !this.writeFailed && this.entry?.draft.submission === 'unknown';
+    return !signal.aborted && this.isCurrent() && !this.writeFailure && this.entry?.draft.submission === 'unknown';
   };
 
   connect() {
@@ -233,7 +237,7 @@ export class DeviceDraftVisit {
     });
     const stop = this.controller.subscribe(() => this.observe());
     window.addEventListener('online', this.recheck);
-    window.addEventListener('offline', this.offline);
+    window.addEventListener('offline', this.recheck);
     window.addEventListener('focus', this.recheck);
     const visible = () => {
       if (document.visibilityState === 'visible') void this.recheck();
@@ -245,14 +249,13 @@ export class DeviceDraftVisit {
       event.returnValue = true;
     };
     window.addEventListener('beforeunload', protectPending);
-    if (navigator.onLine === false) this.offline();
     return () => {
       stop();
       stopQuarantine();
       stopViewer();
       releaseFence();
       window.removeEventListener('online', this.recheck);
-      window.removeEventListener('offline', this.offline);
+      window.removeEventListener('offline', this.recheck);
       window.removeEventListener('focus', this.recheck);
       document.removeEventListener('visibilitychange', visible);
       window.removeEventListener('beforeunload', protectPending);

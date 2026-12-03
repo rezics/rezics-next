@@ -8532,17 +8532,21 @@ async function uploadRun(
     }
     if (commandUsesBun(options.command)) {
       const localTemp = join(resolve(options.workspace), '.temp');
-      const staging = { reuseCache: options.reuseGitSnapshotCache !== false };
       mkdirSync(localTemp, { recursive: true, mode: 0o700 });
       if (!lstatSync(localTemp).isDirectory())
         throw new Error('remote-check: local Git staging directory is unavailable');
       const gitStageStarted = performance.now();
       const {
+        candidateSupportsAdditionalShallowCommits,
         stageCheckGit,
         fetchCheckGitScript,
         CHECK_GIT_FETCH_FAILED_BEFORE_PUBLICATION,
         CHECK_GIT_RUN_IDENTITY_IN_USE_EXIT,
       } = await import('./check-git.ts');
+      const staging = {
+        reuseCache: options.reuseGitSnapshotCache !== false,
+        allowAdditionalShallowCommits: candidateSupportsAdditionalShallowCommits(options.workspace),
+      };
       if (!transfer.stage) {
         const directory = mkdtempSync(join(localTemp, `remote-check-git-${id}-`));
         try {

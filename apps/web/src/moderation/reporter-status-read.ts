@@ -12,13 +12,19 @@ import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin, privateReaderFingerprint } from './private-reader-origin';
 import { reporterStatusResponse, type ReporterStatus } from './reporter-status-model';
 
+const reporterView = { view: 'reporter' } as const;
+
 /** One exact private read. A failed dependency remains retryable; only 404 is absent. */
 export async function loadReporterStatus(
   client: Pick<KernelClient, 'reports'>,
   id: string,
   authorization: string,
 ): Promise<ReporterStatus | null> {
-  const result = await client.reports({ id }).get({ headers: { authorization }, fetch: { cache: 'no-store' } });
+  const result = await client.reports({ id }).get({
+    query: reporterView,
+    headers: { authorization },
+    fetch: { cache: 'no-store' },
+  });
   if (result.error) {
     if (result.status === 404) return null;
     throw new Error('Report status unavailable');
@@ -42,7 +48,11 @@ export async function loadPrivateReporterStatus(
       : { subject: viewer.subject, csrfFingerprint: await privateReaderFingerprint(viewer.csrfToken) };
   const base = { id, generation, viewer: readerOrigin, readerOrigin };
   try {
-    const result = await client.reports({ id }).get({ headers: { authorization }, fetch: { cache: 'no-store' } });
+    const result = await client.reports({ id }).get({
+      query: reporterView,
+      headers: { authorization },
+      fetch: { cache: 'no-store' },
+    });
     if (isPlatformClosedProblem(result.status, result.error?.value)) return { ...base, result: { state: 'closed' } };
     if (result.error) {
       if (result.status === 401 || result.status === 403 || result.status === 404)

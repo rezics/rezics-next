@@ -31,6 +31,9 @@ const CACHE_DIRECTORY = '.temp/remote-check-git-cache';
 // One current owned envelope; native Git object and pack formats retain their external identities.
 const FORMAT = 'rezics-native-git-snapshot-v1';
 const OBJECT_FORMATS = ['sha1', 'sha256'] as const;
+// Leave room for the fixed metadata in the existing 4 KiB cache manifest limit, including SHA-256 repositories.
+const MAX_ADDITIONAL_SHALLOW_COMMITS = 48;
+export const CHECK_GIT_PACK_SHALLOW_COMMITS = 1;
 // Dozens of workers pack concurrently on a loaded host; two minutes was too short at load 70.
 const GIT_OPERATION_TIMEOUT_MS = 600_000;
 export const CHECK_GIT_FETCH_FAILED_BEFORE_PUBLICATION = 'check-git: preparation failed before publication';
@@ -44,7 +47,7 @@ type Manifest = {
   indexTree: string;
   dev: string | null;
   shallow: string;
-  pack: { file: typeof PACK_FILE; bytes: number; sha256: string };
+  pack: { file: typeof PACK_FILE; bytes: number; sha256: string; additionalShallowCommits?: string[] };
 };
 
 export type CheckGitPublication = Omit<Manifest, 'pack'> & { remote: { ref: string; commit: string } };
@@ -792,7 +795,48 @@ function alternateObjectPath(path: string): string {
   return /[:\\"]/.test(path) ? `"${path.replace(/[\\":]/g, '\\$&')}"` : path;
 }
 
-function verifySnapshotRepository(repository: string, packPath: string, manifest: Omit<Manifest, 'pack'>): void {
+function shallowFile(shallow: string, additional: readonly string[] = []): string {
+  return `${[shallow, ...additional].join('\n')}\n`;
+}
+
+/** Remote restore uses the candidate's uploaded script, which can predate the driving tool. */
+export function candidateSupportsAdditionalShallowCommits(workspace: string): boolean {
+  const script = join(workspace, 'scripts', 'check-git.ts');
+  const marker = `export const CHECK_GIT_PACK_SHALLOW_COMMITS = ${CHECK_GIT_PACK_SHALLOW_COMMITS};`;
+  return isRegularFile(script) && readFileSync(script, 'utf8').split('\n').includes(marker);
+}
+
+function boundPackHistory(
+  source: string,
+  bare: string,
+  isolatedGit: Record<string, string>,
+  { head, dev, shallow, objectFormat }: Omit<Manifest, 'pack' | 'format'>,
+): string[] | undefined {
+  if (dev === null) return;
+  // A merged side branch can have an older parent outside the path through the merge base.
+  const stops = git(source, ['rev-list', '--boundary', head, dev, `^${shallow}`], RAW_GIT_GRAPH)
+    .split('\n')
+    .filter((line) => line.startsWith('-'))
+    .map((line) => line.slice(1))
+    .filter((id) => id !== shallow)
+    .sort();
+  if (stops.length === 0 || stops.length > MAX_ADDITIONAL_SHALLOW_COMMITS) return;
+  if (!stops.every((id, index) => validObjectId(id, objectFormat) && id !== stops[index - 1]))
+    throw new Error('check-git: invalid history boundary');
+
+  const path = join(bare, 'shallow');
+  writeFileSync(path, shallowFile(shallow, stops));
+  // A shared boundary parent can become an extra merge base after its descendants are cut.
+  if (git(bare, ['merge-base', '--all', head, dev], isolatedGit) === shallow) return stops;
+  writeFileSync(path, shallowFile(shallow));
+}
+
+function verifySnapshotRepository(
+  repository: string,
+  packPath: string,
+  manifest: Omit<Manifest, 'pack'>,
+  additionalShallowCommits?: string[],
+): void {
   mkdirSync(repository, { recursive: true });
   const template = join(repository, 'template');
   const gitDirectory = join(repository, 'git');
@@ -805,7 +849,10 @@ function verifySnapshotRepository(repository: string, packPath: string, manifest
     `--template=${template}`,
     gitDirectory,
   ]);
-  writeFileSync(join(gitDirectory, 'shallow'), `${manifest.shallow}\n`, { mode: 0o600, flag: 'wx' });
+  writeFileSync(join(gitDirectory, 'shallow'), shallowFile(manifest.shallow, additionalShallowCommits), {
+    mode: 0o600,
+    flag: 'wx',
+  });
   const pack = Bun.spawnSync(['git', '--git-dir', gitDirectory, 'index-pack', '--strict', '--stdin'], {
     cwd: repository,
     env: environment(),
@@ -846,13 +893,11 @@ function reusableCacheRoot(source: string): string | undefined {
   return ignored.exitCode === 0 ? join(source, CACHE_DIRECTORY, FORMAT) : undefined;
 }
 
-function reusableSnapshotKey({
-  objectFormat,
-  head,
-  indexTree,
-  dev,
-}: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev'>) {
-  return `${objectFormat}-${head}-${indexTree}-${dev ?? 'unscoped'}`;
+function reusableSnapshotKey(
+  { objectFormat, head, indexTree, dev }: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev'>,
+  additionalShallowCommits?: string[],
+) {
+  return `${objectFormat}-${head}-${indexTree}-${dev ?? 'unscoped'}${additionalShallowCommits ? '-bounded' : ''}`;
 }
 
 /** Release the immutable cache leaves of an already released and covered task worktree. */
@@ -881,7 +926,10 @@ export function prepareCheckGitCacheForWorktreeRemoval(source: string): void {
     )
       throw new Error(`check-git: unexpected snapshot cache contents: ${path}`);
     const manifest = parseManifest(readFileSync(manifestPath, 'utf8'));
-    if (key !== reusableSnapshotKey(manifest) || packStat.size !== manifest.pack.bytes)
+    if (
+      key !== reusableSnapshotKey(manifest, manifest.pack.additionalShallowCommits) ||
+      packStat.size !== manifest.pack.bytes
+    )
       throw new Error(`check-git: snapshot cache identity does not match its path: ${path}`);
     entries.push({ path, stat });
   }
@@ -901,6 +949,7 @@ export function prepareCheckGitCacheForWorktreeRemoval(source: string): void {
 async function readReusableSnapshot(
   directory: string,
   identity: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev' | 'shallow'>,
+  additionalShallowCommits?: string[],
 ): Promise<{ manifestPath: string; packPath: string }> {
   const manifestPath = join(directory, MANIFEST_FILE);
   const packPath = join(directory, PACK_FILE);
@@ -919,6 +968,7 @@ async function readReusableSnapshot(
     manifest.indexTree !== identity.indexTree ||
     manifest.dev !== identity.dev ||
     manifest.shallow !== identity.shallow ||
+    (manifest.pack.additionalShallowCommits ?? []).join('\n') !== (additionalShallowCommits ?? []).join('\n') ||
     statSync(packPath).size !== manifest.pack.bytes ||
     (await sha256File(packPath)) !== manifest.pack.sha256
   ) {
@@ -933,11 +983,12 @@ async function publishReusableSnapshot(
   manifestPath: string,
   packPath: string,
   identity: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev' | 'shallow'>,
+  additionalShallowCommits?: string[],
 ): Promise<void> {
   mkdirSync(cacheRoot, { recursive: true, mode: 0o700 });
   if (!isDirectory(cacheRoot)) throw new Error('check-git: native Git snapshot cache directory is unsafe');
   if (existsSync(cacheDirectory)) {
-    await readReusableSnapshot(cacheDirectory, identity);
+    await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
     return;
   }
   const pending = mkdtempSync(join(cacheRoot, `.pending-${identity.head.slice(0, 12)}-`));
@@ -955,7 +1006,7 @@ async function publishReusableSnapshot(
       pendingExists = false;
     } catch (error) {
       if (!existsSync(cacheDirectory)) throw error;
-      await readReusableSnapshot(cacheDirectory, identity);
+      await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
     }
   } finally {
     if (pendingExists) {
@@ -963,7 +1014,7 @@ async function publishReusableSnapshot(
       rmSync(pending, { recursive: true, force: true });
     }
   }
-  await readReusableSnapshot(cacheDirectory, identity);
+  await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
 }
 
 /** Stages the source HEAD and staged index tree into an independent, self-contained native Git pack. */
@@ -971,7 +1022,13 @@ export async function stageCheckGit(
   workspace: string,
   artifactDirectory: string,
   publication?: PublicationOptions,
-  { reuseCache = true }: { reuseCache?: boolean } = {},
+  {
+    reuseCache = true,
+    allowAdditionalShallowCommits = true,
+  }: {
+    reuseCache?: boolean;
+    allowAdditionalShallowCommits?: boolean;
+  } = {},
 ): Promise<string> {
   const now = publication?.now ?? Date.now;
   const deadlineMs = publication?.deadlineMs ?? now() + 900_000;
@@ -1126,13 +1183,16 @@ export async function stageCheckGit(
         if (intentRecorded) void releaseCheckGit(source, recordPath);
       }
     }
+    const additionalShallowCommits = allowAdditionalShallowCommits
+      ? boundPackHistory(source, bare, isolatedGit, identity)
+      : undefined;
     const cacheRoot = reuseCache ? reusableCacheRoot(source) : undefined;
     if (cacheRoot !== undefined) {
       mkdirSync(cacheRoot, { recursive: true, mode: 0o700 });
       if (!isDirectory(cacheRoot)) throw new Error('check-git: native Git snapshot cache directory is unsafe');
-      const cacheDirectory = join(cacheRoot, reusableSnapshotKey(identity));
+      const cacheDirectory = join(cacheRoot, reusableSnapshotKey(identity, additionalShallowCommits));
       if (existsSync(cacheDirectory)) {
-        const cached = await readReusableSnapshot(cacheDirectory, identity);
+        const cached = await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
         copyFileSync(cached.manifestPath, manifestPath);
         copyFileSync(cached.packPath, packPath);
         return manifestPath;
@@ -1173,21 +1233,27 @@ export async function stageCheckGit(
       shallow,
     };
     const validation = join(build, 'validation');
-    verifySnapshotRepository(validation, packPath, manifestWithoutPack);
+    verifySnapshotRepository(validation, packPath, manifestWithoutPack, additionalShallowCommits);
     const packBytes = statSync(packPath).size;
     if (!Number.isSafeInteger(packBytes) || packBytes < 1) throw new Error('check-git: native Git pack is empty');
     const manifest: Manifest = {
       ...manifestWithoutPack,
-      pack: { file: PACK_FILE, bytes: packBytes, sha256: await sha256File(packPath) },
+      pack: {
+        file: PACK_FILE,
+        bytes: packBytes,
+        sha256: await sha256File(packPath),
+        ...(additionalShallowCommits ? { additionalShallowCommits } : {}),
+      },
     };
     writeFileSync(manifestPath, `${JSON.stringify(manifest)}\n`, { mode: 0o600, flag: 'wx' });
     if (cacheRoot !== undefined) {
       await publishReusableSnapshot(
         cacheRoot,
-        join(cacheRoot, reusableSnapshotKey(identity)),
+        join(cacheRoot, reusableSnapshotKey(identity, additionalShallowCommits)),
         manifestPath,
         packPath,
         identity,
+        additionalShallowCommits,
       );
     }
     return manifestPath;
@@ -1210,6 +1276,7 @@ function parseManifest(contents: string): Manifest {
   }
   if (!parsed || typeof parsed !== 'object') throw new Error('check-git: snapshot manifest is invalid');
   const candidate = parsed as Partial<Manifest>;
+  const additional = candidate.pack?.additionalShallowCommits;
   if (
     candidate.format !== FORMAT ||
     !(OBJECT_FORMATS as readonly unknown[]).includes(candidate.objectFormat) ||
@@ -1223,7 +1290,18 @@ function parseManifest(contents: string): Manifest {
     !Number.isSafeInteger(candidate.pack.bytes) ||
     candidate.pack.bytes < 1 ||
     typeof candidate.pack.sha256 !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(candidate.pack.sha256)
+    !/^[a-f0-9]{64}$/.test(candidate.pack.sha256) ||
+    (additional !== undefined &&
+      (candidate.dev === null ||
+        !Array.isArray(additional) ||
+        additional.length === 0 ||
+        additional.length > MAX_ADDITIONAL_SHALLOW_COMMITS ||
+        !additional.every(
+          (id, index) =>
+            validObjectId(id, candidate.objectFormat as ObjectFormat) &&
+            id !== candidate.shallow &&
+            (index === 0 || additional[index - 1]! < id),
+        )))
   ) {
     throw new Error('check-git: snapshot manifest is invalid');
   }
@@ -1260,7 +1338,10 @@ export async function restoreCheckGit(manifestPath: string, checkout: string): P
       `--template=${template}`,
       metadata,
     ]);
-    writeFileSync(join(metadata, 'shallow'), `${manifest.shallow}\n`, { mode: 0o600, flag: 'wx' });
+    writeFileSync(join(metadata, 'shallow'), shallowFile(manifest.shallow, manifest.pack.additionalShallowCommits), {
+      mode: 0o600,
+      flag: 'wx',
+    });
     const pack = Bun.spawnSync(['git', '--git-dir', metadata, 'index-pack', '--strict', '--stdin'], {
       cwd: staging,
       env: environment(),
@@ -1311,10 +1392,7 @@ export async function restoreCheckGit(manifestPath: string, checkout: string): P
     if (cacheRoot !== undefined) {
       await publishReusableSnapshot(
         cacheRoot,
-        join(
-          cacheRoot,
-          `${manifest.objectFormat}-${manifest.head}-${manifest.indexTree}-${manifest.dev ?? 'unscoped'}`,
-        ),
+        join(cacheRoot, reusableSnapshotKey(manifest, manifest.pack.additionalShallowCommits)),
         manifestFile,
         packPath,
         {
@@ -1324,6 +1402,7 @@ export async function restoreCheckGit(manifestPath: string, checkout: string): P
           dev: manifest.dev,
           shallow: manifest.shallow,
         },
+        manifest.pack.additionalShallowCommits,
       );
     }
   } catch (error) {

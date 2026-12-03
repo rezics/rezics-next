@@ -23,6 +23,7 @@ import {
   type StudioSelection,
 } from './contract';
 import { readPostDocumentHead, type PostDocumentHead } from './post-document-read';
+import { DeviceDraftTransportError, fetchStudioDeviceRead } from './device-draft-transport';
 import { commandPostBlockReapply } from './post-block-reapply';
 import { readPostRevisionHeaders } from './post-revision-headers-read';
 
@@ -185,6 +186,7 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
           ...(deviceRecovery ? { deviceRecovery } : {}),
         },
         signal,
+        ...(deviceRecovery ? { fetch: fetchStudioDeviceRead } : {}),
       });
       if (!admitted(input.projectId, input.postId, signal)) return unavailable(visit.locale);
       if (!result.ok) return result;
@@ -193,7 +195,8 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
       const selection = await projectPostDocumentHead(result.value, origin.csrfReady && !!visit.csrfToken);
       if (!selection || !admitted(input.projectId, input.postId, signal)) return unavailable(visit.locale);
       return { ok: true, value: selection };
-    } catch {
+    } catch (error) {
+      if (error instanceof DeviceDraftTransportError) throw error;
       return unavailable(visit.locale);
     }
   }

@@ -9,9 +9,11 @@ authorization epoch, project, Post and exact starting revision. A confirmation i
 settled. On this device an unlocked draft can continue in the shared Editor after connection loss. Its dedicated
 offline Studio page can reopen an enrolled copy using its local passphrase after the browser page closes.
 
-On reconnect Studio checks the grant and the exact draft again. It preserves the original read, the saved base,
-the authored working copy and the newly observed head. A newer native head enters the existing comparison flow.
-Observed denial quarantines the device copy. Another account or authorization epoch cannot inherit an unlock.
+Online Studio checks the current grant and exact draft even if the browser reports it is offline. Connectivity
+events, focus and Retry can start a new check. While a check is pending or Web cannot confirm access, Studio
+keeps local edits and pauses server saves. It preserves the original read, the saved base, the authored working
+copy and the newly observed head. A newer native head enters the existing comparison flow. Observed denial
+quarantines the device copy. Another account or authorization epoch cannot inherit an unlock.
 An offline page can only act on the device copy and closes it when connectivity returns. A remote revocation first
 becomes observable when a current server check is possible.
 

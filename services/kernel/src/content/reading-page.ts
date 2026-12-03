@@ -107,7 +107,7 @@ const SafeWithheldEntrySchema = t.Object(
   {
     id: t.String({ format: 'uuid' }),
     threadId: t.String({ format: 'uuid' }),
-    route: t.Integer({ minimum: 0, maximum: 4095 }),
+    route: ErasedPlaceholderSchema.properties.route,
     parentId: t.Union([t.String({ format: 'uuid' }), t.Null()]),
     removed: t.Literal(true),
     availability: t.Literal('withheld'),

@@ -610,6 +610,40 @@ test('A/B/A target replacement is monotonic even when the final target returns t
   expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/current-after-away-back');
 });
 
+test('a changed public profile version requires a new confirmation for the same Account', async () => {
+  const target = { kind: 'account', id: '0192f3a0-6c1e-7b2a-9d4e-000000000302' } as const;
+  const originalVersion = 'a'.repeat(64);
+  const currentVersion = 'b'.repeat(64);
+  props = { verification: props.verification, target, profileVersion: originalVersion };
+  await paint();
+  await openReport();
+  await loadLatestScript(makeTurnstile());
+  await click(radio(m.report_other()));
+  await fillDetails('Details about the earlier profile');
+  await verify();
+  await click(button(m.report_submit(), dialog()));
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.data).toMatchObject({ target, profileVersion: originalVersion });
+  expect(calls[0]!.data.revisionId).toBeUndefined();
+
+  await paint({ profileVersion: currentVersion });
+  await settle(0, { ok: true, reportId: 'earlier-profile-case' });
+  expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+  expect(statusLink()).toBeNull();
+  expect(calls).toHaveLength(1);
+
+  await openReport();
+  expect(detailField().value).toBe('');
+  await click(radio(m.report_spam()));
+  await verify();
+  await click(button(m.report_submit(), dialog()));
+  expect(calls).toHaveLength(2);
+  expect(calls[1]!.data).toMatchObject({ target, profileVersion: currentVersion });
+  expect(calls[1]!.data.idempotencyKey).not.toBe(calls[0]!.data.idempotencyKey);
+  await settle(1, { ok: true, reportId: 'current-profile-case' });
+  expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/current-profile-case');
+});
+
 test('close and reopen starts a new ceremony, removes old private status and ignores the prior success timer and token', async () => {
   await openReport();
   const api = makeTurnstile();

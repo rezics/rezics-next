@@ -15,7 +15,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
-import type { ReportDependencies, ReportRequestContext } from './reports.ts';
+import { accountReportHumanReviewer, type ReportDependencies, type ReportRequestContext } from './reports.ts';
 
 /** The shared request stage has already charged report/1 before this runs.
  * Proof stays ephemeral: only createReport's front phase may verify the token.
@@ -82,7 +82,7 @@ export async function requireReportInspection(
   dependencies: ReportDependencies,
   targetId: string,
   context: { actor: Actor; deadline: number },
-  nativeKind?: 'space' | 'realm',
+  nativeKind?: 'space' | 'realm' | 'account',
 ): Promise<void> {
   const route = routeOf(targetId);
   if (route === null || context.actor.kind !== 'account') throw new ProblemError('not_found');
@@ -93,7 +93,8 @@ export async function requireReportInspection(
     { route, id: targetId },
     { pool: dependencies.pool, deadline: context.deadline },
   );
-  const nativeTarget = nativeKind ? { kind: nativeKind, id: targetId } : undefined;
+  const nativeTarget =
+    nativeKind === 'space' || nativeKind === 'realm' ? { kind: nativeKind, id: targetId } : undefined;
   const readable = nativeTarget ? await communityReportReadCheck(dependencies, nativeTarget, context) : null;
   let readFailed = false;
   let readFailure: unknown;
@@ -108,6 +109,7 @@ export async function requireReportInspection(
           !partition ||
           partition.writeState === 'moved' ||
           !(await check(accessClient)) ||
+          (nativeKind === 'account' && !(await accountReportHumanReviewer(accessClient, context.actor))) ||
           (nativeTarget &&
             (!(await communityReportTargetFacts(accessClient, nativeTarget)) || !(await readable!(accessClient))))
         )

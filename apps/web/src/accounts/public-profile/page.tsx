@@ -13,6 +13,9 @@ import type { ProfileReading } from './reader-presentation/adapter';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
 import { AccountStaffLinks } from '../staff-navigation/links';
+import { PostActions } from '../../report/content-actions';
+import { accountHref } from '../../subject/subject-href';
+import { m } from '../../paraglide/messages.js';
 
 /** Keep the native composition, Content activity and Library readers on the production account path. */
 export function PublicProfilePage({
@@ -35,10 +38,30 @@ export function PublicProfilePage({
   const isContributionView = props.view === 'posts' || props.view === 'reviews' || props.view === 'discussion';
   const handle = props.page.account?.handle;
   const searchAdmission = useOperationAdmission('search.profile_contributions');
-  const publicProfile = searchAdmission === 'available' ? pageProfile(props.page) : undefined;
+  const publicProfile = pageProfile(props.page);
+  const profileReport =
+    handle &&
+    publicProfile?.handle === handle &&
+    publicProfile.reportProfileVersion &&
+    !publicProfile.movedTo &&
+    props.verification ? (
+      <PostActions
+        target={{ kind: 'account', id: publicProfile.id }}
+        profileVersion={publicProfile.reportProfileVersion}
+        canonicalHref={accountHref(props.locale, handle)}
+        verification={props.verification}
+        labels={{
+          moreActions: m.report_profile_more(),
+          report: m.report_profile_action(),
+        }}
+      />
+    ) : null;
   // The anonymous preview can fit on the overview while the admitted reader still needs its Search entry.
   const searchTabs =
-    publicProfile?.publicViews.posts && props.page.account?.id === publicProfile.id && publicProfile.handle === handle
+    searchAdmission === 'available' &&
+    publicProfile?.publicViews.posts &&
+    props.page.account?.id === publicProfile.id &&
+    publicProfile.handle === handle
       ? (['posts', 'discussion'] as const)
           .filter((view) => props.page.views?.includes(view) && !props.tabs?.some((tab) => tab.view === view))
           .map((view) => ({ view }))
@@ -67,6 +90,12 @@ export function PublicProfilePage({
           <ProfileReadingResponse value={reading?.response ?? 'public'}>
             <SubjectPage
               {...props}
+              accountActions={
+                <>
+                  {props.accountActions}
+                  {profileReport}
+                </>
+              }
               {...(searchTabs.length ? { tabs: [...(props.tabs ?? []), ...searchTabs] } : {})}
               {...(reading ? { reader: reading.reader } : {})}
               curation={
