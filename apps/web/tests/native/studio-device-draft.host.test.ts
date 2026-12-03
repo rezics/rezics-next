@@ -14,6 +14,7 @@ const expectPage = browserExpect.configure({ timeout: 45_000 });
 const heading = 'Draft on this device';
 const unlock = 'Unlock device drafts';
 const connectivityCookie = 'rezics_native_studio_connectivity';
+const deviceViewerKey = 'rezics:studio-device-viewer:v1';
 const passphrase = 'Daily work follows the tide';
 const baseTitle = 'The ferry schedule';
 const baseText = 'The ferry waited at the harbor steps.';
@@ -78,9 +79,8 @@ async function setStudioConnectivityHint(context: BrowserContext, origin: string
   await context.addCookies([{ name: connectivityCookie, value: offline ? 'offline' : 'online', url: origin }]);
 }
 
-async function setStudioOffline(context: BrowserContext, origin: string, offline: boolean) {
+async function setStudioTransport(context: BrowserContext, origin: string, offline: boolean) {
   await context.setOffline(offline);
-  await setStudioConnectivityHint(context, origin, offline);
   const studioPages = context.pages().filter((page) => new URL(page.url()).origin === origin);
   await Promise.all(
     studioPages.map((page) =>
@@ -110,11 +110,11 @@ async function unlockStudio(page: Page) {
   return panel;
 }
 
-async function openOffline(context: BrowserContext, href: string) {
+async function openOffline(context: BrowserContext, href: string, onlineHint = false) {
   const page = await context.newPage();
   const response = await page.goto(href, { waitUntil: 'domcontentloaded' });
   expect(response?.fromServiceWorker()).toBe(true);
-  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(onlineHint);
   await expectPage(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   return page;
 }
@@ -124,9 +124,49 @@ async function unlockOffline(page: Page, secret: string) {
   await page.getByRole('button', { name: unlock, exact: true }).click();
 }
 
+type ObservedDeviceViewer = { accountId: string | null; authorizationEpoch: string | null; observedAt: number };
+
+function observedDeviceViewer(page: Page): Promise<ObservedDeviceViewer | null> {
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), deviceViewerKey);
+}
+
+function setObservedDeviceViewer(page: Page, viewer: ObservedDeviceViewer) {
+  return page.evaluate(({ key, viewer }) => localStorage.setItem(key, JSON.stringify(viewer)), {
+    key: deviceViewerKey,
+    viewer,
+  });
+}
+
+async function expectStudioRead(page: Page, origin: string, ...terms: string[]) {
+  const response = await page.waitForResponse(
+    (response) => {
+      const url = new URL(response.url());
+      const payload = url.searchParams.get('payload');
+      return (
+        url.origin === origin &&
+        url.pathname.startsWith('/_serverFn/') &&
+        response.request().method() === 'GET' &&
+        payload !== null &&
+        terms.every((term) => payload.includes(term))
+      );
+    },
+    { timeout: 45_000 },
+  );
+  expect(response.status()).toBe(200);
+  expect(await response.headerValue('cache-control')).toBe('private, no-store');
+  expect(response.fromServiceWorker()).toBe(false);
+  return response;
+}
+
+async function expectNoOfflineUnlock(page: Page) {
+  await expectPage(page.getByLabel('Recovery passphrase', { exact: true })).toHaveCount(0);
+  await expectPage(page.getByLabel('Draft title', { exact: true })).toHaveCount(0);
+  await expectPage(studioEditor(page)).toHaveCount(0);
+}
+
 nativeTest(
   'Studio reopens a closed device draft offline and preserves its original versions through native conflict and revocation',
-  360_000,
+  420_000,
   async () => {
     const { accountId } = await stack.authPersona('alice');
     await setGrant(accountId, true);
@@ -150,7 +190,11 @@ nativeTest(
     const path = '/en/studio?' + new URLSearchParams({ postId });
     const studioHref = new URL(path, stack.web).href;
     const origin = new URL(studioHref).origin;
-    const context = await auth.newContext('alice');
+    const context = await auth.newContext('alice', {
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
 
     try {
       await installStudioConnectivityHint(context, origin);
@@ -158,25 +202,51 @@ nativeTest(
       await setStudioConnectivityHint(context, origin, true);
       const first = (await auth.signIn('alice', { returnTo: path, context })).continueOnPage();
       expect(await first.evaluate(() => navigator.onLine)).toBe(false);
+      expect(first.viewportSize()?.width).toBe(390);
       await expectPage(paragraph(first)).toHaveText(baseText);
       const block = await paragraph(first).getAttribute('data-block-id');
       if (!block) throw new Error('Native Studio editor omitted the original block ID');
-      const panel = await unlockStudio(first);
+      const [grant, exactHead, panel] = await Promise.all([
+        expectStudioRead(first, origin, accountId, 'studio_device_drafts'),
+        expectStudioRead(first, origin, accountId, postId, 'deviceRecovery'),
+        unlockStudio(first),
+      ]);
+      expect(await grant.text()).toContain('"available"');
+      expect(await exactHead.text()).toContain(original.revisionId);
+      expect(await first.evaluate(() => navigator.onLine)).toBe(false);
       await expectPage(panel.getByRole('status')).toHaveText('Device draft protection is active.');
       await first.waitForFunction(async () => {
         const worker = await navigator.serviceWorker.getRegistration('/studio-offline/');
         return worker?.active?.state === 'activated';
       });
-      await setStudioOffline(context, origin, true);
+      await setStudioConnectivityHint(context, origin, false);
+      await setStudioTransport(context, origin, true);
+      expect(await first.evaluate(() => navigator.onLine)).toBe(true);
+      expect(
+        await first.evaluate(() =>
+          fetch(location.pathname + '?fixture-transport=' + crypto.randomUUID(), { cache: 'no-store' }).then(
+            () => false,
+            (error: unknown) => error instanceof TypeError,
+          ),
+        ),
+      ).toBe(true);
       await expectPage(panel.getByRole('status')).toContainText('Offline.');
       await studioTitle(first).fill(localTitle);
       await addText(first, localSuffix);
       await expectPage(paragraph(first)).toHaveText(baseText + localSuffix);
       await expectPage(panel.getByRole('status')).toContainText('Offline.');
+      await expectPage(first.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
       const recovery = panel.getByRole('link', { name: 'Open or bookmark the offline draft', exact: true });
       const offlineHref = new URL((await recovery.getAttribute('href')) ?? '', studioHref).href;
       expect(new URL(offlineHref).pathname).toBe('/studio-offline/');
       await first.close();
+
+      // The standalone shell still requires an offline hint and an explicit passphrase.
+      const onlineHintShell = await openOffline(context, offlineHref, true);
+      await expectPage(onlineHintShell.getByRole('link', { name: 'Open Studio', exact: true })).toBeVisible();
+      await expectNoOfflineUnlock(onlineHintShell);
+      await onlineHintShell.close();
+      await setStudioConnectivityHint(context, origin, true);
 
       const offline = await openOffline(context, offlineHref);
       await unlockOffline(offline, 'A distinct recovery phrase');
@@ -192,13 +262,75 @@ nativeTest(
       await expectPage(paragraph(offline)).toHaveText(baseText + localSuffix + offlineSuffix);
       await expectPage(offline.getByRole('status')).toContainText('Offline.');
       await offline.close();
+
+      const epochControl = await openOffline(context, offlineHref);
+      const aliceViewer = await observedDeviceViewer(epochControl);
+      if (!aliceViewer || aliceViewer.accountId !== accountId || !aliceViewer.authorizationEpoch)
+        throw new Error('Native Studio did not record Alice’s admitted device epoch');
+      expect(new URLSearchParams(new URL(offlineHref).hash.slice(1)).get('authorizationEpoch')).toBe(
+        aliceViewer.authorizationEpoch,
+      );
+      // Simulate a newer local observation without touching the saved row or revoking the native account.
+      const newerViewer = {
+        ...aliceViewer,
+        authorizationEpoch: String(BigInt(aliceViewer.authorizationEpoch) + 1n),
+      };
+      await setObservedDeviceViewer(epochControl, newerViewer);
+      await epochControl.close();
+
+      const staleEpoch = await openOffline(context, offlineHref);
+      expect(await observedDeviceViewer(staleEpoch)).toEqual(newerViewer);
+      await expectPage(
+        staleEpoch.getByText('This offline draft address is unavailable.', { exact: true }),
+      ).toBeVisible();
+      await expectNoOfflineUnlock(staleEpoch);
+      await setObservedDeviceViewer(staleEpoch, aliceViewer);
+      await staleEpoch.close();
+
+      const sameCopy = await openOffline(context, offlineHref);
+      await unlockOffline(sameCopy, passphrase);
+      await expectPage(sameCopy.getByLabel('Draft title', { exact: true })).toHaveValue(offlineTitle);
+      await expectPage(paragraph(sameCopy)).toHaveText(baseText + localSuffix + offlineSuffix);
+      await expectPage(paragraph(sameCopy)).toHaveAttribute('data-block-id', block);
+      await sameCopy.close();
       expect(await readNativePost(writer, postId)).toMatchObject({
         revisionId: original.revisionId,
         sha256: original.sha256,
       });
 
-      await setStudioOffline(context, origin, false);
+      await setStudioTransport(context, origin, false);
+      const aliceCookies = await context.cookies();
+      // Replace the real sign-in in the same profile while retaining Alice's worker and IndexedDB.
+      await context.clearCookies();
+      await setStudioConnectivityHint(context, origin, true);
+      const bob = await stack.authPersona('bob');
+      const other = (await auth.signIn('bob', { returnTo: path, context })).continueOnPage();
+      await expectPage(other.getByRole('alert').filter({ hasText: /draft|document|studio/i })).toBeVisible();
+      await expectPage(studioEditor(other)).toHaveCount(0);
+      await expectPage(other.getByText(offlineTitle, { exact: true })).toHaveCount(0);
+      await expectPage
+        .poll(() => observedDeviceViewer(other))
+        .toMatchObject({ accountId: bob.accountId, authorizationEpoch: null });
+      const bobViewer = await observedDeviceViewer(other);
+      if (bobViewer?.accountId !== bob.accountId) throw new Error('Native Studio did not observe Bob’s sign-in');
+      // Hold the epoch equal to Alice's to make account the only mismatched unlock coordinate.
+      const otherViewer = { ...bobViewer, authorizationEpoch: aliceViewer.authorizationEpoch };
+      await setObservedDeviceViewer(other, otherViewer);
+      await other.close();
+      await setStudioTransport(context, origin, true);
+      const wrongAccount = await openOffline(context, offlineHref);
+      expect(await observedDeviceViewer(wrongAccount)).toEqual(otherViewer);
+      await expectPage(
+        wrongAccount.getByText('This offline draft address is unavailable.', { exact: true }),
+      ).toBeVisible();
+      await expectNoOfflineUnlock(wrongAccount);
+      await wrongAccount.close();
+
+      await setStudioTransport(context, origin, false);
+      await context.clearCookies();
+      await context.addCookies(aliceCookies);
       const remote = await openStudio(context, studioHref);
+      expect(await remote.evaluate(() => navigator.onLine)).toBe(false);
       await expectPage(paragraph(remote)).toHaveText(baseText);
       await studioTitle(remote).fill(remoteTitle);
       await addText(remote, remoteSuffix);
@@ -233,32 +365,30 @@ nativeTest(
       await expectPage(paragraph(secondTab)).toHaveText(baseText + remoteSuffix);
       await unlockStudio(secondTab);
       await expectPage(paragraph(secondTab)).toHaveText(baseText + localSuffix + offlineSuffix);
+      expect(await resumed.evaluate(() => navigator.onLine)).toBe(false);
       await setGrant(accountId, false);
-      await resumed.evaluate(() => window.dispatchEvent(new Event('focus')));
+      const [denial] = await Promise.all([
+        expectStudioRead(resumed, origin, accountId, 'studio_device_drafts'),
+        resumed.evaluate(() => window.dispatchEvent(new Event('focus'))),
+      ]);
+      expect(await denial.text()).toContain('"denied"');
       await expectPage(studioEditor(resumed)).toHaveCount(0);
       await expectPage(comparison.getByText(offlineTitle, { exact: true })).toHaveCount(0);
+      await expectPage(resumed.getByRole('link', { name: 'Open or bookmark the offline draft' })).toHaveCount(0);
       // The other tab performs no reconnect or focus check during this denial.
       await expectPage(studioEditor(secondTab)).toHaveCount(0);
       await secondTab.close();
       await resumed.close();
 
-      await setStudioOffline(context, origin, true);
+      await setStudioTransport(context, origin, true);
       const revoked = await openOffline(context, offlineHref);
+      expect(await observedDeviceViewer(revoked)).toMatchObject({
+        accountId,
+        authorizationEpoch: aliceViewer.authorizationEpoch,
+      });
       await expectPage(revoked.getByText('This offline draft address is unavailable.', { exact: true })).toBeVisible();
-      await expectPage(revoked.getByLabel('Recovery passphrase', { exact: true })).toHaveCount(0);
-      await expectPage(revoked.getByLabel('Draft title', { exact: true })).toHaveCount(0);
+      await expectNoOfflineUnlock(revoked);
       await revoked.close();
-
-      await setStudioOffline(context, origin, false);
-      // Retain the same private browser's IndexedDB and worker while replacing its native sign-in.
-      await context.clearCookies();
-      const other = (await auth.signIn('bob', { returnTo: path, context })).continueOnPage();
-      await expectPage(other.getByRole('alert').filter({ hasText: /draft|document|studio/i })).toBeVisible();
-      await expectPage(studioEditor(other)).toHaveCount(0);
-      await expectPage(other.getByText(offlineTitle, { exact: true })).toHaveCount(0);
-      await other.goto(offlineHref, { waitUntil: 'domcontentloaded' });
-      await expectPage(other.getByRole('link', { name: 'Open Studio', exact: true })).toBeVisible();
-      await expectPage(other.getByLabel('Recovery passphrase', { exact: true })).toHaveCount(0);
     } finally {
       await context.close();
     }

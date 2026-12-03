@@ -1,5 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
+import { SESSION_COOKIE } from '../../src/session/cookies.ts';
 import {
   createNativeAgentIdentityFixture,
   settledPage,
@@ -69,6 +70,106 @@ async function subjectPage(f: NativeAgentIdentityFixture, subject: string) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ target: { subject }, languages: ['en'] }),
   });
+}
+
+async function createPublicCollection(f: NativeAgentIdentityFixture, title: string, description?: string) {
+  const created = await api(
+    f,
+    '/v1/collections',
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
+      },
+      body: JSON.stringify({ title, description, visibility: 'public' }),
+    },
+    'alice',
+  );
+  expect(created.status).toBe(201);
+  return created.body.collection.id as string;
+}
+
+async function checkCollectionWithdrawal(
+  f: NativeAgentIdentityFixture,
+  input: {
+    handle: string;
+    profileName: string;
+    profileCollectionPageSize: number;
+    oldestTitle: string;
+    collectionId: string;
+    collectionTitle: string;
+    collectionDescription: string;
+  },
+) {
+  const profileHref = `${f.stack.web}/en/@${encodeURIComponent(input.handle)}`;
+  const context = await f.auth.newContext('anonymous');
+  try {
+    const observer = await context.newPage();
+    const profileHeading = observer.getByRole('heading', { level: 1, name: input.profileName, exact: true });
+    const listedCollections = observer.locator('[data-slot="account-collections"]');
+    const publicLink = listedCollections.getByRole('link', { name: input.collectionTitle, exact: true });
+    const collectionHeading = observer.getByRole('heading', { level: 1, name: input.collectionTitle, exact: true });
+    const collectionPath = `/en/collections/${encodeURIComponent(input.collectionId)}`;
+
+    expect((await settledPage(observer, `${profileHref}/collections`))?.status()).toBe(200);
+    await profileHeading.waitFor();
+    const next = listedCollections.getByRole('link', { name: 'Next page', exact: true });
+    const nextHref = await next.getAttribute('href');
+    if (!nextHref) throw new Error('The admitted Profile Collections window has no continuation link');
+    const cursorHref = new URL(nextHref, observer.url());
+    const cursor = cursorHref.searchParams.get('cursor');
+    if (!cursor) throw new Error('The Profile Collections continuation has no native cursor');
+    expect(cursorHref.pathname).toBe(new URL(`${profileHref}/collections`).pathname);
+    await next.click();
+    await observer.waitForURL(cursorHref.href);
+    await listedCollections.getByRole('link', { name: input.oldestTitle, exact: true }).waitFor();
+
+    expect((await settledPage(observer, profileHref))?.status()).toBe(200);
+    await profileHeading.waitFor();
+    expect(await publicLink.getAttribute('href')).toBe(collectionPath);
+    const collectionHref = new URL(collectionPath, observer.url()).href;
+    await publicLink.click();
+    await observer.waitForURL(collectionHref);
+    await collectionHeading.waitFor();
+    await observer.getByText(input.collectionDescription, { exact: true }).waitFor();
+    expect((await context.cookies(f.stack.web)).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
+
+    await settledPage(f.alice, `${f.stack.web}/en/settings#public-activity`);
+    const activity = f.alice.locator('#public-activity');
+    await activity.getByRole('switch', { name: 'Posts', exact: true }).click();
+    await activity.getByRole('switch', { name: 'Collections', exact: true }).click();
+    await activity.getByText('Unsaved activity choices', { exact: true }).waitFor();
+    expect((await publicProfile(f, input.handle)).publicViews).toMatchObject({ posts: true, collections: true });
+    await activity.getByRole('button', { name: 'Save activity choices', exact: true }).click();
+    await activity.getByText('Saved', { exact: true }).waitFor();
+
+    await observer.goBack({ waitUntil: 'domcontentloaded' });
+    expect(observer.url()).toBe(profileHref);
+    // Observe the returned document before reloading it or waiting for client data.
+    const returned = await observer.content();
+    expect(returned).not.toContain(input.collectionId);
+    expect(returned).not.toContain(input.collectionTitle);
+    await profileHeading.waitFor();
+    expect(await listedCollections.count()).toBe(0);
+
+    expect((await settledPage(observer, cursorHref.href))?.status()).toBe(200);
+    expect(observer.url()).toBe(profileHref);
+    await profileHeading.waitFor();
+    expect(await listedCollections.count()).toBe(0);
+    expect(await observer.content()).not.toContain(input.oldestTitle);
+    const cursorQuery = new URLSearchParams({ cursor, limit: String(input.profileCollectionPageSize) });
+    const nativeCursor = await api(f, `/v1/accounts/${encodeURIComponent(f.aliceId)}/collections?${cursorQuery}`);
+    expect(nativeCursor.status).toBe(200);
+    expect(nativeCursor.body).toEqual({ collections: [], next: null });
+
+    expect((await settledPage(observer, collectionHref))?.status()).toBe(200);
+    await collectionHeading.waitFor();
+    await observer.getByText(input.collectionDescription, { exact: true }).waitFor();
+    console.info('18C Profile Collection withdrawal browser witness passed');
+  } finally {
+    await context.close();
+  }
 }
 
 async function createVerifiedSubject(
@@ -401,51 +502,43 @@ test('native agent identity, publication, handle forwarding and account operatio
   expect(await f.anonymous.locator('body').innerText()).toContain(automatedNativeSubject.label);
   expect(await f.anonymous.content()).not.toContain(f.aliceEmail);
 
-  const publicCollection = await f.stack.kernel(
-    '/v1/collections',
-    {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      },
-      body: JSON.stringify({
-        title: 'Native public collection',
-        description: 'Visible through the account page until its publication setting changes.',
-        visibility: 'public',
-      }),
-    },
-    'alice',
-  );
-  expect(publicCollection.status).toBe(201);
-  const collectionId = (await publicCollection.json()).collection.id as string;
+  // The installed named view admits exactly 24 Collections on its first page.
+  const profileCollectionPageSize = 24;
+  const oldestTitle = 'Native profile cursor collection';
+  await createPublicCollection(f, oldestTitle);
+  for (let index = 1; index < profileCollectionPageSize; index++)
+    await createPublicCollection(f, `Native profile page collection ${index}`);
+  const collectionTitle = 'Native public collection';
+  const collectionDescription = 'This public Collection can be read at its own address.';
+  const collectionId = await createPublicCollection(f, collectionTitle, collectionDescription);
 
-  await settledPage(f.alice, `${f.stack.web}/en/settings`);
-  await f.alice.getByLabel('Display name', { exact: true }).fill('Alice Native');
+  const profileName = 'Alice Native';
+  await settledPage(f.alice, `${f.stack.web}/en/settings#profile`);
+  await f.alice.getByLabel('Display name', { exact: true }).fill(profileName);
   await f.alice.getByLabel('Biography', { exact: true }).fill('A public biography edited through Settings.');
   await f.alice.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await f.alice.locator('#profile').getByText('Profile saved.', { exact: true }).waitFor();
-  await f.alice.locator('#public-activity').getByRole('switch', { name: 'Posts', exact: true }).click();
-  await f.alice.locator('#public-activity').getByRole('switch', { name: 'Collections', exact: true }).click();
-  await f.alice.locator('#public-activity').getByText('Saved', { exact: true }).waitFor();
+  await f.alice.locator('#profile').getByText('Saved', { exact: true }).waitFor();
+
+  await checkCollectionWithdrawal(f, {
+    handle: oldHandle,
+    profileName,
+    profileCollectionPageSize,
+    oldestTitle,
+    collectionId,
+    collectionTitle,
+    collectionDescription,
+  });
+
   await f.alice.reload({ waitUntil: 'domcontentloaded' });
   await f.alice.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-  expect(await f.alice.getByLabel('Display name', { exact: true }).inputValue()).toBe('Alice Native');
+  const activity = f.alice.locator('#public-activity');
+  for (const name of ['Posts', 'Collections'])
+    expect(await activity.getByRole('switch', { name, exact: true }).getAttribute('aria-checked')).toBe('false');
+  await settledPage(f.alice, `${f.stack.web}/en/settings#profile`);
+  expect(await f.alice.getByLabel('Display name', { exact: true }).inputValue()).toBe(profileName);
   expect(await f.alice.getByLabel('Biography', { exact: true }).inputValue()).toBe(
     'A public biography edited through Settings.',
   );
-  expect(
-    await f.alice
-      .locator('#public-activity')
-      .getByRole('switch', { name: 'Posts', exact: true })
-      .getAttribute('aria-checked'),
-  ).toBe('false');
-  expect(
-    await f.alice
-      .locator('#public-activity')
-      .getByRole('switch', { name: 'Collections', exact: true })
-      .getAttribute('aria-checked'),
-  ).toBe('false');
 
   const updated = await publicProfile(f, oldHandle);
   expect(updated).toMatchObject({
