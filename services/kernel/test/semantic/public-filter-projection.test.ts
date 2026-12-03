@@ -12,6 +12,7 @@ import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
 import bookTerms from '../../src/semantic/search-candidate-terms.sql';
 import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
+import releaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
 import { createPool, withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -568,6 +569,7 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(termsRead.filter((sql) => sql === identityPoints.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === bookTerms.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === bookStatements.sql)).toHaveLength(1);
+    expect(termsRead.filter((sql) => sql === releaseBodies.sql)).toHaveLength(0);
     const identityRead = termsRead.indexOf(identityPoints.sql);
     const statementRead = termsRead.indexOf(bookStatements.sql);
     expect(identityRead).toBeLessThan(statementRead);
@@ -692,6 +694,45 @@ test('native public Subject identity batches retain the same anchors without cre
     );
     await expect(changedRelease.result).rejects.toMatchObject({ code: 'index_not_ready' });
     expect(restored).toBe(true);
+
+    const current = (await activeRelease(f.db.pool))!;
+    const successor = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
+      expected_head: current.head,
+    });
+    const historical = await f.create('schema:Book', {
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    });
+    await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: successor.head });
+    const releaseInputs: (readonly unknown[])[] = [];
+    const mixed = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, values, dispatch) {
+          if (sql === releaseBodies.sql) releaseInputs.push(values);
+          return dispatch();
+        },
+      },
+      () =>
+        searchCandidatePage(f.db.pool, f.config.routeKey, async () => {
+          throw new Error('The mixed release control must use a ready selection');
+        }).readBookFilterCandidates([original, historical]),
+    );
+    const currentById = new Map(
+      [...(mixed?.values() ?? [])].flatMap(({ subjects }) => subjects.map((subject) => [subject.id, subject] as const)),
+    );
+    expect(currentById.get(original)?.statements).toMatchObject([
+      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100001, unit: '1' } },
+    ]);
+    expect(currentById.get(historical)?.statements).toMatchObject([
+      { property: 'schema:wordCount', facet: { kind: 'quantity', amount: 100002, unit: '1' } },
+    ]);
+    expect(releaseInputs).toEqual([
+      releaseBodies['~standard'].query.encode({
+        digests: [alternateDigest],
+        missing: [],
+        require_active_home: false,
+      }),
+    ]);
 
     let prepared = 0;
     const changed = publicFilterSource({

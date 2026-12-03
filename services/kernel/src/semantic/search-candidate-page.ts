@@ -1,3 +1,4 @@
+import type { Release } from '@rezics/definitions';
 import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
 import type { Pool, PoolClient } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
@@ -84,7 +85,13 @@ async function readCandidateContent(
   subjects: ReadonlyMap<string, IndexedSubject>,
   properties: readonly string[],
   routeKey: Uint8Array | undefined,
-  one?: { route: number; id: string },
+  {
+    one,
+    active,
+  }: {
+    one?: { route: number; id: string } | undefined;
+    active?: { digest: string; release: Release } | undefined;
+  } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
   const packet = one
@@ -140,8 +147,10 @@ async function readCandidateContent(
     const batch = selected.slice(offset, offset + 256);
     visible.push(...(routeKey ? await withoutFencedEntries(client, routeKey, batch) : batch));
   }
-  const digests = [...new Set(visible.map(({ release }) => release))];
+  // The active pointer already proves this immutable base on the same snapshot.
+  const digests = [...new Set(visible.map(({ release }) => release))].filter((digest) => digest !== active?.digest);
   const releases = await readBaseReleases(client, digests);
+  if (active) releases.set(active.digest, active.release);
   for (const digest of digests) if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
   const normalized = visible.flatMap((row) => {
     const release = releases.get(row.release);
@@ -183,7 +192,8 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     snapshots.set(partition, snapshot);
     subjects.set(subject.id, subject);
   }
-  if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey))) return null;
+  if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, { active: release })))
+    return null;
   // The opening Definitions head belongs to this exact native candidate packet.
   bookTermReleases.set(snapshots, {
     ...owner,
@@ -331,7 +341,13 @@ export function searchCandidatePage(
           (!runtime || !relationFacetProperty(runtime.release, 'schema:keywords'))
         )
           return null;
-        if (!(await readCandidateContent(client, headers, subjects, properties, routeKey, one))) return null;
+        if (
+          !(await readCandidateContent(client, headers, subjects, properties, routeKey, {
+            one,
+            active: runtime ?? undefined,
+          }))
+        )
+          return null;
         return { snapshots } as const;
       },
       deadline,
