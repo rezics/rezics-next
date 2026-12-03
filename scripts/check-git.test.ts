@@ -890,8 +890,8 @@ wait
   const errors: string[] = [];
   const output = spyOn(console, 'error').mockImplementation((message) => errors.push(String(message)));
   try {
-    const beganAt = Date.now();
-    await releaseCheckGit(source, manifest);
+    const deadlineMs = Date.now() + 2_000;
+    await releaseCheckGit(source, manifest, { deadlineMs });
     const record = JSON.parse(readFileSync(journal, 'utf8'));
     expect(record.ownership).toMatchObject({
       origin: original.ownership.origin,
@@ -899,8 +899,7 @@ wait
       state: 'releasable',
       release: { attempts: 1, failure: { kind: 'deadline', operation: 'push', signal: 'SIGTERM' } },
     });
-    expect(record.ownership.release.failure.deadlineMs - beganAt).toBeGreaterThanOrEqual(1900);
-    expect(record.ownership.release.failure.deadlineMs - beganAt).toBeLessThanOrEqual(2100);
+    expect(record.ownership.release.failure.deadlineMs).toBe(deadlineMs);
     expect(record.ownership.release.failure.elapsedMs).toBeGreaterThanOrEqual(1900);
     expect(record.ownership.release.firstFailure).toEqual(record.ownership.release.failure);
     expect(errors.join('\n')).toContain('deadline exceeded');
