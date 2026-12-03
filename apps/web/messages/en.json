@@ -688,6 +688,7 @@
   "book_reader_contents_recovery": "This contents position is retained. Retry reads the same position; First page explicitly restarts this level.",
   "book_reader_context": "Chapter context",
   "book_reader_current_location": "Open its current contents position",
+  "book_reader_earlier_published_version": "Earlier published version",
   "book_reader_denied": "This reading is not available to the current viewer.",
   "book_reader_display_auto": "Automatic",
   "book_reader_display_face": "Typeface",

@@ -688,6 +688,7 @@
   "book_reader_contents_recovery": "목차 위치가 유지됩니다. 다시 시도하면 같은 위치를 읽고, 첫 페이지를 선택하면 이 단계를 처음부터 엽니다.",
   "book_reader_context": "장의 위치",
   "book_reader_current_location": "현재 목차 위치 열기",
+  "book_reader_earlier_published_version": "이전 공개 버전",
   "book_reader_denied": "현재 열람자는 이 내용을 읽을 수 없습니다.",
   "book_reader_display_auto": "자동",
   "book_reader_display_face": "글꼴",

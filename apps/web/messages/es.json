@@ -688,6 +688,7 @@
   "book_reader_contents_recovery": "Se conserva esta posición del índice. Reintentar vuelve a leer la misma posición; Primera página reinicia este nivel de forma explícita.",
   "book_reader_context": "Contexto del capítulo",
   "book_reader_current_location": "Abrir su posición actual en el contenido",
+  "book_reader_earlier_published_version": "Versión publicada anterior",
   "book_reader_denied": "Esta lectura no está disponible para el lector actual.",
   "book_reader_display_auto": "Automático",
   "book_reader_display_face": "Tipo de letra",

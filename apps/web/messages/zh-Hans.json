@@ -688,6 +688,7 @@
   "book_reader_contents_recovery": "已保留此目录位置。重试会重新读取同一位置；选择第一页才会重新开始此层级。",
   "book_reader_context": "章节位置",
   "book_reader_current_location": "打开当前目录位置",
+  "book_reader_earlier_published_version": "较早的发布版本",
   "book_reader_denied": "当前阅读者无法访问此内容。",
   "book_reader_display_auto": "自动",
   "book_reader_display_face": "字体",

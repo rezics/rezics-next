@@ -10,6 +10,7 @@ import {
 import {
   prepareWithdrawnRelease,
   releaseStoryChapter,
+  releaseStoryChapterTitle,
   type ReleaseStoryEdition,
 } from '../../../kernel/fake/hosted-book-release-story';
 import {
@@ -101,6 +102,11 @@ export const EarlierPublishedVersion: Story = {
       <ExactRelease edition="earlier" />
     </Suspense>
   ),
+  play: async ({ canvas }) => {
+    const heading = await canvas.findByRole('heading', { level: 1, name: releaseStoryChapterTitle });
+    await expect(await canvas.findByText(m.book_reader_earlier_published_version())).toBeVisible();
+    await expect(heading).toHaveAccessibleDescription(m.book_reader_earlier_published_version());
+  },
 };
 
 export const CurrentPublishedVersion: Story = {

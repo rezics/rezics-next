@@ -688,6 +688,7 @@
   "book_reader_contents_recovery": "Cette position du sommaire est conservée. Réessayer recharge la même position ; Première page reprend ce niveau depuis le début.",
   "book_reader_context": "Contexte du chapitre",
   "book_reader_current_location": "Ouvrir sa position actuelle dans le sommaire",
+  "book_reader_earlier_published_version": "Version publiée antérieure",
   "book_reader_denied": "Cette lecture n’est pas accessible au lecteur actuel.",
   "book_reader_display_auto": "Automatique",
   "book_reader_display_face": "Police",
