@@ -12,7 +12,7 @@ import {
   type LiteraryCommand,
   type LiteraryRead,
 } from './literary-profile';
-import type { CreateResult } from './create-subject';
+import type { DeferredCreateResult } from './create-subject';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const loadLiteraryProfile = createServerFn({ method: 'GET', strict: false })
@@ -66,7 +66,7 @@ export const createCatalogueLiteraryWork = createServerFn({ method: 'POST', stri
       return { key: command.key, item: command.item };
     }),
   )
-  .handler(async ({ data }): Promise<CreateResult> => {
+  .handler(async ({ data }): Promise<DeferredCreateResult> => {
     const authorization = await candidateAuthorization(data.expectedReader);
     if (!authorization) return { ok: false, reason: 'denied' };
     setResponseHeader('cache-control', 'private, no-store');

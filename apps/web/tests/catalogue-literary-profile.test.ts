@@ -43,23 +43,26 @@ test('Book and book-series work editor uses actual released metadata native writ
   const fixture = literaryFixture('uncertain');
   const command = { item: item.item, key: crypto.randomUUID() };
   expect(await fixture.transport.submit(command)).toEqual({ ok: false, reason: 'unavailable' });
+  expect(fixture.calls.filter((call) => call.path === `/v1/subjects/${literaryWorkId}`)).toHaveLength(0);
+  const gate = Promise.withResolvers<void>();
+  fixture.holdNextCreatedRead(gate.promise);
   const result = await fixture.transport.submit(command);
-  expect(result).toEqual({
-    ok: true,
-    id: literaryWorkId,
-    reader: {
-      state: 'ready',
-      href: `/en/subjects/${literaryWorkId}/an-original-literary-work`,
-      identity: { id: literaryWorkId, type: 'schema:Book', label: 'An original literary work' },
-    },
-  });
+  if (!result.ok) throw new Error('Expected a native acknowledgement');
+  expect(result.id).toBe(literaryWorkId);
+  expect(result.reader).toBeInstanceOf(Promise);
   const writes = fixture.calls.filter((call) => call.path === '/v1/subjects' && call.method === 'POST');
   expect(writes.map((call) => call.key)).toEqual([command.key, command.key]);
   expect(writes[0]!.body).toEqual(command.item);
-  expect(fixture.calls.some((call) => call.method === 'GET' && call.path === `/v1/subjects/${literaryWorkId}`)).toBe(
-    true,
-  );
   expect(fixture.receipts.size).toBe(1);
+  gate.resolve();
+  expect(await result.reader).toEqual({
+    state: 'ready',
+    href: `/en/subjects/${literaryWorkId}/an-original-literary-work`,
+    identity: { id: literaryWorkId, type: 'schema:Book', label: 'An original literary work' },
+  });
+  expect(
+    fixture.calls.filter((call) => call.method === 'GET' && call.path === `/v1/subjects/${literaryWorkId}`),
+  ).toMatchObject([{ authorization: null, session: 'literary-write-session' }]);
   const parts = literaryInitialItem(
     literaryRelease,
     terms('schema:BookSeries'),
@@ -81,11 +84,10 @@ test('Book and book-series work editor uses actual released metadata native writ
   const source = { ...item.item, source: { source: 'openlibrary' } };
   expect(validateLiteraryItem(literaryRelease, source, 'en').length).toBeGreaterThan(0);
   const closed = literaryFixture('reader-unavailable');
-  expect(await closed.transport.submit(command)).toEqual({
-    ok: true,
-    id: literaryWorkId,
-    reader: { state: 'unavailable' },
-  });
+  const createdWithoutReader = await closed.transport.submit(command);
+  if (!createdWithoutReader.ok) throw new Error('Expected a native acknowledgement despite the reader outage');
+  expect(createdWithoutReader.id).toBe(literaryWorkId);
+  expect(await createdWithoutReader.reader).toEqual({ state: 'unavailable' });
   const denied = literaryFixture('denied');
   expect(await denied.transport.submit(command)).toEqual({ ok: false, reason: 'denied' });
   const invalid = await createLiteraryWork(

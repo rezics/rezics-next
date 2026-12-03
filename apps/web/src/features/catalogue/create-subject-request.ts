@@ -5,7 +5,13 @@ import { MediaProblem } from '../../media/kernel';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 import { subjectHref } from '../../subject/subject-href';
-import type { CreateFailure, CreateResult, CreateSubjectCommand, CreatedReader } from './create-subject';
+import type {
+  CreateFailure,
+  CreateResult,
+  CreateSubjectCommand,
+  CreatedReader,
+  DeferredCreateResult,
+} from './create-subject';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -49,15 +55,15 @@ function refusal(status: number, problem: unknown): CreateFailure {
   return { ok: false, reason: 'unavailable' };
 }
 
-/** Identity and CSRF use the existing BFF. One native client carries its write token into the reader. */
-export async function createSubjectRecord(
+/** One native client carries its write token into the anonymous reader. */
+export async function createSubjectRecordWithDeferredReader(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   command: CreateSubjectCommand,
   locale: string,
   preparedAuthorization?: string,
-): Promise<CreateResult> {
+): Promise<DeferredCreateResult> {
   const errors = checkSubjectStructure(command.item).violations;
   if (!command.item.type) errors.push({ pointer: '/type', code: 'required' });
   if (!uuid.test(command.key) || errors.length) return { ok: false, reason: 'invalid', errors };
@@ -70,9 +76,28 @@ export async function createSubjectRecord(
     if (response.status !== 201 || !response.data) return refusal(response.status, response.error?.value);
     const id = response.data.subject.id;
     if (!uuid.test(id)) return { ok: false, reason: 'unavailable' };
-    return { ok: true, id, reader: await readCreatedSubject(client, id, locale) };
+    return { ok: true, id, reader: readCreatedSubject(client, id, locale) };
   } catch (error) {
     if (error instanceof MediaProblem && error.problem.status === 403) return { ok: false, reason: 'denied' };
     return { ok: false, reason: 'unavailable' };
   }
+}
+
+export async function createSubjectRecord(
+  client: KernelClient,
+  request: Request,
+  sessionEnv: Partial<SessionEnv>,
+  command: CreateSubjectCommand,
+  locale: string,
+  preparedAuthorization?: string,
+): Promise<CreateResult> {
+  const result = await createSubjectRecordWithDeferredReader(
+    client,
+    request,
+    sessionEnv,
+    command,
+    locale,
+    preparedAuthorization,
+  );
+  return result.ok ? { ...result, reader: await result.reader } : result;
 }
