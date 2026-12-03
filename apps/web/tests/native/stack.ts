@@ -126,7 +126,10 @@ export type NativeAccountOperationActor = {
   accountId: string;
   scopes: readonly string[];
 };
-export type NativeWebServices = Pick<NativeWebStack, 'authPersona' | 'databaseUrl' | 'kernelOrigin'> & {
+export type NativeWebServices = Pick<
+  NativeWebStack,
+  'authPersona' | 'configureAcceptedAnswerBoard' | 'databaseUrl' | 'kernelOrigin'
+> & {
   /** Service setup uses an issued bearer directly, before a website session can exist. */
   kernel(path: string, init?: RequestInit): Promise<Response>;
 };
@@ -263,6 +266,8 @@ export type NativeWebStack = {
   ): Promise<{ accountId: string; email: string; authorization: string }>;
   /** Confirm the production Auth host has its native operation boundary configured. */
   enableAccountOperations(): Promise<void>;
+  /** Bind the isolated Kernel's production question gate to its one fixture Board. */
+  configureAcceptedAnswerBoard(boardId: string): Promise<void>;
   /** Read real Auth /session proofs observed on account-operation requests. */
   accountOperationActors(): Promise<readonly NativeAccountOperationActor[]>;
   /** This fixture's separate automated workflow needs a native approval fixture port. */
@@ -1231,6 +1236,7 @@ async function startStack(): Promise<
     // The semantic harness reads DATABASE_URL during module evaluation.
     const { createSemanticDriver } = await import('../../../../services/kernel/test/semantic/outcome-driver.ts');
     const { createKernel } = await import('../../../../services/kernel/src/http/kernel.ts');
+    const { readContentConfig } = await import('../../../../services/kernel/src/content/config.ts');
     const { composeLibraryDomain } = await import('../../../../services/kernel/src/composition/library.ts');
     const [{ createCommerceWork }, { readCommerceConfig }, { createStripePort }, { createWorkClient }] =
       await Promise.all([
@@ -1333,6 +1339,8 @@ async function startStack(): Promise<
       return Object.assign(base, overrides);
     };
     let kernel: ReturnType<typeof createKernel> | undefined;
+    let kernelDependencies: Parameters<typeof createKernel>[0] | undefined;
+    let kernelAccess: Access | undefined;
     const enableContributionTrial = process.env.NATIVE_WEB_CONTRIBUTION_TRIAL === '1';
     let contributionTrialView: Parameters<typeof createKernel>[0]['contributionTrialView'];
     let contributionTrialEnvironment: Record<string, string> | undefined;
@@ -1375,7 +1383,7 @@ async function startStack(): Promise<
           ...(searchService === undefined ? {} : { search: searchService }),
         };
         composeLibraryDomain(library);
-        kernel = createKernel({
+        kernelDependencies = {
           ...observedDependencies,
           ...(useCommercePayoutClock && {
             clock: () =>
@@ -1389,6 +1397,7 @@ async function startStack(): Promise<
             },
           }),
           onAccessReady(access, viewerActions) {
+            kernelAccess = access;
             observedDependencies.onAccessReady?.(access, viewerActions);
             composeLibraryDomain({ ...library, access });
             if (discoveryModules && discoveryTarget) {
@@ -1439,7 +1448,8 @@ async function startStack(): Promise<
                 economySpot: economy.createNativeEconomySpot(dependencies.pool, economy.binding),
               }),
           ...(searchService === undefined ? {} : { search: searchService }),
-        });
+        };
+        kernel = createKernel(kernelDependencies);
         return kernel;
       },
       {
@@ -1564,7 +1574,8 @@ async function startStack(): Promise<
     reportStackProgress('Native web stack startup: durable-work worker ready');
     sampleMemory('durable-worker-ready');
 
-    const sourceApp = kernel!;
+    let sourceApp = kernel!;
+    let acceptedAnswerBoardId: string | undefined;
     const observeBookLibraryState = process.env.NATIVE_WEB_OBSERVE_BOOK_LIBRARY_STATE === '1';
     const observeThreadCreation = process.env.NATIVE_WEB_OBSERVE_THREAD_CREATION === '1';
     const server = Bun.serve({
@@ -1911,6 +1922,24 @@ async function startStack(): Promise<
         if (probe.status !== 400)
           throw new Error(`Native Auth account-operation configuration probe returned ${probe.status}, expected 400`);
       },
+      async configureAcceptedAnswerBoard(boardId) {
+        const content = readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId });
+        if (!content.acceptedAnswerBoardId)
+          throw new Error('Native question fixture requires an exact configured Board');
+        await Promise.allSettled([...activeKernelRequests]);
+        if (acceptedAnswerBoardId === boardId) return;
+        if (acceptedAnswerBoardId) throw new Error('Native question fixture already has a configured Board');
+        if (!kernelDependencies || !kernelAccess) throw new Error('Native question fixture has no composed Kernel');
+        // Auth and the other composed services keep the original Access and pools.
+        // Only the served HTTP app changes, using the same Content configuration as production.
+        const { onAccessReady: _alreadyComposed, ...dependencies } = kernelDependencies;
+        sourceApp = createKernel({
+          ...dependencies,
+          access: kernelAccess,
+          content: { ...dependencies.content, acceptedAnswerBoardId: content.acceptedAnswerBoardId },
+        });
+        acceptedAnswerBoardId = content.acceptedAnswerBoardId;
+      },
       accountOperationActors() {
         return accountOperationActors.slice();
       },
@@ -2094,6 +2123,7 @@ type HostCall = {
     | 'authPersona'
     | 'scopedAuthPersona'
     | 'enableAccountOperations'
+    | 'configureAcceptedAnswerBoard'
     | 'accountOperationActors'
     | 'createAutomatedActor'
     | 'routeAuthPages'
@@ -2562,6 +2592,10 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         lifecycle.assertOpen('check native account-operation boundary');
         await call('enableAccountOperations');
       },
+      async configureAcceptedAnswerBoard(boardId) {
+        lifecycle.assertOpen('configure the native question Board');
+        await call('configureAcceptedAnswerBoard', boardId);
+      },
       async accountOperationActors() {
         return (await call('accountOperationActors')) as readonly NativeAccountOperationActor[];
       },
@@ -2715,6 +2749,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         kernelOrigin,
         kernel: api.kernel,
         authPersona: api.authPersona,
+        configureAcceptedAnswerBoard: api.configureAcceptedAnswerBoard,
       });
       await call('waitForWebsite');
       lifecycle.assertOpen('finish native website startup');
@@ -2757,6 +2792,7 @@ if (process.env.NATIVE_WEB_STACK_HOST === '1' && process.send) {
           const input = JSON.parse(argument!) as { persona: string; scopes: string[] | 'renew' };
           value = await stack.authPersona(input.persona, input.scopes);
         } else if (method === 'enableAccountOperations') await stack.enableAccountOperations();
+        else if (method === 'configureAcceptedAnswerBoard') await stack.configureAcceptedAnswerBoard(argument!);
         else if (method === 'accountOperationActors') value = stack.accountOperationActors();
         else if (method === 'createAutomatedActor') {
           const input = JSON.parse(argument!) as {

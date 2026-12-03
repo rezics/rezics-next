@@ -1,5 +1,20 @@
 # Native web acceptance
 
+## Realm question and answer return
+
+The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
+boundaries. One owned native stack configures one published discussion Board. On desktop with keyboard and on
+a 390-pixel touch viewport, the browser actors join the same Realm, publish a question and two distinct replies,
+and accept the first reply. Its author edits the Post after acceptance. The asker's reply notification reaches the
+current Post, while the Answered Board opens the immutable accepted revision. Each return preserves its list.
+
+From `apps/web`, use the managed entry and return the scoped evidence with the run.
+
+```sh
+bun scripts/check-placement.ts --returns .temp/goal/web/community-native-host/evidence.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^CI-QA-01 ' tests/native/first-public-community.host.test.ts
+```
+
 ## Library Everything continuation
 
 The W17 case opts into Collection filters when it runs against a prebuilt Worker.
