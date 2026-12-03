@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { admitDeviceDraftViewer, deviceViewerObservationTime } from '../session/device-draft-viewer';
+import {
+  admitDeviceDraftViewer,
+  deviceDraftViewerMatches,
+  deviceViewerObservationTime,
+} from '../session/device-draft-viewer';
 import { useStudioAuthoringAdmission } from './use-studio-authoring-admission';
 import { readStudioAuthoringAdmission } from './authoring-admission';
 import type { StudioController, WorkingDocument } from './controller';
@@ -22,7 +26,7 @@ export function DeviceDraftControl({
   viewer: StudioDeviceDraftViewer;
   selected: WorkingDocument | null;
 }) {
-  const granted = useStudioAuthoringAdmission(viewer.accountId, 'studio_device_drafts') === 'available';
+  const admission = useStudioAuthoringAdmission(viewer.accountId, 'studio_device_drafts');
   if (!canStoreDeviceDraft(selected)) return null;
   const scope = {
     accountId: viewer.accountId,
@@ -30,38 +34,57 @@ export function DeviceDraftControl({
     projectId: controller.input.projectId,
     postId: selected.source.revision.exact.postId,
   };
-  return <DeviceDraftSelection key={JSON.stringify(scope)} {...{ controller, granted, scope, selected }} />;
+  return (
+    <DeviceDraftSelection
+      key={JSON.stringify(scope)}
+      granted={admission === 'available'}
+      denied={admission === 'denied'}
+      {...{ controller, scope, selected }}
+    />
+  );
 }
 
 function DeviceDraftSelection({
   controller,
   granted,
+  denied,
   scope,
   selected,
 }: {
   controller: StudioController;
   granted: boolean;
+  denied: boolean;
   scope: DeviceDraftScope;
   selected: WorkingDocument;
 }) {
   const [shown, setShown] = useState(false);
   const [status, setStatus] = useState<DeviceDraftStatus | 'opening' | 'locked' | 'denied'>();
   const [entry, setEntry] = useState<DeviceDraftEntry | null>(null);
-  const [offlineReady, setOfflineReady] = useState(false);
+  const [offlinePreparation, setOfflinePreparation] = useState<'preparing' | 'ready' | 'failed'>('preparing');
+  const [offlineAttempt, setOfflineAttempt] = useState(0);
   const [visit, setVisit] = useState<DeviceDraftVisit>();
   const request = useRef<AbortController | null>(null);
-  const lifetime = useRef<AbortController | null>(null);
   const id = useId();
 
-  useEffect(() => {
-    const active = new AbortController();
-    lifetime.current = active;
-    return () => {
-      active.abort();
-      request.current?.abort();
-    };
-  }, []);
+  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => visit?.connect(), [visit]);
+  const { accountId, authorizationEpoch, postId } = scope;
+  useEffect(() => {
+    if (!visit || denied) return;
+    const request = new AbortController();
+    const { signal } = request;
+    const current = () =>
+      !signal.aborted &&
+      controller.current() &&
+      controller.snapshot().selected?.source.revision.exact.postId === postId &&
+      deviceDraftViewerMatches(accountId, authorizationEpoch);
+    if (!current()) return;
+    setOfflinePreparation('preparing');
+    void prepareDeviceDraftOffline(signal).then((result) => {
+      if (result !== 'cancelled' && current()) setOfflinePreparation(result);
+    });
+    return () => request.abort();
+  }, [accountId, authorizationEpoch, controller, denied, offlineAttempt, postId, visit]);
 
   if (!granted && !visit) return null;
   const displayedStatus = visit
@@ -141,10 +164,6 @@ function DeviceDraftSelection({
       setEntry(opened.entry);
       setVisit(next);
       setStatus('ready');
-      const active = lifetime.current;
-      void prepareDeviceDraftOffline().then((ready) => {
-        if (!active?.signal.aborted && current()) setOfflineReady(ready);
-      });
     } catch {
       if (!signal.aborted) setStatus('unavailable');
     } finally {
@@ -186,18 +205,32 @@ function DeviceDraftSelection({
           {copy.retry}
         </Button>
       ) : null}
-      {entry ? (
-        <>
-          {offlineReady ? (
+      {visit && !denied ? (
+        <div className="studio-stack" data-slot="studio-device-offline-preparation">
+          <p aria-live="polite">{copy.offlinePreparation[offlinePreparation]}</p>
+          {offlinePreparation === 'failed' ? (
+            <Button
+              className="w-fit"
+              variant="outline"
+              onClick={() => {
+                setOfflinePreparation('preparing');
+                setOfflineAttempt((attempt) => attempt + 1);
+              }}
+            >
+              {copy.offlinePreparationRetry}
+            </Button>
+          ) : offlinePreparation === 'ready' && entry ? (
             <a className="studio-skip" href={deviceDraftOfflineHref(scope)}>
               {copy.offlineLink}
             </a>
           ) : null}
-          <DeviceDraftVersions
-            draft={entry.draft}
-            local={{ ...entry.draft.local, title: selected.title, body: selected.body }}
-          />
-        </>
+        </div>
+      ) : null}
+      {entry ? (
+        <DeviceDraftVersions
+          draft={entry.draft}
+          local={{ ...entry.draft.local, title: selected.title, body: selected.body }}
+        />
       ) : null}
     </section>
   );

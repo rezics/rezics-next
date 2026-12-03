@@ -16,8 +16,11 @@ An offline page can only act on the device copy and closes it when connectivity 
 becomes observable when a current server check is possible.
 
 The offline shell has a standalone client build. The Website publishes its JavaScript, styles and other assets at
-`/studio-offline/assets/` without adding a client entry to the Start manifest. Its scoped worker caches only that
-build's asset graph and the public shell. The worker's cache generation binds both the HTML and asset paths.
+`/studio-offline/assets/` without adding a client entry to the Start manifest. The standalone Editor's picker uses
+the full English dataset, matching the offline interface. Authored text keeps its original Unicode content.
+The scoped worker fetches up to three assets at a time and caches only the offline graph and public shell. Its
+generation binds the emitted HTML and the worker's instructions, including the asset paths. Studio observes worker
+activation for the life of the current draft visit and offers a retry if registration or installation fails.
 [Asset packaging check](../../scripts/studio-offline-assets.test.ts)
 
 [Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. The shared verifier owns native
