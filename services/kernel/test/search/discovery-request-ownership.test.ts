@@ -607,6 +607,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   let combinedClose = true;
   let rankedHits: DiscoveryEngineHit[] = [];
   let queries = 0;
+  const closeFences: (true | undefined)[] = [];
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
     captureDiscovery: unused,
@@ -639,7 +640,9 @@ test('default Book Discovery finishes current authority before closing an exhaus
         };
       },
       async consume() {},
-      async finish() {
+      async finish(checkDisclosure, firstBookExhausted) {
+        expect(checkDisclosure).toBe(unused);
+        closeFences.push(firstBookExhausted);
         calls.push('native-final');
       },
       ...(combinedClose && {
@@ -743,8 +746,13 @@ test('default Book Discovery finishes current authority before closing an exhaus
       ],
     },
   };
-  const open = (input = request) =>
-    discovery.open('anonymous', input, { access, actor: { kind: 'anonymous' }, deadline });
+  const readContext: DiscoveryReadContext = {
+    access,
+    actor: { kind: 'anonymous' },
+    deadline,
+    bookDisclosure: { check: unused, confirmed() {} },
+  };
+  const open = (input = request) => discovery.open('anonymous', input, readContext);
   try {
     const pending = open();
     void pending.catch(() => {});
@@ -774,6 +782,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     await read.finish();
     await read.close();
     expect(calls).toEqual(['freshness', 'native-final', 'capability', 'close-exhausted']);
+    expect(closeFences).toEqual([true]);
 
     const legacy = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
     expect(first.kinds.omitted).toEqual(legacy.omittedKinds);
@@ -814,6 +823,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       await continuation.finish();
       await continuation.close();
     }
+    expect(closeFences).toEqual([true, undefined, undefined]);
     // The omitted Review keeps the same displayed state, but its position changes.
     reviewState = 'preparing';
     const beforeRefusal = queries;
@@ -909,7 +919,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
         ]);
       }),
     );
-    const page = discovery.search('anonymous', request, { access, actor: { kind: 'anonymous' }, deadline });
+    const page = discovery.search('anonymous', request, readContext);
     try {
       await Promise.race([cardStarted.promise, page]);
       expect(calls).toEqual(['freshness', 'card-open', 'rating-open']);
@@ -931,9 +941,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     calls.length = 0;
     figureReads = 0;
     updateFigure = true;
-    await expect(
-      discovery.search('anonymous', request, { access, actor: { kind: 'anonymous' }, deadline }),
-    ).rejects.toMatchObject({
+    await expect(discovery.search('anonymous', request, readContext)).rejects.toMatchObject({
       code: 'search_restart_required',
     });
     expect(calls).toEqual([

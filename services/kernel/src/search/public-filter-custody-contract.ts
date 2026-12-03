@@ -1,4 +1,5 @@
 import type { KindCataloguePin } from '@rezics/definitions';
+import type { PoolClient } from 'pg';
 import type {
   PublicCanonicalCaptureInput,
   PublicFilterConsumerCaptureInput,
@@ -336,12 +337,20 @@ export interface PublicFilterCustody {
     search: OpenSearch,
     context: PublicFilterConsumerContext,
   ): Promise<CustodyRetained | CustodyFailure>;
+  /** Write the exact close barrier and release this page's reference on its FINAL client. */
+  fenceExhaustedBook(
+    queried: PublicFilterQueriedObservation,
+    release: CustodyUse,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+  ): Promise<Readonly<{ status: 'fenced'; cost: CustodyCost }> | CustodyFailure>;
   closeObservation(
     queried: PublicFilterQueriedObservation,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
     release?: CustodyUse,
     retireBookSource?: true,
+    committedFence?: true,
   ): Promise<
     | Readonly<{ status: 'closed'; consumerWork: string | null; sourceRetired?: true; cost: CustodyCost }>
     | CustodyFailure

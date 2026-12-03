@@ -151,3 +151,67 @@ test('an exhausted independent Book PIT closes all rotations and the exact Sourc
   expect('sourceRetired' in closed).toBe(false);
   expect(await stillClaimed.state()).toEqual({ search: 'closed', source: 'adopted', owned: 0 });
 }, 30_000);
+
+test('Book FINAL can commit the close fence before a fresh reference drain', async () => {
+  const f = await seed();
+  const use = await f.reference(f.first);
+  const sibling = await f.reference(f.first);
+  const deleted: unknown[] = [];
+  const engine: OpenSearch = {
+    async request<T>(method: string, path: string, body: unknown) {
+      expect([method, path]).toEqual(['DELETE', '/_search/point_in_time']);
+      deleted.push(body);
+      return { status: 200, body: { pits: [{ pit_id: 'pit0', successful: true }] } as T };
+    },
+    async bulk() {
+      throw new Error('Unexpected engine bulk');
+    },
+  };
+  const drain = (context = f.context) => custody.closeObservation(f.first, engine, context, use, true, true);
+  const references = async () =>
+    (
+      await pool.query<{ token: string }>(
+        'SELECT token::text FROM search.public_filter_reference WHERE (partition_no,observation)=(0,$1) ORDER BY token',
+        [use.observation],
+      )
+    ).rows.map(({ token }) => token);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    try {
+      expect(await custody.fenceExhaustedBook(f.first, use, client, f.context)).toMatchObject({
+        status: 'fenced',
+        cost: { statements: 1 },
+      });
+      expect(await drain()).toMatchObject({ status: 'unready', reason: 'observation_lost' });
+      expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+    } finally {
+      await client.query('ROLLBACK');
+    }
+    expect(await references()).toEqual([use.token, sibling.token].sort());
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    try {
+      expect(await custody.fenceExhaustedBook(f.first, use, client, f.context)).toMatchObject({ status: 'fenced' });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  } finally {
+    client.release();
+  }
+  expect(await references()).toEqual([sibling.token]);
+  expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 1 });
+  expect(await custody.acquire(f.first, f.context)).toMatchObject({ status: 'unready', reason: 'observation_lost' });
+  expect(await drain({ deadline: Date.now() + 250 })).toMatchObject({ status: 'unavailable', reason: 'deadline' });
+  expect(deleted).toEqual([]);
+  expect(await custody.release(sibling, f.context)).toMatchObject({ status: 'released' });
+  expect(await drain()).toMatchObject({
+    status: 'closed',
+    sourceRetired: true,
+    cost: { statements: 2, engineRequests: 1 },
+  });
+  expect(deleted).toEqual([{ pit_id: ['pit0'] }]);
+  expect(await f.state()).toEqual({ search: 'closed', source: 'aborted', owned: 0 });
+}, 30_000);

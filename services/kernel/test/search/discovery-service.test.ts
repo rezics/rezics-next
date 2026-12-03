@@ -32,6 +32,7 @@ const cost = {
 
 function fixture(withCandidate = false, bookPit = false) {
   const calls: string[] = [];
+  const finalExhaustions: (true | undefined)[] = [];
   const readActors: Array<DiscoveryReadContext['actor']> = [];
   const consumer = {
     physicalTarget: 'discovery-unit',
@@ -90,7 +91,8 @@ function fixture(withCandidate = false, bookPit = false) {
       async consume() {
         calls.push('consume');
       },
-      async finish() {
+      async finish(_check, firstBookExhausted) {
+        finalExhaustions.push(firstBookExhausted);
         calls.push('final');
         if (refuseFinal) throw new Error('Changed original cut');
       },
@@ -201,6 +203,7 @@ function fixture(withCandidate = false, bookPit = false) {
     : { representation: 'discovery-v1', sort: 'id', limit: 1 };
   return {
     calls,
+    finalExhaustions,
     readActors,
     context,
     config,
@@ -330,12 +333,14 @@ test('completed public search composes the retained native operation', async () 
   const f = fixture();
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
   expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'dispose', 'close-observation']);
+  expect(f.finalExhaustions).toEqual([undefined]);
 });
 
 test('an exhausted Book releases its page reference while it closes the exact PIT', async () => {
   const f = fixture(false, true);
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
   expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'close-exhausted']);
+  expect(f.finalExhaustions).toEqual([true]);
 });
 
 test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {

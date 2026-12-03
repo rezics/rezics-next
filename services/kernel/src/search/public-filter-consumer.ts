@@ -1400,6 +1400,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     release?: CustodyUse,
     m?: Meter,
     retireBookSource?: true,
+    committedFence?: true,
   ) {
     const result = await custody.closeObservation(
       q,
@@ -1407,6 +1408,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       { deadline: context.deadline },
       release,
       retireBookSource,
+      committedFence,
     );
     m?.add(result.cost);
     if (result.status !== 'closed') throw new ConsumerFailure('observation_lost');
@@ -1483,6 +1485,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     disposed: boolean;
     busy: boolean;
     use: CustodyUse | null;
+    bookCloseFence?: CustodyUse;
   };
   const captures = new WeakMap<Extract<PublicFilterConsumerCapture, { status: 'captured' }>, Page>();
   function newPage(context: PublicFilterConsumerContext, ownsCapture = false): Page {
@@ -5412,17 +5415,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ],
           );
         }),
-      finish: (checkBookDisclosure?: BookPageDisclosureCheck) =>
+      finish: (checkBookDisclosure?: BookPageDisclosureCheck, firstBookExhausted?: true) =>
         run(async () => {
           if (!page.queried || !page.id || !page.start || !page.tail || page.rounds < 1)
             throw new ConsumerFailure('observation_lost');
           for (const finish of page.ownerFinals) await finish();
-          // Last physical/copy check belongs before the CURRENT Source role. No
-          // dependent native/owner work is allowed after that role succeeds.
+          // The last physical/copy check precedes the CURRENT Source role.
+          // An exhausted page may fence its observation for cleanup after that proof.
           const bookScope =
             config.discoveryBookView && !config.discoveryPreparation && page.queried.snapshot.kind === 'pit'
               ? config.discoveryTarget
               : undefined;
+          const fenceUse =
+            firstBookExhausted && checkBookDisclosure && bookScope && page.finalPrefix && !page.bookRankContinuation
+              ? page.use
+              : null;
+          let closeFenceCost: CustodyCost | undefined;
           const readRank = async () => {
             const rank =
               page.bookRankPlan && bookScope && config.registry
@@ -5534,6 +5542,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
+            if (fenceUse && page.roleClient) {
+              // The application proved exhaustion and exposed no hit cursor.
+              // Keep native deletion behind commit and the outer capability check.
+              const fenced = await custody.fenceExhaustedBook(page.queried!, fenceUse, page.roleClient, context);
+              if (fenced.status !== 'fenced') throw new ConsumerFailure('observation_lost');
+              closeFenceCost = fenced.cost;
+            }
             return true;
           };
           if (checkBookDisclosure) {
@@ -5560,6 +5575,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               await sealAndObserve(rank);
             });
           }
+          if (closeFenceCost && fenceUse) {
+            page.m.add(closeFenceCost);
+            page.bookCloseFence = fenceUse;
+            page.use = null;
+          }
           if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),
@@ -5570,11 +5590,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const q = page.queried;
         if (disposal) return (exhaustion = disposal.then(() => closeExact(q, context, true)));
         page.disposed = true;
-        const use = page.use;
+        const use = page.bookCloseFence ?? page.use;
         page.use = null;
         return (exhaustion = disposal =
-          closeExact(q, context, true, use ?? undefined, page.m, config.discoveryBookView).catch(async (error) => {
-            if (use) await releaseUse(use, context, page.m);
+          closeExact(
+            q,
+            context,
+            true,
+            use ?? undefined,
+            page.m,
+            config.discoveryBookView,
+            page.bookCloseFence ? true : undefined,
+          ).catch(async (error) => {
+            if (use && !page.bookCloseFence) await releaseUse(use, context, page.m);
             throw error;
           }));
       },

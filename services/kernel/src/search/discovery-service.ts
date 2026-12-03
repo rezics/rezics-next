@@ -987,13 +987,22 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
+        const firstBookExhausted =
+          bookView &&
+          exhausted &&
+          !request.cursor &&
+          !request.kindPage?.cursor &&
+          queried?.snapshot.kind === 'pit' &&
+          coverage.closeExhausted !== undefined;
         const closed = terminal
           ? {
               async finish() {
                 if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
               },
             }
-          : coverage;
+          : firstBookExhausted
+            ? { finish: () => coverage.finish(undefined, true) }
+            : coverage;
         const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
           await spacePopulation?.finish();
           const entries = kindDirectory;

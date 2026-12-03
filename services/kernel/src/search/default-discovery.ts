@@ -470,13 +470,13 @@ export function createDefaultDiscoverySearch(
             return result;
           },
           consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
-          async finish() {
+          async finish(_checkBookDisclosure, firstBookExhausted) {
             if (!page) throw new Error('Native page was not opened');
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             const disclosure = book && actor.kind === 'anonymous' ? context.bookDisclosure : undefined;
             try {
-              await native.finish(disclosure?.check);
+              await native.finish(disclosure?.check, firstBookExhausted);
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);

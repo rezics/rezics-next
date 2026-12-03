@@ -1695,6 +1695,35 @@ export function createPublicFilterCustody(
     );
     return new Map(rows.rows.map((row) => [row.id as string, registrationWork(row)]));
   }
+  async function closeBarrier(
+    db: Queryable,
+    input: PublicFilterQueriedObservation,
+    meter: Meter,
+    release?: CustodyUse,
+  ) {
+    const gate = `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
+      WHERE (partition_no,observation)=($1,$2) AND queried=$3
+      RETURNING state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work`;
+    const barrier = await sql(
+      db,
+      meter,
+      release
+        ? `WITH barrier AS (${gate}), released AS (
+           DELETE FROM search.public_filter_reference WHERE (partition_no,observation,token)=($1,$2,$4)
+             AND EXISTS (SELECT FROM barrier) RETURNING token)
+         SELECT barrier.*, (SELECT count(*)::integer FROM released) AS releases FROM barrier`
+        : gate,
+      [
+        partition(input.snapshot.observation),
+        input.snapshot.observation,
+        encode(input),
+        ...(release ? [release.token] : []),
+      ],
+    );
+    if (release) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
+    if (!barrier.rowCount) throw new Failure('observation_lost');
+    return barrier.rows[0]!;
+  }
   const api: PublicFilterCustody = {
     register(request, search, context, bookSearch) {
       // Copy before the first await, so concurrent caller mutation never changes persisted identity.
@@ -3191,7 +3220,16 @@ export function createPublicFilterCustody(
         }
       });
     },
-    closeObservation(q, search, context, release, retireBookSource) {
+    fenceExhaustedBook(q, release, client, context) {
+      const input = decode<typeof q>(encode(q));
+      queried(input);
+      requireValue(input.snapshot.kind === 'pit' && release.observation === input.snapshot.observation);
+      return run(context, async (meter) => {
+        await closeBarrier(client, input, meter, release);
+        return { status: 'fenced' as const, cost: meter };
+      });
+    },
+    closeObservation(q, search, context, release, retireBookSource, committedFence) {
       const input = decode<typeof q>(encode(q));
       queried(input);
       if (release) requireValue(release.observation === input.snapshot.observation);
@@ -3202,30 +3240,23 @@ export function createPublicFilterCustody(
         typeof input.consumer.readDefinition === 'string' &&
         /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget) &&
         /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.snapshot.observation);
+      if (committedFence) requireValue(ownBookSource);
       return run(context, async (meter, context) => {
         const values = [partition(input.snapshot.observation), input.snapshot.observation];
-        const gate = `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
-          WHERE (partition_no,observation)=($1,$2) AND queried=$3
-          RETURNING state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work`;
-        const barrier = await sql(
-          pool,
-          meter,
-          release
-            ? `WITH barrier AS (${gate}), released AS (
-               DELETE FROM search.public_filter_reference WHERE (partition_no,observation,token)=($1,$2,$4)
-                 AND EXISTS (SELECT FROM barrier) RETURNING token)
-             SELECT barrier.*, (SELECT count(*)::integer FROM released) AS releases FROM barrier`
-            : gate,
-          [...values, encode(input), ...(release ? [release.token] : [])],
-        );
-        if (release) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
-        if (!barrier.rowCount) throw new Failure('observation_lost');
-        if (barrier.rows[0].state === 'closed')
+        const barrier = committedFence ? undefined : await closeBarrier(pool, input, meter, release);
+        if (barrier?.state === 'closed')
           return {
             status: 'closed' as const,
-            consumerWork: barrier.rows[0].consumer_work as string | null,
+            consumerWork: barrier.consumer_work as string | null,
             cost: meter,
           };
+        const lastReferenceOrPits = `WITH last_ref AS MATERIALIZED (
+          SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2)
+          ORDER BY expires_at DESC LIMIT 1)
+          SELECT expires_at,NULL::text AS id,NULL::text AS locator FROM last_ref
+          UNION ALL (SELECT NULL::bigint,id,locator FROM search.public_filter_pit
+            WHERE (partition_no,observation)=($1,$2) AND state='owned' AND NOT EXISTS (SELECT FROM last_ref)
+            ORDER BY id LIMIT 32)`;
         let expiredReference = false;
         let owned: { id: string; locator: string }[] | undefined;
         const signal = drainSignal(input.snapshot.observation);
@@ -3238,18 +3269,26 @@ export function createPublicFilterCustody(
             const refs = await sql(
               pool,
               meter,
-              `WITH last_ref AS MATERIALIZED (
-                 SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2)
-                 ORDER BY expires_at DESC LIMIT 1)
-               SELECT expires_at,NULL::text AS id,NULL::text AS locator FROM last_ref
-               UNION ALL (SELECT NULL::bigint,id,locator FROM search.public_filter_pit
-                 WHERE (partition_no,observation)=($1,$2) AND state='owned' AND NOT EXISTS (SELECT FROM last_ref)
-                 ORDER BY id LIMIT 32)`,
-              values,
+              committedFence
+                ? `SELECT o.state,CASE WHEN o.state='closed' THEN o.consumer_work END AS consumer_work,inventory.*
+                   FROM search.public_filter_observation o
+                   LEFT JOIN (${lastReferenceOrPits}) inventory ON o.state='closing'
+                   WHERE (o.partition_no,o.observation)=($1,$2) AND o.queried=$3 AND o.state IN ('closing','closed')`
+                : lastReferenceOrPits,
+              committedFence ? [...values, encode(input)] : values,
             );
+            if (committedFence) {
+              if (!refs.rowCount) throw new Failure('observation_lost');
+              if (refs.rows[0].state === 'closed')
+                return {
+                  status: 'closed' as const,
+                  consumerWork: refs.rows[0].consumer_work as string | null,
+                  cost: meter,
+                };
+            }
             const last = refs.rows[0]?.expires_at;
             if (last == null) {
-              owned = refs.rows as { id: string; locator: string }[];
+              owned = refs.rows.filter((row) => row.id !== null) as { id: string; locator: string }[];
               if (release) for (const wake of drainWaiters.get(release.observation) ?? []) wake();
               break;
             }

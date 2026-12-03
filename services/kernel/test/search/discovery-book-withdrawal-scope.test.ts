@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode } from '../../src/search/public-filter-codec.ts';
+import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import { singlePageControls, type ControlRow } from '../../src/search/book-page-controls.ts';
 import {
   withBookRankFinalCuts,
@@ -801,7 +802,28 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         assert.deepEqual({ ...reused, cost: ordinary.cost }, ordinary);
         assert.equal(ordinary.cost.inputKeys - reused.cost.inputKeys, 9);
         assert.equal(ordinary.cost.statements, reused.cost.statements);
+        if (controls) {
+          const custody = createPublicFilterCustody(pool);
+          try {
+            const fence = await custody.fenceExhaustedBook(queried, { observation: obs, token: ref }, client, context);
+            assert.equal(fence.status, 'fenced');
+            assert.equal(
+              (await q('SELECT state FROM search.public_filter_observation WHERE observation=$1', obs)).rows[0]?.state,
+              'closing',
+            );
+            assert.equal((await q('SELECT 1 FROM search.public_filter_reference WHERE token=$1', ref)).rowCount, 0);
+          } finally {
+            await custody.close();
+          }
+        }
         await q('ROLLBACK TO compare_rank_final');
+        if (controls) {
+          assert.equal(
+            (await q('SELECT state FROM search.public_filter_observation WHERE observation=$1', obs)).rows[0]?.state,
+            'open',
+          );
+          assert.equal((await q('SELECT 1 FROM search.public_filter_reference WHERE token=$1', ref)).rowCount, 1);
+        }
       };
       const scopedSeal = (scoped: boolean) =>
         control(

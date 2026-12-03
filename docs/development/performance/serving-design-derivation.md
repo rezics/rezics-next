@@ -1068,6 +1068,16 @@ owner epoch and pinned parent. START still enrolls the live page reference, read
 original preparation and checks pending privacy work. FINAL takes its own observation.
 [Handoff and START control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
+When the anonymous first Book page proves that it consumed the entire native window and
+reached its end, its successful FINAL transaction can also mark the exact PIT observation
+closing and release the page's reference. This shares the existing commit. After commit
+and the live capability check, cleanup takes a fresh snapshot to find the remaining
+references and exact owned PIT locators. A reference committed before the closing barrier
+still delays deletion. Physical deletion and Source retirement keep their existing receipts.
+Continuations and pages without an exhausted window use ordinary custody.
+[Native FINAL and rollback](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
+[Close fence, references and PIT receipts](../../../services/kernel/test/search/discovery-book-pit-close.test.ts)
+
 #### Route measurement
 
 The next Performance checkpoint is a complete ordinary Book page served from the published
