@@ -240,7 +240,7 @@ async function saveBookAndOpenChooser(
   await hydrate(page);
 
   const options = { locale };
-  const library = page.locator('[data-slot="subject-library"]');
+  const library = page.getByRole('region', { name: m.library_subject_heading({}, options), exact: true });
   await library.getByRole('combobox', { name: m.library_subject_entry({}, options), exact: true }).click();
   await page.getByRole('option', { name: plannedLabel, exact: true }).click();
   const review = library.getByRole('region', { name: m.library_entry_review_heading({}, options), exact: true });
