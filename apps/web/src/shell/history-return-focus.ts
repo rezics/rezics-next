@@ -2,13 +2,14 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
-type ReturnScope = 'zone-directory' | 'my-realms';
+type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity';
 type Origin = { key: string; href: string; linkKey: string; scope: ReturnScope; owner: string | undefined };
+type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 
 const origins = new WeakMap<AnyRouter, Origin>();
 const arrivals = new WeakMap<
   AnyRouter,
-  { origin: Origin; restore: (page: HTMLElement, owner: string | undefined) => void }
+  { origin: Origin; restore: (page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) => void }
 >();
 
 function matches(origin: Origin, location: Location) {
@@ -18,11 +19,13 @@ function matches(origin: Origin, location: Location) {
 export function rememberHistoryReturnFocus(
   router: AnyRouter,
   scope: ReturnScope,
-  event: MouseEvent<HTMLAnchorElement>,
+  event: MouseEvent<HTMLElement>,
   owner?: string,
+  opener?: { link: HTMLAnchorElement; key: string },
 ) {
-  const { currentTarget: link } = event;
+  const link = opener?.link ?? event.currentTarget.closest<HTMLAnchorElement>('a[href]');
   if (
+    !link ||
     event.defaultPrevented ||
     event.button !== 0 ||
     event.altKey ||
@@ -32,14 +35,15 @@ export function rememberHistoryReturnFocus(
     (link.target && link.target !== '_self') ||
     link.hasAttribute('download')
   )
-    return;
+    return false;
   const current = router.state.resolvedLocation;
-  const linkKey = link.dataset.historyReturnKey;
-  if (!current || !linkKey) return;
+  const linkKey = opener?.key ?? link.dataset.historyReturnKey;
+  if (!current || !linkKey) return false;
   const history = router.history.location;
   const key = current.state.__TSR_key;
-  if (key && key === history.state.__TSR_key && current.publicHref === history.href)
-    origins.set(router, { key, href: current.publicHref, linkKey, scope, owner });
+  if (!key || key !== history.state.__TSR_key || current.publicHref !== history.href) return false;
+  origins.set(router, { key, href: current.publicHref, linkKey, scope, owner });
+  return true;
 }
 
 /** Track deliberate focus changes while a returning page loads its current data. */
@@ -74,9 +78,15 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     document.removeEventListener('pointerdown', cancel, true);
   }
 
-  function restore(page: HTMLElement, owner: string | undefined) {
+  function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
     dispose();
-    if (origin.owner !== owner || moved || !resting(document.activeElement)) return;
+    if (origin.owner !== owner) return;
+    if (resolve) {
+      const target = resolve(origin.linkKey);
+      if (!moved && resting(document.activeElement)) target?.focus({ preventScroll: true });
+      return;
+    }
+    if (moved || !resting(document.activeElement)) return;
     const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
       (link) => link.dataset.historyReturnKey === origin.linkKey,
     );
@@ -91,7 +101,15 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   };
 }
 
-export function restoreHistoryReturnFocus(router: AnyRouter, scope: ReturnScope, page: HTMLElement, owner?: string) {
+export function restoreHistoryReturnFocus(
+  router: AnyRouter,
+  scope: ReturnScope,
+  page: HTMLElement,
+  owner?: string,
+  resolve?: ReturnTarget,
+): boolean {
   const arrival = arrivals.get(router);
-  if (arrival?.origin.scope === scope && matches(arrival.origin, router.state.location)) arrival.restore(page, owner);
+  if (arrival?.origin.scope !== scope || !matches(arrival.origin, router.state.location)) return false;
+  arrival.restore(page, owner, resolve);
+  return true;
 }

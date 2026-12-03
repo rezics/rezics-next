@@ -38,8 +38,9 @@ export function sitemapR2Store(bucket: R2Bucket): SitemapStore {
       return value ? new Uint8Array(await value.arrayBuffer()) : null;
     },
     async put(key, value, condition) {
-      const onlyIf: R2Conditional | undefined = condition?.ifMatch
-        ? { etagMatches: condition.ifMatch }
+      // Snapshots carry the quoted HTTP ETag, which the binding accepts through conditional headers.
+      const onlyIf = condition?.ifMatch
+        ? new Headers({ 'if-match': condition.ifMatch })
         : condition?.ifNoneMatch
           ? { etagDoesNotMatch: '*' }
           : undefined;

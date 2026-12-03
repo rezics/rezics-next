@@ -210,6 +210,30 @@ test('an export reads short and empty pages from three feeds until next is null 
   }
 });
 
+test('the R2 store replaces an index from its HTTP ETag and refuses a stale replacement', async () => {
+  let etag = '"first-index"';
+  const uploaded = new Date(startTime);
+  const bucket = {
+    async head() {
+      return { httpEtag: etag, uploaded };
+    },
+    async put(_key: string, _value: unknown, options: R2PutOptions) {
+      if (!(options.onlyIf instanceof Headers) || options.onlyIf.get('if-match') !== etag) return null;
+      etag = '"second-index"';
+      return { httpEtag: etag, uploaded };
+    },
+  } as unknown as R2Bucket;
+  const store = sitemapR2Store(bucket);
+  const previous = await store.head('index.xml');
+
+  expect(previous?.etag).toBe('"first-index"');
+  expect(await store.put('index.xml', 'second', { ifMatch: previous!.etag })).toMatchObject({
+    etag: '"second-index"',
+  });
+  expect(await store.put('index.xml', 'stale', { ifMatch: previous!.etag })).toBeNull();
+  expect((await store.head('index.xml'))?.etag).toBe('"second-index"');
+});
+
 test('unchanged files keep their upload time, and changing one feed rewrites only that feed file', async () => {
   const store = new MemoryStore();
   const firstFeeds = [
