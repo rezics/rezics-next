@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { CHECK_HOST_NAME_PATTERN } from './check-placement.ts';
 import { processIdentity, sameProcess, validateRunnerIdentity, type RunnerIdentity } from './check-custody.ts';
 import { parseArtifactManifest } from './check-artifacts.ts';
+import { PREPARED_INPUT_MAX_BYTES, PREPARED_INPUT_MAX_FILES } from './check-prepared-input-bounds.ts';
 import { recognizeCheckHostRun } from './check-placement.ts';
 
 export const KERNEL_CLIENT_OUTPUT = Object.freeze({
@@ -512,10 +513,10 @@ function readPreparedSourceBinding(
     !HASH.test(receipt.manifestSha256) ||
     !Number.isSafeInteger(receipt.fileCount) ||
     (receipt.fileCount as number) < 0 ||
-    (receipt.fileCount as number) > 50_000 ||
+    (receipt.fileCount as number) > PREPARED_INPUT_MAX_FILES ||
     !Number.isSafeInteger(receipt.totalBytes) ||
     (receipt.totalBytes as number) < 0 ||
-    (receipt.totalBytes as number) > 1024 * 1024 * 1024
+    (receipt.totalBytes as number) > PREPARED_INPUT_MAX_BYTES
   )
     fail('prepared source receipt is invalid');
   const source = {

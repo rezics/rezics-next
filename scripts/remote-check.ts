@@ -84,6 +84,7 @@ import {
 } from './check-source.ts';
 export { workspaceFiles, EMPTY_DIRECTORY_DIGEST, REMOTE_TRANSPORT_FAILURE } from './check-source.ts';
 import type { CheckGitPublication } from './check-git.ts';
+import { PREPARED_INPUT_MAX_BYTES, PREPARED_INPUT_MAX_FILES } from './check-prepared-input-bounds.ts';
 import {
   CHECK_ARTIFACTS_MAX_BYTES,
   CHECK_ARTIFACTS_MAX_FILES,
@@ -5370,8 +5371,8 @@ source=sys.argv[4]
 receipt_root=Path(sys.argv[5])
 if not re.fullmatch(r'[a-f0-9]{64}',source): raise SystemExit('prepared source identity is invalid')
 validate_producer_controls(root,run,host,'prepared')
-max_files=50000
-max_bytes=1024*1024*1024
+max_files=${PREPARED_INPUT_MAX_FILES}
+max_bytes=${PREPARED_INPUT_MAX_BYTES}
 skip={'.git','.temp','node_modules'}
 control_files=CONTROL_ROOT_FILES
 control_directories=CONTROL_ROOT_DIRECTORIES
@@ -8866,10 +8867,10 @@ async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePrepa
       !/^[a-f0-9]{64}$/.test(String(item.manifestSha256)) ||
       !Number.isSafeInteger(item.fileCount) ||
       (item.fileCount as number) < 0 ||
-      (item.fileCount as number) > 50_000 ||
+      (item.fileCount as number) > PREPARED_INPUT_MAX_FILES ||
       !Number.isSafeInteger(item.totalBytes) ||
       (item.totalBytes as number) < 0 ||
-      (item.totalBytes as number) > 1024 * 1024 * 1024 ||
+      (item.totalBytes as number) > PREPARED_INPUT_MAX_BYTES ||
       (prepared.expectedSourceSha256 && item.sourceSha256 !== prepared.expectedSourceSha256)
     )
       return null;
@@ -9095,10 +9096,10 @@ print(json.dumps({'native':read_json('physical-run-status.json'),'preparedInputs
         !/^[a-f0-9]{64}$/.test(String(item.manifestSha256)) ||
         !Number.isSafeInteger(item.fileCount) ||
         (item.fileCount as number) < 0 ||
-        (item.fileCount as number) > 50_000 ||
+        (item.fileCount as number) > PREPARED_INPUT_MAX_FILES ||
         !Number.isSafeInteger(item.totalBytes) ||
         (item.totalBytes as number) < 0 ||
-        (item.totalBytes as number) > 1024 * 1024 * 1024
+        (item.totalBytes as number) > PREPARED_INPUT_MAX_BYTES
       )
         throw new Error('stored prepared input evidence is invalid');
       preparedInputs = {

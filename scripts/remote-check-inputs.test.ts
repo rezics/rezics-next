@@ -30,6 +30,7 @@ import {
   type RemoteCheck,
 } from './remote-check.ts';
 import { KERNEL_CLIENT_OUTPUT } from './check-output-tree.ts';
+import { PREPARED_INPUT_MAX_FILES } from './check-prepared-input-bounds.ts';
 
 type SourceEntry = {
   path: string;
@@ -307,7 +308,7 @@ function addPreparedControls(fixture: Fixture, cacheState: 'hit' | 'miss' = 'mis
   chmodSync(join(cache, 'runtime.bin'), 0o644);
 }
 
-function runPrepared(fixture: Fixture, receiptRoot: string) {
+function runPrepared(fixture: Fixture, receiptRoot: string, timeout = 5_000) {
   return spawnSync(
     'python3',
     [
@@ -319,7 +320,7 @@ function runPrepared(fixture: Fixture, receiptRoot: string) {
       fixture.manifest.sourceSha256,
       receiptRoot,
     ],
-    { encoding: 'utf8', timeout: 5_000 },
+    { encoding: 'utf8', timeout },
   );
 }
 
@@ -377,6 +378,34 @@ print(json.dumps(namespace['make_install_receipt'](host,run,state,None if state=
     }
   }
 });
+
+test('prepared input evidence counts generated leaves above the uploaded source limit and refuses overflow', () => {
+  const fixture = createFixture();
+  try {
+    addPreparedControls(fixture);
+    const generated = join(fixture.root, 'apps/web/src/paraglide');
+    mkdirSync(generated, { recursive: true });
+    const generatedCount = PREPARED_INPUT_MAX_FILES - fixture.manifest.entries.length;
+    for (let index = 0; index < generatedCount; index++) {
+      writeFileSync(join(generated, `${index}.js`), '');
+    }
+    const receiptRoot = join(fixture.root, '.temp', 'prepared-large');
+    const accepted = runPrepared(fixture, receiptRoot, 25_000);
+    expect(accepted.status, accepted.stderr).toBe(0);
+    const receipt = receiptAt(receiptRoot, fixture);
+    expect(receipt.fileCount).toBe(PREPARED_INPUT_MAX_FILES);
+    expect(receipt.fileCount).toBeGreaterThan(50_000);
+
+    writeFileSync(join(generated, 'overflow.js'), '');
+    const overflowRoot = join(fixture.root, '.temp', 'prepared-overflow');
+    const refused = runPrepared(fixture, overflowRoot, 25_000);
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain('prepared input file count exceeds its bound');
+    expect(existsSync(join(overflowRoot, fixture.run, 'prepared-inputs.json'))).toBe(false);
+  } finally {
+    cleanup(fixture);
+  }
+}, 45_000);
 
 test('the generated source verifier accepts producer controls after the frozen source set mismatch is demonstrated', () => {
   const fixture = createFixture();

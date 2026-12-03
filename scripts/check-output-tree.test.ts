@@ -14,6 +14,7 @@ import {
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { prepareArtifactRun, parseArtifactManifest } from './check-artifacts.ts';
+import { PREPARED_INPUT_MAX_FILES } from './check-prepared-input-bounds.ts';
 import {
   KERNEL_CLIENT_OUTPUT as PROFILE,
   OUTPUT_TREE_HEADER_BYTES,
@@ -445,7 +446,7 @@ test('official capture requires physical prepared custody, runs once, and never 
     ).rejects.toThrow('physical custody');
   }));
 
-test('filesystem prepared-input evidence refuses missing and foreign receipts before compilation', () =>
+test('filesystem prepared-input evidence verifies identity and the prepared inventory bound before compilation', () =>
   isolatedArtifactEnvironment(async () => {
     const { withKernelClientOutput } = await import('./check-output-tree.ts');
     const recognize = () => ({
@@ -454,7 +455,7 @@ test('filesystem prepared-input evidence refuses missing and foreign receipts be
       scope: 'fixture.scope',
       supervisor: { pid: 1, started: '1', group: 1 },
     });
-    for (const mode of ['missing', 'foreign'] as const) {
+    for (const mode of ['missing', 'foreign', 'large', 'oversized'] as const) {
       const root = workspace();
       const receiptRoot = join(root, '.prepared-receipts');
       mkdirSync(receiptRoot, { recursive: true });
@@ -471,32 +472,42 @@ test('filesystem prepared-input evidence refuses missing and foreign receipts be
           uid: 1,
         }) + '\n',
       );
-      if (mode === 'foreign')
+      if (mode !== 'missing')
         put(
           receiptRoot,
           `${source.run}/prepared-inputs.json`,
           JSON.stringify({
             schema: 1,
-            host: 'd',
+            host: mode === 'foreign' ? 'd' : source.host,
             run: source.run,
             sourceSha256: source.sourceSha256,
             manifestSha256: 'b'.repeat(64),
-            fileCount: 1,
+            fileCount: mode === 'oversized' ? PREPARED_INPUT_MAX_FILES + 1 : 50_713,
             totalBytes: 1,
           }) + '\n',
         );
       let runs = 0;
-      await expect(
-        withKernelClientOutput(
-          root,
-          async () => {
-            runs++;
-            return 0;
-          },
-          { recognize, preparedReceiptRoot: receiptRoot },
-        ),
-      ).rejects.toThrow(mode === 'missing' ? 'ENOENT' : 'prepared source and physical marker disagree');
-      expect(runs).toBe(0);
+      const result = withKernelClientOutput(
+        root,
+        async () => {
+          runs++;
+          return 23;
+        },
+        { recognize, preparedReceiptRoot: receiptRoot },
+      );
+      if (mode === 'large') {
+        expect(await result).toBe(23);
+        expect(runs).toBe(1);
+      } else {
+        const message =
+          mode === 'missing'
+            ? 'ENOENT'
+            : mode === 'foreign'
+              ? 'prepared source and physical marker disagree'
+              : 'prepared source receipt is invalid';
+        await expect(result).rejects.toThrow(message);
+        expect(runs).toBe(0);
+      }
     }
   }));
 

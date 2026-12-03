@@ -21,6 +21,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CHECK_HOST_NAME_PATTERN } from './check-placement.ts';
 import { withCheckFence } from './check-custody.ts';
 import { REMOTE_TRANSPORT_FAILURE } from './check-source.ts';
+import { PREPARED_INPUT_MAX_BYTES, PREPARED_INPUT_MAX_FILES } from './check-prepared-input-bounds.ts';
 import {
   executionCancellation,
   parseRemotePhysicalRunReceipt,
@@ -919,8 +920,8 @@ function validatePreparedInputs(value: unknown): CheckRunPreparedInputs {
   const sourceSha256 = item.sourceSha256 === null ? null : boundedHash(item.sourceSha256, 'prepared source hash');
   const manifestSha256 =
     item.manifestSha256 === null ? null : boundedHash(item.manifestSha256, 'prepared manifest hash');
-  const fileCount = boundedCount(item.fileCount, 'prepared input file count', CHECK_RUN_SNAPSHOT_MAX_INPUT_FILES);
-  const totalBytes = boundedCount(item.totalBytes, 'prepared input byte count', 1024 * 1024 * 1024);
+  const fileCount = boundedCount(item.fileCount, 'prepared input file count', PREPARED_INPUT_MAX_FILES);
+  const totalBytes = boundedCount(item.totalBytes, 'prepared input byte count', PREPARED_INPUT_MAX_BYTES);
   if (item.status === 'verified' && (!sourceSha256 || !manifestSha256))
     throw new Error('check-run-settlement: verified prepared inputs need source and manifest hashes');
   if (item.status === 'unavailable' && (sourceSha256 || manifestSha256))
