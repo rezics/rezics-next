@@ -14,8 +14,10 @@ events, focus and Retry can start a new check. While a check is pending or Web c
 keeps local edits and pauses server saves. It preserves the original read, the saved base, the authored working
 copy and the newly observed head. A newer native head enters the existing comparison flow. Observed denial
 quarantines the device copy. Another account or authorization epoch cannot inherit an unlock.
-An offline page can only act on the device copy and closes it when connectivity returns. A remote revocation first
-becomes observable when a current server check is possible.
+The standalone offline page offers explicit passphrase recovery when the browser reports offline. It acts on the
+device copy and closes it when the browser next reports online. When the hint remains online through a transport
+cut, the standalone page shows the Open Studio action. A remote revocation first becomes observable when a current
+server check is possible.
 
 The offline shell has a standalone client build. The Website publishes its JavaScript, styles and other assets at
 `/studio-offline/assets/` without adding a client entry to the Start manifest. The standalone Editor's picker uses
