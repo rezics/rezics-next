@@ -49,8 +49,10 @@ const bid = { bidId: auctionFixtureBid, amount: '215', feeAmount: '5', sellerAmo
 type SellerFixture = {
   kind: 'seller';
   auction: Auction | null;
+  bidBeforeCancel: boolean;
   listOperation: string | null;
   cancelOperation: string | null;
+  readPendingRelease: boolean;
 };
 type AuctionFixture = { kind: 'buyer'; operation: string | null } | SellerFixture;
 let active: AuctionFixture | undefined;
@@ -85,28 +87,17 @@ function openSellerAuction(openingAmount: string, closesAt: string): Auction {
   };
 }
 
-export function prepareAuctionSellerFixture(initial: 'unlisted' | 'open') {
+export function prepareAuctionSellerFixture(scenario: 'unlisted' | 'first-bid') {
   return () =>
     activate({
       kind: 'seller',
-      auction: initial === 'open' ? openSellerAuction(sellerAuctionOpening, String(Date.now() + 86_400_000)) : null,
+      auction:
+        scenario === 'first-bid' ? openSellerAuction(sellerAuctionOpening, String(Date.now() + 86_400_000)) : null,
+      bidBeforeCancel: scenario === 'first-bid',
       listOperation: null,
       cancelOperation: null,
+      readPendingRelease: false,
     });
-}
-
-/** Advance the synthetic buyer while the seller still has a previously read auction. */
-export function acceptFixtureAuctionBid() {
-  if (active?.kind !== 'seller' || active.auction?.status !== 'open' || !active.auction.canCancel)
-    throw new Error('Expected an open seller auction before its first bid');
-  active.auction = { ...active.auction, canCancel: false };
-}
-
-/** Simulate the custody owner acknowledging release after cancellation. */
-export function releaseFixtureAuctionItem() {
-  if (active?.kind !== 'seller' || active.auction?.custodyReleaseStatus !== 'pending')
-    throw new Error('Expected a pending auction custody release');
-  active.auction = { ...active.auction, custodyReleaseStatus: 'released' };
 }
 
 function admitted(request: Request) {
@@ -195,9 +186,16 @@ export const routes: FakeRoute[] = [
       const fixture = admitted(request);
       if (!fixture) return;
       const auction = auctionView(fixture);
-      return auction && auction.auctionId === match?.[1]
-        ? { status: 200, __responseBody: auction }
-        : { status: 404, code: 'not_found' };
+      if (!auction || auction.auctionId !== match?.[1]) return { status: 404, code: 'not_found' };
+      if (fixture.kind === 'seller' && auction.custodyReleaseStatus === 'pending') {
+        // The synthetic custody owner acknowledges after the first pending receipt is read.
+        if (fixture.readPendingRelease) {
+          fixture.auction = { ...auction, custodyReleaseStatus: 'released' };
+          return { status: 200, __responseBody: fixture.auction };
+        }
+        fixture.readPendingRelease = true;
+      }
+      return { status: 200, __responseBody: auction };
     },
   },
   {
@@ -241,6 +239,8 @@ export const routes: FakeRoute[] = [
       if (!isOperation(operationId)) return { status: 400, code: 'invalid_request' };
       if (fixture.cancelOperation === operationId) return { status: 200, auctionId: sellerAuctionId };
       if (!fixture.auction) return { status: 404, code: 'not_found' };
+      // A valid synthetic bid wins the race while the seller has an earlier view.
+      if (fixture.bidBeforeCancel) fixture.auction = { ...fixture.auction, canCancel: false };
       if (!fixture.auction.canCancel) return { status: 409, code: 'conflict' };
       fixture.auction = { ...fixture.auction, status: 'cancelled', canCancel: false, custodyReleaseStatus: 'pending' };
       fixture.cancelOperation = operationId;
