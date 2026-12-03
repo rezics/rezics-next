@@ -21,7 +21,7 @@ const window = new Window({ url: 'https://site.test/en/spaces/realm' });
 const globals = {
   window,
   ...Object.fromEntries(
-    'document navigator location HTMLElement Element Node Document DocumentFragment HTMLButtonElement MutationObserver ResizeObserver'
+    'document navigator location HTMLElement Element Node Document DocumentFragment ShadowRoot HTMLButtonElement HTMLInputElement MutationObserver ResizeObserver'
       .split(' ')
       .map((key) => [key, window[key as keyof typeof window]]),
   ),
@@ -38,6 +38,22 @@ for (const [key, value] of Object.entries(globals))
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const menuLib = { ...(await import('@rezics/ui/menu')) };
+const { Menu: RealMenu } = menuLib;
+// Observe the installed menu at its opening boundary before the lazy popup paints.
+const menuOpenings: Pick<Parameters<typeof RealMenu>[0], 'title' | 'entries'>[] = [];
+mock.module('@rezics/ui/menu', () => ({
+  ...menuLib,
+  Menu: (props: Parameters<typeof RealMenu>[0]) => (
+    <RealMenu
+      {...props}
+      onOpenChange={(open) => {
+        if (open) menuOpenings.push({ title: props.title, entries: props.entries });
+        props.onOpenChange?.(open);
+      }}
+    />
+  ),
+}));
 let session = { state: 'signed-in' as 'unknown' | 'signed-in' | 'signed-out', subject: 'reader', csrfToken: 'one' };
 const sessionModule = {
   sessionQuery: {
@@ -466,8 +482,8 @@ function keepSessionInCache() {
   client.setQueryData(queryKey, session);
   return queryKey;
 }
-async function paint(page: SpacePageData, source = operations, admission?: SpacePageAdmission) {
-  const content = <SpacePage page={page} nativeOperations={source} />;
+async function paint(page: SpacePageData, source = operations, admission?: SpacePageAdmission, realmTabs = false) {
+  const content = <SpacePage page={page} nativeOperations={source} realmTabs={realmTabs} />;
   await settle(() => {
     if (!admission) client.setQueryData(sessionModule.sessionQuery.queryKey, session);
     root.render(
@@ -540,6 +556,7 @@ afterAll(async () => {
   host.remove();
   await window.happyDOM.close();
   overwriteGetLocale(originalGetLocale);
+  mock.module('@rezics/ui/menu', () => menuLib);
   mock.restore();
   for (const [key, value] of previous) {
     if (value) Object.defineProperty(globalThis, key, value);
@@ -877,6 +894,55 @@ test('member actions use current native advice while denied participation and or
   expect(orphaned.realm?.continuity?.governanceReadOnly).toBe(true);
   expect(orphaned.realm?.nativeObservation?.actions.manage).toBe('orphaned');
 });
+
+test.each([true, false])(
+  'Space Home offers contextual Check-in inside More actions (reports configured: %s)',
+  async (reports) => {
+    keepSessionInCache();
+    async function paintHome(viewer: FixtureViewer) {
+      native = fixture(0, viewer);
+      const page = await readNativeRealmHome(operations, input);
+      if (reports) page.reportVerification = { sitekey: 'fixture', scriptUrl: 'https://turnstile.test/fixture.js' };
+      const admission = bindSpacePageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
+      await paint(page, operations, admission, true);
+    }
+    const checkIn = () => document.querySelector<HTMLAnchorElement>('a[href*="/check-in?space="]');
+    const trigger = () => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.report_space_actions()}"]`);
+
+    await paintHome('member');
+    expect(host.textContent).toContain('Carrying Space');
+    expect(checkIn()).toBeNull();
+    expect(trigger()).not.toBeNull();
+    async function openSpaceActions() {
+      menuOpenings.length = 0;
+      await act(async () => {
+        trigger()!.focus();
+        trigger()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      });
+      const openedMenu = menuOpenings.at(-1);
+      expect(openedMenu?.title).toBe(m.report_space_actions());
+      return openedMenu?.entries;
+    }
+    const entries = await openSpaceActions();
+    expect(entries).toContainEqual({
+      type: 'link',
+      label: m.checkin_title(),
+      href: `/en/check-in?space=${input.spaceId}`,
+    });
+    if (reports)
+      expect(entries?.map((entry) => ('label' in entry ? entry.label : null))).toEqual(
+        expect.arrayContaining([m.report_copy(), m.report_space_title()]),
+      );
+
+    await settle(() => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await paintHome('none');
+    expect(checkIn()).toBeNull();
+    if (reports) {
+      expect(trigger()).not.toBeNull();
+      expect(await openSpaceActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
+    } else expect(trigger()).toBeNull();
+  },
+);
 
 test('route admission retires native media and pending shelves on nested source replacement', async () => {
   for (const replacement of ['presentation', 'observation', 'lifecycle', 'page', 'head', 'selection', 'advice']) {

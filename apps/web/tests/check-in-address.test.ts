@@ -1,8 +1,16 @@
 import { expect, test } from 'bun:test';
-import { checkInSubjectFromInput } from '../src/features/check-in/address';
+import { checkInSpaceId, checkInSubjectFromInput } from '../src/features/check-in/address';
 
 const origin = 'https://rezics.test';
 const subject = '0351eac8-865a-7cb0-b5c6-001000000001';
+
+test('a Space hint accepts only one routed UUID', () => {
+  const space = '0351eac8-865a-8cb0-b5c6-001000000001';
+  expect(checkInSpaceId(space.toUpperCase())).toBe(space);
+  for (const input of [undefined, [space], `/spaces/${space}`, ` ${space}`, space.replace('-8cb0-', '-4cb0-')]) {
+    expect(checkInSpaceId(input)).toBeUndefined();
+  }
+});
 
 test('a native UUID and normal catalogue links identify the same Subject', () => {
   for (const input of [
