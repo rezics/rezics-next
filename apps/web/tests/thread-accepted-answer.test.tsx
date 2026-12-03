@@ -276,6 +276,30 @@ test('an acknowledged write does not announce a different answer returned by a f
   });
 });
 
+test('a current writer can clear a hidden selection only with native clear capability', async () => {
+  const hiddenSelection = { selectionId: firstSelection.selectionId, answer: null, canClear: true } as const;
+  const cleared = { selectionId: otherSelection.selectionId, answer: null } as const;
+  await withReader(page(hiddenSelection, [withheld]), async ({ button, cardLink, click, commands, host, respond }) => {
+    const confirmation = host.querySelector('[data-slot="thread-answer-confirmation"]');
+    expect(cardLink()).toBeUndefined();
+    expect(button(clear)).toBeDefined();
+    expect(button(choose, withheld.id)).toBeUndefined();
+
+    respond('changed', page(cleared, [withheld]));
+    await click(clear);
+    expect(commands).toHaveLength(1);
+    expect(commands[0]?.data).toMatchObject({ expectedSelectionId: hiddenSelection.selectionId, answer: null });
+    expect(cardLink()).toBeUndefined();
+    expect(button(clear)).toBeUndefined();
+    expect(host.querySelector('[data-slot="thread-answer-confirmation"]')).toBe(confirmation);
+    expect(confirmation?.textContent).toBe('Accepted answer cleared.');
+  });
+  await withReader(page(hiddenSelection, [withheld], false), async ({ button, cardLink }) => {
+    expect(button(clear)).toBeUndefined();
+    expect(cardLink()).toBeUndefined();
+  });
+});
+
 test('a stale reply needs a separate refresh and a new deliberate change of its current revision', async () => {
   await withReader(page(firstSelection), async ({ button, cardLink, click, commands, host, refreshes, respond }) => {
     const edited = { ...other, revisionId: id(14) };

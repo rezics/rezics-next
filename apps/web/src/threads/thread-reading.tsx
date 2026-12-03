@@ -532,6 +532,19 @@ export function ThreadReading({
   const answerFeedbackAtReply = posts.posts.some(
     (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
   );
+  const clearAnswer =
+    answerOwner?.selection.answer ||
+    (answerOwner?.selection.canClear === true && answerOwner.selection.selectionId !== null) ? (
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-auto min-h-7 max-w-full whitespace-normal"
+        disabled={answerCommand.disabled}
+        onClick={() => void answerCommand.send(null)}
+      >
+        {m.thread_answer_clear()}
+      </Button>
+    ) : null;
   const answerBoardReturn =
     boardReturn && boardReturnMatches(boardReturn, page.board?.id, getLocale()) ? boardReturn : undefined;
   function openAcceptedAnswer(event: MouseEvent<HTMLAnchorElement>) {
@@ -593,21 +606,11 @@ export function ThreadReading({
               locale={getLocale()}
               {...(answerBoardReturn ? { boardReturn: answerBoardReturn } : {})}
               onOpen={openAcceptedAnswer}
-              action={
-                answerOwner?.selection.answer ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto min-h-7 max-w-full whitespace-normal"
-                    disabled={answerCommand.disabled}
-                    onClick={() => void answerCommand.send(null)}
-                  >
-                    {m.thread_answer_clear()}
-                  </Button>
-                ) : null
-              }
+              action={clearAnswer}
             />
-          ) : null}
+          ) : (
+            clearAnswer
+          )}
           <p
             role="status"
             data-slot="thread-answer-confirmation"
