@@ -336,7 +336,7 @@ export const FindExactOccurrenceInCollection: Story = {
     await userEvent.click(inspect(source!, label));
     const details = await within(source!).findByRole('region', { name: label, exact: true });
     const copied = await copyShare(details, (button) => userEvent.click(button));
-    const shareAddress = `/${getLocale()}${publicPath}?layout=list${fragment}`;
+    const shareAddress = `/${getLocale()}${publicPath}${fragment}`;
     await expect(`${copied.pathname}${copied.search}${copied.hash}`).toBe(shareAddress);
     locatorHistory!.push(shareAddress);
 
@@ -346,8 +346,9 @@ export const FindExactOccurrenceInCollection: Story = {
     const target = new URL(locate.href, window.location.origin);
     await expect(target.pathname).toBe(copied.pathname);
     await expect(target.searchParams.get('view')).toBe('context');
-    await expect(target.searchParams.get('layout')).toBe('list');
+    await expect(target.searchParams.has('layout')).toBe(false);
     await expect(target.searchParams.has('cursor')).toBe(false);
+    await expect(landing!.closest('[data-collection-members]')).toHaveAttribute('data-collection-layout', 'list');
     await expect(locator.contextReads).toHaveLength(0);
     const listReadsBeforeContext = locator.listCursors.length;
     async function activate(action: HTMLElement) {
