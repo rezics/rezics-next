@@ -56,13 +56,21 @@ const sealColumns = {
   work: 'text',
   consumed: 'integer',
 };
-const sealPage = (inputs: 'input' | 'qualified') => `UPDATE search.public_filter_coverage_page p
+const bookSealColumns = {
+  ...sealColumns,
+  prefix: 'text',
+  generation: 'bigint',
+  index_uuid: 'text',
+  allocation: 'uuid',
+  digest: 'text',
+};
+const sealPage = (inputs: 'input' | 'qualified' | 'ranked') => `UPDATE search.public_filter_coverage_page p
     SET state='sealed',tail_consumed=coalesce(i.consumed,p.tail_consumed),revision=p.revision+1,work=i.work FROM ${inputs} i
     WHERE (p.partition_no,p.id)=(i.home,i.page) AND p.state='open' AND p.pending IS NULL AND p.tail=i.tail
       AND p.deadline=i.deadline AND CASE WHEN i.consumed IS NULL THEN p.tail_consumed IS NOT NULL
         ELSE p.tail_consumed IS NULL AND EXISTS (
           SELECT FROM search.public_filter_execution e WHERE (e.partition_no,e.observation,e.id)=(p.partition_no,p.observation,p.tail)
-            AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END${inputs === 'qualified' ? '\n      AND i.book_bound' : ''}
+            AND e.page_id=p.id AND e.page_status='complete' AND i.consumed BETWEEN 0 AND e.page_raw) END${inputs === 'input' ? '' : '\n      AND i.book_bound'}${inputs === 'ranked' ? ' AND i.rank_matches' : ''}
     RETURNING p.id`;
 
 export function bookTargetBinding(operands: string): string {
@@ -73,6 +81,12 @@ export function bookTargetBinding(operands: string): string {
       ON (release.head,release.digest)=(b.release_head,b.release_digest)
     WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=${operands}`;
 }
+const qualifyBookSeal = `, qualified AS MATERIALIZED (
+      SELECT i.*, EXISTS(
+        SELECT 1 ${bookTargetBinding('(i.prefix,i.generation,i.index_uuid,i.allocation,i.digest)')}
+      ) AS book_bound
+      FROM input i
+    )`;
 export const pageControls = {
   previousWindow: control(
     { home: 'integer', observation: 'text', execution: 'text' },
@@ -214,16 +228,27 @@ export const pageControls = {
   ),
   seal: control(sealColumns, sealPage('input')),
   sealBook: control(
-    { ...sealColumns, prefix: 'text', generation: 'bigint', index_uuid: 'text', allocation: 'uuid', digest: 'text' },
-    `, qualified AS MATERIALIZED (
-      SELECT i.*, EXISTS(
-        SELECT 1 ${bookTargetBinding('(i.prefix,i.generation,i.index_uuid,i.allocation,i.digest)')}
-      ) AS book_bound
-      FROM input i
-    ), sealed AS (${sealPage('qualified')})
+    bookSealColumns,
+    `${qualifyBookSeal}, sealed AS (${sealPage('qualified')})
     SELECT id,true AS book_bound FROM sealed
     UNION ALL
     SELECT page,false FROM qualified WHERE NOT book_bound`,
+  ),
+  sealStableBook: control(
+    { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text' },
+    `${qualifyBookSeal}, ranked AS MATERIALIZED (
+      SELECT i.*, CASE WHEN i.book_bound THEN (
+        SELECT o.book_rank_copy_cut=search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid)
+        FROM search.public_filter_coverage_page p
+        JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
+        WHERE (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
+          AND p.state='open' AND p.pending IS NULL AND o.state='open' AND o.queried=i.queried
+      ) END AS rank_matches
+      FROM qualified i
+    ), sealed AS (${sealPage('ranked')})
+    SELECT id,true AS book_bound,false AS book_rank_moved FROM sealed
+    UNION ALL
+    SELECT page,book_bound,rank_matches IS FALSE FROM ranked WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
 };
 
@@ -239,6 +264,7 @@ export const singlePageControls = Object.fromEntries(
 export type ControlRow = {
   id: string;
   book_bound?: boolean;
+  book_rank_moved?: boolean;
   saved?: boolean;
   rounds?: number;
   charged?: number;

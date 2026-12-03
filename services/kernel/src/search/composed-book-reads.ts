@@ -177,6 +177,7 @@ function createBookReadStages() {
     consume: phase(readPageControls),
     seal: phase(readPageControls),
     sealBook: phase(readPageControls),
+    sealStableBook: phase(readPageControls),
   };
   const cuts = phase(beginCuts);
   const starts = phase(readRole);

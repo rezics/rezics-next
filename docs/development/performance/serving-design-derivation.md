@@ -1258,6 +1258,23 @@ latency and capacity unmeasured.
 [Book seal](../../../services/kernel/src/search/book-page-controls.ts) ·
 [Native custody control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
+For an anonymous Book page with live closing authority, the seal now compares its exact PIT's
+rank cut within the existing disclosure transaction. A stable cut takes no separate rank-delta
+checkout. Search still observes the physical index first, and native FINAL still verifies the
+retained execution, current cut and owner facts alongside the mounted authorization in that
+transaction. A known moved cut leaves the page open. The original bounded delta proof runs
+after that checkout ends, then the engine identity and FINAL are observed again. This path
+charges the extra attempt. An uncertain transaction reply cannot authorize the fallback.
+
+An isolated PostgreSQL control paired the first page and continuation with the preceding revision.
+Each stable page removed one checkout and one SQL command, with the same sealed raw prefix.
+An empty moved interval allowed the original continuation. Another move after the interval
+proof or a current authorization denial left the page open. The control uses the production seal
+and rank-delta SQL with scripted engine transport and final authorization. Native whole-route timing,
+the frequency of moved cuts under publication and mixed throughput remain open.
+[Ranked seal](../../../services/kernel/src/search/book-page-controls.ts) ·
+[PostgreSQL comparison](../../../.temp/book-stable-seal/postgres.log)
+
 Published mixed Book windows follow the same completion rule as the composed Subject Book page.
 The exact window and its own rows are stored before returning provisional candidates internally.
 FINAL binds the original registration, adopted cut, START, every retained child and the current

@@ -3,7 +3,8 @@ import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
-import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
+import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
+import { DISCOVERY_BOOK_RANK_CUT_KEYS } from '../semantic/source-binding-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
@@ -5360,30 +5361,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             config.discoveryBookView && !config.discoveryPreparation && page.queried.snapshot.kind === 'pit'
               ? config.discoveryTarget
               : undefined;
-          const rank =
-            page.bookRankPlan && bookScope && config.registry
-              ? await readDiscoveryBookRankDelta({
-                  queried: page.queried,
-                  target: bookScope,
-                  registry: config.registry,
-                  capture: page.bookRankPlan,
-                  meaning,
-                  remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
-                  reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
-                  read: (statement, values) => page.m.sql(statement, values, true),
-                  search: page.m.native,
-                })
-              : undefined;
-          if (rank?.status === 'changed' && page.bookRankContinuation)
-            throw new ProblemError('search_restart_required');
-          if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
-          await physical(page.queried, page.m, context, bookScope ? 'seal' : 'current');
-          const sealAndObserve = async () => {
+          const readRank = async () => {
+            const rank =
+              page.bookRankPlan && bookScope && config.registry
+                ? await readDiscoveryBookRankDelta({
+                    queried: page.queried!,
+                    target: bookScope,
+                    registry: config.registry,
+                    capture: page.bookRankPlan,
+                    meaning,
+                    remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
+                    reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
+                    read: (statement, values) => page.m.sql(statement, values, true),
+                    search: page.m.native,
+                  })
+                : undefined;
+            if (rank?.status === 'changed' && page.bookRankContinuation)
+              throw new ProblemError('search_restart_required');
+            if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
+            return rank;
+          };
+          const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current');
+          const sealAndObserve = async (rank?: BookRankDelta, requireStableRank = false) => {
             // The former qualification read also charged its allocation row.
             if (bookScope) page.m.cost.rows++;
+            if (requireStableRank)
+              reservePageWork(page, {
+                points: DISCOVERY_BOOK_RANK_CUT_KEYS + 2,
+                keys: DISCOVERY_BOOK_RANK_CUT_KEYS + 3,
+                writes: 0,
+              });
             const sealed = await pageControl(
               page,
-              bookScope ? 'sealBook' : 'seal',
+              bookScope ? (requireStableRank ? 'sealStableBook' : 'sealBook') : 'seal',
               page.queried!.snapshot.observation,
               page.id!,
               page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
@@ -5397,9 +5407,26 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 ...(bookScope
                   ? [bookScope.prefix, bookScope.generation, bookScope.uuid, bookScope.incarnation, meaning.digest]
                   : []),
+                ...(requireStableRank
+                  ? [
+                      page.queried!.snapshot.observation,
+                      encodeNative(page.queried!),
+                      page.queried!.consumer.physicalTarget,
+                    ]
+                  : []),
               ],
+              page.roleClient,
             );
             if (bookScope && sealed.book_bound !== true) throw new ConsumerFailure('incarnation_changed');
+            if (sealed.book_rank_moved) return false;
+            if (checkBookDisclosure) {
+              // Fixed checks: Global ownership, two platform openings, the Global
+              // Context floor and the current mounted Access decision.
+              page.m.cost.accessPoints += 5;
+              page.m.cost.inputKeys += 5;
+              page.m.check();
+              await checkBookDisclosure(page.m.observeClient(page.roleClient!));
+            }
             const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
             const final =
               rank?.status === 'disjoint'
@@ -5407,6 +5434,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
+            return true;
           };
           if (checkBookDisclosure) {
             if (
@@ -5416,16 +5444,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               publicFilterSourceOrigin(config.source)?.pool !== config.pool
             )
               throw new ConsumerFailure('source_pending');
-            await commitPageTransaction(page, 'REPEATABLE READ', async () => {
-              // Fixed checks: Global ownership, two platform openings, the Global
-              // Context floor and the current mounted Access decision.
-              page.m.cost.accessPoints += 5;
-              page.m.cost.inputKeys += 5;
-              page.m.check();
-              await checkBookDisclosure(page.m.observeClient(page.roleClient!));
-              await sealAndObserve();
+            await checkPhysical();
+            const stable = await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(undefined, true));
+            if (!stable) {
+              // A settled moved-cut reply leaves the page open. Price its
+              // bounded interval outside the transaction before trying FINAL again.
+              const rank = await readRank();
+              await checkPhysical();
+              await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(rank));
+            }
+          } else {
+            const rank = await readRank();
+            await checkPhysical();
+            await commitPopulationRole(page, async () => {
+              await sealAndObserve(rank);
             });
-          } else await commitPopulationRole(page, sealAndObserve);
+          }
           if (config.discoveryBookView && page.queried.snapshot.kind === 'pit') own(page.queried, context, page.m);
           page.finished = true;
         }),

@@ -700,6 +700,55 @@ test('the Book seal refuses a moved publication even while its old physical gene
       );
       assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: false }]);
       await run('UPDATE search.discovery_book_view SET release_head=$2 WHERE prefix=$1', prefix, head + 1);
+      const sealStable = (consumed: number, queried = encode(opened.queried)) =>
+        run(
+          pageControls.sealStableBook(1),
+          0,
+          page,
+          tail,
+          context.deadline,
+          '{}',
+          consumed,
+          prefix,
+          1,
+          uuid,
+          allocation,
+          bundledDigest,
+          observation,
+          queried,
+          target,
+        );
+      assert.deepEqual((await sealStable(1)).rows, []);
+      const stored = await run(
+        `UPDATE search.public_filter_observation SET book_rank_copy_cut=search.discovery_book_rank_copy_cut($2,$3)
+         WHERE (partition_no,observation)=(0,$1) RETURNING book_rank_copy_cut`,
+        observation,
+        target,
+        uuid,
+      );
+      const originalCut = stored.rows[0]?.book_rank_copy_cut;
+      assert.ok(originalCut);
+      await run(
+        `UPDATE search.public_filter_observation SET book_rank_copy_cut=jsonb_set(book_rank_copy_cut,'{lanes,0}','"101"')
+         WHERE (partition_no,observation)=(0,$1)`,
+        observation,
+      );
+      assert.deepEqual((await sealStable(1)).rows, [{ id: page, book_bound: true, book_rank_moved: true }]);
+      assert.equal(
+        (await run('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', page)).rows[0]?.state,
+        'open',
+      );
+      await run(
+        'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE observation=$1',
+        observation,
+        originalCut,
+      );
+      assert.deepEqual((await sealStable(1, 'wrong-tuple')).rows, []);
+      assert.deepEqual((await sealStable(3)).rows, []);
+      await run('SAVEPOINT before_stable');
+      assert.deepEqual((await sealStable(1)).rows, [{ id: page, book_bound: true, book_rank_moved: false }]);
+      assert.deepEqual((await sealStable(1)).rows, []);
+      await run('ROLLBACK TO SAVEPOINT before_stable');
       assert.deepEqual((await seal(3)).rows, []);
       assert.deepEqual((await seal(1)).rows, [{ id: page, book_bound: true }]);
       assert.deepEqual((await seal(1)).rows, []);
