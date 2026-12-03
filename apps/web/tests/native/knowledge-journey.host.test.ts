@@ -436,7 +436,15 @@ nativeTest(
         const signIn = reuse.getByRole('link', { name: copy.reuseSignIn, exact: true });
         await expect(signIn).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(returnPath)}`);
         await signIn.click();
-        await entry.waitForURL((url) => url.origin === fixture.auth.origin && url.pathname === '/signin');
+        await expect
+          .poll(
+            () => {
+              const url = new URL(entry.url());
+              return url.origin + url.pathname;
+            },
+            { timeout: 15_000 },
+          )
+          .toBe(new URL('/login', fixture.auth.origin).href);
       },
     });
     const bobPage = bobJourney.continueOnPage();

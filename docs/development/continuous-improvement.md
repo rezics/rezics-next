@@ -143,7 +143,11 @@ the anonymous native export and browser download event. Fixture fix `3d5c20d2ae6
 download as a stream, verified in a separate Chromium transport control. The first corrected managed run
 was interrupted by host pressure before the browser opened. A second production prebuild on A
 `mx71ves3-21e317cf` also exited 124 before browser startup with the Rolldown and Rayon pools reduced to
-two each. The next replay uses B's managed production build. The combined installed receipt remains open.
+two each. B `mx72eopg-527d4e1d` built and started the production Worker. The anonymous pinned revision
+download matched the native bytes and digests before private R2. The test then reached the real issuer's
+`/login` UI while its Reuse witness expected the `/signin` submission endpoint. The corrected fixture
+checks the exact issuer origin and `/login` page. The post-R2 download, reuse callback and withdrawal
+still need the combined installed receipt.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
