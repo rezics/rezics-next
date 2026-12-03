@@ -55,6 +55,7 @@ async function currentAnswerLink(canvas: Play['canvas'], reply: (typeof question
 }
 
 export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
+  args: { prepareSessionOnEntry: true },
   beforeEach() {
     resetQuestionExamples();
     seedAcceptedQuestionAnswer();
