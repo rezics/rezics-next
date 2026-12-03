@@ -1081,6 +1081,18 @@ whole-route latency and throughput remain unmeasured for this change.
 [Native FINAL and rollback](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Close fence, references and PIT receipts](../../../services/kernel/test/search/discovery-book-pit-close.test.ts)
 
+Once the ordinary Book reader has its first valid ranked PIT window, it starts the existing
+generation freshness observation while current row matching and presentation proceed. A refill or
+PIT rotation on the same physical index and UUID keeps that observation. A changed physical
+binding requires a restart. The page still waits for the freshness result and the later native
+FINAL, including current disclosure. The same generation reader coalesces freshness under
+contention. Successful pages still use one freshness read and can overlap it with owner work.
+A later refusal may already have started its bounded freshness read and drains that work.
+The mounted composition control holds freshness and current row matching separately, then
+verifies one freshness read and the original card, rating and authorization closure.
+[Discovery composition](../../../services/kernel/src/search/discovery-service.ts) ·
+[Held-read control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
+
 #### Can a Book first page use a live reader?
 
 A short response from the physical index proves exhaustion for its actual engine query.
@@ -1111,6 +1123,23 @@ publisher-owned frozen reader for both first and subsequent pages. That alternat
 shared PIT turnover and invalidation and give each cursor an exact view and independent custody.
 The engine locks the original segments for PIT reads, including across merges.
 [OpenSearch PIT semantics](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/)
+
+An existing observation cannot lend its PIT locator to another observation. Closing an exhausted
+page drains references belonging to that observation and its erasure step can physically delete
+its recorded locators. Another observation can still have a valid outstanding cursor for the
+same locator. Using a single observation for both readers also fails because the close barrier
+stops all acquisitions, and rotating its PIT changes the exact tuple verified by continuation.
+A shared frozen reader therefore needs its own durable generation and physical locator inventory.
+Each query and cursor keeps its own Source proof, raw consumption state and expiring reference to
+that generation. Closing a query can release its reference, while retire and loss decisions belong
+to the reader's exact generation and revision. Use two readers as the first qualification.
+Exhaust or erase A while B has an idle cursor, then rotate the reader and interleave a stale native
+404. Require B to continue the same ranked sequence and withhold physical deletion until the
+retired reader has no remaining valid references. A replaced reader must give B the existing
+restart outcome rather than a position on a different score snapshot.
+[Per-observation locator enrollment](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql) ·
+[Close and erase ownership](../../../services/kernel/src/search/public-filter-custody.ts) ·
+[Cursor binding](../../../services/kernel/src/search/cursor.ts)
 
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.

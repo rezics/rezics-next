@@ -605,6 +605,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   const deadline = Date.now() + 30_000;
   let refuseCapability = false;
   let combinedClose = true;
+  let holdFreshness: Promise<void> | undefined;
   let rankedHits: DiscoveryEngineHit[] = [];
   let queries = 0;
   const closeFences: (true | undefined)[] = [];
@@ -686,6 +687,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       async current(context) {
         expect(context?.deadline).toBe(deadline);
         calls.push('freshness');
+        await holdFreshness;
         return { asOf: new Date('2026-11-02T00:00:00.000Z'), behind: 0, catchingUp: false };
       },
     }),
@@ -760,7 +762,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       await Promise.race([reviewStarted.promise, pending]);
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(queries).toBe(1);
-      expect(calls).toEqual([]);
+      expect(calls).toEqual(['freshness']);
     } finally {
       releaseReview.resolve();
     }
@@ -841,7 +843,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     reviewFailure = true;
     await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
     expect(queries - beforeRefusal).toBe(1);
-    expect(calls).toEqual(['dispose', 'close-observation']);
+    expect(calls).toEqual(['freshness', 'dispose', 'close-observation']);
     reviewFailure = false;
 
     calls.length = 0;
@@ -865,26 +867,30 @@ test('default Book Discovery finishes current authority before closing an exhaus
     combinedClose = true;
     const key = { owner: 'semantic', kind: 'schema:Book', route: 160, id } as const;
     rankedHits = [{ key, index: scope.uuid, sourcePosition: '1', revision: '1', matched: ['t0'], sort: [1, id] }];
+    const currentStarted = deferred();
+    const finishCurrent = deferred();
+    const finishFreshness = deferred();
     const cardStarted = deferred();
     const finishCardOpen = deferred();
     let figureReads = 0;
     let updateFigure = false;
     spies.push(
-      spyOn(currentDiscovery, 'currentDiscoveryCandidates').mockImplementation(
-        async (_registry, candidates) =>
-          new Map(
-            candidates.map((candidate) => [
-              candidate,
-              {
-                key,
-                summary: {
-                  kind: 'subject' as const,
-                  value: { id, type: key.kind, types: [key.kind], creativeWork: true, label: null, cover: null },
-                },
+      spyOn(currentDiscovery, 'currentDiscoveryCandidates').mockImplementation(async (_registry, candidates) => {
+        currentStarted.resolve();
+        await finishCurrent.promise;
+        return new Map(
+          candidates.map((candidate) => [
+            candidate,
+            {
+              key,
+              summary: {
+                kind: 'subject' as const,
+                value: { id, type: key.kind, types: [key.kind], creativeWork: true, label: null, cover: null },
               },
-            ]),
-          ),
-      ),
+            },
+          ]),
+        );
+      }),
       spyOn(copyWork, 'prepareListPresentationFacts').mockImplementation(async (_deps, originals) => {
         expect(originals).toEqual([id]);
         calls.push('card-open');
@@ -919,11 +925,18 @@ test('default Book Discovery finishes current authority before closing an exhaus
         ]);
       }),
     );
+    holdFreshness = finishFreshness.promise;
     const page = discovery.search('anonymous', request, readContext);
     try {
+      await Promise.race([currentStarted.promise, page]);
+      expect(calls).toEqual(['freshness']);
+      finishCurrent.resolve();
+      finishFreshness.resolve();
       await Promise.race([cardStarted.promise, page]);
       expect(calls).toEqual(['freshness', 'card-open', 'rating-open']);
     } finally {
+      finishCurrent.resolve();
+      finishFreshness.resolve();
       finishCardOpen.resolve();
       await page.catch(() => {});
     }

@@ -339,8 +339,22 @@ test('completed public search composes the retained native operation', async () 
 test('an exhausted Book releases its page reference while it closes the exact PIT', async () => {
   const f = fixture(false, true);
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
-  expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'close-exhausted']);
+  expect(f.calls).toEqual(['open', 'capture', 'query', 'as-of', 'consume', 'final', 'close-exhausted']);
   expect(f.finalExhaustions).toEqual([true]);
+});
+
+test('an early Book freshness failure withholds the page and drains the original observation', async () => {
+  const f = fixture(false, true);
+  const search = createDiscoverySearch({
+    ...f.config,
+    async asOf() {
+      f.calls.push('as-of');
+      throw new Error('Freshness observation unavailable');
+    },
+  });
+  await expect(search('anonymous', f.request, f.context)).rejects.toMatchObject({ code: 'index_not_ready' });
+  expect(f.calls).toEqual(['open', 'capture', 'query', 'as-of', 'consume', 'dispose', 'close-observation']);
+  expect(f.finalExhaustions).toEqual([]);
 });
 
 test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {
