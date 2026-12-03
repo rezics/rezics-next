@@ -1133,13 +1133,44 @@ A shared frozen reader therefore needs its own durable generation and physical l
 Each query and cursor keeps its own Source proof, raw consumption state and expiring reference to
 that generation. Closing a query can release its reference, while retire and loss decisions belong
 to the reader's exact generation and revision. Use two readers as the first qualification.
-Exhaust or erase A while B has an idle cursor, then rotate the reader and interleave a stale native
+Exhaust or erase A while B has an idle cursor, then renew the reader and interleave a stale native
 404. Require B to continue the same ranked sequence and withhold physical deletion until the
 retired reader has no remaining valid references. A replaced reader must give B the existing
 restart outcome rather than a position on a different score snapshot.
 [Per-observation locator enrollment](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql) ·
 [Close and erase ownership](../../../services/kernel/src/search/public-filter-custody.ts) ·
 [Cursor binding](../../../services/kernel/src/search/cursor.ts)
+
+The private PostgreSQL 19 control seeds the native named view and uses the actual Book rank cut.
+Two borrowers use one scripted engine PIT open. A exhausts its query while B's signed cursor is idle. B then resumes
+on the same reader after renewal and returns the same ranked remainder and match markers. An older
+404 cannot invalidate the new revision. Loss of the actual reader prevents both old-cursor
+reassignment and new borrowing until a new reader is qualified. A Book rank advance also blocks new
+borrows from the old cut and withholds its strict confirmation. The control deliberately rejects
+every moved Book cut at FINAL. It has no predicate-specific interval admission or mounted Source
+disclosure.
+
+Cleanup has a separate snapshot requirement. A single statement that locks the reader and then
+checks for live leases can wait for an uncommitted borrower and still miss the lease after it commits.
+The paired PostgreSQL control returned the wrong delete locator from that statement. Acquiring the
+exclusive reader lock before a separate borrower read in a read-committed transaction withheld the
+locator. Idle cursor leases and requests in flight both protect the reader. Revoking a borrower
+prevents it from issuing a new cursor while an already admitted request drains.
+[Private custody control](../../../.temp/book-shared-reader/pg19.log) ·
+[Reader and lease SQL](../../../.temp/book-shared-reader/custody.sql)
+
+OpenSearch 3.10.1 normal PIT search echoes the input identifier. In this arm, renewal extends that
+same physical reader. An unexpected identifier needs separate proof of the same snapshot or must
+withhold disclosure. Replacing an old cursor's identifier with a new PIT can replay a hit even if
+all eligible Books stay present. In the single-term BM25 example, adding one non-Book document
+containing the term lowers the score of two tied Books. The first Book then falls after its own old
+cursor boundary. Search needs a live scoring-corpus witness for fresh borrowers as well as the Book
+coverage proof. A Book-only interval can establish candidate disjointness, while old cursors must
+keep the original score cut. Compare reuse at a proved refresh boundary with per-request opening
+under ordinary publication before choosing the serving arm. Charge owner creation and retirement,
+foreground borrower work, and live generations pinned by idle cursors.
+[Pinned OpenSearch PIT implementation](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/AbstractSearchAsyncAction.java#L743-L754) ·
+[Lucene BM25 term score component](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java#L94-L101)
 
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.
