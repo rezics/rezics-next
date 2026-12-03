@@ -89,7 +89,8 @@ export const ExactCaseAndReturn: Story = {
       expect(location().searchParams.get('cursor')).toBe(catalogueWorkbenchCursor);
     });
     router.history.forward();
-    await expect(await canvas.findByText(selectedCatalogueReport.evidence, { exact: true })).toBeVisible();
+    const reopened = await canvas.findByRole('article', { name: m.moderation_queue_submission() });
+    await expect(within(reopened).getByText(selectedCatalogueReport.evidence, { exact: true })).toBeVisible();
     await expect(location().searchParams.get('reportId')).toBe(selectedCatalogueReport.id);
   },
 };
