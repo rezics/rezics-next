@@ -122,6 +122,7 @@ test('the mounted anonymous Book result closes both gates and current subject ac
   const clock = () => new Date(at);
   const groups = ['search', 'search_advanced'];
   const trace: string[] = [];
+  const finalGateReads: string[] = [];
   let revoke: string | undefined;
   let completeNativeClose = true;
   let next: string | null = 'retained';
@@ -134,10 +135,10 @@ test('the mounted anonymous Book result closes both gates and current subject ac
     async query(input: string | { text: string }) {
       const sql = typeof input === 'string' ? input : input.text;
       if (sql.includes('transaction_timestamp()')) return { rows: [{ at }] };
-      if (sql.includes('FROM core.partition')) return { rows: [['0', 'local', 'active', null, '1', '0']] };
-      if (sql.includes('FROM access.exposure_opening')) {
+      if (sql.includes('FROM core.partition') && sql.includes('FROM access.exposure_opening')) {
+        finalGateReads.push('partition and openings');
         trace.push('current gates');
-        return { rows: groups.filter((group) => group !== revoke).map((group) => ({ group })) };
+        return { rows: [['active', null, '{' + groups.filter((group) => group !== revoke).join(',') + '}']] };
       }
       throw new Error('Unexpected final query');
     },
@@ -219,8 +220,10 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       completeNativeClose = changed !== 'shared';
       revoke = completeNativeClose ? changed : undefined;
       trace.length = 0;
-      const response = await request({ filter: form });
+      finalGateReads.length = 0;
+      const response = await request({ filter: form, ...(form !== filter && { cursor: 'retained' }) });
       const body = await response.json();
+      expect(finalGateReads).toEqual(['partition and openings']);
       expect(trace).toEqual([
         'opening subject',
         'projected',
