@@ -65,6 +65,21 @@ const post = (kernel: NativeWebStack['kernel'], path: string, body: unknown, per
     persona,
   );
 
+async function takeDownSitemapSubject(kernel: NativeWebStack['kernel'], subjectId: string, complaint: string) {
+  const result = await json<{ subject: string; visibility: string }>(
+    await post(
+      kernel,
+      `/v1/subjects/${subjectId}:takedown`,
+      { notice: { complaint, received_at: new Date().toISOString() } },
+      'governor',
+    ),
+    200,
+    'Take down sitemap Subject',
+  );
+  expect(result.subject).toBe(subjectId);
+  expect(result.visibility).toBe('taken_down');
+}
+
 async function selectPrivateSitemapFact(kernel: NativeWebStack['kernel'], writer: string, subjectId: string) {
   const { context } = await json<{ context: { id: string } }>(
     await post(kernel, '/v1/contexts', { labels: { en: 'Lantern private selection' } }, writer),
@@ -461,16 +476,7 @@ export async function seedPublicationSubjects(
         200,
         'Withhold sitemap Subject',
       );
-      await json(
-        await post(
-          kernel,
-          `/v1/subjects/${takenDown.id}:takedown`,
-          { notice: { complaint: 'Publication fixture exclusion', received_at: new Date().toISOString() } },
-          'governor',
-        ),
-        200,
-        'Take down sitemap Subject',
-      );
+      await takeDownSitemapSubject(kernel, takenDown.id, 'Publication fixture exclusion');
     }
   }
 
@@ -491,6 +497,9 @@ export async function seedPublicationSubjects(
   return {
     created,
     views,
+    async withdrawSitemapBook() {
+      await takeDownSitemapSubject(kernel, requiredSubject('book').id, 'Publication fixture withdrawal');
+    },
     async proposeCompetingDate() {
       const path = `/v1/subjects/${requiredSubject('book').id}`;
       const proposal = await json<{ candidate: string }>(
