@@ -104,6 +104,10 @@ export declare function contentDeclaredEvents(): Readonly<{
     'com.rezics.content.moderation.appeal-resolved.v1': Type.TObject<{
         appealId: Type.TString;
     }>;
+    'com.rezics.content.moderation.publication-signal-reviewed.v1': Type.TObject<{
+        boardId: Type.TString;
+        signalId: Type.TString;
+    }>;
     'com.rezics.content.moderation.takedown.v1': Type.TObject<{
         targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">]>;
         targetId: Type.TString;
