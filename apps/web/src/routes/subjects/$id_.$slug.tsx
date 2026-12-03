@@ -78,6 +78,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
     const signal = getRequest().signal;
     signal.throwIfAborted();
     let paths;
+    let publicBook = false;
     if (!data.realm) {
       const { client } = await subjectKernelClient(data.locale, undefined, undefined, signal);
       signal.throwIfAborted();
@@ -90,6 +91,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
       if (canonical.value.id !== data.id || canonical.value.slug !== data.slug || canonical.value.href.includes('/@'))
         throw redirect(canonicalRedirect(subjectUrlForView(canonical.value, requestedView), data.search));
       paths = canonical.value.paths;
+      publicBook = 'subject' in canonical.value && canonical.value.subject.type === 'schema:Book';
     }
 
     const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
@@ -102,6 +104,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
     return {
       verification,
       paths,
+      publicBook,
     };
   });
 
@@ -273,9 +276,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
   }),
   loader: async ({ params, deps, location, context, abortController }) => {
     const signal = abortController.signal;
-    const reader = await awaitSubjectRoute(signal, () =>
-      subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
-    );
+    const locale = getLocale();
+    const reader =
+      deps.realm || deps.board
+        ? await awaitSubjectRoute(signal, () =>
+            subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
+          )
+        : null;
     const data = await awaitSubjectRoute(signal, () =>
       readSubject({
         data: {
@@ -283,7 +290,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
           reader,
           id: params.id,
           slug: params.slug,
-          locale: getLocale(),
+          locale,
           search: keepSearch('', location.searchStr, location.hash),
           loadCollections: deps.slot === 'collections',
           slotResult: deps.slotResult,
@@ -294,15 +301,24 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
     );
     const view = 'overview' as const;
     // Fetch current native proof for both the reading and its permitted share-card projection.
-    const pageQuery = subjectPageQuery(params.id, getLocale(), view, deps.realm, reader, deps.board);
-    const page = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery));
+    const pageQuery = subjectPageQuery(params.id, locale, view, deps.realm, reader, deps.board);
+    const serverRendering = typeof window === 'undefined';
+    const { page, publicQuestion } = await awaitSubjectRoute(signal, async () => {
+      const reading = context.queryClient.fetchQuery(pageQuery);
+      // The script-free form's fixed public question does not depend on the Book reading.
+      const publicQuestion =
+        serverRendering && data.publicBook && !deps.board
+          ? context.queryClient.prefetchQuery(subjectRatingQuery(params.id, locale, 'question'))
+          : undefined;
+      return { page: await reading, publicQuestion };
+    });
     signal.throwIfAborted();
     if (page.kind === 'redirect') {
       if (page.target === 'account')
-        throw redirect(canonicalRedirect(accountHref(getLocale(), page.id, view), location.searchStr, location.hash));
+        throw redirect(canonicalRedirect(accountHref(locale, page.id, view), location.searchStr, location.hash));
       const survivor = await readSubjectCanonicalQuery(
         context.queryClient,
-        subjectCanonicalQuery(page.id, getLocale(), deps.realm, reader),
+        subjectCanonicalQuery(page.id, locale, deps.realm, reader),
         signal,
       );
       if (survivor.kind === 'missing') throw notFound();
@@ -313,7 +329,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       });
     }
     if (page.kind !== 'page') throw notFound();
-    const address = deps.realm ? contextSubjectAddress(page.page, getLocale()) : undefined;
+    const address = deps.realm ? contextSubjectAddress(page.page, locale) : undefined;
     if (address && address.slug !== params.slug)
       throw redirect(
         canonicalRedirect(
@@ -323,18 +339,17 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
         ),
       );
     const subjectId = page.page.subject!;
-    const locale = getLocale();
     const [documentLabels] = await awaitSubjectRoute(signal, () =>
       Promise.all([
         readSubjectDocumentLabels(subjectId, locale, deps.labelResult, deps.labelUndo, deps.undoKey),
         // The script-free form needs the public question in the HTML. The browser still owns private answers.
-        typeof window === 'undefined' && !page.page.account && !subjectPageRealm(page.page)
-          ? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question'))
+        serverRendering && !page.page.account && !subjectPageRealm(page.page)
+          ? (publicQuestion ?? context.queryClient.prefetchQuery(subjectRatingQuery(subjectId, locale, 'question')))
           : undefined,
       ]),
     );
     return {
-      ...data,
+      verification: data.verification,
       shareCard: page.shareCard,
       realm: deps.realm,
       paths: address?.paths ?? data.paths,

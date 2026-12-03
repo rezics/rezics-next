@@ -1001,12 +1001,30 @@ in the ranked operation and keep the session and scope recovery paths.
 [Web page release](../../../apps/web/src/search/search-application.ts#L240) ·
 [Web refusal controls](../../../apps/web/tests/search-application.test.ts#L68)
 
+The anonymous Global compound request itself needs both `search` and `search_advanced`. Its opening
+HTTP check also verifies current Global Context `subject:read`. The ranked FINAL observes Definition
+and allocation identity, rank and current source owners. A candidate for independent options needs the
+live Global and platform checks at that result boundary as well. Base the first comparison on the
+actual anonymous actor. An authenticated request of the same shape can still lose its bearer or its
+assignment before the present second request. The initial sidebar request has no option cursor even
+on ranked continuation. Its HTTP 409 can also come from the large invalid-payload recovery mapping.
+Identify failure ownership before releasing the result or resetting only the sidebar.
+[Mixed Search admission](../../../services/kernel/src/search/http/routes.ts#L375) ·
+[Global eligibility](../../../services/kernel/src/semantic/eligibility.ts#L134) ·
+[Ranked FINAL](../../../services/kernel/src/search/public-filter-consumer.ts#L5301) ·
+[Facet HTTP recovery](../../../services/kernel/src/search/http/native-recovery.ts#L94)
+
 First compare the two paths with a delayed options response, a session or scope revocation before
 result disclosure, a release or ranked-cursor change, and an independent facet-cursor restart. Reject
 early page release if any of the old invalidations exposes an unauthorized or unproved result under the
 proposed cut. Then measure from submission to clickable results and from the click to readable Detail.
-The current Detail route awaits canonical identity before fetching the overview. Test whether that
-overview can also attest the current Book address and redirects before removing the separate read.
+The unscoped Detail route can omit the reader lookup because the BFF always uses the public partition.
+After the current canonical read confirms the ordinary Global Book, the script-free public rating
+question starts alongside the overview. The question has no Book operand and still needs to settle
+for the script-free form. Scoped reading, aliases and merges retain their canonical admission.
+Before removing the separate canonical read, prove that the overview can attest the same current
+address, language alternates, and redirects. In particular, the original alias route redirects
+without composing the old or survivor overview.
 [Detail loader](../../../apps/web/src/routes/subjects/$id_.$slug.tsx#L274)
 
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests

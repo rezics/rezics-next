@@ -4,6 +4,9 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { QUESTION } from '../src/features/pages/subject-ratings-ids';
+import { subjectHref } from '../src/subject/subject-href';
+import recordedSubject from '../src/kernel/recorded/subject.json';
+import recordedOverview from '../src/kernel/recorded/subject-page.json';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -13,17 +16,34 @@ function deferred<T>() {
   return { promise, resolve };
 }
 const server = subjectReadServerFixture();
-const calls: { signal: AbortSignal; path: string }[] = [];
+const calls: { signal: AbortSignal; path: string; authorization: string | null }[] = [];
 const serverSignals = server.signals;
 let preparation = Promise.resolve();
 let response = Promise.resolve();
 let ownReactionUnavailable = false;
 let questionUnavailable = false;
 const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
+let bookOverview:
+  | {
+      started: ReturnType<typeof deferred<void>>;
+      finish: Promise<void>;
+      canonicalRequestCount?: number;
+    }
+  | undefined;
 const native = createKernelClient('https://kernel.test', {
   fetch: async (input, init) => {
     const path = new URL(String(input)).pathname;
-    calls.push({ path, signal: init!.signal! });
+    calls.push({ path, signal: init!.signal!, authorization: new Headers(init?.headers).get('authorization') });
+    const book = bookOverview;
+    if (book && path === `/v1/subjects/${recordedSubject.subject.id}`) {
+      book.canonicalRequestCount = serverSignals.length;
+      return Response.json(recordedSubject);
+    }
+    if (book && path === '/v1/pages:read') {
+      book.started.resolve();
+      await book.finish;
+      return Response.json(recordedOverview);
+    }
     await response; // Deliberately ignores cancellation: admission must still reject it.
     if (path.endsWith('/reaction'))
       return Response.json({ kind: null }, { status: ownReactionUnavailable ? 503 : 200 });
@@ -73,6 +93,46 @@ const factories = [
   () => subjectOwnReactionQuery(id, 'en', scope),
 ] as const;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('the public Book overview skips reader lookup and starts the script-free rating question during composition', async () => {
+  const { Route } = await import('../src/routes/subjects/$id_.$slug');
+  const load = Route.options.loader;
+  if (typeof load !== 'function') throw new Error('Expected the overview route loader');
+  const client = new QueryClient();
+  const finish = deferred<void>();
+  const book = { started: deferred<void>(), finish: finish.promise, canonicalRequestCount: 0 };
+  bookOverview = book;
+  calls.length = serverSignals.length = 0;
+  const id = recordedSubject.subject.id;
+  const { params } = subjectHref({ id, label: recordedSubject.subject.labels.en }, 'en');
+  const pending = load({
+    params,
+    deps: {},
+    location: { searchStr: '', hash: '' },
+    context: { queryClient: client },
+    abortController: new AbortController(),
+  } as never);
+  try {
+    await Promise.race([
+      book.started.promise,
+      Promise.resolve(pending).then(() => {
+        throw new Error('The route resolved without reading the native overview');
+      }),
+    ]);
+    await tick();
+    const questionPath = `/v1/rating-questions/${QUESTION}`;
+    expect(book.canonicalRequestCount).toBe(1);
+    expect(calls.filter(({ path }) => path === questionPath)).toMatchObject([{ authorization: null }]);
+    finish.resolve();
+    expect(await pending).toMatchObject({ reader: null, page: { subject: id } });
+    expect(calls.filter(({ path }) => path === questionPath)).toHaveLength(1);
+  } finally {
+    finish.resolve();
+    await Promise.resolve(pending).catch(() => {});
+    bookOverview = undefined;
+    client.clear();
+  }
+});
 
 test('public rating questions share ready data across works but not locales, and a failed read is stale', async () => {
   calls.length = 0;
