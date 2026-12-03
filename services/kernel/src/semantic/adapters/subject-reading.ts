@@ -4,8 +4,7 @@ import type { ContentCoverRef, ContentQueryClient } from '../contract/domain-por
 import type { SubjectReadingNativePort, SubjectReadingFence, SubjectReadingFenceTuple } from '../contract/index.ts';
 import type { ContextRecord } from '../context.ts';
 import { contextSnapshot } from '../context.ts';
-import { activeRelease, readRelease } from '../definition-release-read.ts';
-import { layeredRelease } from '../definition-release-read.ts';
+import { activeRelease, layeredRelease, readRelease, readSubjectRevisionReleases } from '../definition-release-read.ts';
 import {
   readCurrentContentDocument,
   type CurrentContentDocumentRuntime,
@@ -52,6 +51,14 @@ export function createNativeSubjectReadingPort(): SubjectReadingNativePort<
     },
     readRelease(connection, digest) {
       return readRelease(connection as Parameters<typeof readRelease>[0], digest);
+    },
+    readSubjectRevisionReleases(connection, digest, context, includeActive) {
+      return readSubjectRevisionReleases(
+        connection as Parameters<typeof readSubjectRevisionReleases>[0],
+        digest,
+        context,
+        includeActive,
+      );
     },
     layerRelease(connection, release, context) {
       return layeredRelease(connection as Parameters<typeof layeredRelease>[0], release, context);

@@ -343,6 +343,20 @@ async function readGlobalParts(db: Db, loadMissing: boolean) {
   return { active, extension: { digest: heads.extensionDigest, body: extension } };
 }
 
+/** Resolve Subject facts against their stored revision and summaries against the current base. */
+export function readSubjectRevisionReleases(db: Db, digest: string, context: string, includeActive: boolean) {
+  return definitionRead(db, async (client) => {
+    const global = includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true) : null;
+    const active = global?.active ?? (includeActive && context !== GLOBAL_CONTEXT ? await activeRelease(client) : null);
+    const release = active?.digest === digest ? active.release : await readRelease(client, digest);
+    if (!release) throw new Error('Subject revision release is missing');
+    const base = { digest, release };
+    if (!global) return { active, layer: await layeredRelease(client, base, context) };
+    const { extension } = global;
+    return { active, layer: extension ? await compose(client, base, extension.digest, extension.body, false) : base };
+  });
+}
+
 /** The base release and its Global interpretation share the same observed pointers. */
 export async function activeGlobalRelease(db: Db, persist = false, deadline?: number) {
   let parts =

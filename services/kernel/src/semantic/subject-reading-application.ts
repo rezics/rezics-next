@@ -1343,13 +1343,7 @@ async function readSubjectNative(
             revision: rows[0]!.revision,
             securityRevision,
           };
-        // The primary page needs the current display release. Its native activation also proves that digest exists.
-        const active = terminal ? null : await ports.readActiveRelease(client);
-        const stored =
-          active?.digest === rows[0]!.release ? active.release : await ports.readRelease(client, rows[0]!.release);
-        if (!stored) throw new Error('Subject revision release is missing');
-        // The Context's own relation types show with the subject's release; reads never register the digest.
-        const layer = await ports.layerRelease(client, { digest: rows[0]!.release, release: stored }, context);
+        const { active, layer } = await ports.readSubjectRevisionReleases(client, rows[0]!.release, context, !terminal);
         const release = layer.release;
         let statementFacts: FactRow[] = [];
         const resolution: Record<string, 'unresolved' | 'suppressed'> = {};

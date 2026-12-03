@@ -1583,6 +1583,16 @@ renderer still supplies its own graph. Complete click-to-readable latency remain
 [Local CPU receipt](../../../.temp/book-detail-definition-work/metadata-timing.log) ·
 [Mounted Book receipt](../../../.temp/book-detail-definition-work/native.log)
 
+In each primary Global Subject observation, the native Definitions reader observes the current
+base and Global extension heads in one statement. Facts use the Subject's stored revision layered
+with the observed extension. Summaries use the observed current base. The paired warm PostgreSQL
+control returned the same release bodies with two head statements in the control and one with the
+combined read. A snapshot held across base and extension activation retained its prior pair. A
+fresh observation saw the new pair and still interpreted the historical Subject revision using
+its stored base. The initial and final Subject observations remain independent.
+[Definitions reader](../../../services/kernel/src/semantic/definition-release-read.ts) ·
+[PostgreSQL receipt](../../../.temp/book-detail-subject-release/definitions.log)
+
 Include a paired engine replay with profiling on and off, since the installed mixed reader requests
 the Profile API for every ranked batch. Keep exact order and match evidence. Keep examined-work
 accounting in production until there is an equivalent justified charge. Change the largest measured
