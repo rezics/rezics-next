@@ -543,6 +543,14 @@ function StudioWorkbenchVisit({
     setCanvas('document');
     setFocusCanvas(true);
   }
+  function returnToCurrentDraft() {
+    setCanvas('document');
+    selectNavigation(port.isCurrent(), () => {
+      if (!editorCurrent()) return null;
+      if (!historyOpen && view === 'write') return authoringSelection.restore({ preventScroll: true });
+      return navigationFocus(document.getElementById(`${id}-document`));
+    });
+  }
   function newDraft() {
     if (blocked && !nativeCreationPending) return;
     if (organization.dirty) {
@@ -611,8 +619,7 @@ function StudioWorkbenchVisit({
   }
   function open(post: string) {
     if (post === postId) {
-      returnToDocument();
-      selectNavigation(port.isCurrent());
+      returnToCurrentDraft();
       return;
     }
     if (blocked) return;
@@ -627,8 +634,7 @@ function StudioWorkbenchVisit({
     organization.discard();
     const before = controller.snapshot();
     if (post === postId) {
-      returnToDocument();
-      selectNavigation(!blocked && port.isCurrent());
+      returnToCurrentDraft();
       return;
     }
     if (selected?.dirty || selected?.snapshotPending || selected?.uploading) {

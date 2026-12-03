@@ -47,6 +47,8 @@ async function selectionAccepted(canvas: HTMLElement) {
 const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const canvas = within(canvasElement);
   const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
+  const rowName = (title: string) =>
+    args.profile === 'book' ? title : `${title} ${m.studio_workspace_private_draft()}`;
   const selectTitleRange = () => {
     const input = canvas.getByRole('textbox', { name: m.studio_workspace_title() }) as HTMLInputElement;
     input.focus();
@@ -62,7 +64,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const second = args.profile === 'book' ? 'A map drawn from memory' : 'The case for taking the slow ferry';
   const originalTitle = selectTitleRange();
   const navigation = within(await openNavigation(canvasElement));
-  const choice = await navigation.findByRole('button', { name: second });
+  const choice = await navigation.findByRole('button', { name: rowName(second), exact: true });
   choice.focus();
   await userEvent.keyboard('{Enter}');
   await selectionAccepted(canvasElement);
@@ -83,12 +85,20 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
         : 'What the harbour keeps'
       : second;
   const currentTitle = selectTitleRange();
+  const currentTitleValue = currentTitle.value;
+  const bodyName =
+    args.profile === 'book' ? m.studio_workspace_chapter_document() : m.studio_workspace_article_document();
+  const currentBody = await canvas.findByRole('textbox', { name: bodyName });
+  const currentBodyText = currentBody.textContent;
   const currentNavigation = within(await openNavigation(canvasElement));
-  const currentRow = await currentNavigation.findByRole('button', { name: selected });
+  const currentRow = await currentNavigation.findByRole('button', { name: rowName(selected), exact: true });
   await expect(currentRow).toHaveAttribute('aria-current', args.profile === 'book' ? 'true' : 'page');
   await userEvent.click(currentRow);
   await selectionAccepted(canvasElement);
   await restoredTitleRange(currentTitle);
+  await expect(currentTitle).toHaveValue(currentTitleValue);
+  await expect(canvas.getByRole('textbox', { name: bodyName })).toBe(currentBody);
+  await expect(currentBody.textContent).toBe(currentBodyText);
 };
 export const BookStudio: Story = { args: { profile: 'book', scenario: 'populated' }, play: studioSelection };
 export const ColumnStudio: Story = { args: { profile: 'column', scenario: 'populated' }, play: studioSelection };
