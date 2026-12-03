@@ -12,6 +12,12 @@ import {
   saveOwnerProfile,
   settledPage,
 } from './native-agent-identity-fixture.ts';
+import {
+  observeHydratedProfile,
+  observeNativeProfileEntry,
+  observeProfileSsr,
+  profilePageRequests,
+} from './profile-collection-entry-evidence.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const caseName = '18C Profile Collection withdrawal';
@@ -28,7 +34,14 @@ type Evidence = {
   sharedBrowser?: boolean;
   separateAnonymousContext?: boolean;
   ownerClosedBeforeBack?: boolean;
-  namedView?: { path: string; status: number | null };
+  nativeEntry?: Awaited<ReturnType<typeof observeNativeProfileEntry>>;
+  namedView?: {
+    path: string;
+    status: number | null;
+    ssr?: Awaited<ReturnType<typeof observeProfileSsr>>;
+    hydrated?: Awaited<ReturnType<typeof observeHydratedProfile>>;
+    reads?: ReturnType<typeof profilePageRequests>;
+  };
   admittedCursor?: string;
   publicCollection?: { path: string; status: number | null };
   back?: { path: string; collectionInDocument: boolean };
@@ -77,6 +90,9 @@ async function verifyWithdrawal(stack: NativeWebStack, auth: NativeAuthStack, ev
     const collectionId = await createPublicCollection(stack, collectionTitle, description);
     const collectionPath = `/en/collections/${encodeURIComponent(collectionId)}`;
 
+    evidence.stage = 'observe the initial anonymous native Profile and Collection projections';
+    evidence.nativeEntry = await observeNativeProfileEntry(stack, { accountId, handle, collectionId, pageSize });
+
     evidence.stage = 'open the named Profile Collections view in an independent anonymous context';
     const anonymous = await auth.newContext('anonymous');
     try {
@@ -92,14 +108,32 @@ async function verifyWithdrawal(stack: NativeWebStack, auth: NativeAuthStack, ev
       const collectionHeading = observer.getByRole('heading', { level: 1, name: collectionTitle, exact: true });
 
       const namedView = `${profileHref}/collections`;
-      const namedResponse = await settledPage(observer, namedView);
+      const beforeNamedView = (await stack.sampleKernelRequests()).length;
+      const namedResponse = await observer.goto(namedView, { waitUntil: 'domcontentloaded' });
       evidence.namedView = { path: pathOf(observer.url()), status: namedResponse?.status() ?? null };
-      expect(evidence.namedView.status).toBe(200);
-      expect(observer.url()).toBe(namedView);
-      const viewHeading = observer.locator('[data-slot="view-heading"]');
-      await viewHeading.getByRole('heading', { level: 1, name: 'Collections', exact: true }).waitFor();
-      const profileLink = viewHeading.getByRole('link', { name: nativeProfileName, exact: true });
-      expect(await profileLink.getAttribute('href')).toBe(pathOf(profileHref));
+      try {
+        evidence.namedView.ssr = await observeProfileSsr(namedResponse);
+        await observer.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+        expect(evidence.nativeEntry.identity).toMatchObject({
+          status: 200,
+          accountMatches: true,
+          collectionsPublic: true,
+        });
+        expect(evidence.nativeEntry.window).toMatchObject({
+          status: 200,
+          includesExactRow: true,
+          hasNext: true,
+        });
+        expect(evidence.namedView.status).toBe(200);
+        expect(observer.url()).toBe(namedView);
+        const viewHeading = observer.locator('[data-slot="view-heading"]');
+        await viewHeading.getByRole('heading', { level: 1, name: 'Collections', exact: true }).waitFor();
+        const profileLink = viewHeading.getByRole('link', { name: nativeProfileName, exact: true });
+        expect(await profileLink.getAttribute('href')).toBe(pathOf(profileHref));
+      } finally {
+        evidence.namedView.hydrated = await observeHydratedProfile(observer);
+        evidence.namedView.reads = profilePageRequests((await stack.sampleKernelRequests()).slice(beforeNamedView));
+      }
 
       evidence.stage = 'open the admitted continuation in the same anonymous context';
       const next = listed.getByRole('link', { name: 'Next page', exact: true });
