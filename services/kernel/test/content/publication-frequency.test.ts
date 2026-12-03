@@ -123,7 +123,7 @@ test('measure the UTC boundary gap in native Board publication frequency review'
         [routeOf(boardId), boardId, new Date(Math.floor(first / 60_000) * 60_000), new Date(last)],
       );
       const buckets = rows.map(({ count }) => count);
-      expect(buckets).toEqual(cohort.bucketCounts);
+      expect(buckets).toEqual([...cohort.bucketCounts]);
       cohortsObserved[cohort.name] = { distinct, spanMs, buckets };
       await pool.query(
         `INSERT INTO access.resource_grant
@@ -232,7 +232,12 @@ test('settles exact Board shadow observations without changing the human signal 
   const routeKey = base.system.routeKey;
   let runtime: Awaited<ReturnType<typeof startFrequencyWorker>> | undefined;
   try {
-    const cohort = (name: string, offsets: number[]) => ({ name, offsets, boardId: '', events: [] as CloudEvent[] });
+    const cohort = (name: string, offsets: number[]) => ({
+      name,
+      offsets,
+      boardId: '',
+      events: [] as PublishedEvent[],
+    });
     const crossing = cohort('cross-minute', [47e6, 52e6, 58e6, 62e6, 67e6, 71e6, 71e6]);
     const under = cohort('under-sixty', [0, 1e6, 2e6, 58e6, 59e6, 60e6 - 1]);
     const exact = cohort('exactly-sixty', [0, 1e6, 2e6, 58e6, 59e6, 60e6]);
