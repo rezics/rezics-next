@@ -108,7 +108,7 @@ export async function createLibraryNavigationFixture(stack: NativeWebStack) {
       headers: {
         authorization: owner.authorization,
         'content-type': 'application/json',
-        'idempotency-key': crypto.randomUUID(),
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
       },
       body: JSON.stringify({ title: 'Native navigation list', visibility: 'public' }),
     },
@@ -133,7 +133,7 @@ export async function createLibraryNavigationFixture(stack: NativeWebStack) {
       headers: {
         authorization: reader.authorization,
         'content-type': 'application/json',
-        'idempotency-key': crypto.randomUUID(),
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
       },
       body: JSON.stringify({ revision: pinList.revision, after: null }),
     },
