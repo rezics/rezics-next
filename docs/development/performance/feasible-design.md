@@ -179,16 +179,48 @@ published. The two concurrent mixed repair executions still had partial receiver
 acknowledgement prefixes during the wait, at 957 and 732 of 4,096 homes in one
 native observation. The Subject publication had acknowledged all 4,096. This
 control establishes the cold refusal and separates receiver readiness from physical
-indexing. Warm paging, detail, withdrawal and installed capacity still need evidence.
+indexing.
 [Functional receipt](../../../.temp/book-http-focused/lean-in-process-1.log)
 
-The mixed receiver reopens Search settlement before each bounded Source
-acknowledgement prefix. Price that repeated proof before widening the native offer
-or changing scheduling. Compare a bounded prefix backed by the same independently
-verified settlement with the current per-prefix reopen. Keep the exact source
-windows, live writer and engine fences, contiguous committed acknowledgements and
-recovery from an uncertain reply. A control should charge the cumulative owner
-checks, native requests and database work through the first exact public page.
+The extended private replay at `b6cd4f906dd73` reached the named view after
+140.88 s. At 60.14 s the Book capture had enrolled all 4,096 homes. At 105.27 s
+it held 165 verified repair steps and had acknowledged zero homes. Its prefix
+reached 1,564 at 120.34 s and 3,404 at 135.37 s. The ordinary HTTP checks passed
+exact first-page order, match evidence, cursor continuation and opening both Book
+details. The first two successful anonymous first pages took 715 and 435 ms at
+HTTP. The intervals from ranked QUERY to the completed FINAL observation were
+364 and 267 ms, including work between the two observations. These samples
+price two foreground actions on the private fixture. Installed throughput and
+browser latency still need evidence. [Extended functional receipt](../../../.temp/book-http-focused/lean-current-1.log)
+
+The configured replay at the same source reached the named view after 129.63 s.
+Its anonymous first pages took 831 and 438 ms, and its retained continuation took
+458 ms. The complete private check passed with 152 assertions. The new Book was
+durably acknowledged and appeared in the exact ranked page 1.29 s after the
+acknowledgement. A repeated HTTP Create returned the original body, location and
+ETag. After a withdrawal, the Book detail returned 404 and a fresh search returned
+the exact surviving page 1.53 s after search recovery observation began. Both
+transitions returned one temporary 503 and recovered on the next search attempt.
+These are single outcomes on one private catalogue. [Configured functional receipt](../../../.temp/book-http-focused/lean-configured-1.log)
+
+The QUERY-to-FINAL interval across the four first-page samples was 251–364 ms.
+Price candidate, card and current authority work separately inside that
+interval. On matched results and consent changes, compare the current path with
+one that removes a whole owner round trip by reusing the qualified native page
+cut. Include its current selection, related evidence, exposure and rank proof at
+disclosure. Record elapsed work through the finished HTTP response.
+
+Separate the three background phases when comparing readiness changes. Range
+enrollment and independently verified replay both precede the first receiver
+acknowledgement. The current receiver then reopens Search settlement for each
+prefix, with at most 24 homes per reopen even if all other work were free.
+Compare independently funded receiver ranges backed by one qualified Search
+settlement against the current reopen per prefix. Require exact Source windows
+and contiguous effects, with a closing comparison of the original writer,
+physical allocation and shard checkpoint. Refuse a primary handoff with an
+unchanged SQL receipt and exercise a lost commit reply. Preserve the per-home
+receipt facts that mixed coverage consumes. Charge cumulative owner, engine
+and database work through the first exact page, including any displaced replay.
 [Mixed receiver acknowledgement](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
 [Search settlement custody](../../../services/kernel/src/search/public-filter-custody.ts)
 
