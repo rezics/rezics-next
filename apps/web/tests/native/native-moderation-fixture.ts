@@ -1,4 +1,5 @@
 import { fromPlainText } from '@rezics/document';
+import type { Page } from 'playwright';
 import { routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { currentNativeLifecycle } from './lifecycle.ts';
@@ -6,6 +7,31 @@ import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';
 export const nativeReportTurnstileSiteKey = '1x00000000000000000000AA';
+export const nativeReportTurnstileToken = 'native-test-token';
+const productionReportScript = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const reportVerificationScript = `window.turnstile = {
+  ready(callback) { callback(); },
+  render(node, options) {
+    const matchesSiteKey = options.sitekey === ${JSON.stringify(nativeReportTurnstileSiteKey)};
+    node.dataset.nativeReportWidget = matchesSiteKey ? 'expected-key' : 'unexpected-key';
+    if (matchesSiteKey) queueMicrotask(() => {
+      options.callback(${JSON.stringify(nativeReportTurnstileToken)});
+      node.dataset.nativeReportToken = 'delivered';
+    });
+    return 'native-widget';
+  },
+  reset() {},
+  remove() {},
+};`;
+
+/** Serve the owned widget at the bundled Website's exact script URL. */
+export async function routeNativeReportVerification(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.href === productionReportScript,
+    (route) => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: reportVerificationScript }),
+  );
+}
+
 const personas = [
   'moderation-alice',
   'moderation-author',
@@ -49,10 +75,9 @@ export async function startNativeModerationFixture(): Promise<NativeModerationFi
     port: 0,
     fetch(request) {
       if (new URL(request.url).pathname !== '/api.js') return new Response('Not Found', { status: 404 });
-      return new Response(
-        `window.turnstile={ready:function(callback){callback()},render:function(node,options){queueMicrotask(function(){options.callback('native-test-token')});return 'native-widget'},reset:function(){},remove:function(){}};`,
-        { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } },
-      );
+      return new Response(reportVerificationScript, {
+        headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' },
+      });
     },
   });
   lifecycle.register({
