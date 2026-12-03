@@ -182,7 +182,8 @@ the title, body, history, transfer or publication controls. Expired windows disa
 request can still receive the native not-found response. Exact retries remain possible after local expiry because
 only native authorization and retention determine whether an earlier receipt can be recovered. Restore never
 implies a publication selection. After a fresh active lifecycle read, the existing editor reads the private head
-again before exposing editing; returning to the notebook rereads its outline with the existing navigation flow.
+again before exposing editing. Creation keeps its acknowledgement visible while the same lifecycle check runs, then
+reads the new private head. Returning to the notebook rereads its outline with the existing navigation flow.
 
 Unsaved edits and other pending authoring operations prevent lifecycle review. Confirmation locks editing and
 other mutations. Pending or uncertain lifecycle commands join the existing departure protection; cancelling an
