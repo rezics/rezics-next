@@ -328,6 +328,15 @@ and requested tags. An unavailable receipt leaves the existing exact classificat
 [Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql) ·
 [Shared live withdrawal check](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-live.sql)
 
+Replaying a Book delete through mixed repair opens a new copy intent and clears the previous
+withdrawal stamps. The repair now uses the same settlement as ordinary replay after verifying
+the exact visible deletion and physical copy. The reader still refuses a pending intent. The
+scripted writer control refuses a visible winner or a changed UUID before receipt settlement.
+The next native same-view run will check the pending interval and recovery for both guest forms.
+Installed recovery time remains open.
+[Writer control](../../../services/kernel/test/search/discovery-listing-preparation.test.ts) ·
+[Native scope control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
 The ready-placement capture reads one transactional placement row in its own owner snapshot.
 It skips individual active and unmoved home checks, retaining the native Subject and latest
 redirect points and an erasure point for each version-8 literal. The ordinary attachment's

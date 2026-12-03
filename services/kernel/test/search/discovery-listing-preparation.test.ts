@@ -6,6 +6,7 @@ import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
 import {
   discoveryBulkBody,
   discoveryDocumentActions,
+  discoveryDocumentId,
   discoveryIndexDefinition,
 } from '../../src/search/discovery-documents.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
@@ -185,4 +186,102 @@ test('Discovery can prepare versioned Book withdrawals while listing counts are 
     ['delete', position],
   ]);
   expect(await projection.prepareRepair(id, position)).toEqual(expected);
+});
+
+test('Discovery repair requalifies a Book withdrawal only after its exact delete is visible', async () => {
+  const action = { op: 'delete', id: discoveryDocumentId(registry, book), version: position } as const;
+  const steps: string[] = [];
+  const client = {
+    async query(statement: string | { name: string; values: unknown[] }) {
+      if (typeof statement !== 'string') {
+        expect(statement.values).toEqual([
+          book.route,
+          id,
+          target.prefix,
+          target.generation,
+          String(position),
+          target.uuid,
+          target.incarnation,
+        ]);
+        steps.push(statement.name);
+        return { rows: [] };
+      }
+      if (statement.includes('WITH intent AS')) {
+        steps.push('intent');
+        return { rows: [{ retained: true, settled: false, deleted: true, position: String(position) }] };
+      }
+      if (statement.startsWith('SELECT index_uuid')) {
+        return { rows: [{ index_uuid: target.uuid, incarnation: target.incarnation, state: 'active' }] };
+      }
+      if (statement.startsWith('SELECT pg_advisory_unlock')) return { rows: [{ unlocked: true }] };
+      if (statement.startsWith('SELECT pg_advisory_lock')) return { rows: [] };
+      if (statement.startsWith('UPDATE search.discovery_copy SET settled=true')) {
+        steps.push('ordinary-copy-bit');
+        return { rows: [] };
+      }
+      throw new Error('Unexpected Discovery repair SQL');
+    },
+    release() {},
+  };
+  const pool = { connect: async () => client } as unknown as Pool;
+  const shards = { total: 1, successful: 1, failed: 0, skipped: 0 };
+  const canonical = discoveryIndexDefinition().mappings;
+  const mappings = { ...canonical, _meta: { ...canonical._meta, incarnation: target.incarnation } };
+  let visible = true;
+  let replacement = false;
+  const search: OpenSearch = {
+    bulk: noRead,
+    async bulkRaw<T>(_body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
+      expect(options?.query?.refresh).toBe('wait_for');
+      steps.push('delete');
+      return {
+        errors: false,
+        items: [
+          {
+            delete: {
+              _index: index,
+              _id: action.id,
+              _version: String(position),
+              _seq_no: 1,
+              _primary_term: 1,
+              _shards: shards,
+              status: 404,
+              result: 'not_found',
+            },
+          },
+        ],
+      } as T;
+    },
+    async request<T>(method: string, path: string) {
+      if (method === 'GET' && path === `/${index}`) {
+        const uuid = replacement && steps.includes('search') ? 'replacement-uuid' : target.uuid;
+        return { status: 200, body: { [index]: { settings: { index: { uuid } }, mappings } } as T };
+      }
+      if (method === 'POST' && path === `/${index}/_search`) {
+        steps.push('search');
+        return {
+          status: 200,
+          body: { timed_out: false, _shards: shards, hits: { hits: visible ? [{ _id: action.id }] : [] } } as T,
+        };
+      }
+      throw new Error(`Unexpected Discovery repair request ${method} ${path}`);
+    },
+  };
+  const projection = createDiscoveryProjection({ pool, search, registry, listing: { read: noRead }, target });
+
+  await expect(projection.applyRepair([action])).rejects.toThrow('winner changed or is not visible');
+  expect(steps.splice(0)).toEqual(['intent', 'delete', 'search']);
+  visible = false;
+  replacement = true;
+  await expect(projection.applyRepair([action])).rejects.toThrow('physical incarnation is no longer writable');
+  expect(steps.splice(0)).toEqual(['intent', 'delete', 'search']);
+  replacement = false;
+  expect(await projection.applyRepair([action])).toHaveLength(1);
+  expect(steps).toEqual([
+    'intent',
+    'delete',
+    'search',
+    'search_settle_discovery_book_withdrawal_v1',
+    'search_publish_discovery_book_withdrawal_v1',
+  ]);
 });

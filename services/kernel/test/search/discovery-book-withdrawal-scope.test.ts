@@ -455,6 +455,19 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.deepEqual(await published(), { withdrawal_generation: null, settled_withdrawal: null });
     await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, target, 2n);
     assert.deepEqual(await published(), ready);
+    // The repair can re-dispatch the same durable delete. The old proof cannot
+    // serve while the copy is pending, and the verified settlement must restore it.
+    const replayDelete = await retainDiscoveryCopyIntent(client, { route, id: withdrawn, kind }, target, {
+      position: 2n,
+      revision: 0n,
+      deleted: true,
+      repair: true,
+    });
+    assert.equal(replayDelete?.retained, true);
+    assert.equal((await read(childId))[0]?.status, 'awaiting');
+    assert.equal((await read(wideId, true))[0]?.status, 'awaiting');
+    await settleDiscoveryBookWithdrawal(client, { route, id: withdrawn }, target, 2n);
+    assert.deepEqual(await published(), ready);
     assert.equal((await q('SELECT ready FROM core.partition_coverage WHERE singleton')).rows[0]?.ready, true);
     for (const id of [namedId, childId, wideId]) {
       const [proof] = await read(id);

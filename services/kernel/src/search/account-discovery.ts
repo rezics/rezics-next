@@ -716,6 +716,7 @@ export function createDiscoveryProjection(options: {
       for (const action of actions) {
         live();
         const key = parseDiscoveryDocumentKey(registry, action.id);
+        const bookDelete = key.kind === 'schema:Book' && action.op === 'delete';
         // Erasure can commit after source/locator reads; session custody excludes its physical purge.
         if (key.owner === 'accounts' && (await readErasureStatus(client, key.id)))
           throw new Error('Account erasure requires physical cleanup');
@@ -752,8 +753,7 @@ export function createDiscoveryProjection(options: {
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
         if (copy.retained) {
           pending.push(action);
-          if (ordinaryHome !== undefined && key.kind === 'schema:Book' && action.op === 'delete')
-            withdrawals.set(action, key);
+          if (bookDelete) withdrawals.set(action, key);
           continue;
         }
         if (revision > 0n && BigInt(copy.revision) > revision)
@@ -769,8 +769,7 @@ export function createDiscoveryProjection(options: {
           if (copy.settled && !repair) {
             // Raw replay revisits unchanged keys. An exact visible winner makes that replay idempotent.
             await readDiscoveryRepairWinner(transport, index, action);
-            if (ordinaryHome !== undefined && key.kind === 'schema:Book' && action.op === 'delete')
-              withdrawals.set(action, key);
+            if (bookDelete) withdrawals.set(action, key);
             continue;
           }
         }
@@ -779,8 +778,6 @@ export function createDiscoveryProjection(options: {
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
       const receipt = await writeDiscoveryActions(transport, registry, index, pending);
-      if (withdrawals.size > 0 && !(await discoveryPhysicalTargetMatches(transport, target)))
-        throw new DiscoveryPhysicalTargetChangedError();
       if (captureKey && pending.length > 0) {
         const bulk = receipt?.bulk;
         if (!record(bulk) || !Array.isArray(bulk.items) || bulk.items.length !== pending.length)
@@ -807,6 +804,10 @@ export function createDiscoveryProjection(options: {
           });
         }
       }
+      // Repair also opens a new intent and clears any previous withdrawal receipt.
+      // Qualify its visible delete on the same physical copy before restoring that proof.
+      if (withdrawals.size > 0 && !(await discoveryPhysicalTargetMatches(transport, target)))
+        throw new DiscoveryPhysicalTargetChangedError();
       if (held) {
         for (const action of pending) await readDiscoveryRepairWinner(transport, index, action);
         if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
