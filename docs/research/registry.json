@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/continuous-improvement-precedents.md",
+      "topic": "continuous-improvement-precedents",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/realm-directory-return-astra.md",
       "topic": "realm-directory-return",
       "researcher": "gpt-6.2-astra",
