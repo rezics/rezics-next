@@ -1119,6 +1119,27 @@ test('the Book seal refuses a moved publication even while its old physical gene
         observation,
         originalCut,
       );
+      await run('SAVEPOINT before_pending');
+      assert.ok(
+        (
+          await retainDiscoveryCopyIntent(
+            client,
+            { route: 0, id: newId(0), kind: 'schema:Book' },
+            { prefix, generation: 1 },
+            { position: 1n, revision: 1n, deleted: false, repair: false },
+          )
+        )?.retained,
+      );
+      assert.equal(
+        (await run('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', target, uuid)).rows[0]?.cut,
+        null,
+      );
+      assert.deepEqual((await sealStable(1)).rows, [{ id: page, book_bound: true, book_rank_moved: true }]);
+      assert.equal(
+        (await run('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', page)).rows[0]?.state,
+        'open',
+      );
+      await run('ROLLBACK TO SAVEPOINT before_pending');
       assert.deepEqual((await sealStable(1, 'wrong-tuple')).rows, []);
       assert.deepEqual((await sealStable(3)).rows, []);
       await run('SAVEPOINT before_stable');

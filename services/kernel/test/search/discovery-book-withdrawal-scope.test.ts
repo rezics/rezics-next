@@ -818,15 +818,19 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         );
       }
       await q('SAVEPOINT settled_disjoint_book');
+      const outsideIntent = {
+        deleted: false,
+        repair: false,
+        bookRankFilter: { keywords: [unrelatedTag], wordCount: [150, 300] },
+      };
       const outsideBook = newId(route);
+      const outsideKey = { id: outsideBook, route, kind: 'schema:Book' };
       assert.equal(
         (
-          await retainDiscoveryCopyIntent(client, { id: outsideBook, route, kind: 'schema:Book' }, target, {
+          await retainDiscoveryCopyIntent(client, outsideKey, target, {
+            ...outsideIntent,
             position: 1n,
             revision: 1n,
-            deleted: false,
-            repair: false,
-            bookRankFilter: { keywords: [unrelatedTag], wordCount: [150, 300] },
           })
         )?.retained,
         true,
@@ -847,10 +851,63 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       );
       const outside = await rankDelta();
       assert.equal(outside.status, 'disjoint');
+      await q('SAVEPOINT outside_is_settled');
       assert.equal(
         (await withBookRankFinalCuts(context, queried, execution, outside.cuts, readFinal)).status,
         'observed',
       );
+      await q('ROLLBACK TO outside_is_settled');
+      const edit = { ...outsideIntent, position: 2n, revision: 2n };
+      assert.ok((await retainDiscoveryCopyIntent(client, outsideKey, target, edit))?.retained);
+      assert.equal(
+        (await q('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', physicalTarget, target.uuid)).rows[0]?.cut,
+        null,
+      );
+      const pendingOutside = await rankDelta();
+      assert.equal(pendingOutside.status, 'disjoint');
+      assert.equal(pendingOutside.cuts.current.scope, true);
+      const finishPending = () => withBookRankFinalCuts(context, queried, execution, pendingOutside.cuts, readFinal);
+      await q('SAVEPOINT outside_is_pending');
+      assert.equal((await finishPending()).status, 'observed');
+      await q('ROLLBACK TO outside_is_pending');
+      const readScopedCut = async () =>
+        (
+          await q(
+            'SELECT search.discovery_book_rank_registered_cut($1,$2,$3) AS cut',
+            physicalTarget,
+            target.uuid,
+            clauses(child),
+          )
+        ).rows[0]?.cut;
+      await q('SAVEPOINT multiple_disjoint_pending_books');
+      for (const pending of [2, 3]) {
+        const id = newId(route);
+        await q(
+          `INSERT INTO search.discovery_copy
+            (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+           VALUES($1,$2,$3,$4,'schema:Book',3,3,false,false,$5::jsonb,$5::jsonb)`,
+          route,
+          id,
+          target.prefix,
+          target.generation,
+          JSON.stringify(edit.bookRankFilter),
+        );
+        if (pending === 2) assert.equal((await readScopedCut())?.scope, true);
+        else assert.equal(await readScopedCut(), null);
+      }
+      await q('ROLLBACK TO multiple_disjoint_pending_books');
+      assert.ok(
+        (
+          await retainDiscoveryCopyIntent(client, outsideKey, target, {
+            ...edit,
+            position: 3n,
+            revision: 3n,
+            bookRankFilter: { ...edit.bookRankFilter, keywords: [tagged] },
+          })
+        )?.retained,
+      );
+      assert.deepEqual(await rankDelta(), { status: 'unproven' });
+      assert.equal((await finishPending()).status, 'unready');
       await q('ROLLBACK TO settled_disjoint_book');
       // Changes after the PIT's retained cut must be rejected by the exact statement
       // that finishes the page, even when all existing Source evidence still holds.

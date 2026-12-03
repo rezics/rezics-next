@@ -4,7 +4,7 @@ import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './pu
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS } from '../semantic/source-binding-port.ts';
+import { DISCOVERY_BOOK_RANK_CUT_KEYS, DISCOVERY_BOOK_RANK_SCOPED_KEYS } from '../semantic/source-binding-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
@@ -5462,6 +5462,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               await checkBookDisclosure(page.m.observeClient(page.roleClient!));
             }
             const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
+            if (rank?.status === 'disjoint' && rank.cuts.current.scope === true)
+              reservePageWork(page, {
+                points: DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+                keys: DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+                writes: 0,
+              });
             const final =
               rank?.status === 'disjoint'
                 ? await withBookRankFinalCuts(context, page.queried!, page.tail!, rank.cuts, readFinal)
@@ -5481,7 +5487,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             await checkPhysical();
             const stable = await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(undefined, true));
             if (!stable) {
-              // A settled moved-cut reply leaves the page open. Price its
+              // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.
               const rank = await readRank();
               await checkPhysical();

@@ -238,11 +238,12 @@ export const pageControls = {
     { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text' },
     `${qualifyBookSeal}, ranked AS MATERIALIZED (
       SELECT i.*, CASE WHEN i.book_bound THEN (
-        SELECT o.book_rank_copy_cut=search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid)
+        SELECT (o.book_rank_copy_cut=search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid)) IS TRUE
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
         WHERE (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
           AND p.state='open' AND p.pending IS NULL AND o.state='open' AND o.queried=i.queried
+          AND o.book_rank_copy_cut IS NOT NULL
       ) END AS rank_matches
       FROM qualified i
     ), sealed AS (${sealPage('ranked')})
@@ -257,7 +258,10 @@ export type ControlPhase = keyof typeof pageControls;
 export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
-    { name: `search_page_${phase}_1_${phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`, text: statement(1) },
+    {
+      name: `search_page_${phase}_1_${phase === 'seal' || phase === 'reserve' || phase === 'sealStableBook' ? 'v2' : 'v1'}`,
+      text: statement(1),
+    },
   ]),
 ) as Record<ControlPhase, Readonly<{ name: string; text: string }>>;
 

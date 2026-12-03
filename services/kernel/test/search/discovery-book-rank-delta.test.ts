@@ -53,7 +53,13 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
   };
   const original = { allocation: target.incarnation, lineage: 'fixture', lanes: ['0', '0', '0', '0'] };
   const current = { ...original, lanes: ['1', '0', '0', '0'] };
-  const run = async (marks: readonly string[], version = 11, remainingInputs = 27, includeSubtype = false) => {
+  const run = async (
+    marks: readonly string[],
+    version = 11,
+    remainingInputs = 27,
+    includeSubtype = false,
+    pending = false,
+  ) => {
     let keys = 0;
     let calls = 0;
     const result = await readDiscoveryBookRankDelta({
@@ -79,17 +85,36 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
       reserve: (count) => {
         keys += count;
       },
-      read: async () => ({
-        rows: [
-          {
-            status: 'complete',
-            examined: 1,
-            original_cut: original,
-            copy_cut: current,
-            live: [{ id, version: '11', route: 2 }],
-          },
-        ],
-      }),
+      read: async (statement) => {
+        if (!pending)
+          return {
+            rows: [
+              {
+                status: 'complete',
+                examined: 1,
+                original_cut: original,
+                copy_cut: current,
+                live: [{ id, version: '11', route: 2 }],
+              },
+            ],
+          };
+        if (!statement.name.includes('scoped')) {
+          assert.equal(keys, 16);
+          return { rows: [{ status: 'unproven', examined: 0, original_cut: original, copy_cut: null, live: [] }] };
+        }
+        assert.equal(keys, 35);
+        return {
+          rows: [
+            {
+              status: 'complete',
+              examined: 0,
+              original_cut: original,
+              copy_cut: { ...current, scope: true },
+              live: [],
+            },
+          ],
+        };
+      },
       search: {
         async request<T>(_method, _path, body) {
           calls++;
@@ -128,6 +153,16 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
   assert.deepEqual(await run(['book_rank_disjoint'], 11, 26, true), {
     result: { status: 'unproven' },
     keys: 0,
+    calls: 0,
+  });
+  assert.deepEqual(await run([], 11, 48, false, true), {
+    result: { status: 'disjoint', cuts: { original, current: { ...current, scope: true } } },
+    keys: 35,
+    calls: 0,
+  });
+  assert.deepEqual(await run([], 11, 47, false, true), {
+    result: { status: 'unproven' },
+    keys: 16,
     calls: 0,
   });
 });

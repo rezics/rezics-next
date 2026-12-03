@@ -1,7 +1,7 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { fixture } from '../semantic/support/public-filter-source.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
@@ -185,6 +185,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
       bookRankFilter: { keywords: null, wordCount: [] },
     } as const;
     const restoreTarget = { ...target, prefix: target.prefix + 'rewound-' };
+    const populatedTarget = { ...target, prefix: target.prefix + 'populated-' };
     const lostReplyTarget = { ...target, prefix: target.prefix + 'lost-reply-' };
     const client = await pool.connect();
     try {
@@ -202,6 +203,17 @@ test('normal Book creation publishes an empty predecessor only on its first prov
         (await retainDiscoveryCopyIntent(client, key, lostReplyTarget, { ...intent, bookBirth: true }))?.retained,
       );
       assert.deepEqual(await previous(lostReplyTarget.prefix), [{ previous: null }]);
+      assert.ok(
+        (
+          await retainDiscoveryCopyIntent(client, key, populatedTarget, {
+            ...intent,
+            bookBirth: true,
+            bookRankFilter: { keywords: [newId(0)], wordCount: [150, 150] },
+          })
+        )?.retained,
+      );
+      assert.deepEqual(await previous(populatedTarget.prefix), [{ previous: absentBookRankFilter }]);
+
       await client.query(`UPDATE dbos.workflow_writer_fence_domain SET
         revision=revision+1,restore_generation=gen_random_uuid() WHERE singleton`);
       assert.ok(

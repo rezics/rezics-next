@@ -19,11 +19,14 @@ WITH retained AS MATERIALIZED (
     AND (s.original->'lanes'->>l.lane)::bigint BETWEEN
       coalesce(clock.book_rank_floor,0) AND (s.current->'lanes'->>l.lane)::bigint
 ), predicate AS MATERIALIZED (
-  SELECT search.book_rank_registered_predicate(consumer) AS filter FROM scope
+  SELECT search.book_rank_registered_predicate(consumer) AS filter,
+    (current->'scope'='true'::jsonb) IS TRUE AS scoped FROM scope
   WHERE same_writer AND original IS DISTINCT FROM current
 ), changed AS MATERIALIZED (
   SELECT copy.route,copy.source_id::text AS id,copy.position::text AS version,copy.deleted,
     CASE WHEN copy.settled THEN search.book_rank_filter_excludes(copy.book_rank_filter,predicate.filter)
+      WHEN predicate.scoped THEN search.book_rank_filter_excludes(copy.book_rank_filter,predicate.filter)
+        AND search.book_rank_filter_excludes(copy.book_rank_previous_filter,predicate.filter)
       ELSE search.book_rank_filter_excludes(copy.book_rank_filter)
         AND search.book_rank_filter_excludes(copy.book_rank_previous_filter) END AS disjoint
   FROM (SELECT * FROM lanes WHERE (SELECT count(*) FROM lanes)=4) lane

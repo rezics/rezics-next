@@ -73,7 +73,7 @@ export async function retainDiscoveryCopyIntent(
           book_rank_filter,book_rank_previous_filter)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,
          CASE WHEN $5='schema:Book' AND NOT $8 THEN gen_random_uuid() END, $10::jsonb,
-         CASE WHEN $12::boolean AND search.book_rank_filter_excludes($10::jsonb) THEN (
+         CASE WHEN $12::boolean THEN (
            SELECT $11::jsonb FROM semantic.subject s CROSS JOIN dbos.workflow_writer_fence_domain restore
            WHERE (s.route,s.subject_id,s.type)=($1,$2,'schema:Book') AND restore.singleton
              AND s.book_birth_lineage=core.subject_retention_store_v1()||'/'||restore.restore_generation::text

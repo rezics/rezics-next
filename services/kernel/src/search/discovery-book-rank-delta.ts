@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { routeOf } from '../route/route.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS, type BookRankCopyCuts } from '../semantic/source-binding-port.ts';
+import {
+  DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+  type BookRankCopyCuts,
+} from '../semantic/source-binding-port.ts';
 import type { PublicFilterProjectionMeaning } from '../semantic/index.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { assertCompleteSearch } from './complete-search.ts';
@@ -14,8 +18,15 @@ import { encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 
 const statement = {
-  name: 'search_discovery_book_rank_delta_v3',
+  name: 'search_discovery_book_rank_delta_v4',
   text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
+};
+const scopedStatement = {
+  name: 'search_discovery_book_rank_delta_scoped_v1',
+  text: statement.text.replace(
+    'search.discovery_book_rank_copy_cut($4,$5)',
+    'search.discovery_book_rank_registered_cut($4,$5,r.consumer)',
+  ),
 };
 const maximumChangedBooks = 24;
 const discoveryDeltaKeys = 16;
@@ -67,23 +78,29 @@ export async function readDiscoveryBookRankDelta(
   )
     return { status: 'unproven' };
   if (!hasLiteralBookRankKind(input.registry, input.meaning)) return { status: 'unproven' };
-  const limit = Math.min(
-    maximumChangedBooks,
-    input.remainingInputs - discoveryDeltaKeys - DISCOVERY_BOOK_RANK_CUT_KEYS - 1,
-  );
+  let deltaKeys = discoveryDeltaKeys;
+  let finalKeys = DISCOVERY_BOOK_RANK_CUT_KEYS;
+  let limit = Math.min(maximumChangedBooks, input.remainingInputs - deltaKeys - finalKeys - 1);
   if (limit < 0) return { status: 'unproven' };
-  reserve(discoveryDeltaKeys);
-  const {
-    rows: [delta],
-  } = await input.read(statement, [
+  const coordinates = [
     queried.snapshot.observation,
     encode(queried),
     target.prefix,
     index,
     target.uuid,
     target.generation,
-    limit,
-  ]);
+  ];
+  reserve(deltaKeys);
+  let delta = (await input.read(statement, [...coordinates, limit])).rows[0];
+  if (delta?.status === 'unproven' && delta.examined === 0 && record(delta.original_cut) && delta.copy_cut === null) {
+    const scopedKeys = discoveryDeltaKeys + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+    deltaKeys += scopedKeys;
+    finalKeys += DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+    limit = Math.min(maximumChangedBooks, input.remainingInputs - deltaKeys - finalKeys - 1);
+    if (limit < 0) return { status: 'unproven' };
+    reserve(scopedKeys);
+    delta = (await input.read(scopedStatement, [...coordinates, limit])).rows[0];
+  }
   if (
     !delta ||
     typeof delta.examined !== 'number' ||
@@ -126,8 +143,7 @@ export async function readDiscoveryBookRankDelta(
     if (versions.has(id)) return { status: 'unproven' };
     versions.set(id, row.version);
   }
-  if (discoveryDeltaKeys + delta.examined + versions.size + DISCOVERY_BOOK_RANK_CUT_KEYS > input.remainingInputs)
-    return { status: 'unproven' };
+  if (deltaKeys + delta.examined + versions.size + finalKeys > input.remainingInputs) return { status: 'unproven' };
   reserve(versions.size);
   const { query } = compileDiscoveryConsumerCapture(input.capture, input.meaning, input.registry);
   const answer = await input.search.request<unknown>(

@@ -545,9 +545,13 @@ definition. A settled copy with a complete keyword set disjoint from the request
 or a unit-one count interval outside the requested range needs no further engine query.
 The bounded changed-copy inventory, original PIT scores and native FINAL still govern
 the retained page. When neither dimension can exclude a possible match, Search uses
-the existing engine check. Unsettled copies use the
-generation-wide gate. The native control finished a page after a disjoint settlement
-without an engine query and withheld the same page while the write remained pending.
+the existing engine check. If the generation-wide gate withholds a current cut, an
+already retained PIT can try the registered query predicate. The pending index reads at
+most three entries to prove the complete set has at most two. Both the predecessor and
+planned copy must exclude the exact child query. Missing operands, supersession that
+loses the predecessor, or a larger pending set withholds the proof. FINAL repeats that
+check before disclosure. The pending fallback prices its own native lookup and reserves
+capacity for the rank check in FINAL. The first PIT opening still uses the generation-wide gate.
 [Changed-copy control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
 The first PIT opener supported an optional managed-copy cut with the retained
@@ -686,6 +690,7 @@ inside the open also withheld it, deleted the exact PIT and aborted the original
 For an ordinary first Book copy, the existing intent INSERT can now prove an empty predecessor
 from the canonical Create in the same database and restore lineage, the matching creation event
 on its owning home, and the absence of exact copy inventory, a loss floor or opaque target writes.
+This predecessor proof also applies to a first copy with populated tags and word counts.
 The check runs in the existing writer SQL and the existing physical custody. An unknown in-flight
 copy, a restored source and an independently deleted live inventory row each retain conservative
 rank handling. The proof covers managed physical copies. An out-of-band index reload or inventory
