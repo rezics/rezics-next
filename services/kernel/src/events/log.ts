@@ -6,7 +6,7 @@ import advanceCheckpoint from './advance-checkpoint.sql';
 import compareAdvanceCheckpoint from './compare-advance-checkpoint.sql';
 import ensureCheckpoint from './ensure-checkpoint.sql';
 import readLog from './read-log.sql';
-import { advanceScheduledCheckpoint } from './scheduled-checkpoints.ts';
+import { advanceScheduledCheckpoint, tryAdvanceCheckpoint } from './scheduled-checkpoints.ts';
 
 export { EVENT_TYPES } from './catalogue.ts';
 
@@ -248,30 +248,17 @@ async function readSnapshot(
 ) {
   const limit = validateOptions(options);
   return withConnection(pool, async (client) => {
-    const read = () => readCheckpointLog(client, options.consumer, options.partition, limit);
-    if (!options.noEffects || options.observe) {
-      const snapshot = await read();
-      return snapshot && { ...snapshot, advanced: false, rows: options.observe ? snapshot.rows : undefined };
+    const { consumer, partition } = options;
+    const snapshot = await readCheckpointLog(client, consumer, partition, limit);
+    if (!snapshot) return undefined;
+    const last = snapshot.envelopes.at(-1);
+    let advanced = false;
+    if (last && !options.observe && options.noEffects?.(snapshot.envelopes)) {
+      // The outbox read released its checkpoint lock. Commit only from the observed epoch and position.
+      advanced = await tryAdvanceCheckpoint(client, { partition, consumer, previous: snapshot.checkpoint, next: last });
+      if (!advanced) return undefined;
     }
-    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-    try {
-      const snapshot = await read();
-      const last = snapshot?.envelopes.at(-1);
-      let advanced = false;
-      if (snapshot && last && options.noEffects(snapshot.envelopes)) {
-        await advanceCheckpoint.run(client, {
-          partition_no: options.partition,
-          consumer: options.consumer,
-          epoch: last.epoch,
-          position: last.position,
-        });
-        advanced = true;
-      }
-      await client.query('COMMIT');
-      return snapshot && { ...snapshot, advanced, rows: undefined };
-    } catch (error) {
-      return rollbackEventTransaction(client, error);
-    }
+    return { ...snapshot, advanced, rows: options.observe ? snapshot.rows : undefined };
   });
 }
 
