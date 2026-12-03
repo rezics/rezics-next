@@ -41,13 +41,26 @@ and selected in CI-VERIFY-01. Accept the second exact Range and restored focus i
 
 Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
 `mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. Host A `mx6t32em-88f9e440` verified
-51,657 prepared files and settled cleanup. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-03.
+51,657 prepared files and settled cleanup. The next A run verified 51,679 files and reached live Web startup.
+The Hosted Book publication and CI-READ-01 browser verdicts depend on CI-AUTH-01.
 
-### CI-WEB-03 · Production Studio offline asset entry · P0
+### CI-WEB-03 · Production Studio offline packaging · verified
 
-The original Studio device-draft owner published the isolated asset bundle in `3cc423b4f13d`. Its focused pack
-probe verified one Start entry and 22 same-origin offline assets. One managed invocation on that exact source
-combines the production build, Hosted Book publication, Reader quote return and Studio offline recovery.
+The Studio owner published the isolated asset bundle in `3cc423b4f13d`. Host A `mx6twhgi-c7060138` passed the
+production client and SSR build and started the packaged Web Worker. The Studio offline browser journey
+remains open with CI-AUTH-01.
+
+### CI-AUTH-01 · Auth Worker startup · P0
+
+Supermanager owns the pinned Cloudflare plugin callback mismatch. All three selected journeys stopped in Auth
+setup after Web started. The resolver regression passes and actual local `/login` returns 200 after the fix.
+Use one managed production bundle for Hosted Book publication, Reader quote return and Studio offline recovery.
+
+### CI-STUDIO-02 · Bound offline preparation transfer · P1
+
+The Studio owner verified that the production service worker has 23 precache resources totaling 8.12 MB
+uncompressed. Eight locale emoji datasets account for 6.26 MB. Measure actual preparation and control transfer
+without weakening offline editing, first-time readiness, or safe asset updates.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -100,11 +113,11 @@ The [multilingual return study](../research/hosted-book-language-version-return-
 `d9760319e379`. Existing share, bookmark and Continue preserve exact bodies. An earlier release can look current
 when its chapter is still present in the current outline.
 
-### CI-READ-02 · Identify earlier released chapters · P1
+### CI-READ-02 · Identify earlier released chapters · verified
 
-Reader reproduced the earlier-release gap with the exact two-release fixture in `ae31af62b851`. The chapter heading
-cue is published in `6204c72c198b`, with focused offline and unknown-current controls passed. Verify the public
-artifact with selected body, language, focus and withdrawal on the ordinary route.
+Reader reproduced the earlier-release gap with the exact two-release fixture in `ae31af62b851`. The heading cue
+is published in `6204c72c198b`. Five public Chromium cases verified the earlier French body, English and Traditional
+Chinese UI, exact keyboard return, current version and withdrawal. Three focused offline and unknown-current cases passed.
 
 ### CI-RESEARCH-05 · Publication burst observation · published
 
@@ -112,7 +125,12 @@ The [rolling observation study](../research/publication-frequency-rolling-window
 Thirteen synthetic cases cover time boundaries, replays, late events, protected evidence and ordinary live activity.
 Content can use the Board-local shadow comparison to measure coverage and benign escalation before changing the detector.
 
-### CI-RESEARCH-06 · Public profile report evidence · dispatched
+### CI-RESEARCH-06 · Public profile report evidence · published
 
-The research owner is comparing exact profile targets, reporter receipts and enforcement authority in mature
-open-source communities. The result supports CI-MOD-03 without delaying its existing Content and Accounts work.
+The [profile report study](../research/public-profile-report-evidence-codex.md) landed at `c9bc5369ee72` and supplies
+stable identity, exact observation, neutral receipt and separate enforcement acceptance for CI-MOD-03.
+
+### CI-RESEARCH-07 · Recovery of an accepted answer · dispatched
+
+The research owner is comparing how mature question sites handle edited, removed or unreadable accepted replies.
+The current specified Board, exact revision and return contract are the baseline.

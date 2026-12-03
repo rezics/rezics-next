@@ -66,7 +66,10 @@ export default defineConfig(async (context) => {
       ...cloudflare({
         viteEnvironment: { name: 'ssr' },
         // The production bundle must also run in the installed workerd during preview.
-        config: { compatibilityDate: getLocalWorkerdCompatibilityDate().date },
+        config: (loaded) => ({
+          ...loaded,
+          worker: { ...loaded.worker, compatibilityDate: getLocalWorkerdCompatibilityDate().date },
+        }),
         ...(persistence.directory ? { persistState: { path: persistence.directory } } : {}),
       }),
       ...(persistence.cleanupPlugin ? [persistence.cleanupPlugin] : []),
