@@ -171,6 +171,19 @@ after this completes. Replicated allocations use the existing visibility path. A
 conflict recovers under the existing writer custody and verifies every sibling if the bulk
 used deferred visibility.
 
+Create-sized Books can exceed the native response ceiling together. An ordinary 48-birth
+fixture uses valid name statements and a resolved creation receipt below 64 KiB per item.
+Discovery stores the statement text in both name and statement fields. One exact winner read
+exceeds the 4 MiB transport cap even though each half fits. A replay of the accepted bulk used
+the same oversized read and held the home checkpoint behind the batch. Both Book visibility
+paths now bisect the IDs after a successful HTTP response exceeds the cap. The two halves
+read after the existing refresh under the original writer custody. All winners must establish
+exact index, ID, external version, full body and single-copy completion before settlement.
+The replay control exercised mixed conflicting and successful bulk items. A changed winner
+in the second half withheld the replay result. A single accumulated document can still exceed
+the cap after edits. Its original attempt stays pending when a complete exact proof is unavailable.
+[Bounded winner control](../../../services/kernel/test/search/discovery-book-visibility.test.ts)
+
 The focused native control exercises Create, its outbox, the ordinary projector and the
 original checkpoint with a scripted OpenSearch transport. Both advisory locks were
 available during the parked refresh and held during application and verification.

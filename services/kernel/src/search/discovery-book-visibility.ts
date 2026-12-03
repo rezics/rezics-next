@@ -1,6 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
-import { assertCompleteSearch } from './complete-search.ts';
-import type { AnyDiscoveryIndexAction } from './discovery-documents.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { validateRefreshResponse } from './write-actions.ts';
 
@@ -44,39 +41,4 @@ export function createDiscoveryBookRefresh(search: OpenSearch, index: string) {
     schedule();
     return wait;
   };
-}
-
-export async function verifyDiscoveryBookBirthVisibility(
-  search: OpenSearch,
-  index: string,
-  actions: readonly AnyDiscoveryIndexAction[],
-) {
-  type Hit = { _id: string; _index: string; _version: unknown; _source: unknown };
-  const { status, body } = await search.request<{ _shards?: { total?: number }; hits?: { hits?: Hit[] } }>(
-    'POST',
-    `/${index}/_search`,
-    {
-      size: actions.length,
-      version: true,
-      track_total_hits: false,
-      query: { ids: { values: actions.map(({ id }) => id) } },
-    },
-    { query: { allow_partial_search_results: false } },
-  );
-  assertCompleteSearch(body);
-  const hits = body.hits?.hits;
-  if (status !== 200 || body._shards?.total !== 1 || !Array.isArray(hits) || hits.length !== actions.length)
-    throw new SearchUnavailableError('Discovery Book publication is not search-visible');
-  const byId = new Map(hits.map((hit) => [hit?._id, hit]));
-  for (const action of actions) {
-    const hit = byId.get(action.id);
-    if (
-      action.op !== 'index' ||
-      !hit ||
-      hit._index !== index ||
-      String(hit._version) !== action.version.toString() ||
-      !isDeepStrictEqual(hit._source, action.document)
-    )
-      throw new SearchUnavailableError('Discovery Book publication winner changed');
-  }
 }

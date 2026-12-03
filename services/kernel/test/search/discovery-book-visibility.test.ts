@@ -1,7 +1,16 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { checkSubjectInput } from '@rezics/definitions/validate';
+import { newId, partitionOf } from '../../src/route/route.ts';
+import { nativeHashing } from '../../src/semantic/adapters/hashing.ts';
+import { nativeRouting } from '../../src/semantic/adapters/routing.ts';
+import { factDataTypes, itemFacts, resolveItem } from '../../src/semantic/core/item-projection.ts';
 import { createDiscoveryBookRefresh } from '../../src/search/discovery-book-visibility.ts';
-import type { OpenSearch } from '../../src/search/opensearch.ts';
+import { discoveryDocumentActions } from '../../src/search/discovery-documents.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
+import { verifyDiscoveryBookBirthVisibility, writeDiscoveryActions } from '../../src/search/write-actions.ts';
 
 test('Book refresh coalesces ready acknowledgments and a later application needs a new barrier', async () => {
   const released = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
@@ -52,4 +61,199 @@ test('a refresh with more than one serving copy withholds its group and lets lat
   await assert.rejects(refused, /serving copy changed/);
   total = 1;
   await refresh();
+});
+
+test('a wide home batch proves exact Book winners after the same refresh on publication and replay', async () => {
+  const index = 'book-size-discovery-g1';
+  const route = 160;
+  const position = 64n;
+  const byteLimit = 4 * 1024 * 1024;
+  const input = {
+    type: 'schema:Book',
+    labels: { en: 'Sample Book' },
+    statements: {
+      'schema:name': Array.from({ length: 18 }, (_, number) => ({
+        property: { id: 'schema:name' },
+        value: { type: 'value', content: { language: 'zh', text: 'v' + number + '書'.repeat(900) } },
+      })),
+    },
+  };
+  assert.deepEqual(checkSubjectInput(input, bundledRelease).violations, []);
+  const unused = async (): Promise<never> => assert.fail('Unexpected owner lookup');
+  const registry = createDiscoveryRegistry({
+    release: bundledRelease,
+    semantic: {
+      source: { read: unused, count: unused },
+      hydrate: unused,
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+    accounts: {
+      source: { read: unused, page: unused, count: unused },
+      hydrate: unused,
+      labels: { en: 'Accounts' },
+      icon: 'account',
+    },
+  });
+  const keys = Array.from({ length: 48 }, () => ({
+    owner: 'semantic' as const,
+    kind: input.type,
+    route,
+    id: newId(route),
+  }));
+  const first = keys[0]!;
+  const facts = itemFacts(nativeRouting(), first.id, input, first.kind, bundledRelease);
+  const receipt = resolveItem(nativeHashing(), first.id, facts, first.kind, factDataTypes(bundledRelease, facts), {
+    revision: 1,
+    release: 'a'.repeat(64),
+    context: '00000000-0000-8000-8000-000000000000',
+    relationCounts: {},
+  });
+  assert.ok(Buffer.byteLength(JSON.stringify(receipt)) <= 64 * 1024);
+  const statements = input.statements['schema:name'].map(({ property, value: { content } }) => ({
+    property: property.id,
+    value: content.text,
+    language: content.language,
+  }));
+  const actions = discoveryDocumentActions(
+    registry,
+    {
+      owner: 'semantic',
+      snapshot: {
+        partition: partitionOf(route),
+        position,
+        subjects: keys.map(({ id, kind }) => ({
+          id,
+          type: kind,
+          visibility: 'visible',
+          redirect: null,
+          securityRevision: 1,
+          labels: [{ language: 'en', value: input.labels.en }],
+          aliases: [],
+          descriptions: [],
+          statements,
+        })),
+      },
+    },
+    keys,
+    new Map(),
+  ).map((action) => {
+    assert.equal(action.op, 'index');
+    return action;
+  });
+  assert.equal(actions.length, keys.length);
+  const byId = new Map(actions.map((action) => [action.id, action.document]));
+  const all = actions.map(({ id }) => id);
+  const half = all.length / 2;
+  const searches: string[][] = [];
+  const sizes: number[] = [];
+  let refreshes = 0;
+  let writes = 0;
+  let replay = false;
+  let stale = false;
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const { pathname, searchParams } = new URL(request.url);
+      if (pathname === '/_bulk') {
+        assert.equal(searchParams.get('refresh'), 'false');
+        assert.ok(Buffer.byteLength(await request.text()) > byteLimit);
+        writes++;
+        return Response.json({
+          errors: true,
+          items: actions.map(({ id }, offset) => ({
+            index:
+              offset === 0
+                ? {
+                    _index: index,
+                    _id: id,
+                    status: 409,
+                    error: {
+                      type: 'version_conflict_engine_exception',
+                      reason: 'same version already applied',
+                      index,
+                      index_uuid: 'index-uuid',
+                      shard: '0',
+                    },
+                  }
+                : {
+                    _index: index,
+                    _id: id,
+                    _version: Number(position),
+                    status: 201,
+                    result: 'created',
+                    _seq_no: offset,
+                    _primary_term: 1,
+                    _shards: { total: 1, successful: 1, failed: 0 },
+                  },
+          })),
+        });
+      }
+      if (pathname === '/' + index + '/_refresh') {
+        refreshes++;
+        return Response.json({ _shards: { total: 1, successful: 1, failed: 0 } });
+      }
+      assert.equal(pathname, '/' + index + '/_search');
+      assert.equal(searchParams.get('allow_partial_search_results'), 'false');
+      const { query, version, size } = (await request.json()) as {
+        query: { ids: { values: string[] } };
+        version: boolean;
+        size: number;
+      };
+      const ids = query.ids.values;
+      assert.equal(version, true);
+      assert.equal(size, ids.length);
+      assert.equal(refreshes, writes + 1);
+      searches.push(ids);
+      const body = new TextEncoder().encode(
+        JSON.stringify({
+          timed_out: false,
+          _shards: { total: 1, successful: 1, failed: 0, skipped: 0 },
+          hits: {
+            hits: ids.map((id) => ({
+              _index: index,
+              _id: id,
+              _version: Number(stale && id === all.at(-1) ? position + 1n : position),
+              _source: byId.get(id),
+            })),
+          },
+        }),
+      );
+      sizes.push(body.length);
+      return replay
+        ? new Response(
+            new ReadableStream({
+              start(stream) {
+                stream.enqueue(body.subarray(0, body.length / 2));
+                stream.enqueue(body.subarray(body.length / 2));
+                stream.close();
+              },
+            }),
+          )
+        : new Response(body, { headers: { 'content-length': String(body.length) } });
+    },
+  });
+  const engine = createOpenSearch(server.url.toString());
+  try {
+    await createDiscoveryBookRefresh(engine, index)();
+    await verifyDiscoveryBookBirthVisibility(engine, index, actions);
+    const split = [all, all.slice(0, half), all.slice(half)];
+    assert.deepEqual(searches, split);
+    assert.ok(sizes[0]! > byteLimit);
+    assert.ok(sizes.slice(1).every((size) => size < byteLimit));
+
+    replay = true;
+    searches.length = 0;
+    const receipt = await writeDiscoveryActions(engine, registry, index, actions, true);
+    assert.ok(receipt?.recoveryRefresh);
+    assert.deepEqual(searches, split);
+
+    stale = true;
+    searches.length = 0;
+    await assert.rejects(writeDiscoveryActions(engine, registry, index, actions, true), /winner changed/);
+    assert.deepEqual(searches, split);
+    assert.deepEqual([writes, refreshes], [2, 3]);
+  } finally {
+    await server.stop(true);
+  }
 });

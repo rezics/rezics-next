@@ -58,6 +58,9 @@ export class OpenSearchError extends Error {
   }
 }
 
+/** A successful HTTP response crossed the bounded native transport allowance. */
+export class OpenSearchResponseTooLargeError extends SearchUnavailableError {}
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
@@ -72,7 +75,8 @@ async function readResponse(
   const reader = response.body.getReader();
   try {
     const length = response.headers.get('content-length');
-    if (length !== null && /^\d+$/.test(length) && Number(length) > limit) throw new SearchUnavailableError();
+    const tooLarge = () => (response.ok ? new OpenSearchResponseTooLargeError() : new SearchUnavailableError());
+    if (length !== null && /^\d+$/.test(length) && Number(length) > limit) throw tooLarge();
 
     // A single native chunk already contains the complete small response. Fragmented bodies
     // grow one destination as bytes arrive. The wire length never authorizes a larger allocation.
@@ -82,7 +86,7 @@ async function readResponse(
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (value.byteLength > limit - used) throw new SearchUnavailableError();
+      if (value.byteLength > limit - used) throw tooLarge();
       if (value.byteLength === 0) continue;
       if (!bytes) bytes = value;
       else {
@@ -184,6 +188,7 @@ export function createOpenSearch(
       responseText = await readResponse(response, controller, limit, work);
     } catch (error) {
       // Fetch/parser errors can carry configured credentials or response excerpts. Do not retain them as causes.
+      if (error instanceof OpenSearchResponseTooLargeError) throw new OpenSearchResponseTooLargeError();
       throw new SearchUnavailableError(unavailableMessage(error));
     } finally {
       clearTimeout(timeout);

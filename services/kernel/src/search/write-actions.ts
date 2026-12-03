@@ -1,5 +1,5 @@
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
-import type { OpenSearch } from './opensearch.ts';
+import { OpenSearchResponseTooLargeError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { DiscoveryRegistry } from './discovery.ts';
 import {
@@ -177,6 +177,58 @@ export function validateDiscoveryWriteReceipt(
   if (validateBulkResponse(response, target, actions, true)) throw new IndexWriteError([response]);
 }
 
+/** Prove every original Book winner inside the caller's physical writer custody. */
+export async function verifyDiscoveryBookBirthVisibility(
+  search: OpenSearch,
+  index: string,
+  actions: readonly AnyDiscoveryIndexAction[],
+): Promise<void> {
+  type Reply = { _shards?: { total?: number }; hits?: { hits?: unknown[] } };
+  let observed: { status: number; body: Reply };
+  try {
+    observed = await search.request<Reply>(
+      'POST',
+      `/${index}/_search`,
+      {
+        size: actions.length,
+        version: true,
+        track_total_hits: false,
+        query: { ids: { values: actions.map(({ id }) => id) } },
+      },
+      { query: { allow_partial_search_results: false } },
+    );
+  } catch (error) {
+    if (!(error instanceof OpenSearchResponseTooLargeError) || actions.length < 2) throw error;
+    // All subsets read after the same refresh. The caller settles only after
+    // the complete batch has proved its winners.
+    const middle = Math.floor(actions.length / 2);
+    await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(0, middle));
+    await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(middle));
+    return;
+  }
+  const { status, body } = observed;
+  assertCompleteSearch(body);
+  const hits = body.hits?.hits;
+  if (status !== 200 || body._shards?.total !== 1 || !Array.isArray(hits) || hits.length !== actions.length)
+    throw new SearchUnavailableError('Discovery Book publication is not search-visible');
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const hit of hits) {
+    if (!isRecord(hit) || typeof hit._id !== 'string' || hit._index !== index || byId.has(hit._id))
+      throw new SearchUnavailableError('Discovery Book publication winner changed');
+    byId.set(hit._id, hit);
+  }
+  for (const action of actions) {
+    const hit = byId.get(action.id);
+    if (
+      action.op !== 'index' ||
+      !hit ||
+      String(hit._version) !== action.version.toString() ||
+      !isDeepStrictEqual(hit._source, action.document)
+    )
+      throw new SearchUnavailableError('Discovery Book publication winner changed');
+  }
+}
+
 /** Native mixed writer. Only the original Book birth relay can defer the visibility proof. */
 export async function writeDiscoveryActions(
   search: OpenSearch,
@@ -197,8 +249,12 @@ export async function writeDiscoveryActions(
   }
   const refreshed = await search.request<RefreshResponse>('POST', `/${index}/_refresh`);
   validateRefreshResponse(refreshed.status, refreshed.body);
-  if (deferVisibility && (!isRecord(refreshed.body._shards) || refreshed.body._shards.total !== 1))
-    return writeError([refreshed.body]);
+  if (deferVisibility) {
+    if (!isRecord(refreshed.body._shards) || refreshed.body._shards.total !== 1) return writeError([refreshed.body]);
+    // A bare bulk also needs to qualify its successful siblings.
+    await verifyDiscoveryBookBirthVisibility(search, index, actions);
+    return { bulk: response, recoveryRefresh: refreshed.body };
+  }
   if (!isRecord(response) || !Array.isArray(response.items)) return writeError([response]);
   const receiptItems: unknown[] = response.items;
   const conflicts = actions.filter((action, offset) => {
@@ -206,28 +262,18 @@ export async function writeDiscoveryActions(
     const receipt = isRecord(item) ? item[action.op] : undefined;
     return isRecord(receipt) && receipt.status === 409;
   });
-  // With a bare bulk, the refresh must also qualify successful siblings.
-  const verify = deferVisibility ? actions : conflicts;
   const observed = await search.request<unknown>(
     'POST',
     `/${index}/_search`,
     {
-      size: verify.length,
+      size: conflicts.length,
       version: true,
-      query: { ids: { values: verify.map(({ id }) => id) } },
+      query: { ids: { values: conflicts.map(({ id }) => id) } },
     },
     { query: { allow_partial_search_results: false } },
   );
   assertCompleteSearch(observed.body);
   if (!isRecord(observed.body) || !isRecord(observed.body.hits) || !Array.isArray(observed.body.hits.hits))
-    return writeError([observed.body]);
-  if (
-    deferVisibility &&
-    (observed.status !== 200 ||
-      !isRecord(observed.body._shards) ||
-      observed.body._shards.total !== 1 ||
-      observed.body.hits.hits.length !== verify.length)
-  )
     return writeError([observed.body]);
   const winners = new Map<string, Record<string, unknown>>();
   for (const hit of observed.body.hits.hits) {
@@ -235,7 +281,7 @@ export async function writeDiscoveryActions(
       return writeError([hit]);
     winners.set(hit._id, hit);
   }
-  for (const action of verify) {
+  for (const action of conflicts) {
     const winner = winners.get(action.id);
     if (
       action.op !== 'index' ||

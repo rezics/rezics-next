@@ -41,8 +41,13 @@ import {
   matchDiscoveryPhysicalTarget,
   requireDiscoveryIndexFormat,
 } from './indices.ts';
-import { createDiscoveryBookRefresh, verifyDiscoveryBookBirthVisibility } from './discovery-book-visibility.ts';
-import { writeDiscoveryActions, validateRefreshResponse, validateDiscoveryWriteReceipt } from './write-actions.ts';
+import { createDiscoveryBookRefresh } from './discovery-book-visibility.ts';
+import {
+  writeDiscoveryActions,
+  validateRefreshResponse,
+  validateDiscoveryWriteReceipt,
+  verifyDiscoveryBookBirthVisibility,
+} from './write-actions.ts';
 import { validateObservation } from './indexer.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
