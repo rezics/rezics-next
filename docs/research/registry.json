@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/moderation-review-measurement-codex.md",
+      "topic": "moderation-review-measurement",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/continuous-improvement-precedents.md",
       "topic": "continuous-improvement-precedents",
       "researcher": "codex",
