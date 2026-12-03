@@ -551,6 +551,39 @@ test('owner management keeps saved dynamic and logical builtin identities distin
   expect(builtins.every((collection) => collection.allowedVisibilityActions?.length === 0)).toBe(true);
 });
 
+test('shared member context keeps exact occurrences in the current bounded public order', async () => {
+  const contextReads = createCollectionReads({ pool, access, tokens, routeKey });
+  const readContext = (collectionId: string, memberId: string) =>
+    contextReads.readSharedMemberContext(collectionId, memberId, ['en'], Date.now() + 30_000);
+  const shelf = await create(owner, { title: 'Public occurrence context', visibility: 'public' });
+  const occurrences: CollectionMember[] = [];
+  for (let index = 0; index < 11; index += 1) {
+    const subjectId = index % 2 === 0 ? subjectA : subjectB;
+    occurrences.push(await add(owner, shelf.id, subjectId, { note: `Occurrence ${index + 1}` }));
+  }
+  const anchor = occurrences[5]!;
+  const context = await readContext(shelf.id, anchor.id);
+  expect(context.collection).toMatchObject({ id: shelf.id, title: shelf.title });
+  expect(context.anchorMemberId).toBe(anchor.id);
+  expect(context.members.map(({ id, subjectId, note }) => ({ id, subjectId, note }))).toEqual(
+    occurrences.slice(1, 10).map(({ id, subjectId, note }) => ({ id, subjectId, note })),
+  );
+
+  await commands.moveMember(owner, shelf.id, anchor.id, { after: null }, key());
+  const moved = await readContext(shelf.id, anchor.id);
+  expect(moved.anchorMemberId).toBe(anchor.id);
+  expect(moved.members.map(({ id }) => id)).toEqual([anchor.id, ...occurrences.slice(0, 4).map(({ id }) => id)]);
+
+  await commands.removeMember(owner, shelf.id, anchor.id, key());
+  expect(await refusal(readContext(shelf.id, anchor.id))).toEqual(hiddenRefusal);
+  expect(await refusal(readContext(shelf.id, newId(route)))).toEqual(hiddenRefusal);
+  for (const visibility of ['private', 'unlisted'] as const) {
+    const hidden = await create(owner, { title: 'Concealed occurrence context', visibility });
+    const member = await add(owner, hidden.id, subjectA);
+    expect(await refusal(readContext(hidden.id, member.id))).toEqual(hiddenRefusal);
+  }
+});
+
 test('member pages follow ordinal order, omit unreadable subjects, and keep a cursor past them', async () => {
   const shelf = await create(owner, { title: 'Ordered', visibility: 'public' });
   const first = await add(owner, shelf.id, subjectA, { note: 'Original' });

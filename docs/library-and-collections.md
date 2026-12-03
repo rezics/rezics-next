@@ -136,6 +136,15 @@ Unlisting, withdrawal, deletion or lost Subject disclosure conceals the exact la
 policy for every reader. The response is private and no-store. A restored document repeats admission before showing
 the occurrence again.
 
+Decision (CI-COLL-02): an explicit return to the shared occurrence reads
+`GET /v1/collections/:collectionId/members/:memberId/context` under the same anonymous public admission.
+The ordered window contains the exact occurrence and up to four live positions on each side, using the existing
+curated order index. Current Subject admission can omit neighbors. The read releases its Collection snapshot
+before attaching Subject facts, then revalidates the Collection, order and exact bounded rows. A missing or
+undisclosed anchor conceals the whole window. Any ranked publication reader needs the exact occurrence in its
+currently selected complete publication. The installed dynamic publication reader exposes Subjects and has no
+occurrence IDs, so those addresses receive the same concealed result.
+
 Decision: public Collection discovery keeps canonical filters and cursors in its address and delegates matching,
 ordering and pagination to Search; Commerce supplies only current publicly disclosed Collection summaries.
 
