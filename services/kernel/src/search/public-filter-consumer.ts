@@ -2734,6 +2734,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       work.adopted = true;
       encoded = await save(work, encoded, true, m);
     }
+    let openedRankedBookPit = false;
     if (work.queried === null && work.materializing === null) {
       // The original claim may have opened a physical PIT before losing its response.
       // Recovery can adopt that exact committed observation, but cannot issue another open.
@@ -2759,6 +2760,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
       if (work.bootstrap.snapshot === 'prepared') work.materializing = retained.queried;
       else work.queried = retained.queried;
+      openedRankedBookPit = rankRequired;
       own(retained.queried, context, m);
       try {
         if (retained.claimWork === undefined) {
@@ -3116,6 +3118,24 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       isTextBookCapture(plan);
     const relevancePage =
       page && inlinePublishedPreparation && work.bootstrap.coveragePublication && isTextBookCapture(plan, 'relevance');
+    const servingSubject = !publication && !config.discoveryTarget && work.bootstrap.coveragePublication !== undefined;
+    const servingDiscovery =
+      page &&
+      config.discoveryTarget &&
+      !publication &&
+      config.discoveryPreparation !== 'repair' &&
+      q.snapshot.kind === 'pit';
+    const freshTransfer =
+      work.independentPit &&
+      !work.adopted &&
+      recovery.status === 'begun' &&
+      (servingSubject || (servingDiscovery && work.bootstrap.coveragePublication !== undefined))
+        ? freshPit?.transfer
+        : undefined;
+    const withdrawn = freshPit?.withdrawnDiscoveryBooks;
+    // The new PIT is UUID-bracketed in custody. The inline page still checks
+    // the canonical Book publication immediately before its first ranked query.
+    const deferPhysicalCheck = page?.ownsCapture && openedRankedBookPit && freshTransfer && withdrawn === undefined;
     if (preparedBook && work.materializing) {
       // Segment retention and its registration CAS have committed the prepared tuple.
       // Its input PIT can drain independently of checking the serving incarnation.
@@ -3130,17 +3150,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       owned.delete(pit.snapshot.observation);
       work.materializing = null;
       if (incarnation.status === 'rejected') throw incarnation.reason;
-    } else await physical(q, m, context);
+    } else if (!deferPhysicalCheck) await physical(q, m, context);
     let transferred = false;
-    const servingSubject = !publication && !config.discoveryTarget && work.bootstrap.coveragePublication !== undefined;
     // A mixed page transfers the adopted PIT directly from its original registration.
     // Both the first delivery and recovery use the same guarded handoff.
-    const servingDiscovery =
-      page &&
-      config.discoveryTarget &&
-      !publication &&
-      config.discoveryPreparation !== 'repair' &&
-      q.snapshot.kind === 'pit';
     const transferDiscoveryPit = servingDiscovery && !work.independentPit;
     if (!work.adopted && !publication) {
       // Native adopt joins the exact PIT and performs the Source CAS. The
@@ -3153,21 +3166,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (recovered.status !== 'begun' && recovered.status !== 'adopted') return m.unavailable('source_pending');
       if (!isDeepStrictEqual(retainedBootstrap(recovered.bootstrap), work.bootstrap))
         return m.unavailable('observation_lost');
-      if (
-        freshPit?.transfer &&
-        work.independentPit &&
-        page &&
-        (servingSubject || (servingDiscovery && work.bootstrap.coveragePublication !== undefined)) &&
-        recovered.status === 'begun'
-      ) {
-        if (freshPit.withdrawnDiscoveryBooks) {
-          q = await verifyDiscoveryBookWithdrawals(q, freshPit.withdrawnDiscoveryBooks, m, context, page);
+      if (freshTransfer && page && recovered.status === 'begun') {
+        if (withdrawn) {
+          q = await verifyDiscoveryBookWithdrawals(q, withdrawn, m, context, page);
           work.queried = q;
         }
         // The transfer adopts the prepared Source cut before the first ranked candidate.
         const adoptedWork = boundedWork({ ...work, adopted: true });
         if (
-          freshPit.withdrawnDiscoveryBooks &&
+          withdrawn &&
           page.use &&
           config.discoveryBookView &&
           config.discoveryPreparation === undefined &&
@@ -3179,12 +3186,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             page.use,
             q,
             Math.min(600, 6 * (plan.pageSize ?? plan.size) + 3),
-            freshPit.transfer,
+            freshTransfer,
             encoded,
             adoptedWork,
           );
         } else {
-          const moved = m.takePreparation(await freshPit.transfer(q, encoded, adoptedWork));
+          const moved = m.takePreparation(await freshTransfer(q, encoded, adoptedWork));
           if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
           m.cost.frontierWrites += 2;
         }

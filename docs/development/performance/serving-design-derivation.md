@@ -1085,6 +1085,18 @@ HTTP timing and the latest wide-page work totals remain open.
 [Search registration custody](../../../services/kernel/src/search/public-filter-custody.ts) ·
 [Native controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
+An inline first page that just retained a required Book rank cut uses the existing canonical
+admission immediately before its first ranked engine query. The PIT open still brackets the
+physical UUID. Source handoff still takes custody of that exact PIT. The separate identity visit
+between these two operations is skipped for the clean handoff. Standalone capture and handoffs
+with a withdrawal retain that visit. In the paired source control, the same ranked dispatch
+required one fewer SQL submission and one fewer engine metadata GET. Moving the Book view
+or replacing the engine UUID before dispatch withheld the ranked query. FINAL keeps its own
+authority observation. The control scripts the native dependencies. Installed latency and
+throughput still require the same-journey comparison.
+[Serving path](../../../services/kernel/src/search/public-filter-consumer.ts) ·
+[Paired command trace](../../../.temp/book-inline-pit-handoff/commands.log)
+
 An ordinary Book PIT now checks the published allocation and latest release in the statement
 that seals its retained page. The same statement either seals the exact completed raw prefix
 or reports that the Book allocation moved, with no page state change. This replaces the separate
