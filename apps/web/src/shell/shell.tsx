@@ -663,6 +663,15 @@ function ShellContent({
                           />
                         </section>
                       )}
+                    <footer className="mt-8 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+                      <a
+                        href="/auth/privacy-contact"
+                        referrerPolicy="no-referrer"
+                        className="underline underline-offset-4"
+                      >
+                        {m.shell_privacy_contact()}
+                      </a>
+                    </footer>
                   </div>
                 </SidebarInset>
               </div>

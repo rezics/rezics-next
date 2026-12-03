@@ -3,8 +3,9 @@
 For the complete loopback stack, generated keys, persona and reset command, see
 [Local development stack](../../docs/development/local-stack.md). Run `task dev:infra` then `task dev` from the repository root.
 
-Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at the unprefixed paths /login, /signup,
-/consent, /device, /recovery, /security and /step-up. Each page contains the REZICS brand header and a localized heading.
+Auth is a TanStack Start app on Cloudflare Workers. Its page frame is served at unprefixed paths including /login,
+/signup, /consent, /device, /recovery, /privacy-contact, /security and /step-up. Each page contains the REZICS
+brand header and a localized heading.
 Paraglide supplies the eight launch locales.
 
 Route-error Retry reads the current route again; it never repeats an earlier action. Missing pages keep
@@ -19,7 +20,10 @@ Local development uses the Cloudflare Vite plugin's default `.cloudflare/state`.
 temporary persistence directory per Auth Vite process. `AUTH_TEST_STATE_INSTANCE_DIR` supplies a caller-owned path for
 one instance whose state must survive a sequential restart; Auth leaves that directory in place after shutdown.
 
-Set `PRIVACY_CONTACT_URL` to the deployment's `https:` or `mailto:` privacy contact URL; missing or invalid values disable account deletion at request time.
+Set `PRIVACY_CONTACT_URL` to the deployment's `https:` or `mailto:` privacy contact URL. The public
+`/privacy-contact` page and the account deletion review use the same configuration. The Website footer opens
+the public page on the configured issuer through `/auth/privacy-contact`. Missing or invalid values show
+an unavailable message on the public page and disable account deletion at request time.
 
 For an integrated native deployment, install `createAuthDeployment`'s `authPages` bindings here: the catalogue-based
 Security response configuration and the Turnstile site key paired with the native verifier. Its website bindings
@@ -1510,8 +1514,8 @@ X-Frame-Options: DENY.
 
 ## Production routes
 
-The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/recovery`, `/security`,
-`/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
+The Worker is attached to auth.rezics.com for `/`, `/login`, `/signup`, `/consent`, `/recovery`, `/privacy-contact`,
+`/security`, `/step-up`, `/account/delete`, `/account/rename`, `/organizations/new`, `/automated/new`, `/automated/open`,
 `/organizations/delete`, `/organizations/members`, `/operators/transfer` and the `/auth-assets/*` static asset
 prefix. Auth's own issuer endpoints stay on that host without passing through this Worker. Production does not set
 `AUTH_ORIGIN`.

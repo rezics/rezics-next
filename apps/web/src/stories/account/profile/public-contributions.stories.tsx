@@ -467,7 +467,9 @@ export const DedicatedUnavailable: Story = {
     await contributionsReady(canvasElement);
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="account-posts"]')!;
     await expect(within(section).getByRole('alert')).toHaveTextContent(m.public_account_unavailable());
-    await expect(within(section).getByRole('link', { name: m.public_account_retry() })).toHaveAttribute('href', '');
+    const retry = within(section).getByText(m.public_account_retry(), { selector: 'a[href]', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(retry).toHaveAttribute('href', '');
   },
 };
 

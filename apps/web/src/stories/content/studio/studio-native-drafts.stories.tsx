@@ -463,7 +463,9 @@ export const ChooseDraftFromNavigation: Story = {
       await userEvent.keyboard('{Enter}');
     }
     const page = within(canvasElement.ownerDocument.body);
-    const draft = await page.findByRole('button', { name: 'A private opening' });
+    const draft = await page.findByRole('button', {
+      name: `A private opening ${m.studio_workspace_private_draft()}`,
+    });
     draft.focus();
     await expect(draft).toHaveFocus();
     await userEvent.keyboard('{Enter}');
@@ -482,7 +484,9 @@ export const SkipToDraftActions: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await openDraftNavigation(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'A private opening' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: `A private opening ${m.studio_workspace_private_draft()}` }),
+    );
     await canvas.findByRole('textbox', { name: m.studio_workspace_article_document() });
     await userEvent.type(canvas.getByRole('textbox', { name: m.studio_workspace_title() }), '!');
     canvas.getByRole('link', { name: m.studio_workspace_skip() }).focus();

@@ -69,8 +69,7 @@ function DraftEntry({
         variant="ghost"
         className="studio-navigation-row min-w-0 max-w-full"
         aria-current={active ? 'page' : undefined}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-status`}
+        aria-labelledby={`${id}-title ${id}-status`}
         disabled={disabled || document.openable === false}
         onClick={() => onOpen(document.postId)}
       >
