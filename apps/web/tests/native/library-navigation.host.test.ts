@@ -1,6 +1,6 @@
 import { expect } from 'bun:test';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { prepareEverythingSource } from './library-directory-readiness.ts';
+import { readLibraryNavigationEverythingMembers } from './library-everything-members-evidence.ts';
 import {
   createLibraryEntry,
   createLibraryNavigationFixture,
@@ -38,9 +38,13 @@ async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
   const builtin = body.collections.find((item) => item.builtinKind === 'everything');
   expect(builtin, 'the activated native Collection read must return a real Everything record').toBeDefined();
 
-  await prepareEverythingSource(native, fixture.reader.accountId, builtin!.id, signal);
-  const memberPath = `/v1/collections/${builtin!.id}/members?limit=20&view=FULL`;
-  const members = await native.kernel(memberPath, { headers: { authorization: fixture.reader.authorization } }, 'bob');
+  const { response: members } = await readLibraryNavigationEverythingMembers(native, {
+    owner: fixture.reader,
+    collectionId: builtin!.id,
+    subjectId: fixture.memberSubject.id,
+    view: 'FULL',
+    signal,
+  });
   expect(members.status, 'the prepared Everything Source serves the unfiltered owner page').toBe(200);
   expect(members.headers.get('content-type')).toContain('application/json');
   expect(members.headers.get('cache-control')).toContain('private');

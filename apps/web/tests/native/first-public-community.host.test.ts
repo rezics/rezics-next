@@ -25,6 +25,7 @@ import type { AnsweredThreadEntry } from './question-answered-board.ts';
 import { runHiddenAnswerJourney } from './question-hidden-answer.ts';
 import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
 import { answerQuestionAndReturn, type AnsweredBoardEntry } from './question-reply-return.ts';
+import type { ThreadRowActivationPhase } from './question-thread-tap-observation.ts';
 import { startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native community');
@@ -299,15 +300,20 @@ async function prepareThreadCreation(boardId: string, title: string, authorId: s
 }
 
 function questionInput(phone: boolean) {
-  async function activate(locator: Locator) {
+  async function activate(locator: Locator, recordPhase?: (phase: ThreadRowActivationPhase) => void) {
+    recordPhase?.('visible');
     await locator.waitFor({ state: 'visible' });
+    recordPhase?.('enabled');
     await browserExpect(locator).toBeEnabled({ timeout: 25_000 });
     if (phone) {
+      recordPhase?.('tap');
       await locator.tap();
     } else {
+      recordPhase?.('focus');
       await locator.focus();
       if (!(await locator.evaluate((element) => document.activeElement === element)))
         throw new Error('The journey’s keyboard control could not take focus');
+      recordPhase?.('keyboard');
       await locator.page().keyboard.press('Enter');
     }
   }
@@ -320,7 +326,7 @@ function questionInput(phone: boolean) {
     if (phone) await keyboard.insertText(text);
     else await keyboard.type(text);
   }
-  return { activate, typeText };
+  return { activate, typeText, touch: phone };
 }
 
 async function leaveQuestionRealm(

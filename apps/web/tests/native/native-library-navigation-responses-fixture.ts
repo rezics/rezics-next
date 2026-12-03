@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import { resolve } from 'node:path';
 import type { AuthJourney, NativeAuthStack } from './auth-stack.ts';
-import { prepareEverythingSource } from './library-directory-readiness.ts';
+import { readLibraryNavigationEverythingMembers } from './library-everything-members-evidence.ts';
 import {
   createLibraryEntry,
   createLibraryNavigationFixture,
@@ -452,9 +452,11 @@ export async function createNativeLibraryNavigationResponsesFixture(
   const everything = listRows(bobCollectionsBody, 'collections').find((row) => row.builtinKind === 'everything');
   let memberResponse: NativeLibraryNavigationRawResponse | undefined;
   if (typeof everything?.id === 'string') {
-    await prepareEverythingSource(stack, fixture.reader.accountId, everything.id, signal);
-    const memberPath = `/v1/collections/${encodeURIComponent(everything.id)}/members?limit=20`;
-    await native.kernel(memberPath, { headers: { authorization: fixture.reader.authorization } }, 'bob');
+    const { path: memberPath } = await readLibraryNavigationEverythingMembers(
+      stack,
+      { owner: fixture.reader, collectionId: everything.id, subjectId: fixture.memberSubject.id, signal },
+      native.kernel,
+    );
     memberResponse = responseFor(responses, 'GET', memberPath, 'bob');
   }
 
