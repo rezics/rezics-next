@@ -10,7 +10,7 @@ import { postPublicationFixture, type PublicationPost } from './support/post-pub
 import type { ContentCredential } from './support/system.ts';
 
 type Answer = { postId: string; revisionId: string };
-type Selection = { selectionId: string | null; answer: Answer | null };
+type Selection = { selectionId: string | null; answer: Answer | null; canClear?: true };
 type ReadingPage = {
   acceptedAnswer?: Answer;
   currentness: { actions: string };
@@ -53,6 +53,8 @@ async function call(
   );
   const text = await response.text();
   expect(response.status, `${path} ${text}`).toBe(status);
+  if (method === 'GET' && path.endsWith('/accepted-answer') && status === 200)
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
   return text;
 }
 
@@ -163,6 +165,25 @@ test('the question author and Realm moderator manage the exact accepted reply on
     });
     expect(await read(author)).toMatchObject(chosen);
 
+    // Conceal the reply while the first exact selection remains held.
+    await fixture.command(`/v1/posts/${first.id}:takeDown`, { reason: 'Withhold the original reply' }, 200);
+    const concealed = { selectionId: chosen.selectionId, answer: null, canClear: true };
+    expect(await read(author)).toEqual(concealed);
+    expect(await read(moderator)).toEqual({ selectionId: null, answer: null });
+    expect(await read()).toEqual({ selectionId: null, answer: null });
+    const concealedPage = await open();
+    expect(concealedPage.acceptedAnswer).toBeUndefined();
+    expect(concealedPage.replies.items.find(({ id }) => id === first.id)).toEqual({
+      id: first.id,
+      threadId,
+      route: routeOf(first.id),
+      parentId: null,
+      availability: 'withheld',
+      removed: true,
+      body: null,
+      sha256: null,
+    });
+
     // A current Realm moderator replaces the selection using the newly read reply revision.
     await fixture.command('/v1/roleGrants', {
       resource: { route: routeOf(fixture.realm.realmId), id: fixture.realm.realmId },
@@ -172,7 +193,7 @@ test('the question author and Realm moderator manage the exact accepted reply on
     });
     expect(await realmOperations(moderator)).toEqual(expect.arrayContaining(['realm.lifecycle', 'realm.remove']));
     const moderatorSelection = await read(moderator);
-    expect(moderatorSelection).toMatchObject(chosen);
+    expect(moderatorSelection).toEqual(concealed);
     const updated = shown(await open(moderator), alternate.id);
     expect(updated.revisionId).toBe(revised.value.post.revisionId);
     await decide(moderator, moderatorSelection.selectionId, updated);
@@ -186,9 +207,11 @@ test('the question author and Realm moderator manage the exact accepted reply on
       code: 'precondition_failed',
     });
     expect(await read(author)).toMatchObject(replaced);
+    await fixture.command(`/v1/posts/${updated.postId}:takeDown`, { reason: 'Withhold the replacement reply' }, 200);
+    expect(await read(author)).toEqual({ selectionId: replaced.selectionId, answer: null, canClear: true });
     await decide(author, replaced.selectionId, null);
     const cleared = await read(author);
-    expect(cleared).toMatchObject({ selectionId: expect.any(String), answer: null });
+    expect(cleared).toEqual({ selectionId: expect.any(String), answer: null });
     expect(cleared.selectionId).not.toBe(replaced.selectionId);
     expect(await read()).toMatchObject({ selectionId: null, answer: null });
     expect((await open()).acceptedAnswer).toBeUndefined();

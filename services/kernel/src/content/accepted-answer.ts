@@ -164,7 +164,11 @@ export async function readAcceptedAnswer(
       await requireSameSelection(client);
       return true;
     });
-    if (current.value) return { value: { selectionId: selected.selectionId, answer: null }, anchor: current.anchor };
+    if (current.value)
+      return {
+        value: { selectionId: selected.selectionId, answer: null, ...(answer ? { canClear: true as const } : {}) },
+        anchor: current.anchor,
+      };
   }
   return { value: { selectionId: null, answer: null }, anchor: finalThread.anchor };
 }
