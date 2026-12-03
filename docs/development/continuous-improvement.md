@@ -72,16 +72,18 @@ owns the matched ordinary signed-out and signed-in readbacks, including the unav
 
 The anonymous Private Activity story showed unavailable Discussion and Lists even with activity hidden.
 Web published `a1f3d10213b47` to omit Subject sections for an account-only response and to use that shape in
-the story. Six focused cases passed, including the still-retryable linked-Subject 503. The same-revision browser
-replay and the independent owner-to-visitor visibility change remain with Accounts Web.
+the story. Ten focused cases and the public `8dae224378d7` browser readbacks passed at 1280 and 390 pixels.
+Intentional suppression showed neither activity nor Retry. A linked-Subject 503 still offered Retry. The ordinary
+visitor preview used a public biography and Collection while the owner remained signed in, without showing
+private follower counts or Collections. Live owner-to-visitor withdrawal remains a separate readback.
+[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47020915572)
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · P1
 
-Progression and Space Web own the handoff from an existing menu to the standalone Check-in page. A joined Space
-outside the first membership picker page should open preselected without paging or writing attendance. Recheck the
-exact Space and signed-in member on entry and after account or membership changes. Keep the existing separate
-Global and Space XP grants and their current rollout. Verify that Global XP admission leaves Space XP and history
-withheld while ordinary Space attendance still works.
+Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
+selects the exact Space without paging or writing attendance. Fifteen focused Web cases passed 130 assertions for
+the current member, account replacement, membership loss and Global-only XP admission. Space attendance worked
+while Space XP and history stayed withheld. The ordinary deployed browser menu and visit remain open for acceptance.
 [Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
