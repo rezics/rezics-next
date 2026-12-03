@@ -247,10 +247,9 @@ async function saveBookAndOpenChooser(
   await review.getByText(control.subjectId, { exact: true }).waitFor({ state: 'visible' });
   await review.getByText(m.library_entry_review_absent({}, options), { exact: true }).waitFor({ state: 'visible' });
   await review.getByRole('button', { name: m.library_entry_review_save({}, options), exact: true }).click();
-  await library
-    .getByRole('alert')
-    .filter({ hasText: m.library_subject_saved({}, options) })
-    .waitFor();
+  const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
+  await receipt.waitFor({ state: 'visible' });
+  expect(await receipt.innerText()).toBe(m.library_subject_state_saved({ state: plannedLabel }, options));
 
   const query = { view: 'FULL' as const };
   const [memberEntry, authorEntry] = await Promise.all([
