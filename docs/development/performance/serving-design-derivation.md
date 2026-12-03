@@ -1035,6 +1035,22 @@ separate whole-query proof for new higher-ranked Books remain open.
 [Cross-home disclosure and revalidation](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts) ·
 [OpenSearch analysis token limit](https://github.com/opensearch-project/OpenSearch/blob/3.9.0/server/src/main/java/org/opensearch/action/admin/indices/analyze/TransportAnalyzeAction.java#L453-L470)
 
+An ordinary published Book page checks the current predicate across the ranked window and
+loads public summaries through its next distinct usable result. That extra result keeps the
+raw continuation boundary exact. A native denial in the prefix with an unread suffix sends
+the page through the full owner batch, discarding the initial summaries. Charge both reads
+in that case. Current anchor checks still cover every matching candidate, and the native
+page still retains the original examined window for FINAL.
+
+The disclosure control compared the returned hits, title-match evidence and consumed prefix
+on both readers. The dense 20-result case loaded summaries for 21 of 41 Books and continued
+from the same next Book. The dense 50-result case loaded 51 of 101 Books in one summary call
+versus two. The control also compares a denial with duplicate and previously consumed
+identities, and refuses a visibility change in a matching row beyond the hydrated prefix.
+The summary transport is scripted. Installed latency and denied-prefix frequency are open.
+[Bounded summary read](../../../services/kernel/src/search/discovery-current.ts) ·
+[Paired disclosure control](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts)
+
 Book allocation observes the active release and exact named allocation in one native statement
 when the release body is already verified. A cold body is read by digest on the same checkout.
 When the request's selection matches a live factory's allocation, release digest and kind directory,

@@ -41,6 +41,7 @@ import type { CreditSearchWitness } from './credit-search.ts';
 import { creditMatchView, verifyCreditedHit } from './credit-hit.ts';
 import { createCurrentSourceReader } from './disclosure/current-source.ts';
 import { bookFilterPredicate } from './book-filter-predicate.ts';
+import { predicateIdentity } from './current-predicate.ts';
 
 function unavailable(): never {
   throw new SearchUnavailableError('Current discovery owner evidence is unavailable or malformed');
@@ -393,6 +394,8 @@ type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
   allowDefiniteRelationNonmatches?: true;
   initialBookTerms?: DiscoveryEngineResult['bookTerms'];
+  /** The retained Book page needs its next usable hit to set the consumed raw boundary. */
+  bookPage?: { readonly remaining: number; readonly seen: ReadonlySet<string> };
   currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
   observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
 };
@@ -593,14 +596,23 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
-      const summaries = await completeSummaries(
-        selectedSemantic.map(({ key }) => key.id),
-        (ids) =>
-          semanticEntry.hydrateCurrent
-            ? semanticEntry.hydrateCurrent(ids, context)
-            : semanticEntry.hydrate(ids, context),
-        semanticEntry.hydrateCurrent !== undefined,
-      );
+      const hydrate = (ids: readonly string[]) =>
+        semanticEntry.hydrateCurrent ? semanticEntry.hydrateCurrent(ids, context) : semanticEntry.hydrate(ids, context);
+      const hasNativeNegatives = semanticEntry.hydrateCurrent !== undefined;
+      const page = context.initialBookTerms && hasNativeNegatives ? context.bookPage : undefined;
+      const ids = page
+        ? [
+            ...new Set(
+              selectedSemantic.filter(({ key }) => !page.seen.has(predicateIdentity(key))).map(({ key }) => key.id),
+            ),
+          ]
+        : selectedSemantic.map(({ key }) => key.id);
+      const throughLookahead = page ? page.remaining + 1 : ids.length;
+      let summaries = await completeSummaries(ids.slice(0, throughLookahead), hydrate, hasNativeNegatives);
+      // A native negative can move the first usable lookahead into the suffix.
+      // Read the entire batch on that path so its summaries share the ordinary owner observation.
+      if (ids.length > throughLookahead && summaries.size < throughLookahead)
+        summaries = await completeSummaries(ids, hydrate, hasNativeNegatives);
       for (const candidate of selectedSemantic) {
         const summary = summaries.get(candidate.key.id);
         const subject = checkedSubjects.get(candidate);
@@ -672,7 +684,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       // Hydration and context disclosure can cross native I/O. Retire the whole semantic window
       // if its candidate anchors changed after the first current-source snapshot.
       const keys = selectedSemantic.map(({ key }) => key);
-      const ids = [...new Set(keys.map(({ id }) => id))];
+      const anchorIds = [...new Set(keys.map(({ id }) => id))];
       const homes = partitioned(keys);
       const bookPositions = new Map<number, { epoch: number; position: bigint }>();
       if (context.initialBookTerms) {
@@ -682,10 +694,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             bookPositions.set(partition, { epoch: before.epoch, position: before.position });
         }
       }
-      const readAnchors = ids.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
+      const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
       const finalAnchors = readAnchors
         ? await input.admitHomeRead(() =>
-            readAnchors(ids, context.deadline, bookPositions.size ? bookPositions : undefined),
+            readAnchors(anchorIds, context.deadline, bookPositions.size ? bookPositions : undefined),
           )
         : undefined;
       if (readAnchors && finalAnchors?.size !== homes.size) unavailable();

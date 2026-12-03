@@ -584,7 +584,11 @@ function executeDiscoverySearch(
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
       const bookView = isBookViewRequest(request);
-      const currentRows = (candidates: readonly DiscoveryEngineHit[], bookTerms?: DiscoveryEngineResult['bookTerms']) =>
+      const currentRows = (
+        candidates: readonly DiscoveryEngineHit[],
+        bookTerms?: DiscoveryEngineResult['bookTerms'],
+        remaining?: number,
+      ) =>
         currentDiscoveryCandidates(
           registry,
           candidates,
@@ -597,6 +601,7 @@ function executeDiscoverySearch(
             ...(bookTerms !== undefined &&
               currentContext.currentTextProjection === 'terms' && {
                 initialBookTerms: bookTerms,
+                ...(bookView && remaining !== undefined && { bookPage: { remaining, seen } }),
                 ...(bookView &&
                   admitted.text &&
                   config.currentBookTextMatches && {
@@ -613,9 +618,10 @@ function executeDiscoverySearch(
         observedExhausted: boolean,
         bookTerms?: DiscoveryEngineResult['bookTerms'],
       ) => {
-        const current = await currentRows(candidates, bookTerms);
+        const remaining = admitted.limit - hits.length;
+        const current = await currentRows(candidates, bookTerms, remaining);
         const selected = selectCurrentPredicatePage(candidates, current, {
-          limit: admitted.limit - hits.length,
+          limit: remaining,
           exhausted: observedExhausted,
           seen,
         });

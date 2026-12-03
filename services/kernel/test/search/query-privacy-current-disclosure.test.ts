@@ -10,7 +10,9 @@ import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-c
 import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
 import { prepareTerminalDiscoveryWindow } from '../../src/search/terminal-discovery-window.ts';
 import { proveKindCount } from '../../src/search/kind-count-proof.ts';
-import { selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
+import { predicateIdentity, selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
+import { compileMatchEvidence } from '../../src/search/match-evidence.ts';
+import { compileText } from '../../src/search/text.ts';
 import type { DiscoveryEngineHit, DiscoveryReadContext, DiscoveryRegistryOptions } from '../../src/search/discovery.ts';
 import { SearchUnavailableError } from '../../src/search/opensearch.ts';
 import {
@@ -555,6 +557,131 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
     return observed;
   };
   await expect(read(true, belowRange)).rejects.toMatchObject({ code: 'index_not_ready' });
+});
+
+test('a ranked Book window hydrates through its first usable lookahead and rechecks the full matching window', async () => {
+  const tag = id(99);
+  const textQuery = parseText('Book');
+  const matchEvidencePlan = compileMatchEvidence(compileText(textQuery, { field: 'search_text', prefix: 't' }));
+  const rows = Array.from({ length: 101 }, (_, index) =>
+    book(index + 1, {
+      id: id(index + 1).replace('00a0', (index * 16).toString(16).padStart(4, '0')),
+      statements: [
+        { property: 'schema:keywords', value: tag, facet: { kind: 'item' } },
+        { property: 'schema:wordCount', value: '100000', facet: { kind: 'quantity', amount: 100000, unit: '1' } },
+      ],
+    }),
+  );
+  const ids = rows.map((row) => row.id);
+  const candidates = rows.map((row, index) => ({
+    ...hit(1),
+    key: { ...hit(1).key, route: routeOf(row.id)!, id: row.id },
+    engineEvidence: { matched: ['e_n_t0'], highlight: { names: [`<em>Book</em> ${index + 1}`] } },
+  }));
+  const original = registry(rows).get('schema:Book');
+  if (original.owner !== 'semantic') throw new Error('Expected Subject owner');
+  const { source } = original;
+  const initialBookTerms = new Map(
+    rows.map((row) => {
+      const partition = subjectPartition(row.id);
+      return [partition, { partition, position: 3n, epoch: 1, subjects: [row] }] as const;
+    }),
+  );
+  const batches: string[][] = [];
+  const closingBatches: string[][] = [];
+  let denied: string | undefined;
+  let changed: string | undefined;
+  source.prepareRelationFacets = async (probes) => ({
+    bounds: [],
+    match: async () => probes.map(({ property, value }) => property === 'schema:keywords' && value === tag),
+    revalidate: async () => true,
+  });
+  source.readAnchors = async (keys, _deadline, baseline) => {
+    if (baseline) closingBatches.push([...keys]);
+    const entries = rows.filter((row) => keys.includes(row.id));
+    return new Map(
+      entries.map((row) => {
+        const partition = subjectPartition(row.id);
+        const visible = baseline && row.id === changed ? { ...row, visibility: 'hidden' as const } : row;
+        return [partition, { partition, position: 3n, epoch: 1, subjects: [visible] }];
+      }),
+    );
+  };
+  source.read = unused;
+  const mounted = registry(rows, {
+    semantic: {
+      source,
+      hydrate: unused,
+      async hydrateCurrent(keys, context) {
+        batches.push([...keys]);
+        const summaries = await original.hydrate(keys, context);
+        return new Map(keys.map((id) => [id, id === denied ? null : summaries.get(id)!]));
+      },
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+  });
+  const filter: DiscoveryFilterDocument = {
+    and: [
+      { type: { in: ['schema:Book'] } },
+      { statement: { property: 'schema:keywords', in: [tag] } },
+      { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
+    ],
+  };
+  const read = async (
+    limit: number,
+    scoped: boolean,
+    seen = new Set<string>(),
+    window = candidates.slice(0, 2 * limit + 1),
+  ) => {
+    const windowTerms = new Map(
+      window.map(({ key }) => {
+        const home = subjectPartition(key.id);
+        return [home, initialBookTerms.get(home)!];
+      }),
+    );
+    const current = await currentDiscoveryCandidates(mounted, window, filter, bundledRelease, {
+      ...context,
+      initialBookTerms: windowTerms,
+      allowDefiniteRelationNonmatches: true,
+      ...(scoped && { bookPage: { remaining: limit, seen } }),
+      textQuery,
+      matchEvidencePlan,
+      currentTextProjection: 'terms',
+      currentTextMatches: async () => true,
+    });
+    return selectCurrentPredicatePage(window, current, { limit, exhausted: true, seen: new Set(seen) });
+  };
+
+  const full = await read(20, false);
+  const limited = await read(20, true);
+  expect(limited).toEqual(full);
+  expect(limited.hits[0]?.matchEvidence).toMatchObject({ state: 'current', reasons: [{ text: 'Book 1' }] });
+  expect(limited.consumed).toBe(20);
+  expect(batches.splice(0)).toEqual([ids.slice(0, 41), ids.slice(0, 21)]);
+  expect(closingBatches.splice(0)).toEqual([ids.slice(0, 41), ids.slice(0, 41)]);
+  const continuation = candidates.slice(limited.consumed, 41);
+  const next = await read(20, true, new Set(), continuation);
+  expect(next).toEqual(await read(20, false, new Set(), continuation));
+  expect(next.hits.map(({ key }) => key.id)).toEqual(ids.slice(20, 40));
+  expect(batches.splice(0)).toEqual([ids.slice(20, 41), ids.slice(20, 41)]);
+
+  expect(await read(50, true)).toEqual(await read(50, false));
+  expect(batches.splice(0)).toEqual([ids.slice(0, 51), ids.slice(0, 100), ids.slice(100)]);
+
+  // Earlier windows already consumed this identity. A denial in the remaining
+  // prefix can move the usable lookahead, so rerun with the full unseen set.
+  const seen = new Set([predicateIdentity(candidates[0]!.key)]);
+  denied = ids[3];
+  const repeated = [candidates[0]!, { ...candidates[0]! }, ...candidates.slice(1, 40)];
+  const expected = await read(20, false, seen, repeated);
+  expect(await read(20, true, seen, repeated)).toEqual(expected);
+  expect(expected.consumed).toBe(23);
+  expect(batches.splice(0)).toEqual([ids.slice(0, 40), ids.slice(1, 22), ids.slice(1, 40)]);
+
+  denied = undefined;
+  changed = ids[40];
+  await expect(read(20, true)).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(batches).toEqual([ids.slice(0, 21)]);
 });
 
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {
