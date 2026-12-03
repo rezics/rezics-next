@@ -282,6 +282,7 @@ test('Collection member route retains its blocking loader and splits only its vi
           assert.ok(!reference.code.includes('?tsr-split=loader'), 'the object loader must stay in the route');
           assert.match(reference.code, /staleReloadMode:\\s*["']blocking["']/);
           assert.ok(reference.code.includes('readSharedCollectionMember'));
+          assert.ok(reference.code.includes('readSharedCollectionContext'));
           assert.ok(reference.code.includes('lazyRouteComponent'));
           assert.ok(!reference.code.includes('/collection-public-reading/guide-start.tsx'));
           const view = await routes.environments.ssr.transformRequest(path + '?tsr-split=component');

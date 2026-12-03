@@ -1574,6 +1574,7 @@
   "collection_reading_copy_pending": "Copie du lien…",
   "collection_reading_copy_reference": "Copier le lien de référence",
   "collection_reading_copy_unavailable": "Le lien n’a pas pu être copié. Ouvrez la référence ou réessayez.",
+  "collection_reading_find_in_collection": "Retrouver cet élément dans la collection",
   "collection_reading_inspect": "Consulter les détails",
   "collection_reading_metadata": "Métadonnées fournies",
   "collection_reading_note": "Note du curateur",

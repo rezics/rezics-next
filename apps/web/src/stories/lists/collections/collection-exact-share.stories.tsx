@@ -20,12 +20,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const { collection, original, duplicate, absentId, restricted } = exactCollectionShare;
+const { collection, original, duplicate, laterPageCursor, absentId, restricted } = exactCollectionShare;
 const memberPath = (collectionId: string, memberId: string) => `/collections/${collectionId}/members/${memberId}`;
 const publicPath = memberPath(collection.id, duplicate.id);
 const fragment = `#collection-member-${duplicate.id}`;
 const exact = exactCollectionShareFixture();
 const parent = exactCollectionShareFixture();
+const locator = exactCollectionShareFixture({ paginated: true });
 const title = duplicate.subject.label.value;
 const duplicateNoteText = duplicate.note.replace(/\s+/g, ' ');
 const pointRead = {
@@ -37,11 +38,19 @@ const pointRead = {
 };
 
 let parentHistory: PageStoryContext['router']['history'] | undefined;
+let locatorHistory: PageStoryContext['router']['history'] | undefined;
 
 function captureParentVisit({ router }: PageStoryContext) {
   parentHistory = router.history;
   return () => {
     if (parentHistory === router.history) parentHistory = undefined;
+  };
+}
+
+function captureLocatorVisit({ router }: PageStoryContext) {
+  locatorHistory = router.history;
+  return () => {
+    if (locatorHistory === router.history) locatorHistory = undefined;
   };
 }
 
@@ -290,3 +299,137 @@ function unavailableAfterVisit(disposition: 'withdrawn' | 'private'): Story {
 
 export const WithdrawnAfterVisit = unavailableAfterVisit('withdrawn');
 export const PrivateAfterVisit = unavailableAfterVisit('private');
+
+function contextLink(page: ReturnType<typeof within>) {
+  return page.findByRole('link', { name: m.collection_reading_find_in_collection(), exact: true });
+}
+
+async function expectReadingOrder(canvasElement: HTMLElement, memberIds: string[]) {
+  return waitFor(async () => {
+    const area = canvasElement.querySelector<HTMLElement>('[data-slot="collection-reading-region"]');
+    await expect(area).toBeVisible();
+    const reading = within(area!);
+    const rows = reading.getAllByRole('listitem');
+    await expect(rows.map((row) => row.dataset.collectionMemberId)).toEqual(memberIds);
+    return rows;
+  });
+}
+
+export const FindExactOccurrenceInCollection: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`/collections/${collection.id}?layout=list`}
+      prepareFixture={locator.prepare}
+      onReady={captureLocatorVisit}
+    />
+  ),
+  play: async ({ canvas, canvasElement, globals, userEvent }) => {
+    await expectReadingOrder(canvasElement, [original.id]);
+    const more = await canvas.findByRole('link', { name: m.library_collection_more(), exact: true });
+    await userEvent.click(more);
+    const [source] = await expectReadingOrder(canvasElement, [duplicate.id]);
+    await expect(locator.listCursors).toContain(null);
+    await expect(locator.listCursors).toContain(laterPageCursor);
+
+    const label = m.library_member_occurrence({ title, position: 1 });
+    await userEvent.click(inspect(source!, label));
+    const details = await within(source!).findByRole('region', { name: label, exact: true });
+    const copied = await copyShare(details, (button) => userEvent.click(button));
+    const shareAddress = `/${getLocale()}${publicPath}?layout=list${fragment}`;
+    await expect(`${copied.pathname}${copied.search}${copied.hash}`).toBe(shareAddress);
+    locatorHistory!.push(shareAddress);
+
+    const locate = await contextLink(canvas);
+    const [landing] = await expectReadingOrder(canvasElement, [duplicate.id]);
+    await expectSharedNote(landing!);
+    const target = new URL(locate.href, window.location.origin);
+    await expect(target.pathname).toBe(copied.pathname);
+    await expect(target.searchParams.get('view')).toBe('context');
+    await expect(target.searchParams.get('layout')).toBe('list');
+    await expect(target.searchParams.has('cursor')).toBe(false);
+    await expect(locator.contextReads).toHaveLength(0);
+    const listReadsBeforeContext = locator.listCursors.length;
+    async function activate(action: HTMLElement) {
+      if (globals.viewport?.value === 'phone390') {
+        await userEvent.click(action);
+      } else {
+        action.focus();
+        await userEvent.keyboard('{Enter}');
+      }
+    }
+
+    await activate(locate);
+    const [earlier, chosen] = await expectReadingOrder(canvasElement, [original.id, duplicate.id]);
+    await waitFor(() => expect(chosen).toHaveFocus());
+    await expect(earlier!.querySelector('[data-collection-note-available]')).toHaveTextContent(original.note!);
+    await expect(chosen!.querySelector('[data-collection-note-available]')).toHaveTextContent(duplicateNoteText);
+    await expect(locator.contextReads).toContainEqual(pointRead);
+    await expect(locator.listCursors).toHaveLength(listReadsBeforeContext);
+
+    locatorHistory!.back();
+    const returnAction = await contextLink(canvas);
+    locator.reorder();
+    const readsBeforeReorder = locator.contextReads.length;
+    await activate(returnAction);
+    const [relocated] = await expectReadingOrder(canvasElement, [duplicate.id, original.id]);
+    await waitFor(() => expect(relocated).toHaveFocus());
+    await expect(relocated!.querySelector('[data-collection-note-available]')).toHaveTextContent(duplicateNoteText);
+    await expect(locator.contextReads.length).toBeGreaterThan(readsBeforeReorder);
+    await expect(locator.listCursors).toHaveLength(listReadsBeforeContext);
+    for (const read of locator.contextReads) await expect(read).toEqual(pointRead);
+  },
+};
+
+function contextUnavailableAfterVisit(disposition: 'withdrawn' | 'private'): Story {
+  const fixture = exactCollectionShareFixture();
+  let history: PageStoryContext['router']['history'] | undefined;
+  function captureVisit({ router }: PageStoryContext) {
+    history = router.history;
+    return () => {
+      if (history === router.history) history = undefined;
+    };
+  }
+  return {
+    render: () => (
+      <PageStory
+        visitor={disposition === 'private' ? 'Signed In' : 'Signed Out'}
+        path={`${publicPath}?view=context&layout=list`}
+        prepareFixture={fixture.prepare}
+        onReady={captureVisit}
+      />
+    ),
+    play: async ({ canvas, canvasElement, userEvent }) => {
+      const [, occurrence] = await expectReadingOrder(canvasElement, [original.id, duplicate.id]);
+      await waitFor(() => expect(occurrence).toHaveFocus());
+      await expect(fixture.contextReads).toContainEqual(pointRead);
+      const subject = within(occurrence!).getByRole('link', { name: title, exact: true });
+      await userEvent.click(subject);
+      await waitFor(() => {
+        expect(history?.location.pathname).toContain(`/subjects/${duplicate.subjectId}/`);
+        expect(canvas.queryByRole('region', { name: m.library_collection_members() })).toBeNull();
+      });
+
+      const readsBeforeReturn = fixture.contextReads.length;
+      const denied = Promise.withResolvers<void>();
+      fixture.setDisposition(disposition, denied.promise);
+      try {
+        history!.back();
+        await waitFor(() => expect(fixture.contextReads.length).toBeGreaterThan(readsBeforeReturn));
+        await expect(canvas.queryByText(collection.title)).toBeNull();
+        await expect(canvas.queryByText(duplicateNoteText, { exact: true })).toBeNull();
+        await expect(canvas.queryByRole('region', { name: m.library_collection_members() })).toBeNull();
+      } finally {
+        denied.resolve();
+      }
+      await expectNoShareContent(await canvas.findByRole('main'));
+      for (const read of fixture.contextReads.slice(readsBeforeReturn)) {
+        await expect(read).toEqual({ ...pointRead, status: 404 });
+      }
+      await expect(fixture.listCursors).toHaveLength(0);
+    },
+  };
+}
+
+export const WithdrawnContextAfterVisit = contextUnavailableAfterVisit('withdrawn');
+export const PrivateContextAfterVisit = contextUnavailableAfterVisit('private');
