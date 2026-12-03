@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Locator, Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import { questionRealmOwnerScopes, seedBookReviewRealm } from '../../scripts/first-public-scope-fixture.ts';
@@ -40,6 +40,42 @@ async function openBook(page: Page, url: URL, label: string) {
   await browserExpect(page.getByRole('heading', { name: label, exact: true, level: 1 })).toBeVisible();
 }
 
+async function measureReviewViewport(review: Locator) {
+  await review.page().waitForLoadState('load');
+  return review.evaluate(async (link) => {
+    // Wait for the returning document to settle without scrolling or focusing its link from the harness.
+    const window = link.ownerDocument.defaultView!;
+    await link.ownerDocument.fonts.ready;
+    await new Promise<void>((resolve) =>
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())),
+    );
+    return new Promise<{
+      viewport: { width: number; height: number };
+      top: number;
+      bottom: number;
+      scrollY: number;
+      intersectionRatio: number;
+      navigation?: string;
+    }>((resolve) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        const navigation = window.performance.getEntriesByType('navigation')[0] as
+          | PerformanceNavigationTiming
+          | undefined;
+        resolve({
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          top: entry!.boundingClientRect.top,
+          bottom: entry!.boundingClientRect.bottom,
+          scrollY: window.scrollY,
+          intersectionRatio: entry!.intersectionRatio,
+          ...(navigation ? { navigation: navigation.type } : {}),
+        });
+      });
+      observer.observe(link);
+    });
+  });
+}
+
 nativeTest(
   'WEB-BOOK-NATIVE-REVIEW publishes from a Book and returns from the exact filtered review',
   300_000,
@@ -56,7 +92,8 @@ nativeTest(
       postId?: string;
       revisionId?: string;
       returnedPath?: string;
-    } = { source, status: 'FAIL', stage: 'seed the first-public Book and Realm' };
+      returnedViewports: Awaited<ReturnType<typeof measureReviewViewport>>[];
+    } = { source, status: 'FAIL', stage: 'seed the first-public Book and Realm', returnedViewports: [] };
     const contexts: BrowserContext[] = [];
     try {
       const editor = await stack.authPersona('editor');
@@ -179,57 +216,70 @@ nativeTest(
         },
       });
 
-      evidence.stage = 'find the exact published Thread from the same Book Reviews tab';
-      overview.searchParams.set('realm', realm.realmId);
-      await openBook(reviewer, overview, book.label);
-      const reviewsPath = subjectHref(book.id, book.label, 'en', 'reviews');
-      await reviewer.locator('[data-slot="view-tabs"] a[data-view="reviews"]').click();
-      await reviewer.waitForURL(
-        (url) => url.pathname === reviewsPath && url.searchParams.get('realm') === realm.realmId,
-      );
-      await hydrated(reviewer);
-      const search = reviewer.getByRole('searchbox', { name: 'Search review text', exact: true });
-      await search.fill(query);
-      await search.press('Enter');
-      await reviewer.waitForURL(
-        (url) =>
-          url.pathname === reviewsPath &&
-          url.searchParams.get('realm') === realm.realmId &&
-          url.searchParams.get('q') === query,
-      );
-      await hydrated(reviewer);
-      const filtered = reviewer.url();
-      const row = reviewer.locator('[data-slot="review-list"]').getByRole('link', { name: title, exact: true });
-      const rowHref = await row.getAttribute('href');
-      if (!rowHref) throw new Error('The matching Book review omitted its Thread link');
-      const target = new URL(rowHref, filtered);
-      expect(target.origin).toBe(overview.origin);
-      expect(target.pathname.split('/')[3]).toBe(threadId);
-      await row.focus();
-      await browserExpect(row).toBeFocused();
-      await row.press('Enter');
-      await reviewer.waitForURL((url) => url.origin === target.origin && url.pathname === target.pathname);
-      await hydrated(reviewer);
-      await browserExpect(reviewer.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible();
-      await browserExpect(
-        reviewer.locator(`[id="post-${opening.postId}"]`).getByText(body, { exact: true }),
-      ).toBeVisible();
-      const fromThread = await reviewer.locator('[data-slot="thread-subject-return"]').getAttribute('href');
-      if (!fromThread) throw new Error('The exact Thread omitted its filtered Subject return link');
-      const subjectReturn = new URL(fromThread, filtered);
-      expect(subjectReturn.origin).toBe(overview.origin);
-      expect(subjectReturn.pathname).toBe(reviewsPath);
-      expect(subjectReturn.searchParams.get('realm')).toBe(realm.realmId);
-      expect(subjectReturn.searchParams.get('q')).toBe(canonicalQuery);
+      for (const viewport of [
+        { width: 1280, height: 900 },
+        { width: 390, height: 844 },
+      ]) {
+        evidence.stage = `find the exact published Thread from the same Book Reviews tab at ${viewport.width}px`;
+        await reviewer.setViewportSize(viewport);
+        overview.searchParams.set('realm', realm.realmId);
+        await openBook(reviewer, overview, book.label);
+        const reviewsPath = subjectHref(book.id, book.label, 'en', 'reviews');
+        await reviewer.locator('[data-slot="view-tabs"] a[data-view="reviews"]').click();
+        await reviewer.waitForURL(
+          (url) => url.pathname === reviewsPath && url.searchParams.get('realm') === realm.realmId,
+        );
+        await hydrated(reviewer);
+        const search = reviewer.getByRole('searchbox', { name: 'Search review text', exact: true });
+        await search.fill(query);
+        await search.press('Enter');
+        await reviewer.waitForURL(
+          (url) =>
+            url.pathname === reviewsPath &&
+            url.searchParams.get('realm') === realm.realmId &&
+            url.searchParams.get('q') === query,
+        );
+        await hydrated(reviewer);
+        const filtered = reviewer.url();
+        const row = reviewer.locator('[data-slot="review-list"]').getByRole('link', { name: title, exact: true });
+        const rowHref = await row.getAttribute('href');
+        if (!rowHref) throw new Error('The matching Book review omitted its Thread link');
+        const target = new URL(rowHref, filtered);
+        expect(target.origin).toBe(overview.origin);
+        expect(target.pathname.split('/')[3]).toBe(threadId);
+        await row.focus();
+        await browserExpect(row).toBeFocused();
+        await row.press('Enter');
+        await reviewer.waitForURL((url) => url.origin === target.origin && url.pathname === target.pathname);
+        await hydrated(reviewer);
+        await browserExpect(reviewer.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible();
+        await browserExpect(
+          reviewer.locator(`[id="post-${opening.postId}"]`).getByText(body, { exact: true }),
+        ).toBeVisible();
+        const fromThread = await reviewer.locator('[data-slot="thread-subject-return"]').getAttribute('href');
+        if (!fromThread) throw new Error('The exact Thread omitted its filtered Subject return link');
+        const subjectReturn = new URL(fromThread, filtered);
+        expect(subjectReturn.origin).toBe(overview.origin);
+        expect(subjectReturn.pathname).toBe(reviewsPath);
+        expect(subjectReturn.searchParams.get('realm')).toBe(realm.realmId);
+        expect(subjectReturn.searchParams.get('q')).toBe(canonicalQuery);
 
-      evidence.stage = 'restore the filtered Book Reviews and its exact row on browser Back';
-      await reviewer.goBack({ waitUntil: 'domcontentloaded' });
-      await browserExpect(reviewer).toHaveURL(filtered);
-      await hydrated(reviewer);
-      await browserExpect(search).toHaveValue(canonicalQuery);
-      await browserExpect(row).toBeFocused();
-      const returned = new URL(reviewer.url());
-      evidence.returnedPath = `${returned.pathname}${returned.search}${returned.hash}`;
+        evidence.stage = `restore the filtered Book Reviews and its exact row on browser Back at ${viewport.width}px`;
+        await reviewer.goBack({ waitUntil: 'domcontentloaded' });
+        await browserExpect(reviewer).toHaveURL(filtered);
+        await hydrated(reviewer);
+        await browserExpect(search).toHaveValue(canonicalQuery);
+        await browserExpect(row).toBeFocused();
+        evidence.returnedViewports.push(await measureReviewViewport(row));
+        const returned = new URL(reviewer.url());
+        evidence.returnedPath = `${returned.pathname}${returned.search}${returned.hash}`;
+      }
+      evidence.stage = 'check that Back left the exact focused review within both viewports';
+      for (const { viewport, intersectionRatio } of evidence.returnedViewports)
+        expect(
+          intersectionRatio,
+          `Focused review in the ${viewport.width} × ${viewport.height} viewport`,
+        ).toBeGreaterThan(0);
       evidence.status = 'PASS';
     } finally {
       await Promise.allSettled(contexts.map((context) => context.close()));
