@@ -559,10 +559,15 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(withheld.reads.progress).toBe(1);
     await disclose(true);
     expect(await retained.revalidate()).toBe(false);
-    // The unresolved sweep advances and resets its exact cursor before it can revisit the restored row.
-    expect((await prepare()).matches).toEqual([true, 'not_proven']);
     const reactivated = await prepare([first, second], true);
     expect(reactivated.matches).toEqual([true, true]);
+    expect(await reactivated.revalidate()).toBe(true);
+
+    await disclose(false);
+    const stillWithheld = await observe(async () => (await prepare([first, second], true)).matches);
+    expect(stillWithheld.result).toEqual([true, 'not_proven']);
+    expect(stillWithheld.reads.progress).toBe(0);
+    await disclose(true);
 
     const original = (await activeRelease(f.db.pool))!;
     const alternate = {
