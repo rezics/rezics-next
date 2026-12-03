@@ -1,0 +1,95 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import {
+  catalogueWorkbenchCursor,
+  catalogueWorkbenchSubject,
+  earlierCatalogueReport,
+  prepareCatalogueWorkbenchFixture,
+  selectedCatalogueReport,
+} from '../../../kernel/fake/catalogue-workbench';
+import { workbenchQueueHref, workbenchSearch } from '../../../moderation/workbench-queue/scope';
+import { m } from '../../../paraglide/messages.js';
+import { deLocalizeUrl } from '../../../paraglide/runtime.js';
+import { PageStory, type PageStoryContext } from '../../page';
+import { queueViewports } from '../queues/fixtures';
+
+const origin = workbenchQueueHref(
+  workbenchSearch({ scope: 'catalogue', queue: 'reports', order: 'oldest', cursor: catalogueWorkbenchCursor }),
+);
+
+function prepareFixture() {
+  const releaseRequests = prepareStoryServerRequests();
+  const releaseResponses = prepareCatalogueWorkbenchFixture();
+  return () => {
+    releaseResponses();
+    releaseRequests();
+  };
+}
+
+const meta = {
+  title: 'Moderation/Reports/Book Catalogue Case',
+  id: 'pages-moderation-catalogue-workbench',
+  component: PageStory,
+  parameters: {
+    layout: 'fullscreen',
+    viewport: { options: queueViewports },
+    docs: {
+      description: {
+        component:
+          'The moderator opens one of two reports for the same book from a later queue page. Both application routes use synthetic Kernel responses.',
+      },
+    },
+  },
+  args: { visitor: 'Signed In', credentialMode: 'session', path: origin, prepareFixture },
+} satisfies Meta<typeof PageStory>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Queue: Story = {};
+
+let visit: PageStoryContext | undefined;
+function captureVisit(current: PageStoryContext) {
+  visit = current;
+  return () => {
+    if (visit === current) visit = undefined;
+  };
+}
+
+export const ExactCaseAndReturn: Story = {
+  tags: ['interaction'],
+  args: { onReady: captureVisit },
+  play: async ({ canvas, userEvent }) => {
+    const earlier = m.moderation_workbench_open_case({ id: earlierCatalogueReport.id });
+    const selected = m.moderation_workbench_open_case({ id: selectedCatalogueReport.id });
+    const openCase = await canvas.findByRole('link', { name: selected });
+    await expect(canvas.getByRole('link', { name: earlier })).toBeVisible();
+    openCase.focus();
+    await expect(openCase).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+
+    const report = await canvas.findByRole('article', { name: m.moderation_queue_submission() });
+    await expect(within(report).getByText(selectedCatalogueReport.id, { exact: true })).toBeVisible();
+    await expect(within(report).getByText(selectedCatalogueReport.evidence, { exact: true })).toBeVisible();
+    await expect(canvas.queryByText(earlierCatalogueReport.evidence, { exact: true })).not.toBeInTheDocument();
+    await expect(await canvas.findByText(catalogueWorkbenchSubject, { exact: true })).toBeVisible();
+    const router = visit?.router;
+    if (!router) throw new Error('The mounted Workbench router is unavailable.');
+    const location = () => deLocalizeUrl(new URL(router.state.location.publicHref, window.location.origin));
+    await expect(location().pathname).toBe('/moderation/catalogue');
+    await expect(location().searchParams.get('reportId')).toBe(selectedCatalogueReport.id);
+
+    router.history.back();
+    await expect(await canvas.findByRole('link', { name: selected })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: earlier })).toBeVisible();
+    await waitFor(() => {
+      expect(location().pathname).toBe('/moderation/workbench');
+      expect(location().searchParams.get('scope')).toBe('catalogue');
+      expect(location().searchParams.get('order')).toBe('oldest');
+      expect(location().searchParams.get('cursor')).toBe(catalogueWorkbenchCursor);
+    });
+    router.history.forward();
+    await expect(await canvas.findByText(selectedCatalogueReport.evidence, { exact: true })).toBeVisible();
+    await expect(location().searchParams.get('reportId')).toBe(selectedCatalogueReport.id);
+  },
+};
