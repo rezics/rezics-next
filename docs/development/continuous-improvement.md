@@ -66,7 +66,7 @@ signed-in Book route with 22 assertions. Phone touch selected the second range i
 return from another chapter restored the exact original range and focus. The controller verified source,
 remote cleanup, transport reaping and frozen worktree removal.
 
-### CI-ACCOUNT-01 · Find the data portability contact without signing in · P0
+### CI-ACCOUNT-01 · Find the data portability contact without signing in · installed verified, deployment open
 
 Accounts/Auth owns the first-public contact defined by the [account contract](../accounts.md).
 Source `e317a8442ee8` added the public Website footer and an anonymous Auth page that uses the same configured
@@ -75,10 +75,12 @@ contact as deletion review. Nine focused cases passed and all eight locales were
 assertions for valid, absent and invalid bindings. A `mx6ysndr-792e4079` passed 84 browser assertions for the
 ordinary Auth entries, exact contact parity with deletion review and access after account deletion and session
 removal. Auth fixture repair `d1b39c5eeb86` stopped the prior configured Worker before the ordinary mailto case.
-A `mx735oms-52858b94` passed three cases and 65 assertions in one process. The Website 303 has a focused BFF
-check. Published witness `bae7c3d96efc` activates the anonymous
-Website footer and reads the configured or unavailable state on the resulting Auth page. It still needs its own
-verdict. Public deployment is separate.
+A `mx735oms-52858b94` passed three cases and 65 assertions in one process. The installed Website and Auth
+witness `bae7c3d96efc` passed 23 assertions on A `mx73mls9-07f29ab9`. A fresh anonymous browser activated the
+ordinary Website footer, observed the Website's 303 to Auth without a session cookie, and reached Auth's 200 contact
+page. It found the exact configured link and, with the binding absent, the unavailable state without a link.
+The source and full check cleanup were verified. A reachable deployment and an operating production contact
+remain separate acceptance boundaries.
 
 ### 18C · Distinguish a private account profile from a dependency failure · P1
 
@@ -153,8 +155,10 @@ was interrupted by host pressure before the browser opened. A second production 
 two each. B `mx72eopg-527d4e1d` built and started the production Worker. The anonymous pinned revision
 download matched the native bytes and digests before private R2. The test then reached the real issuer's
 `/login` UI while its Reuse witness expected the `/signin` submission endpoint. The corrected fixture
-checks the exact issuer origin and `/login` page. The post-R2 download, reuse callback and withdrawal
-still need the combined installed receipt.
+checks the exact issuer origin and `/login` page. B `mx73h9hi-bfafb33f` completed the genuine Reuse sign-in,
+returned Bob to the same pinned public R1 and verified its disclosed body. It then stopped because Bob's
+private-route visit did not show either expected refusal message. Earlier native private reads denied Bob.
+The owning Web lane is verifying the mounted refusal. Post-R2 export and withdrawal remain unreached.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -266,8 +270,9 @@ original visible review. `cfe1b92d4da8` follows the actual counted Reviews tab a
 Public Atlas reproduced a lost focus after Back while the filter was restored. `966881d5e71a2` restores focus
 to the currently admitted exact review or to the region heading if that row is unavailable. Public Atlas at
 1280 and 390 pixels restored the exact filtered review's focus. That same-document preview left the focused
-link below the fold. The installed viewport behavior and combined native verdict remain open. The cited-edit
-and later-vote-change acceptance remains separate.
+link below the fold. Installed B `mx73h9hi-bfafb33f` seeded the Book, Realm and Board, then received 403 for
+the fixture's direct Board grant before the author and reader signed in. Book Web owns the ordinary review
+admission replay. The installed viewport behavior, cited edit and later vote change remain open.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
