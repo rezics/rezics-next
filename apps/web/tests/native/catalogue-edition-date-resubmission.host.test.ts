@@ -234,6 +234,7 @@ nativeTest(
       await ui(source).toHaveValue(citation);
       await ui(submit).toBeDisabled();
       expect(await traffic()).toHaveLength(0);
+      const beforeProposal = new Set((await list()).candidates.map(({ id }) => id));
 
       await review.click();
       await ui(submit).toBeEnabled();
@@ -248,7 +249,7 @@ nativeTest(
       await ui(proposed.getByRole('listitem').filter({ hasText: 'publication date' })).toBeVisible();
 
       const { candidates } = await list();
-      const newProposal = candidates.filter(({ id }) => id !== first.candidate && id !== alternate.candidate);
+      const newProposal = candidates.filter(({ id }) => !beforeProposal.has(id));
       expect(newProposal).toHaveLength(1);
       expect(newProposal[0]).toMatchObject({
         decision: null,
