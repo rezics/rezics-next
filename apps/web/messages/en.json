@@ -10393,6 +10393,7 @@
   "publication_add": "Add edition or release",
   "publication_back": "Back to work",
   "publication_choice_review": "This choice does not meet the current requirements. Check it, then change or remove it.",
+  "publication_choose_book": "Choose an existing book",
   "publication_citation": "Each assertion keeps its own evidence. An empty citation is left out and never copied to other facts.",
   "publication_continue": "Continue editing",
   "publication_definitions_review": "Requirements changed. Your draft is kept. Resolve the marked choices under the current requirements, then review and start again before creating the publication.",

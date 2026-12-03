@@ -9,7 +9,8 @@ import {
   readCreatedCatalogueSubject,
 } from '../../features/catalogue/create-subject-actions';
 import { relationTargetSearch } from '../../features/catalogue/relation-editor-search';
-import { publicationUuid } from '../../features/catalogue/publication-editor';
+import { publicationEditorSearch } from '../../features/catalogue/publication-editor-address';
+import { PublicationIsbnWorkPicker } from '../../features/catalogue/publication-isbn-work-picker';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -17,26 +18,36 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/catalogue/publication')({
-  validateSearch: (search: Record<string, unknown>) => ({
-    work: typeof search.work === 'string' && publicationUuid.test(search.work) ? search.work : '',
-  }),
+  validateSearch: publicationEditorSearch,
   head: ({ match }) =>
     pageHead({ title: m.publication_add(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: candidateSession(PublicationRoute),
 });
 
 function PublicationRoute() {
-  const { work } = Route.useSearch();
+  const { work, isbn } = Route.useSearch();
   const editorWork = useCatalogueLifetime('transport');
   const { state, csrfToken } = useSession();
   const locale = getLocale();
+  const navigate = (href: string) => window.location.assign(href);
+  if (isbn && !work)
+    return (
+      <PublicationIsbnWorkPicker
+        isbn={isbn}
+        locale={locale}
+        guest={state === 'signed-out'}
+        search={(text, signal) => relationTargetSearch(text, signal, locale, { type: { in: ['schema:Book'] } })}
+        onNavigate={navigate}
+      />
+    );
   return (
     <PublicationEditor
-      key={work}
+      key={JSON.stringify([work, isbn])}
       work={work}
+      initialIsbn={isbn}
       locale={locale}
       session={state}
-      onNavigate={(href) => window.location.assign(href)}
+      onNavigate={navigate}
       search={(text, signal) => relationTargetSearch(text, signal, locale)}
       transport={{
         load: () => loadPublicationEditor({ data: work }),

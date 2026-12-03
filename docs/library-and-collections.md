@@ -946,6 +946,10 @@ native order with its literal title and linked Subject identity, including the e
 is explicit. A local failure retains those bytes for retry within the same mounted capture. The focused Web export case
 covers title escaping, repeated Edition links, session capture refusal, and terminal public disclosure loss.
 
+Public ItemList and Markdown exports save Edition links using the active interface locale and the exact Edition Subject
+ID. The existing ID-only Subject route checks current readability and opens the localized Edition Overview after a
+title change.
+
 Decision: Revision-zero export admission requires the current owner's native logical built-in identity in read provenance; complete bounded dynamic reads emit unique Subject URLs in native order without occurrence identifiers or notes, while larger prepared consumption remains held for the final Members and export interfaces.
 
 Tracked-entry state actions retain unattempted targets for explicit per-entry recovery with their captured state,

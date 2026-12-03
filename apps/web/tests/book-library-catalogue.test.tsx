@@ -188,6 +188,50 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   expect(host.querySelector('[data-slot="book-catalogue-personal"] a[href*="type="]')).toBeNull();
 });
 
+test('Books offers an on-demand contribution only for the current complete empty ISBN result', async () => {
+  const normalized = '9780804429573';
+  const editions = bookEditions.slice(0, 2).map(({ id, labels }) => ({ id, label: labels.en! }));
+  const readIsbn = mock<ReadBookIsbn>()
+    .mockResolvedValueOnce({ state: 'unavailable' })
+    .mockResolvedValueOnce({ state: 'ready', complete: false, editions: [] })
+    .mockResolvedValueOnce({ state: 'ready', complete: true, editions: [] })
+    .mockResolvedValueOnce({ state: 'ready', complete: true, editions });
+  await render(<BookCataloguePage locale="ja" choices={readyChoices} readIsbn={readIsbn} />);
+
+  const user = userEvent.setup({ document });
+  const intake = host.querySelector('[data-slot="book-isbn-intake"]')!;
+  const input = intake.querySelector<HTMLInputElement>('input')!;
+  const contribution = () => intake.querySelector<HTMLAnchorElement>('a[href*="/catalogue/publication"]');
+  const status = () => intake.querySelector('[role="status"]')?.textContent;
+  const submit = () => act(async () => user.click(intake.querySelector('button[type="submit"]')!));
+  const options = { locale: 'ja' } as const;
+  const origin = window.location.href;
+
+  await act(async () => user.type(input, '0-8044-2957-x'));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await submit();
+    expect(status()).toBe(m.library_copy_lookup_unavailable({}, options));
+    expect(contribution()).toBeNull();
+  }
+
+  await submit();
+  expect(status()).toBe(m.search_no_results({}, options));
+  expect(contribution()?.textContent).toBe(m.publication_add({}, options));
+  expect(contribution()?.getAttribute('href')).toBe(`/ja/catalogue/publication?isbn=${normalized}`);
+  expect(window.location.href).toBe(origin);
+
+  await act(async () => user.type(input, ' '));
+  expect(contribution()).toBeNull();
+  await submit();
+  expect(contribution()).toBeNull();
+  expect([...intake.querySelectorAll('[data-isbn-edition] a:first-child')].map((link) => link.textContent)).toEqual(
+    editions.map(({ label }) => label),
+  );
+  expect(readIsbn.mock.calls.map(([isbn, locale]) => [isbn, locale])).toEqual(
+    Array.from({ length: 4 }, () => [normalized, 'ja']),
+  );
+});
+
 test('Books Back rechecks the ISBN and focuses the exact Edition or the withdrawal status', async () => {
   const [first, second] = bookEditions;
   const chosen = { id: first!.id, label: first!.labels.en! };

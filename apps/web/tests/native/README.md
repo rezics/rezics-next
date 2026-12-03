@@ -91,10 +91,11 @@ Run the focused checkout independently of the Studio author journey:
 bun apps/web/scripts/check.ts --host tests/native/hosted-book-resume.host.test.ts
 ```
 
-This witness seeds an exact publication, uses the signed-in phone viewport to enter from the work, saves a noninitial
-visible block, and opens Library Continue in a fresh tab. It requires the matching exact chapter and the saved block
-in the viewport without exposing the private block ID in the public URL. It neither opens Studio nor depends on the
-author journey's lifecycle or outcome.
+This witness seeds one Book, two distinct bibliographic Editions and a published chapter in the same isolated
+native stack. A signed-in phone visit submits the Book's title from Books, opens the exact Work and observes Back
+restore the typed Search. It selects the second Edition and follows its disclosed Work link into the Work's
+published catalogue. The existing saved-block journey opens Library Continue in a fresh tab and requires the same
+exact chapter and saved block in the viewport, with the private block ID absent from the public URL.
 
 ## Hosted Book author-to-reader journey
 

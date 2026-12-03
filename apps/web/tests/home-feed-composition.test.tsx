@@ -12,7 +12,10 @@ import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   createHomeFeedWindow,
+  homeFeedHistoryState,
+  homeFeedNavigationDescriptor,
   homeFeedViewer,
+  readHomeFeedNavigationDescriptor,
   type FeedInput,
   type HomeFeedResult,
 } from '../src/features/pages/home-feed-read';
@@ -1221,6 +1224,112 @@ test('Home hides the previous Continue page until the original session is read a
     await dom.restore();
   }
 });
+
+test.each(['same reader', 'confirmed sign-out', 'unavailable session'] as const)(
+  'Home holds the Following window through cold Back until it observes %s',
+  async (observation) => {
+    setLocale('en', { reload: false });
+    const fixture = await mountHomeFixture();
+    const { browser, host, root } = fixture;
+    const { sessionQuery } = await import('../src/session/query');
+    const client = new QueryClient();
+    const coldClient = new QueryClient();
+    const owner = { subject: 'viewer-a', csrfToken: 'csrf-a' };
+    const previousRequest = request;
+    const previousGet = env.SESSIONS.get;
+    const sessionRead = Promise.withResolvers<false | (typeof owner & { signedIn: true })>();
+    const frontier = { stream: 'following', cursor: 'older-visible-window' } satisfies FeedInput;
+    const publicPage = homeFeedStoryPage('en', false, 'mixed');
+    const followingPage = homeFeedStoryPage('en', true, 'following');
+    const discussion = followingPage.feedItems.find((item) => item.destination.kind === 'thread')!;
+    const feedCalls: { authorization: string | null; stream: string | null; cursor: string | null }[] = [];
+    const link = () =>
+      host.querySelector(`[data-feed-id="${discussion.id}"] a[data-slot="list-row-link"]`)?.getAttribute('href');
+    const historyInput = () => readHomeFeedNavigationDescriptor(browser.history.state, browser.location, 'en')?.input;
+    const mount = (queryClient: QueryClient) =>
+      act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <Home />
+          </QueryClientProvider>,
+        );
+      });
+
+    try {
+      request = new Request('https://rezics.example/en', {
+        headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+      });
+      env.SESSIONS.get = () => ({ ...previousGet(), signedIn: () => sessionRead.promise });
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const call = new Request(input, init);
+        const url = new URL(call.url);
+        expect(url.pathname).toBe('/v1/feedItems');
+        const authorization = call.headers.get('authorization');
+        const stream = url.searchParams.get('stream');
+        const cursor = url.searchParams.get('cursor');
+        feedCalls.push({ authorization, stream, cursor });
+        return Response.json(
+          authorization && stream === frontier.stream && cursor === frontier.cursor
+            ? { ...followingPage, feedItems: [discussion] }
+            : publicPage,
+          { headers: { 'cache-control': 'private, no-store' } },
+        );
+      }) as typeof fetch;
+      for (const queryClient of [client, coldClient]) {
+        queryClient.setQueryData(homePageQuery('en').queryKey, {
+          feed: { state: 'ready', page: publicPage },
+          origin: browser.location.origin,
+        });
+      }
+      client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', ...owner });
+      const entry = homeFeedHistoryState(
+        { __TSR_index: 2 },
+        homeFeedNavigationDescriptor(frontier, browser.location, 'en'),
+      );
+      browser.history.replaceState(entry, '');
+      await mount(client);
+      const destination = link();
+      expect(destination).toStartWith(`/en/threads/${discussion.key.id}/`);
+
+      // Back restores the saved entry into a fresh Home mount with an empty session cache.
+      await act(async () => root.render(null));
+      browser.history.pushState({ __TSR_index: 3 }, '', destination!);
+      browser.history.back();
+      expect(browser.history.state).toEqual(entry);
+      feedCalls.length = 0;
+      await mount(coldClient);
+      expect(coldClient.getQueryState(sessionQuery.queryKey)?.status).toBe('pending');
+      expect(browser.history.state).toEqual(entry);
+      expect(link()).toBeUndefined();
+      expect(feedCalls).toEqual([]);
+
+      const pending = coldClient.getQueryCache().find({ queryKey: sessionQuery.queryKey })?.promise;
+      await act(async () => {
+        if (observation === 'unavailable session') sessionRead.reject(new Error('Session unavailable'));
+        else sessionRead.resolve(observation === 'same reader' ? { signedIn: true, ...owner } : false);
+        await pending;
+      });
+      if (observation === 'same reader') {
+        expect(feedCalls).toEqual([{ authorization: 'Bearer private-token', ...frontier }]);
+        expect(historyInput()).toEqual(frontier);
+        expect(link()).toBe(destination);
+      } else {
+        expect(feedCalls).toEqual([]);
+        expect(historyInput()).toEqual(observation === 'confirmed sign-out' ? { stream: 'home' } : frontier);
+        expect(browser.history.state.__TSR_index).toBe(2);
+        expect(link()).toBeUndefined();
+      }
+    } finally {
+      sessionRead.resolve(false);
+      await fixture.close();
+      client.clear();
+      coldClient.clear();
+      env.SESSIONS.get = previousGet;
+      request = previousRequest;
+      globalThis.fetch = liveFetch;
+    }
+  },
+);
 
 test('Default Home keeps question details optional and recovers partial, refused and expired selections in place', async () => {
   setLocale('en', { reload: false });

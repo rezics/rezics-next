@@ -754,7 +754,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     if (!chosen.length) continue;
     // A document-valued property contributes only its selected public candidate to the page.
     const documents = chosen.flatMap((statement) =>
-      statement.value.type === 'value' &&
+      statement.value?.type === 'value' &&
       statement.property.data_type === 'document' &&
       isRecord(statement.value.content) &&
       typeof statement.value.content.language === 'string'
@@ -764,7 +764,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     if (documents.length > 1) {
       const language = pickLanguage(documents, options.locale, original);
       chosen = chosen.filter((statement) => {
-        const content = statement.value.content;
+        const content = statement.value?.content;
         return !isRecord(content) || content.language === language;
       });
     }
@@ -774,8 +774,10 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     const blocked = translator && translator.state !== 'admitted' ? translator.state : undefined;
     const preview = blocked ? [] : options.overview && !translator ? chosen.slice(0, 3) : chosen;
     const values = preview.flatMap((statement) => {
-      // A value the page cannot present, such as a language with no name, stays out of the reading view.
-      const value = translator ? (
+      const snakValue = statement.value;
+      const value = !snakValue ? (
+        <span>{m.candidate_value_unavailable({}, { locale: options.locale as never })}</span>
+      ) : translator ? (
         <EditionTranslatorCredit
           edition={read.subject}
           statement={statement}
@@ -787,9 +789,10 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ) : (
         presentable(statement)
       );
+      // A value the page cannot present, such as a language with no name, stays out of the reading view.
       if (value === null) return [];
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
-      const content = statement.value.type === 'value' ? statement.value.content : undefined;
+      const content = snakValue?.type === 'value' ? snakValue.content : undefined;
       if (!gated) {
         for (const reference of statement.references) {
           for (const part of reference.parts) {
@@ -870,6 +873,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             locale={options.locale}
           />
           {(() => {
+            if (!snakValue) return null;
             const bound = bindDisclosedClassificationAssociation({
               subjectId: read.subject.id,
               contextId: read.subject.context,
@@ -891,7 +895,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           tabIndex={read.subject.type === 'schema:Recipe' ? -1 : undefined}
           className="space-y-2 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center"
         >
-          {statement.value.type === 'value' && statement.property.data_type === 'media' ? (
+          {snakValue?.type === 'value' && statement.property.data_type === 'media' ? (
             <>
               <SubjectArtworkDisclosure
                 identity={JSON.stringify([read.subject.id, read.subject.context, options.locale, statement])}

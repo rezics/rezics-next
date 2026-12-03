@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import recordedSubject from '../src/kernel/recorded/subject.json';
 import { loadEditableCollectionPage } from '../src/library/collection-load';
 import type { SessionEnv } from '../src/session/client';
+import { loadSubject } from '../src/subject/load-subject';
 import {
   captureCollectionExport,
   CollectionExportAttempt,
@@ -120,6 +122,64 @@ test('Markdown checklist uses terminal public Edition links in occurrence order 
     state: 'unavailable',
   });
   expect(reads).toBe(2);
+});
+
+test('saved public ItemList and Markdown Edition links recover the current localized Overview after a rename', async () => {
+  const source = native();
+  const id = '0193c000-0000-7000-8000-000000000001';
+  const locale = 'fr';
+  const subject = { id, label: 'Reviews', type: 'bf:Instance' };
+  source.state.members = members.map((member) => ({ ...member, subject }));
+  const capture = captureCollectionExport(await source.page())!;
+  const exportContext = { ...context, locale } as const;
+  const itemList = await loadCollectionExport(source.client, request, {}, capture, exportContext);
+  const markdown = await loadCollectionExport(source.client, request, {}, capture, exportContext, 'markdown');
+  if (itemList.state !== 'complete' || markdown.state !== 'complete') throw new Error('Expected both saved exports');
+
+  const savedHref = `${context.origin}/${locale}/subjects/${id}`;
+  const items = JSON.parse(itemList.file.text).itemListElement;
+  const lines = markdown.file.text.split('\n');
+  expect(items).toEqual([
+    { '@type': 'ListItem', identifier: 'one', position: 1, description: 'Note one', url: savedHref },
+    { '@type': 'ListItem', identifier: 'two', position: 2, description: 'Note two', url: savedHref },
+  ]);
+  expect(lines).toEqual([`- [ ] [Reviews](<${savedHref}>)`, `- [ ] [Reviews](<${savedHref}>)`]);
+
+  // Follow the saved links through the same anonymous Subject read as the ID-only route.
+  let withdrawn = false;
+  const reader = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      expect(request.headers.get('authorization')).toBeNull();
+      expect(new URL(request.url).pathname).toBe(`/v1/subjects/${id}`);
+      if (withdrawn) return Response.json({ code: 'not_found' }, { status: 404 });
+      return Response.json({
+        ...recordedSubject,
+        subject: {
+          ...recordedSubject.subject,
+          id,
+          type: subject.type,
+          labels: { en: 'Different English Title', fr: 'The City Reader, 2nd Edition' },
+        },
+        summary: { ...recordedSubject.summary, types: ['bf:Instance'] },
+      });
+    },
+  });
+  const links = [items[1].url as string, lines[1]!.match(/<([^>]+)>/)![1]!];
+  for (const href of links) {
+    const [, savedLocale, , savedId] = new URL(href).pathname.split('/');
+    expect(savedLocale).toBe(locale);
+    const result = await loadSubject(reader, savedId!, savedLocale as typeof locale);
+    expect(result).toMatchObject({
+      kind: 'subject',
+      value: { id, href: `/${locale}/subjects/${id}/the-city-reader-2nd-edition` },
+    });
+  }
+  withdrawn = true;
+  for (const href of links) {
+    const [, savedLocale, , savedId] = new URL(href).pathname.split('/');
+    expect(await loadSubject(reader, savedId!, savedLocale as typeof locale)).toEqual({ kind: 'missing' });
+  }
 });
 
 test('malformed and noncanonical captured addresses return unavailable before native reads', async () => {
