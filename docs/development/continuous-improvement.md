@@ -25,10 +25,15 @@ and selected in CI-VERIFY-01. Accept the second exact Range and restored focus i
 
 ### CI-VERIFY-01 · Hosted Book browser admission · P1
 
-Supermanager owns the check-runner repair. The old run stopped before browser start at the prepared file limit. The current
-producer and readers share the bounded inventory contract. Fix `0cecd49aa6ba` is published with 54 focused tests passed.
-One managed Web run covers both the Hosted Book publication journey and CI-READ-01. Accept a valid prepared receipt above
-the former limit, actual browser assertions and terminal custody. Coordinate any subsequent product failures with their owners.
+Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
+`mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. The Web build then stopped at the Collection
+member route before either browser case. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-01.
+
+### CI-WEB-01 · Web build at the public Collection member route · P0
+
+Supermanager owns the route split fix at `3fe518fae84f`. The installed compiler regression failed on the original
+route and passed with the blocking disclosure loader in the route module and the member view lazy. Accept the
+complete production Web build. Use that same build for the existing Hosted Book and Reader browser cases.
 
 ### CI-RESEARCH-01 · Moderation and Hosted Book precedents · published
 
@@ -36,8 +41,13 @@ The independent BrowserOS research is registered and published at `9b9d274eb2cd`
 transfer decisions are in the [Discourse, Drupal and Pressbooks report](../research/continuous-improvement-precedents.md).
 The Moderation and Reader lanes can use its proposed acceptance without waiting for another study.
 
-### CI-RESEARCH-02 · Moderation review measurements · dispatched
+### CI-RESEARCH-02 · Moderation review measurements · published
 
-The same research owner is comparing real queues and audit implementations. Define local labelled controls and denominators
-for review delay, false positives, duplicate delivery and authority changes. This depends on the existing research and the
-evolving CI-MOD-01 contract. Keep provider activation and product policy with their owners.
+The [measurement study](../research/moderation-review-measurement-codex.md) is published at `abd980fac7f0`.
+Its synthetic control shows how completed-case timing can improve while review coverage and wait worsen. The next
+moderation comparison needs an actual CI-MOD-01 candidate and paired cases that include unreviewed signals.
+
+### CI-RESEARCH-03 · Exact public Collection links · dispatched
+
+The research owner is comparing stable occurrence identity, sender context and withdrawal in mature open-source
+collections. The current REZICS member route and its original authority contract are the baseline.
