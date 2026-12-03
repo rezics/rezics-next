@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { accountHref } from '../subject/subject-href';
 import { actOnCatalogueReport, type CatalogueReportCommand } from './catalogue-reports-actions';
 import {
   CATALOGUE_REPORTS_LIMIT,
@@ -10,6 +12,8 @@ import {
   loadCatalogueSubject,
   prepareCatalogueReportsRead,
   type CatalogueReport,
+  type CatalogueReportInput,
+  type CatalogueReportKind,
   catalogueReportsReadKey,
   type CatalogueReportsRead,
   type CatalogueReportsReader,
@@ -20,9 +24,11 @@ import { ModerationDisclosure, ModerationReadNotice } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
-export function catalogueReportsSearch(search: Record<string, unknown>): { cursor?: string; reportId?: string } {
-  if (search.reportId !== undefined) return { reportId: typeof search.reportId === 'string' ? search.reportId : '' };
-  return typeof search.cursor === 'string' ? { cursor: search.cursor } : {};
+export function catalogueReportsSearch(search: Record<string, unknown>): CatalogueReportInput {
+  const filter = search.targetKind === 'account' ? ({ targetKind: 'account' } as const) : {};
+  if (search.reportId !== undefined)
+    return { ...filter, reportId: typeof search.reportId === 'string' ? search.reportId : '' };
+  return typeof search.cursor === 'string' ? { ...filter, cursor: search.cursor } : filter;
 }
 
 export type CatalogueReportsViewProps = {
@@ -36,6 +42,8 @@ export type CatalogueReportsViewProps = {
   onRefresh: () => void;
   onNext: (cursor: string) => void;
   onRestart: () => void;
+  targetKind?: CatalogueReportKind;
+  onSelectKind?: (kind: CatalogueReportKind) => void;
 };
 
 function dateLabel(value: string) {
@@ -76,6 +84,8 @@ export function CatalogueReportsView({
   onRefresh,
   onNext,
   onRestart,
+  targetKind = 'subject',
+  onSelectKind,
 }: CatalogueReportsViewProps) {
   if (page.state !== 'loaded') {
     const message =
@@ -89,10 +99,13 @@ export function CatalogueReportsView({
     const recovering = page.state !== 'loading' && page.state !== 'denied';
     const restart = page.state === 'stale';
     return (
-      <main
+      <section
         className={`mx-auto w-full ${page.state === 'loading' ? 'max-w-6xl' : 'max-w-3xl'} space-y-4 px-4 py-6 sm:px-8 sm:py-10`}
+        aria-labelledby="catalogue-reports-heading"
       >
-        <h1 className="text-2xl font-semibold">{m.moderation_reports_heading()}</h1>
+        <h1 id="catalogue-reports-heading" className="text-2xl font-semibold">
+          {m.moderation_reports_heading()}
+        </h1>
         <ModerationReadNotice message={message} role={recovering ? 'alert' : 'status'} busy={page.state === 'loading'}>
           {recovering ? (
             <Button type="button" onClick={restart ? onRestart : onRetryPage}>
@@ -100,7 +113,7 @@ export function CatalogueReportsView({
             </Button>
           ) : null}
         </ModerationReadNotice>
-      </main>
+      </section>
     );
   }
 
@@ -116,6 +129,9 @@ export function CatalogueReportsView({
     </Button>
   ) : null;
   const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const selecting = page.action.state === 'sending' || page.action.state === 'uncertain';
+  const subjectSelected = selected?.target.kind === 'subject';
+  const accountMayDismiss = page.account?.state === 'loaded' && page.account.canDismiss;
   const canRestore =
     page.subject.state === 'unavailable' || (page.subject.state === 'changed' && page.subject.visibility !== 'visible');
   const failedText =
@@ -130,10 +146,32 @@ export function CatalogueReportsView({
             : m.report_unavailable();
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10" aria-labelledby="catalogue-reports-heading">
+    <section
+      className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10"
+      aria-labelledby="catalogue-reports-heading"
+    >
       <h1 id="catalogue-reports-heading" className="text-2xl font-semibold">
         {m.moderation_reports_heading()}
       </h1>
+      {onSelectKind ? (
+        <nav aria-label={m.moderation_scope_label()} className="mt-4 flex flex-wrap gap-2">
+          {(['subject', 'account'] as const).map((kind) => (
+            <Button
+              key={kind}
+              type="button"
+              variant={kind === targetKind ? 'secondary' : 'outline'}
+              aria-pressed={kind === targetKind}
+              disabled={selecting}
+              className="h-auto min-h-11 whitespace-normal"
+              onClick={() => {
+                if (kind !== targetKind) onSelectKind(kind);
+              }}
+            >
+              {kind === 'subject' ? m.catalogue_reports_subject_reports() : m.catalogue_reports_account_reports()}
+            </Button>
+          ))}
+        </nav>
+      ) : null}
       {page.reports.length === 0 ? (
         <p className="mt-6 text-muted-foreground">
           {page.next ? m.moderation_queue_empty_next() : m.moderation_reports_empty()}
@@ -148,7 +186,7 @@ export function CatalogueReportsView({
                 variant={report.id === page.selectedId ? 'secondary' : 'outline'}
                 aria-pressed={report.id === page.selectedId}
                 onClick={() => onSelect(report.id)}
-                className="grid h-auto min-h-7 w-full gap-1 whitespace-normal p-3 text-start"
+                className="grid h-auto min-h-11 w-full gap-1 whitespace-normal break-all p-3 text-start"
               >
                 <span className="font-medium">{report.target.id}</span>
                 <span className="text-sm text-muted-foreground">
@@ -183,40 +221,81 @@ export function CatalogueReportsView({
                     </div>
                   ) : null}
                 </dl>
-                <section className="mt-6 rounded-xl bg-muted/50 p-4" aria-label={m.catalogue_reports_current_subject()}>
-                  <h3 className="font-semibold">{m.catalogue_reports_current_subject()}</h3>
-                  {page.subject.state === 'loading' || page.subject.state === 'idle' ? (
-                    <p role="status" className="mt-2 text-sm text-muted-foreground">
-                      {m.moderation_queue_loading()}
-                    </p>
-                  ) : page.subject.state === 'loaded' ? (
-                    <div className="mt-2 break-words text-sm">
-                      <p className="font-medium">{page.subject.subject.label}</p>
-                      {page.subject.subject.description ? (
-                        <p className="mt-1 whitespace-pre-wrap">{page.subject.subject.description}</p>
-                      ) : null}
-                      <p className="text-muted-foreground">{page.subject.subject.type}</p>
-                      <p className="break-all text-muted-foreground">{page.subject.subject.id}</p>
-                    </div>
-                  ) : page.subject.state === 'error' ? (
-                    <div className="mt-2">
-                      <p role="alert" className="text-sm text-muted-foreground">
-                        {m.moderation_appeals_read_unavailable()}
+                {subjectSelected ? (
+                  <section
+                    className="mt-6 rounded-xl bg-muted/50 p-4"
+                    aria-label={m.catalogue_reports_current_subject()}
+                  >
+                    <h3 className="font-semibold">{m.catalogue_reports_current_subject()}</h3>
+                    {page.subject.state === 'loading' || page.subject.state === 'idle' ? (
+                      <p role="status" className="mt-2 text-sm text-muted-foreground">
+                        {m.moderation_queue_loading()}
                       </p>
-                      <Button className="mt-2" size="sm" variant="outline" onClick={onRetrySubject}>
-                        {m.moderation_queue_retry()}
-                      </Button>
-                    </div>
-                  ) : page.subject.state === 'changed' ? (
-                    <p role="status" className="mt-2 text-sm">
-                      {m.catalogue_reports_visibility_confirmed({
-                        visibility: reportVisibilityLabel(page.subject.visibility),
-                      })}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">{m.moderation_target_unavailable()}</p>
-                  )}
-                </section>
+                    ) : page.subject.state === 'loaded' ? (
+                      <div className="mt-2 break-words text-sm">
+                        <p className="font-medium">{page.subject.subject.label}</p>
+                        {page.subject.subject.description ? (
+                          <p className="mt-1 whitespace-pre-wrap">{page.subject.subject.description}</p>
+                        ) : null}
+                        <p className="text-muted-foreground">{page.subject.subject.type}</p>
+                        <p className="break-all text-muted-foreground">{page.subject.subject.id}</p>
+                      </div>
+                    ) : page.subject.state === 'error' ? (
+                      <div className="mt-2">
+                        <p role="alert" className="text-sm text-muted-foreground">
+                          {m.moderation_appeals_read_unavailable()}
+                        </p>
+                        <Button className="mt-2" size="sm" variant="outline" onClick={onRetrySubject}>
+                          {m.moderation_queue_retry()}
+                        </Button>
+                      </div>
+                    ) : page.subject.state === 'changed' ? (
+                      <p role="status" className="mt-2 text-sm">
+                        {m.catalogue_reports_visibility_confirmed({
+                          visibility: reportVisibilityLabel(page.subject.visibility),
+                        })}
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted-foreground">{m.moderation_target_unavailable()}</p>
+                    )}
+                  </section>
+                ) : (
+                  <section className="mt-6 rounded-xl bg-muted/50 p-4">
+                    <dl className="text-sm">
+                      <dt className="font-semibold">{m.lifecycle_account_id()}</dt>
+                      <dd className="mt-1 break-all">{selected.target.id}</dd>
+                    </dl>
+                    {page.account?.state === 'loading' ? (
+                      <p role="status" className="mt-2 text-sm text-muted-foreground">
+                        {m.moderation_queue_loading()}
+                      </p>
+                    ) : null}
+                    {page.account?.state === 'error' ? (
+                      <ModerationReadNotice message={m.report_unavailable()} role="alert">
+                        <Button type="button" variant="outline" onClick={onRetrySubject}>
+                          {m.moderation_queue_retry()}
+                        </Button>
+                      </ModerationReadNotice>
+                    ) : null}
+                    {page.account?.state === 'loaded' &&
+                      (page.account.profile ? (
+                        <dl className="mt-3 text-sm">
+                          <dt className="font-semibold">{m.moderation_current_target_label()}</dt>
+                          <dd className="mt-1 break-all">
+                            <a
+                              className="text-primary underline underline-offset-4"
+                              href={accountHref(getLocale(), page.account.profile.handle)}
+                            >
+                              {page.account.profile.displayName && `${page.account.profile.displayName} · `}@
+                              {page.account.profile.handle}
+                            </a>
+                          </dd>
+                        </dl>
+                      ) : (
+                        <p className="mt-2 text-sm text-muted-foreground">{m.moderation_target_unavailable()}</p>
+                      ))}
+                  </section>
+                )}
                 {!page.command && page.action.state === 'uncertain' ? (
                   <div className="mt-5">
                     <p role="alert" className="text-sm text-destructive">
@@ -260,7 +339,7 @@ export function CatalogueReportsView({
                     {m.moderation_queue_refresh()}
                   </Button>
                 ) : null}
-                {selected.outcome === null ? (
+                {selected.outcome === null && (subjectSelected || accountMayDismiss) ? (
                   <Button
                     className="mt-5"
                     type="button"
@@ -271,7 +350,7 @@ export function CatalogueReportsView({
                     {m.moderation_dismiss()}
                   </Button>
                 ) : null}
-                {selected.outcome === null && page.subject.state === 'loaded' ? (
+                {subjectSelected && selected.outcome === null && page.subject.state === 'loaded' ? (
                   <fieldset className="mt-6 grid gap-3 border-t pt-5" disabled={locked}>
                     <label className="grid gap-2 text-sm font-medium">
                       {m.moderation_reason_label()}
@@ -286,7 +365,7 @@ export function CatalogueReportsView({
                     </Button>
                   </fieldset>
                 ) : null}
-                {canRestore && (selected.outcome === null || selected.outcome === 'actioned') ? (
+                {subjectSelected && canRestore && (selected.outcome === null || selected.outcome === 'actioned') ? (
                   <fieldset className="mt-6 grid gap-3 border-t pt-5" disabled={locked}>
                     <label className="grid gap-2 text-sm font-medium">
                       {m.moderation_reason_label()}
@@ -314,8 +393,12 @@ export function CatalogueReportsView({
                       <dd className="mt-1 break-all">{page.command.report.id}</dd>
                     </div>
                     <div>
-                      <dt className="font-medium">{m.catalogue_reports_current_subject()}</dt>
-                      <dd className="mt-1 break-all">{page.command.input.subjectId}</dd>
+                      <dt className="font-medium">
+                        {page.command.report.target.kind === 'account'
+                          ? m.lifecycle_account_id()
+                          : m.catalogue_reports_current_subject()}
+                      </dt>
+                      <dd className="mt-1 break-all">{page.command.report.target.id}</dd>
                     </div>
                     {'reason' in page.command.input ? (
                       <div>
@@ -396,7 +479,7 @@ export function CatalogueReportsView({
           {m.moderation_queue_next_hint()}
         </p>
       ) : null}
-    </main>
+    </section>
   );
 }
 
@@ -407,6 +490,7 @@ export function CatalogueReportsCurrent({
   action,
   onNext,
   onRestart,
+  onSelectKind,
 }: {
   initial: CatalogueReportsRead;
   readPage: CatalogueReportsReader;
@@ -414,6 +498,7 @@ export function CatalogueReportsCurrent({
   action: CatalogueReportCommand;
   onNext: (cursor: string) => void;
   onRestart: () => void;
+  onSelectKind?: (kind: CatalogueReportKind) => void;
 }) {
   const cache = useQueryClient();
   const [original] = useState({ cache, initial, readPage, readSubject, action });
@@ -442,6 +527,7 @@ export function CatalogueReportsCurrent({
       onRefresh={journey.refresh}
       onNext={onNext}
       onRestart={onRestart}
+      {...(onSelectKind ? { onSelectKind, targetKind: initial.targetKind ?? 'subject' } : {})}
     />
   );
 }
@@ -451,13 +537,14 @@ const nativeAction: CatalogueReportCommand = async (input) => actOnCatalogueRepo
 export function CatalogueReportsVisit({
   cursor,
   reportId,
+  targetKind,
   onNext,
   onRestart,
-}: {
-  cursor?: string;
-  reportId?: string;
+  onSelectKind,
+}: CatalogueReportInput & {
   onNext: (cursor: string) => void;
   onRestart: () => void;
+  onSelectKind: (kind: CatalogueReportKind) => void;
 }) {
   const cache = useQueryClient();
   const [visit, setVisit] = useState<{ initial: CatalogueReportsRead; readPage: CatalogueReportsReader } | null>(null);
@@ -475,8 +562,10 @@ export function CatalogueReportsVisit({
         async (data) => loadCatalogueReports({ data }),
         controller.signal,
         input.reportId,
+        input.targetKind,
       );
-    void pageReader(reportId === undefined ? (cursor ? { cursor } : {}) : { reportId })
+    const selection = reportId === undefined ? (cursor ? { cursor } : {}) : { reportId };
+    void pageReader(targetKind ? { ...selection, targetKind } : selection)
       .then((initial) => {
         if (current) setVisit({ initial, readPage: pageReader });
       })
@@ -487,7 +576,7 @@ export function CatalogueReportsVisit({
       current = false;
       controller.abort();
     };
-  }, [cache, cursor, reportId, readAttempt]);
+  }, [cache, cursor, reportId, targetKind, readAttempt]);
   if (readError)
     return (
       <CatalogueReportsView
@@ -522,13 +611,14 @@ export function CatalogueReportsVisit({
     loadCatalogueSubject({ data: { subjectId, reportId } });
   return (
     <CatalogueReportsCurrent
-      key={visit.initial.readerBinding?.id ?? catalogueReportsReadKey(cursor, reportId)}
+      key={visit.initial.readerBinding?.id ?? catalogueReportsReadKey(cursor, reportId, targetKind)}
       initial={visit.initial}
       readPage={visit.readPage}
       readSubject={readSubject}
       action={nativeAction}
       onNext={onNext}
       onRestart={onRestart}
+      {...(reportId === undefined ? { onSelectKind } : {})}
     />
   );
 }

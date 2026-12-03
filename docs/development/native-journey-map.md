@@ -21,3 +21,7 @@ when selecting the smallest real proof. No route listed here implies public acti
 This initial pass does not enumerate all routes. For other product modules and extension surfaces, keep their
 existing [Goal inventory](../goals/README.md) and applicable API, work, access, restore and performance evidence
 explicit; add missing scenario bindings next to their owners rather than inferring them from this table.
+
+The [W29/W31 Web host suite](../../apps/web/tests/native/first-public-community.host.test.ts) also contains the
+focused CI-QA-01 Realm question selection. The keyboard and touch walks check the edited Post from Inbox and the
+selected historical revision from the Answered Board, including both list returns.

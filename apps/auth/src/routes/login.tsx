@@ -640,6 +640,11 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             <a href={`/signup${query}`} onClick={navigate}>
               {m.auth_login_signup()}
             </a>
+            {!stepUp ? (
+              <a href="/privacy-contact" onClick={navigate}>
+                {m.auth_privacy_contact_heading()}
+              </a>
+            ) : null}
           </AuthHelp>
         </div>
       </AuthTaskSection>

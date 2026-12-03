@@ -1,7 +1,15 @@
 import { knowledgeAuthoringImageSelection } from './media';
 import { KnowledgeDetails, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
 import { KnowledgePublicationReaderLink } from './publication-return';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { KnowledgeReferenceBody, KnowledgeReuseProvenance } from './reference-view';
 import { m } from '../paraglide/messages.js';
@@ -19,6 +27,7 @@ import {
   type KnowledgePublicationPreviewResult,
   type KnowledgePublicationReceipt,
   type KnowledgePublicationResult,
+  type KnowledgePublicationSelection,
 } from './publication';
 
 type PreviewDocument = Extract<KnowledgePublicationPreviewResult, { state: 'ready' }>['preview']['document'];
@@ -41,6 +50,10 @@ export type KnowledgePublicationOperations = Readonly<{
     address: { notebookId: string; documentId: string },
     expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
   ) => Promise<KnowledgePrivateVisitRead>;
+  readPublishedRevision?: (
+    selection: KnowledgePublicationSelection,
+    expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
+  ) => Promise<string | null>;
   preview?: (
     input: KnowledgePublicationPreviewInput,
     expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
@@ -148,7 +161,41 @@ export function KnowledgePublicationPanel({
     receipt && (receipt.before === observation || receipt.value.publicationId === head.publicationId)
       ? receipt.value
       : null;
+  const { documentId, publicationId } = head;
+  const { viewer, csrfToken } = binding;
+  const { readPublishedRevision } = operations;
+  const selection = useMemo(
+    () =>
+      publicationId && readPublishedRevision
+        ? { request: { documentId, publicationId, locale }, expected: { viewer, csrfToken }, readPublishedRevision }
+        : null,
+    [documentId, publicationId, locale, viewer, csrfToken, readPublishedRevision],
+  );
+  const [observedSelection, setObservedSelection] = useState<{
+    selection: NonNullable<typeof selection>;
+    revisionId: string;
+  } | null>(null);
+  const publishedRevisionId = currentReceipt
+    ? currentReceipt.revisionId
+    : observedSelection?.selection === selection
+      ? observedSelection.revisionId
+      : null;
+  const publishedId = currentReceipt ? currentReceipt.publicationId : publicationId;
   const unresolved = !!intent;
+
+  useEffect(() => {
+    if (!selection || currentReceipt) return;
+    let cancelled = false;
+    void selection.readPublishedRevision(selection.request, selection.expected).then(
+      (revisionId) => {
+        if (!cancelled && revisionId) setObservedSelection({ selection, revisionId });
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [selection, currentReceipt]);
 
   useEffect(() => {
     active.current = true;
@@ -557,52 +604,39 @@ export function KnowledgePublicationPanel({
           {readMessage}
         </p>
       ) : null}
-      {head.publicationId !== null && !currentReceipt ? (
+      {publishedId !== null && publishedRevisionId === null ? (
         <p className="text-sm font-medium">{m.knowledge_workspace_publication_selected({}, options)}</p>
       ) : null}
-      {currentReceipt ? (
+      {publishedId !== null && publishedRevisionId !== null ? (
         <div className="min-w-0 space-y-3">
-          {currentReceipt.publicationId !== null && currentReceipt.revisionId !== null ? (
-            <>
-              <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
-                <dl className="grid gap-4 sm:grid-cols-2">
-                  <KnowledgeValue
-                    label={m.knowledge_publication_identity({}, options)}
-                    value={currentReceipt.publicationId}
-                    exact
-                  />
-                  <KnowledgeValue
-                    label={m.knowledge_private_revision({}, options)}
-                    value={currentReceipt.revisionId}
-                    exact
-                  />
-                </dl>
-              </KnowledgeDetails>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {m.knowledge_publication_public_admission({}, options)}
-              </p>
-              <nav
-                className="flex min-w-0 flex-wrap gap-x-6 gap-y-2"
-                aria-label={m.knowledge_publication_links({}, options)}
-              >
-                <KnowledgePublicationReaderLink
-                  address={{ notebookId: head.notebookId, documentId: currentReceipt.documentId }}
-                  locale={locale}
-                  revisionId={currentReceipt.revisionId}
-                >
-                  {m.knowledge_publication_exact({}, options)}
-                </KnowledgePublicationReaderLink>
-                <KnowledgePublicationReaderLink
-                  address={{ notebookId: head.notebookId, documentId: currentReceipt.documentId }}
-                  locale={locale}
-                >
-                  {m.knowledge_publication_live({}, options)}
-                </KnowledgePublicationReaderLink>
-              </nav>
-              {head.revisionId !== currentReceipt.revisionId ? (
-                <p role="status">{m.knowledge_publication_new_draft({}, options)}</p>
-              ) : null}
-            </>
+          <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
+            <dl>
+              <KnowledgeValue label={m.knowledge_publication_identity({}, options)} value={publishedId} exact />
+            </dl>
+          </KnowledgeDetails>
+          <dl>
+            <KnowledgeValue label={m.knowledge_publication_revision({}, options)} value={publishedRevisionId} exact />
+          </dl>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {m.knowledge_publication_public_admission({}, options)}
+          </p>
+          <nav
+            className="flex min-w-0 flex-wrap gap-x-6 gap-y-2"
+            aria-label={m.knowledge_publication_links({}, options)}
+          >
+            <KnowledgePublicationReaderLink
+              address={{ notebookId: head.notebookId, documentId }}
+              locale={locale}
+              revisionId={publishedRevisionId}
+            >
+              {m.knowledge_publication_exact({}, options)}
+            </KnowledgePublicationReaderLink>
+            <KnowledgePublicationReaderLink address={{ notebookId: head.notebookId, documentId }} locale={locale}>
+              {m.knowledge_publication_live({}, options)}
+            </KnowledgePublicationReaderLink>
+          </nav>
+          {head.revisionId !== publishedRevisionId ? (
+            <p role="status">{m.knowledge_publication_new_draft({}, options)}</p>
           ) : null}
         </div>
       ) : null}

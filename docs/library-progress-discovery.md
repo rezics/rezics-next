@@ -114,7 +114,7 @@ details in a per-row loop, or duplicate editor and recovery logic.
 The native HTTP route and growth bounds are covered in `services/kernel/test/library/progress-http.test.ts`. Web
 address and stale-response behavior is covered in `apps/web/tests/progress-address.test.tsx` and
 `apps/web/tests/progress-index-current-origin.test.tsx`. The owner discovery journey uses the ordinary route in
-`apps/web/src/stories/library-progress.stories.tsx#OwnerDiscoveryPhone`. It applies a state filter, continues by
+`apps/web/src/stories/library-progress.stories.tsx#OwnerDiscovery` at both catalogue widths. It applies a state filter, continues by
 keyboard, verifies focus on the Sessions heading, and opens the exact session and Journal.
 
 The typed-client regressions use the installed Eden client and bounded HTTP fixtures. Native histories at 64, 512,

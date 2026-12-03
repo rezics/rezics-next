@@ -116,7 +116,7 @@ function inboxPath(accountId: string, query: NativeInboxQuery = {}) {
   return `/v1/accounts/${accountId}/notifications?${params.toString()}`;
 }
 
-async function readInbox(
+export async function readInbox(
   stack: NativeWebStack,
   accountId: string,
   actor: NotificationPersona,

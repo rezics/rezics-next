@@ -16,6 +16,9 @@ export type ReportTarget = Readonly<{
     kind: 'subject';
     id: string;
 }> | Readonly<{
+    kind: 'account';
+    id: string;
+}> | Readonly<{
     kind: 'space';
     id: string;
 }> | Readonly<{
@@ -34,6 +37,7 @@ export type ReportSelection = Readonly<{
 export type ReportInput = Readonly<{
     target: ReportTarget;
     revisionId?: RevisionId;
+    profileVersion?: string;
     reason: string;
     evidence?: string;
 }>;
@@ -86,6 +90,8 @@ export declare class ReportProofUnavailableError extends Error {
 export declare function createReport(dependencies: ReportDependencies, actor: Actor, input: ReportInput, context: ReportRequestContext): Promise<CommandOutcome<Readonly<{
     reportId: ReportId;
 }>>>;
+/** Access already checks native standing; this additional gate limits Account case review to people. */
+export declare function accountReportHumanReviewer(client: AccessClient, actor: Actor): Promise<boolean>;
 /** Reporter retention uses the native current account policy independently of
  * target readership and inspection. This is also the own-inventory admission. */
 export declare function reporterHistoryAuthority(dependencies: ReportDependencies, context: ReadContext): Promise<Anchored<boolean>>;
@@ -95,7 +101,7 @@ export declare function reporterAccountIsCurrent(client: AccessClient, actor: Ex
 /** Private submitted fields come from the original cases, grouped by native
  * home, only after current recipient authorization on every fill/recheck. */
 export declare function readReporterHistoryCases(dependencies: ReportDependencies, ids: readonly string[], context: ReadContext): Promise<ReadonlyMap<string, ReportView>>;
-export declare function readReport(dependencies: ReportDependencies, reportId: ReportId, context: ReadContext): Promise<Anchored<ReportView | null>>;
+export declare function readReport(dependencies: ReportDependencies, reportId: ReportId, context: ReadContext, ownOnly?: boolean): Promise<Anchored<ReportView | null>>;
 /** Exact moderator selection. Authorization is checked on the report's parent
  * before the private row is retained; a missing current target does not turn a
  * retained, independently authorized report into a concealed report. */
@@ -134,7 +140,7 @@ export declare function readReporterNoticeOutcome(dependencies: ReportDependenci
     value: {
         id: string;
         target: {
-            kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+            kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
             id: string;
         };
         threadId: string | null;

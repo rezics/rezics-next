@@ -27,6 +27,7 @@ import {
   releaseCheckGit,
   sweepCheckGit,
   fetchCheckGitScript,
+  candidateSupportsAdditionalShallowCommits,
   type CheckGitPublication,
 } from './check-git.ts';
 
@@ -116,6 +117,58 @@ test('native check Git custody retains the candidate and base as shallow history
   git(checkout, 'worktree', 'add', '--detach', child, 'HEAD');
   expect(readFileSync(join(child, 'tracked.txt'), 'utf8')).toBe('committed\n');
   git(checkout, 'worktree', 'remove', child);
+}, 30000);
+
+test('a merged side branch keeps its commits without reopening ancestors behind the check base', async () => {
+  const root = sandbox();
+  const source = join(root, 'source');
+  mkdirSync(source);
+  git(source, 'init', '-q', '-b', 'dev');
+  git(source, 'config', 'user.email', 'fixture@example.test');
+  git(source, 'config', 'user.name', 'Fixture');
+  writeFileSync(join(source, 'old.txt'), 'deleted history\n');
+  git(source, 'add', 'old.txt');
+  git(source, 'commit', '-qm', 'historical tree');
+  const history = git(source, 'rev-parse', 'HEAD');
+  git(source, 'rm', '-q', 'old.txt');
+  git(source, 'commit', '-qm', 'fork point before the check base');
+  const fork = git(source, 'rev-parse', 'HEAD');
+  git(source, 'branch', 'side');
+  git(source, 'commit', '--allow-empty', '-qm', 'check base');
+  const base = git(source, 'rev-parse', 'HEAD');
+  git(source, 'branch', 'candidate');
+  git(source, 'switch', '-q', 'side');
+  git(source, 'commit', '--allow-empty', '-qm', 'keep this side branch commit');
+  const side = git(source, 'rev-parse', 'HEAD');
+  git(source, 'switch', '-q', 'dev');
+  git(source, 'merge', '--no-ff', '-qm', 'merge the older side branch', 'side');
+  const dev = git(source, 'rev-parse', 'HEAD');
+  git(source, 'switch', '-q', 'candidate');
+  writeFileSync(join(source, 'tracked.txt'), 'candidate source\n');
+  git(source, 'add', 'tracked.txt');
+  git(source, 'commit', '-qm', 'candidate source');
+  const head = git(source, 'rev-parse', 'HEAD');
+
+  const legacy = await stageCheckGit(source, join(root, 'legacy-artifacts'), undefined, {
+    allowAdditionalShallowCommits: candidateSupportsAdditionalShallowCommits(source),
+  });
+  expect(JSON.parse(readFileSync(legacy, 'utf8')).pack.additionalShallowCommits).toBeUndefined();
+  expect(candidateSupportsAdditionalShallowCommits(join(import.meta.dir, '..'))).toBe(true);
+  const manifest = await stageCheckGit(source, join(root, 'artifacts'));
+  expect(JSON.parse(readFileSync(manifest, 'utf8')).pack.additionalShallowCommits).toEqual([fork]);
+  const checkout = join(root, 'remote');
+  copyWorkingFiles(source, checkout);
+  rmSync(source, { recursive: true, force: true });
+  await restoreCheckGit(manifest, checkout);
+  expect(git(checkout, 'rev-parse', 'HEAD')).toBe(head);
+  expect(git(checkout, 'rev-parse', 'dev')).toBe(dev);
+  expect(git(checkout, 'merge-base', '--all', 'HEAD', 'dev')).toBe(base);
+  expect(git(checkout, 'diff', '--name-only', 'dev...HEAD')).toBe('tracked.txt');
+  const commits = git(checkout, 'rev-list', '--all').split('\n');
+  expect(commits).toContain(side);
+  expect(commits).toContain(fork);
+  expect(commits).not.toContain(history);
+  expect(git(checkout, 'status', '--porcelain=v1')).toBe('');
 }, 30000);
 
 test('native check Git custody gives concurrent physical runs independent mutable indexes', async () => {
@@ -837,8 +890,8 @@ wait
   const errors: string[] = [];
   const output = spyOn(console, 'error').mockImplementation((message) => errors.push(String(message)));
   try {
-    const beganAt = Date.now();
-    await releaseCheckGit(source, manifest);
+    const deadlineMs = Date.now() + 2_000;
+    await releaseCheckGit(source, manifest, { deadlineMs });
     const record = JSON.parse(readFileSync(journal, 'utf8'));
     expect(record.ownership).toMatchObject({
       origin: original.ownership.origin,
@@ -846,8 +899,7 @@ wait
       state: 'releasable',
       release: { attempts: 1, failure: { kind: 'deadline', operation: 'push', signal: 'SIGTERM' } },
     });
-    expect(record.ownership.release.failure.deadlineMs - beganAt).toBeGreaterThanOrEqual(1900);
-    expect(record.ownership.release.failure.deadlineMs - beganAt).toBeLessThanOrEqual(2100);
+    expect(record.ownership.release.failure.deadlineMs).toBe(deadlineMs);
     expect(record.ownership.release.failure.elapsedMs).toBeGreaterThanOrEqual(1900);
     expect(record.ownership.release.firstFailure).toEqual(record.ownership.release.failure);
     expect(errors.join('\n')).toContain('deadline exceeded');

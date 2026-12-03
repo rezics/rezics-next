@@ -111,10 +111,10 @@ export function useAuthoringSelection(canvas: RefObject<HTMLElement | null>, gen
         };
       }
     },
-    restore() {
+    restore(options?: FocusOptions) {
       const selection = saved.current;
       const currentCanvas = canvas.current;
-      if (!visibleWorkbenchTarget(currentCanvas)) return;
+      if (!visibleWorkbenchTarget(currentCanvas)) return null;
       // Copying a saved version deliberately replaces the editor; its detached caret must not be restored.
       if (
         !selection ||
@@ -126,10 +126,11 @@ export function useAuthoringSelection(canvas: RefObject<HTMLElement | null>, gen
             visibleWorkbenchTarget(target, currentCanvas) &&
             (!(target instanceof window.HTMLInputElement) || target.type === 'text'),
         );
-        fallback?.focus();
-        return;
+        fallback?.focus(options);
+        return currentCanvas.ownerDocument.activeElement === fallback ? fallback : null;
       }
-      selection.target.focus();
+      selection.target.focus(options);
+      if (selection.target.ownerDocument.activeElement !== selection.target) return null;
       if (selection.text) {
         (selection.target as HTMLInputElement | HTMLTextAreaElement).setSelectionRange(
           selection.text.start,
@@ -142,7 +143,7 @@ export function useAuthoringSelection(canvas: RefObject<HTMLElement | null>, gen
         selection.target.contains(selection.range.endContainer)
       ) {
         const current = selection.target.ownerDocument.getSelection();
-        if (!current) return;
+        if (!current) return selection.target;
         const { startContainer, startOffset, endContainer, endOffset } = selection.range;
         try {
           // A backward selection must reach the editor without an intervening forward selection.
@@ -152,6 +153,7 @@ export function useAuthoringSelection(canvas: RefObject<HTMLElement | null>, gen
           // The editor may have rewritten text nodes while retaining its mounted input.
         }
       }
+      return selection.target;
     },
   };
 }

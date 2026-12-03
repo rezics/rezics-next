@@ -3,6 +3,7 @@ export type { accessCheck, accessExplicitCheck, accessCommandAuthorization, acto
 import type { ContentAccessPort } from '../content/access-port.ts';
 export type { accessRoot } from './derived-access.ts';
 export type { readAccount, readPublicIdentities, readPublicIdentityObservations } from './account-data.ts';
+export type { readPublicAccountReportSource } from './public-identity.ts';
 export type { readAccountDiscoverySummaries } from './account-discovery-source.ts';
 export type { accountStandingCheck } from './account-standing.ts';
 export type { verifiedBearerExpiry } from './approved-identity.ts';

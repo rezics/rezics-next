@@ -143,3 +143,35 @@ test('container report submission sends one exact target and treats concealed ta
     expect(calls).toBe(1);
   }
 });
+
+test('account reports carry the displayed public profile version and handle current-source refusal', async () => {
+  const { revisionId: _revision, ...input } = draft;
+  const target = { kind: 'account', id: contentId(1) };
+  const profileVersion = 'a'.repeat(64);
+  const report = validateReport({ ...input, target, profileVersion });
+  expect(report).toEqual({ ...input, target, profileVersion });
+  for (const invalid of [
+    { ...input, target },
+    { ...input, target, profileVersion: profileVersion.toUpperCase() },
+    { ...input, target, profileVersion: profileVersion.slice(1) },
+    { ...draft, target, profileVersion },
+    { ...input, profileVersion },
+  ]) {
+    expect(() => validateReport(invalid)).toThrow('Invalid report');
+  }
+  const request = new Request('https://site.test/report', { method: 'POST' });
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (url, init) => {
+      const native = new Request(url, init);
+      expect(await native.json()).toEqual({
+        target,
+        profileVersion,
+        reason: report.reason,
+        evidence: report.evidence,
+        botToken: report.botToken,
+      });
+      return Response.json({ code: 'not_found', status: 404 }, { status: 404 });
+    }) as typeof fetch,
+  });
+  expect(await submitReport(request, {}, report, client)).toEqual({ ok: false, reason: 'profile-unavailable' });
+});

@@ -209,16 +209,40 @@ async function acceptAndReplaceAnswer(
   await expect(confirmation).toContainElement(replaced);
 }
 
+const authorQuestionArgs = {
+  visitor: 'Signed In',
+  accountId: questionThread.authorId,
+  credentialMode: 'session',
+  path: threadHref(questionThread),
+  prepareFixture: prepareStoryServerRequests,
+} satisfies NonNullable<Story['args']>;
+
 export const AuthorAcceptsAndReplacesAnswer: Story = {
-  args: {
-    visitor: 'Signed In',
-    accountId: questionThread.authorId,
-    credentialMode: 'session',
-    path: threadHref(questionThread),
-    prepareFixture: prepareStoryServerRequests,
-  },
+  args: authorQuestionArgs,
   beforeEach: () => resetQuestionExamples(),
   play: (context) => acceptAndReplaceAnswer(context),
+};
+
+export const AuthorClearsAHiddenAnswer: Story = {
+  args: authorQuestionArgs,
+  beforeEach() {
+    resetQuestionExamples();
+    seedAcceptedQuestionAnswer(0, { concealed: true });
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! }, routeWait);
+    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"]')).toBeNull();
+    await expect(canvas.queryByText(questionReplyTexts[0]!, { exact: true })).toBeNull();
+    const status = canvasElement.querySelector('[data-slot="thread-answer-confirmation"]');
+    const clear = await canvas.findByRole('button', { name: m.thread_answer_clear(), exact: true }, routeWait);
+    await activate(userEvent, clear);
+    const message = await canvas.findByText(m.thread_answer_cleared(), { exact: true }, routeWait);
+    await expect(status).toHaveAttribute('role', 'status');
+    await expect(status).toContainElement(message);
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_clear(), exact: true })).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"]')).toBeNull();
+    await expect(canvas.queryByText(questionReplyTexts[0]!, { exact: true })).toBeNull();
+  },
 };
 
 export const TraditionalChineseAuthorAcceptsAndReplacesAnswer: Story = {

@@ -459,7 +459,7 @@ function LinkSection(
   propertyView?: string,
 ) {
   const state = useOverview(props.id);
-  if (!state) return null;
+  if (!state?.value.subject) return null;
   const { value, section } = state;
   const id = String(props.id);
   const definition = typeof props.property === 'string' ? value.relations[props.property] : undefined;
@@ -615,7 +615,7 @@ type RelationEntry = { property: string; label: string; group: RelationGroup; it
  */
 export function RelationGroups(props: Record<string, unknown>) {
   const state = useOverview(props.id);
-  if (!state) return null;
+  if (!state?.value.subject) return null;
   const { value } = state;
   const nodes = value.relationNodes.length ? value.relationNodes : [{ id: String(props.id), props }];
   if (nodes[0]!.id !== props.id) return null;
@@ -806,7 +806,7 @@ export function Credits(props: Record<string, unknown>) {
 
 export function CollectionList(props: Record<string, unknown>) {
   const state = useOverview(props.id);
-  if (!state) return null;
+  if (!state?.value.subject) return null;
   const { value, section } = state;
   const id = String(props.id);
   const title = pageText(props.title, value.locale);

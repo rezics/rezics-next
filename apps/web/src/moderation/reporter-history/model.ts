@@ -1,4 +1,5 @@
 import type { Kernel } from '@rezics/client';
+import { isCanonicalPublicHandle } from '../../accounts/public-profile/handle';
 
 type ReporterHistoryRoute = Kernel['~Routes']['v1']['reports']['me']['get'];
 export type ReporterHistoryQuery = ReporterHistoryRoute['query'];
@@ -60,6 +61,7 @@ function entry(value: unknown): ReporterHistoryEntry {
   const target = object(row.target, ['kind', 'id']);
   const kind = target.kind;
   if (
+    kind !== 'account' &&
     kind !== 'board' &&
     kind !== 'thread' &&
     kind !== 'post' &&
@@ -69,12 +71,15 @@ function entry(value: unknown): ReporterHistoryEntry {
   )
     return invalid();
   const targetId = identity(target.id);
+  if (kind === 'account' && row.revisionId !== null) return invalid();
   const summary = row.targetSummary as Record<string, unknown> | null;
   let targetSummary: ReporterHistoryEntry['targetSummary'];
   if (summary?.state === 'available') {
     object(summary, ['state', 'label', 'href']);
-    const href = `/v1/${kind === 'space' ? 'spaces' : `${kind}s`}/${targetId}`;
-    if (summary.href !== href) return invalid();
+    const href = text(summary.href);
+    if (kind === 'account') {
+      if (!href.startsWith('/@') || !isCanonicalPublicHandle(href.slice(2))) return invalid();
+    } else if (href !== `/v1/${kind === 'space' ? 'spaces' : `${kind}s`}/${targetId}`) return invalid();
     targetSummary = { state: 'available', label: nullable(summary.label), href };
   } else {
     if (object(summary, ['state']).state !== 'unavailable') return invalid();

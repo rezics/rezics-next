@@ -22,6 +22,7 @@ export async function submitReport(
     });
     if (!result.error) return { ok: true, reportId: result.data.reportId };
     if (isPlatformClosedProblem(result.status, result.error.value)) return { ok: false, reason: 'closed' };
+    if (result.status === 404 && body.target.kind === 'account') return { ok: false, reason: 'profile-unavailable' };
     if (result.status === 401 || result.status === 403 || result.status === 404)
       return { ok: false, reason: 'forbidden' };
     if (result.status === 422 || result.status === 400) return { ok: false, reason: 'invalid' };

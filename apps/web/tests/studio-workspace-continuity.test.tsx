@@ -380,7 +380,8 @@ test.each(profiles)(
       expect(v.host.querySelectorAll('.studio-context-navigation')).toHaveLength(1);
       expect(v.host.querySelector('.studio-document .studio-context-navigation')).toBeNull();
       expect(v.host.querySelector('.studio-sidebar, .studio-mobile-navigation')).toBeNull();
-      const choose = async (name: string) => {
+      const choose = async (title: string) => {
+        const name = profile === 'column' ? `${title} ${m.studio_workspace_private_draft()}` : title;
         expect(getAllByRole(navigation, 'button', { name, exact: true })).toHaveLength(1);
         await act(async () => {
           const control = getByRole(navigation, 'button', { name, exact: true });
@@ -418,6 +419,40 @@ test.each(profiles)(
     }
   },
 );
+
+test('selecting the current Column draft restores the same editor and title selection without reading or saving', async () => {
+  const v = await mount('column', 'dirty');
+  const opens = spyOn(v.props.port, 'open');
+  const saves = spyOn(v.props.port, 'saveDraft');
+  try {
+    const editor = v.host.querySelector('.tiptap');
+    expect(editor).not.toBeNull();
+    const title = getByRole(v.host, 'textbox', { name: m.studio_workspace_title() }) as HTMLInputElement;
+    const selected = v.controller.snapshot().selected;
+    const navigation = v.host.querySelector<HTMLElement>('.studio-context-navigation')!;
+    const current = getByRole(navigation, 'button', {
+      name: `${v.titles.first} ${m.studio_workspace_private_draft()}`,
+    });
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(current.hasAttribute('aria-describedby')).toBe(false);
+    await act(async () => {
+      title.focus();
+      title.setSelectionRange(1, 3, 'backward');
+      current.focus();
+      current.click();
+    });
+    expect(v.host.querySelector('.tiptap')).toBe(editor);
+    expect(v.controller.snapshot().selected).toBe(selected);
+    expect(document.activeElement).toBe(title);
+    expect([title.selectionStart, title.selectionEnd, title.selectionDirection]).toEqual([1, 3, 'backward']);
+    expect(opens).not.toHaveBeenCalled();
+    expect(saves).not.toHaveBeenCalled();
+  } finally {
+    opens.mockRestore();
+    saves.mockRestore();
+    await v.close();
+  }
+});
 
 test('closing loading history restores title selection and a late response cannot move focus or replace work', async () => {
   const v = await mount('column');

@@ -18,52 +18,141 @@ Six focused Web cases passed. The mounted HTTP case passed 47 assertions for pre
 revoked authority. Public Storybook at `41e3a62d8248` passed eight desktop and phone cases with no accessibility
 violations. The physical keyboard and touch journeys preserved the receipt and queue destination.
 
-### CI-MOD-02 · Open the exact Catalogue report · P1
+### CI-MOD-02 · Open the exact Catalogue report · verified
 
-Community and Moderation published the Workbench-to-Catalogue link and exact report read in 41e3a62d8248.
+Community and Moderation published the Workbench-to-Catalogue link and exact report read in `41e3a62d8248`.
 Nineteen focused Web cases passed, covering exact identity, refresh, return and hidden Subject refusal.
-Verify the ordinary Workbench route opens the selected report and returns to its captured queue.
+The landmark fix `dc06c23f64dc` passed ten focused Catalogue cases. The
+[routed Storybook](https://storybook.rezics.com/?path=/story/pages-moderation-catalogue-workbench--queue)
+passed built-in interaction and an independent keyboard and touch replay at 1280 and 390 pixels on the same
+public artifact. The exact case, captured queue, Back and Forward were exercised with synthetic responses.
+Both viewports exposed one AppShell main landmark and axe reported zero violations.
 
-### CI-MOD-03 · Report an exact public Account profile · P1
+### CI-MOD-03 · Report an exact public Account profile · verified
 
 Content and Moderation owns the ordinary profile report journey. Accounts and Access own the exact profile
 evidence and reviewer authority. Accept an eligible reporter's receipt, a scoped human review of the same case,
 withdrawal, and refusal without exposing private profile or suspension information. Profile contributions retain
-their individual report targets.
+their individual report targets. Focused Web coverage passed 27 cases and 541 assertions. The unified producer
+`94cc9b66c0b6` emitted the official artifacts with the installed Collection contract preserved. The corrected
+Account-only run B `mx6woqmc-530be469` passed 124 assertions through the mounted Auth and Kernel entry points.
+Origin `ddddde6e5d2c` includes the native Account journey and the generated contracts. The
+[public story](https://storybook.rezics.com/?path=/story/pages-accounts-public-profile--report-profile)
+at `0b4af9e08e522` passed built-in play and separate physical keyboard and touch replays at 1280 and
+390 pixels. The fixture asserts one report, the exact Account and profile version, and a private read of the
+same receipt. Each manual replay opened that exact receipt, exposed one main landmark and had zero axe violations.
+[Public Storybook build](https://github.com/rezics/rezics-next/actions/runs/47018818061)
 
-### CI-READ-01 · Exact quotation return · P1
+### CI-MOD-04 · Observe six Board publications across a minute boundary · P1
 
-Reader owns the ordinary Book route. Existing 02C fixes supersede the historical failure. Phone touch and desktop keyboard
-passed the second of two identical phrases across chapters on published Storybook. Native witness `5005ca9f03dc` is on `dev`
-and selected in CI-VERIFY-01. Accept the second exact Range and restored focus in the real route across chapters.
+The native baseline `fcef06dde64f3` passed 73 assertions on B `mx6xi2m9-151f068d`. It sent 24 committed first
+publications through the installed detector and read each Board queue as an admitted moderator. The same-minute
+25-second group produced one signal. The 24-second cross-minute group split into three and three with no signal.
+The 119-second sparse and exact 60-second controls also produced none. Out-of-order delivery and exact replay
+preserved those results. Source and cleanup settled. Content and Accounts now own the event-time shadow comparison,
+bounded durable handoff and account-erasure fence. Keep the existing human review authority.
 
-### CI-VERIFY-01 · Hosted Book browser admission · P1
+### CI-READ-01 · Exact quotation return · verified
+
+Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
+Storybook. The original mobile Auth helper waited for a button outside the reader. Fixture fix `c1a7f3bc3e1b`
+waits on the authenticated reader. Host B `mx6wb1zd-ae1b88cf` then passed the production Worker and ordinary
+signed-in Book route with 22 assertions. Phone touch selected the second range in the paragraph, and keyboard
+return from another chapter restored the exact original range and focus. The controller verified source,
+remote cleanup, transport reaping and frozen worktree removal.
+
+### CI-ACCOUNT-01 · Find the data portability contact without signing in · P0
+
+Accounts/Auth owns the first-public contact defined by the [account contract](../accounts.md).
+Source `e317a8442ee8` added the public Website footer and an anonymous Auth page that uses the same configured
+contact as deletion review. Nine focused cases passed and all eight locales were reviewed. The Auth entry follow-up
+owns the matched ordinary signed-out and signed-in readbacks, including the unavailable configuration case.
+
+### 18C · Distinguish a private account profile from a dependency failure · P1
+
+The anonymous Private Activity story showed unavailable Discussion and Lists even with activity hidden.
+Web published `a1f3d10213b47` to omit Subject sections for an account-only response and to use that shape in
+the story. Ten focused cases and the public `8dae224378d7` browser readbacks passed at 1280 and 390 pixels.
+Intentional suppression showed neither activity nor Retry. A linked-Subject 503 still offered Retry. The ordinary
+visitor preview used a public biography and Collection while the owner remained signed in, without showing
+private follower counts or Collections. Live owner-to-visitor withdrawal remains a separate readback.
+[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47020915572)
+
+### CI-GROWTH-01 · Open Check-in for the current Space · P1
+
+Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
+selects the exact Space without paging or writing attendance. Fifteen focused Web cases passed 130 assertions for
+the current member, account replacement, membership loss and Global-only XP admission. Space attendance worked
+while Space XP and history stayed withheld. The ordinary deployed browser menu and visit remain open for acceptance.
+[Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
+
+### CI-VERIFY-01 · Hosted Book browser admission · verified
 
 Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
 `mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. Host A `mx6t32em-88f9e440` verified
-51,657 prepared files and settled cleanup. The next A run verified 51,679 files and reached live Web startup.
-The Hosted Book publication and CI-READ-01 browser verdicts depend on CI-AUTH-01.
+51,657 prepared files and settled cleanup. B `mx6v86i7-d85806dd` verified 51,692 files, built the production
+Web Worker and ran the three selected Playwright fixtures. Source, remote cleanup and transport reaping verified.
+The product cases have independent remaining conditions in CI-BOOK-01, CI-READ-01 and CI-STUDIO-02.
+
+### CI-INFRA-01 · Bound native check snapshot history · verified
+
+The coordinator owns the Git transfer path. A side branch merged into `dev` caused the same candidate to
+pack 51,246 commits even though its development merge base was unchanged. On that exact candidate and
+development revision, the bounded pack reduced the measured size from 248,800,118 to 70,274,761 bytes.
+The isolated restore retained both tips, their unique merge base and the affected diff. The synthetic
+regression also preserves a nonempty affected diff. Older candidate restore scripts retain the legacy
+pack format. Managed B `mx6xi2m9-151f068d` staged a 70,343,828-byte bounded pack in 12.122 seconds, then ran
+the native fixture and verified source, remote cleanup, transport reaping and frozen-worktree removal.
 
 ### CI-WEB-03 · Production Studio offline packaging · verified
 
 The Studio owner published the isolated asset bundle in `3cc423b4f13d`. Host A `mx6twhgi-c7060138` passed the
 production client and SSR build and started the packaged Web Worker. The Studio offline browser journey
-remains open with CI-AUTH-01.
+remains open with CI-STUDIO-02.
 
-### CI-AUTH-01 · Auth Worker startup · P0
+### CI-AUTH-01 · Auth Worker startup · verified
 
 Fix `648e29572b5f` passed the resolver regression and served local `/login` with HTTP 200.
 Host B `mx6urq0a-21f82a7d` built the production Web Worker and started the Auth app in all three fixtures.
-The pinned Chromium was missing from the host cache, so the Hosted Book, Reader quote, and Studio offline
-cases did not reach browser assertions. Host B now starts the pinned Chromium inside a private namespace.
-The three browser verdicts remain open.
+After both hosts received the pinned Chromium, B `mx6v86i7-d85806dd` completed real Hosted Book and Studio sign-ins.
+The Reader case completed the 303 callback and reached its saved mobile destination.
+
+### CI-BOOK-01 · Recover from a stale private Book preparation · P0
+
+Studio owns the next exact author-to-reader proof. Host B `mx6v86i7-d85806dd` created and sealed the private
+English/French selection. A second author visit edited the draft. Explicit activation showed an authority restart,
+while the automated scenario expected a generic refusal. Verify the current recovery action, the exact native
+412, the absent publication and anonymous 404, then rebuild the selection and publish through Studio.
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
 
 The prior production service worker precached 23 resources totaling 8.12 MB uncompressed. Eight locale emoji
 datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
-control in `6b6ad1bab97b`. Verify the new transfer, offline editing, and whether a failed update can leave the prior
-prepared editor available on a slow or interrupted connection.
+control in `6b6ad1bab97b`. A bounded slow Chromium probe reopened the sealed editor from a known bookmark after
+a candidate update failed. The mounted online editor still needs to show that usable bookmark while an update
+installs and distinguish a failed update from initial preparation. Host B `mx6v86i7-d85806dd` proved grant,
+sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
+Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
+
+### CI-STUDIO-03 · Verify draft authority when browser connectivity is wrong · P1
+
+Studio published `e72060caf88d8`. Its online editor asks the existing Web port for current account authority and
+the exact document head even when the browser reports offline. An isolated Chromium fixture exercised a reachable
+server with the false hint, a real transport cut and explicit denial. The final published controller also passed
+the save fence race in isolation: an intervening native head left the working draft in conflict with zero writes.
+The full connectivity fixture used earlier versions of the visit and save controller. The current mounted
+connectivity and offline update journeys still need a matched verdict.
+[Browser connectivity research](../research/studio-connectivity-admission-codex.md)
+
+### CI-STUDIO-04 · Column draft navigation focus and names · verified
+
+Studio published the focus handoff and draft names in `b2001b026ebf6` and the title/status text separator in
+`df241b63378d`. Public Storybook at `80294d1fcecc` passed four Chromium replays for clean and edited Column
+drafts. At 390 pixels, trusted touch closed the sheet and restored focus and the selected text range in the same
+title field. At 1280 pixels, keyboard activation preserved the title, editor, selection and open rail. The draft
+buttons exposed their visible title and status and retained the current-row marker. Both open-rail axe scans
+reported zero violations. The focused workspace check also observed zero draft opens or saves on reselection.
+[Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench)
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -78,8 +167,10 @@ privatization. Source is published at `811677a3ba59` and its task worktree is re
 
 ### CI-COLL-02 · Locate the same entry in the Collection · P1
 
-The Collection Web and Library owners are implementing a bounded current-order window around the exact member.
-Verify a repeated work on a later page, reorder, accessible return focus, and withdrawal before a fresh read.
+Native Library and generated artifacts landed in `da8196823922`, followed by the Web route in `496ce18ee213`.
+Chromium at both widths opened the same later-page occurrence after reorder and restored keyboard or touch
+focus. Withdrawal and privacy cases concealed the original and neighboring rows. The focused native Library
+case still needs a verdict after the managed fixture's worker route-key setup was corrected.
 
 ### CI-QA-01 · Operable question and answer previews · P1
 
@@ -89,9 +180,59 @@ announcement after confirmed selection in `4dbf1220c59b`. All eight locales have
 
 ### CI-QA-02 · Recover an unavailable accepted answer · P1
 
-Board and Thread owns recovery on the exact revision and Thread routes. Revalidate the captured Board and filter
-before offering a return. A current author or moderator must be able to clear a concealed selection without
-disclosing its former reply. Coordinate any additional clear capability with Content.
+Board and Thread owns recovery on the exact revision and Thread routes. The independently admitted Board return
+landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Verify the mounted journey with
+the exact current native capability, an authorized clear, and no disclosure of the concealed former reply.
+
+### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
+
+Board and Thread own the mounted journey with Realm Web and Inbox. Existing witnesses cover membership,
+public posting and answer selection on separate entities. One fresh acceptance starts at the public Realm
+directory and follows the same Realm, Board, Thread and reply through join, question, second-account
+answer, acceptance and the existing reply notice. Edit the reply after acceptance to distinguish the
+notice's exact Post from the selected revision. Exercise exact read and list return with keyboard and touch.
+CI-QA-02 retains authority and recovery qualification for hidden selections.
+
+The [scoped native Web case](../../apps/web/tests/native/README.md#realm-question-and-answer-return)
+extends the CI-QA-01 entry with this mounted journey. Managed attempts stopped before browser startup:
+the first reached the Worker SSR memory ceiling, and the prebuild retry lost its host during dependency
+preparation. The keyboard and touch verdicts remain pending on an admitted managed host.
+
+### CI-SEARCH-01 · Restore the public rated Search review story · verified
+
+The `2a9992f41aa9` public story returned a legacy response for a Discovery request, so the ready result window
+displayed the unavailable state. The revised fixture returns the ordered Discovery response for the Global
+rating example. The story checks the current rating population field and each result's displayed public average.
+Eight focused cases passed. At published `410c2c9ab89d`, ready and unavailable plays passed at 390 and 1280
+pixels in English and at 390 pixels in Simplified Chinese. The ready story showed the two rated Books in order
+and kept the unrated Book without a figure. The separate unavailable story retained the query and offered Retry.
+[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47022242775)
+
+### W35 · Verify public links and crawler discovery on an admitted preview · P0
+
+Web and the first-public coordinator own the existing W35 receipt. The December 3 ordinary Web probe returned
+a redirect from `rezics.com` to `www.rezics.com`, then the latter closed the TLS connection from the audit client.
+The public Storybook served its separate artifact. The next W35 run needs a reachable admitted candidate: open
+the ordinary localized page, compare its canonical and alternate URL responses with robots and sitemap inventory,
+then repeat after the existing authorized withdrawal case. Live publication requires its own matching observation.
+
+### CI-SB-01 · Stable Storybook review links · P2
+
+The existing coverage owner reproduced the catalogue-wide story identity failures. Keep one canonical review entry
+across devices and themes, preserve published links, and retain device-specific checks outside review defaults.
+The source is on `dev` in `39d974cb2e57`. Verify representative keyboard and touch paths and public aliases.
+
+### CI-ECON-01 · Follow a private timed auction as seller · verified
+
+The shared Market seller journey landed in `23e3f0f0eb58f`. The contract-shaped fixture at `422ffe840c91a`
+supports manual replay of the zero-fee points pilot. The seller finds an owned item, publishes it, reopens the
+same auction, and reads the pending and released custody states after cancellation. The first-bid scenario rejects
+a stale cancellation, keeps the auction open, and keeps the bid sealed.
+[Public Storybook publication](https://github.com/rezics/rezics-next/actions/runs/47015648458) passed built-in play
+and independent keyboard and touch replays for both seller stories at 1280 and 390 pixels.
+[Seller lifecycle](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-lifecycle) ·
+[Cancellation refusal](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-cancellation-rejected) ·
+[Retained 250 bps buyer example](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--sealed-bid-receipt)
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -149,3 +290,16 @@ CI-QA-02 carries the independently authorized return and concealed-selection rec
 [Offline preparation and failed updates](../research/studio-offline-preparation-recovery-codex.md) records BrowserOS
 observations, pinned open-source implementation details, and a phone acceptance sequence. Studio retains the measured
 transfer and browser verification in CI-STUDIO-02.
+
+### CI-RESEARCH-09 · Moderation model advice · published
+
+[Validating model advice](../research/moderation-model-validation-codex.md) landed in `9b1e4110636d`.
+The 18-case synthetic replay demonstrates why to report each language, unresolved labels and provider coverage.
+It proposes an advisory pilot and evidence requirements for one reversible action. Provider accuracy remains unmeasured.
+
+### CI-RESEARCH-10 · Event-time Board frequency observation · published
+
+[Board event-time observation](../research/board-publication-event-time-codex.md) landed in `4c22b48107e4`.
+The capped adjacent-minute comparison missed a valid later burst when early publications filled its slots.
+The durable proposal carries explicit lateness and overflow, recovery and an erasure interlock. CI-MOD-04
+holds the native baseline and remaining implementation acceptance.

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { CatalogueReportsVisit, catalogueReportsSearch } from '../../moderation/catalogue-reports-page';
+import { catalogueReportsReadKey, type CatalogueReportKind } from '../../moderation/catalogue-reports-read';
 
 export const Route = createFileRoute('/moderation/catalogue')({
   validateSearch: catalogueReportsSearch,
@@ -9,20 +10,26 @@ export const Route = createFileRoute('/moderation/catalogue')({
 });
 
 function CatalogueReportsRoute() {
-  const { cursor, reportId } = Route.useSearch();
+  const search = Route.useSearch();
+  const { cursor, reportId, targetKind } = search;
   const navigate = useNavigate({ from: '/moderation/catalogue' });
   const next = useCallback(
     (value: string) => void navigate({ search: (previous) => ({ ...previous, cursor: value }) }),
     [navigate],
   );
-  const restart = useCallback(() => void navigate({ search: () => ({}) }), [navigate]);
+  const selectKind = useCallback(
+    (kind: CatalogueReportKind) =>
+      void navigate({ search: () => (kind === 'account' ? { targetKind: 'account' } : {}) }),
+    [navigate],
+  );
+  const restart = useCallback(() => selectKind(targetKind ?? 'subject'), [selectKind, targetKind]);
   return (
     <CatalogueReportsVisit
-      key={reportId === undefined ? `page:${cursor ?? ''}` : `report:${reportId}`}
-      {...(cursor === undefined ? {} : { cursor })}
-      {...(reportId === undefined ? {} : { reportId })}
+      key={catalogueReportsReadKey(cursor, reportId, targetKind)}
+      {...search}
       onNext={next}
       onRestart={restart}
+      onSelectKind={selectKind}
     />
   );
 }

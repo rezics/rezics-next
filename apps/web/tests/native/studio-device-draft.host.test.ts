@@ -13,6 +13,7 @@ const lifecycle = new NativeTestLifecycle('native Studio device draft');
 const expectPage = browserExpect.configure({ timeout: 45_000 });
 const heading = 'Draft on this device';
 const unlock = 'Unlock device drafts';
+const connectivityCookie = 'rezics_native_studio_connectivity';
 const passphrase = 'Daily work follows the tide';
 const baseTitle = 'The ferry schedule';
 const baseText = 'The ferry waited at the harbor steps.';
@@ -58,6 +59,35 @@ const studioEditor = (page: Page) => page.locator('.ProseMirror[contenteditable=
 const paragraph = (page: Page) => studioEditor(page).locator('p[data-block-id]');
 const studioTitle = (page: Page) => page.locator('input[data-studio-title="true"]');
 const devicePanel = (page: Page) => page.getByRole('region', { name: heading, exact: true });
+
+async function installStudioConnectivityHint(context: BrowserContext, origin: string) {
+  // Loopback-only Chromium reports offline even when the allowlisted proxy can reach Web.
+  // Keep the test's connectivity hint across closed tabs so the worker can reopen the shell offline.
+  await context.addInitScript(
+    ({ origin, cookie }) => {
+      if (location.origin !== origin) return;
+      Object.defineProperty(navigator, 'onLine', {
+        get: () => !document.cookie.split(';').some((entry) => entry.trim() === `${cookie}=offline`),
+      });
+    },
+    { origin, cookie: connectivityCookie },
+  );
+}
+
+async function setStudioConnectivityHint(context: BrowserContext, origin: string, offline: boolean) {
+  await context.addCookies([{ name: connectivityCookie, value: offline ? 'offline' : 'online', url: origin }]);
+}
+
+async function setStudioOffline(context: BrowserContext, origin: string, offline: boolean) {
+  await context.setOffline(offline);
+  await setStudioConnectivityHint(context, origin, offline);
+  const studioPages = context.pages().filter((page) => new URL(page.url()).origin === origin);
+  await Promise.all(
+    studioPages.map((page) =>
+      page.evaluate((offline) => window.dispatchEvent(new Event(offline ? 'offline' : 'online')), offline),
+    ),
+  );
+}
 
 async function addText(page: Page, suffix: string) {
   await paragraph(page).click();
@@ -119,10 +149,15 @@ nativeTest(
     const original = await readNativePost(writer, postId);
     const path = '/en/studio?' + new URLSearchParams({ postId });
     const studioHref = new URL(path, stack.web).href;
+    const origin = new URL(studioHref).origin;
     const context = await auth.newContext('alice');
 
     try {
+      await installStudioConnectivityHint(context, origin);
+      // The browser reports offline before it actually loses the authenticated Web connection.
+      await setStudioConnectivityHint(context, origin, true);
       const first = (await auth.signIn('alice', { returnTo: path, context })).continueOnPage();
+      expect(await first.evaluate(() => navigator.onLine)).toBe(false);
       await expectPage(paragraph(first)).toHaveText(baseText);
       const block = await paragraph(first).getAttribute('data-block-id');
       if (!block) throw new Error('Native Studio editor omitted the original block ID');
@@ -132,7 +167,7 @@ nativeTest(
         const worker = await navigator.serviceWorker.getRegistration('/studio-offline/');
         return worker?.active?.state === 'activated';
       });
-      await context.setOffline(true);
+      await setStudioOffline(context, origin, true);
       await expectPage(panel.getByRole('status')).toContainText('Offline.');
       await studioTitle(first).fill(localTitle);
       await addText(first, localSuffix);
@@ -162,7 +197,7 @@ nativeTest(
         sha256: original.sha256,
       });
 
-      await context.setOffline(false);
+      await setStudioOffline(context, origin, false);
       const remote = await openStudio(context, studioHref);
       await expectPage(paragraph(remote)).toHaveText(baseText);
       await studioTitle(remote).fill(remoteTitle);
@@ -207,14 +242,14 @@ nativeTest(
       await secondTab.close();
       await resumed.close();
 
-      await context.setOffline(true);
+      await setStudioOffline(context, origin, true);
       const revoked = await openOffline(context, offlineHref);
       await expectPage(revoked.getByText('This offline draft address is unavailable.', { exact: true })).toBeVisible();
       await expectPage(revoked.getByLabel('Recovery passphrase', { exact: true })).toHaveCount(0);
       await expectPage(revoked.getByLabel('Draft title', { exact: true })).toHaveCount(0);
       await revoked.close();
 
-      await context.setOffline(false);
+      await setStudioOffline(context, origin, false);
       // Retain the same private browser's IndexedDB and worker while replacing its native sign-in.
       await context.clearCookies();
       const other = (await auth.signIn('bob', { returnTo: path, context })).continueOnPage();

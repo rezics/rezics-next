@@ -64,10 +64,14 @@ See [Storybook for web and UI](storybook.md) for review catalogue rules and the 
 
 ## Private timed item auction
 
-`apps/web/src/stories/commerce/economy/item-auctions.stories.tsx#SealedBidReceipt` mounts the shared Market at
-`/economy/market?panel=auctions` with a selected test item and an admitted bidder. It covers review of a sealed bid
-and receipt recovery after an interrupted response. The [Economy capability evidence](../goals/economy.capabilities.md)
-links the native settlement, mounted permissions and installed-client checks.
+`apps/web/src/stories/commerce/economy/item-auctions.stories.tsx` mounts the shared Market at
+`/economy/market?panel=auctions`. `SellerLifecycle` covers finding an owned item, listing it in the zero-fee
+points pilot, reopening the exact auction, cancelling before the first bid and reading the custody release.
+`SellerCancellationRejected` covers the same pilot when the first valid bid arrives after the seller's read.
+`SealedBidReceipt` retains the established buyer story URL and covers interrupted receipt recovery in a separate
+scale-two test credit example with a 250 basis point fee.
+[Economy capability evidence](../goals/economy.capabilities.md) links the native settlement, mounted permissions and
+installed-client checks.
 
 ## Private wallet actions
 
@@ -130,6 +134,12 @@ The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acc
 
 These stories use synthetic account responses. The published catalogue at `30ea08f445ef` indexed all ten
 new entries and retained the seven Check-in IDs. Browser acceptance is pending.
+
+The [Knowledge Notebook Directory story](https://storybook.rezics.com/?path=/story/pages-knowledge-notebook-directory--open-notebook-and-retry)
+starts a synthetic owner at the installed Web `/knowledge` route. Open the owned notebook at
+`/knowledge/notebooks/$notebookId`, then choose **Retry this page** after the initial outline read fails.
+The recovered outline links to the exact document in that notebook.
+The CSF export is `OpenNotebookAndRetry` in `apps/web/src/stories/content/knowledge/knowledge-notebook-directory.stories.tsx`.
 
 ## Exact Collection sharing and installed Settings recovery
 
@@ -388,13 +398,13 @@ Unread return address. Both stories mount the signed-in Inbox Detail route with 
 
 ## apps/web/src/routes/messages.tsx
 
-`apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox` and `#InboxPhone` render a granted account's
+`apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox` renders a granted account's
 conversation list with incoming and outgoing requests on desktop and phone. `#Empty`, `#RecoverInbox` and `#Closed`
 show an empty inbox, recovery after a failed read and denial on a deep link. `#AcceptRequest` opens a request and
 switches to the active conversation after acceptance. `#ExistingDirectFromProfile` opens an existing request from
 the public profile's message address.
 
-`#GroupConversation` and `#GroupConversationPhone` show group history and management at both widths.
+`#GroupConversation` shows group history and management at both widths.
 `#RetrySend` checks replay of a failed send through the same command ID. `#LeaveGroup` withdraws an invitation
 and checks that departure removes the conversation and its history from view. The stories mount the routed workspace
 with illustrative Messaging port responses. Native SDK verification runs separately.

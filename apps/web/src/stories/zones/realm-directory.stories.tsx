@@ -129,7 +129,6 @@ export const Catalogue: Story = {
 
 export const SortAndEnter: Story = {
   tags: ['!dev', 'interaction'],
-  globals: { viewport: { value: 'phone390' } },
   render: trendingDirectory,
   play: async (context) => {
     const { canvas, sort } = await trending(context);

@@ -113,6 +113,7 @@ function reportLeaseMatchesAuthority(
 type RetainedReport = {
   target: ReportTarget;
   revisionId?: string;
+  profileVersion?: string;
   reason: ReportSubmission['reason'];
   details: string;
   token: string;
@@ -128,6 +129,7 @@ function retainedReportData(attempt: RetainedReport) {
   return {
     target: attempt.target,
     ...(attempt.revisionId !== undefined ? { revisionId: attempt.revisionId } : {}),
+    ...(attempt.profileVersion !== undefined ? { profileVersion: attempt.profileVersion } : {}),
     reason: attempt.reason,
     ...(attempt.details ? { evidence: attempt.details } : {}),
     botToken: attempt.token,
@@ -200,6 +202,8 @@ function refusalText(result: Extract<ReportResult, { ok: false }>): string {
       return m.report_forbidden();
     case 'invalid':
       return m.report_invalid();
+    case 'profile-unavailable':
+      return m.report_profile_unavailable();
     case 'rate-limited':
       return m.report_rate_limited({ seconds: result.retryAfter ?? 1 });
     default:
@@ -232,6 +236,7 @@ const evidenceSeparator = '\n\n';
 export function PostActions({
   target,
   revisionId,
+  profileVersion,
   verification,
   extraEntries,
   reportEntry,
@@ -244,6 +249,7 @@ export function PostActions({
 }: {
   target: ReportTarget;
   revisionId?: string;
+  profileVersion?: string;
   verification: VerificationConfig;
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
@@ -270,6 +276,7 @@ export function PostActions({
     target.kind,
     target.id,
     revisionId ?? null,
+    profileVersion ?? null,
     reportEntry?.evidence ?? null,
     canonicalHref ?? null,
     verification.sitekey,
@@ -303,6 +310,7 @@ export function PostActions({
       sessionFingerprint={authority.fingerprint}
       target={target}
       {...(revisionId !== undefined ? { revisionId } : {})}
+      {...(profileVersion !== undefined ? { profileVersion } : {})}
       verification={verification}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
@@ -323,6 +331,7 @@ function ReportActionsVisit({
   sessionFingerprint: admittedFingerprint,
   target,
   revisionId,
+  profileVersion,
   verification,
   canStartReport,
   extraEntries,
@@ -339,6 +348,7 @@ function ReportActionsVisit({
   sessionFingerprint: string;
   target: ReportTarget;
   revisionId?: string;
+  profileVersion?: string;
   verification: VerificationConfig;
   canStartReport: boolean;
   actionLabels: { moreActions: string; report: string } | undefined;
@@ -458,6 +468,7 @@ function ReportActionsVisit({
   const currentAuthority = observation.read();
   const canReport =
     canStartReport &&
+    (target.kind !== 'account' || currentAuthority.session?.state === 'signed-in') &&
     Boolean(reportCredential(currentAuthority)) &&
     currentAuthority.fingerprint === admittedFingerprint &&
     reportLeaseMatchesAuthority(commandLease, currentAuthority);
@@ -645,6 +656,7 @@ function ReportActionsVisit({
       const attempt: RetainedReport = {
         target: admittedTarget,
         ...(admittedRevision !== undefined ? { revisionId: admittedRevision } : {}),
+        ...(profileVersion !== undefined ? { profileVersion } : {}),
         reason,
         details: evidence,
         token: submittedToken,
@@ -692,6 +704,7 @@ function ReportActionsVisit({
       observation,
       ownerTarget.id,
       ownerTarget.kind,
+      profileVersion,
       renderIncarnation,
       revisionId,
       sessionRevision,

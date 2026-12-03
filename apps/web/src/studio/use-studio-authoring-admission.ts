@@ -15,7 +15,6 @@ export function useStudioAuthoringAdmission(accountId: string | null, feature: S
     if (!accountId) return;
     let active: AbortController | undefined;
     const load = () => {
-      if (navigator.onLine === false) return;
       active?.abort();
       const request = new AbortController();
       active = request;
@@ -28,10 +27,12 @@ export function useStudioAuthoringAdmission(accountId: string | null, feature: S
     };
     load();
     window.addEventListener('online', load);
+    window.addEventListener('offline', load);
     window.addEventListener('focus', load);
     return () => {
       active?.abort();
       window.removeEventListener('online', load);
+      window.removeEventListener('offline', load);
       window.removeEventListener('focus', load);
     };
   }, [accountId, feature]);

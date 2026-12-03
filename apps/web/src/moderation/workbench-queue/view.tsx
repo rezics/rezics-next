@@ -381,6 +381,20 @@ export function WorkbenchView({
                         : m.moderation_workbench_queue_reports()}
                   </Button>
                 ))}
+              {scope.kind === 'catalogue' && page.state === 'ready' && isCurrent?.() !== false ? (
+                <a
+                  className={buttonVariants({
+                    variant: 'ghost',
+                    className: `${control} w-full justify-start text-left`,
+                  })}
+                  href={localizeHref('/moderation/catalogue?targetKind=account')}
+                  onClick={(event) => {
+                    if (isCurrent?.() === false) event.preventDefault();
+                  }}
+                >
+                  {m.catalogue_reports_account_reports()}
+                </a>
+              ) : null}
               {scope.kind === 'board' ? (
                 <Button
                   type="button"

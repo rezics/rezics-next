@@ -37,6 +37,20 @@ has at most three attempts within the durable job, with a stable request key acr
 once. Unconfigured and invalid configurations leave the classifier unbound. Frequency monitoring and manual review
 continue independently of the provider. Assessment storage follows the native signal's visibility and retention.
 
+## Public Account profile reports
+
+A signed-in reporter can file a case against the Account ID and profile version from the ordinary canonical handle
+read. Access checks the same current active handle claim and the public Account fields again at submission. An edit or
+handle move makes an older version unavailable. The version covers the Account-owned name, biography, links and public
+view settings. Media and Catalogue evidence retain their own authorities.
+
+Content retains only that version, the immutable Account ID, the submitted reason and the reporter's statement. The
+private receipt and withdrawal remain bound to the reporter and exact case. Case history links only to the currently
+readable canonical handle. When it is unavailable, the receipt remains and the target has no public link.
+
+Human reviewers need current Global report read authority. Dismissal requires separate Global moderation write
+authority and settles the case without any Account action. Account suspension and its audit remain with Access.
+
 ## Remaining moderation coverage
 
 Platform-wide burst detection needs an independently authorized moderation surface. The Board detector cannot see
@@ -44,9 +58,8 @@ other Boards or join adjacent minute buckets. Design a bounded rolling observati
 routes and delayed delivery, then qualify ordinary bursts, bursts straddling a minute, multi-Board bursts and a queued
 old delivery. Platform evidence must obey exact source disclosure, account erasure and current reviewer authority.
 
-Direct reports against accounts and individual media require an owning scope, an exact retained evidence contract,
-and a separately authorized enforcement and appeal route. Existing Account suspension and Media takedown already
-have their respective action owners. Media attached to a Post can currently be raised through a Post report.
+Direct reports against individual media need an owning scope and an exact retained evidence contract. Media attached
+to a Post can currently be raised through a Post report.
 
 Any rule that automatically changes content visibility or account capability needs a versioned allowlist of actions,
 native command authority, an exact current revision fence, an attributable audit event, reversal and appeal. Pilot

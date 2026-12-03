@@ -258,11 +258,6 @@ export const Inbox: Story = {
   },
 };
 
-export const InboxPhone: Story = {
-  ...Inbox,
-  globals: { viewport: { value: 'phone390' } },
-};
-
 export const Empty: Story = {
   render: () => <MessagingExample path="/messages" scenario="empty" />,
   play: async ({ canvasElement }) => {
@@ -323,11 +318,6 @@ export const GroupConversation: Story = {
     await userEvent.click(page.getByText(m.messaging_group_details(), { selector: 'summary' }));
     await page.findByRole('button', { name: m.messaging_group_transfer_name({ name: sonja.name }) });
   },
-};
-
-export const GroupConversationPhone: Story = {
-  ...GroupConversation,
-  globals: { viewport: { value: 'phone390' } },
 };
 
 export const LeaveGroup: Story = {

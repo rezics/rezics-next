@@ -8598,10 +8598,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
             post: {
                 body: {
                     target: {
-                        kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                        kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         id: string;
                     };
                     revisionId?: string;
+                    profileVersion?: string;
                     botToken?: string;
                     reason: "illegal" | "inappropriate" | "off_topic" | "other" | "spam";
                     evidence?: string;
@@ -8748,7 +8749,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             entries: {
                                 id: string;
                                 target: {
-                                    kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                                    kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                                     id: string;
                                 };
                                 revisionId: string | null;
@@ -8889,6 +8890,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                     };
                     query: {
                         includeRelatedCases?: "true";
+                        view?: "reporter";
                     };
                     headers: unknown;
                     response: {
@@ -9373,8 +9375,8 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         query: {
                             cursor?: string;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             order?: "newest" | "oldest";
+                            targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             limit?: string | number;
                         };
                         headers: unknown;
@@ -9739,8 +9741,8 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                     query: {
                         cursor?: string;
                         status?: "all" | "pending" | "resolved";
-                        targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         order?: "newest" | "oldest";
+                        targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         limit?: string | number;
                     };
                     headers: unknown;
@@ -20214,6 +20216,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;

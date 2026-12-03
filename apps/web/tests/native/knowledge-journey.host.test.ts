@@ -1,8 +1,10 @@
 import { afterAll, setDefaultTimeout } from 'bun:test';
+import { readFile } from 'node:fs/promises';
 import type { Page } from 'playwright';
 import { knowledgeMediaSource, parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import { lanternFerryCoverPng } from './hosted-book-journey-fixture';
 import { expect } from 'playwright/test';
+import { m } from '../../src/paraglide/messages.js';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import {
   isKnowledgeJourneyId,
@@ -12,6 +14,7 @@ import {
   startKnowledgeJourneyFixture,
   type KnowledgeJourneyDocument,
   type KnowledgeJourneyFixture,
+  type KnowledgeJourneyPublicDocument,
 } from './knowledge-journey-fixture.ts';
 
 setDefaultTimeout(600_000);
@@ -41,6 +44,31 @@ async function expectPrivateTextsAbsent(page: Page, extra: string[] = []): Promi
 function asDocument(value: KnowledgeJourneyDocument | { status: number; body: string }): KnowledgeJourneyDocument {
   if ('status' in value) throw new Error(`expected a private document, received HTTP ${value.status}: ${value.body}`);
   return value;
+}
+
+async function downloadExactKnowledgeExport(page: Page, path: string, selected: KnowledgeJourneyPublicDocument) {
+  const native = await fixture.stack.kernel(path);
+  expect(native.status).toBe(200);
+  expect(native.headers.get('cache-control')).toBe('private, no-store');
+  const nativeBytes = Buffer.from(await native.arrayBuffer());
+  const pendingDownload = page.waitForEvent('download');
+  await knowledgeJourneyClick(page, m.knowledge_transfer_export());
+  const downloadedPath = await (await pendingDownload).path();
+  if (!downloadedPath) throw new Error('The browser did not save the exact Knowledge export');
+  const downloaded = await readFile(downloadedPath);
+  expect(downloaded.equals(nativeBytes)).toBe(true);
+  expect(JSON.parse(downloaded.toString('utf8'))).toMatchObject({
+    version: 'knowledge-document-export-v1',
+    representation: 'public',
+    selection: {
+      documentId: selected.documentId,
+      revisionId: selected.revisionId,
+      publicationId: selected.publicationId,
+      sha256: selected.sha256,
+      sourceSha256: selected.sourceSha256,
+    },
+  });
+  return downloaded;
 }
 
 const imageAlt = 'Original Knowledge scene study';
@@ -120,10 +148,15 @@ nativeTest(
           (request.method === 'GET' && path === '/v1/platform/exposure') ||
           (request.method === 'POST' && path === '/v1/knowledge/notebooks')
         )
-          return [{ path, method: request.method, status: request.responseStatus, authenticated: !!request.authorization }];
+          return [
+            { path, method: request.method, status: request.responseStatus, authenticated: !!request.authorization },
+          ];
         return [];
       });
-      console.info('Knowledge notebook admission', JSON.stringify({ form: form ?? null, requests: requests.slice(-8) }));
+      console.info(
+        'Knowledge notebook admission',
+        JSON.stringify({ form: form ?? null, requests: requests.slice(-8) }),
+      );
       throw cause;
     }
     const sourceNotebookId = await fixture.readNotebookId(page);
@@ -275,7 +308,11 @@ nativeTest(
     const publicationReceipt = publicReading.locator('xpath=..').locator('details');
     await publicationReceipt.locator('summary').click();
     await expect(publicationReceipt.getByText(publicationId, { exact: true })).toBeVisible();
-    await expect(publicationReceipt.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    const acknowledgedRevision = publicReading
+      .locator('xpath=..')
+      .getByText(copy.publishedRevision, { exact: true })
+      .locator('xpath=..');
+    await expect(acknowledgedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
     const nativePublication = await fixture.requirePublicDocument(
       'publication',
       firstHead.documentId,
@@ -339,6 +376,8 @@ nativeTest(
     await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectPrivateTextsAbsent(publicPage, [text.firstTitle, text.laterTitle]);
+    const exactExportPath = `/v1/knowledge/documents/${firstHead.documentId}/export?revisionId=${selectedHead.revisionId}`;
+    const releasedBytes = await downloadExactKnowledgeExport(publicPage, exactExportPath, nativePublication);
     await publicPage.close();
 
     const anonymousLive = await fixture.requirePublicDocument('public-read', firstHead.documentId);
@@ -418,16 +457,24 @@ nativeTest(
     page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.getByText(copy.currentHead)).toBeVisible();
+    const reopenedPublication = page.getByRole('region', { name: copy.publicationHeading, exact: true });
+    const reopenedRevision = reopenedPublication.getByText(copy.publishedRevision, { exact: true }).locator('xpath=..');
+    const exactLink = reopenedPublication.getByRole('link', { name: copy.exactPublic, exact: true });
+    const exactSelectionHref = fixture.exactHref(firstHead.documentId, selectedHead.revisionId);
+    await expect(reopenedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(exactLink).toHaveAttribute('href', exactSelectionHref);
     await fixture.fillTitle(page, copy.documentTitle, text.laterTitle);
     await fixture.fillBody(page, text.laterBody);
     await fixture.waitEnabled(page, copy.save);
     await knowledgeJourneyClick(page, copy.save);
     await fixture.waitStatus(page, copy.readbackConfirmed);
-    await expect(
-      page
-        .getByRole('region', { name: copy.publicationHeading, exact: true })
-        .getByText(copy.publicationSelected, { exact: true }),
-    ).toBeVisible();
+    await expect(reopenedPublication.getByRole('status').filter({ hasText: copy.newerPrivateDraft })).toBeVisible();
+    await expect(reopenedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(exactLink).toHaveAttribute('href', exactSelectionHref);
+    await expect(page.getByLabel(copy.documentTitle, { exact: true })).toHaveValue(text.laterTitle);
+    await expect(page.locator('.ProseMirror')).toContainText(text.laterBody);
+    const ownerExactHref = await exactLink.getAttribute('href');
+    if (!ownerExactHref) throw new Error('Published revision link omitted its exact address');
     const laterHead = await fixture.requirePrivateDocument(
       'public-read',
       'alice',
@@ -455,12 +502,19 @@ nativeTest(
       404,
     );
     expect('status' in laterPublic && laterPublic.status).toBe(404);
-    await page.close();
     publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(publicPage, text.laterBody, text.laterTitle, text.firstBody, text.parentBody);
-    await publicPage.close();
+    await fixture.open(publicPage, ownerExactHref);
+    await expect(publicPage.getByText(copy.exactKind)).toBeVisible();
+    await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
+    await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
+    await expectAbsent(publicPage, text.laterTitle, text.laterBody);
+    await page.close();
+    const exportPage = publicPage;
+    const bytesDuringPrivateR2 = await downloadExactKnowledgeExport(exportPage, exactExportPath, frozenPublic);
+    expect(bytesDuringPrivateR2.equals(releasedBytes)).toBe(true);
     page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.locator('.ProseMirror')).toContainText(text.laterBody);
@@ -578,11 +632,24 @@ nativeTest(
     await knowledgeJourneyClick(page, copy.confirmWithdrawal);
     await fixture.waitStatus(page, copy.withdrawn);
     await page.close();
+    let downloadedAfterWithdrawal = false;
+    exportPage.once('download', () => {
+      downloadedAfterWithdrawal = true;
+    });
+    await knowledgeJourneyClick(exportPage, m.knowledge_transfer_export());
+    await expect(exportPage.getByText(copy.notFound, { exact: true })).toBeVisible();
+    await expect(exportPage.getByRole('button', { name: m.knowledge_transfer_save_again(), exact: true })).toHaveCount(
+      0,
+    );
+    expect(downloadedAfterWithdrawal).toBe(false);
+    await exportPage.close();
+    expect((await fixture.stack.kernel(exactExportPath)).status).toBe(404);
     publicPage = await newPublicPage();
     await fixture.open(publicPage, returnPath);
     await expect(publicPage.getByText(copy.notFound, { exact: true })).toBeVisible();
     await expect(publicPage.getByRole('main')).not.toContainText(text.selectedBody);
     await expect(publicPage.getByRole('region', { name: copy.reuseHeading, exact: true })).toHaveCount(0);
+    await expect(publicPage.getByRole('button', { name: m.knowledge_transfer_export(), exact: true })).toHaveCount(0);
     await expect(publicPage.locator('img')).toHaveCount(0);
     await publicPage.close();
     const withdrawnBytes = await anonymous.request.get(publicImageUrl);

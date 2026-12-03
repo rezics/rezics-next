@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/rea
 import { classifyAuthRequest } from '../src/route-failure';
 import { RouteFailureError } from '../src/route-failure-view';
 import { Route as authRoot } from '../src/routes/__root';
+import { PrivacyContactContent } from '../src/routes/privacy-contact';
 import { overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 import { privateNoStore } from '../src/server';
@@ -26,6 +27,8 @@ test('only admitted browser documents reach the missing UI route; native, POST a
   expect(classify('/login')).toBe('ui-page');
   expect(classify('/device')).toBe('ui-page');
   expect(classify('/account/delete')).toBe('ui-page');
+  expect(classify('/privacy-contact', 'GET', {})).toBe('ui-page');
+  expect(classify('/privacy-contact', 'HEAD', {})).toBe('ui-page');
   expect(classify('/typo?authorization_code=private')).toBe('browser-document');
   expect(classify('/authorize?code=private')).toBe('native');
   expect(classify('/.well-known/openid-configuration')).toBe('native');
@@ -40,6 +43,22 @@ test('only admitted browser documents reach the missing UI route; native, POST a
   expect(classify('/_serverFn/private-read', 'POST', { ...browser, 'sec-fetch-site': 'cross-site' })).toBe(
     'server-function',
   );
+});
+
+test('public privacy contact renders the configured link or its unavailable state', () => {
+  overwriteGetLocale(() => 'en');
+  for (const contact of ['mailto:privacy@example.test', 'https://privacy.example.test/data']) {
+    const html = renderToString(createElement(PrivacyContactContent, { contact }));
+    expect(html).toContain(m.auth_privacy_contact_heading());
+    expect(html).toContain(m.auth_privacy_contact_description());
+    expect(html).toContain(`href="${contact}"`);
+    expect(html).not.toContain('/account/delete');
+    expect(html).not.toContain('/login');
+  }
+
+  const unavailable = renderToString(createElement(PrivacyContactContent, { contact: null }));
+  expect(unavailable).toContain(m.auth_privacy_contact_unavailable());
+  expect(unavailable).not.toContain('href=');
 });
 
 test('SSR missing routes retain the Auth document, localized 404 view, and no-store status', async () => {

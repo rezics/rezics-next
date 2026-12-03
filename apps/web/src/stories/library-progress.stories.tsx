@@ -28,9 +28,6 @@ const meta = {
   id: 'pages-library-progress',
   parameters: {
     layout: 'fullscreen',
-    viewport: {
-      options: { phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' }, type: 'mobile' } },
-    },
   },
 } satisfies Meta;
 export default meta;
@@ -62,9 +59,8 @@ export const SignedIn: Story = {
   },
 };
 
-export const OwnerDiscoveryPhone: Story = {
-  name: 'Owner discovery, filter and continue on phone',
-  globals: { viewport: { value: 'phone390' } },
+export const OwnerDiscovery: Story = {
+  name: 'Owner discovery, filter and continue',
   beforeEach: () => () => setLibraryProgressStoryMode('recorded'),
   render: () => ProgressStory('owner-discovery', '/library/progress'),
   play: async (context) => {

@@ -219,3 +219,25 @@ test('auth and session responses do not broaden caller credentials', async () =>
   expect(ended.headers.getSetCookie().join('\n')).not.toContain('alice-token');
   expect(ended.headers.get('authorization')).toBeNull();
 });
+
+test('public privacy contact uses only the configured issuer and needs no Website session', async () => {
+  const path = `${origin}/auth/privacy-contact?return_to=https://untrusted.test&accountId=private`;
+  const config = { AUTH_ISSUER: 'https://auth.test/issuer' };
+  for (const method of ['GET', 'HEAD']) {
+    const response = await authRequest(new Request(path, { method }), config);
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('https://auth.test/privacy-contact');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(response.headers.getSetCookie()).toEqual([]);
+  }
+
+  const refused = await authRequest(new Request(path, { method: 'POST' }), config);
+  expect(refused.status).toBe(405);
+  expect(refused.headers.get('allow')).toBe('GET, HEAD');
+  for (const issuer of [undefined, 'http://auth.test', 'https://auth.test@untrusted.test']) {
+    const unavailable = await authRequest(new Request(path), issuer ? { AUTH_ISSUER: issuer } : {});
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.has('location')).toBe(false);
+  }
+});

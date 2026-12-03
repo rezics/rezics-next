@@ -1,10 +1,11 @@
 import { expect, test as bunTest } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { attachCollectionListFacts } from '../../src/library/collection-list-facts.ts';
+import type { CollectionView, MemberView } from '../../src/library/collection-reads.ts';
 import { fullMembers } from '../../src/library/views.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import { captureWithFoldedCost } from '../support/growth.ts';
@@ -58,6 +59,99 @@ bunTest.serial(
       expect(basic.next).toBe(result.next);
       expect(basic.members).toEqual(result.members.map(({ subject, facts, ...member }) => member));
       expect(f.maximumHeldBackends()).toBeLessThanOrEqual(1);
+    } finally {
+      await f.close();
+    }
+  },
+  180_000,
+);
+
+bunTest.serial(
+  'shared member context keeps exact occurrences in the current bounded public order',
+  async () => {
+    const f = await createCollectionListFactsFixture();
+    try {
+      const book = await f.create('schema:Book', { 'schema:wordCount': quantity('+123') });
+      const { collection } = await f.checked('POST', '/v1/collections', {
+        title: 'Public occurrence context',
+        visibility: 'public',
+      });
+      const path = `/v1/collections/${collection.id}`;
+      const occurrences: MemberView[] = [];
+      for (let index = 0; index < 11; index += 1) {
+        const { member } = await f.checked('POST', `${path}/members`, {
+          subjectId: book,
+          note: `Occurrence ${index + 1}`,
+        });
+        occurrences.push(member);
+      }
+      const anchor = occurrences[5]!;
+      const first = await page(await f.get(collection.id, 'FULL', null, '&limit=2'));
+      expect(first.members.map(({ id }) => id)).toEqual(occurrences.slice(0, 2).map(({ id }) => id));
+      expect(first.members[0]!.subject.id).toBe(book);
+      expect(first.next).toBeString();
+
+      const owner = await f.credential(['collection:read', 'collection:update']);
+      const memberPath = (memberId: string) => `${path}/members/${memberId}`;
+      const read = (memberId: string, bearer?: string) =>
+        f.kernel.handle(
+          new Request(`http://kernel.test${memberPath(memberId)}/context`, {
+            headers: bearer ? { authorization: `Bearer ${bearer}` } : {},
+          }),
+        );
+      const readContext = async (memberId: string) => {
+        const response = await read(memberId);
+        expect(response.status, await response.clone().text()).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('private, no-store');
+        return (await response.json()) as {
+          collection: Pick<CollectionView, 'id' | 'title' | 'revision'>;
+          anchorMemberId: string;
+          members: MemberView[];
+        };
+      };
+      const refusal = async (memberId: string, bearer?: string) => {
+        const response = await read(memberId, bearer);
+        expect(response.status, await response.clone().text()).toBe(404);
+        expect(response.headers.get('content-type')).toStartWith('application/problem+json');
+        const { request_id: requestId, ...problem } = (await response.json()) as Record<string, unknown>;
+        expect(requestId).toBeString();
+        expect(problem.code).toBe('not_found');
+        return problem;
+      };
+
+      const context = await readContext(anchor.id);
+      expect(context.collection).toMatchObject({ id: collection.id, title: collection.title });
+      expect(context.anchorMemberId).toBe(anchor.id);
+      expect(context.members.map(({ id, subjectId, note }) => ({ id, subjectId, note }))).toEqual(
+        occurrences.slice(1, 10).map(({ id, subjectId, note }) => ({ id, subjectId, note })),
+      );
+
+      await f.checked('POST', `${memberPath(anchor.id)}:move`, { after: null });
+      const moved = await readContext(anchor.id);
+      expect(moved.anchorMemberId).toBe(anchor.id);
+      expect(moved.members.map(({ id }) => id)).toEqual([anchor.id, ...occurrences.slice(0, 4).map(({ id }) => id)]);
+
+      const concealed = await refusal(newId(routeOf(collection.id)!));
+      let revision = moved.collection.revision;
+      for (const visibility of ['private', 'unlisted'] as const) {
+        const result = await f.checked('PATCH', path, { revision, visibility });
+        revision = result.collection.revision;
+        expect(await refusal(anchor.id)).toEqual(concealed);
+        expect(await refusal(anchor.id, owner)).toEqual(concealed);
+      }
+      const published = await f.checked('PATCH', path, { revision, visibility: 'public' });
+      expect((await readContext(anchor.id)).anchorMemberId).toBe(anchor.id);
+
+      const removed = await f.kernel.handle(
+        new Request(`http://kernel.test${memberPath(anchor.id)}?revision=${published.collection.revision}`, {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${owner}`, 'idempotency-key': JSON.stringify(randomUUID()) },
+        }),
+      );
+      expect(removed.status, await removed.text()).toBe(204);
+      expect(await refusal(anchor.id)).toEqual(concealed);
+      const repeat = occurrences[0]!;
+      expect((await readContext(repeat.id)).members[0]).toMatchObject({ id: repeat.id, note: repeat.note });
     } finally {
       await f.close();
     }

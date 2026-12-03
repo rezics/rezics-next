@@ -62,6 +62,21 @@ export const communityOwnerActions = [
   'realm:create',
 ] as const satisfies readonly (typeof firstPublicWebOwnerActions)[number][];
 
+export const questionRealmOwnerScopes = [
+  'subject:create',
+  'subject:read',
+  'space:create',
+  'space:manage',
+  'space:read',
+  'realm:create',
+  'realm:manage',
+  'realm:participate',
+  'realm:read',
+  'context:read',
+  'board:create',
+  'board:read',
+] as const;
+
 function expectStatus(result: { status: number; body: Json }, expected: number, operation: string): Json {
   if (result.status !== expected)
     throw new Error(`${operation} HTTP ${result.status}, expected ${expected} (${result.body.code ?? 'no-code'})`);
@@ -366,6 +381,84 @@ export async function seedCommunityEntities(
   const spaceAddress = typeof currentSpace.address === 'string' ? currentSpace.address : null;
 
   return { conceptId, boardId, threadId, openingPostId, openingRevisionId, spaceId, spaceAddress, realmId };
+}
+
+/** Create only the background community. The browser actors join and author the discussion themselves. */
+export async function seedQuestionRealm(call: KernelCall, bearer: string) {
+  const spaceTitle = 'Question Readers Space';
+  const realmTitle = 'Question Readers Realm';
+  const boardTitle = 'Questions about translation';
+  const spaceAddress = `question-readers-${crypto.randomUUID().slice(0, 8)}`;
+  const space = expectStatus(
+    await call('POST', '/v1/spaces', { bearer, body: { title: spaceTitle } }),
+    201,
+    'create the question Space',
+  ).space as Json | undefined;
+  const spaceId = requireId(space?.spaceId, 'question Space');
+  const spaceHead = requireId(space?.headRevisionId, 'question Space head');
+  const claimed = await call('PUT', `/v1/spaces/${spaceId}/address`, {
+    bearer,
+    ifMatch: spaceHead,
+    body: { address: spaceAddress },
+  });
+  if (claimed.status !== 202) expectStatus(claimed, 200, 'claim the question Space address');
+
+  const realm = expectStatus(
+    await call('POST', '/v1/realms', {
+      bearer,
+      body: { spaceId, title: realmTitle, visibility: 'public', contextId: GLOBAL_CONTEXT },
+    }),
+    201,
+    'create the public question Realm',
+  ).realm as Json | undefined;
+  const realmId = requireId(realm?.realmId, 'question Realm');
+  const realmHead = requireId(realm?.headRevisionId, 'question Realm head');
+  if (realm?.spaceId !== spaceId || realm.visibility !== 'public')
+    throw new Error('The question Realm did not disclose the expected public Space binding');
+
+  const scheme = await createSubject(call, bearer, 'skos:ConceptScheme', 'Question Readers Board Scheme');
+  const configured = expectStatus(
+    await call('PUT', `/v1/realms/${realmId}/boardScheme`, {
+      bearer,
+      ifMatch: realmHead,
+      body: { schemeId: scheme.id },
+    }),
+    200,
+    'set the question Realm Board scheme',
+  ).realm as Json | undefined;
+  if (configured?.realmId !== realmId || configured.boardSchemeId !== scheme.id)
+    throw new Error('The question Realm did not retain its selected Board scheme');
+
+  const concept = await createSubject(call, bearer, 'skos:Concept', boardTitle, {
+    'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
+  });
+  const board = expectStatus(
+    await call('POST', `/v1/realms/${realmId}/boards`, {
+      bearer,
+      body: { conceptId: concept.id, title: boardTitle, purpose: 'discussion', visibility: 'published' },
+    }),
+    201,
+    'publish the question Realm Board',
+  ).board as Json | undefined;
+  const boardId = requireId(board?.id, 'question Board');
+  if (
+    board?.realmId !== realmId ||
+    board.title !== boardTitle ||
+    board.purpose !== 'discussion' ||
+    board.visibility !== 'published' ||
+    board.availability !== 'available'
+  )
+    throw new Error('The question Board was not the published discussion Board of the fixture Realm');
+
+  const addressDeadline = Date.now() + 30_000;
+  while (Date.now() < addressDeadline) {
+    const resolved = await call('GET', `/v1/spaceAddresses/${spaceAddress}`);
+    if (resolved.status === 200 && resolved.body.spaceId === spaceId)
+      return { realmId, spaceId, spaceAddress, boardId, boardTitle, realmTitle, spaceTitle };
+    if (resolved.status !== 404) expectStatus(resolved, 200, 'resolve the public question Space address');
+    await Bun.sleep(100);
+  }
+  throw new Error('The question Space address did not become publicly readable');
 }
 
 export async function seedCommunityWeb(

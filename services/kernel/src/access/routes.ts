@@ -129,6 +129,7 @@ const publicProfile = t.Object(
   {
     ...publicIdentity.properties,
     movedTo: t.Optional(t.String()),
+    reportProfileVersion: t.Optional(t.String({ pattern: '^[a-f0-9]{64}$' })),
     bio: t.Union([t.String(), t.Null()]),
     links: t.Array(
       t.Object({ label: t.String({ minLength: 1, maxLength: 64 }), url: t.String({ maxLength: 2048 }) }, closed),
