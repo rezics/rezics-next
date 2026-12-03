@@ -2,13 +2,14 @@ import { expect, test } from 'bun:test';
 import type { BrowserContext, Page } from 'playwright';
 import { UI_LOCALES } from '@rezics/composition';
 import { slug } from '@rezics/definitions/slug';
+import type { ZoneTakedownInput } from '../../../../services/kernel/src/zones/contract.ts';
+import { m } from '../../src/paraglide/messages.js';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import {
   createNativeStaticZoneGrowthResources,
   createNativeStaticZonesFixture,
-  zoneDisclosureComplaint,
-  zoneDisclosureFieldPaths,
+  zoneDisclosurePointers,
 } from './native-static-zones-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -60,9 +61,25 @@ async function browserPage(context: BrowserContext, path: string, viewport: { wi
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   await page.setViewportSize(viewport);
-  await page.goto(`${stack.web}${path}`, { waitUntil: 'domcontentloaded' });
+  const response = await page.goto(`${stack.web}${path}`, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  return page;
+  return { page, response };
+}
+
+async function expectStaticZoneControls(page: Page, locale: (typeof UI_LOCALES)[number], zoneName: string) {
+  const sourceOperations = page.getByRole('button', { name: /mount|scope|save|prepare|union|direct|edit/i });
+  const scopeResetName = m.header_search_remove_scope({ scope: zoneName }, { locale });
+  const offered = await sourceOperations.evaluateAll(
+    (buttons, resetName) =>
+      buttons
+        .filter(
+          (button) => !button.closest('[data-shell-header-search]') || button.getAttribute('aria-label') !== resetName,
+        )
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent?.trim()),
+    scopeResetName,
+  );
+  expect(await page.getByRole('searchbox').count()).toBe(0);
+  expect(offered).toEqual([]);
 }
 
 function canonicalPath(page: Page) {
@@ -104,43 +121,53 @@ test('anonymous readers use native static Zone pages, actual subject links, and 
   expect(publicZone.zone).not.toHaveProperty('configuration');
 
   const anonymous = await auth.context('anonymous');
-  const phone = await browserPage(anonymous, `/zh-Hans/zones/${fixture.publicZoneId}`, { width: 390, height: 844 });
+  const phoneHomePath = `/zh-Hans/zones/${fixture.publicZoneId}`;
+  const { page: phone, response: phoneResponse } = await browserPage(anonymous, phoneHomePath, {
+    width: 390,
+    height: 844,
+  });
+  expect(phoneResponse?.status()).toBe(200);
   await phone.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await phone.getByRole('heading', { level: 1, name: titles['zh-Hans'] }).waitFor();
-  await phone.getByRole('navigation', { name: 'Zone navigation' }).waitFor();
+  const phoneTitle = phone.getByRole('heading', { level: 1, name: titles['zh-Hans'] });
+  await phoneTitle.waitFor();
+  await phone.getByRole('navigation', { name: m.zone_navigation({}, { locale: 'zh-Hans' }), exact: true }).waitFor();
   await phone.getByText(copy['zh-Hans']).waitFor();
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
-  expect(await phone.getByRole('searchbox').count()).toBe(0);
-  expect(await phone.getByRole('button', { name: /scope|mount|prepare|edit/i }).count()).toBe(0);
+  await expectStaticZoneControls(phone, 'zh-Hans', titles['zh-Hans']);
   expect(await phone.getByText(/no subjects|0 subjects|all results|complete results|empty results/i).count()).toBe(0);
-  expect(await canonicalPath(phone)).toBe(`/zh-Hans/zones/${fixture.publicZoneId}`);
+  expect(await canonicalPath(phone)).toBe(phoneHomePath);
 
   const subjectLink = phone.getByRole('link', { name: subjectLabels['zh-Hans'], exact: true });
   await subjectLink.focus();
   expect(await subjectLink.evaluate((node) => node === document.activeElement)).toBe(true);
   await phone.keyboard.press('Enter');
   await phone.waitForURL((url) => url.pathname.startsWith(`/zh-Hans/subjects/${fixture.subjectId}/`));
-  expect(await phone.getByRole('heading', { name: subjectLabels['zh-Hans'] }).count()).toBeGreaterThan(0);
+  await phone.getByRole('heading', { name: subjectLabels['zh-Hans'], exact: true }).first().waitFor();
   expect(await canonicalPath(phone)).toBe(`/zh-Hans/subjects/${fixture.subjectId}/${slug(subjectLabels['zh-Hans'])}`);
   await phone.goBack();
-  await phone.waitForURL(new URL(`${stack.web}/zh-Hans/zones/${fixture.publicZoneId}`).href);
-  expect(await canonicalPath(phone)).toBe(`/zh-Hans/zones/${fixture.publicZoneId}`);
+  await phone.waitForURL(new URL(phoneHomePath, stack.web).href);
+  await phoneTitle.waitFor();
+  expect(await canonicalPath(phone)).toBe(phoneHomePath);
 
-  const desktop = await browserPage(anonymous, `/en/zones/${fixture.publicZoneId}`, {
+  const { page: desktop } = await browserPage(anonymous, `/en/zones/${fixture.publicZoneId}`, {
     width: 1280,
     height: 860,
   });
   await desktop.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  const zoneNavigation = desktop.getByRole('navigation', { name: 'Zone navigation' });
-  await zoneNavigation.getByRole('button', { name: 'Zone navigation' }).press('Enter');
-  const guideLink = desktop.getByRole('menuitem', { name: 'Guide', exact: true });
+  const zoneNavigation = desktop.getByRole('navigation', {
+    name: m.zone_navigation({}, { locale: 'en' }),
+    exact: true,
+  });
+  const guideLink = zoneNavigation.getByRole('link', { name: 'Guide', exact: true });
+  const guidePath = `/en/zones/${fixture.publicZoneId}/guide`;
+  expect(await guideLink.getAttribute('href')).toBe(guidePath);
   await guideLink.focus();
   expect(await guideLink.evaluate((node) => node === document.activeElement)).toBe(true);
   await desktop.keyboard.press('Enter');
-  await desktop.waitForURL(new URL(`${stack.web}/en/zones/${fixture.publicZoneId}/guide`).href);
+  await desktop.waitForURL(new URL(guidePath, stack.web).href);
   await desktop.getByRole('heading', { level: 1, name: 'Guide' }).waitFor();
   await desktop.getByText('A second declared static page.').waitFor();
-  expect(await canonicalPath(desktop)).toBe(`/en/zones/${fixture.publicZoneId}/guide`);
+  expect(await canonicalPath(desktop)).toBe(guidePath);
 
   const nativeReads = stack.kernelRequests().slice(started);
   expect(nativeReads.some(({ url }) => url.includes(`/v1/zones/${fixture.publicZoneId}:readPage`))).toBe(true);
@@ -174,28 +201,41 @@ test('private and missing Zones are unknown-equivalent, while their native owner
   expect(privateProblem.request_id).not.toBe(missingProblem.request_id);
 
   const anonymous = await auth.context('anonymous');
-  const hidden = await browserPage(anonymous, `/en/zones/${fixture.privateZoneId}`, { width: 1280, height: 860 });
   const unknown = await browserPage(anonymous, `/en/zones/${missingId}`, { width: 1280, height: 860 });
-  await expect(hidden.locator('main').innerText()).resolves.toBe(await unknown.locator('main').innerText());
-  expect(await hidden.locator('main').innerText()).not.toContain(fixture.privateSentinel);
-  expect(await canonicalPath(hidden)).toBe(`/en/zones/${fixture.privateZoneId}`);
+  const hidden = await browserPage(anonymous, `/en/zones/${fixture.privateZoneId}`, { width: 1280, height: 860 });
+  for (const { page, response } of [unknown, hidden]) {
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()['cache-control']).toContain('no-store');
+    expect(await response?.text()).not.toContain(fixture.privateSentinel);
+    await page.getByRole('heading', { name: m.not_found_heading({}, { locale: 'en' }), exact: true }).waitFor();
+    expect(await page.locator('[data-zone-shell]').count()).toBe(0);
+  }
+  const missingText = await unknown.page.locator('main').innerText();
+  const hiddenText = await hidden.page.locator('main').innerText();
+  expect(hiddenText).toBe(missingText);
+  expect(hiddenText).not.toContain(fixture.privateSentinel);
 
   const alice = await auth.signIn('alice');
   const ownerPage = alice.context.pages().at(-1)!;
-  await ownerPage.goto(`${stack.web}/en/zones/${fixture.privateZoneId}`, { waitUntil: 'domcontentloaded' });
+  const ownerResponse = await ownerPage.goto(`${stack.web}/en/zones/${fixture.privateZoneId}`, {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(ownerResponse?.status()).toBe(200);
   await ownerPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  expect(ownerPage.getByText(fixture.privateSentinel, { exact: true })).toBeTruthy();
   await ownerPage.getByText(fixture.privateSentinel, { exact: true }).waitFor();
-  expect(await ownerPage.getByRole('button', { name: /scope|mount|prepare|edit/i }).count()).toBe(0);
-  expect(await ownerPage.getByRole('searchbox').count()).toBe(0);
+  await expectStaticZoneControls(ownerPage, 'en', 'Private Notes');
   expect((await alice.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
 
   const bob = await auth.signIn('bob');
   const bobPage = bob.context.pages().at(-1)!;
-  await bobPage.goto(`${stack.web}/en/zones/${fixture.privateZoneId}`, { waitUntil: 'domcontentloaded' });
+  const bobResponse = await bobPage.goto(`${stack.web}/en/zones/${fixture.privateZoneId}`, {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(bobResponse?.status()).toBe(404);
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await expect(bobPage.locator('main').innerText()).resolves.toBe(await unknown.locator('main').innerText());
-  expect(await bobPage.locator('main').innerText()).not.toContain(fixture.privateSentinel);
+  const otherReaderText = await bobPage.locator('main').innerText();
+  expect(otherReaderText).toBe(missingText);
+  expect(otherReaderText).not.toContain(fixture.privateSentinel);
 });
 
 test('static Zone pages do not offer closed source operations or invoke source-dependent reads', async () => {
@@ -207,9 +247,14 @@ test('static Zone pages do not offer closed source operations or invoke source-d
   expect(saved.mounts).toEqual([]);
 
   const anonymous = await auth.context('anonymous');
-  const page = await browserPage(anonymous, `/en/zones/${fixture.publicZoneId}`, { width: 1280, height: 860 });
-  expect(await page.getByRole('searchbox').count()).toBe(0);
-  expect(await page.getByRole('button', { name: /mount|scope|save|prepare|union|direct/i }).count()).toBe(0);
+  const { page, response } = await browserPage(anonymous, `/en/zones/${fixture.publicZoneId}`, {
+    width: 1280,
+    height: 860,
+  });
+  expect(response?.status()).toBe(200);
+  const zonePage = page.locator('[data-zone-page]');
+  await zonePage.getByRole('heading', { level: 1, name: titles.en, exact: true }).waitFor();
+  await expectStaticZoneControls(page, 'en', titles.en);
   const visibleText = await page.locator('main').innerText();
   expect(visibleText).not.toMatch(
     /saved scope|mount collection|union|prepar|no subjects|0 subjects|all results|empty/i,
@@ -287,10 +332,7 @@ test('current Zone takedown removes protected copy from page and metadata for th
   expect(originalPage.status).toBe(200);
   expect(JSON.stringify(await originalPage.json())).toContain(fixture.protectedSentinel);
 
-  const takedownBody = {
-    notice: { complaint: zoneDisclosureComplaint, received_at: new Date().toISOString() },
-    fields: zoneDisclosureFieldPaths,
-  };
+  const takedownBody: ZoneTakedownInput = { pointers: [...zoneDisclosurePointers] };
   const takedownPath = `/v1/zones/${fixture.publicZoneId}:takedown`;
   const takedown = await stack.kernel(
     takedownPath,
@@ -323,6 +365,7 @@ test('current Zone takedown removes protected copy from page and metadata for th
   });
   expect(nextPage.status).toBe(200);
   const pageBody = JSON.stringify(await nextPage.json());
+  expect(pageBody).toContain(copy.en);
   expect(pageBody).not.toContain(fixture.protectedSentinel);
 
   const metadata = await stack.kernel(`/v1/zones/${fixture.publicZoneId}`);
@@ -340,9 +383,11 @@ test('current Zone takedown removes protected copy from page and metadata for th
   expect(bobResponse?.status()).toBe(200);
   expect(bobResponse?.headers()['cache-control']).toMatch(/private.*no-store|no-store.*private/i);
   expect(await bobResponse?.text()).not.toContain(fixture.protectedSentinel);
+  await bobPage.getByText(copy.en, { exact: true }).waitFor();
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.protectedSentinel);
   expect(await bobPage.locator('[data-shell-header]').innerText()).not.toContain('Field Notes');
-  await bobPage.reload({ waitUntil: 'domcontentloaded' });
+  const reload = await bobPage.reload({ waitUntil: 'domcontentloaded' });
+  expect(reload?.status()).toBe(200);
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.protectedSentinel);
 });

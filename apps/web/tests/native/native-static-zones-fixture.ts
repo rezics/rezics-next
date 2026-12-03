@@ -345,5 +345,4 @@ export async function createNativeStaticZoneGrowthResources(stack: NativeWebStac
   for (let index = 0; index < count; index++) await createZone(stack, configuration, 'private');
 }
 
-export const zoneDisclosureFieldPaths = ['/labels/en', '/pages/0/document/content/2/props/text'] as const;
-export const zoneDisclosureComplaint = 'A native fixture notice used to check current Zone disclosure.';
+export const zoneDisclosurePointers = ['/labels/en', '/pages/0/document/content/2/props/text'] as const;
