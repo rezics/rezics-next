@@ -17,7 +17,7 @@ import type { loansReadQuery } from './loans-query';
 import { useManagementCurrentOrigin, type ManagementGuard } from './management-current-origin';
 import { rowRatio } from './subject-row';
 
-const operations = ['copy.get', 'copy.update', 'copy.delete'] as const;
+const operations = ['copy.get', 'copy.list', 'copy.create', 'copy.update', 'copy.delete'] as const;
 const subscribe = () => () => {};
 const backClass = 'inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4';
 
