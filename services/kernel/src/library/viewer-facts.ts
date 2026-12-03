@@ -175,6 +175,20 @@ function entryFingerprint(prepared: PreparedViewerFacts, rows: readonly EntryRow
   );
 }
 
+function readEntries(
+  client: Pick<PoolClient, 'query'>,
+  prepared: PreparedViewerFacts,
+  ids: readonly string[],
+): Promise<EntryRow[]> {
+  if (ids.length === 0) return Promise.resolve([]);
+  return viewerEntries.run(client, {
+    route: routeOf(prepared.accountId)!,
+    account_id: prepared.accountId,
+    subject_ids: [...ids],
+    include_book_completion: prepared.bookCompletion,
+  });
+}
+
 async function currentAccount(client: Pick<PoolClient, 'query'>, actor: AccountActor) {
   const route = routeOf(actor.accountId)!;
   await partitionReadClient(client, partitionOf(route));
@@ -274,17 +288,7 @@ export async function readViewerFacts(
   if (targets.some((target) => target === null)) return unavailable('identity');
   const canonicalIds = targets as string[];
   const entryIds = [...new Set([...prepared.rows.map((row) => row.subjectId), ...canonicalIds])];
-  const route = routeOf(actor.accountId)!;
-
-  let entryRows: EntryRow[] = [];
-  if (prepared.canReadEntries && entryIds.length) {
-    entryRows = await viewerEntries.run(client, {
-      route,
-      account_id: actor.accountId,
-      subject_ids: entryIds,
-      include_book_completion: prepared.bookCompletion,
-    });
-  }
+  const entryRows = prepared.canReadEntries ? await readEntries(client, prepared, entryIds) : [];
   const entries = new Map(entryRows.map((row) => [row.subjectId, row]));
 
   const native = nativeStages.get(prepared);
@@ -407,32 +411,20 @@ export async function viewerFactsCurrent(
 ): Promise<boolean> {
   if (!validAccount(actor) || actor.accountId !== prepared.accountId || actorIdentity(actor) !== prepared.actorIdentity)
     return false;
-  const accountCurrent = await withBoundedReadOnlyTransaction(
+  const accountAndEntriesCurrent = await withBoundedReadOnlyTransaction(
     dependencies.pool,
     deadline,
-    (client) => currentAccount(client, actor),
+    async (client) => {
+      if (!(await currentAccount(client, actor))) return false;
+      if (!prepared.canReadEntries) return true;
+      const stage = entryReadStages.get(prepared);
+      if (!stage) return false;
+      const rows = await readEntries(client, prepared, stage.ids);
+      return entryFingerprint(prepared, rows) === stage.fingerprint;
+    },
     readOptions,
   );
-  if (!accountCurrent) return false;
-  if (prepared.canReadEntries) {
-    const stage = entryReadStages.get(prepared);
-    if (!stage) return false;
-    const currentRows = stage.ids.length
-      ? await withBoundedReadOnlyTransaction(
-          dependencies.pool,
-          deadline,
-          (client) =>
-            viewerEntries.run(client, {
-              route: routeOf(actor.accountId)!,
-              account_id: actor.accountId,
-              subject_ids: [...stage.ids],
-              include_book_completion: prepared.bookCompletion,
-            }),
-          readOptions,
-        )
-      : [];
-    if (entryFingerprint(prepared, currentRows) !== stage.fingerprint) return false;
-  }
+  if (!accountAndEntriesCurrent) return false;
   const native = nativeStages.get(prepared);
   if (prepared.canReadVotes && prepared.questionId === STANDARD_QUESTION_ID && prepared.question && !native)
     return false;

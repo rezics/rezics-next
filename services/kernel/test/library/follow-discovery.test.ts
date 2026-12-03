@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFollowDiscovery } from '../../src/library/follow-discovery.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { readAccountDiscoverySummaries } from '../../src/access/account-discovery-source.ts';
 import { createCollectionRulesFixture, type CollectionRulesFixture } from './support/collection-rules-fixture.ts';
@@ -43,15 +44,15 @@ test('native Subject follow advice keeps exact type/source binding and original 
   let replaced = false;
   const changing = {
     ...dependencies.access,
-    async prepare(...args: Parameters<NonNullable<typeof dependencies.access.prepare>>) {
-      if (!replaced && args[1] === 'subject:read') {
+    async prepareReadDecisions(input: Parameters<NonNullable<typeof dependencies.access.prepareReadDecisions>>[0]) {
+      if (!replaced && input.actions.has('subject:read')) {
         replaced = true;
         await f.database.admin.query(
           "UPDATE access.account SET biography='Replacement biography' WHERE route=$1 AND account_id=$2",
           [routeOf(actor.accountId), actor.accountId],
         );
       }
-      return dependencies.access.prepare?.(...args);
+      return dependencies.access.prepareReadDecisions!(input);
     },
   };
   const retired = await readAccountDiscoverySummaries(
@@ -78,8 +79,85 @@ test('native Subject follow advice keeps exact type/source binding and original 
   });
   await expect(
     readFollowDiscovery(dependencies, actor, [{ ...targets[0]!, targetType: 'collection' }], Date.now() + 30000),
-  ).rejects.toThrow('Follow discovery target type changed');
+  ).rejects.toThrow('Follow discovery row changed');
 }, 120000);
+
+test('an empty Follow overlay observes the live account twice without preparing target actions', async () => {
+  const pool = f.database.pool;
+  const base = f.runtime.identity.access;
+  const actor = await base.authenticate(f.other, { pool, deadline: Date.now() + 30_000 });
+  if (actor.kind !== 'account') throw new Error('Expected an authenticated Follow reader');
+  const route = routeOf(actor.accountId)!;
+  const actions: string[] = [];
+  let clockReads = 0;
+  const dependencies = {
+    pool,
+    access: {
+      ...base,
+      async prepare(...args: Parameters<NonNullable<typeof base.prepare>>) {
+        actions.push(args[1]);
+        return base.prepare?.(...args);
+      },
+    },
+    clock() {
+      clockReads++;
+      return new Date();
+    },
+  };
+  async function read(afterFirstSnapshot?: () => Promise<void>) {
+    let accountReads = 0;
+    let followReads = 0;
+    let commits = 0;
+    const value = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _, dispatch) {
+          if (sql.includes('FROM access.account')) accountReads++;
+          if (sql.includes('JOIN library.follow')) followReads++;
+          const result = await dispatch();
+          if (sql === 'COMMIT' && ++commits === 1) await afterFirstSnapshot?.();
+          return result;
+        },
+      },
+      () => readFollowDiscovery(dependencies, actor, [], Date.now() + 30_000),
+    );
+    return { value, accountReads, followReads, commits };
+  }
+  const initial = await read();
+  expect(initial.value).toEqual({
+    state: 'current',
+    accountId: actor.accountId,
+    partition: partitionOf(route),
+    rows: [],
+  });
+  expect(initial.accountReads).toBe(2);
+  expect(initial.commits).toBe(2);
+  expect(initial.followReads).toBe(0);
+  expect(actions).toEqual([]);
+  expect(clockReads).toBe(0);
+
+  try {
+    const fenced = await read(async () => {
+      await f.database.admin.query('UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2', [
+        route,
+        actor.accountId,
+      ]);
+    });
+    expect(fenced).toEqual({
+      value: { state: 'unavailable', reason: 'identity' },
+      accountReads: 2,
+      followReads: 0,
+      commits: 2,
+    });
+    expect(actions).toEqual([]);
+    expect(clockReads).toBe(0);
+  } finally {
+    await f.database.admin.query('UPDATE access.account SET authn_fenced=false WHERE route=$1 AND account_id=$2', [
+      route,
+      actor.accountId,
+    ]);
+  }
+}, 120_000);
 
 test('private preparation rejects changed edges, respects withdrawn write scopes and fences retired authority', async () => {
   const collection = await f.collection({ visibility: 'public' });

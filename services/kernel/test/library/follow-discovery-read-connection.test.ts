@@ -34,8 +34,9 @@ test('Follow snapshots bound checkout, discard uncertain phases, and commit succ
   );
   await expect(read).rejects.toThrow();
   resolveLate(late.client);
+  // The checkout arrived after retirement and never held open native work.
+  expect(await late.released).toBeUndefined();
   expect(late.statements).toEqual([]);
-  expect(await late.released).toBeInstanceOf(Error);
 
   for (const phase of ['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', 'SELECT private', 'COMMIT']) {
     let finish!: (result: unknown) => void;
