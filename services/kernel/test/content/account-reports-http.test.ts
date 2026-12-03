@@ -64,18 +64,27 @@ async function renameProfile(accountId: string, expectedHandle: string, handle: 
     client_id: system.auth.ordinaryClient.id,
     scope: ['account:update'],
   });
-  const headers = new Headers({
-    cookie: signedIn.headers
-      .getSetCookie()
-      .map((cookie) => cookie.split(';')[0])
-      .join('; '),
-  });
+  const issuer = new URL(auth.host.service.verifier.issuer);
+  const cookie = signedIn.headers
+    .getSetCookie()
+    .map((entry) => entry.split(';')[0])
+    .join('; ');
+  const post = (path: string, body: unknown) =>
+    auth.host.handler(
+      new Request(new URL(path, issuer), {
+        method: 'POST',
+        headers: { origin: issuer.origin, 'content-type': 'application/json', cookie },
+        body: JSON.stringify(body),
+      }),
+    );
   const operation = { kind: 'rename', accountId, expectedHandle, handle };
   const operationKey = crypto.randomUUID();
-  const approval = await auth.request('/account-operations/approve', { operationKey, operation }, headers);
+  const approval = await post('/account-operations/approve', { operationKey, operation });
+  expect(approval.status).toBe(200);
   const { reference } = (await approval.json()) as { reference: string };
   expect(reference).toBeString();
-  const executed = await auth.request('/account-operations/execute', { operationKey, operation, reference }, headers);
+  const executed = await post('/account-operations/execute', { operationKey, operation, reference });
+  expect(executed.status).toBe(200);
   expect(await executed.json()).toEqual({ accountId });
 }
 
