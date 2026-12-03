@@ -4698,6 +4698,7 @@
   "knowledge_publication_replay": "同じ公開操作を再試行",
   "knowledge_publication_reread": "保存済みの版をもう一度読む",
   "knowledge_publication_review": "保存済みの版を確認",
+  "knowledge_publication_revision": "公開済みの版",
   "knowledge_publication_unavailable": "公開は利用できません。保存済みの版をもう一度読むか、同じ操作を再試行してください。",
   "knowledge_publication_uncertain": "公開の結果は不明です。もう一度読んでも解消しません。同じ公開操作を再試行してください。",
   "knowledge_publication_withdraw_review": "公開取り下げを確認",

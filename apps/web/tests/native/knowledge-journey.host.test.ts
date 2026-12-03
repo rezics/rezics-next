@@ -148,10 +148,15 @@ nativeTest(
           (request.method === 'GET' && path === '/v1/platform/exposure') ||
           (request.method === 'POST' && path === '/v1/knowledge/notebooks')
         )
-          return [{ path, method: request.method, status: request.responseStatus, authenticated: !!request.authorization }];
+          return [
+            { path, method: request.method, status: request.responseStatus, authenticated: !!request.authorization },
+          ];
         return [];
       });
-      console.info('Knowledge notebook admission', JSON.stringify({ form: form ?? null, requests: requests.slice(-8) }));
+      console.info(
+        'Knowledge notebook admission',
+        JSON.stringify({ form: form ?? null, requests: requests.slice(-8) }),
+      );
       throw cause;
     }
     const sourceNotebookId = await fixture.readNotebookId(page);
@@ -303,7 +308,11 @@ nativeTest(
     const publicationReceipt = publicReading.locator('xpath=..').locator('details');
     await publicationReceipt.locator('summary').click();
     await expect(publicationReceipt.getByText(publicationId, { exact: true })).toBeVisible();
-    await expect(publicationReceipt.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    const acknowledgedRevision = publicReading
+      .locator('xpath=..')
+      .getByText(copy.publishedRevision, { exact: true })
+      .locator('xpath=..');
+    await expect(acknowledgedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
     const nativePublication = await fixture.requirePublicDocument(
       'publication',
       firstHead.documentId,
@@ -448,16 +457,24 @@ nativeTest(
     page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.getByText(copy.currentHead)).toBeVisible();
+    const reopenedPublication = page.getByRole('region', { name: copy.publicationHeading, exact: true });
+    const reopenedRevision = reopenedPublication.getByText(copy.publishedRevision, { exact: true }).locator('xpath=..');
+    const exactLink = reopenedPublication.getByRole('link', { name: copy.exactPublic, exact: true });
+    const exactSelectionHref = fixture.exactHref(firstHead.documentId, selectedHead.revisionId);
+    await expect(reopenedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(exactLink).toHaveAttribute('href', exactSelectionHref);
     await fixture.fillTitle(page, copy.documentTitle, text.laterTitle);
     await fixture.fillBody(page, text.laterBody);
     await fixture.waitEnabled(page, copy.save);
     await knowledgeJourneyClick(page, copy.save);
     await fixture.waitStatus(page, copy.readbackConfirmed);
-    await expect(
-      page
-        .getByRole('region', { name: copy.publicationHeading, exact: true })
-        .getByText(copy.publicationSelected, { exact: true }),
-    ).toBeVisible();
+    await expect(reopenedPublication.getByRole('status').filter({ hasText: copy.newerPrivateDraft })).toBeVisible();
+    await expect(reopenedRevision.getByText(selectedHead.revisionId, { exact: true })).toBeVisible();
+    await expect(exactLink).toHaveAttribute('href', exactSelectionHref);
+    await expect(page.getByLabel(copy.documentTitle, { exact: true })).toHaveValue(text.laterTitle);
+    await expect(page.locator('.ProseMirror')).toContainText(text.laterBody);
+    const ownerExactHref = await exactLink.getAttribute('href');
+    if (!ownerExactHref) throw new Error('Published revision link omitted its exact address');
     const laterHead = await fixture.requirePrivateDocument(
       'public-read',
       'alice',
@@ -485,13 +502,16 @@ nativeTest(
       404,
     );
     expect('status' in laterPublic && laterPublic.status).toBe(404);
-    await page.close();
     publicPage = await newPublicPage();
     await fixture.open(publicPage, fixture.liveHref(firstHead.documentId));
     await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
     await expectAbsent(publicPage, text.laterBody, text.laterTitle, text.firstBody, text.parentBody);
-    await fixture.open(publicPage, fixture.exactHref(firstHead.documentId, selectedHead.revisionId));
+    await fixture.open(publicPage, ownerExactHref);
     await expect(publicPage.getByText(copy.exactKind)).toBeVisible();
+    await expect(publicPage.getByRole('heading', { name: text.selectedTitle, level: 1, exact: true })).toBeVisible();
+    await expect(publicPage.getByRole('main')).toContainText(text.selectedBody);
+    await expectAbsent(publicPage, text.laterTitle, text.laterBody);
+    await page.close();
     const exportPage = publicPage;
     const bytesDuringPrivateR2 = await downloadExactKnowledgeExport(exportPage, exactExportPath, frozenPublic);
     expect(bytesDuringPrivateR2.equals(releasedBytes)).toBe(true);
