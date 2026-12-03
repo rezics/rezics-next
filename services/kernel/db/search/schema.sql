@@ -388,7 +388,8 @@ $_$;
 --
 
 CREATE FUNCTION search.book_rank_filter_excludes(value jsonb, predicate jsonb) RETURNS boolean
-LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
 SELECT search.book_rank_filter_excludes(value) OR coalesce(
   CASE WHEN jsonb_typeof(value->'keywords')='array' AND jsonb_typeof(predicate->'keywords')='array' THEN
     jsonb_array_length(value->'keywords')<=128
@@ -403,7 +404,7 @@ SELECT search.book_rank_filter_excludes(value) OR coalesce(
     AND ((jsonb_typeof(predicate#>'{wordCount,gte}')='number' AND value#>'{wordCount,1}'<predicate#>'{wordCount,gte}')
       OR (jsonb_typeof(predicate#>'{wordCount,lte}')='number' AND value#>'{wordCount,0}'>predicate#>'{wordCount,lte}'))),
   false)
-$$;
+$_$;
 
 
 --
@@ -452,7 +453,8 @@ $_$;
 --
 
 CREATE FUNCTION search.book_rank_registered_predicate(consumer text) RETURNS jsonb
-LANGUAGE sql STABLE STRICT AS $$
+    LANGUAGE sql STABLE STRICT
+    AS $_$
 WITH RECURSIVE packed AS (
   SELECT CASE WHEN pg_input_is_valid(consumer,'jsonb') THEN consumer::jsonb END AS value
 ), definition AS (
@@ -481,7 +483,7 @@ WHERE tags.node#>>'{statement,property}'='schema:keywords'
     SELECT FROM jsonb_array_elements_text(tags.node#>'{statement,in}') value
     WHERE value !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
   )
-$$;
+$_$;
 
 
 --
@@ -6630,7 +6632,14 @@ CREATE TRIGGER public_filter_repair_effect_revision AFTER INSERT OR DELETE OR UP
 -- Name: identity_writer_gate public_filter_repair_gate_revision; Type: TRIGGER; Schema: search; Owner: -
 --
 
-CREATE TRIGGER public_filter_repair_gate_revision AFTER INSERT OR DELETE OR UPDATE OF partition_no, physical_target, consumer, incarnation, owner_epoch, write_alias, closed_token, enrollment_generation, fence_generation ON search.identity_writer_gate FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+CREATE TRIGGER public_filter_repair_gate_revision AFTER INSERT OR DELETE ON search.identity_writer_gate FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: identity_writer_gate public_filter_repair_gate_update_revision; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_repair_gate_update_revision AFTER UPDATE OF partition_no, physical_target, consumer, incarnation, owner_epoch, write_alias, closed_token, enrollment_generation, fence_generation ON search.identity_writer_gate FOR EACH ROW WHEN (((old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.consumer IS DISTINCT FROM new.consumer)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.write_alias IS DISTINCT FROM new.write_alias)) OR (old.closed_token IS DISTINCT FROM new.closed_token)) OR (old.fence_generation IS DISTINCT FROM new.fence_generation)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
 
 
 --
@@ -6644,7 +6653,14 @@ CREATE TRIGGER public_filter_repair_page_revision AFTER INSERT OR DELETE OR UPDA
 -- Name: identity_writer public_filter_repair_writer_revision; Type: TRIGGER; Schema: search; Owner: -
 --
 
-CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE OR UPDATE ON search.identity_writer FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE ON search.identity_writer FOR EACH ROW EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: identity_writer public_filter_repair_writer_update_revision; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (new.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
 
 
 --

@@ -380,6 +380,34 @@ The retained A comparison at 350 mixed offers/s distributed a physical target's 
 
 Extending the same representation to 32 counters also preserves four logical values in a portable arithmetic check. A move from home 5 to 37 must increment the old and new keys even though both map to the same physical counter. With a base of four the result is six. A single coalesced increment would return five. The replay covered 288 one-event pairs and a sequence including missing lanes and rollback. The smaller native trial has already tested the governing design. A lower address-collision probability alone gives no reason to promote a 32-way repeat. Price the **work done while holding a foreground Book lease** alongside the independent publisher work. The ordinary enrollment, dispatch, receipt retention and settlement have separate native transaction IDs and outbox positions. Share physical work across independently ready Books only where those observable positions, replay and each external handoff are preserved. Grade timely durable responses, both publishers and aggregate lease occupancy in the same window. [Portable counterexample](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/writer-factor-proof/portable/receipt.json) · [Lease service and exact boundaries](transactions-and-web.md#how-much-database-occupancy-is-inside-the-scoring-window)
 
+### A pending Subject writer has one repair eligibility state
+
+Repair winner verification refuses a live writer token before checking its
+receipt. Subject dispatch and receipt retention under the same writer
+custody can leave the shared repair revision unchanged. The gate enrollment
+counter still advances for native publication barriers. The repair verifier
+checks gate custody and the writer's live eligibility.
+
+Writer insertion, removal, entry from a token-free state, settlement or
+other token clearance, and changes to native custody still invalidate the
+revision. Gate creation, removal and fence changes also invalidate it.
+Discovery continues to advance its existing replacement witness.
+[Winner verification](../../../services/kernel/src/search/public-filter-custody.ts) ·
+[Revision triggers](../../../services/kernel/db/search/migrations/20261203124854_skip_blocked_writer_repair_revisions.sql)
+
+Two PostgreSQL writer homes mapped to the same revision row and completed
+dispatch and receipt retention while a repair reader held a shared lock on
+that row. The previous trigger blocked the control. Enrollment and
+settlement each made an earlier repeatable-read proof fail its final lock
+check. An ordinary signed Book with an existing gate advanced the target
+revision three versus one times before bulk and five versus two through
+settlement. Both arms sent one versioned write and covered the Create
+checkpoint. Their single pre-bulk grant samples were 43.38 and 63.84 ms.
+The outbox checkout alone varied from 8.35 to 29.52 ms in those samples.
+The comparison establishes removed shared writes and the lock outcome.
+[PostgreSQL control](../../../services/kernel/test/search/subject-writer-repair-authority.test.ts) ·
+[Signed Book comparison](../../../.temp/subject-writer-repair-revisions/)
+
 ### Ordinary Book publication and the cost of delayed enrollment
 
 The ordinary scheduler retains one newer observed head per active consumer and home. A successful
