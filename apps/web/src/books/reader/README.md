@@ -231,11 +231,12 @@ branch parent and cursor. A chapter shared across a series and a volume keeps tw
 standalone and nested Contents callers use the same volume placement. The reader's Contents action returns to the
 exact branch window. Browser Back returns to the Subject page. For an explicit Back to work link, Subject Details
 supplies the admitted public visit address as `workReturn` on `BookContentsFormats`, `VolumeContents` and
-`HostedBookSubjectReaderLink`. The reader admits the address through the existing Subject return grammar for the
-current locale. It carries that address across online navigation independently of `returnParent`, `returnCursor`
-and chooser return. The originating view can restore its own window and focus. An invalid work return is discarded
-and the exact chapter can still open. Studio supplies exact public release links from its publication surface. The
-reader uses Shell context navigation and Library checkpoints through their installed ports.
+`HostedBookSubjectReaderLink`. An admitted online reader visit validates the address through the existing Subject
+return grammar and retains the originating locale, cursor and row focus across interface language changes. That
+address travels independently of `returnParent`, `returnCursor` and chooser return. The Subject route checks access
+again on return. An invalid work return is discarded and the exact chapter can still open. Studio supplies exact
+public release links from its publication surface. The reader uses Shell context navigation and Library
+checkpoints through their installed ports.
 
 [ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline,
 the inline Subject tree and both publication choosers. The route supplies links with exact continuation addresses.
