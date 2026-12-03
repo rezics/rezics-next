@@ -60,5 +60,22 @@ export function restoreBookReviewReturn(address: string, section: HTMLElement, h
         )
       : [];
   // A withdrawn or ambiguous occurrence returns to the region without revealing the previous title.
-  (matches.length === 1 ? matches[0] : heading)?.focus();
+  const target = matches.length === 1 ? matches[0] : heading;
+  target?.focus();
+  return target;
+}
+
+/** Keep the restored target visible after the router applies its own scroll. */
+export function revealBookReviewReturn(target: HTMLElement) {
+  const { ownerDocument: document } = target;
+  const window = document.defaultView;
+  if (!window || !target.isConnected || document.activeElement !== target) return;
+
+  const header = document.querySelector('[data-shell-header]')?.getBoundingClientRect();
+  const navigation = document.querySelector('[data-phone-navigation]')?.getBoundingClientRect();
+  const top = Math.max(0, header?.bottom ?? 0);
+  const bottom = navigation?.height ? Math.min(window.innerHeight, navigation.top) : window.innerHeight;
+  const bounds = target.getBoundingClientRect();
+  if (bounds.height > 0 && bottom > top && (bounds.top < top || bounds.bottom > bottom))
+    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
 }

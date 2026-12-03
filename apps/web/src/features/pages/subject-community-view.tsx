@@ -12,6 +12,7 @@ import {
   type BookReviewStarBand,
 } from '@rezics/composition';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { Byline } from '../../threads/byline';
@@ -43,7 +44,7 @@ import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectReviewRow } from './subject-review-row';
-import { rememberBookReviewReturn, restoreBookReviewReturn } from './subject-review-history';
+import { rememberBookReviewReturn, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import {
   GLOBAL,
@@ -465,6 +466,7 @@ export function SubjectCommunityRegion({
   }
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const router = useRouter({ warn: false });
   const focused = useRef<EventTarget | null>(null);
   useLayoutEffect(() => {
     // A replacing page removes its focused card. Keep keyboard recovery at this region's stable heading.
@@ -472,9 +474,16 @@ export function SubjectCommunityRegion({
       heading.current?.focus();
   }, [reading.key, reading.available]);
   useLayoutEffect(() => {
-    if (bookReviews && paged && currentHref && section.current && heading.current && reading.isCurrent())
-      restoreBookReviewReturn(currentHref, section.current, heading.current);
-  }, [bookReviews, paged, currentHref, reading.key, reading.available]);
+    if (!bookReviews || !paged || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
+    const target = restoreBookReviewReturn(currentHref, section.current, heading.current);
+    if (!target || !router) return;
+    const stop = router.subscribe('onRendered', ({ toLocation }) => {
+      if (toLocation.publicHref !== currentHref) return;
+      stop();
+      if (reading.isCurrent()) revealBookReviewReturn(target);
+    });
+    return stop;
+  }, [bookReviews, paged, currentHref, reading.key, reading.available, router]);
   const review = kind === 'review';
   const title =
     bookReviews && !paged

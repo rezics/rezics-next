@@ -411,6 +411,11 @@ export const SignedOutNavigationInteraction: Story = {
     await historyTo(context, 'back', 'reviews');
     await expect(search()).toHaveValue(title.toLowerCase());
     await expect(await review()).toHaveFocus();
+    await waitFor(async () => {
+      const bounds = (await review()).getBoundingClientRect();
+      expect(bounds.top).toBeGreaterThanOrEqual(0);
+      expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
     await visit(context, 'overview');
   },
 };

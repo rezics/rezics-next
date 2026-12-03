@@ -1,6 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import { rememberBookReviewReturn, restoreBookReviewReturn } from '../src/features/pages/subject-review-history';
+import {
+  rememberBookReviewReturn,
+  restoreBookReviewReturn,
+  revealBookReviewReturn,
+} from '../src/features/pages/subject-review-history';
 
 const address = '/en/subjects/book/lantern-index/reviews?realm=readers&q=Lantern+%26+notes';
 const destination = '/en/threads/one/lantern-notes';
@@ -78,6 +82,34 @@ test('Book Reviews leaves deliberate focus and modified link activation alone', 
     restore();
     expect(window.document.activeElement).toBe(filter);
     expect(window.history.state).toEqual({ unrelatedState: true });
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Book Reviews reveals the restored title only if it is still focused and covered by the shell', async () => {
+  const { browser, window, heading, link, section, remember, restore } = reviewWindow();
+  try {
+    const nav = window.document.createElement('nav');
+    nav.dataset.phoneNavigation = '';
+    nav.getBoundingClientRect = () => new window.DOMRect(0, 600, 390, 60);
+    section.after(nav);
+    const scroll = mock(() => {});
+    link.scrollIntoView = scroll;
+    remember();
+    expect(restore()).toBe(link);
+
+    link.getBoundingClientRect = () => new window.DOMRect(0, 450, 100, 22);
+    revealBookReviewReturn(link);
+    expect(scroll).not.toHaveBeenCalled();
+
+    link.getBoundingClientRect = () => new window.DOMRect(0, 596, 100, 22);
+    revealBookReviewReturn(link);
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    heading.focus();
+    revealBookReviewReturn(link);
+    expect(scroll).toHaveBeenCalledTimes(1);
   } finally {
     await browser.close();
   }
