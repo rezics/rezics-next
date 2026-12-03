@@ -18,14 +18,15 @@ Six focused Web cases passed. The mounted HTTP case passed 47 assertions for pre
 revoked authority. Public Storybook at `41e3a62d8248` passed eight desktop and phone cases with no accessibility
 violations. The physical keyboard and touch journeys preserved the receipt and queue destination.
 
-### CI-MOD-02 · Open the exact Catalogue report · P1
+### CI-MOD-02 · Open the exact Catalogue report · verified
 
 Community and Moderation published the Workbench-to-Catalogue link and exact report read in `41e3a62d8248`.
 Nineteen focused Web cases passed, covering exact identity, refresh, return and hidden Subject refusal.
-The [routed Storybook](https://storybook.rezics.com/?path=/story/pages-moderation-catalogue-workbench--queue)
-passed keyboard and touch visits, Back and Forward on `9b1e4110636d`. An extra main landmark in the Catalogue
-destination failed axe at both widths. Eleven focused Catalogue cases passed with the CI-MOD-03 writer's
-landmark correction in `3131d7e571ee`. The coordinator owns the rerun on the published combination.
+The landmark fix `dc06c23f64dc` passed ten focused Catalogue cases. The
+[routed Storybook](https://storybook.rezics.com/?path=/story/pages-moderation-catalogue-workbench--queue)
+passed built-in interaction and an independent keyboard and touch replay at 1280 and 390 pixels on the same
+public artifact. The exact case, captured queue, Back and Forward were exercised with synthetic responses.
+Both viewports exposed one AppShell main landmark and axe reported zero violations.
 
 ### CI-MOD-03 · Report an exact public Account profile · P1
 
@@ -33,8 +34,18 @@ Content and Moderation owns the ordinary profile report journey. Accounts and Ac
 evidence and reviewer authority. Accept an eligible reporter's receipt, a scoped human review of the same case,
 withdrawal, and refusal without exposing private profile or suspension information. Profile contributions retain
 their individual report targets. Focused Web coverage passed 27 cases and 541 assertions. The unified producer
-`94cc9b66c0b6` emitted the official artifacts with the installed Collection contract preserved. Native and
-published browser verdicts remain open.
+`94cc9b66c0b6` emitted the official artifacts with the installed Collection contract preserved. Native report
+creation, replay, independent human moderation, dismissal and withdrawal reached their assertions, then an
+Account rename fixture addressed the wrong Auth host. The corrected Account-only run and published browser
+verdict remain open.
+
+### CI-MOD-04 · Observe six Board publications across a minute boundary · P1
+
+The coordinator owns the native comparison fixture. It sends committed first publications through the installed
+detector and reads each Board queue as an admitted moderator. Use a same-minute positive, a 24-second burst
+split across adjacent minutes, a 119-second sparse negative and the exact 60-second cutoff. The current and
+candidate observers must agree on replays and the same Board scope. Content and Accounts own completion of the
+event-time observer, bounded handoff and account-erasure fence after the managed baseline result.
 
 ### CI-READ-01 · Exact quotation return · P1
 
@@ -80,6 +91,7 @@ control in `6b6ad1bab97b`. A bounded slow Chromium probe reopened the sealed edi
 a candidate update failed. The mounted online editor still needs to show that usable bookmark while an update
 installs and distinguish a failed update from initial preparation. Host B `mx6v86i7-d85806dd` proved grant,
 sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
+Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -108,14 +120,21 @@ announcement after confirmed selection in `4dbf1220c59b`. All eight locales have
 ### CI-QA-02 · Recover an unavailable accepted answer · P1
 
 Board and Thread owns recovery on the exact revision and Thread routes. The independently admitted Board return
-landed in `5abd53785edc`. A current author or moderator must be able to clear a concealed selection without
-disclosing its former reply. Coordinate any additional clear capability with Content and verify the mounted flow.
+landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Verify the mounted journey with
+the exact current native capability, an authorized clear, and no disclosure of the concealed former reply.
 
 ### CI-SB-01 · Stable Storybook review links · P2
 
 The existing coverage owner reproduced the catalogue-wide story identity failures. Keep one canonical review entry
 across devices and themes, preserve published links, and retain device-specific checks outside review defaults.
-Verify the identity suite and representative keyboard and touch paths.
+The source is on `dev` in `39d974cb2e57`. Verify representative keyboard and touch paths and public aliases.
+
+### CI-ECON-01 · Follow a private timed auction as seller · P2
+
+The timed-auction owner holds the seller journey and existing market authority. Use the ordinary Market route
+to select a controlled item, list it with test points and zero fees, reopen its exact receipt and cancel before
+an accepted bid. Show custody release and the refusal when there is an accepted bid. Keep public Storybook
+links stable and verify desktop keyboard and phone touch through the native contract-shaped fixture.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -179,3 +198,10 @@ transfer and browser verification in CI-STUDIO-02.
 [Validating model advice](../research/moderation-model-validation-codex.md) landed in `9b1e4110636d`.
 The 18-case synthetic replay demonstrates why to report each language, unresolved labels and provider coverage.
 It proposes an advisory pilot and evidence requirements for one reversible action. Provider accuracy remains unmeasured.
+
+### CI-RESEARCH-10 · Event-time Board frequency observation · published
+
+[Board event-time observation](../research/board-publication-event-time-codex.md) landed in `4c22b48107e4`.
+The capped adjacent-minute comparison missed a valid later burst when early publications filled its slots.
+The durable proposal carries explicit lateness and overflow, recovery and an erasure interlock. CI-MOD-04
+holds the native baseline and remaining implementation acceptance.
