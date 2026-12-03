@@ -2,16 +2,25 @@ import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import type { EconomyAdmission, ItemViewData, PredictionViewData, SpotViewData } from '../../../economy/native';
+import type { EconomyAdmission, PredictionViewData, SpotViewData } from '../../../economy/native';
 import { EconomyFrame, EconomyNotice } from '../../../economy/frame';
 import { SpotView } from '../../../economy/spot';
 import { SpotOrderForm } from '../../../economy/spot-order-form';
 import type { EconomyCommand } from '../../../economy/commands';
 import { PredictionView } from '../../../economy/prediction';
-import { ItemView } from '../../../economy/items';
 import { formatEconomyAmount } from '../../../economy/amount';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import {
+  currentPurchaseItemId,
+  expiredPurchaseItemId,
+  itemPurchaseAttempts,
+  prepareItemBuyerFixture,
+  sellerAssetId,
+  sellerListingId,
+  sellerPrice,
+  sellerTradeId,
+} from '../../../kernel/fake/economy-item-seller';
 import {
   prepareWalletFixture,
   walletFixtureLongAsset,
@@ -489,44 +498,31 @@ export const PredictionSettledReceipt: Story = {
   },
 };
 
-const itemMarket: ItemViewData = {
-  listings: {
-    listings: [
-      {
-        listingId: 'a'.repeat(64),
-        itemId: 'fixture-item',
-        generation: '1',
-        assetId: 'TEST-CREDIT',
-        amount: '500',
-        expiresAt: '1795937460000',
-        revision: '1',
-        status: 'open',
-      },
-    ],
-    next: null,
-  },
-  trades: { trades: [], next: null },
-  selected: null,
-};
-
 export const ItemPurchaseReview: Story = {
   render: () => (
-    <EconomyFrame current="items" locale={getLocale()} admission={{ ...admission, items: true, buyItem: true }}>
-      <ItemView
-        data={itemMarket}
-        search={{ panel: 'items' }}
-        locale={getLocale()}
-        subject="economy-item-story"
-        canBuy
-        submit={async () => ({ kind: 'accepted', id: 'b'.repeat(64) })}
-        readAccepted={() => undefined}
-      />
-    </EconomyFrame>
+    <PageStory visitor="Signed In" path="/economy/market?panel=items" prepareFixture={prepareItemBuyerFixture} />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.economy_review_purchase() }));
-    await expect(canvas.getByText(m.economy_purchase_terms({ amount: '500', asset: 'TEST-CREDIT' }))).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.economy_confirm_purchase() })).toBeVisible();
+    const expired = within((await canvas.findByText(expiredPurchaseItemId)).closest('li')!);
+    const current = within(canvas.getByText(currentPurchaseItemId).closest('li')!);
+    await expect(expired.getByText(m.economy_listing_expired())).toBeVisible();
+    await expect(expired.queryByRole('button', { name: m.economy_review_purchase() })).toBeNull();
+    await expect(expired.queryByRole('button', { name: m.economy_confirm_purchase() })).toBeNull();
+    await expect(itemPurchaseAttempts()).toEqual([]);
+
+    await userEvent.click(current.getByRole('button', { name: m.economy_review_purchase() }));
+    await expect(
+      current.getByText(m.economy_purchase_terms({ amount: sellerPrice, asset: sellerAssetId })),
+    ).toBeVisible();
+    await expect(itemPurchaseAttempts()).toEqual([]);
+    await userEvent.click(current.getByRole('button', { name: m.economy_confirm_purchase() }));
+
+    const receipt = within(await canvas.findByRole('region', { name: m.economy_selected_trade() }));
+    await expect(receipt.getByText(sellerTradeId)).toBeVisible();
+    await expect(receipt.getByText(m.economy_completed_item())).toBeVisible();
+    await expect(itemPurchaseAttempts()).toEqual([
+      { listingId: sellerListingId, key: expect.stringMatching(/^"[a-f0-9-]{36}"$/), body: { revision: '1' } },
+    ]);
   },
 };

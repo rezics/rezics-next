@@ -53,12 +53,17 @@ Browser acceptance is pending.
   (`pages-knowledge-public-document-route--withdrawn-publication`) reads the withdrawn exact publication with
   synthetic copy grants and checks that the source and its copy controls are withheld.
 
-## Private fixed-price seller
+## Private fixed-price Item Market
 
 `apps/web/src/stories/commerce/economy/item-seller.stories.tsx` mounts the Item Market at `/economy/market?panel=items`.
 `SellerLifecycle` covers lookup, listing retry and cancellation. `SellerReceipt` opens a sale receipt.
 `SellerDenied` and `SellerItemMissing` cover an account without admission and an admitted account without the item.
 All four use test fixtures and run in the phone and desktop story projects.
+
+`apps/web/src/stories/commerce/economy/private-economy.stories.tsx#ItemPurchaseReview` mounts the same Item Market
+for a buyer. The fixture gives an active listing and a stale expired listing opposite offsets from one visit time.
+The play checks the expired listing's unavailable state, then confirms exactly one purchase request for the active
+listing and opens its receipt.
 
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 

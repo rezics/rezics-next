@@ -13,6 +13,9 @@ export const sellerTradeId = 'b'.repeat(64);
 export const sellerAssetId = 'TEST-CREDIT';
 export const sellerPrice = '500';
 export const sellerProceeds = '475';
+export const currentPurchaseItemId = 'fixture-item';
+export const expiredPurchaseItemId = 'fixture-expired-item';
+const hourMs = 60 * 60 * 1000;
 const generation = '7';
 
 const listingTerms = {
@@ -21,7 +24,6 @@ const listingTerms = {
   generation,
   assetId: sellerAssetId,
   amount: sellerPrice,
-  expiresAt: String(Date.UTC(2026, 11, 2)),
 };
 const completedTrade = {
   tradeId: sellerTradeId,
@@ -46,24 +48,51 @@ const sellerActions = [
   { action: 'market:list', operations: ['market.list'] },
   { action: 'market:cancel', operations: ['market.cancel'] },
 ];
+const buyerActions = [
+  { action: 'market:read', operations: ['market.read_listings', 'market.read_trade', 'market.read_trades'] },
+  { action: 'market:buy', operations: ['market.buy'] },
+];
 
-type SellerFixture = {
-  state: SellerState;
+function purchaseFixture(now: number) {
+  const current: Listing = {
+    ...listingTerms,
+    itemId: currentPurchaseItemId,
+    revision: '1',
+    status: 'open',
+    expiresAt: String(now + hourMs),
+  };
+  const expired: Listing = {
+    ...current,
+    listingId: 'c'.repeat(64),
+    itemId: expiredPurchaseItemId,
+    expiresAt: String(now - hourMs),
+  };
+  return {
+    listings: [expired, current],
+    startedAt: String(now),
+    attempts: [] as { listingId: string; key: string | null; body: unknown }[],
+    accepted: false,
+  };
+}
+
+type MarketFixture = {
+  state: SellerState | 'purchase';
   listing: Listing | null;
   trades: Trade[];
   listingKey: string | null;
   custodyReserved: boolean;
+  purchase: ReturnType<typeof purchaseFixture> | null;
 };
-let active: SellerFixture | undefined;
+let active: MarketFixture | undefined;
 
-/** Synthetic test units and one exact custody item for the mounted private route. */
-export function prepareItemSellerFixture(state: SellerState) {
+function prepareItemMarketFixture(state: MarketFixture['state']) {
   return () => {
-    const fixture: SellerFixture = {
+    const fixture: MarketFixture = {
       state,
       listing: null,
       listingKey: null,
       custodyReserved: false,
+      purchase: state === 'purchase' ? purchaseFixture(Date.now()) : null,
       trades: state === 'sold' ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }] : [],
     };
     active = fixture;
@@ -71,6 +100,18 @@ export function prepareItemSellerFixture(state: SellerState) {
       if (active === fixture) active = undefined;
     };
   };
+}
+
+/** Synthetic test units and one exact custody item for the mounted private route. */
+export function prepareItemSellerFixture(state: SellerState) {
+  return prepareItemMarketFixture(state);
+}
+
+export const prepareItemBuyerFixture = prepareItemMarketFixture('purchase');
+
+export function itemPurchaseAttempts() {
+  if (!active?.purchase) throw new Error('Expected the mounted fixed-price purchase fixture');
+  return [...active.purchase.attempts];
 }
 
 export function releaseSellerFixtureCustody() {
@@ -103,7 +144,7 @@ export const routes: FakeRoute[] = [
       const { resources } = (await request.json()) as { resources: { type: string; id: string }[] };
       const resource = resources[0];
       if (resources.length !== 1 || resource?.type !== 'access.account' || resource.id !== storyViewerId) return;
-      const viewerActions = fixture.state === 'denied' ? [] : sellerActions;
+      const viewerActions = fixture.purchase ? buyerActions : fixture.state === 'denied' ? [] : sellerActions;
       return { status: 200, resources: [{ ...resource, viewerActions }] };
     },
   },
@@ -125,7 +166,36 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const fixture = admitted(request);
       if (!fixture) return;
+      if (fixture.purchase) {
+        const { listings, accepted } = fixture.purchase;
+        return {
+          status: 200,
+          listings: accepted ? listings.filter((listing) => listing.listingId !== sellerListingId) : listings,
+          next: null,
+        };
+      }
       return { status: 200, listings: fixture.listing?.status === 'open' ? [fixture.listing] : [], next: null };
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/economy\/market\/listings\/([^/]+)\/purchases$/,
+    story: async ({ request, match }) => {
+      const fixture = admitted(request);
+      if (!fixture?.purchase || !match?.[1]) return;
+      const purchase = fixture.purchase;
+      const listingId = match[1];
+      const key = commandKey(request);
+      const body: unknown = await request.json().catch(() => null);
+      purchase.attempts.push({ listingId, key, body });
+      const listing = purchase.listings.find((entry) => entry.listingId === listingId);
+      if (!listing || Number(listing.expiresAt) <= Date.now() || purchase.accepted)
+        return { status: 409, code: 'conflict' };
+      if (!key || typeof body !== 'object' || !body || !('revision' in body) || body.revision !== listing.revision)
+        return { status: 400, code: 'invalid_request' };
+      purchase.accepted = true;
+      fixture.trades.push({ ...completedTrade, startedAt: purchase.startedAt });
+      return { status: 200, tradeId: sellerTradeId };
     },
   },
   {
@@ -156,7 +226,7 @@ export const routes: FakeRoute[] = [
       if (fixture.listingKey === key) return { status: 200, listingId: sellerListingId };
       if (fixture.listing) return { status: 409, code: 'conflict' };
       fixture.listingKey = key;
-      fixture.listing = { ...listingTerms, status: 'open', revision: '1' };
+      fixture.listing = { ...listingTerms, expiresAt: String(Date.now() + hourMs), status: 'open', revision: '1' };
       fixture.custodyReserved = true;
       // Store the accepted listing before withholding its acknowledgement.
       return { status: 503, code: 'dependency_unavailable' };
@@ -191,7 +261,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      return fixture.state === 'sold'
+      return fixture.state === 'sold' || fixture.purchase?.accepted
         ? { status: 200, __responseBody: completedTrade }
         : { status: 404, code: 'not_found' };
     },

@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useRetryWait } from '../kernel/use-retry-wait';
 import { m } from '../paraglide/messages.js';
 import { economyHref, type MarketSearch } from './address';
 import { formatEconomyAmount } from './amount';
@@ -68,6 +69,68 @@ function TradeReceipt({ trade, locale, link }: { trade: Receipt; locale: string;
   );
 }
 
+function ItemListing({
+  listing,
+  locale,
+  canBuy,
+  readClock,
+  reviewing,
+  review,
+  confirm,
+  back,
+}: {
+  listing: Listing;
+  locale: string;
+  canBuy: boolean;
+  readClock: () => number;
+  reviewing: boolean;
+  review: () => void;
+  confirm: () => void;
+  back: () => void;
+}) {
+  const expiresAt = Number(listing.expiresAt);
+  const beforeExpiry = useRetryWait(expiresAt, readClock);
+  const expired = !beforeExpiry || !(expiresAt > readClock());
+  const amount = formatEconomyAmount(locale, listing.amount);
+
+  return (
+    <li className="space-y-3 py-3">
+      <p className="wrap-anywhere font-semibold">{listing.itemId}</p>
+      <EconomyFacts
+        entries={[
+          [m.economy_asset_minor_units({ asset: listing.assetId }), amount],
+          [m.economy_expires_at(), <EconomyTime time={new Date(expiresAt).toISOString()} locale={locale} />],
+        ]}
+      />
+      {expired && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.economy_listing_expired()}
+        </p>
+      )}
+      {canBuy &&
+        !expired &&
+        listing.status === 'open' &&
+        (reviewing ? (
+          <div className="space-y-2">
+            <p className="text-sm">{m.economy_purchase_terms({ amount, asset: listing.assetId })}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={confirm}>
+                {m.economy_confirm_purchase()}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={back}>
+                {m.economy_back()}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button type="button" size="sm" variant="outline" onClick={review}>
+            {m.economy_review_purchase()}
+          </Button>
+        ))}
+    </li>
+  );
+}
+
 export function ItemView({
   data,
   search,
@@ -92,10 +155,15 @@ export function ItemView({
   const [status, setStatus] = useState<Parameters<typeof CommandStatus>[0]['status']>(pending ? 'uncertain' : null);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
-  const units = (value: string) => formatEconomyAmount(locale, value);
+  const readClock = useMemo(() => {
+    const mountedAt = performance.now();
+    return () => data.listingsReadAt + (performance.now() - mountedAt);
+  }, [data.listingsReadAt]);
 
   async function buy(listing?: Listing) {
     if (!canBuy || inFlight.current) return;
+    // Check fresh confirmation against the current clock. A retained retry can still recover its original receipt.
+    if (listing && (listing.status !== 'open' || !(Number(listing.expiresAt) > readClock()))) return;
     const command: BuyItem | null =
       pending ??
       (listing
@@ -140,48 +208,20 @@ export function ItemView({
         {data.listings.listings.length ? (
           <ul className="divide-y">
             {data.listings.listings.map((listing) => (
-              <li key={listing.listingId} className="space-y-3 py-3">
-                <p className="wrap-anywhere font-semibold">{listing.itemId}</p>
-                <EconomyFacts
-                  entries={[
-                    [m.economy_asset_minor_units({ asset: listing.assetId }), units(listing.amount)],
-                    [
-                      m.economy_expires_at(),
-                      <EconomyTime time={new Date(Number(listing.expiresAt)).toISOString()} locale={locale} />,
-                    ],
-                  ]}
-                />
-                {canBuy &&
-                  listing.listingId !== ownedListingId &&
-                  !pending &&
-                  (selected === listing.listingId ? (
-                    <div className="space-y-2">
-                      <p className="text-sm">
-                        {m.economy_purchase_terms({ amount: units(listing.amount), asset: listing.assetId })}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="sm" onClick={() => void buy(listing)}>
-                          {m.economy_confirm_purchase()}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>
-                          {m.economy_back()}
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setSelected(listing.listingId);
-                        setStatus(null);
-                      }}
-                    >
-                      {m.economy_review_purchase()}
-                    </Button>
-                  ))}
-              </li>
+              <ItemListing
+                key={listing.listingId}
+                listing={listing}
+                locale={locale}
+                canBuy={canBuy && listing.listingId !== ownedListingId && !pending}
+                readClock={readClock}
+                reviewing={selected === listing.listingId}
+                review={() => {
+                  setSelected(listing.listingId);
+                  setStatus(null);
+                }}
+                confirm={() => void buy(listing)}
+                back={() => setSelected(null)}
+              />
             ))}
           </ul>
         ) : (
