@@ -8,6 +8,8 @@ import { pageHeadContext } from '../../shell/head-context';
 export const Route = createFileRoute('/collections/$id_/members/$memberId')({
   validateSearch: (search: Record<string, unknown>): { layout?: 'grid' | 'list' } =>
     search.layout === 'grid' || search.layout === 'list' ? { layout: search.layout } : {},
+  // Keep the blocking loader object in the route module. The splitter handles function loaders only.
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
   loader: {

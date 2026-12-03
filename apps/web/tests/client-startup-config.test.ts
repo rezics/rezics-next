@@ -232,6 +232,45 @@ test('installed serve composition bounds client dependency optimization without 
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
 }, 60_000);
 
+test('Collection member route retains its blocking loader and splits only its view', () => {
+  const result = Bun.spawnSync({
+    cmd: [
+      'node',
+      '--input-type=module',
+      '-e',
+      `
+        import assert from 'node:assert/strict';
+        import { createServer } from 'vite';
+        import { tanStackRouterCodeSplitter, tanstackRouterGenerator } from '@tanstack/router-plugin/vite';
+        const options = ${JSON.stringify(routeSplitOptions)};
+        const routes = await createServer({
+          configFile: false,
+          logLevel: 'silent',
+          plugins: [tanstackRouterGenerator(options), tanStackRouterCodeSplitter(options)],
+          server: { middlewareMode: true, watch: null, hmr: false },
+          optimizeDeps: { noDiscovery: true, include: [] },
+        });
+        const path = '/src/routes/collections/$id_.members.$memberId.tsx';
+        try {
+          const reference = await routes.environments.ssr.transformRequest(path);
+          assert.ok(!reference.code.includes('?tsr-split=loader'), 'the object loader must stay in the route');
+          assert.match(reference.code, /staleReloadMode:\\s*["']blocking["']/);
+          assert.ok(reference.code.includes('readSharedCollectionMember'));
+          assert.ok(reference.code.includes('lazyRouteComponent'));
+          assert.ok(!reference.code.includes('/collection-public-reading/guide-start.tsx'));
+          const view = await routes.environments.ssr.transformRequest(path + '?tsr-split=component');
+          assert.ok(view.code.includes('/collection-public-reading/guide-start.tsx'));
+        } finally { await routes.close(); }
+      `,
+    ],
+    cwd: resolve(import.meta.dir, '..'),
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: 25_000,
+  });
+  expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
+}, 30_000);
+
 test('the served Studio component defers the signed-in workspace import', () => {
   const result = Bun.spawnSync({
     cmd: [
