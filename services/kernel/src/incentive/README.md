@@ -38,6 +38,11 @@ joining a discussion have no attendance or XP effects. A deliberate attendance r
 calendar day in Global or one exact Space. Check-in itself earns zero XP. The page uses the ordinary current Realm
 membership listing to choose a Space. A Space request checks current native Space authority.
 
+The existing More menu on a joined Space Home can open Check-in with that exact Space selected. The URL supplies
+the Space identity. Web re-reads the current viewer's exact Space and Realm membership before displaying the
+selection, even when the Space is outside the current picker page. Web rechecks membership for scoped
+attendance, claims and history. Opening Check-in is read-only and each XP scope still requires its own grant.
+
 `gate:checkin_global_xp` and `gate:checkin_space_xp` are independent direct platform grants. Both are closed by
 default. A broad grant and the other scope's grant confer no authority. Kernel uses these gates in every
 environment. They govern the separate XP read and claim endpoints. Ordinary Account and Space authority still
