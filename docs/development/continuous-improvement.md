@@ -122,6 +122,11 @@ checks remain open.
 A separate source review found no Profile-listing reread on persisted pageshow. Chrome history restoration via
 BFCache has a distinct witness requirement. [Browser restoration behavior](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
 
+B `mx79bun6-1c7925cd` passed the anonymous Profile overview, including the exact visible Collection row,
+description and direct link. The named Collections page returned HTTP 200 at the exact address but did not
+show the expected heading. No persisted return was observed. Web owns the named page diagnosis and published
+the projection and document observation in `7f1118243768` for the next independent replay.
+
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
@@ -342,7 +347,7 @@ Board and Thread published the routed Storybook, exact answer return to the sele
 announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
 `8865a85f6064`. Verify desktop keyboard, phone and accessibility with the existing configured Board gate.
 
-### CI-QA-02 · Recover an unavailable accepted answer · P1
+### CI-QA-02 · Recover an unavailable accepted answer · verified
 
 Board and Thread owns recovery on the exact revision and Thread routes. The independently admitted Board return
 landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Official Client and OpenAPI in
@@ -357,7 +362,11 @@ return, the withheld Thread row and a separate neutral cold-link read. It stoppe
 reload and clear stage. The scoped witness now records the native author capability, the freshly mounted
 signed-in Thread and Clear control, the exact native PUT status, and native readback separately from the live
 confirmation. The mounted controls pass with admitted author data. The installed author clear and replacement
-remain pending.
+then passed on B `mx79bun6-1c7925cd` at `b64650e51ceb`. The hidden selection remained unavailable to the reader.
+The author received the current clear capability, sent one browser command and observed one native PUT with
+status 204. The stored selection advanced, cleared its answer and consumed the capability. A fresh reader saw
+the exact replacement and retained the admitted Board return. The returned journal matched the settlement digest.
+Source, remote and transport cleanup were verified.
 
 ### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
 
