@@ -173,19 +173,21 @@ export async function answerQuestionAndReturn({
   await expect(inboxFilter).toHaveAttribute('aria-pressed', 'true');
   await expect(notice).toHaveCount(1);
 
-  stage('A opens the selected historical revision from the Answered Board window');
+  stage('A opens the Answered filter on the original Board');
   await asker.goto(boardUrl, { waitUntil: 'domcontentloaded' });
   await hydrated(asker);
   const answered = asker.getByRole('link', { name: 'Answered', exact: true });
   await activate(answered);
   await expect(answered).toHaveAttribute('aria-current', 'page');
   const boardWindow = asker.url();
+  stage('Find the exact answered Thread and verify its Board return');
   const result = asker.getByRole('link', { name: title, exact: true });
   await expect(result).toBeVisible();
   const resultTarget = new URL((await result.getAttribute('href')) ?? '/', boardWindow);
   const boardReturn = resultTarget.searchParams.get('boardReturn');
   if (!boardReturn || canonical(new URL(boardReturn, boardWindow).href.split('#')[0]!) !== canonical(boardWindow))
     throw new Error('The Answered result did not retain the caller’s Board window');
+  stage('Open the exact Thread and verify its selected revision link');
   await activate(result);
   await expect(asker.getByRole('heading', { name: title, exact: true })).toBeVisible();
   const answer = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
@@ -193,6 +195,7 @@ export async function answerQuestionAndReturn({
   const exact = new URL((await answer.getAttribute('href')) ?? '/', asker.url());
   if (exact.pathname !== exactRevisionPath || exact.searchParams.get('boardReturn') !== boardReturn)
     throw new Error('The accepted card did not retain the selected historical revision and original Board window');
+  stage('Read the original answer at its immutable revision');
   await activate(answer);
   await asker.waitForURL((url) => url.pathname === exactRevisionPath);
   const revisionPage = asker.getByRole('main');
@@ -200,8 +203,10 @@ export async function answerQuestionAndReturn({
   const revisionBody = revisionPage.locator('[data-slot="post-reading-body"]');
   await revisionBody.getByText(original, { exact: true }).waitFor();
   await expect(revisionBody.getByText(edited, { exact: true })).toHaveCount(0);
+  stage('Return from the recorded revision to the same reply');
   await activate(asker.getByRole('link', { name: 'Back to thread', exact: true }));
   await asker.waitForURL((url) => url.searchParams.get('post') === reply.id);
+  stage('Return to the exact Answered Board window and question');
   await activate(asker.getByRole('link', { name: 'Back to this board', exact: true }));
   await expect.poll(() => canonical(asker.url())).toBe(canonical(new URL(boardReturn, boardWindow).href));
   await expect(answered).toHaveAttribute('aria-current', 'page');

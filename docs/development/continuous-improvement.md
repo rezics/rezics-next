@@ -194,9 +194,10 @@ notice's exact Post from the selected revision. Exercise exact read and list ret
 CI-QA-02 retains authority and recovery qualification for hidden selections.
 
 The [scoped native Web case](../../apps/web/tests/native/README.md#realm-question-and-answer-return)
-extends the CI-QA-01 entry with this mounted journey. Managed attempts stopped before browser startup:
-the first reached the Worker SSR memory ceiling, and the prebuild retry lost its host during dependency
-preparation. The keyboard and touch verdicts remain pending on an admitted managed host.
+extends the CI-QA-01 entry with this mounted journey. Managed B run `mx6zrd0g-a023a9b3` confirmed desktop
+membership, question and reply publication, acceptance, the reply edit, and the exact Inbox return to
+the original Unread window. The case then stopped in the Answered Board segment. The isolated Board
+filter, revision read, return, and phone walk still need a managed witness.
 
 ### CI-SEARCH-01 · Restore the public rated Search review story · verified
 
