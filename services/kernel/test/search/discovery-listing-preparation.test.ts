@@ -41,20 +41,23 @@ const snapshot: SubjectSnapshot = {
 const noRead = async (): Promise<never> => {
   throw new Error('Unexpected owner read');
 };
-const registry = createDiscoveryRegistry({
-  release: bundledRelease,
-  semantic: {
-    source: { read: async () => snapshot, readForIndex: async () => snapshot, count: noRead },
-    hydrate: noRead,
-    icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
-  },
-  accounts: {
-    source: { read: noRead, count: noRead, page: noRead },
-    hydrate: noRead,
-    labels: { en: 'Accounts' },
-    icon: 'account',
-  },
-});
+function registryFor(source: SubjectSnapshot) {
+  return createDiscoveryRegistry({
+    release: bundledRelease,
+    semantic: {
+      source: { read: async () => source, readForIndex: async () => source, count: noRead },
+      hydrate: noRead,
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+    accounts: {
+      source: { read: noRead, count: noRead, page: noRead },
+      hydrate: noRead,
+      labels: { en: 'Accounts' },
+      icon: 'account',
+    },
+  });
+}
+const registry = registryFor(snapshot);
 
 function engine(onAnalyze: () => Promise<void>): OpenSearch {
   return {
@@ -135,9 +138,16 @@ test('Discovery preparation preserves exact serial bulk bytes for both listed an
   const search = engine(async () => {});
   const pool = { query: async () => ({ rows: [{ kind: oldKind.kind }] }) } as unknown as Pool;
   for (const counts of [new Map([[id, 4]]), new Map<string, number>()]) {
-    const listing = { read: async () => counts };
+    const listingReads: [number, readonly string[]][] = [];
+    const listing: SubjectListingSource = {
+      read: async (home, ids) => {
+        listingReads.push([home, ids]);
+        return counts;
+      },
+    };
     const projection = createDiscoveryProjection({ pool, search, registry, listing, target });
     const actual = await projection.prepareRepair(id, position);
+    expect(listingReads).toEqual([[partition, [id]]]);
     const expected = await prepareBoundedSortKeys(
       search,
       index,
@@ -152,4 +162,27 @@ test('Discovery preparation preserves exact serial bulk bytes for both listed an
   const listing = { read: async () => new Map([[id, -1]]) };
   const projection = createDiscoveryProjection({ pool, search, registry, listing, target });
   await expect(projection.prepareRepair(id, position)).rejects.toThrow('Invalid Subject discovery document');
+});
+
+test('Discovery can prepare versioned Book withdrawals while listing counts are unavailable', async () => {
+  const hidden: SubjectSnapshot = {
+    ...snapshot,
+    subjects: snapshot.subjects.map((row) => ({ ...row, visibility: 'hidden' })),
+  };
+  const hiddenRegistry = registryFor(hidden);
+  const pool = { query: async () => ({ rows: [{ kind: oldKind.kind }] }) } as unknown as Pool;
+  const projection = createDiscoveryProjection({
+    pool,
+    search: engine(noRead),
+    registry: hiddenRegistry,
+    listing: { read: noRead },
+    target,
+  });
+
+  const expected = discoveryDocumentActions(hiddenRegistry, { owner: 'semantic', snapshot: hidden }, keys);
+  expect(expected.map(({ op, version }) => [op, version])).toEqual([
+    ['delete', position],
+    ['delete', position],
+  ]);
+  expect(await projection.prepareRepair(id, position)).toEqual(expected);
 });

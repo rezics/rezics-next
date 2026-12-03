@@ -661,20 +661,18 @@ export function createDiscoveryProjection(options: {
         ...snapshot,
         subjects: snapshot.subjects.filter((row) => kinds.get(row.id)?.has(row.type)),
       };
-      const visible = (row: (typeof snapshot.subjects)[number]) =>
-        row.visibility === 'visible' && row.redirect === null;
+      const listingIds = keyedSnapshot.subjects
+        .filter((row) => row.visibility === 'visible' && row.redirect === null)
+        .map(({ id }) => id);
       const [counts, prepared] = await Promise.allSettled([
         Promise.resolve().then(async () => {
-          const observed = await listing.read(
-            partition,
-            snapshot.subjects.filter(visible).map(({ id }) => id),
-          );
           const values = new Map<string, number>();
-          for (const row of keyedSnapshot.subjects) {
-            if (!visible(row)) continue;
-            const count = observed.get(row.id) ?? 0;
+          if (listingIds.length === 0) return values;
+          const observed = await listing.read(partition, listingIds);
+          for (const id of listingIds) {
+            const count = observed.get(id) ?? 0;
             if (!Number.isSafeInteger(count) || count < 0) throw new TypeError('Invalid Subject discovery document');
-            values.set(row.id, count);
+            values.set(id, count);
           }
           return values;
         }),
