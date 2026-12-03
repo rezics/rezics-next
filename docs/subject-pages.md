@@ -213,6 +213,8 @@ Reviewer totals, a follow target and reader-assigned review tags are outside tha
 supply those examples as local Storybook data. Following in those demos updates the shown follower count for the visit.
 Reviews use unboxed rows, a linked title, and the shared feed engagement bar. The bar reads reactions and comment
 counts from the same native card. Write controls follow that card's current advice.
+Browser Back from a review opened through the full Reviews view restores the exact title link in the current
+admitted window. If the title link is no longer available there, focus returns to the Reviews heading.
 
 Book Overview opens with the synopsis and a collapsed More details control. Its expanded state shows the admitted
 bibliography, edition previews and the full Details link. The control keeps focus and switches to Fewer details.

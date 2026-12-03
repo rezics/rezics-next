@@ -237,6 +237,7 @@ export function SubjectReviewRow({
             className="min-w-0 text-base leading-snug font-semibold wrap-anywhere"
           >
             <ContentItemTitleLink
+              data-book-review-return={book ? '' : undefined}
               stretch={false}
               className={`${linkClass} inline-flex items-center underline-offset-4 hover:underline pointer-coarse:min-h-11`}
               href={href}
