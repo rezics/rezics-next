@@ -148,14 +148,20 @@ export async function finishCollectionExport(
     if (markdown && !collectionRenderPolicy(admitted).completeItemList) return { state: 'unavailable' };
     if (!matches(capture, admitted)) return { state: 'changed' };
     const terminal = await read(capture);
-    if (markdown && !collectionRenderPolicy(terminal).completeItemList) return { state: 'unavailable' };
+    const publicItemList = collectionRenderPolicy(terminal).completeItemList;
+    if (markdown && !publicItemList) return { state: 'unavailable' };
     if (!matches(capture, terminal)) return { state: 'changed' };
     const origin = validatePublicOrigin(context.origin);
     const filename = `collection-${capture.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}`;
     const links = terminal.members.map((member) => {
       const subject = member.subject!;
       const title = pageText(libraryTitleValue(subject.label), context.locale).text;
-      const href = subjectHref({ id: subject.id, label: title }, context.locale).href;
+      const edition = subject.type === 'bf:Instance' || subject.types.includes('bf:Instance');
+      // The ID-only route resolves the current Overview in the saved locale.
+      const href =
+        publicItemList && edition
+          ? `/${encodeURIComponent(context.locale)}/subjects/${encodeURIComponent(subject.id)}`
+          : subjectHref({ id: subject.id, label: title }, context.locale).href;
       return { title, url: new URL(href, origin).href };
     });
     if (markdown)

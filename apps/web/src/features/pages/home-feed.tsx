@@ -1,6 +1,6 @@
 import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -334,6 +334,7 @@ export function HomeFeedConsumer({
   locale,
   as,
   signedIn,
+  signedOut = !signedIn,
   read,
   readKinds,
   readSpace,
@@ -351,6 +352,8 @@ export function HomeFeedConsumer({
   locale: string;
   as?: 'main' | 'div' | undefined;
   signedIn: boolean;
+  /** A settled sign-out can discard a Following entry that an unresolved session must retain. */
+  signedOut?: boolean;
   read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>;
   readKinds: HomeKindsReader;
   readSpace: HomeSpaceReader;
@@ -612,17 +615,15 @@ export function HomeFeedConsumer({
     }
     void window.load(input);
   };
-  const restoreFromHistory = (force: boolean, restoredDocument = false) => {
+  const restoreFromHistory = useEffectEvent((force: boolean, restoredDocument = false) => {
     if (typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
     const descriptor = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
-    const input =
-      descriptor?.input && (signedIn || descriptor.input.stream !== 'following')
-        ? descriptor.input
-        : { stream: 'home' as const };
+    const selection = descriptor && (signedIn || descriptor.input.stream !== 'following') ? descriptor : undefined;
+    const input = selection?.input ?? { stream: 'home' as const };
     if (
       (!descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) ||
-      (!signedIn && descriptor?.input.stream === 'following')
+      (signedOut && !selection && descriptor?.input.stream === 'following')
     ) {
       saveNavigation(input, 'replace');
     }
@@ -632,7 +633,7 @@ export function HomeFeedConsumer({
       // A frozen document cannot observe a follow or unfollow made in another tab.
       !(restoredDocument && (input.stream === 'following' || current.input.stream === 'following')) &&
       (requestIdentity(current.input) === requestIdentity(input) ||
-        (descriptor?.frontierUnavailable === true &&
+        (selection?.frontierUnavailable === true &&
           typeof current.input.cursor === 'string' &&
           current.input.cursor.length > HOME_FEED_HISTORY_CURSOR_LIMIT &&
           selectionIdentity(current.input) === selectionIdentity(input))) &&
@@ -642,7 +643,7 @@ export function HomeFeedConsumer({
     if (
       !force &&
       !signedIn &&
-      !descriptor?.frontierUnavailable &&
+      !selection?.frontierUnavailable &&
       requestIdentity(current.input) === requestIdentity(input) &&
       current.result.state === 'ready'
     ) {
@@ -651,8 +652,8 @@ export function HomeFeedConsumer({
       choices.select(input.kind ? { id: input.kind, text: '' } : undefined);
       return;
     }
-    void restoreSelection(input, descriptor?.frontierUnavailable === true);
-  };
+    void restoreSelection(input, selection?.frontierUnavailable === true);
+  });
   useEffect(() => {
     if (seed.current === initial) return;
     seed.current = initial;
@@ -676,6 +677,13 @@ export function HomeFeedConsumer({
       window.clear();
     };
   }, [window, signedIn, locale]);
+  useEffect(() => {
+    if (!signedOut || signedIn || typeof globalThis.window === 'undefined') return;
+    const browser = globalThis.window;
+    const descriptor = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
+    // Account resolution does not restart an active public selection.
+    if (descriptor?.input.stream === 'following') restoreFromHistory(false);
+  }, [signedOut, signedIn, locale]);
   const privateObservation =
     snapshot.result.state === 'ready'
       ? JSON.stringify([
