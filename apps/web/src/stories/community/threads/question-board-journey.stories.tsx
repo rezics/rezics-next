@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
+  concealQuestionAnswerOnExactRead,
   questionBoardAnsweredCursor,
   questionBoardId,
   questionBoardTitle,
@@ -54,50 +55,60 @@ async function currentAnswerLink(canvas: Play['canvas'], reply: (typeof question
   }, routeWait);
 }
 
-export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
+const anonymousQuestionJourney = {
   args: { prepareSessionOnEntry: true },
   beforeEach() {
     resetQuestionExamples();
     seedAcceptedQuestionAnswer();
   },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle }, routeWait);
-    await expect(
-      await canvas.findByRole('link', { name: unansweredQuestionThread.title!, exact: true }, routeWait),
-    ).toBeVisible();
-    const answeredFilter = canvas.getByRole('link', { name: m.board_question_answered(), exact: true });
-    await userEvent.click(answeredFilter);
-    await waitFor(
-      () =>
-        expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
-          'aria-current',
-          'page',
-        ),
-      routeWait,
-    );
-    await expect(canvas.queryByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: questionThread.title!, exact: true })).toBeNull();
-    const next = canvas.getByRole('link', { name: m.threads_next_page(), exact: true });
-    await expect(linkUrl(next).searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
-    await userEvent.click(next);
+} satisfies Pick<Story, 'args' | 'beforeEach'>;
 
-    const question = await canvas.findByRole('link', { name: questionThread.title!, exact: true }, routeWait);
-    const origin = linkUrl(question).searchParams.get('boardReturn');
-    await expect(origin).toBeTruthy();
-    const boardWindow = new URL(origin!, question.ownerDocument.baseURI);
-    const rowAnchor = boardRowAnchor(questionThread.id, { section: 'ordinary', index: 0 });
-    await expect(boardWindow.pathname).toBe(`/${getLocale()}/boards/${questionBoardId}`);
-    await expect(boardWindow.searchParams.get('sort')).toBe('hot');
-    await expect(boardWindow.searchParams.get('questionStatus')).toBe('answered');
-    await expect(boardWindow.searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
-    await expect(boardWindow.hash).toBe(`#${rowAnchor}`);
-    await userEvent.click(question);
+async function openAnswerFromFilteredBoard({ canvas, userEvent }: Play) {
+  await canvas.findByRole('heading', { level: 1, name: questionBoardTitle }, routeWait);
+  await expect(
+    await canvas.findByRole('link', { name: unansweredQuestionThread.title!, exact: true }, routeWait),
+  ).toBeVisible();
+  const answeredFilter = canvas.getByRole('link', { name: m.board_question_answered(), exact: true });
+  await userEvent.click(answeredFilter);
+  await waitFor(
+    () =>
+      expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    routeWait,
+  );
+  await expect(canvas.queryByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeNull();
+  await expect(canvas.queryByRole('link', { name: questionThread.title!, exact: true })).toBeNull();
+  const next = canvas.getByRole('link', { name: m.threads_next_page(), exact: true });
+  await expect(linkUrl(next).searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
+  await userEvent.click(next);
 
-    await canvas.findByRole('heading', { level: 1, name: questionThread.title! }, routeWait);
-    await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
-    await userEvent.click(await currentAnswerLink(canvas, questionReplies[0]!));
-    await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() }, routeWait);
+  const question = await canvas.findByRole('link', { name: questionThread.title!, exact: true }, routeWait);
+  const origin = linkUrl(question).searchParams.get('boardReturn');
+  await expect(origin).toBeTruthy();
+  const boardWindow = new URL(origin!, question.ownerDocument.baseURI);
+  const rowAnchor = boardRowAnchor(questionThread.id, { section: 'ordinary', index: 0 });
+  await expect(boardWindow.pathname).toBe(`/${getLocale()}/boards/${questionBoardId}`);
+  await expect(boardWindow.searchParams.get('sort')).toBe('hot');
+  await expect(boardWindow.searchParams.get('questionStatus')).toBe('answered');
+  await expect(boardWindow.searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
+  await expect(boardWindow.hash).toBe(`#${rowAnchor}`);
+  await userEvent.click(question);
+
+  await canvas.findByRole('heading', { level: 1, name: questionThread.title! }, routeWait);
+  await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
+  await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
+  await userEvent.click(await currentAnswerLink(canvas, questionReplies[0]!));
+  await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() }, routeWait);
+  return { origin: origin!, rowAnchor };
+}
+
+export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
+  ...anonymousQuestionJourney,
+  play: async (context) => {
+    const { canvas, canvasElement, userEvent } = context;
+    const { origin, rowAnchor } = await openAnswerFromFilteredBoard(context);
     await expect(await canvas.findByText(questionReplyTexts[0]!, { exact: true })).toBeVisible();
 
     const backToThread = canvas.getByRole('link', { name: m.exact_revision_back(), exact: true });
@@ -116,6 +127,50 @@ export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
       'page',
     );
     await waitFor(() => expect(canvasElement.querySelector(`#${rowAnchor}`)).toHaveFocus(), routeWait);
+  },
+};
+
+export const AnonymousReturnsWhenTheAnswerBecomesUnavailable: Story = {
+  ...anonymousQuestionJourney,
+  beforeEach() {
+    resetQuestionExamples();
+    seedAcceptedQuestionAnswer();
+    concealQuestionAnswerOnExactRead();
+  },
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { origin } = await openAnswerFromFilteredBoard(context);
+    await canvas.findByText(m.exact_revision_unavailable(), { exact: true }, routeWait);
+    await expect(canvas.queryByText(questionReplyTexts[0]!, { exact: true })).toBeNull();
+    await expect(canvas.queryByText(questionReplyTexts[1]!, { exact: true })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.exact_revision_back(), exact: true })).toBeNull();
+    const back = await canvas.findByRole('link', { name: m.board_reading_return(), exact: true }, routeWait);
+    await expect(back).toHaveAttribute('href', origin);
+    await userEvent.click(back);
+    const questions = await canvas.findByRole('heading', { level: 2, name: m.board_question_heading() }, routeWait);
+    await waitFor(() => expect(questions).toHaveFocus(), routeWait);
+    await expect(canvas.queryByRole('link', { name: questionThread.title!, exact: true })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  },
+};
+
+export const AnonymousSeesNoReturnWhenTheBoardIsDenied: Story = {
+  ...anonymousQuestionJourney,
+  beforeEach() {
+    resetQuestionExamples();
+    seedAcceptedQuestionAnswer();
+    concealQuestionAnswerOnExactRead({ denyBoard: true });
+  },
+  play: async (context) => {
+    const { canvas } = context;
+    await openAnswerFromFilteredBoard(context);
+    await canvas.findByText(m.exact_revision_unavailable(), { exact: true }, routeWait);
+    await expect(canvas.queryByText(questionReplyTexts[0]!, { exact: true })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.board_reading_return(), exact: true })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.exact_revision_back(), exact: true })).toBeNull();
   },
 };
 
