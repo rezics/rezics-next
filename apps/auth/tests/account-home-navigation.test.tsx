@@ -17,6 +17,7 @@ test('the real home exposes complete fixed review navigation and explains exact-
       '/automated/new',
       '/login',
       '/organizations/new',
+      '/privacy-contact',
       '/recovery',
       '/security',
       '/signup',
