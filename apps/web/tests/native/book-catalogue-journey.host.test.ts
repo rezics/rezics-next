@@ -3,7 +3,6 @@ import { expect as browserExpect } from 'playwright/test';
 import type { Page, Response } from 'playwright';
 import { resolve } from 'node:path';
 import { parseLegacySearchPage } from '../../src/search/discovery.ts';
-import { readSearchOverlay } from '../../src/search/search-overlay-address.ts';
 import {
   startBookCatalogueJourneyFixture,
   type BookCatalogueIdentity,
@@ -11,13 +10,19 @@ import {
   type BookCatalogueType,
 } from './book-catalogue-journey-fixture.ts';
 import {
+  assertAppliedSearch,
+  assertSearchAddress,
   assertShelfPage,
   bookCatalogueStage as stage,
+  exactSearchLink,
   exactShelfRow,
   exactType,
   openNewTabFromLink,
   pageReady,
   problemCode,
+  searchResultLinkSelector,
+  searchResultsSelector,
+  subjectPathPrefix,
 } from './book-catalogue-browser.ts';
 import { assertAnonymousBookDetail, assertBookShelfSignInReturn } from './book-shelf-return.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
@@ -70,27 +75,6 @@ nativeAfterAll(lifecycle, 240_000);
 
 const identities = () => [fixture.subjects.book, fixture.subjects.series, fixture.subjects.edition] as const;
 const types = ['schema:Book', 'schema:BookSeries', 'bf:Instance'] as const;
-const searchResultsSelector = '#header-search-results';
-const searchResultLinkSelector = 'a:is([data-slot="list-row-link"], [data-slot="cover-card-title"])[href]';
-
-function subjectPathPrefix(id: string): string {
-  return `/en/subjects/${encodeURIComponent(id)}/`;
-}
-
-function assertSearchAddress(href: string, type: BookCatalogueType, query?: string): string {
-  const address = new URL(href);
-  expect(address.origin).toBe(new URL(fixture.stack.web).origin);
-  expect(address.pathname).toBe('/en');
-  expect(address.search).toBe('');
-  const overlay = readSearchOverlay(address.hash);
-  if (!overlay) throw new Error(`Expected a Home Search overlay at ${href}`);
-  expect(overlay.filters).toBe(false);
-  expect(overlay.zone).toBeUndefined();
-  const fields = new URLSearchParams(overlay.search);
-  expect(fields.getAll('q')).toEqual(query === undefined ? [] : [query]);
-  expect(fields.getAll('type')).toEqual([type]);
-  return `${address.pathname}${address.hash}`;
-}
 
 function readerMemory(stageName: string, page: Page): void {
   if (process.env.NATIVE_WEB_BOOK_MEMORY !== '1') return;
@@ -105,20 +89,9 @@ function readerMemory(stageName: string, page: Page): void {
   });
 }
 
-function exactSearchLink(page: Page, subject: BookCatalogueIdentity) {
-  return page
-    .locator(searchResultsSelector)
-    .locator(`${searchResultLinkSelector}[href^="${subjectPathPrefix(subject.id)}"]`);
-}
-
 async function assertSearchResult(page: Page, subject: BookCatalogueIdentity, query: string): Promise<void> {
+  await assertAppliedSearch(page, query, subject.type);
   const results = page.locator(searchResultsSelector);
-  await browserExpect(results).toBeVisible();
-  const coverage = page.locator('[data-search-overlay-results] [data-search-coverage]');
-  // This disclosure is rendered from the completed Search response. Its technical details retain the raw Type.
-  await browserExpect(coverage.locator('code'), 'executed Search query and Type').toHaveText([query, subject.type], {
-    timeout: 20_000,
-  });
   const expected = identities();
   await browserExpect(async () => {
     // Hydration can replace the current result list. Match and exclude identities in one rendered snapshot.
@@ -199,7 +172,7 @@ async function assertPlannedShelf(shelf: Page, type: BookCatalogueType): Promise
 }
 
 async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, observeClick = false) {
-  const link = exactSearchLink(page, subject);
+  const link = exactSearchLink(page, subject.id);
   await browserExpect(link).toBeVisible();
   const destination = await link.getAttribute('href');
   expect(destination, `canonical Search supplied a destination for ${subject.id}`).toBeTruthy();
@@ -353,7 +326,7 @@ async function returnToSearch(page: Page, subject: BookCatalogueIdentity, marker
   if (type === 'schema:Book') readerMemory('reader Back arrived at Search', page);
   await browserExpect(page).toHaveURL(new URL(searchUrl, fixture.stack.web).href);
   await pageReady(page, `Search return after ${type} reader`);
-  const url = assertSearchAddress(page.url(), type, marker);
+  const url = assertSearchAddress(page.url(), fixture.stack.web, type, marker);
   await assertSearchResult(page, subject, marker);
   if (type === 'schema:Book') readerMemory('reader Back restored typed Search', page);
   return { type, url, subjectId: subject.id };
@@ -451,7 +424,7 @@ async function runBookCatalogueJourney(): Promise<void> {
     formSearch = await submitted;
     await formSearch.waitForLoadState('domcontentloaded');
     await pageReady(formSearch, 'Books search handoff');
-    formSearchUrl = assertSearchAddress(formSearch.url(), subjects.book.type, marker);
+    formSearchUrl = assertSearchAddress(formSearch.url(), stack.web, subjects.book.type, marker);
     const documents = browserResponses.filter((response) => response.boundary === 'document');
     const entry = documents.find(({ path }) => new URL(path, origin).pathname === '/en/search');
     if (!entry) throw new Error('The Books search form did not reach the /en/search document');
@@ -564,7 +537,7 @@ async function runBookCatalogueJourney(): Promise<void> {
     expect(browseAddress.pathname).toBe('/en/search');
     expect(browseAddress.searchParams.getAll('type')).toEqual([type]);
     const browsePage = await openNewTabFromLink(books, browse, `released-type browse ${type}`);
-    assertSearchAddress(browsePage.url(), type);
+    assertSearchAddress(browsePage.url(), stack.web, type);
     // A fresh typed GET through the Browse destination keeps the HTTP check at the document boundary.
     browseAddress.searchParams.set('q', marker);
     const queryResponse = await browsePage.goto(browseAddress.href, { waitUntil: 'domcontentloaded' });
@@ -573,7 +546,7 @@ async function runBookCatalogueJourney(): Promise<void> {
     await pageReady(browsePage, `canonical Search for ${type}`);
     const subject =
       type === 'schema:Book' ? subjects.book : type === 'schema:BookSeries' ? subjects.series : subjects.edition;
-    const searchUrl = assertSearchAddress(browsePage.url(), type, marker);
+    const searchUrl = assertSearchAddress(browsePage.url(), stack.web, type, marker);
     await assertSearchResult(browsePage, subject, marker);
     stage('released-type Search', {
       type,

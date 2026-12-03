@@ -1,8 +1,14 @@
-import { slug } from '@rezics/definitions/slug';
 import { expect, setDefaultTimeout } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { openBookThroughEdition } from './book-catalogue-browser.ts';
+import {
+  createBookCatalogueEdition,
+  prepareBookCatalogueSearch,
+  readCreatedSubject,
+  waitForNativeSearch,
+} from './book-catalogue-journey-fixture.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
@@ -15,6 +21,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
+  await prepareBookCatalogueSearch();
   // Drive the shipped browser bundle, not Vite's cold graph of individual source modules.
   stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true });
   // The isolated native stack starts with product exposure closed. Use its real platform
@@ -31,12 +38,11 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
 });
 nativeAfterAll(lifecycle, 180_000);
 
-async function openMemberWork(subjectId: string, title: string) {
-  const returnTo = `/en/subjects/${subjectId}`;
-  const canonicalWork = new URL(`${returnTo}/${slug(title)}`, stack.web);
+async function openMemberBooks() {
+  const returnTo = '/en/books';
+  const entry = new URL(returnTo, stack.web);
   const trace = auth.moduleFailureTrace;
-  /* Keep the real Auth → ID-only URL → canonical Work redirect chain. Only the final document's
-     script loader should contribute to a startup failure report. */
+  // Observe the ordinary Books document after the member's Auth return.
   let documentStatus: number | undefined;
   const runtimeErrors = new Set<string>();
   let detachEvents: (() => void) | undefined;
@@ -46,7 +52,7 @@ async function openMemberWork(subjectId: string, title: string) {
       observePage: async (page) => {
         const observeResponse = (response: Response) => {
           if (
-            response.url() === canonicalWork.href &&
+            response.url() === entry.href &&
             response.request().isNavigationRequest() &&
             response.frame() === page.mainFrame()
           )
@@ -54,7 +60,7 @@ async function openMemberWork(subjectId: string, title: string) {
         };
         // Browser error messages may contain URLs or credentials. Report only fixed error classes.
         const observeError = (error: Error) => {
-          if (page.url() === canonicalWork.href)
+          if (page.url() === entry.href)
             runtimeErrors.add(
               /^(?:TypeError|ReferenceError|SyntaxError|RangeError)$/u.test(error.name) ? error.name : 'other',
             );
@@ -66,8 +72,8 @@ async function openMemberWork(subjectId: string, title: string) {
           page.off('pageerror', observeError);
         };
         if (trace)
-          trace.document = await observeWebDocumentModules(page, canonicalWork, (url) => {
-            if (url.origin !== canonicalWork.origin) return 'outside-web';
+          trace.document = await observeWebDocumentModules(page, entry, (url) => {
+            if (url.origin !== entry.origin) return 'outside-web';
             if (url.pathname === '/@vite/client') return 'vite-client';
             if (url.pathname === '/@id/__x00__virtual:tanstack-start-dev-client-entry') return 'start-dev-client-entry';
             if (url.pathname.includes('/deps/')) return 'vite-optimized-dependency';
@@ -81,7 +87,7 @@ async function openMemberWork(subjectId: string, title: string) {
     const modules = document?.snapshot();
     const bootstrap = document && (await settledWithin(document.bootstrap(), 500).catch(() => null));
     throw new Error(
-      `Hosted Book Work startup: ${JSON.stringify({ documentStatus, runtimeErrors: [...runtimeErrors], modules, bootstrap })}`,
+      `Books entry startup: ${JSON.stringify({ documentStatus, runtimeErrors: [...runtimeErrors], modules, bootstrap })}`,
       { cause },
     );
   } finally {
@@ -122,13 +128,39 @@ nativeTest(
     );
     console.info('hosted-book-resume: member can read the exact hosted occurrence without exposing its source Post');
 
-    const journey = await openMemberWork(fixture.subjectId, fixture.subjectTitle);
-    const page = journey.continueOnPage();
+    const book = { id: fixture.subjectId, label: fixture.subjectTitle, type: 'schema:Book' } as const;
+    const [first, revised] = await Promise.all([
+      createBookCatalogueEdition(
+        stack,
+        book.id,
+        `${book.label} · First printing`,
+        'The first printing has the original foreword.',
+      ),
+      createBookCatalogueEdition(
+        stack,
+        book.id,
+        `${book.label} · Revised printing`,
+        'The revised printing adds a new foreword.',
+      ),
+    ]);
+    await Promise.all([
+      waitForNativeSearch(stack, book.label, [book]),
+      ...[first, revised].map((edition) =>
+        readCreatedSubject(stack, edition, { property: 'schema:exampleOfWork', target: book.id }),
+      ),
+    ]);
+
+    const journey = await openMemberBooks();
+    const books = journey.continueOnPage();
+    await books.setViewportSize({ width: 390, height: 844 });
+    const page = await openBookThroughEdition(books, stack.web, book, [first, revised]);
     page.setDefaultTimeout(25_000);
-    await page.setViewportSize({ width: 390, height: 844 });
 
     await page.getByRole('link', { name: 'Read hosted books', exact: true }).click();
-    console.info('hosted-book-resume: signed-in Work page mounted and Read opened');
+    await page.waitForURL(
+      (url) => url.pathname === `/en/books/${book.id}/read` && url.searchParams.get('view') === 'catalogues',
+    );
+    console.info(`hosted-book-resume: selected Edition led to the exact Work chooser for ${book.id}`);
     const chooser = page.locator('[data-slot="hosted-book-catalogues"]');
     await chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`).click();
     const reader = page.locator('[data-slot="hosted-book-reader"]');
@@ -159,7 +191,10 @@ nativeTest(
     await chapter.waitFor();
     await page.evaluate(() => history.forward());
     await chapterHeading.waitFor();
-    expect(new URL(page.url()).searchParams.get('occurrence')).toBe(fixture.occurrenceId);
+    const chapterAddress = new URL(page.url());
+    expect(chapterAddress.pathname).toBe(`/en/books/${fixture.catalogueId}/read`);
+    expect(chapterAddress.searchParams.get('subject')).toBe(book.id);
+    expect(chapterAddress.searchParams.get('occurrence')).toBe(fixture.occurrenceId);
     console.info('hosted-book-resume: browser Back and Forward restored the exact chapter');
 
     const article = page.locator('article.book-reading-display');
@@ -241,8 +276,19 @@ nativeTest(
     await resumed.locator(`a[href*="occurrence=${fixture.occurrenceId}"]`).filter({ hasText: chapterTitle }).click();
     await resumed.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
     const url = new URL(resumed.url());
+    expect(url.pathname).toBe(chapterAddress.pathname);
+    for (const field of [
+      'subject',
+      'release',
+      'occurrence',
+      'bodyLanguage',
+      'bodyPost',
+      'bodyRevision',
+      'bodySha256',
+    ]) {
+      expect(url.searchParams.get(field), `restored chapter ${field}`).toBe(chapterAddress.searchParams.get(field));
+    }
     expect(url.searchParams.get('bodyRevision')).toBe(fixture.chapter.revisionId);
-    expect(url.searchParams.get('occurrence')).toBe(fixture.occurrenceId);
     expect(url.href).not.toContain(blockId);
     await resumed.waitForFunction((id) => {
       const block = [...document.querySelectorAll('article.book-reading-display [data-block-id]')].find(
