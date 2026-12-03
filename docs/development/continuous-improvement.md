@@ -54,11 +54,16 @@ combines the production build, Hosted Book publication, Reader quote return and 
 Fix `3fe518fae84f` keeps the blocking disclosure loader in the route and the member view lazy. The compiler
 regression passed and the real production client completed module transforms. The later manifest failure is CI-WEB-03.
 
-### CI-COLL-01 · Public Collection sharing context · P1
+### CI-COLL-01 · Public Collection sharing context · verified
 
-The existing 06B owner will surface the already admitted occurrence note on the exact share landing. Verify
-distinct notes for duplicate work entries and no stale details after withdrawal. Coordinate a separate bounded
-read with Library if returning to the exact entry within the Collection requires it.
+The exact share landing shows the full admitted curator note. Host B passed twelve routed Storybook cases with
+the final content and heading layout, including different notes on duplicate work entries, withdrawal and
+privatization. Source is published at `811677a3ba59` and its task worktree is retired.
+
+### CI-COLL-02 · Locate the same entry in the Collection · P1
+
+The Collection Web and Library owners are implementing a bounded current-order window around the exact member.
+Verify a repeated work on a later page, reorder, accessible return focus, and withdrawal before a fresh read.
 
 ### CI-QA-01 · Operable question and answer previews · P1
 
@@ -97,8 +102,9 @@ when its chapter is still present in the current outline.
 
 ### CI-READ-02 · Identify earlier released chapters · P1
 
-Reader published the exact two-release French chapter fixture in `ae31af62b851`. Reproduce the earlier-release
-gap on the ordinary route, then verify the cue with the selected body, language, focus and withdrawal boundary.
+Reader reproduced the earlier-release gap with the exact two-release fixture in `ae31af62b851`. The chapter heading
+cue is published in `6204c72c198b`, with focused offline and unknown-current controls passed. Verify the public
+artifact with selected body, language, focus and withdrawal on the ordinary route.
 
 ### CI-RESEARCH-05 · Publication burst observation · published
 
