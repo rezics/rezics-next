@@ -63,8 +63,8 @@ read with Library if returning to the exact entry within the Collection requires
 ### CI-QA-01 · Operable question and answer previews · P1
 
 Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
-announcement after confirmed selection in `4dbf1220c59b`. Complete the launch locales and verify desktop
-keyboard, phone and accessibility with the existing configured Board gate.
+announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
+`8865a85f6064`. Verify desktop keyboard, phone and accessibility with the existing configured Board gate.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -100,7 +100,13 @@ when its chapter is still present in the current outline.
 Reader published the exact two-release French chapter fixture in `ae31af62b851`. Reproduce the earlier-release
 gap on the ordinary route, then verify the cue with the selected body, language, focus and withdrawal boundary.
 
-### CI-RESEARCH-05 · Publication burst observation · dispatched
+### CI-RESEARCH-05 · Publication burst observation · published
 
-The research owner is comparing bounded activity windows and practical controls for missed multi-Board bursts,
-delayed events and duplicate delivery. The existing Content detector and human review authority are the baseline.
+The [rolling observation study](../research/publication-frequency-rolling-window-codex.md) landed at `4a34adb75410`.
+Thirteen synthetic cases cover time boundaries, replays, late events, protected evidence and ordinary live activity.
+Content can use the Board-local shadow comparison to measure coverage and benign escalation before changing the detector.
+
+### CI-RESEARCH-06 · Public profile report evidence · dispatched
+
+The research owner is comparing exact profile targets, reporter receipts and enforcement authority in mature
+open-source communities. The result supports CI-MOD-03 without delaying its existing Content and Accounts work.
