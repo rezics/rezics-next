@@ -17,17 +17,22 @@ import {
 import type { CommunityRegion } from '../src/features/pages/subject-community';
 import { subjectCommunityVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import { threadCreationPreset } from '../src/threads/thread-creation-lifetime';
+import { boardPreparedSearch } from '../src/threads/board-navigation';
 import type { CommunityEntry, CommunityThread, SubjectCommunity } from '../src/features/pages/subject-community';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const [{ PageData }, { ReviewList, ThreadList }, { SubjectCommunityContext }, { subjectPageMessages }] =
-  await Promise.all([
-    import('../src/features/pages/data'),
-    import('../src/features/pages/overview'),
-    import('../src/features/pages/subject-community-view'),
-    import('../src/features/pages/route-support'),
-  ]);
+const [
+  { PageData },
+  { ReviewList, ThreadList },
+  { BookReviewsContext, SubjectCommunityContext },
+  { subjectPageMessages },
+] = await Promise.all([
+  import('../src/features/pages/data'),
+  import('../src/features/pages/overview'),
+  import('../src/features/pages/subject-community-view'),
+  import('../src/features/pages/route-support'),
+]);
 afterAll(() => mock.restore());
 
 const subjectId = '01a17a3b-0884-721b-91ef-d7ffd7bb58e4';
@@ -75,7 +80,13 @@ async function mountedReturn(entry: string, paged: boolean): Promise<string | nu
   return href ? new URL(href, 'https://site.test').searchParams.get('returnTo') : null;
 }
 
-async function mountedSection(community: SubjectCommunity, entry: string, paged: boolean): Promise<string> {
+async function mountedSection(
+  community: SubjectCommunity,
+  entry: string,
+  paged: boolean,
+  book = false,
+): Promise<string> {
+  const node = book ? 'reviews' : 'threads';
   function RoutedList() {
     const currentHref = useLocation().publicHref;
     return createElement(
@@ -93,7 +104,9 @@ async function mountedSection(community: SubjectCommunity, entry: string, paged:
           reads: {},
           messages: subjectPageMessages(),
         },
-        createElement(ThreadList, { id: 'threads', paged }),
+        book
+          ? createElement(BookReviewsContext.Provider, { value: true }, createElement(ReviewList, { id: node, paged }))
+          : createElement(ThreadList, { id: node, paged }),
       ),
     );
   }
@@ -103,7 +116,7 @@ async function mountedSection(community: SubjectCommunity, entry: string, paged:
   });
   await router.load();
   const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
-  return /<section id="subject-community-threads"[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+  return new RegExp(`<section id="subject-community-${node}"[\\s\\S]*?<\\/section>`).exec(html)?.[0] ?? '';
 }
 
 test('the creation entry renders each native state distinctly and offers the composer only for allowed advice', async () => {
@@ -246,6 +259,43 @@ test('mounted overview and full-view routes retain their exact community return 
       true,
     ),
   ).toBe(`${expected.pathname}${expected.search}${expected.hash}`);
+});
+
+test('a Book review keeps its exact Thread and filtered Subject continuation', async () => {
+  const discussion = mountedCommunity(true).regions.discussion;
+  if (discussion?.state !== 'ready' || !discussion.request) throw new Error('Expected a ready region');
+  const review: CommunityRegion = {
+    ...discussion,
+    request: {
+      ...discussion.request,
+      threadKind: 'review',
+      reviewQuery: { q: 'light & shade', stars: 4 },
+    },
+  };
+  const address = `/en/subjects/${subjectId}/book/reviews`;
+  const section = await mountedSection(
+    { regions: { review }, nodes: { reviews: review }, authors: {}, now: '2026-11-05T00:00:00.000Z' },
+    `${address}?realm=${realmId}`,
+    true,
+    true,
+  );
+  const href = section.match(/href="([^"]*\/threads\/[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+  expect(href).toBeDefined();
+  const thread = new URL(href!, 'https://site.test');
+  expect(thread.pathname).toBe(`/en/threads/${threadId}/mounted-discussion`);
+  const origin = thread.searchParams.get('boardReturn');
+  expect(origin).toBeTruthy();
+  const returnTo = boardPreparedSearch(origin ? { href: origin } : undefined, 'en').returnTo;
+  const returned = new URL(returnTo!, 'https://site.test');
+  expect(returned.pathname).toBe(address);
+  expect(returned.hash).toBe('#subject-community-reviews');
+  expect(Object.fromEntries(returned.searchParams)).toEqual({
+    realm: realmId,
+    cursor,
+    node: 'reviews',
+    q: 'light & shade',
+    stars: '4',
+  });
 });
 
 test('independent community list mounts need no router when Overview context is missing', () => {
