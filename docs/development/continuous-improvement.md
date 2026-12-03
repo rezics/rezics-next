@@ -328,11 +328,14 @@ landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Offici
 11 schema assertions for the withdrawn selection, current audience and safe withheld row. The independently
 selectable [CI-QA-02 native Web case](../../apps/web/tests/native/README.md#withdrawn-accepted-answer-recovery)
 exercises the installed journey from withdrawal through author clear and replacement, including the admitted
-Board return and a separate cold-link read. The managed browser run remains to be qualified.
+Board return and a separate cold-link read.
 
 B `mx784m58-564617ab` on `541e57685648` exercised the exact withdrawn revision, the original Answered Board
-return, the withheld Thread row and a separate neutral cold-link read. It stopped during the author's reload and
-clear stage. The Board owner is separating that stage's admission, current capability, write and receipt before replay.
+return, the withheld Thread row and a separate neutral cold-link read. It stopped during the combined author
+reload and clear stage. The scoped witness now records the native author capability, the freshly mounted
+signed-in Thread and Clear control, the exact native PUT status, and native readback separately from the live
+confirmation. The mounted controls pass with admitted author data. The installed author clear and replacement
+remain pending.
 
 ### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
 

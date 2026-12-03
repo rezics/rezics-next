@@ -136,6 +136,18 @@ test('the exact opening author receives the native selection witness with the vi
   expect((await priorOpening.read()).acceptedAnswerSelection).toBeUndefined();
 });
 
+test('the exact opening author receives the hidden selection capability without a visible card', async () => {
+  const hidden = { selectionId: selected.selectionId, answer: null, canClear: true } as const;
+  const reader = fixture({ viewerId: authorId, selection: hidden, displayedAnswer: null });
+  const page = await reader.read();
+  expect(page.acceptedAnswer).toBeUndefined();
+  expect(page.acceptedAnswerSelection).toEqual(hidden);
+  expect(reader.adviceRequests).toEqual([]);
+
+  const member = fixture({ viewerId: memberId, selection: hidden, displayedAnswer: null });
+  expect((await member.read()).acceptedAnswerSelection).toBeUndefined();
+});
+
 test('Realm and Global Board moderators use only the current configured authority target', async () => {
   const realm = fixture({
     viewerId: memberId,
