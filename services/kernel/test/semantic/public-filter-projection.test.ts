@@ -8,7 +8,7 @@ import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
 import { createSemanticLocatorEffect } from '../../src/semantic/account-erasure.ts';
 import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-generation-delivery.ts';
 import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/canonical-generation-events.ts';
-import { SEMANTIC_LOCATOR_ADVANCED } from '../../src/semantic/erasure-locator-receipt.ts';
+import { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/erasure-locator-receipt.ts';
 import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
@@ -258,44 +258,76 @@ test('native Book anchors stay current across completed locator delivery for an 
     if (!birth) throw new Error('Missing native Book creation event');
     const sourcePosition = BigInt(birth.sequence);
     const effect = createSemanticLocatorEffect(f.db.pool);
+    await runCommand(f.db.pool, { partition: home }, async () => ({
+      value: null,
+      events: [{ type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } }],
+    }));
+    const openAnchors = async () => {
+      const opening = (await reader.readBookFilterCandidates([id]))!.get(home)!;
+      const positions = new Map([[home, { epoch: opening.epoch!, position: opening.position }]]);
+      const read = async () => (await reader.readAnchors([id], readContext().deadline, positions)).get(home)!;
+      return { opening, read, initial: await read() };
+    };
+    const original = await openAnchors();
     const deliver = async () => {
       for (let attempt = 0; attempt < 12; attempt++) {
-        const opening = (await reader.readBookFilterCandidates([id]))!.get(home)!;
-        const positions = new Map([[home, { epoch: opening.epoch!, position: opening.position }]]);
-        const read = async () => (await reader.readAnchors([id], readContext().deadline, positions)).get(home)!;
-        const initial = await read();
+        const step = await openAnchors();
         await effect.run(birth);
         const terminal = await f.db.admin.query<{ position: string; data: { position: string } }>(
           `SELECT position::text,data FROM core.outbox
            WHERE partition_no=$1 AND position>$2 AND type=$3 AND subject IS NULL AND event_count=1`,
-          [home, opening.position.toString(), SEMANTIC_LOCATOR_ADVANCED],
+          [home, step.opening.position.toString(), SEMANTIC_LOCATOR_ADVANCED],
         );
-        if (terminal.rows.length) return { read, initial, opening, terminal: terminal.rows };
-        expect((await read()).bookUnchangedSince).toBeUndefined();
+        if (terminal.rows.length) {
+          expect(attempt).toBeGreaterThan(0);
+          return { ...step, terminal: terminal.rows };
+        }
+        expect((await original.read()).bookUnchangedSince).toBeUndefined();
       }
       throw new Error('Native Book locator did not reach its completed delivery');
     };
     const { read, initial, opening, terminal } = await deliver();
-    expect(sourcePosition).toBeLessThanOrEqual(opening.position);
+    expect(sourcePosition).toBeLessThan(original.opening.position);
     const terminalPosition = String(opening.position + 1n);
     expect(terminal).toEqual([{ position: terminalPosition, data: { position: birth.sequence } }]);
+    expect(await original.read()).toEqual({
+      ...original.initial,
+      position: BigInt(terminalPosition),
+      bookUnchangedSince: original.opening.position,
+    });
     expect(await read()).toEqual({
       ...initial,
       position: opening.position + 1n,
       bookUnchangedSince: opening.position,
     });
 
-    const setPointer = (position: string) =>
+    const setPointer = (position: string, notification = terminalPosition) =>
       f.db.admin.query(
         `UPDATE core.outbox SET data=jsonb_build_object('position',$3::text)
         WHERE (partition_no,position,event_seq)=($1,$2,0)`,
-        [home, terminalPosition, position],
+        [home, notification, position],
       );
+    const scheduled = await f.db.admin.query<{ position: string }>(
+      `SELECT position::text FROM core.outbox
+       WHERE partition_no=$1 AND position>$2 AND position<$3 AND type=$4
+         AND subject IS NULL AND event_count=1 AND data=jsonb_build_object('position',$5::text)
+       ORDER BY position`,
+      [home, String(original.opening.position), terminalPosition, SEMANTIC_LOCATOR_SCHEDULED, birth.sequence],
+    );
+    expect(scheduled.rows.length).toBeGreaterThan(0);
+    const notification = scheduled.rows[0]!.position;
+    try {
+      expect((await setPointer(original.opening.position.toString(), notification)).rowCount).toBe(1);
+      expect((await original.read()).bookUnchangedSince).toBeUndefined();
+      expect((await read()).bookUnchangedSince).toBe(opening.position);
+    } finally {
+      await setPointer(birth.sequence, notification);
+    }
     try {
       await setPointer(sourcePosition.toString());
-      expect((await read()).bookUnchangedSince).toBe(opening.position);
+      expect((await original.read()).bookUnchangedSince).toBe(original.opening.position);
       await setPointer(sourcePosition.toString().padStart(18, '0'));
-      expect((await read()).bookUnchangedSince).toBeUndefined();
+      expect((await original.read()).bookUnchangedSince).toBeUndefined();
     } finally {
       await setPointer(birth.sequence);
     }
@@ -305,7 +337,7 @@ test('native Book anchors stay current across completed locator delivery for an 
       receipt,
     );
     try {
-      expect((await read()).bookUnchangedSince).toBeUndefined();
+      expect((await original.read()).bookUnchangedSince).toBeUndefined();
     } finally {
       await f.db.admin.query(
         'UPDATE semantic.erasure_delivery SET complete=true WHERE (partition_no,source_position)=($1,$2)',
@@ -313,7 +345,7 @@ test('native Book anchors stay current across completed locator delivery for an 
       );
     }
     await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw after the locator completed' });
-    const withdrawn = await read();
+    const withdrawn = await original.read();
     expect(withdrawn.bookUnchangedSince).toBeUndefined();
     expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
   } finally {

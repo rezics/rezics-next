@@ -23,13 +23,16 @@ import {
   SEMANTIC_ERASURE_PROGRESS,
   SEMANTIC_EVENTS,
 } from './events.ts';
-import { SEMANTIC_LOCATOR_ADMITTED, SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
+import {
+  SEMANTIC_LOCATOR_ADMITTED,
+  SEMANTIC_LOCATOR_ADVANCED,
+  SEMANTIC_LOCATOR_SCHEDULED,
+} from './erasure-locator-receipt.ts';
 import type { Effect } from '../events/effects.ts';
 import { recordSemanticSourceCommit, recordSemanticSourceDisposition } from './erasure-producer.ts';
 
 export const SEMANTIC_ERASURE_SCHEDULED = 'com.rezics.semantic.erasure.scheduled.v1';
-export const SEMANTIC_LOCATOR_SCHEDULED = 'com.rezics.semantic.erasure.locator-scheduled.v1';
-export { SEMANTIC_LOCATOR_ADVANCED };
+export { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED };
 export { SEMANTIC_ERASURE_PROGRESS };
 const platform = {
   actorAccountId: '00000000-0000-8000-8000-000000000001',

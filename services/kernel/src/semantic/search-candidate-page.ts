@@ -26,7 +26,11 @@ import {
   readRelease,
   verifiedBaseRelease,
 } from './definition-release-read.ts';
-import { completedLocatorSources, SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
+import {
+  completedLocatorSources,
+  SEMANTIC_LOCATOR_ADVANCED,
+  SEMANTIC_LOCATOR_SCHEDULED,
+} from './erasure-locator-receipt.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
@@ -123,7 +127,8 @@ async function bookAnchorsUnaffected(
   const protectedIds = new Set(ids);
   const openings = new Map(advances.map(({ partition, after }) => [partition, after]));
   const births: BookBirth[] = [];
-  const locators: { home: number; epoch: number; source_position: string }[] = [];
+  const scheduledLocators = new Set<string>();
+  const completedLocators = new Map<string, { home: number; epoch: number; source_position: string }>();
   const complete = await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
     envelopes.every((envelope) => {
       const { partition, epoch, events } = envelope;
@@ -133,14 +138,23 @@ async function bookAnchorsUnaffected(
           return (event.data as { after: number }).after === partition;
         if (event.type === CANONICAL_GENERATION_COMMITTED)
           return (event.data as { partition: number }).partition === partition;
-        if (bookHeaders && event.type === SEMANTIC_LOCATOR_ADVANCED) {
+        if (bookHeaders && (event.type === SEMANTIC_LOCATOR_SCHEDULED || event.type === SEMANTIC_LOCATOR_ADVANCED)) {
           const { position } = event.data as { position: string };
           if (!/^\d{1,19}$/.test(position)) return false;
           const source = BigInt(position);
           const canonical = source.toString();
           if (source <= 0n || source > openings.get(partition)!) return false;
           if (position !== canonical && position !== canonical.padStart(19, '0')) return false;
-          locators.push({ home: partition, epoch, source_position: canonical });
+          // Each home is visited in event order. A schedule needs a later terminal
+          // event for the same original source in this complete suffix.
+          const key = `${partition}:${epoch}:${canonical}`;
+          if (event.type === SEMANTIC_LOCATOR_SCHEDULED) {
+            if (completedLocators.has(key)) return false;
+            scheduledLocators.add(key);
+          } else {
+            scheduledLocators.delete(key);
+            completedLocators.set(key, { home: partition, epoch, source_position: canonical });
+          }
           return true;
         }
       }
@@ -152,8 +166,8 @@ async function bookAnchorsUnaffected(
       return true;
     }),
   );
-  if (!complete) return false;
-  if (locators.length) {
+  if (!complete || scheduledLocators.size) return false;
+  if (completedLocators.size) {
     // A completed locator cursor observes an earlier command. Its receipt must
     // belong to the original source in this home and epoch.
     const { rows } = await client.query<{ proved: boolean }>({
@@ -166,7 +180,7 @@ async function bookAnchorsUnaffected(
             (wanted.home,wanted.epoch,wanted.source_position)
         )
       ) AS proved`,
-      values: [JSON.stringify(locators)],
+      values: [JSON.stringify([...completedLocators.values()])],
     });
     if (!rows[0]?.proved) return false;
   }
