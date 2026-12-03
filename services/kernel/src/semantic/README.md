@@ -1701,23 +1701,27 @@ Relation prefixes use the existing ordered outbound index solely as bounded loca
 checkpoint must cover the source revision's own write position. A locator may retain the revision
 that last changed its link. Its revision must be at or before the current source revision and its
 security revision must match. Values come from the current selected slot. Unrelated later partition
-positions do not make a finite unaffected source wait. Each exact original/terminal, selection, provenance, consent,
-account and source-fence observation is freshly collected again before disclosure. Source tuple
+positions do not make a finite unaffected source wait. Before disclosure, the closing observation
+rechecks originals, terminals, selection, provenance, consent, accounts and source fences. Source tuple
 fences retain the native security revision, including an absent fence observation. There is no
 reusable authorization verdict, cached native time, whole-subject hydration or all-home sweep.
 Each observation binds its routed keys and active logical homes in one physical snapshot for up to 100
 keys. Native Subject Access evaluates the page against visible security revisions prepared independently.
 A physical-pool list reader observes the admitted original mappings inside the original authorization
 snapshot. A terminal already admitted on that same snapshot can supply its current selection and provenance there. The reader independently observes additional terminal IDs. When the combined original, terminal and related keys fit one page, the final snapshot confirms
-the original and item mappings, authorizes every requested identity, reads the terminal facts
+the original and item mappings, authorizes every requested identity, checks the terminal facts
 and fills the related labels. Each role compares exactly the fields it consumed initially, including
 absent and denied outcomes. Larger dependency sets retain the separate bounded collections.
 For a fully mapped page, the opening snapshot also records the active epochs and title-input revisions
 of its source, control and immediate-terminal homes. The closing snapshot confirms those stamps and
 the selected directory state and native registration transaction, including its PostgreSQL writer XID.
 A missing or changed stamp, directory or registration requires the full mapping evidence comparison.
-Identity support jobs always use the full comparison. The confirmation applies only to this visit's
-original mappings. Item mappings, permissions, subject headers and facts retain their closing reads.
+Identity support jobs always use the full comparison. Item mappings, permissions and Subject headers
+retain their closing reads. For terminals whose facts were observed on the opening snapshot, the
+reader can reuse the selected bodies when the database restore lineage, their covered home epochs and
+title-input revisions, the current headers and the ordered slot inputs all match. The reader still
+checks the live relation prefix and its checkpoint before reusing a body. A changed or missing
+observation uses the complete fact read.
 Relation checkpoints and provenance retain the home of each exact Subject. Account states and exact
 source fences share a physical snapshot when their combined dependencies fit one page. Larger sets
 retain bounded reads for each owner. Both observations remain part of the final currentness check.

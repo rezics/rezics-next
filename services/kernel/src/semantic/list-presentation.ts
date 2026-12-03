@@ -81,8 +81,10 @@ type ListRelationCheckpointHolder =
   | (ListRelationCheckpoint & { section: 0 })
   | { section: 1; route: number; id: string; has_present: boolean };
 type Selected = { id: string; property: string; fact: FactRow; origin: Origin };
+type SlotInput = { property: string; locators: ListRelationLocator[]; slots: (string | undefined)[] };
 type SubjectObservation = {
   header: Header;
+  slotInputs: SlotInput[];
   selected: Selected[];
   basis: unknown[];
   withheld: string[];
@@ -198,6 +200,7 @@ async function observeSubjects(
       admitted: string[],
       partitions: ReadonlyMap<number, ListHome>,
     ) => Promise<void>;
+    reuseFacts?: () => ReadonlyMap<string, SubjectObservation | null> | undefined;
   } = {},
 ) {
   const { labels = false, workPlan } = options;
@@ -275,7 +278,7 @@ async function observeSubjects(
           if (row?.visibility !== 'visible' || !(allowed ? allowed[id]?.allowed : await checks.get(id)!(client)))
             continue;
           if (row.revision === null || row.release === null) unready();
-          visible.set(id, { header: row, selected: [], basis: [], withheld: [] });
+          visible.set(id, { header: row, slotInputs: [], selected: [], basis: [], withheld: [] });
         }
         if (options.afterAdmission) await options.afterAdmission(client, [...visible.keys()], partitions);
         if (labels && visible.size) {
@@ -398,41 +401,61 @@ async function observeSubjects(
           const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
           return { request, observation, relation, allLocators, chosenLocators, slots };
         });
-        const addresses = groups.flatMap(({ request, slots }) =>
-          slots.map((slot) => ({
-            subject: request.id,
-            property: request.property,
-            ...(slot === undefined ? {} : { slot }),
-          })),
-        );
-        const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
-        const selected: { id: string; property: string; fact: FactRow }[] = [];
-        let index = 0;
-        for (const { request, observation, relation, allLocators, chosenLocators, slots } of groups) {
-          observation.basis.push({ property: request.property, locators: relation ? allLocators : [] });
-          for (const slot of slots) {
-            const view = views[index++]!;
-            observation.basis.push(view);
-            if (workPlan) {
-              const basis = view.basis;
-              const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
-                (entry) => entry.rank !== 'deprecated',
-              ).length;
-              if (
-                count >
-                  view.facts.filter((fact) =>
-                    ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
-                  ).length ||
-                (relation &&
-                  chosenLocators
-                    .filter((row) => row.slot === slot)
-                    .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
-              )
-                observation.withheld.push(request.property);
-            }
-            for (const fact of view.facts) {
-              if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
-              selected.push({ id: request.id, property: request.property, fact });
+        for (const { request, observation, allLocators, slots } of groups)
+          observation.slotInputs.push({ property: request.property, locators: allLocators, slots });
+        const selected: Omit<Selected, 'origin'>[] = [];
+        const previousFacts = options.reuseFacts?.();
+        const holders = [...visible].filter(([, observation]) => observation.slotInputs.length > 0);
+        const reuse =
+          previousFacts &&
+          holders.every(([id, current]) => {
+            const previous = previousFacts.get(id);
+            return previous && equal(current.header, previous.header) && equal(current.slotInputs, previous.slotInputs);
+          });
+        if (reuse) {
+          // The clock covers slot bodies and public candidate disclosure. Provenance
+          // still joins the selected rows to live editorial authors below.
+          for (const [id, current] of holders) {
+            const previous = previousFacts.get(id)!;
+            current.basis = previous.basis;
+            current.withheld = previous.withheld;
+            for (const { property, fact } of previous.selected) selected.push({ id, property, fact });
+          }
+        } else {
+          const addresses = groups.flatMap(({ request, slots }) =>
+            slots.map((slot) => ({
+              subject: request.id,
+              property: request.property,
+              ...(slot === undefined ? {} : { slot }),
+            })),
+          );
+          const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
+          let index = 0;
+          for (const { request, observation, relation, chosenLocators, slots } of groups) {
+            for (const slot of slots) {
+              const view = views[index++]!;
+              observation.basis.push(view);
+              if (workPlan) {
+                const basis = view.basis;
+                const count = (Array.isArray(basis) ? basis : (basis?.selection ?? [])).filter(
+                  (entry) => entry.rank !== 'deprecated',
+                ).length;
+                if (
+                  count >
+                    view.facts.filter((fact) =>
+                      ['normal', 'preferred'].includes((fact.body as { rank?: string }).rank ?? ''),
+                    ).length ||
+                  (relation &&
+                    chosenLocators
+                      .filter((row) => row.slot === slot)
+                      .some((row) => !view.facts.some((fact) => fact.statement_id === row.candidate)))
+                )
+                  observation.withheld.push(request.property);
+              }
+              for (const fact of view.facts) {
+                if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
+                selected.push({ id: request.id, property: request.property, fact });
+              }
             }
           }
         }
@@ -571,6 +594,7 @@ export async function prepareNativeListPresentationFacts(
     const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
     let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
     let guard: MappingGuard | undefined;
+    let openingLineage: string | null = null;
     const admittedTerminals = new Set<string>();
     // An admitted original can also be a terminal on this same physical snapshot. The
     // genuine released mapping determines which of these rows may supply terminal facts.
@@ -578,7 +602,11 @@ export async function prepareNativeListPresentationFacts(
       workPlan,
       ...(nativeSnapshot
         ? {
-            readInput: readOpeningListInput,
+            readInput: async (client, homes, routes, ids) => {
+              const page = await readOpeningListInput(client, homes, routes, ids);
+              openingLineage = page.lineage;
+              return page;
+            },
             afterAdmission: async (client, keys, partitions) => {
               observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
                 guard = makeMappingGuard(evidence, partitions);
@@ -783,6 +811,11 @@ export async function prepareNativeListPresentationFacts(
         const onePage = nativeSnapshot && allFinalIds.length <= 100;
         const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
         let unchanged = false;
+        let closingLineage: string | null = null;
+        const coveredHomes = new Set(closingGuard?.homes.map(({ home }) => home));
+        const terminalsReadAtOpen = terminals.every(
+          (id) => admittedTerminals.has(id) && coveredHomes.has(partitionOf(routeOf(id)!)),
+        );
         const changedMapping = Symbol('changed list identity mapping');
         if (!onePage && !equal(originalMapping, await mapSubjects(admitted))) return null;
         // An original that is also a terminal has one native header and one subject:read
@@ -796,21 +829,37 @@ export async function prepareNativeListPresentationFacts(
           sharedHeaders ? new Set(terminals) : true,
           {
             workPlan,
+            ...(onePage &&
+              terminalsReadAtOpen && {
+                reuseFacts: () =>
+                  unchanged && openingLineage !== null && openingLineage === closingLineage ? subjects : undefined,
+              }),
             ...(onePage
               ? {
                   ...(closingGuard
                     ? {
-                        ...(itemIds.length === 0 ? {
-                          readInput: async (client: AccessClient, homes: number[], routes: number[], ids: string[]) => {
-                            const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
-                            unchanged = page.same;
-                            return page;
-                          },
-                        } : { readHomes: async (client: AccessClient, homes: number[]) => {
-                          const checked = await readGuardedListHomes(client, homes, closingGuard);
-                          unchanged = checked.same;
-                          return checked.rows;
-                        } }),
+                        ...(itemIds.length === 0
+                          ? {
+                              readInput: async (
+                                client: AccessClient,
+                                homes: number[],
+                                routes: number[],
+                                ids: string[],
+                              ) => {
+                                const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
+                                unchanged = page.same;
+                                closingLineage = page.lineage;
+                                return page;
+                              },
+                            }
+                          : {
+                              readHomes: async (client: AccessClient, homes: number[]) => {
+                                const checked = await readGuardedListHomes(client, homes, closingGuard);
+                                unchanged = checked.same;
+                                closingLineage = checked.lineage;
+                                return checked.rows;
+                              },
+                            }),
                       }
                     : {}),
                   labels: new Set(relatedIds),
@@ -837,7 +886,15 @@ export async function prepareNativeListPresentationFacts(
         if (!finalSubjects) return null;
         for (const [id, subject] of subjects) {
           const observed = finalSubjects.get(id);
-          if (!observed || observed.labels === undefined) {
+          if (subject && observed?.basis === subject.basis) {
+            // Headers and slot inputs already matched on the closing snapshot.
+            // Compare the freshly read provenance without serializing the reused bodies.
+            if (
+              subject.selected.length !== observed.selected.length ||
+              subject.selected.some(({ origin }, index) => !equal(origin, observed.selected[index]!.origin))
+            )
+              return null;
+          } else if (!observed || observed.labels === undefined) {
             if (!equal(subject, observed)) return null;
           } else {
             const { labels: _labels, ...facts } = observed;

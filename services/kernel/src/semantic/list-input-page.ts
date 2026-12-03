@@ -20,17 +20,17 @@ type NativeHome = Omit<ListHome,'position'> & { position: string; same?: boolean
 async function readInput(
   client: AccessClient,
   homes: number[], routes: number[], ids: string[], guard?: MappingGuard,
-): Promise<{ homes: readonly ListHome[]; headers: ListInputHeader[] | undefined; same: boolean }> {
+): Promise<{ homes: readonly ListHome[]; headers: ListInputHeader[] | undefined; same: boolean; lineage: string | null }> {
   if (homes.length && homes.length <= 100 && routes.length === ids.length && ids.length <= 100) {
     const values = guard
       ? [homes,routes,ids,JSON.stringify(guard.homes),JSON.stringify(guard.directories)]
       : [homes,routes,ids];
     if (guard && Buffer.byteLength(JSON.stringify(values)) > 65_536) {
       const original = await readGuardedListHomes(client,homes,guard);
-      return { homes: original.rows, headers: undefined, same: original.same };
+      return { homes: original.rows, headers: undefined, same: original.same, lineage: original.lineage };
     }
-    const { rows } = await client.query<{ homes: NativeHome[] | null; headers: ListInputHeader[] | null }>({
-      name: guard ? 'semantic_list_input_guarded_v1' : 'semantic_list_input_opening_v1',
+    const { rows } = await client.query<{ homes: NativeHome[] | null; headers: ListInputHeader[] | null; lineage: string | null }>({
+      name: guard ? 'semantic_list_input_guarded_v2' : 'semantic_list_input_opening_v2',
       text: guard ? guarded.sql : opening.sql, values,
     });
     const page = rows[0];
@@ -42,14 +42,14 @@ async function readInput(
         revision: h.revision, source_epoch: h.source_epoch, source_position: h.source_position,
         redirect: h.redirect, account: h.account,
       }));
-      return { homes: partitions, headers, same: page.homes[0]?.same === true };
+      return { homes: partitions, headers, same: page.homes[0]?.same === true, lineage: page.lineage };
     }
   }
   if (guard) {
     const original = await readGuardedListHomes(client,homes,guard);
-    return { homes: original.rows, headers: undefined, same: original.same };
+    return { homes: original.rows, headers: undefined, same: original.same, lineage: original.lineage };
   }
-  return { homes: await readListHomesWithRevision(client,homes), headers: undefined, same: false };
+  return { homes: await readListHomesWithRevision(client,homes), headers: undefined, same: false, lineage: null };
 }
 export const readOpeningListInput = (client: AccessClient, homes: number[], routes: number[], ids: string[]) =>
   readInput(client,homes,routes,ids);

@@ -58,14 +58,15 @@ export function makeMappingGuard(
 
 export async function readGuardedListHomes(client: AccessClient, homes: number[], guard: MappingGuard) {
   const rows = (
-    await client.query<ListHome & { same: boolean }>({
-      name: 'semantic_list_identity_confirmation_v1',
+    await client.query<ListHome & { same: boolean; lineage: string | null }>({
+      name: 'semantic_list_identity_confirmation_v2',
       text: identityConfirmation.sql,
       values: [homes, JSON.stringify(guard.homes), JSON.stringify(guard.directories)],
     })
   ).rows;
   return {
     same: rows.length > 0 && rows[0]!.same,
+    lineage: rows[0]?.lineage ?? null,
     rows: rows.map((row) => ({ ...row, position: BigInt(row.position) })),
   };
 }

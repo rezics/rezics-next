@@ -1051,6 +1051,20 @@ The summary transport is scripted. Installed latency and denied-prefix frequency
 [Bounded summary read](../../../services/kernel/src/search/discovery-current.ts) ·
 [Paired disclosure control](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts)
 
+The closing Book card reader keeps its independent owner observation. On a colocated page it
+can reuse the opening slot bodies when the terminal was read on the opening snapshot and the
+database lineage, current Subject header, covered home stamps and ordered slot plan agree.
+The link checkpoint and bounded locator prefix still come from the closing snapshot. The reader
+also rejoins selected facts to editorial provenance and rechecks Account, Content fence and
+release evidence. A changed coverage stamp or slot plan takes the complete read.
+The PostgreSQL control serves the same Book author, word count and work context without
+closing reads of compact slot history, selected candidates or hidden candidate state. It still
+executes the provenance read. Changing only the ordered relation prefix withholds the page.
+Changing the restore lineage or a covered home stamp rereads the facts and returns the same
+card when its dependencies agree. Installed latency and stable-stamp frequency are open.
+[Semantic list observation contract](../../../services/kernel/src/semantic/README.md#current-list-presentation-facts) ·
+[Native card controls](../../../services/kernel/test/semantic/list-presentation-privacy.test.ts)
+
 Book allocation observes the active release and exact named allocation in one native statement
 when the release body is already verified. A cold body is read by digest on the same checkout.
 When the request's selection matches a live factory's allocation, release digest and kind directory,

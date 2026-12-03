@@ -7,6 +7,10 @@ import headers from '../../src/semantic/list-presentation-subjects.sql';
 import identityConfirmation from '../../src/semantic/list-identity-confirmation.sql';
 import mappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import floors from '../../src/semantic/public-filter-identity-floors.sql';
+import compactHistories from '../../src/semantic/slots-read-global-compact.sql';
+import selectedCandidates from '../../src/semantic/slots-read-global-candidates.sql';
+import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
+import provenance from '../../src/semantic/list-presentation-provenance.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { relationSlotForApi } from '../../src/semantic/item.ts';
@@ -70,13 +74,24 @@ test('the native list final snapshot rechecks overlapping original, terminal and
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
     const author = await f.create('schema:Person', {}, { en: 'Public author' });
-    const book = await f.create('schema:Book', { 'schema:author': author });
+    const book = await f.create('schema:Book', {
+      'schema:author': author,
+      'schema:wordCount': quantity('+123'),
+    });
     const unknown = newId(routeOf(book)!);
     const ids = [author, book, unknown, author];
     const deps = { ...(await f.deps()), coLocatedHomes: true as const };
-    const visit = await prepareListPresentationFacts(deps, ids, { languages: ['en'] });
+    const visit = await prepareListPresentationFacts(deps, ids, { languages: ['en'], workContext: true });
     const trace = observeSql(f.pool);
     try {
+      const factReads = (offset = 0) =>
+        trace.records
+          .slice(offset)
+          .filter(({ statement }) =>
+            [compactHistories, selectedCandidates, hiddenCandidates].some(
+              (query) => statement === query.sql || statement === query['~standard'].query.text,
+            ),
+          );
       const result = await visit.finish();
       const finalHeaders = trace.records.filter(({ statement }) => statement === headers.sql);
       const finalMappings = trace.records.filter(({ statement }) => statement === mappingPage.sql);
@@ -91,9 +106,37 @@ test('the native list final snapshot rechecks overlapping original, terminal and
       expect(result?.get(book)?.facts['schema:author']).toEqual([
         { kind: 'item', id: author, labels: { en: 'Public author' } },
       ]);
+      expect(result?.get(book)?.facts['schema:wordCount']).toEqual([{ kind: 'quantity', amount: 123, unit: '1' }]);
       expect(result?.get(unknown)).toBeNull();
-      await f.hide(author);
+      expect(factReads()).toHaveLength(0);
+      expect(trace.records.filter(({ statement }) => statement === provenance.sql)).toHaveLength(1);
+
+      const setAuthorLocator = (present: boolean) =>
+        f.db.admin.query(
+          `UPDATE semantic.outbound_link SET present=$3
+           WHERE (route,subject_id)=($1,$2) AND property='schema:author'
+             AND filter_value='00000000-0000-0000-0000-000000000000'
+             AND present<>$3`,
+          [routeOf(book)!, book, present],
+        );
+      expect((await setAuthorLocator(false)).rowCount).toBe(1);
       expect(await visit.finish()).toBeNull();
+      expect((await setAuthorLocator(true)).rowCount).toBe(1);
+
+      await f.db.admin.query(
+        'UPDATE dbos.workflow_writer_fence_domain SET revision=revision+1, restore_generation=gen_random_uuid() WHERE singleton',
+      );
+      const acrossRestore = trace.records.length;
+      expect(await visit.finish()).toEqual(result);
+      expect(factReads(acrossRestore).length).toBeGreaterThan(0);
+
+      const nextVisit = await prepareListPresentationFacts(deps, ids, { languages: ['en'], workContext: true });
+      await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
+      const changedHome = trace.records.length;
+      expect(await nextVisit.finish()).toEqual(result);
+      expect(factReads(changedHome).length).toBeGreaterThan(0);
+      await f.hide(author);
+      expect(await nextVisit.finish()).toBeNull();
       const redacted = await readListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, ids);
       expect(redacted.get(author)).toBeNull();
       expect(redacted.get(book)?.facts['schema:author']).toBeUndefined();
