@@ -1638,6 +1638,8 @@ About and permission-gated Settings views. Home merges only the admitted recent 
 bounded opening-post excerpts and the supplied public reply count. The Home board return opens Home. Categories uses
 admitted board rows and its ordinary cursor and focus return. Publications keeps its own page and focus. Bare links
 open Home. Existing shelf nodes and catalogue/schedule fragments select their matching views.
+When the recent discussion feed is empty and complete, a public Realm with an admitted published discussion Board
+offers a contextual Categories link. The chosen Board provides its own current participation advice.
 Join and Follow sign-in links on a readable Realm view use the current same-site address, including its
 view, query and fragment. Shelf continuation and publication returns retain their own admitted address.
 The carried Space title stays visible as route context. About and the Home sidebar display the same Realm description,
