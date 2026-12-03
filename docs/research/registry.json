@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/studio-connectivity-admission-codex.md",
+      "topic": "studio-connectivity-admission",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/board-publication-event-time-codex.md",
       "topic": "board-publication-event-time",
       "researcher": "codex",
