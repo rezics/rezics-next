@@ -131,6 +131,12 @@ description and direct link. The named Collections page returned HTTP 200 at the
 show the expected heading. No persisted return was observed. Web owns the named page diagnosis and published
 the projection and document observation in `7f1118243768` for the next independent replay.
 
+Cold B `mx7a0lnw-9dbbc4d2` on `7f1118243768` returned the current anonymous identity, public Collections
+admission, the exact Collection and Next in a 24-row BASIC window. The native named pages:read had no read
+issues. The associated Website response was 200 with an Account retry state in SSR and after hydration.
+Both BFF pages:read observations returned 200. Profile Web is tracing the named rendering boundary before
+running either Back case again.
+
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
@@ -432,6 +438,12 @@ and whether the original selected revision is still public. Six browser controls
 delayed windows, member admission, sparse continuation, an invalid Next and a settled empty window.
 The managed journey remains pending.
 
+B `mx7a0lnw-9dbbc4d2` completed the desktop keyboard walk on `7f1118243768`, including the selected
+revision and exact Board return. On phone the native replies, Inbox return, settled Answered window and exact
+row link all passed. The locator tap timed out before any recorded trusted touch or click. The URL stayed on
+the Board with no Thread document request. Board and Thread own the physical target investigation. The phone
+return verdict remains open.
+
 ### CI-REALM-CATALOGUE-RETURN · Preserve a shared Catalogue when returning from a Book · routed verified
 
 Opening Browse all works from a shared Catalogue fragment changed the selected Realm view to Home. The Book's
@@ -569,6 +581,16 @@ The source is on `dev` through `39d974cb2e57`. The existing catalogue identity s
 with 21,222 assertions. BrowserOS opened all five published size-specific aliases for Messaging, Book
 search and Library Progress. Each opened its canonical story and retained the expected viewport default.
 An explicit viewport override was preserved on an old phone link.
+
+### CI-SB-02 · Recover an opened preview after publication · verified
+
+BrowserOS reproduced a blank Installed Reader preview when a deployment removed the earlier Story chunk.
+A fresh visit to the same address succeeded under the new build. `406d1f245cc61` checks for a replacement
+bootstrap on Vite preload or bootstrap errors, reloads the same preview address once, and leaves same-build
+errors visible. The public `1ecffe968469` build passed five Chromium controls on 390- and 1280-pixel screens.
+The stale lazy import and stale bootstrap recovered the same Library Story under controlled asset replacement.
+The current-build and failed-retry controls stayed on the original Story and stopped without another reload.
+[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47066790503)
 
 ### OWN-DRAFTS-A11Y · Preserve structured draft headings and recognizable regions · routed verified
 
