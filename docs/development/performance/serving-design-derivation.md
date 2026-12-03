@@ -1223,6 +1223,20 @@ counts scripted calls and leaves installed throughput open.
 [Cohort interleave](../../../.temp/book-ranked-open-cohort/cohort.test.ts) ·
 [PostgreSQL receipt](../../../.temp/book-ranked-open-cohort/cohort.log)
 
+For the observed two-plus-one group shape, the clean six-call ledger gives 18 engine calls
+through first FINAL for independent openings, 16 if the two UUID reads at each boundary can be
+shared, and 15 if the pair also shares its PIT open. Including eventual normal closure gives 21,
+19 and 17, respectively, with echoed locators and one successful physical deletion per owner.
+These are conditional call counts. The prototype counted physical opens. With the current
+per-observation owner, closing one sibling could delete the other's live reader. Durable sharing
+needs a pre-dispatch commit of the exact members, a sole physical opener, and a fresh member
+read after taking the owner's drain lock. The unknown open and retain receipts must keep the
+exact owner and any known locator. Account erasure must fence the affected whole-index readers
+before physical teardown, including readers that returned disjoint hits. Price these native
+transitions and the fraction of overlapping admissions before replacing independent opens.
+[Native close receipt](../../../services/kernel/test/search/discovery-book-pit-close.test.ts) ·
+[Exact erasure boundary](../../search-index-erasure-plan.md)
+
 A ranked Book PIT must open every shard of its selected index before Search retains the
 observation. Send `allow_partial_pit_creation=false` and check the returned shard counts.
 For a rejected result with a known locator, settle absence only after confirming exact

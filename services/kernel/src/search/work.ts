@@ -520,6 +520,7 @@ export function createSearchWorkModule(
               prefix: searchConfig.prefix,
               discovery: { routeKey, producers: discoveryProducers },
               publicPreparation: preparation,
+              maxSubjectTransportHomes: 'concurrency',
               ...(searchConfig.discoveryShardCheckpoint && { discoveryShardCheckpoint: true }),
             });
         } catch (error) {

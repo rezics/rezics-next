@@ -132,7 +132,8 @@ export async function startSearchIndexing(options: {
   intervalMs?: number;
   discoverMs?: number;
   concurrency?: number;
-  maxSubjectTransportHomes?: number;
+  /** Use the active width as the total admitted width for ordinary publication. */
+  maxSubjectTransportHomes?: number | 'concurrency';
   durableSubjectTransportReady?: true;
   observeSubjectSchedule?: (observation: RelayScheduleObservation) => void;
   retireAfterMs?: number;
@@ -159,7 +160,14 @@ export async function startSearchIndexing(options: {
   const observeSubjectSchedule = options.observeSubjectSchedule ?? currentSubjectScheduleObservation();
   const observeSubjectProjection = currentSubjectProjectionObservation();
   const fixtureDurableReady = currentSubjectTransportMode() === 'durable-ready';
-  const maxSubjectTransportHomes = fixtureDurableReady ? 2 : options.maxSubjectTransportHomes;
+  const subjectConcurrency = fixtureDurableReady
+    ? 1
+    : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES));
+  const maxSubjectTransportHomes = fixtureDurableReady
+    ? 2
+    : options.maxSubjectTransportHomes === 'concurrency'
+      ? subjectConcurrency
+      : options.maxSubjectTransportHomes;
   const search = runnerSearch(options.search, lifetime.signal);
   const relayLifetime = new AbortController();
   const relaySearch = runnerSearch(options.search, relayLifetime.signal);
@@ -338,9 +346,7 @@ export async function startSearchIndexing(options: {
                   ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
                   ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
                   ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
-                  concurrency: fixtureDurableReady
-                    ? 1
-                    : (options.concurrency ?? relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES)),
+                  concurrency: subjectConcurrency,
                 }),
               );
         current = next;

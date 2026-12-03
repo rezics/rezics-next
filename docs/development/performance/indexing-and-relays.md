@@ -424,6 +424,27 @@ completion barrier for externally claimed currentness. Separate normal online wo
 without losing a path for catch-up. Prove no skipped dependency, bounded memory/fanout, duplicate page/replay
 handling and correct handling of a changing source version.
 
+### Return the Subject grant during ordinary bulk transport
+
+The installed Subject runner now uses its existing active width as the cap on active plus
+parked homes. Once the original dispatch is committed, the first refresh-visible bulk can
+return the shared scheduler grant while the engine reply is pending. The original home
+remains admitted. It reacquires a grant before using the reply to settle the writer and
+advance the checkpoint. An unknown reply leaves the exact dispatch for ordinary recovery.
+[Installed worker binding](../../../services/kernel/src/search/work.ts) ·
+[Bounded Subject runner](../../../services/kernel/src/search/runner.ts) ·
+[Native writer order](../../../services/kernel/src/search/writer-guard.ts)
+
+The controlled PostgreSQL comparison holds the ordinary Book bulk at a loopback transport
+with one shared grant and two Subject homes ready. With inline transport the peer
+checkpoint stays behind the signed Create. With parking it commits past the Create
+while the held Subject checkpoint and writer row stay fixed. Only one Subject home
+enters the transport in either arm. A successful reply settles the original after
+reacquisition. In the lost-reply arm the original intent and checkpoint stay pending.
+This establishes overlapping publisher progress under contention. Installed throughput
+and acknowledgement-to-searchable latency await measurement.
+[Paired native receipt](../../../.temp/book-subject-publication-parking/native-final.log)
+
 ### Sharing a fresh negative reverse-credit lookup
 
 The ordinary Discovery relay now returns its shared grant during the

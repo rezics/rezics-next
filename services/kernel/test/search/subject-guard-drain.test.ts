@@ -2653,7 +2653,7 @@ test.each([
             startSearchIndexing({
               ...f.options(t.prefix, transport),
               concurrency: 1,
-              ...(parked ? { maxSubjectTransportHomes: 2 } : {}),
+              ...(parked && { maxSubjectTransportHomes: 'concurrency' as const }),
             }),
           (event) => projection.push(event),
         ),
