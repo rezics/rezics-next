@@ -19,6 +19,8 @@ const global: CheckInScope = { kind: 'global' };
 const attendance = { day: '2026-11-30', checkedIn: true };
 const spacePath = `/v1/spaces/${spaceId}`;
 const spaceCheckInPath = `/v1/checkIn/spaces/${spaceId}`;
+const spaceXpPath = `${spaceCheckInPath}/xp`;
+const exposurePath = '/v1/platform/exposure';
 const joinedSpace = {
   space: { spaceId, realmId, state: 'active', title: 'Carrying Space' },
   community: { spaceId, realmId, name: 'Reading club', join: { membership: 'member', action: null } },
@@ -59,11 +61,17 @@ test('the installed Web transport treats a closed XP gate as an absent task and 
   ]);
 });
 
-test('a real XP dependency failure leaves independent attendance available and offers a retry', async () => {
+test.each([
+  ['Space XP', spaceXpPath],
+  ['platform exposure', exposurePath],
+])('a %s failure leaves independent attendance available and offers a retry', async (_dependency, failedPath) => {
+  const calls: string[] = [];
   const fetcher = (async (input, init) => {
     const path = new URL(new Request(input, init).url).pathname;
+    calls.push(path);
     if (path === spacePath) return Response.json(joinedSpace);
-    if (path === `${spaceCheckInPath}/xp`) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+    if (path === failedPath) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+    if (path === exposurePath) return Response.json({ admitted: ['checkin_space_xp'] });
     return Response.json(attendance);
   }) as typeof fetch;
   const client = withPlatformClosedRecognition(createKernelClient('https://kernel.test', { fetch: fetcher }));
@@ -73,16 +81,25 @@ test('a real XP dependency failure leaves independent attendance available and o
     xp: null,
     xpUnavailable: true,
   });
+  const expected = [spaceCheckInPath, exposurePath];
+  if (failedPath === spaceXpPath) expected.push(spaceXpPath);
+  expect(calls[0]).toBe(spacePath);
+  expect(calls.slice(1).sort()).toEqual(expected.sort());
 });
 
-test('recent XP uses the exact scope grant and returns only intended activity fields', async () => {
+test('a Global-only grant leaves Space attendance available without a Space XP or history request', async () => {
   const calls: { method: string; path: string }[] = [];
+  const exposureCaches: RequestCache[] = [];
   const fetcher = (async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
     calls.push({ method: request.method, path });
     if (path === spacePath) return Response.json(joinedSpace);
     if (path === spaceCheckInPath) return Response.json(attendance);
+    if (path === exposurePath) {
+      exposureCaches.push(request.cache);
+      return Response.json({ admitted: ['checkin_global_xp'] });
+    }
     if (path.startsWith('/v1/checkIn/spaces/'))
       return Response.json(
         { code: 'platform_closed' },
@@ -121,9 +138,10 @@ test('recent XP uses the exact scope grant and returns only intended activity fi
   expect(
     calls
       .slice(2)
-      .map(({ path }) => path)
+      .map(({ method, path }) => `${method} ${path}`)
       .sort(),
-  ).toEqual([spaceCheckInPath, `${spaceCheckInPath}/xp`]);
+  ).toEqual([`GET ${spaceCheckInPath}`, `GET ${exposurePath}`]);
+  expect(exposureCaches).toEqual(['no-store']);
 
   expect(await readCheckInScopeXpHistory(client, space, signal)).toEqual({ kind: 'denied' });
   expect(calls.slice(4)).toEqual([

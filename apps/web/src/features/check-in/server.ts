@@ -119,6 +119,11 @@ export async function readCheckInScope(
   // A failed XP read cannot hide independent attendance.
   const xpRead = readWithin(
     async (fetchSignal) => {
+      if (scope.kind === 'space') {
+        const exposure = await client.platform.exposure.get({ fetch: { signal: fetchSignal, cache: 'no-store' } });
+        if (exposure.error || !exposure.data) return failure(exposure.status);
+        if (!exposure.data.admitted.includes('checkin_space_xp')) return { kind: 'denied' as const };
+      }
       const xp = await route.xp.get({ fetch: { signal: fetchSignal } });
       return xp.error || !xp.data ? failure(xp.status) : { kind: 'ready' as const, data: xp.data };
     },

@@ -42,6 +42,8 @@ The existing More menu on a joined Space Home can open Check-in with that exact 
 the Space identity. Web re-reads the current viewer's exact Space and Realm membership before displaying the
 selection, even when the Space is outside the current picker page. Web rechecks membership for scoped
 attendance, claims and history. Opening Check-in is read-only and each XP scope still requires its own grant.
+The Web Space panel uses the viewer's current platform exposure before requesting XP. Missing Space XP admission
+leaves attendance available without an XP read. Kernel checks the current grant on each direct XP operation.
 
 `gate:checkin_global_xp` and `gate:checkin_space_xp` are independent direct platform grants. Both are closed by
 default. A broad grant and the other scope's grant confer no authority. Kernel uses these gates in every
