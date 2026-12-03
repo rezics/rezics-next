@@ -245,6 +245,18 @@ publication wait. The historical 166-birth run used 163 homes, and the saved pol
 control has no measured end-to-end contribution to that run.
 [Scheduler control](../../../services/kernel/test/search/subject-relay-schedule-observation.test.ts)
 
+A productive ordinary turn that yields to a waiting grant now also retains the unprocessed tail
+of its original scan. The waiting scheduler receives the released slot first. The original
+home joins the ordinary queue and rereads its committed checkpoint when it acquires a new
+slot. A later observed head supersedes the captured bound. A completed bound or a batch
+without progress needs no retry from the captured head. The paired scheduler control blocks
+the following scan and verifies that the 65th position still gets its turn after the peer.
+An isolated PostgreSQL check also commits 64 and resumes the exact Book creation at 65
+through the same scheduler and native checkpoint path. The contribution to installed
+Create-to-visible latency and sustained throughput remains unmeasured.
+[Scheduler receipt](../../../.temp/book-relay-captured-tail/after.log) ·
+[PostgreSQL checkpoint receipt](../../../.temp/book-relay-captured-tail/postgres.log)
+
 Ordinary Discovery now overlaps the independent collection-count read and physical name
 normalization after validating its Subject snapshot. Both reads finish before writer custody,
 intent or bulk dispatch. A gated local check allows analysis to begin while listing is held,
