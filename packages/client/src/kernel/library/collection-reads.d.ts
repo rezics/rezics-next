@@ -154,6 +154,7 @@ type PagePresentation<Page, Result = Page> = {
     deadline: number;
     present(page: Page): Promise<Result>;
 };
+export declare const SHARED_MEMBER_CONTEXT_LIMIT: number;
 export declare function createCollectionReads(dependencies: PreviewPreparationDependencies & {
     tokens: KeyRing;
     search?: SearchService;
@@ -208,6 +209,18 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
             subject: import("../semantic/index.ts").SubjectSummary;
             facts: Record<string, import("../search/hits.ts").Fact[]>;
         };
+    }>;
+    readSharedMemberContext: (collectionId: string, memberId: string, languages: readonly string[], deadline: number) => Promise<{
+        collection: {
+            id: string;
+            title: string;
+            revision: number;
+        };
+        anchorMemberId: string;
+        members: (MemberView & {
+            subject: import("../semantic/index.ts").SubjectSummary;
+            facts: Record<string, import("../search/hits.ts").Fact[]>;
+        })[];
     }>;
     listMemberApplications: (viewer: Actor, collectionId: string, memberId: string, deadline: number) => Promise<{
         appliedSubjectIds: string[];

@@ -26,7 +26,7 @@ import type { WorkClient } from '../work/client.ts';
 import type { SearchService } from '../search/service-scope.ts';
 import type { Collection, CollectionMember } from './collection-model.ts';
 import { COLLECTION_COPY_LIMIT } from './collection-private-copy-input.ts';
-import { collectionReadView, createCollectionReads } from './collection-reads.ts';
+import { collectionReadView, createCollectionReads, SHARED_MEMBER_CONTEXT_LIMIT } from './collection-reads.ts';
 import { viewerPersonalActionsResponseSchema } from './viewer-personal-actions-schema.ts';
 import type { ViewerPersonalActionsPage, ViewerPersonalActionsReader } from './viewer-personal-actions.ts';
 import { createCollectionPublicationEpisodes } from './collection-publication-episodes.ts';
@@ -138,6 +138,11 @@ const memberIds = t.Array(t.String(), {
   uniqueItems: true,
 });
 const memberSchema = t.Object({ id, subjectId: id, note: nullableString, addedAt: t.String() }, closed);
+const sharedCollectionSchema = t.Object({ id, title: t.String(), revision }, closed);
+const sharedMemberSchema = embedded(memberSchema, {
+  subject: SubjectSummarySchema,
+  facts: t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
+});
 function previewFields() {
   return memoizedValue(previewFields, () => ({
     previewMembers: t.Optional(
@@ -1623,11 +1628,8 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         response: {
           200: t.Object(
             {
-              collection: t.Object({ id, title: t.String(), revision }, closed),
-              member: embedded(memberSchema, {
-                subject: SubjectSummarySchema,
-                facts: t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
-              }),
+              collection: sharedCollectionSchema,
+              member: sharedMemberSchema,
             },
             closed,
           ),
@@ -1639,6 +1641,38 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
           read().readSharedMember(
+            params.collectionId,
+            params.memberId,
+            languageRanges(request.headers.get('accept-language')),
+            job.deadline,
+          ),
+        );
+      },
+    )
+    .get(
+      '/v1/collections/:collectionId/members/:memberId/context',
+      {
+        params: memberParams,
+        response: {
+          200: t.Object(
+            {
+              collection: sharedCollectionSchema,
+              anchorMemberId: id,
+              members: t.Array(sharedMemberSchema, { minItems: 1, maxItems: SHARED_MEMBER_CONTEXT_LIMIT }),
+            },
+            closed,
+          ),
+          ...failures(),
+        },
+        detail: {
+          ...detail('collection_member.shared_context_get', 'collection:read', true),
+          'x-private-response': true,
+        },
+      },
+      async ({ params, admission, job, request, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          read().readSharedMemberContext(
             params.collectionId,
             params.memberId,
             languageRanges(request.headers.get('accept-language')),
