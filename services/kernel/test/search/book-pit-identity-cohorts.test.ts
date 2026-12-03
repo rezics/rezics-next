@@ -33,9 +33,7 @@ function fixture(controls: {
         async query(input: string | QueryConfig) {
           const sql = typeof input === 'string' ? input : input.text;
           const values = typeof input === 'string' ? [] : (input.values ?? []);
-          if (sql === 'BEGIN' || sql === 'COMMIT') return { rows: [], rowCount: null, command: sql };
-          if (sql.startsWith('SELECT pg_advisory_xact_lock_shared')) return { rows: [{}], rowCount: 1 };
-          if (typeof input !== 'string' && input.name === 'search_retain_serving_pit_v6') {
+          if (typeof input !== 'string' && input.name === 'search_retain_serving_pit_v7') {
             expect(values.slice(0, 2)).toEqual([physical, uuid]);
             const items = JSON.parse(values[2]);
             expect(items).toHaveLength(1);

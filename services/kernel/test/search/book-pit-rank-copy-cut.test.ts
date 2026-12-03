@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { releaseDigest } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import type { PoolClient, QueryConfig } from 'pg';
 import { createPool, withConnection } from '../../src/database/pool.ts';
 import { withBookBindingSteps, type BindingOffer } from '../../src/request/book-binding-steps.ts';
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
-import { encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
+import { decode, encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
 import { DISCOVERY_FORMAT_MAPPING_FIELDS, discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { lockPublicationFence } from '../../src/search/publication-admission.ts';
 import { activeRelease } from '../../src/semantic/definitions.ts';
 import { openRankedBookPitClaim, openScopedBookPitClaim } from '../../src/semantic/public-filter-source-binding.ts';
 import type { RankedBookPitOwner } from '../../src/semantic/source-binding-port.ts';
@@ -901,7 +903,12 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
   const fail = async (): Promise<never> => {
     throw new Error('Unexpected engine bulk');
   };
-  const attemptOpen = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>, firstPage = false) => {
+  const attemptOpen = async (
+    track: boolean | 'required',
+    duringOpen?: (claim: Awaited<ReturnType<typeof seedClaim>>) => Promise<unknown>,
+    firstPage = false,
+    owner = custody,
+  ) => {
     const claim = await seedClaim();
     let calls = 0;
     let granted = false;
@@ -922,12 +929,12 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         assert.equal(method, 'POST');
         assert.equal(path, '/' + physical + '/_search/point_in_time?keep_alive=30000ms');
         assert.equal(granted, true);
-        await duringOpen?.();
+        await duringOpen?.(claim);
         return { status: 200, body: { pit_id: pit, _shards: completePitShards } as T };
       },
     };
     const requestContext = context();
-    const result = await custody.openPit(
+    const result = await owner.openPit(
       {
         registration: { partition: 0, id: reg },
         claim: claim.observation,
@@ -951,11 +958,67 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     return { result, claim, cut: await readCut(claim.observation), calls, granted, deleted, pit, requestContext };
   };
   const open = async (track: boolean | 'required', duringOpen?: () => Promise<unknown>) => {
-    const { result, cut, calls } = await attemptOpen(track, duringOpen);
+    const { result, cut, calls } = await attemptOpen(track, duringOpen && (() => duringOpen()));
     if (result.status !== 'retained') throw new Error(JSON.stringify(result));
     assert.equal(calls, 3);
     assert.notEqual(cut, undefined);
     return { result, cut };
+  };
+  const expectRefused = async (opened: Awaited<ReturnType<typeof attemptOpen>>) => {
+    assert.equal(opened.result.status, 'unready');
+    if (opened.result.status === 'unready') assert.equal(opened.result.reason, 'binding_mismatch');
+    assert.equal(opened.cut, undefined);
+    assert.deepEqual(opened.deleted, [opened.pit]);
+    assert.equal(
+      (
+        await q(
+          'SELECT FROM search.public_filter_reference WHERE partition_no=0 AND observation=$1',
+          opened.claim.observation,
+        )
+      ).rowCount,
+      0,
+    );
+    assert.equal(
+      (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', opened.claim.id)).rows[0]
+        ?.state,
+      'aborted',
+    );
+  };
+  const openBehindPublication = async (whileWaiting: (client: PoolClient, bootstrap: string) => Promise<unknown>) => {
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(lockPublicationFence, [physical]);
+      const posted = Promise.withResolvers<string>();
+      const request = attemptOpen('required', async ({ id }) => posted.resolve(id), true);
+      try {
+        const bootstrap = await Promise.race([
+          posted.promise,
+          request.then(({ result }) => {
+            throw new Error('Opener failed to dispatch: ' + JSON.stringify(result));
+          }),
+        ]);
+        const limit = Date.now() + 3_000;
+        while (true) {
+          const waiting = await holder.query(`
+            SELECT FROM pg_locks held JOIN pg_locks pending
+              USING(locktype,database,classid,objid,objsubid)
+            WHERE held.pid=pg_backend_pid() AND held.locktype='advisory' AND held.granted AND NOT pending.granted`);
+          if (waiting.rowCount) break;
+          assert.ok(Date.now() < limit, 'retention is waiting for the native publication lock');
+          await Bun.sleep(10);
+        }
+        await whileWaiting(holder, bootstrap);
+        await holder.query('COMMIT');
+      } catch (error) {
+        await holder.query('ROLLBACK');
+        await request.catch(() => {});
+        throw error;
+      }
+      return await request;
+    } finally {
+      holder.release();
+    }
   };
   try {
     await q(
@@ -1010,7 +1073,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     const use = inline.result.rankedPageUse;
     assert.equal(use.observation, inline.claim.observation);
     assert.deepEqual(inline.cut, stable.cut);
-    assert.equal(inline.result.cost.statements, stable.result.cost.statements);
+    assert.equal(inline.result.cost.statements, 2, 'read the owner and retain the ranked reference');
     assert.deepEqual(
       (
         await q(
@@ -1258,6 +1321,117 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
     assert.equal((await planContinuation(window)).rowCount, 0);
     assert.equal((await planContinuation(changed)).rowCount, 1);
     await custody.release(resumed.use, context());
+
+    await q(
+      `INSERT INTO search.identity_writer_gate(partition_no,physical_target,consumer,incarnation,write_alias,owner_epoch)
+       VALUES(0,$1,'discovery',$2,$1,1)`,
+      physical,
+      target.uuid,
+    );
+    const unpublished = await openBehindPublication((client) =>
+      client.query(
+        `UPDATE search.identity_writer_gate
+         SET publication_fence=$2,publication_job=$2,publication_consumer='{}'::jsonb
+         WHERE partition_no=0 AND physical_target=$1`,
+        [physical, crypto.randomUUID()],
+      ),
+    );
+    await expectRefused(unpublished);
+    await q(
+      'UPDATE search.identity_writer_gate SET publication_fence=NULL WHERE partition_no=0 AND physical_target=$1',
+      physical,
+    );
+    const expired = await openBehindPublication(async (client, bootstrap) => {
+      const { rows } = await client.query<{ deadline: number }>(
+        `UPDATE search.public_filter_pit_claim SET deadline=floor(extract(epoch FROM clock_timestamp())*1000)::bigint+100
+         WHERE (partition_no,registration,bootstrap)=(0,$1,$2)
+         RETURNING deadline::float8`,
+        [reg, bootstrap],
+      );
+      assert.equal(rows.length, 1);
+      await client.query('SELECT pg_sleep_until(to_timestamp($1::float8/1000))', [rows[0]!.deadline]);
+    });
+    await expectRefused(expired);
+
+    const fallbackPool = createPool(process.env.DATABASE_URL!, { max: 1 });
+    const fallbackCustody = createPublicFilterCustody(fallbackPool);
+    try {
+      await fallbackPool.query('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+      const fallback = await attemptOpen('required', undefined, true, fallbackCustody);
+      assert.equal(fallback.result.status, 'retained', JSON.stringify(fallback.result));
+      if (fallback.result.status !== 'retained' || !fallback.result.rankedPageUse)
+        throw new Error('Missing fallback use');
+      assert.equal(fallback.result.cost.statements, 5);
+      assert.deepEqual(fallback.deleted, []);
+      assert.equal((await custody.release(fallback.result.rankedPageUse, context())).status, 'released');
+    } finally {
+      await fallbackCustody.close();
+      await fallbackPool.end();
+    }
+
+    const lostPool = createPool(process.env.DATABASE_URL!);
+    const lostCustody = createPublicFilterCustody(lostPool);
+    const retained = Promise.withResolvers<{ use: { observation: string; token: string }; original: string }>();
+    lostPool.on('connect', (client: PoolClient) => {
+      const query = client.query;
+      client.query = ((input: string | QueryConfig, ...args: unknown[]) => {
+        const response = Reflect.apply(query, client, [input, ...args]);
+        if (typeof input === 'string' || input.name !== 'search_retain_serving_pit_v7') return response;
+        return response.then(async () => {
+          const [item] = JSON.parse(input.values![2]);
+          const queried = decode<Parameters<typeof custody.acquire>[0]>(item.queried);
+          const sibling = await custody.acquire(queried, context(), true);
+          if (sibling.status !== 'acquired') throw new Error(JSON.stringify(sibling));
+          retained.resolve({ use: sibling.use, original: item.reference_token });
+          throw new Error('Lost reply after durable retention');
+        });
+      }) as PoolClient['query'];
+    });
+    const lost = attemptOpen('required', undefined, true, lostCustody);
+    try {
+      const { use: sibling, original } = await Promise.race([
+        retained.promise,
+        lost.then(({ result }) => {
+          throw new Error('Opener did not retain: ' + JSON.stringify(result));
+        }),
+      ]);
+      try {
+        assert.notEqual(sibling.token, original);
+        const limit = Date.now() + 3_000;
+        while (true) {
+          const { rows } = await q(
+            `SELECT o.state,r.token FROM search.public_filter_observation o
+             LEFT JOIN search.public_filter_reference r USING(partition_no,observation)
+             WHERE (o.partition_no,o.observation)=(0,$1) ORDER BY r.token`,
+            sibling.observation,
+          );
+          if (rows[0]?.state === 'closing') {
+            assert.deepEqual(rows, [{ state: 'closing', token: sibling.token }]);
+            break;
+          }
+          assert.ok(Date.now() < limit, 'lost reply closes only its original reference');
+          await Bun.sleep(10);
+        }
+      } finally {
+        assert.equal((await custody.release(sibling, context())).status, 'released');
+      }
+      const abandoned = await lost;
+      assert.equal(abandoned.result.status, 'unavailable');
+      assert.deepEqual(abandoned.deleted, [abandoned.pit]);
+      assert.equal(
+        (
+          await q(
+            'SELECT state FROM search.public_filter_observation WHERE partition_no=0 AND observation=$1',
+            sibling.observation,
+          )
+        ).rows[0]?.state,
+        'closed',
+      );
+    } finally {
+      await lost.catch(() => {});
+      await lostCustody.close();
+      await lostPool.end();
+    }
   } finally {
     await custody.close();
     await pool.end();

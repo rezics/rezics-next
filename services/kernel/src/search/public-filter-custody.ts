@@ -98,7 +98,10 @@ import {
   type PublicFilterPreparationSegmentKey,
 } from './public-filter-preparation-segment.ts';
 
-const retainServing = readFileSync(new URL('./public-filter-custody-retain-serving.sql', import.meta.url), 'utf8');
+const retainServing = {
+  name: 'search_retain_serving_pit_v7',
+  text: 'SELECT * FROM search.retain_serving_filter_pits($1,$2,$3)',
+};
 const readSql = readFileSync(new URL('./public-filter-custody-read.sql', import.meta.url), 'utf8');
 const bookRankCutColumn = ',search.discovery_book_rank_copy_cut(t.physical_target,t.incarnation) AS book_rank_copy_cut';
 // Four revision lanes, two pending indexes, generation, restore and store identity.
@@ -2278,34 +2281,42 @@ export function createPublicFilterCustody(
               : 0;
             const writesPerRow = rankedPageUse ? 4 : 3;
             const persist = async (items: readonly (typeof item)[], shared: Meter) => {
-              const saved = await transaction(shared, async (client) => {
-                // Read the gate in a fresh snapshot after acquiring the publication lock.
-                await sql(client, shared, lockPublicationAdmission, [consumer.physicalTarget]);
-                // The gate and target are shared. Each opener retains its own registration,
-                // bootstrap, claim, observation and PIT locator by their complete native keys.
-                const count = items.length;
-                const scoped = items.filter(({ book_rank_copy_cut }) => book_rank_copy_cut?.scope === true).length;
-                const strict = items.some(
-                  ({ book_rank_copy_cut }) => book_rank_copy_cut != null && book_rank_copy_cut.scope !== true,
-                );
-                const rankKeys =
-                  (strict ? DISCOVERY_BOOK_RANK_CUT_KEYS : 0) +
-                  scoped * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
-                  count * historyKeys;
+              // The publication gate and target are shared. Every opener still
+              // retains its own registration, claim, observation and PIT locator.
+              const count = items.length;
+              const scoped = items.filter(({ book_rank_copy_cut }) => book_rank_copy_cut?.scope === true).length;
+              const strict = items.some(
+                ({ book_rank_copy_cut }) => book_rank_copy_cut != null && book_rank_copy_cut.scope !== true,
+              );
+              const rankKeys =
+                (strict ? DISCOVERY_BOOK_RANK_CUT_KEYS : 0) +
+                scoped * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
+                count * historyKeys;
+              const write = async (client: Queryable) => {
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v6', text: retainServing },
-                  [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
+                  retainServing,
+                  [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items)],
                   {
                     points: 2 + (rankedPageUse ? 6 : 5) * count + rankKeys,
-                    keys: 4 + (rankedPageUse ? 14 : 12) * count + rankKeys,
+                    keys: 5 + (rankedPageUse ? 14 : 12) * count + rankKeys,
                     writes: 0,
                   },
                 );
+                shared.rows++; // The native publication lock is included in the call.
                 shared.resultWrites += writesPerRow * (result.rowCount ?? 0);
                 return result;
-              });
+              };
+              const writeReadCommitted = () => transaction(shared, write, 'BEGIN ISOLATION LEVEL READ COMMITTED');
+              const saved = rankedPageUse
+                ? await write(pool).catch((error: unknown) => {
+                    // This guard fires before the native lock or any write.
+                    if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'PFT01')
+                      throw error;
+                    return writeReadCommitted();
+                  })
+                : await writeReadCommitted();
               // Refund only the confirmed quiet members. A refusal or an uncertain
               // commit keeps the reserved cost of the attempted proof.
               if (historyKeys) {
