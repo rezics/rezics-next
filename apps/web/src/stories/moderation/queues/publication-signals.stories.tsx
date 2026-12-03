@@ -3,6 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { boardPublicationSignalsHref } from '../../../moderation/publication-signals/model';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import { queueViewports } from './fixtures';
 
@@ -20,6 +21,7 @@ const signal = {
   detectedAt: '2026-11-24T14:35:05.000Z',
   windowSeconds: 60,
   threshold: 6,
+  reviewedAt: null,
   assessment: {
     category: 'spam',
     confidence: 0.93,
@@ -30,20 +32,49 @@ const signal = {
   },
 };
 
-function prepareSignals(denied: boolean) {
+const reviewedAt = '2026-11-24T14:36:00.000Z';
+const signalsPath = `/v1/boards/${boardId}/moderation/publicationSignals`;
+function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt = false) {
   return () => {
     const previous = globalThis.fetch;
+    let retainedKey: string | null = null;
+    let attempts = 0;
     const fetcher: typeof fetch = async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-      if (url.origin !== storyKernelOrigin || url.pathname !== `/v1/boards/${boardId}/moderation/publicationSignals`)
-        return previous(input, init);
+      if (url.origin !== storyKernelOrigin) return previous(input, init);
+      const markReviewed = url.pathname === `${signalsPath}/${signal.id}:markReviewed`;
+      if (url.pathname !== signalsPath && !markReviewed) return previous(input, init);
       const request = new Request(input, init);
+      if (!request.headers.has('authorization') || access === 'denied') return new Response(null, { status: 404 });
+      if (markReviewed) {
+        if (request.method !== 'POST') return new Response(null, { status: 405 });
+        if (access !== 'review') return new Response(null, { status: 403 });
+        const key = request.headers.get('idempotency-key');
+        if (!key || !/^"[0-9a-f-]{36}"$/i.test(key) || (retainedKey && retainedKey !== key))
+          return new Response(null, { status: 422 });
+        if (JSON.stringify(await request.json()) !== '{}') return new Response(null, { status: 422 });
+        retainedKey = key;
+        attempts++;
+        if (loseReceipt && attempts <= 2) return new Response(null, { status: attempts === 1 ? 503 : 403 });
+        return Response.json({ boardId, signalId: signal.id, reviewedAt });
+      }
       if (request.method !== 'GET') return new Response(null, { status: 405 });
-      if (!request.headers.has('authorization') || denied) return new Response(null, { status: 404 });
+      const state = url.searchParams.get('state') === 'reviewed' ? 'reviewed' : 'pending';
       const cursor = url.searchParams.get('cursor');
-      if (cursor === null) return Response.json({ items: [signal], nextCursor: 'native+frontier/2' });
-      if (cursor === 'native+frontier/2') return Response.json({ items: [], nextCursor: 'native+frontier/3' });
-      return Response.json({ items: [], nextCursor: null });
+      const viewer = { markReviewed: access === 'review' ? 'permitted' : 'denied' };
+      const items =
+        cursor === null && (state === 'reviewed') === (retainedKey !== null)
+          ? [{ ...signal, reviewedAt: state === 'reviewed' ? reviewedAt : null }]
+          : [];
+      const nextCursor =
+        state === 'reviewed' || retainedKey
+          ? null
+          : cursor === null
+            ? 'native+frontier/2'
+            : cursor === 'native+frontier/2'
+              ? 'native+frontier/3'
+              : null;
+      return Response.json({ state, items, nextCursor, viewer });
     };
     globalThis.fetch = fetcher;
     return () => {
@@ -52,8 +83,18 @@ function prepareSignals(denied: boolean) {
   };
 }
 
-const prepareModerated = prepareSignals(false);
-const prepareDenied = prepareSignals(true);
+const prepareModerated = prepareSignals('review');
+const prepareReadOnly = prepareSignals('read-only');
+const prepareDenied = prepareSignals('denied');
+const prepareLostReceipt = prepareSignals('review', true);
+
+function expectedReceipt() {
+  return m.moderation_signals_reviewed_at({
+    time: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
+      new Date(reviewedAt),
+    ),
+  });
+}
 
 const meta = {
   id: 'pages-moderation-publication-signals',
@@ -89,6 +130,62 @@ export const ReviewQueue: Story = {
     await expect(view.queryByText(m.moderation_signals_rapid())).not.toBeInTheDocument();
     await userEvent.click(view.getByRole('link', { name: m.moderation_signals_first() }));
     await expect(await view.findByText(m.moderation_signals_rapid())).toBeVisible();
+
+    const mark = await view.findByRole('button', { name: m.moderation_signals_mark_exact({ id: signal.id }) });
+    mark.focus();
+    await userEvent.keyboard('{Enter}');
+    const receipt = await view.findByText(expectedReceipt());
+    await expect(receipt).toHaveFocus();
+    await expect(receipt).toHaveAttribute('role', 'status');
+    await userEvent.click(view.getByRole('link', { name: m.moderation_signals_reviewed() }));
+    await view.findByRole('link', { name: m.moderation_filter_pending() });
+    await expect(await view.findByText(expectedReceipt())).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.moderation_signals_mark_exact({ id: signal.id }) })).toBeNull();
+    await userEvent.click(view.getByRole('link', { name: m.moderation_filter_pending() }));
+    await expect(await view.findByText(m.moderation_signals_empty())).toBeVisible();
+  },
+};
+
+export const ReadOnly: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={boardPublicationSignalsHref(boardId)}
+      prepareFixture={prepareReadOnly}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(await view.findByText(m.moderation_signals_rapid())).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.moderation_signals_mark_exact({ id: signal.id }) })).toBeNull();
+  },
+};
+
+export const RetryReview: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={boardPublicationSignalsHref(boardId)}
+      prepareFixture={prepareLostReceipt}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const mark = await view.findByRole('button', { name: m.moderation_signals_mark_exact({ id: signal.id }) });
+    mark.focus();
+    await userEvent.keyboard('{Enter}');
+    const retry = await view.findByRole('button', { name: m.moderation_queue_retry_action() });
+    await expect(retry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await view.findByText(`${m.moderation_queue_uncertain()} ${m.moderation_queue_denied()}`);
+    const retryAfterRefusal = view.getByRole('button', { name: m.moderation_queue_retry_action() });
+    await expect(retryAfterRefusal).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByText(expectedReceipt())).toHaveFocus();
   },
 };
 

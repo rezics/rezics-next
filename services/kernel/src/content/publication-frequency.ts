@@ -26,6 +26,7 @@ export type PublicationFrequencySignal = Readonly<{
   threadId: string;
   revisionId: string;
   detectedAt: string;
+  reviewedAt: string | null;
   kind: 'rapid_publication';
   windowSeconds: number;
   threshold: number;
@@ -42,6 +43,7 @@ export type PublicationFrequencyRow = {
   thread_id: string;
   revision_id: string;
   detected_at: string;
+  reviewed_at: string | null;
   assessment: PublicationAssessment | null;
 };
 
@@ -53,6 +55,7 @@ export function publicationFrequencySignal(boardId: string, row: PublicationFreq
     threadId: row.thread_id,
     revisionId: row.revision_id,
     detectedAt: row.detected_at,
+    reviewedAt: row.reviewed_at,
     kind: 'rapid_publication',
     windowSeconds: PUBLICATION_FREQUENCY_WINDOW_SECONDS,
     threshold: PUBLICATION_FREQUENCY_THRESHOLD,

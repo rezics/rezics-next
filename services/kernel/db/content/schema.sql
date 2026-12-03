@@ -5006,6 +5006,7 @@ CREATE TABLE content.publication_frequency_signal (
     detected_at timestamp with time zone NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     assessment jsonb,
+    reviewed_at timestamp with time zone,
     CONSTRAINT publication_frequency_signal_assessment_check CHECK (((assessment IS NULL) OR (octet_length((assessment)::text) <= 2048))),
     CONSTRAINT publication_frequency_signal_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11))))
 );
@@ -8432,7 +8433,7 @@ CREATE INDEX publication_frequency_signal_expiry_idx ON content.publication_freq
 -- Name: publication_frequency_signal_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX publication_frequency_signal_page_idx ON content.publication_frequency_signal USING btree (route, board_id, detected_at DESC, signal_id DESC);
+CREATE INDEX publication_frequency_signal_page_idx ON content.publication_frequency_signal USING btree (route, board_id, ((reviewed_at IS NOT NULL)), detected_at DESC, signal_id DESC);
 
 
 --

@@ -5,6 +5,10 @@ const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export const MODERATION_EVENTS = {
   'com.rezics.content.moderation.appeal-created.v1': Type.Object({ appealId: UUID }, { additionalProperties: false }),
   'com.rezics.content.moderation.appeal-resolved.v1': Type.Object({ appealId: UUID }, { additionalProperties: false }),
+  'com.rezics.content.moderation.publication-signal-reviewed.v1': Type.Object(
+    { boardId: UUID, signalId: UUID },
+    { additionalProperties: false },
+  ),
   'com.rezics.content.moderation.takedown.v1': Type.Object(
     {
       targetKind: Type.Union([Type.Literal('board'), Type.Literal('thread'), Type.Literal('post')]),

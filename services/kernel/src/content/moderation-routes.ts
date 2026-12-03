@@ -24,6 +24,7 @@ import { beginAuthorErasure, postEraseReceiptAccess, readOperation } from './ope
 import type { AuthorErasureDependencies, Operation } from './operation-contract.ts';
 import type { reportRoutes } from './report-routes.ts';
 import { listPublicationFrequencySignals } from './publication-frequency-list.ts';
+import { markPublicationFrequencySignalReviewed } from './publication-frequency-review.ts';
 import {
   PUBLICATION_ASSESSMENT_CATEGORIES,
   PUBLICATION_ASSESSMENT_DISPOSITIONS,
@@ -41,6 +42,7 @@ import {
 } from './schemas.ts';
 
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
+const publicationSignalState = t.Union([t.Literal('pending'), t.Literal('reviewed')]);
 function headers() {
   return memoizedValue(headers, () => t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }));
 }
@@ -265,12 +267,16 @@ export function moderationRoutes(
       '/v1/boards/:id/moderation/publicationSignals',
       {
         params,
-        query: t.Object({ cursor: t.Optional(t.String()) }, { additionalProperties: false }),
+        query: t.Object(
+          { cursor: t.Optional(t.String()), state: t.Optional(publicationSignalState) },
+          { additionalProperties: false },
+        ),
         response: {
           200: withHeaders(
             strictContentSchema(
               t.Object(
                 {
+                  state: publicationSignalState,
                   items: t.Array(
                     t.Object(
                       {
@@ -280,6 +286,7 @@ export function moderationRoutes(
                         threadId: ContentIdSchema,
                         revisionId: ContentIdSchema,
                         detectedAt: t.String(),
+                        reviewedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
                         kind: t.Literal('rapid_publication'),
                         windowSeconds: t.Integer({ minimum: 1 }),
                         threshold: t.Integer({ minimum: 2 }),
@@ -305,6 +312,10 @@ export function moderationRoutes(
                     ),
                   ),
                   nextCursor: t.Union([t.String(), t.Null()]),
+                  viewer: t.Object(
+                    { markReviewed: t.Union([t.Literal('permitted'), t.Literal('denied')]) },
+                    { additionalProperties: false },
+                  ),
                 },
                 { additionalProperties: false },
               ),
@@ -323,17 +334,55 @@ export function moderationRoutes(
       },
       async ({ params: { id }, query, actor, request, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
-        if (new URL(request.url).searchParams.getAll('cursor').length > 1) throw new ProblemError('invalid_request');
+        const search = new URL(request.url).searchParams;
+        if (search.getAll('cursor').length > 1 || search.getAll('state').length > 1)
+          throw new ProblemError('invalid_request');
         return admission.run('normal', job, async () => {
           const result = await listPublicationFrequencySignals(
             deps,
             id,
             { actor, request, deadline: job.deadline },
             query.cursor,
+            query.state,
           );
           session.record(result.anchor);
           return result.value;
         });
+      },
+    )
+    .post(
+      customMethod('/v1/boards/:id/moderation/publicationSignals/:signalId', 'markReviewed'),
+      {
+        ...pointOptions,
+        params: t.Object({ id: t.String(), signalId: t.String() }, { additionalProperties: false }),
+        body: strictContentSchema(t.Object({}, { additionalProperties: false })),
+        response: {
+          ...writeFailures(),
+          200: withHeaders(
+            strictContentSchema(
+              t.Object(
+                { boardId: ContentIdSchema, signalId: ContentIdSchema, reviewedAt: t.String({ format: 'date-time' }) },
+                { additionalProperties: false },
+              ),
+            ),
+            { ...sessionHeader(), 'cache-control': t.String() },
+          ),
+          409: problemSchema('conflict'),
+        },
+        detail: detail('publication_frequency_signal.mark_reviewed', 'moderation:takedown', 'board'),
+      },
+      async ({ params: { id, signalId }, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return command(() =>
+          admission.run('normal', job, async () => {
+            const result = await markPublicationFrequencySignalReviewed(deps, actor, id, signalId, {
+              ...context(request, job.deadline),
+              request,
+            });
+            session.record(result);
+            return result.value;
+          }),
+        );
       },
     )
     .post(
