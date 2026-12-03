@@ -169,8 +169,8 @@ and recovery of the surviving page after withdrawal separately. Keep the existin
 
 ### The Discovery refresh boundary
 
-The Performance branch's ordinary Discovery runner counts parked homes against its total
-admitted width. With ten worker connections it admits nine homes, even when all nine have
+At Performance `972426f2668c`, the ordinary Discovery runner counts parked homes against
+its total admitted width. With ten worker connections it admits nine homes, even when all nine have
 returned their shared relay grants while waiting for transport. A successful new Book copy on
 one serving shard can defer visibility. The runner settles it after the refresh and exact
 version and document checks. This refresh coordinator freezes the admitted cohort at
@@ -200,15 +200,28 @@ check scheduling and checkpoint order. The installed path still needs elapsed fr
 and competing-work measurements.
 [Scheduler control](../../../.temp/book-relay-parked-width/postgres.log)
 
-Compare a bounded visibility wait budget independent of the active SQL/grant width with
-moving compatible already-dispatched obligations to an independently bounded visibility
-stage. Measure eligible-to-admitted delay, total admitted home residence, refresh membership,
-each native settlement, oldest pending age and exact public visibility. Maintain the original
-home's ordering, recovery and current-version proof. Additional admitted width is justified
-only when the cap is keeping eligible work out while grants have headroom, and its added
-requests still leave that headroom for competing consumers. If the observed waiting homes
-reach an existing guard or the grant-only budget first, use the measured constrained stage
-instead of increasing admission.
+The ordinary Discovery runner now gives the deferred Book refresh a separate wait budget
+equal to one ordinary cohort. The home can transfer its admission to that budget only after
+the original write attempt and closing physical check, when it holds no database session.
+With ten worker connections, up to nine homes can wait outside the ordinary width of nine.
+A returned refresh needs ordinary admission and a shared grant before exact readback and
+settlement. A generic transport resumption already holds ordinary admission and can finish
+ahead of a visibility resumption that is waiting for one. A full visibility budget uses the
+ordinary parking path. The original relay keeps its exact home through checkpoint, including
+any remaining effects. Process loss still replays the original native outbox.
+[Visibility handoff](../../../services/kernel/src/search/account-discovery.ts) ·
+[Ordinary resumption](../../../services/kernel/src/events/relays.ts)
+
+A matched PostgreSQL control with a scripted OpenSearch refresh kept ordinary width at nine.
+When the first reply was held, the original arm admitted nine of eighteen homes and the
+separate visibility arm admitted all eighteen. Both committed eighteen checkpoints.
+The same refresh coordinator issued three barriers in the original arm and two in the
+visibility arm. The check measures realized membership under that schedule. The installed
+comparison still needs eligible-to-admitted delay, total admitted residence, cohort size,
+each native settlement, oldest pending age, exact public visibility and the cost to
+competing consumers. If that comparison reaches a different limit first, address the
+constrained stage using the measured work.
+[Matched visibility control](../../../.temp/book-visibility-admission/postgres.log)
 
 ### Installed comparison
 

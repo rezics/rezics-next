@@ -274,7 +274,7 @@ test('Home and Book preparations reconcile the current physical generation once 
   }
 });
 
-test('the Discovery runner attaches its observers to the ordinary relay installation', async () => {
+test('the Discovery runner installs a separate Book visibility budget and its relay observers', async () => {
   created.length = 0;
   availableGenerations = [generation];
   const relayObservers = { observeSchedule: mock(), observeProjection: mock() };
@@ -291,6 +291,11 @@ test('the Discovery runner attaches its observers to the ordinary relay installa
   try {
     await active.refresh();
     expect(created).toHaveLength(1);
+    expect(created[0]!.options).toMatchObject({
+      concurrency: 4,
+      maxTransportHomes: 4,
+      maxParkedVisibilityHomes: 4,
+    });
     expect(created[0]!.options.observeSchedule).toBe(relayObservers.observeSchedule);
     expect(created[0]!.options.observeProjection).toBe(relayObservers.observeProjection);
   } finally {

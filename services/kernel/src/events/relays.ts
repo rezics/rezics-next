@@ -9,6 +9,7 @@ type RelayHome = { partition_no: number; position: string | bigint };
 type QueuedRelayHome = RelayHome & { checkpoint?: bigint };
 type RelayScan = { homes: QueuedRelayHome[]; next: number };
 type RelayGrant = { relay: Relay; through: bigint; successor?: RelayHome };
+type RelayResumption = { needsAdmission: boolean; resume: () => void };
 export type Relay = {
   consumer: string;
   run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
@@ -97,8 +98,10 @@ export function startRelays(
     intervalMs?: number;
     concurrency?: number;
     paused?: boolean;
-    /** Count active and parked homes together when allowing transport to release its grant. */
+    /** Count active homes and ordinary transport waits against this admission limit. */
     maxTransportHomes?: number;
+    /** Bound extra homes waiting only for visibility of a dispatched effect. */
+    maxParkedVisibilityHomes?: number;
     /** Observe an ordinary scan and the lifetime of its scheduler grant. */
     observeSchedule?: (observation: RelayScheduleObservation) => void;
     /** Observe native batch phases within recorded scheduler grants. */
@@ -118,6 +121,13 @@ export function startRelays(
   const maxTransportHomes = options.maxTransportHomes;
   if (maxTransportHomes !== undefined && (!Number.isSafeInteger(maxTransportHomes) || maxTransportHomes < concurrency))
     throw new RangeError('maxTransportHomes must be an integer at least as large as relay concurrency');
+  const maxParkedVisibilityHomes = options.maxParkedVisibilityHomes ?? 0;
+  if (
+    !Number.isSafeInteger(maxParkedVisibilityHomes) ||
+    maxParkedVisibilityHomes < 0 ||
+    (maxParkedVisibilityHomes > 0 && maxTransportHomes === undefined)
+  )
+    throw new RangeError('maxParkedVisibilityHomes requires bounded ordinary admission');
   const discover = createRelayDiscovery(pool);
   const slots = sharedRelaySlots(pool);
   let observeSchedule = options.observeSchedule;
@@ -139,7 +149,10 @@ export function startRelays(
   let active = 0;
   let ticking = false;
   const inFlight = new Map<string, RelayGrant>();
-  const resumptions: (() => void)[] = [];
+  let parkedVisibilityHomes = 0;
+  const resumptions: RelayResumption[] = [];
+  const hasAdmission = () =>
+    maxTransportHomes === undefined || inFlight.size - parkedVisibilityHomes < maxTransportHomes;
   // Each consumer retains its oldest-first scan. A slow consumer can drain that scan
   // while another discovers positions committed since its own last scan.
   const pending = new Map<Relay, RelayScan>();
@@ -194,8 +207,10 @@ export function startRelays(
     };
     claim();
     let holdingGrant = true;
-    const park = async <T>(send: () => Promise<T>): Promise<T> => {
+    const park = async <T>(send: () => Promise<T>, phase?: 'visibility'): Promise<T> => {
       if (!holdingGrant) throw new Error('A parked relay cannot park another transport');
+      const needsAdmission = phase === 'visibility' && parkedVisibilityHomes < maxParkedVisibilityHomes;
+      if (needsAdmission) parkedVisibilityHomes++;
       holdingGrant = false;
       active--;
       if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome: 'parked' });
@@ -210,11 +225,15 @@ export function startRelays(
           : undefined;
         // Drain admitted home work even if the scheduler stopped accepting new homes.
         await new Promise<void>((resolve) => {
-          resumptions.push(() => {
-            active++;
-            holdingGrant = true;
-            claim(resume);
-            resolve();
+          resumptions.push({
+            needsAdmission,
+            resume() {
+              if (needsAdmission) parkedVisibilityHomes--;
+              active++;
+              holdingGrant = true;
+              claim(resume);
+              resolve();
+            },
           });
           dispatch();
         });
@@ -300,19 +319,20 @@ export function startRelays(
   };
 
   const resume = () => dispatch(true);
-  const canStart = () =>
-    !stopped &&
-    !paused &&
-    (maxTransportHomes === undefined || inFlight.size < maxTransportHomes) &&
-    (pending.size > 0 || priority.size > 0);
+  const canStart = () => !stopped && !paused && hasAdmission() && (pending.size > 0 || priority.size > 0);
   const dispatch = (granted = false) => {
-    while (active < concurrency && (resumptions.length > 0 || canStart())) {
+    while (active < concurrency) {
+      // An ordinary resumption already holds its admission and can make room
+      // for a visibility resumption waiting ahead of it.
+      const room = hasAdmission();
+      const ready = resumptions.findIndex(({ needsAdmission }) => !needsAdmission || room);
+      if (ready < 0 && !canStart()) break;
       if (!granted && !slots.acquire(resume)) return;
       granted = true;
-      const finishTransport = resumptions.shift();
-      if (finishTransport) {
+      if (ready >= 0) {
+        const [finishTransport] = resumptions.splice(ready, 1);
         granted = false;
-        finishTransport();
+        finishTransport!.resume();
         continue;
       }
       const urgent = priority.size > 0 && (preferPriority || !pending.size);

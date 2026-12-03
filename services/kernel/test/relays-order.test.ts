@@ -5,7 +5,8 @@ import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
 import { projectBatch, type ProjectionTrace } from '../src/events/log.ts';
 import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
-import { startRelays, type Relay } from '../src/events/relays.ts';
+import { awaitRelayTransport } from '../src/events/relay-transport.ts';
+import { startRelays, type Relay, type RelayScheduleObservation } from '../src/events/relays.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -335,3 +336,87 @@ test('refreshing read demand gives a waiting home its turn before repeating a bu
     await relay.stop();
   }
 });
+
+test.each(['ordinary transport', 'visibility fallback'] as const)(
+  'a visibility resumption lets %s finish and release its ordinary home during shutdown',
+  async (mode) => {
+    const consumer = await consumerAtHead();
+    const [visibilityHome, otherHome, pendingHome] = [963, 964, 965] as const;
+    const visibilityPosition = await append(visibilityHome);
+    const otherPosition = await append(otherHome);
+    const pendingPosition = await append(pendingHome);
+    const refresh = Promise.withResolvers<void>();
+    const other = Promise.withResolvers<void>();
+    const refreshResponded = Promise.withResolvers<void>();
+    const started: number[] = [];
+    const completed: number[] = [];
+    const observed: RelayScheduleObservation[] = [];
+    const relay = startRelays(
+      pool,
+      [
+        {
+          consumer,
+          run: (partition) =>
+            projectBatch(pool, {
+              consumer,
+              partition,
+              async apply() {
+                started.push(partition);
+                if (partition === visibilityHome) {
+                  await awaitRelayTransport(
+                    pool,
+                    async () => {
+                      await refresh.promise;
+                      refreshResponded.resolve();
+                    },
+                    'visibility',
+                  );
+                } else if (partition === otherHome) {
+                  await awaitRelayTransport(
+                    pool,
+                    () => other.promise,
+                    mode === 'visibility fallback' ? 'visibility' : undefined,
+                  );
+                }
+                completed.push(partition);
+              },
+            }),
+        },
+      ],
+      {
+        concurrency: 1,
+        maxTransportHomes: 1,
+        maxParkedVisibilityHomes: 1,
+        intervalMs: 5,
+        observeSchedule: (edge) => observed.push(edge),
+      },
+    );
+    try {
+      await until(() => observed.filter((edge) => edge.kind === 'release' && edge.outcome === 'parked').length === 2);
+      expect(started).toEqual([visibilityHome, otherHome]);
+      const laterVisibilityPosition = await append(visibilityHome);
+      expect(laterVisibilityPosition).toBe(visibilityPosition + 1n);
+      refresh.resolve();
+      await refreshResponded.promise;
+      expect(await checkpoint(consumer, visibilityHome)).toBe(String(visibilityPosition - 1n));
+      expect(await checkpoint(consumer, otherHome)).toBe(String(otherPosition - 1n));
+      expect(completed).toEqual([]);
+      expect(started).toEqual([visibilityHome, otherHome]);
+
+      const stopped = relay.stop();
+      other.resolve();
+      await until(() => completed.length === 2);
+      await stopped;
+      expect(completed).toEqual([otherHome, visibilityHome]);
+      expect(await checkpoint(consumer, otherHome)).toBe(String(otherPosition));
+      expect(await checkpoint(consumer, visibilityHome)).toBe(String(visibilityPosition));
+      expect(await checkpoint(consumer, pendingHome)).toBe(String(pendingPosition - 1n));
+      expect(started).toEqual([visibilityHome, otherHome]);
+    } finally {
+      refresh.resolve();
+      other.resolve();
+      await relay.stop();
+      await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1', [consumer]);
+    }
+  },
+);

@@ -700,6 +700,8 @@ export function startDiscoveryIndexing(options: {
             intervalMs: options.intervalMs ?? 100,
             concurrency: relayConcurrency,
             maxTransportHomes: relayConcurrency,
+            // Allow one additional cohort to wait on the shared Book refresh.
+            maxParkedVisibilityHomes: relayConcurrency,
             ...options.relayObservers,
           },
         ),

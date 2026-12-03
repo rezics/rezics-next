@@ -938,7 +938,7 @@ export function createDiscoveryProjection(options: {
           : undefined,
       );
       if (deferred?.needsRefresh) {
-        await awaitRelayTransport(pool, awaitBookRefresh);
+        await awaitRelayTransport(pool, awaitBookRefresh, 'visibility');
         await withPhysicalDiscoveryTarget(
           pool,
           search,
