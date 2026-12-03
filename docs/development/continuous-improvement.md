@@ -502,6 +502,13 @@ ordinary Book route, the independent reader found the same exact review in the f
 browser Back restored the filter and focused row. The focused link was fully within the viewport at
 1280 × 900 and 390 × 844. The separate cited edit and later private vote change remain open.
 
+The public Atlas same-document return separately reproduced an offscreen focused link at both widths.
+TanStack Router reset the scroll position after the review list restored focus. `ee4c3383cd12` reveals the
+still-focused review after the router renders, with clearance for the shell header and phone navigation.
+Published Storybook `0a5aa8c9d734` retained the same exact link and normalized filter through Back and
+showed the whole focused link at 390 × 844 by touch and 1280 × 900 by keyboard. Four focused history
+tests passed. [Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47063646033)
+
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
 The public comparison fixture in `48f8d065f45a3` presents exact ISBN, publisher and Edition links for
