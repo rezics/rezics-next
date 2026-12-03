@@ -167,6 +167,51 @@ and recovery of the surviving page after withdrawal separately. Keep the existin
    distinct Books to converge while the oldest pending age stabilizes under ordinary writes.
    [Publisher cost and controls](indexing-and-relays.md#ordinary-publication-the-resource-budget-cannot-meet-the-target-at-observed-cost)
 
+### The Discovery refresh boundary
+
+The Performance branch's ordinary Discovery runner counts parked homes against its total
+admitted width. With ten worker connections it admits nine homes, even when all nine have
+returned their shared relay grants while waiting for transport. A successful new Book copy on
+one serving shard can defer visibility. The runner settles it after the refresh and exact
+version and document checks. This refresh coordinator freezes the admitted cohort at
+dispatch and spaces starts at least 100 ms apart.
+[Admission](../../../services/kernel/src/search/runner.ts) ·
+[Parked homes](../../../services/kernel/src/events/relays.ts) ·
+[Refresh coordinator](../../../services/kernel/src/search/discovery-book-visibility.ts) ·
+[Ordinary settlement](../../../services/kernel/src/search/account-discovery.ts)
+
+For sustained singleton homes on one active Discovery generation and one runner, that
+configuration gives at most nine such Books per refresh, or 90/s before applying, verifying
+and settling costs. In that cohort the 10% Create mix caps at 900/s even before considering
+Subject publication or interactive latency. This source bound prices the deferred-visibility
+path. Other paths and multiple Books covered by one home turn need their own batch
+distribution. The dev pin `d7653966dfe2` does not have this deferred-visibility path.
+The 1,639/s grant-based sensitivity above depends on a publisher whose total admitted
+residence and batch sizes also fit.
+
+A disposable PostgreSQL control used the ordinary width calculation, ten singleton homes
+and the production refresh coordinator with a held OpenSearch reply. Nine homes parked,
+no grants remained occupied and the tenth stayed pending until the first reply. All ten
+checkpoints advanced after release. With a separate cap of ten and the same nine active
+slots, all ten could wait before the first reply. Both arms issued two refreshes and
+reached ten checkpoints. A separate active-width-one control showed that a second home
+can settle while the first is parked with the same single active grant. These controls
+check scheduling and checkpoint order. The installed path still needs elapsed freshness
+and competing-work measurements.
+[Scheduler control](../../../.temp/book-relay-parked-width/postgres.log)
+
+Compare a bounded visibility wait budget independent of the active SQL/grant width with
+moving compatible already-dispatched obligations to an independently bounded visibility
+stage. Measure eligible-to-admitted delay, total admitted home residence, refresh membership,
+each native settlement, oldest pending age and exact public visibility. Maintain the original
+home's ordering, recovery and current-version proof. Additional admitted width is justified
+only when the cap is keeping eligible work out while grants have headroom, and its added
+requests still leave that headroom for competing consumers. If the observed waiting homes
+reach an existing guard or the grant-only budget first, use the measured constrained stage
+instead of increasing admission.
+
+### Installed comparison
+
 The first installed comparison pairs the archived ordinary path and the current branch on the same data,
 actor mix and worker configuration. Split elapsed time between admission, PIT and ranking, owner and
 card work, and the clickable result. Include both request forms and a continuation whose boundary has a
