@@ -30,7 +30,7 @@ This point is inside these three resource inequalities; whether remaining resour
 freshness constraints hold has to be measured. In particular 60 ms is occupied grant time, not
 a requirement or promise of visibility in 60 ms.
 
-## One architecture worth trying
+## Serving design
 
 1. **Detail:** read exact public presentation from a revision-addressed projection of current
    facts, then prove current authority for that revision before returning. Work should follow
@@ -52,3 +52,45 @@ replay, and visible convergence at the owner boundary. Measure each candidate's 
 hold on matched inputs, including one hot home and one rare or sparse path. Reject savings that
 move cost or backlog to the worker without shrinking the combined bill. Only then combine
 independently qualified changes in the unchanged mixed workload with ordinary indexing.
+
+## Ordinary Book qualification order
+
+The first product milestone is a clickable, correctly ranked page for title, tag and word count,
+followed by exact continuation and readable Detail. Measure at least 95% of all submitted actions
+reaching that first page within 200 ms in a near-region desktop browser with ordinary workers active.
+Record refusals and restarts on the original action. Time durable Create, Create-to-searchable,
+and recovery of the surviving page after withdrawal separately. Keep the existing new-Subject
+15-second scenario, healthy edit freshness and immediate current disclosure requirements.
+[Search freshness contract](../../goals/search.capabilities.md#freshness-and-recovery)
+
+1. **Remove work from serving.** Use the publisher's named ready Book view on the existing mixed
+   ranking corpus. Attach the coverage, release and physical identity in the existing native
+   admission. Use one ranked OpenSearch query after attaching the PIT in the common case, plus
+   bounded refill when needed. Reuse versioned card inputs and batch current page and rank-change
+   checks in the closing owner observation. Load independent facet options outside the ranked
+   page wait. The historical first page spent 426.22 ms before its ranked query returned and
+   255.29 ms afterward through FINAL. At 150 offered Search/s, 1,240 originals were refused
+   before ranking. Price both sides of QUERY and normal permit hold before changing the scorer.
+   [Request stages](serving-design-derivation.md#route-measurement) ·
+   [Admission receipt](single-a-work-bounds.md#which-work-was-present-at-150-offered-searchess)
+2. **Recover from each eligible change.** Advance the named Book view from exact settled work on
+   the current physical copy. Compare a disjoint birth, an eligible predecessor, and a withdrawal
+   while a cursor is open. Require current authorization before every disclosure. On withdrawal,
+   also require a fresh request to return the surviving page after the affected change settles.
+   The historical control had already removed the Book from the physical index while the
+   shared repair remained incomplete after 30 seconds. Use two valid filter forms on the same
+   published view to distinguish recovery by the changed home from a catalogue-wide rebuild.
+   [Withdrawal evidence](serving-design-derivation.md#common-family-publication)
+3. **Bound publisher backlog.** Preserve the atomic canonical write, receipt and outbox.
+   Compare ordinary per-home publishing with a bounded batch of already-ready compatible homes
+   and separately price fenced external waits. Record enrollment age, grant residence, each
+   item's verification and both lane checkpoints. The historical 764 grant-ms/Book demand
+   exceeds even the exclusive 90 grant-ms/Book budget at the target Create rate. Require
+   distinct Books to converge while the oldest pending age stabilizes under ordinary writes.
+   [Publisher cost and controls](indexing-and-relays.md#ordinary-publication-the-resource-budget-cannot-meet-the-target-at-observed-cost)
+
+The first installed comparison pairs the archived ordinary path and the current branch on the same data,
+actor mix and worker configuration. Split elapsed time between admission, PIT and ranking, owner and
+card work, and the clickable result. Include both request forms and a continuation whose boundary has a
+score tie. A faster isolated query or fewer SQL calls can guide the next change. Product progress requires
+more original actions reaching the same complete result, and withdrawal recovery with the same safety.

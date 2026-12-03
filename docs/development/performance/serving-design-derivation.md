@@ -115,6 +115,13 @@ contracts cover different pagination and withdrawal behavior from the REZICS cur
 [Wellcome API](https://developers.wellcomecollection.org/api/catalogue) ·
 [Wellcome current item status](https://github.com/wellcomecollection/catalogue-api#usage)
 
+Stanford SearchWorks prepares structured bibliographic fields during indexing and uses them to render
+results in place of repeatedly parsing raw MARC. Stanford's repository can keep public descriptive
+metadata visible when its associated files are restricted. For Book, apply the preparation pattern to
+versioned card fields and keep the current Book disclosure and ranked-prefix observation before release.
+[SearchWorks change](https://github.com/sul-dlss/SearchWorks/pull/2043) ·
+[Stanford access policy](https://sdr.library.stanford.edu/documentation/copyrights-licenses-and-access-restrictions)
+
 Wikimedia reports that 98.1% of its simple weighted-tag requests reached the server-side
 250 ms threshold in the published observation. It tracks serving latency, availability and
 streaming index update lag separately. Its old availability denominator excluded requests shed
