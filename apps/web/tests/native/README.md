@@ -36,10 +36,16 @@ mount, focus and reconnect. The Books ISBN intake explicitly rereads on a persis
 leave the behavior of a restored Collections document open. [Named Profile loader](../../src/routes/@{$handle}_.$view.tsx) ·
 [ISBN return handling](../../src/books/catalogue/isbn-intake-view.tsx)
 
-When a managed replay is scheduled, reuse the [18C fixture](./native-profile-collection-withdrawal.host.test.ts),
-with one owner login and one independent anonymous context in the same case-owned Chromium process. Enable BFCache
-for that launch by omitting only Playwright's `--disable-back-forward-cache` through its `ignoreDefaultArgs` option.
-Keep the standard cold Back and old-cursor case on its existing launcher and selector.
+The [persisted Back case](./native-profile-collection-bfcache.host.test.ts) uses the 18C Profile and Collection
+fixture helpers with one owner login and one independent anonymous context in the same case-owned full Chromium
+process. For that launch it omits only Playwright's `--disable-back-forward-cache` through `ignoreDefaultArgs`.
+The cold Back and old-cursor case retains its own selector.
+
+```sh
+bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/bfcache-case.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^18C Profile Collection BFCache withdrawal$' \
+  tests/native/native-profile-collection-bfcache.host.test.ts
+```
 
 1. In the anonymous tab, open the localized Profile overview, then the first named Collections window as a separate
    top-level document. Record the populated overview preview, an exact named-view row and its description, and the
@@ -59,7 +65,8 @@ Keep the standard cold Back and old-cursor case on its existing launcher and sel
 Record a verdict per original document. A stale row, preview or Next control that remains visible or actionable
 reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
 the first rendered observation and after settling clears the exercised document. A cold return, a missing event
-or a different document leaves the BFCache question open. Record `notRestoredReasons` on a miss when available.
+or a different document leaves the BFCache question open. The case records this as `INCONCLUSIVE` and exits
+nonzero. It includes `notRestoredReasons` when Chromium supplies it.
 Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
 this receipt separate from cold Back evidence.
 
