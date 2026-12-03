@@ -16,6 +16,7 @@ import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
 import { subjectHref } from '../subject/subject-href';
+import { shelfHref } from './shelf-params';
 import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subject-slot-return-context';
 import { useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
@@ -329,6 +330,8 @@ function SubjectLibrarySlotView({
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState(false);
   const [actionResult, setActionResult] = useState(data.result);
+  const [savedEntry, setSavedEntry] = useState<SubjectLibraryMutationResponse['entry']>();
+  const focusedSave = useRef<SubjectLibraryMutationResponse['entry']>(undefined);
   const [memberResult, setMemberResult] = useState<SubjectLibrarySlotData['result']>();
   const entryFlight = useRef(false);
   const memberFlight = useRef(false);
@@ -391,6 +394,7 @@ function SubjectLibrarySlotView({
   }
   const memberCreateAdmitted = useOperation('collection_member.create');
   const restoreAdmitted = useOperation('library_entry.restore');
+  const entryListAdmitted = useOperation('library_entry.list');
   const entryPutAdmitted = useOperation('library_entry.put');
   const entryDeleteAdmitted = useOperation('library_entry.delete');
   const labelListAdmitted = useOperation('library_label.list');
@@ -555,6 +559,7 @@ function SubjectLibrarySlotView({
     removalConflictObservation.current = null;
     setPending(false);
     setActionResult(undefined);
+    setSavedEntry(undefined);
     setRestoreMessage(null);
     if (uncertainEntry.current) uncertainEntry.current.response = undefined;
     entryFlight.current = false;
@@ -784,6 +789,24 @@ function SubjectLibrarySlotView({
     target?.focus();
   }, [labelReview, labelPickerOpen, labelQuery, labelChoices, labelReviewDraft]);
   const result = memberResult ?? actionResult ?? data.result;
+  const savedState =
+    bookLayout &&
+    result === 'saved' &&
+    !pending &&
+    data.session === 'signed-in' &&
+    data.entryAvailable &&
+    savedEntry?.subjectId === subject.id &&
+    entryStateBasisMatches(captureEntryStateBasis(savedEntry), entry) &&
+    entryLifetime.current('library_entry.get')
+      ? data.stateOptions?.find(({ id }) => id === savedEntry.state)
+      : undefined;
+  useLayoutEffect(() => {
+    if (!savedState || focusedSave.current === savedEntry) return;
+    focusedSave.current = savedEntry;
+    // The acknowledged read can replace the review before its own focus return runs.
+    if (document.activeElement === document.body)
+      slotSection.current?.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')?.focus();
+  }, [savedEntry, savedState]);
   const resultText =
     result === 'saved'
       ? m.library_subject_saved()
@@ -958,6 +981,7 @@ function SubjectLibrarySlotView({
     uncertainEntry.current = operation;
     operation.running = true;
     setPending(true);
+    setSavedEntry(undefined);
     try {
       const response =
         operation.response ??
@@ -990,6 +1014,13 @@ function SubjectLibrarySlotView({
         removalConflictObservation.current = entryObservation;
       }
       applyEntryResult(response);
+      if (
+        bookLayout &&
+        operation.review &&
+        response.result === 'saved' &&
+        response.entry?.state === operation.review.state
+      )
+        setSavedEntry(response.entry);
       if (
         response.result === 'saved' ||
         response.result === 'cleared' ||
@@ -1830,6 +1861,25 @@ function SubjectLibrarySlotView({
         </Exposure>
       ) : null}
 
+      {savedState ? (
+        <div data-slot="book-library-save-result" className="flex min-w-0 flex-wrap items-center gap-x-3">
+          <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
+            {m.library_subject_state_saved({ state: savedState.label.text })}
+          </p>
+          {entryListAdmitted && entryLifetime.current('library_entry.list') ? (
+            <a
+              href={shelfHref(locale, { state: savedState.id })}
+              className={`${linkClass} inline-flex min-h-11 min-w-0 items-center wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring`}
+              onClick={(event) => {
+                if (!entryLifetime.current('library_entry.get', 'library_entry.list')) event.preventDefault();
+              }}
+            >
+              {m.library_tracked_entries_state({ status: savedState.label.text })}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
       {removalReview ? (
         <Exposure operation="library_entry.delete">
           <SubjectEntryRemovalReview
@@ -2386,7 +2436,7 @@ function SubjectLibrarySlotView({
           {entryRemovalMessage}
         </p>
       ) : null}
-      {!entryRemovalMessage && resultText && result !== 'cleared' ? (
+      {!savedState && !entryRemovalMessage && resultText && result !== 'cleared' ? (
         <p role="alert" className="basis-full text-sm text-muted-foreground">
           {resultText}
         </p>

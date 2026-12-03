@@ -55,6 +55,15 @@ function BookReviewAuthoringAction({
   const options = { locale: locale as never };
   const writeLabel = m.thread_review_write({}, options);
   const actionClass = cn(buttonVariants(), 'h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere');
+  const regionalReturn = communityRegionReturnTo({
+    currentHref: returnTo,
+    locale,
+    id: reviewNode ?? 'reviews',
+    subjectId,
+    kind: 'review',
+    paged: false,
+    region: ready,
+  });
   if (entry.state === 'not_selected' && !ready.request?.board) {
     return session === 'signed-in' ? (
       <WriteReviewAction
@@ -63,7 +72,7 @@ function BookReviewAuthoringAction({
         subjectTitle={subjectTitle}
         session={session}
         locale={locale}
-        returnTo={returnTo}
+        returnTo={regionalReturn ?? returnTo}
       />
     ) : (
       <a className={actionClass} href={websiteSignInHref(returnTo)} aria-label={m.thread_review_sign_in({}, options)}>
@@ -75,15 +84,6 @@ function BookReviewAuthoringAction({
   const permitted = entry.action === 'allowed' && session === 'signed-in' && community?.reader != null;
   const signIn = entry.action === 'sign-in' && session === 'signed-out';
   if (!permitted && !signIn) return null;
-  const regionalReturn = communityRegionReturnTo({
-    currentHref: returnTo,
-    locale,
-    id: reviewNode ?? 'reviews',
-    subjectId,
-    kind: 'review',
-    paged: false,
-    region: ready,
-  });
   const composer = communityEntryHref({
     locale,
     boardId: entry.board.id,

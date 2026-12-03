@@ -42,6 +42,10 @@ Semantic Edition resolver. A complete single match from an explicit submission o
 Edition. Distinct matches remain selectable. A reader can send a deliberately chosen Edition to the existing
 private copy draft with only its Subject ID. The draft owns editing, cancellation and submission.
 
+A complete zero result offers the Catalogue Publication contribution entry with the normalized ISBN as
+editable draft input. The reader chooses the exact readable Work in Catalogue before continuing the edition
+draft. An unavailable or incomplete zero result keeps the lookup retryable.
+
 Following an Edition or Add Copy link in the same tab saves the normalized ISBN and chosen Edition ID on the
 Books history entry. Return after a document rebuild or back-forward cache restore runs the same anonymous
 resolver once and renders its current matches as a list, including a complete single result. The chosen row

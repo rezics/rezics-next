@@ -649,7 +649,9 @@ export function SubjectCommunityRegion({
       {threads.length > 0 && (
         <FeedRows key={reading.key} data-feed-has-next={!compact && next !== null}>
           {rows.map(({ thread, key }) => {
-            const threadHref = threadLocation(locale, thread);
+            const boardReturn =
+              bookReviews && returnTo ? communityBoardHref(locale, thread.boardId, returnTo) : undefined;
+            const threadHref = threadLocation(locale, thread, undefined, undefined, undefined, boardReturn);
             const reader = community?.reader ?? null;
             const interactions = (
               <SubjectCommunityInteractions
