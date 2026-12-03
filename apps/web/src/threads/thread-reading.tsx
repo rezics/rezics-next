@@ -504,13 +504,27 @@ export function ThreadReading({
     pageCurrent && observationMatches && signedInViewer === page.viewerId ? signedInViewer : undefined;
   const answerSession = observation.read();
   const answerCsrf = authorErasureSessionIsReady(answerSession, answerViewer) ? answerSession.csrfToken : undefined;
-  const answerScope = useMemo(() => ({}), [thread.id, location.href, readAuthority, observation, sessionRevision]);
+  const writeVisit = useMemo(() => ({}), [thread.id, location.href, readAuthority, observation, sessionRevision]);
+  const currentWriteVisit = useRef(writeVisit);
+  currentWriteVisit.current = writeVisit;
+  const [replyFollowUp, setReplyFollowUp] = useState<object>();
+  // A reply can finish before the same visit's replacement caller connects.
+  useEffect(() => {
+    if (replyFollowUp === undefined) return;
+    if (replyFollowUp !== writeVisit) {
+      setReplyFollowUp(undefined);
+      return;
+    }
+    if (!pageCurrent || !isPageCallbackCurrent()) return;
+    setReplyFollowUp(undefined);
+    void refreshPage().catch(() => {});
+  });
   const answerOwner = useMemo(
     () =>
       selection && answerViewer && answerCsrf
-        ? { selection, threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf, scope: answerScope }
+        ? { selection, threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf, scope: writeVisit }
         : undefined,
-    [selection, answerViewer, answerCsrf, thread.id, answerScope, pageCallbackRevision],
+    [selection, answerViewer, answerCsrf, thread.id, writeVisit, pageCallbackRevision],
   );
   const pollReader =
     pageCurrent &&
@@ -832,7 +846,14 @@ export function ThreadReading({
                   return result.ok ? { ok: true as const, value: result.post } : result;
                 }}
                 onSuccess={(post) => {
-                  if (!isPageCallbackCurrent()) return;
+                  if (!isPageCallbackCurrent()) {
+                    // A previous reply's refresh can replace the reader while this reply is in flight.
+                    // Use a fresh read from the same visit instead of displaying a retired response body.
+                    if (currentWriteVisit.current !== writeVisit) return;
+                    setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
+                    setReplyFollowUp(writeVisit);
+                    return;
+                  }
                   setPosts((current) => ({
                     ...current,
                     posts: current.posts.some((item) => item.id === post.id)

@@ -131,10 +131,18 @@ export async function answerQuestionAndReturn({
     mark('read-current-native-post');
     const current = await readReply(text, (status) => mark(`read-current-native-post-http-${status}`));
     mark('show-exact-post');
-    await replyRow(responder, current.id)
-      .locator('.post-reading-body')
-      .getByText(text, { exact: true })
-      .waitFor({ state: 'visible' });
+    const row = replyRow(responder, current.id);
+    try {
+      await row.locator('.post-reading-body').getByText(text, { exact: true }).waitFor({ state: 'visible' });
+    } catch (error) {
+      if (await composer.getByRole('button', { name: 'Complete and return', exact: true }).isVisible())
+        mark('show-exact-post-composer-awaiting-completion');
+      else if (await composer.getByRole('alert').first().isVisible()) mark('show-exact-post-composer-alert');
+      else if ((await row.count()) === 0) mark('show-exact-post-row-missing');
+      else if (!(await row.isVisible())) mark('show-exact-post-row-hidden');
+      else mark('show-exact-post-row-body-not-visible');
+      throw error;
+    }
     return current;
   };
 

@@ -316,8 +316,10 @@ Post readback, and visibility of the exact reading row as separate operations. B
 
 B `mx759pmw-83d10455` completed the desktop walk again on `a8603f8b53ad`. On the phone both distinct
 replies returned native 201 and an independent current Post read returned 200 for each. The first reply became
-visible. The second never met the exact mounted row assertion. Thread and Board own replay of the writer's
-response, current reading page, composer acknowledgement and exact row visibility. The phone acceptance,
+visible. The second never met the exact mounted row assertion. A focused mounted regression reproduced the
+first reply's refresh replacing the reader while the second write was in flight. A same-visit late receipt now
+requests a current page read. The focused case displays both exact rows and checks session replacement. The
+next native receipt distinguishes a missing or hidden row from composer acknowledgement. Phone acceptance,
 historical revision and Answered Board return remain open.
 
 ### WEB-REALM-HOME-EMPTY · Find a discussion Board from an empty Realm feed · routed verified
