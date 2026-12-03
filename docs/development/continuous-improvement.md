@@ -70,8 +70,13 @@ remote cleanup, transport reaping and frozen worktree removal.
 
 Accounts/Auth owns the first-public contact defined by the [account contract](../accounts.md).
 Source `e317a8442ee8` added the public Website footer and an anonymous Auth page that uses the same configured
-contact as deletion review. Nine focused cases passed and all eight locales were reviewed. The Auth entry follow-up
-owns the matched ordinary signed-out and signed-in readbacks, including the unavailable configuration case.
+contact as deletion review. Nine focused cases passed and all eight locales were reviewed. Auth follow-up
+`337f41985226d` adds links from ordinary Auth Home and Login. Managed A `mx6y6rrb-4a90bf12` passed 32 HTTP
+assertions for valid, absent and invalid bindings. A `mx6ysndr-792e4079` passed 84 browser assertions for the
+ordinary Auth entries, exact contact parity with deletion review and access after account deletion and session
+removal. The Website 303 has a focused BFF check. Published witness `bae7c3d96efc` activates the anonymous
+Website footer and reads the configured or unavailable state on the resulting Auth page. It still needs its own
+verdict. Public deployment is separate.
 
 ### 18C · Distinguish a private account profile from a dependency failure · P1
 
@@ -229,6 +234,31 @@ the original Unread window. The case then stopped in the Answered Board segment.
 filter, revision read, return, and phone walk still need a managed witness. `5262482c4fed` makes the
 witness follow the Board's bounded visible continuation and retains fixed operation labels for the exact
 row and historical revision. Seven Chromium fixture cases and seven focused Board checks passed.
+
+On `b377e7fe2c28a`, B `mx72v3gc-49eebb0d` reached the full desktop Answered Board return. It opened the
+selected historical revision, checked the immutable body, and returned to the exact reply and Board window.
+The same run stopped during the independent phone Auth session setup. The phone touch journey remains open.
+
+### W36 · Find a Book and resume its exact saved block · P0
+
+The [native Book witness](../../apps/web/tests/native/hosted-book-resume.host.test.ts) on `9ee4a8d45e6ac`
+starts with a title and two Editions, restores the typed result on Back, and follows the second Edition's
+public Work link into the hosted reader. The ordinary Library Continue link must reopen the same publication,
+chapter and saved block in a fresh tab without putting the private block ID in the public address. Earlier native
+receipts cover separate Search and Reader boundaries. On B `mx72v3gc-49eebb0d`, the exact Book result and its
+restored search passed, and the mounted browser opened the second Edition with the expected `via` address. It
+then timed out locating the exact Work link on that Edition, before the reader and Library Continue steps.
+The W36 owner is tracing the published relation, its presentation and the fixture selector.
+
+### WEB-BOOK-NATIVE-REVIEW · Publish and return to the exact filtered Book review · P1
+
+Book Web published the [installed browser witness](../../apps/web/tests/native/book-review-journey.host.test.ts)
+in `20cbf320a733`. An admitted author publishes from the exact Book and an independent reader opens that same
+review from the filtered Book list. The receiving fixture requires Back to restore the same query and focus the
+original visible review. `cfe1b92d4da8` follows the actual counted Reviews tab and the normalized return query.
+Public Atlas reproduced a lost focus after Back while the filter was restored. `966881d5e71a2` restores focus
+to the currently admitted exact review or to the region heading if that row is unavailable. The combined
+installed verdict remains open. The cited-edit and later-vote-change acceptance remains separate.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 

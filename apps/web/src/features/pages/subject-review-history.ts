@@ -1,0 +1,64 @@
+import { saveReadingEntry } from '../../shell/reading-history';
+
+const historyKey = 'rezicsBookReviewReturn';
+const titleLink = 'a[data-book-review-return][href]';
+
+function entryState(window: Window): Record<string, unknown> {
+  const state: unknown = window.history.state;
+  return state && typeof state === 'object' && !Array.isArray(state) ? (state as Record<string, unknown>) : {};
+}
+
+function replaceEntry(window: Window, state: Record<string, unknown>) {
+  try {
+    saveReadingEntry(window, 'replace', state);
+  } catch {
+    // History state can be unavailable in an embed. The title still navigates normally.
+  }
+}
+
+/** Keep the opener on its current history entry so a document Back can restore it after a fresh read. */
+export function rememberBookReviewReturn(address: string, link: HTMLAnchorElement, event: MouseEvent) {
+  const window = link.ownerDocument.defaultView;
+  const href = link.getAttribute('href');
+  if (
+    !window ||
+    !href ||
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    (link.target && link.target !== '_self') ||
+    link.hasAttribute('download')
+  )
+    return;
+  replaceEntry(window, { ...entryState(window), [historyKey]: { address, href } });
+}
+
+/** Resolve the opener only among title links in the supplied current review window. */
+export function restoreBookReviewReturn(address: string, section: HTMLElement, heading: HTMLElement) {
+  const { ownerDocument: document } = section;
+  const window = document.defaultView;
+  if (!window) return;
+  const { [historyKey]: saved, ...state } = entryState(window);
+  if (!saved || typeof saved !== 'object' || !('address' in saved) || saved.address !== address) return;
+  replaceEntry(window, state);
+
+  const active = document.activeElement;
+  if (
+    active !== document.body &&
+    active !== document.documentElement &&
+    active !== heading &&
+    active !== document.getElementById('main-content')
+  )
+    return;
+  const matches =
+    'href' in saved && typeof saved.href === 'string'
+      ? [...section.querySelectorAll<HTMLAnchorElement>(titleLink)].filter(
+          (link) => link.getAttribute('href') === saved.href,
+        )
+      : [];
+  // A withdrawn or ambiguous occurrence returns to the region without revealing the previous title.
+  (matches.length === 1 ? matches[0] : heading)?.focus();
+}
