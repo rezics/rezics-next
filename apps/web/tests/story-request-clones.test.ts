@@ -17,6 +17,13 @@ Object.defineProperty(globalThis, 'window', {
   configurable: true,
   value: { location: new URL('https://storybook.test/iframe.html') },
 });
+globalThis.Request = new Proxy(previousRequest, {
+  construct(target, args, newTarget) {
+    const request = Reflect.construct(target, args, newTarget) as Request;
+    request.headers.delete('origin');
+    return request;
+  },
+});
 afterAll(() => {
   globalThis.Request = previousRequest;
   for (const [key, previous] of [

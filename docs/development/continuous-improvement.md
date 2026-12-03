@@ -41,13 +41,26 @@ and selected in CI-VERIFY-01. Accept the second exact Range and restored focus i
 
 Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
 `mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. Host A `mx6t32em-88f9e440` verified
-51,657 prepared files and settled cleanup. The Hosted Book publication and CI-READ-01 journeys remain open on CI-WEB-03.
+51,657 prepared files and settled cleanup. The next A run verified 51,679 files and reached live Web startup.
+The Hosted Book publication and CI-READ-01 browser verdicts depend on CI-AUTH-01.
 
-### CI-WEB-03 · Production Studio offline asset entry · P0
+### CI-WEB-03 · Production Studio offline packaging · verified
 
-The original Studio device-draft owner published the isolated asset bundle in `3cc423b4f13d`. Its focused pack
-probe verified one Start entry and 22 same-origin offline assets. One managed invocation on that exact source
-combines the production build, Hosted Book publication, Reader quote return and Studio offline recovery.
+The Studio owner published the isolated asset bundle in `3cc423b4f13d`. Host A `mx6twhgi-c7060138` passed the
+production client and SSR build and started the packaged Web Worker. The Studio offline browser journey
+remains open with CI-AUTH-01.
+
+### CI-AUTH-01 · Auth Worker startup · P0
+
+All three journeys stopped in Auth setup after Web started. Fix `648e29572b5f` passed the resolver regression and
+served local `/login` with HTTP 200. Host B `mx6urq0a-21f82a7d` has the exact published revision for the shared
+Hosted Book publication, Reader quote return and Studio offline recovery proof.
+
+### CI-STUDIO-02 · Bound offline preparation transfer · P1
+
+The production service worker precaches 23 resources totaling 8.12 MB uncompressed. Eight locale emoji datasets
+account for 6.26 MB. Studio is bounding the required transfer and connecting the completion state to worker readiness.
+Verify offline editing, initial preparation and safe update on representative slow and interrupted connections.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -70,6 +83,12 @@ Verify a repeated work on a later page, reorder, accessible return focus, and wi
 Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
 announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
 `8865a85f6064`. Verify desktop keyboard, phone and accessibility with the existing configured Board gate.
+
+### CI-QA-02 · Recover an unavailable accepted answer · P1
+
+Board and Thread owns recovery on the exact revision and Thread routes. Revalidate the captured Board and filter
+before offering a return. A current author or moderator must be able to clear a concealed selection without
+disclosing its former reply. Coordinate any additional clear capability with Content.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -100,11 +119,11 @@ The [multilingual return study](../research/hosted-book-language-version-return-
 `d9760319e379`. Existing share, bookmark and Continue preserve exact bodies. An earlier release can look current
 when its chapter is still present in the current outline.
 
-### CI-READ-02 · Identify earlier released chapters · P1
+### CI-READ-02 · Identify earlier released chapters · verified
 
-Reader reproduced the earlier-release gap with the exact two-release fixture in `ae31af62b851`. The chapter heading
-cue is published in `6204c72c198b`, with focused offline and unknown-current controls passed. Verify the public
-artifact with selected body, language, focus and withdrawal on the ordinary route.
+Reader reproduced the earlier-release gap with the exact two-release fixture in `ae31af62b851`. The heading cue
+is published in `6204c72c198b`. Five public Chromium cases verified the earlier French body, English and Traditional
+Chinese UI, exact keyboard return, current version and withdrawal. Three focused offline and unknown-current cases passed.
 
 ### CI-RESEARCH-05 · Publication burst observation · published
 
@@ -112,7 +131,17 @@ The [rolling observation study](../research/publication-frequency-rolling-window
 Thirteen synthetic cases cover time boundaries, replays, late events, protected evidence and ordinary live activity.
 Content can use the Board-local shadow comparison to measure coverage and benign escalation before changing the detector.
 
-### CI-RESEARCH-06 · Public profile report evidence · dispatched
+### CI-RESEARCH-06 · Public profile report evidence · published
 
-The research owner is comparing exact profile targets, reporter receipts and enforcement authority in mature
-open-source communities. The result supports CI-MOD-03 without delaying its existing Content and Accounts work.
+The [profile report study](../research/public-profile-report-evidence-codex.md) landed at `c9bc5369ee72` and supplies
+stable identity, exact observation, neutral receipt and separate enforcement acceptance for CI-MOD-03.
+
+### CI-RESEARCH-07 · Recovery of an accepted answer · published
+
+The [accepted-answer study](../research/accepted-answer-recovery-codex.md) landed at `33ac15692584`.
+CI-QA-02 carries the independently authorized return and concealed-selection recovery observations.
+
+### CI-RESEARCH-08 · Offline preparation recovery · dispatched
+
+The research owner is comparing preparation progress, retry and old-version recovery in mature offline Web tools.
+Studio retains the measured asset and runtime work in CI-STUDIO-02.

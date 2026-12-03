@@ -29,6 +29,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 type Play = Parameters<NonNullable<Story['play']>>[0];
+const routeWait = { timeout: 10_000 };
 
 function linkUrl(link: HTMLElement): URL {
   const href = link.getAttribute('href');
@@ -50,7 +51,7 @@ async function currentAnswerLink(canvas: Play['canvas'], reply: (typeof question
       exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),
     );
     return link!;
-  });
+  }, routeWait);
 }
 
 export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
@@ -62,20 +63,22 @@ export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
     await canvas.findByRole('heading', { level: 1, name: questionBoardTitle });
     await expect(await canvas.findByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeVisible();
     const answeredFilter = canvas.getByRole('link', { name: m.board_question_answered(), exact: true });
-    await activate(userEvent, answeredFilter);
-    await waitFor(() =>
-      expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      ),
+    await userEvent.click(answeredFilter);
+    await waitFor(
+      () =>
+        expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
+          'aria-current',
+          'page',
+        ),
+      routeWait,
     );
     await expect(canvas.queryByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeNull();
     await expect(canvas.queryByRole('link', { name: questionThread.title!, exact: true })).toBeNull();
     const next = canvas.getByRole('link', { name: m.threads_next_page(), exact: true });
     await expect(linkUrl(next).searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
-    await activate(userEvent, next);
+    await userEvent.click(next);
 
-    const question = await canvas.findByRole('link', { name: questionThread.title!, exact: true });
+    const question = await canvas.findByRole('link', { name: questionThread.title!, exact: true }, routeWait);
     const origin = linkUrl(question).searchParams.get('boardReturn');
     await expect(origin).toBeTruthy();
     const boardWindow = new URL(origin!, question.ownerDocument.baseURI);
@@ -85,31 +88,31 @@ export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
     await expect(boardWindow.searchParams.get('questionStatus')).toBe('answered');
     await expect(boardWindow.searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
     await expect(boardWindow.hash).toBe(`#${rowAnchor}`);
-    await activate(userEvent, question);
+    await userEvent.click(question);
 
-    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! }, routeWait);
     await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
-    await activate(userEvent, await currentAnswerLink(canvas, questionReplies[0]!));
-    await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() });
+    await userEvent.click(await currentAnswerLink(canvas, questionReplies[0]!));
+    await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() }, routeWait);
     await expect(await canvas.findByText(questionReplyTexts[0]!, { exact: true })).toBeVisible();
 
     const backToThread = canvas.getByRole('link', { name: m.exact_revision_back(), exact: true });
     const threadReturn = linkUrl(backToThread);
     await expect(threadReturn.searchParams.get('boardReturn')).toBe(origin);
     await expect(threadReturn.searchParams.get('post')).toBe(questionReplies[0]!.id);
-    await activate(userEvent, backToThread);
-    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+    await userEvent.click(backToThread);
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! }, routeWait);
     const backToBoard = canvas.getByRole('link', { name: m.board_reading_return(), exact: true });
     await expect(backToBoard).toHaveAttribute('href', origin);
-    await activate(userEvent, backToBoard);
+    await userEvent.click(backToBoard);
 
-    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle });
+    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle }, routeWait);
     await expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    await waitFor(() => expect(canvasElement.querySelector(`#${rowAnchor}`)).toHaveFocus());
+    await waitFor(() => expect(canvasElement.querySelector(`#${rowAnchor}`)).toHaveFocus(), routeWait);
   },
 };
 

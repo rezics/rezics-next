@@ -95,6 +95,9 @@ export function requestForStory(input?: RequestInfo | URL, init?: RequestInit): 
   const request = new Request(target, init);
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
+  // Browsers strip the synthetic Origin while constructing the server-only request.
+  const origin = new Headers(init?.headers).get('origin');
+  if (origin !== null) headers.set('origin', origin);
   if (!headers.has('host')) headers.set('host', url.host);
   if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
   if (input !== undefined && !headers.has('referer'))
