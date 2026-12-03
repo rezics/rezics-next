@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createKernelCreditSearchSource, createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
@@ -11,6 +11,7 @@ import { composeSearchNativePorts } from '../../src/composition/search-native.ts
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
+import { readCreditIndexSnapshot } from '../../src/search/credit-index.ts';
 import { assertNativeGenerationActionsVisible } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
@@ -25,7 +26,7 @@ import {
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import * as identityMappings from '../../src/semantic/identity-adapters/read.ts';
 import { createRealAccess } from './real-access.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
@@ -300,7 +301,7 @@ test('an empty Book credit cut survives unrelated writes and expires when the Bo
   try {
     const empty = await adapter.projectEmptyForIndex!(subjectPartition(work.id), [work.id]);
     expect(empty.get(work.id)).toEqual({ state: 'complete', names: [] });
-    expect(leases).toBe(1);
+    expect(leases).toBe(2);
   } finally {
     pool.off('acquire', countLease);
   }
@@ -333,6 +334,53 @@ test('an empty Book credit cut survives unrelated writes and expires when the Bo
     state: 'complete',
     names: [expect.objectContaining({ targetId: author.id })],
   });
+});
+
+test('native rated Book credit opening still rejects an active key added after Source releases', async () => {
+  const { id } = (await ok('/v1/subjects', { type: 'schema:Book', labels: { en: 'Credit opening' } }, 201)).subject;
+  const home = subjectPartition(id);
+  const { source } = createRatedSubjectSource(pool, routeKey, adapter, composeSearchNativePorts());
+  const { readForIndex: _indexOnly, ...stock } = source;
+  expect(await readCreditIndexSnapshot(source, home, [id])).toEqual(await readCreditIndexSnapshot(stock, home, [id]));
+
+  const slot = randomUUID();
+  const route = routeOf(id);
+  let checkouts = 0;
+  try {
+    await expect(
+      withQueryAccounting(
+        {
+          query: (_sql, _operands, dispatch) => dispatch(),
+          async connection(dispatch) {
+            const first = ++checkouts === 1;
+            const value = await dispatch();
+            if (first) {
+              // Change the raw selection so the current work header and source position alone cannot prove absence.
+              const added = await admin.query(
+                `INSERT INTO semantic.search_selected
+                 (route, subject_id, slot_id, candidate_id, property, rank, ordinal, body, release,
+                  revision, source, relation, compact, active, log_seq)
+                 SELECT route, subject_id, $3, $4, 'schema:author', 'normal', 0, '{}', current_release,
+                        1, NULL, true, true, true, 0
+                 FROM semantic.subject WHERE route=$1 AND subject_id=$2`,
+                [route, id, slot, randomUUID()],
+              );
+              expect(added.rowCount).toBe(1);
+            }
+            return value;
+          },
+        },
+        () => readCreditIndexSnapshot(source, home, [id]),
+      ),
+    ).rejects.toThrow('Credit index observation changed');
+    expect(checkouts).toBe(2);
+  } finally {
+    await admin.query('DELETE FROM semantic.search_selected WHERE route=$1 AND subject_id=$2 AND slot_id=$3', [
+      route,
+      id,
+      slot,
+    ]);
+  }
 });
 
 test('a settled empty Book credit document agrees with publication after another Subject is written', async () => {

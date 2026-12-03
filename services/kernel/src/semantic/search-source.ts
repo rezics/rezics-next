@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { jsonParameter } from '../database/json.ts';
+import { emptyBookCreditOpening } from './credit-search-selection.ts';
 import type { ConceptStatementReader } from '../search/concept-browse-statements.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 export { indexedStatement } from './scope-leaf-selection.ts';
@@ -171,17 +172,17 @@ async function resumeSelection(pool: Pool, deadline: number, pending: Pick<Subje
   );
 }
 
-type SubjectSnapshotObserver = (client: Pick<PoolClient, 'query'>) => Promise<void>;
+type SubjectSnapshotObserver = (client: Pick<PoolClient, 'query'>, emptyBookCredit?: string) => Promise<void>;
 
 /** A second native reader can observe this same cut before the backend is released for foreign relation work. */
-function observeSubjectSnapshot<T extends SubjectSnapshot>(
+function observeSubjectSnapshot<T extends SubjectSnapshot & { emptyBookCredit?: string }>(
   read: (client: PoolClient) => Promise<T>,
   observe?: SubjectSnapshotObserver,
 ) {
   if (!observe) return read;
   return async (client: PoolClient) => {
     const snapshot = await read(client);
-    if (!('pending' in snapshot)) await observe(client);
+    if (!('pending' in snapshot)) await observe(client, snapshot.emptyBookCredit);
     return snapshot;
   };
 }
@@ -191,7 +192,12 @@ export function subjectSource(
   routeKey?: Uint8Array,
 ): Omit<SubjectSource, 'read'> &
   SubjectSourceKeyPages & {
-    read(partition: number, ids: readonly string[], observe?: SubjectSnapshotObserver): Promise<SubjectSnapshot>;
+    read(
+      partition: number,
+      ids: readonly string[],
+      observe?: SubjectSnapshotObserver,
+      captureEmptyBookCredit?: boolean,
+    ): Promise<SubjectSnapshot>;
     canonicalNames: SubjectCanonicalNames;
     conceptBrowse: ReturnType<typeof relationSource>['conceptBrowse'];
     readConceptStatements: ConceptStatementReader;
@@ -222,7 +228,12 @@ export function subjectSource(
     readBookCandidateNames: bookCandidateNames(pool, routeKey, (deadline, subject) =>
       resumeSelection(pool, deadline, subject),
     ),
-    async read(partition: number, ids: readonly string[], observe?: SubjectSnapshotObserver): Promise<SubjectSnapshot> {
+    async read(
+      partition: number,
+      ids: readonly string[],
+      observe?: SubjectSnapshotObserver,
+      captureEmptyBookCredit = false,
+    ): Promise<SubjectSnapshot> {
       assertPartition(partition);
       if (ids.length > SEARCH_SOURCE_SUBJECT_BATCH) throw new TypeError('A subject snapshot accepts at most 256 ids');
       const requested = new Map<string, number>();
@@ -395,7 +406,11 @@ export function subjectSource(
               statements: indexedStatements,
             });
           }
-          return { partition, position, subjects, relation };
+          const emptyBookCredit =
+            captureEmptyBookCredit && noActiveStatements && rows.length === 1 && rows[0]!.id === singleton?.id
+              ? emptyBookCreditOpening(rows[0]!, positionRow.epoch, releases)
+              : undefined;
+          return { partition, position, subjects, relation, emptyBookCredit };
         }, observe),
         deadline,
       );

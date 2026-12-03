@@ -88,6 +88,15 @@ export async function workCut(pool: Pool, workId: string): Promise<WorkCut | 'un
   });
 }
 
+/** The Source supplies the exact header and release after proving its active selection empty. */
+export function emptyBookCreditOpening(work: WorkHeader, epoch: number, releases: ReadonlyMap<string, Release>) {
+  const cut = { work, epoch, ready: work.selection_ready && work.current_revision !== null };
+  if (work.type !== 'schema:Book' || !publicWorkCut(cut) || !work.currentRelease) return;
+  const release = releases.get(work.currentRelease);
+  if (release && creditSearchProperties(release, work.type, work.currentRelease).length)
+    return emptySelectionObservationOf(cut);
+}
+
 /** One home snapshot for the work headers, released plans and raw selected-key seeks. */
 export async function emptyCreditObservations(pool: Pool, partition: number, ids: readonly string[]) {
   const empty = new Map<string, string>();

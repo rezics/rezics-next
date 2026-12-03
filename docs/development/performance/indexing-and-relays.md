@@ -24,6 +24,21 @@ released credit plan still has to admit the work. A newly selected credit or
 changed epoch between observations causes a retry.
 [PostgreSQL control](../../../.temp/book-empty-credit-cut/focused.log)
 
+The ordinary rated Source can supply the first empty-credit observation for a single public
+Book with an empty active selection and an admitted released credit plan. It uses the current
+native Subject header, release and home epoch already observed with the rating. The owning
+credit reader takes a fresh second snapshot after release of the first. A changed or missing
+witness stops publication at the original checkpoint. Other inputs or decorated credit sources
+use their ordinary projection.
+
+In a paired PostgreSQL read of the same signed Book, the completed Source snapshots matched.
+Statements went from 24 to 16, and repeatable-read snapshots and checkouts each went from
+three to two. The ordinary relay then emitted one versioned document and covered the original
+Create checkpoint. An active credit key committed between snapshots with an unchanged work
+header and home position stopped the attempt before bulk dispatch.
+[Rated Source](../../../services/kernel/src/search/rated-source.ts) ·
+[PostgreSQL publication control](../../../.temp/book-credit-source-opening/proof.log)
+
 In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
 applications through drain. Subject held about 467 ms of grant time per birth; Discovery held about 297 ms.
 At the measured cost, nine grants exclusively for these two lanes imply `9 / 0.764 ≈ 11.8 births/s`. The target

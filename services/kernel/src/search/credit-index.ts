@@ -14,7 +14,15 @@ export async function readCreditIndexSnapshot(
   ids: readonly string[],
 ): Promise<SubjectSnapshot> {
   if (source.readForIndex) return source.readForIndex(partition, ids);
-  const snapshot = await source.read(partition, ids);
+  return projectIndexCredits(source, partition, await source.read(partition, ids));
+}
+
+/** Complete a snapshot already delivered by the rated Source, including when an opening proof was unavailable. */
+export async function projectIndexCredits(
+  source: SubjectSource,
+  partition: number,
+  snapshot: SubjectSnapshot,
+): Promise<SubjectSnapshot> {
   const creditSearch = new Map<string, CreditSearchIndexProjection>();
   const creditSource = source.creditSearch;
   const visible = snapshot.subjects.filter((subject) => subject.visibility === 'visible' && subject.redirect === null);

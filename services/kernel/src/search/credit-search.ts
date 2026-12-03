@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { Pool } from 'pg';
 import type { LanguageValue } from './source.ts';
 
 /** Limits are passed to the native reader BEFORE it expands credits or creator labels. */
@@ -56,6 +57,13 @@ export interface CreditSearchSource {
     partition: number,
     workIds: readonly string[],
   ): Promise<ReadonlyMap<string, CreditSearchIndexProjection>>;
+  /** Confirm the native Source's singleton Book opening. An unbound producer declines reuse. */
+  confirmEmptyBookForIndex?(
+    pool: Pool,
+    partition: number,
+    workId: string,
+    opening: string,
+  ): Promise<boolean | undefined>;
   page(
     input: Readonly<{
       workId: string;
