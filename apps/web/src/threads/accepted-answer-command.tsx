@@ -6,16 +6,22 @@ import type { LoadedThreadPage } from './thread-page';
 
 type Selection = NonNullable<LoadedThreadPage['acceptedAnswerSelection']>;
 type Answer = Selection['answer'];
-type Owner = { threadId: string; viewerId: string; selection: Selection; csrfToken: string };
+type Owner = { threadId: string; viewerId: string; selection: Selection; csrfToken: string; scope: object };
 type Phase = 'pending' | 'stale' | 'denied' | 'unavailable' | 'changed';
 type Attempt = { owner: Owner; answer: Answer; phase: Phase };
+type Confirmation = { scope: object; selectionId: string; action: 'accepted' | 'replaced' | 'cleared' };
+
+function sameAnswer(first: Answer, second: Answer): boolean {
+  return first?.postId === second?.postId && first?.revisionId === second?.revisionId;
+}
 
 export function useAcceptedAnswerCommand(
   owner: Owner | undefined,
   isCurrent: () => boolean,
-  refresh: () => Promise<unknown>,
+  refresh: () => Promise<Selection | undefined>,
 ) {
   const [feedback, setFeedback] = useState<Attempt>();
+  const [confirmation, setConfirmation] = useState<Confirmation>();
   const attempt = useRef<Attempt>(undefined);
   const current = useRef(owner);
   const mounted = useRef(true);
@@ -40,7 +46,21 @@ export function useAcceptedAnswerCommand(
 
   async function reload(value: Attempt, failure: Phase) {
     try {
-      await refresh();
+      const selection = await refresh();
+      if (
+        failure === 'changed' &&
+        mounted.current &&
+        current.current?.scope === value.owner.scope &&
+        selection?.selectionId &&
+        selection.selectionId !== value.owner.selection.selectionId &&
+        sameAnswer(selection.answer, value.answer)
+      ) {
+        setConfirmation({
+          scope: value.owner.scope,
+          selectionId: selection.selectionId,
+          action: !value.answer ? 'cleared' : value.owner.selection.answer ? 'replaced' : 'accepted',
+        });
+      }
       if (!owns(value.owner)) return;
       attempt.current = undefined;
       setFeedback(undefined);
@@ -51,6 +71,7 @@ export function useAcceptedAnswerCommand(
 
   async function send(answer: Answer) {
     if (!owner || !owns(owner) || attempt.current?.owner === owner) return;
+    setConfirmation(undefined);
     const pending: Attempt = { owner, answer, phase: 'pending' };
     publish(pending);
     let state: Phase;
@@ -86,6 +107,14 @@ export function useAcceptedAnswerCommand(
     disabled: visible !== undefined,
     feedbackPost: visible?.answer?.postId,
     feedback: visible ? <AcceptedAnswerFeedback phase={visible.phase} retry={refreshAfterFailure} /> : null,
+    confirmation:
+      confirmation && owner?.scope === confirmation.scope && owner.selection.selectionId === confirmation.selectionId
+        ? {
+            accepted: m.thread_answer_accepted,
+            replaced: m.thread_answer_replaced,
+            cleared: m.thread_answer_cleared,
+          }[confirmation.action]()
+        : undefined,
   };
 }
 

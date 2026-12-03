@@ -26,6 +26,7 @@ import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
 import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
+import { boardReturnMatches } from './board-navigation';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -500,12 +501,13 @@ export function ThreadReading({
     pageCurrent && observationMatches && signedInViewer === page.viewerId ? signedInViewer : undefined;
   const answerSession = observation.read();
   const answerCsrf = authorErasureSessionIsReady(answerSession, answerViewer) ? answerSession.csrfToken : undefined;
+  const answerScope = useMemo(() => ({}), [thread.id, location.href, readAuthority, observation, sessionRevision]);
   const answerOwner = useMemo(
     () =>
       selection && answerViewer && answerCsrf
-        ? { selection, threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf }
+        ? { selection, threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf, scope: answerScope }
         : undefined,
-    [selection, answerViewer, answerCsrf, thread.id, readAuthority, sessionRevision, pageCallbackRevision],
+    [selection, answerViewer, answerCsrf, thread.id, answerScope, pageCallbackRevision],
   );
   const pollReader =
     pageCurrent &&
@@ -522,11 +524,13 @@ export function ThreadReading({
   const answerCommand = useAcceptedAnswerCommand(
     answerOwner,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
-    refreshPage,
+    async () => (await refreshPage()).acceptedAnswerSelection,
   );
   const answerFeedbackAtReply = posts.posts.some(
     (post) => post.id === answerCommand.feedbackPost && post.availability === 'available',
   );
+  const answerBoardReturn =
+    boardReturn && boardReturnMatches(boardReturn, page.board?.id, getLocale()) ? boardReturn : undefined;
   const directoryReturn = pageCurrent
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.board?.realmId })
     : undefined;
@@ -555,6 +559,7 @@ export function ThreadReading({
             <AcceptedAnswerCard
               answer={page.acceptedAnswer}
               locale={getLocale()}
+              {...(answerBoardReturn ? { boardReturn: answerBoardReturn } : {})}
               action={
                 answerOwner?.selection.answer ? (
                   <Button
@@ -569,6 +574,15 @@ export function ThreadReading({
                 ) : null
               }
             />
+          ) : null}
+          {answerOwner ? (
+            <p
+              role="status"
+              data-slot="thread-answer-confirmation"
+              className={answerCommand.confirmation ? 'text-sm text-foreground' : 'sr-only'}
+            >
+              {answerCommand.confirmation}
+            </p>
           ) : null}
           {answerFeedbackAtReply ? null : answerCommand.feedback}
           <ThreadActivity

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
+import { admittedBoardReturn } from '../../threads/board-navigation';
 import { historicalReaderSource } from '../../threads/historical-reader-provenance';
 import { parseHistoryReturnToken, resolveHistoryReturnTarget } from '../../threads/revision-return/history-return';
 import { readExactRevision } from '../../threads/exact-revision-read';
@@ -12,7 +13,8 @@ export const Route = createFileRoute('/posts/$id/revisions/$revisionId')({
   staticData: { sessionReread: true },
   validateSearch: (search: Record<string, unknown>) => {
     const historyReturn = parseHistoryReturnToken(search.historyReturn);
-    return historyReturn ? { historyReturn } : {};
+    const boardReturn = admittedBoardReturn(search.boardReturn);
+    return { ...(historyReturn ? { historyReturn } : {}), ...(boardReturn ? { boardReturn } : {}) };
   },
   // Immutable bytes still need fresh current disclosure on every entry and retry.
   staleTime: 0,
@@ -59,7 +61,7 @@ function ExactRevisionPage() {
   const visit = Route.useLoaderData();
   const router = useRouter();
   const { credentialMode } = Route.useRouteContext();
-  const { historyReturn } = Route.useSearch();
+  const { historyReturn, boardReturn } = Route.useSearch();
   const loading = useRouterState({ select: (state) => state.isLoading });
   const locale = getLocale();
   return (
@@ -71,6 +73,7 @@ function ExactRevisionPage() {
       loading={loading}
       onRetry={() => void router.invalidate()}
       {...(historyReturn ? { historyReturnToken: historyReturn } : {})}
+      {...(boardReturn ? { boardReturn } : {})}
     />
   );
 }

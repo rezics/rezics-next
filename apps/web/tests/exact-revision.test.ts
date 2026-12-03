@@ -58,6 +58,7 @@ test('two exact revisions retain their original document/block identity, licence
     expect(html).toContain(revision === selected ? 'The original edition' : 'The later edition');
     expect(html).not.toContain(revision === selected ? later.licence : selected.licence);
     expect(page.revision.body.doc.content?.[0]?.attrs?.id).toBe('recorded-paragraph');
+    expect(page.thread.boardId).toBe(current.thread.boardId);
     expect(page.thread.differentHead).toBe(revision === selected);
     expect(html).not.toContain(m.thread_provenance_current_vote());
     expect(exactRevisionHref({ postId: revision.id, revisionId: revision.revisionId }, 'zh-Hant')).toBe(

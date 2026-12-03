@@ -1,0 +1,144 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor } from 'storybook/test';
+import {
+  questionBoardAnsweredCursor,
+  questionBoardId,
+  questionBoardTitle,
+  questionReplies,
+  questionReplyTexts,
+  questionThread,
+  resetQuestionExamples,
+  seedAcceptedQuestionAnswer,
+  unansweredQuestionThread,
+} from '../../../kernel/fake/board-conversation';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { boardRowAnchor } from '../../../threads/board-navigation';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
+import { threadHref } from '../../../threads/thread-href';
+import { PageStory } from '../../page';
+
+const meta = {
+  id: 'walks-community-question-board',
+  component: PageStory,
+  tags: ['interaction'],
+  parameters: { layout: 'fullscreen' },
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: `/boards/${questionBoardId}?sort=hot` },
+} satisfies Meta<typeof PageStory>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+type Play = Parameters<NonNullable<Story['play']>>[0];
+
+function linkUrl(link: HTMLElement): URL {
+  const href = link.getAttribute('href');
+  if (!href) throw new Error('Expected a route link.');
+  return new URL(href, link.ownerDocument.baseURI);
+}
+
+async function activate(userEvent: Play['userEvent'], control: HTMLElement) {
+  for (let step = 0; step < 80 && control.ownerDocument.activeElement !== control; step++) {
+    await userEvent.tab();
+  }
+  await expect(control).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+}
+
+async function currentAnswerLink(canvas: Play['canvas'], reply: (typeof questionReplies)[number]) {
+  return waitFor(async () => {
+    const link = canvas.getAllByRole('link').find((item) => item.closest('[data-slot="thread-accepted-answer"]'));
+    await expect(link).toBeVisible();
+    await expect(linkUrl(link!).pathname).toBe(
+      exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),
+    );
+    return link!;
+  });
+}
+
+export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
+  beforeEach() {
+    resetQuestionExamples();
+    seedAcceptedQuestionAnswer();
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle });
+    await expect(await canvas.findByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeVisible();
+    const answeredFilter = canvas.getByRole('link', { name: m.board_question_answered(), exact: true });
+    await activate(userEvent, answeredFilter);
+    await waitFor(() =>
+      expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+    await expect(canvas.queryByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: questionThread.title!, exact: true })).toBeNull();
+    const next = canvas.getByRole('link', { name: m.threads_next_page(), exact: true });
+    await expect(linkUrl(next).searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
+    await activate(userEvent, next);
+
+    const question = await canvas.findByRole('link', { name: questionThread.title!, exact: true });
+    const origin = linkUrl(question).searchParams.get('boardReturn');
+    await expect(origin).toBeTruthy();
+    const boardWindow = new URL(origin!, question.ownerDocument.baseURI);
+    const rowAnchor = boardRowAnchor(questionThread.id, { section: 'ordinary', index: 0 });
+    await expect(boardWindow.pathname).toBe(`/${getLocale()}/boards/${questionBoardId}`);
+    await expect(boardWindow.searchParams.get('sort')).toBe('hot');
+    await expect(boardWindow.searchParams.get('questionStatus')).toBe('answered');
+    await expect(boardWindow.searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);
+    await expect(boardWindow.hash).toBe(`#${rowAnchor}`);
+    await activate(userEvent, question);
+
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
+    await activate(userEvent, await currentAnswerLink(canvas, questionReplies[0]!));
+    await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() });
+    await expect(await canvas.findByText(questionReplyTexts[0]!, { exact: true })).toBeVisible();
+
+    const backToThread = canvas.getByRole('link', { name: m.exact_revision_back(), exact: true });
+    const threadReturn = linkUrl(backToThread);
+    await expect(threadReturn.searchParams.get('boardReturn')).toBe(origin);
+    await expect(threadReturn.searchParams.get('post')).toBe(questionReplies[0]!.id);
+    await activate(userEvent, backToThread);
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+    const backToBoard = canvas.getByRole('link', { name: m.board_reading_return(), exact: true });
+    await expect(backToBoard).toHaveAttribute('href', origin);
+    await activate(userEvent, backToBoard);
+
+    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle });
+    await expect(canvas.getByRole('link', { name: m.board_question_answered(), exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await waitFor(() => expect(canvasElement.querySelector(`#${rowAnchor}`)).toHaveFocus());
+  },
+};
+
+export const AuthorAcceptsAndReplacesAnswer: Story = {
+  args: { visitor: 'Signed In', credentialMode: 'session', path: threadHref(questionThread) },
+  beforeEach: () => resetQuestionExamples(),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"]')).toBeNull();
+    const [first, second] = questionReplies;
+    const choices = await canvas.findAllByRole('button', { name: m.thread_answer_accept(), exact: true });
+    await expect(choices).toHaveLength(questionReplies.length);
+    const accept = choices.find((control) => control.closest('li')?.id === `post-${first!.id}`);
+    await expect(accept).toBeEnabled();
+    await activate(userEvent, accept!);
+    await currentAnswerLink(canvas, first!);
+    const accepted = await canvas.findByText(m.thread_answer_accepted(), { exact: true });
+    const confirmation = canvasElement.querySelector('[data-slot="thread-answer-confirmation"]');
+    await expect(accepted).toBeVisible();
+    await expect(confirmation).toHaveAttribute('role', 'status');
+    await expect(confirmation).toContainElement(accepted);
+
+    const replace = canvas.getByRole('button', { name: m.thread_answer_replace(), exact: true });
+    await expect(replace.closest('li')).toHaveAttribute('id', `post-${second!.id}`);
+    await activate(userEvent, replace);
+    await currentAnswerLink(canvas, second!);
+    const replaced = await canvas.findByText(m.thread_answer_replaced(), { exact: true });
+    await expect(replaced).toBeVisible();
+    await expect(confirmation).toContainElement(replaced);
+  },
+};

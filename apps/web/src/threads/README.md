@@ -116,10 +116,16 @@ website registration, regenerate `WEBSITE_CONFIGURATION_FILE` and sign in again 
 In the signed-in thread reader, choose an available reply on the configured Board, replace a selection from
 another reply, or clear the displayed accepted answer. Web uses the native selection ID and the rendered
 reply's exact revision. A selection or reply conflict asks for a fresh thread read before another choice.
-Permission and transport failures also require a fresh read. The reader refreshes the card after a confirmed
-write and keeps its link on the selected revision. Omit the Kernel setting to keep accepted-answer management
-disabled. [Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
+Permission and transport failures also require a fresh read. The reader announces a successful choice,
+replacement, or withdrawal when the native readback confirms the new selection. The card links to the selected
+revision. If the reader entered through a Board window, returning from the exact revision keeps that Board's
+sort, question filter, cursor, and row. Omit the Kernel setting to keep accepted-answer management disabled.
+[Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
 [Isolated Kernel HTTP check](../../../../services/kernel/test/content/accepted-answer-http.test.ts)
+
+The [Question Board journeys](../stories/community/threads/question-board-journey.stories.tsx) mount the ordinary
+Board, Thread and exact revision routes against a single designated fixture Board. They cover the anonymous
+keyboard round trip from a filtered continuation and the opening author's keyboard choice and replacement.
 
 ## Native Board opening
 

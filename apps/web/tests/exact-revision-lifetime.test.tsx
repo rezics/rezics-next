@@ -1,7 +1,9 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
+import { boardRequestHref, boardRowAnchor } from '../src/threads/board-navigation';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
 import type {
   HistoricalActualReader,
@@ -10,6 +12,7 @@ import type {
 } from '../src/threads/historical-reader-provenance';
 import { selected, ready as recordedReady, id } from '../src/stories/exact-revision/fixture';
 import accounts from '../src/kernel/recorded/accounts.json';
+import { threadLocation } from '../src/threads/thread-href';
 
 // Authored composed route/cache regressions; the designated acceptance command is intentionally UNRUN here.
 const { Window } = await import(
@@ -149,6 +152,7 @@ const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, R
   await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
 const { Route } = await import('../src/routes/posts/$id.revisions.$revisionId');
+const { AcceptedAnswerCard } = await import('../src/threads/accepted-answer-card');
 const { ExactRevisionCaller } = await import('../src/threads/exact-revision-caller');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -164,12 +168,14 @@ async function mount({
   postId = selected.id,
   revisionId = selected.revisionId,
   strict = true,
+  search = '',
 }: {
   session?: Session | null;
   credentialMode?: Mode;
   postId?: string;
   revisionId?: string;
   strict?: boolean;
+  search?: string;
 } = {}) {
   reads.length = 0;
   editionReads.length = 0;
@@ -190,7 +196,7 @@ async function mount({
   const router = createRouter({
     routeTree: parent.addChildren([Route]),
     context: { queryClient: client, credentialMode },
-    history: createMemoryHistory({ initialEntries: [`/posts/${postId}/revisions/${revisionId}`] }),
+    history: createMemoryHistory({ initialEntries: [`/posts/${postId}/revisions/${revisionId}${search}`] }),
   });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
@@ -281,6 +287,42 @@ afterAll(async () => {
     else Reflect.deleteProperty(globalThis, key);
   }
   mock.restore();
+});
+
+test('an accepted answer returns through its exact revision to the original Board window only for a matching Board', async () => {
+  const subjectReturn = `/en/subjects/${id(40)}/work/reviews?realm=${id(41)}&cursor=subject%2F%2Bopaque&node=reviews#subject-community-reviews`;
+  const boardWindow = (boardId: string, locale = 'en') =>
+    `${boardRequestHref(locale, boardId, { sort: 'new', cursor: 'next/+?=&', questionStatus: 'answered', returnTo: subjectReturn })}#${boardRowAnchor(selected.threadId, { section: 'ordinary', index: 1 })}`;
+  const origin = boardWindow(selected.boardId);
+  const card = window.document.createElement('div');
+  card.innerHTML = renderToStaticMarkup(
+    <AcceptedAnswerCard
+      answer={{ postId: selected.id, revisionId: selected.revisionId, excerpt: null }}
+      locale="en"
+      boardReturn={origin}
+    />,
+  );
+  const link = new URL(card.querySelector('a')!.href);
+  expect(link.pathname).toBe(`/en/posts/${selected.id}/revisions/${selected.revisionId}`);
+  expect(link.searchParams.get('boardReturn')).toBe(origin);
+
+  const response = { ...recordedReady, thread: { ...recordedReady.thread, boardId: selected.boardId } };
+  const standalone = threadLocation('en', response.thread, undefined, selected.id);
+  for (const [search, href] of [
+    [link.search, threadLocation('en', response.thread, undefined, selected.id, undefined, origin)],
+    [`?boardReturn=${encodeURIComponent(boardWindow(id(130)))}`, standalone],
+    [`?boardReturn=${encodeURIComponent(boardWindow(selected.boardId, 'ja'))}`, standalone],
+  ] as const) {
+    const visit = await mount({ search });
+    try {
+      expect(reads[0]!.data).toMatchObject({ postId: selected.id, revisionId: selected.revisionId });
+      expect(visit.host.querySelector('a[href*="/threads/"]')).toBeNull();
+      await visit.settle(0, response);
+      expect(visit.host.querySelector('a[href*="/threads/"]')?.getAttribute('href')).toBe(href);
+    } finally {
+      await visit.dispose();
+    }
+  }
 });
 
 test('actual exact route keeps healthy anonymous and signed-in reads and an explicit current retry', async () => {
@@ -437,7 +479,6 @@ test('SSR route admission hydrates on the matching browser cache and retires whe
 
   const browserClient = new QueryClient();
   browserClient.setQueryData(['session'], signedOut);
-  const { renderToStaticMarkup } = await import('react-dom/server');
   const html = renderToStaticMarkup(
     <QueryClientProvider client={serverClient}>
       <ExactRevisionCaller
