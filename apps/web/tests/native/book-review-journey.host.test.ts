@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { Pool } from 'pg';
 import type { BrowserContext, Locator, Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
@@ -9,7 +10,7 @@ import { communityKernel, sourceRevision } from '../../scripts/first-public-scop
 import { createAndReadNativeBook, subjectHref, type KernelCall } from '../../scripts/semantic-first-public-native.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
+import { nativeRouteOf, requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { joinQuestionRealm } from './question-realm-browser.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -38,6 +39,65 @@ async function openBook(page: Page, url: URL, label: string) {
   expect(response?.status()).toBe(200);
   await hydrated(page);
   await browserExpect(page.getByRole('heading', { name: label, exact: true, level: 1 })).toBeVisible();
+}
+
+async function observeReviewProjection(
+  stack: NativeWebStack,
+  ids: { bookId: string; realmId: string; threadId: string },
+) {
+  const pool = new Pool({
+    connectionString: stack.databaseUrl,
+    max: 1,
+    connectionTimeoutMillis: 1_500,
+    query_timeout: 2_000,
+  });
+  const started = performance.now();
+  const route = nativeRouteOf(ids.bookId);
+  let indexed = false;
+  try {
+    // Observe the durable Subject/Realm index without writing it or substituting for Bob's authorized read.
+    do {
+      const result = await pool.query<{ indexed: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM content.subject_thread
+          WHERE route = $1 AND subject_id = $2 AND place_id = $3 AND kind = 'review' AND thread_id = $4
+        ) AS indexed`,
+        [route, ids.bookId, ids.realmId, ids.threadId],
+      );
+      indexed = result.rows[0]?.indexed === true;
+      if (indexed) break;
+      await Bun.sleep(250);
+    } while (performance.now() - started < 20_000);
+    return { indexed, elapsedMs: Math.round(performance.now() - started) };
+  } finally {
+    await pool.end();
+  }
+}
+
+async function readReviewWindow(
+  stack: NativeWebStack,
+  ids: { bookId: string; realmId: string; threadId: string },
+  q?: string,
+) {
+  const params = new URLSearchParams({
+    place: ids.realmId,
+    kind: 'review',
+    limit: '5',
+    reviewTotal: '1',
+    ...(q ? { q } : {}),
+  });
+  const path = `/v1/subjects/${ids.bookId}/threads?${params}`;
+  const { status, data } = await requestNativeCommunity(stack, 'bob', 'GET', path);
+  const match = Array.isArray(data.threads) ? data.threads.find((row) => row?.id === ids.threadId) : undefined;
+  return {
+    status,
+    matchesContext:
+      data.context?.subject?.id === ids.bookId &&
+      data.context?.place?.id === ids.realmId &&
+      data.context?.kind === 'review',
+    acknowledgedQuery: data.reviewQuery?.q ?? null,
+    match,
+  };
 }
 
 async function measureReviewViewport(review: Locator) {
@@ -91,9 +151,21 @@ nativeTest(
       threadId?: string;
       postId?: string;
       revisionId?: string;
+      projection?: Awaited<ReturnType<typeof observeReviewProjection>>;
+      nativeWindows: { filtered: boolean; status: number; acknowledgedQuery: string | null; exactThread: boolean }[];
+      publicationId?: string;
+      composedPage?: { status: number; exactRealm: boolean; exactFilteredThread: boolean };
+      mountedReads: { width: number; regions: { state: string | null; exactThread: boolean }[] }[];
       returnedPath?: string;
       returnedViewports: Awaited<ReturnType<typeof measureReviewViewport>>[];
-    } = { source, status: 'FAIL', stage: 'seed the first-public Book and Realm', returnedViewports: [] };
+    } = {
+      source,
+      status: 'FAIL',
+      stage: 'seed the first-public Book and Realm',
+      nativeWindows: [],
+      mountedReads: [],
+      returnedViewports: [],
+    };
     const contexts: BrowserContext[] = [];
     try {
       const editor = await stack.authPersona('editor');
@@ -121,12 +193,28 @@ nativeTest(
 
       const origins = { web: stack.web, kernel: stack.kernelOrigin, native: stack.authIssuer, issuer: auth.origin };
       const call: KernelCall = (method, path, options) => communityKernel(origins, method, path, options);
-      const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes]);
+      const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes, 'realm:publish']);
       expect(creator.accountId).toBe(editor.accountId);
       const bearer = creator.authorization.replace(/^Bearer /, '');
       const book = await createAndReadNativeBook(call, bearer, 'The Lantern Index');
       const realm = await seedBookReviewRealm(call, bearer);
       Object.assign(evidence, { bookId: book.id, realmId: realm.realmId, boardId: realm.boardId });
+      evidence.stage = 'adopt the native Book in the review Realm';
+      const adopted = await call('POST', `/v1/realms/${realm.realmId}/publications`, {
+        bearer,
+        body: { subjectId: book.id },
+      });
+      expect(adopted.status).toBe(201);
+      expect(adopted.body).toMatchObject({
+        publication: {
+          subjectId: book.id,
+          realmId: realm.realmId,
+          verdict: 'adopt',
+          publicationId: expect.any(String),
+        },
+      });
+      const publication = adopted.body.publication as { publicationId: string };
+      evidence.publicationId = publication.publicationId;
       const destination = `/v1/realms/${realm.realmId}/review-destinations?${new URLSearchParams({
         subjectId: book.id,
         boardId: realm.boardId,
@@ -239,6 +327,66 @@ nativeTest(
         },
       });
 
+      const reviewed = { bookId: book.id, realmId: realm.realmId, threadId };
+      evidence.stage = 'observe the exact Book review in the durable Subject index';
+      evidence.projection = await observeReviewProjection(stack, reviewed);
+      expect(evidence.projection.indexed).toBe(true);
+
+      for (const filter of [undefined, query]) {
+        evidence.stage =
+          filter === undefined
+            ? 'read the projected Book review as Bob without a filter'
+            : 'read the same Book review as Bob with the exact submitted filter';
+        const native = await readReviewWindow(stack, reviewed, filter);
+        evidence.nativeWindows.push({
+          filtered: filter !== undefined,
+          status: native.status,
+          acknowledgedQuery: native.acknowledgedQuery,
+          exactThread: native.match !== undefined,
+        });
+        expect(native.status).toBe(200);
+        expect(native.matchesContext).toBe(true);
+        expect(native.acknowledgedQuery).toBe(filter === undefined ? null : canonicalQuery);
+        expect(native.match).toMatchObject({
+          id: threadId,
+          title,
+          boardId: realm.boardId,
+          firstPost: { id: opening.postId, revisionId: opening.revisionId },
+        });
+      }
+
+      evidence.stage = 'compose the exact Realm-filtered Book Reviews page for Bob';
+      const composed = await requestNativeCommunity(stack, 'bob', 'POST', '/v1/pages:read', {
+        target: { subject: book.id, realm: realm.realmId, view: 'reviews', reviewQuery: { q: canonicalQuery } },
+        languages: ['en'],
+      });
+      const population = composed.data.context?.population;
+      const reads = Object.values<{
+        status: number;
+        body?: {
+          reviewQuery?: { q?: string };
+          context?: { subject?: { id?: string }; place?: { id?: string }; kind?: string };
+          threads?: { id: string; firstPost?: { revisionId?: string } }[];
+        };
+      }>(composed.data.reads ?? {});
+      evidence.composedPage = {
+        status: composed.status,
+        exactRealm:
+          composed.data.subject === book.id && population?.kind === 'realm' && population.id === realm.realmId,
+        exactFilteredThread: reads.some(
+          ({ status, body: read }) =>
+            status === 200 &&
+            read?.context?.kind === 'review' &&
+            read.context.subject?.id === book.id &&
+            read.context.place?.id === realm.realmId &&
+            read.reviewQuery?.q === canonicalQuery &&
+            read.threads?.some(
+              (thread) => thread.id === threadId && thread.firstPost?.revisionId === opening.revisionId,
+            ),
+        ),
+      };
+      expect(evidence.composedPage).toEqual({ status: 200, exactRealm: true, exactFilteredThread: true });
+
       for (const viewport of [
         { width: 1280, height: 900 },
         { width: 390, height: 844 },
@@ -255,6 +403,7 @@ nativeTest(
         await hydrated(reviewer);
         const search = reviewer.getByRole('searchbox', { name: 'Search review text', exact: true });
         await search.fill(query);
+        evidence.stage = `open the browser's exact filtered Book Reviews row at ${viewport.width}px`;
         await search.press('Enter');
         await reviewer.waitForURL(
           (url) =>
@@ -265,7 +414,22 @@ nativeTest(
         await hydrated(reviewer);
         const filtered = reviewer.url();
         const row = reviewer.locator('[data-slot="review-list"]').getByRole('link', { name: title, exact: true });
-        const rowHref = await row.getAttribute('href');
+        const rowHref = await row.getAttribute('href').finally(async () => {
+          const regions = await reviewer
+            .locator('[data-slot="review-list"]')
+            .evaluateAll(
+              (sections, id) =>
+                sections.map((section) => ({
+                  state: section.getAttribute('data-state'),
+                  exactThread: [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].some(
+                    (link) => new URL(link.href).pathname.split('/')[3] === id,
+                  ),
+                })),
+              threadId,
+            )
+            .catch(() => []);
+          evidence.mountedReads.push({ width: viewport.width, regions });
+        });
         if (!rowHref) throw new Error('The matching Book review omitted its Thread link');
         const target = new URL(rowHref, filtered);
         expect(target.origin).toBe(overview.origin);

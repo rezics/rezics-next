@@ -1,6 +1,6 @@
 import { afterAll, setDefaultTimeout } from 'bun:test';
 import { buffer } from 'node:stream/consumers';
-import type { Page } from 'playwright';
+import type { Page, Request, Response } from 'playwright';
 import { knowledgeMediaSource, parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import { lanternFerryCoverPng } from './hosted-book-journey-fixture';
 import { expect } from 'playwright/test';
@@ -39,6 +39,87 @@ async function expectAbsent(page: Page, ...values: string[]): Promise<void> {
 
 async function expectPrivateTextsAbsent(page: Page, extra: string[] = []): Promise<void> {
   await expectAbsent(page, text.parentBody, text.firstBody, text.laterBody, text.reuseSeedBody, ...extra);
+}
+
+async function submitReuseSeed(page: Page, accountId: string, notebookId: string): Promise<void> {
+  const main = page.getByRole('main');
+  const review = main.getByRole('region', { name: m.knowledge_private_review(), exact: true });
+  const pending = main.getByRole('button', { name: m.knowledge_private_creating_document(), exact: true });
+  const status = main.getByRole('status');
+  const acknowledged = status.and(main.getByText(copy.documentAcknowledged, { exact: true }));
+  const current = status.and(main.getByText(copy.currentHead, { exact: true }));
+  const webOrigin = new URL(fixture.stack.web).origin;
+  const browserWrites = new Map<Request, number | null>();
+  const trackRequest = (request: Request) => {
+    const url = new URL(request.url());
+    if (request.method() !== 'POST' || url.origin !== webOrigin || !url.pathname.startsWith('/_serverFn/')) return;
+    const data = request.postData();
+    if (data?.includes(notebookId) && data.includes(text.reuseSeedTitle)) browserWrites.set(request, null);
+  };
+  const trackResponse = (response: Response) => {
+    const request = response.request();
+    if (browserWrites.has(request)) browserWrites.set(request, response.status());
+  };
+  page.on('request', trackRequest);
+  page.on('response', trackResponse);
+  try {
+    await expect(review).toContainText(text.reuseSeedTitle);
+    await expect(review).toContainText(text.reuseSeedBody);
+    await fixture.waitEnabled(page, copy.createDocument);
+    await knowledgeJourneyClick(page, copy.createDocument);
+    await expect(pending.or(acknowledged).or(current).first()).toBeVisible();
+    await expect(current).toBeVisible();
+    await expect(main.getByRole('heading', { name: text.reuseSeedTitle, level: 1, exact: true })).toBeVisible();
+  } catch (cause) {
+    const [view, seedPlacements, observed] = await Promise.all([
+      settledWithin(
+        Promise.all([
+          main.getByText(m.knowledge_private_preparing(), { exact: true }).isVisible(),
+          pending.isVisible(),
+          acknowledged.isVisible(),
+          current.isVisible(),
+        ]).then(([preparing, creating, acknowledged, current]) => ({ preparing, creating, acknowledged, current })),
+        1_500,
+      ).catch(() => undefined),
+      settledWithin(
+        fixture
+          .readOutline('reuse', 'alice', accountId, notebookId, null)
+          .then((outline) => outline.placements.filter(({ title }) => title === text.reuseSeedTitle).length),
+        1_500,
+      ).catch(() => undefined),
+      settledWithin(
+        fixture.stack.refreshKernelRequests().then(() => true),
+        1_500,
+      ).catch(() => undefined),
+    ]);
+    const createPath = `/v1/knowledge/notebooks/${notebookId}/documents`;
+    const headPrefix = `/v1/accounts/${accountId}/knowledge/notebooks/${notebookId}/documents/`;
+    const native = observed
+      ? fixture.stack.kernelRequests().flatMap((request) => {
+          if (request.fixtureRequest) return [];
+          const status = request.responseStatus ?? null;
+          if (request.method === 'POST' && request.url === createPath) return [{ operation: 'create', status }];
+          if (request.method !== 'GET' || !request.url.startsWith(headPrefix)) return [];
+          const [documentId, operation, extra] = request.url.slice(headPrefix.length).split('/');
+          return isKnowledgeJourneyId(documentId) && !extra && (operation === undefined || operation === 'lifecycle')
+            ? [{ operation: operation ?? 'head', status }]
+            : [];
+        })
+      : null;
+    console.info(
+      'Knowledge reuse seed creation',
+      JSON.stringify({
+        view: view ?? null,
+        browserWrites: [...browserWrites.values()],
+        native,
+        seedPlacements: seedPlacements ?? null,
+      }),
+    );
+    throw cause;
+  } finally {
+    page.off('request', trackRequest);
+    page.off('response', trackResponse);
+  }
 }
 
 function asDocument(value: KnowledgeJourneyDocument | { status: number; body: string }): KnowledgeJourneyDocument {
@@ -561,13 +642,12 @@ nativeTest(
     fixture.evidence.reuseNotebookId = reuseNotebookId;
     await fixture.fillTitle(page, copy.documentTitle, text.reuseSeedTitle);
     await fixture.fillBody(page, text.reuseSeedBody);
-    await fixture.waitEnabled(page, copy.createDocument);
-    await knowledgeJourneyClick(page, copy.createDocument);
-    await expect(page.getByText(copy.documentAcknowledged).or(page.getByText(copy.currentHead))).toBeVisible();
+    await submitReuseSeed(page, alice, reuseNotebookId);
     const reuseRoot = await fixture.readOutline('reuse', 'alice', alice, reuseNotebookId, null);
     const seedRow = reuseRoot.placements.find((row) => row.title === text.reuseSeedTitle);
     if (!seedRow) throw new Error(`reuse outline omitted seed: ${JSON.stringify(reuseRoot)}`);
     const seed = await fixture.requirePrivateDocument('reuse', 'alice', alice, reuseNotebookId, seedRow.documentId);
+    expect(seed).toMatchObject({ title: text.reuseSeedTitle, body: text.reuseSeedBody, publicationId: null });
     seed.placementId = seedRow.placementId;
     fixture.evidence.reuseSeed = seed;
 

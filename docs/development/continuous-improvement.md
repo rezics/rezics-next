@@ -392,8 +392,12 @@ on each transition. [Published Storybook](https://github.com/rezics/rezics-next/
 ### W35 · Verify public links and crawler discovery · installed verified, deployment open
 
 Web and the first-public coordinator own the existing W35 receipt. The December 3 ordinary Web probe returned
-a redirect from `rezics.com` to `www.rezics.com`, then the latter closed the TLS connection from the audit client.
-The public Storybook served its separate artifact. Installed B `mx717nv7-d0268dad` passed the exact first
+a 301 redirect from `rezics.com` to `www.rezics.com` for the Home, Check-in, robots and sitemap paths.
+Two public resolvers returned NXDOMAIN for `www.rezics.com`. Cloudflare returned the same result for A, AAAA
+and CNAME, while the apex and public Storybook resolved. The public Web redirect currently has no DNS
+destination. Web deployment owns confirming the canonical host and a reachable version for acceptance.
+[Google DNS read](https://dns.google/resolve?name=www.rezics.com&type=A)
+Installed B `mx717nv7-d0268dad` passed the exact first
 sitemap inventory and times, reciprocal English and Simplified Chinese URL checks, and immediate page
 concealment after the fixture Book was withdrawn. R2 refused the second export's quoted compare-and-swap
 token in its raw ETag field. Production fix `21095912c8e8f` uses a conditional header. The pinned Workerd
@@ -439,13 +443,16 @@ its existing authority and the test points contract.
 Source `9bc7717b02ca` mounts the capability read only while the signed-in menu is open. Its installed witness
 checks the ordinary desktop and phone menu, current destination and grant withdrawal.
 
-### CI-ECON-03 · Review a fixed-price listing before and after expiry · P2
+### CI-ECON-03 · Review a fixed-price listing before and after expiry · routed verified
 
 Fixed-price Market owns the public Storybook fixture that pairs a fixed past expiry with a confirmable mock
 purchase. The active listing should have a verifiable future expiry. The separate expired state should explain
 unavailability and issue no purchase command. Keep native timestamp, generation and permission checks.
 Source `b351164ab0292` anchors display time to the Web listings read, keeps an original purchase retry
-available, and reopens the accepted receipt through the Market route. Public Storybook replay is in progress.
+available, and reopens the accepted receipt through the Market route. Public Storybook `9bc7717b02ca`
+passed at 1280 and 390 pixels. The active listing sent one confirmation for the exact listing revision and
+opened its receipt. The expired listing offered no purchase action and sent no command. Twelve focused
+Economy Web tests passed. [Purchase review](https://storybook.rezics.com/?path=/story/pages-economy-private--item-purchase-review)
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
