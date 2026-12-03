@@ -23,6 +23,7 @@ test('installed serve composition bounds client dependency optimization without 
         import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
         import { createRequire } from 'node:module';
         import { resolve } from 'node:path';
+        import { pathToFileURL } from 'node:url';
         import { createServer, resolveConfig } from 'vite';
         import { tanStackRouterCodeSplitter, tanstackRouterGenerator } from '@tanstack/router-plugin/vite';
         import { messageImports } from './scripts/message-imports.ts';
@@ -73,7 +74,8 @@ test('installed serve composition bounds client dependency optimization without 
         assert.ok(selectorPlugin, 'the installed config includes its shared selector adapter');
         let clientServer;
         try {
-          const clientIncludes = ['@puckeditor/core > flat', '@puckeditor/core > object-hash', 'react'];
+          const mediaQueryImport = '@base-ui/react/unstable-use-media-query';
+          const clientIncludes = [mediaQueryImport, '@puckeditor/core > flat', '@puckeditor/core > object-hash', 'react'];
           clientServer = await createServer({
             configFile: false,
             root: process.cwd(),
@@ -102,24 +104,43 @@ test('installed serve composition bounds client dependency optimization without 
           await Promise.all(pending);
           const flat = optimizer.metadata.optimized['@puckeditor/core > flat'];
           const objectHash = optimizer.metadata.optimized['@puckeditor/core > object-hash'];
+          const mediaQuery = optimizer.metadata.optimized[mediaQueryImport];
           assert.ok(flat, 'installed Puck flat dependency is optimized in the client environment');
           assert.ok(objectHash, 'installed Puck object-hash dependency is optimized in the client environment');
-          const flatCode = await readFile(flat.file, 'utf8');
-          const objectHashCode = await readFile(objectHash.file, 'utf8');
-          assert.match(flatCode, /export\\s*\\{[^}]*\\bas\\s+default\\b/s, 'optimized flat supplies a default export');
-          assert.match(flatCode, /\\bflatten\\b/);
-          assert.match(flatCode, /\\bunflatten\\b/);
-          assert.match(objectHashCode, /\\bexport\\b/, 'optimized object-hash supplies ESM exports');
+          assert.ok(mediaQuery, 'installed Base UI media query is optimized in the client environment');
+          const { default: flatten } = await import(pathToFileURL(flat.file).href);
+          const { default: hash } = await import(pathToFileURL(objectHash.file).href);
+          assert.deepEqual(flatten({ nested: { value: 1 } }), { 'nested.value': 1 });
+          assert.deepEqual(flatten.unflatten({ 'nested.value': 1 }), { nested: { value: 1 } });
+          assert.match(hash({ value: 1 }), /^[a-f0-9]{40}$/);
+          const { useMediaQuery } = await import(pathToFileURL(mediaQuery.file).href);
+          assert.equal(typeof useMediaQuery, 'function');
 
-          const baseUi = createRequire(resolve('package.json')).resolve('@base-ui/react');
+          const baseUi = createRequire(resolve('package.json')).resolve(mediaQueryImport);
+          const react = await clientEnvironment.pluginContainer.resolveId('react', baseUi);
+          assert.ok(react, 'React is resolved from the Base UI consumer');
+          for (const specifier of ['use-sync-external-store/shim', 'use-sync-external-store/shim/index.js']) {
+            const shim = await clientEnvironment.pluginContainer.resolveId(specifier, baseUi);
+            assert.equal(shim?.id, react.id, specifier + ': actual client import resolves to React');
+          }
           const baseUiRequire = createRequire(baseUi);
           for (const shim of ['index.js', 'with-selector.js']) {
             const shimPath = baseUiRequire.resolve('use-sync-external-store/shim/' + shim);
             const transformed = await clientEnvironment.transformRequest('/@fs' + shimPath.replace(/\\\\/g, '/'));
             assert.ok(transformed, 'installed client transforms the selector shim ' + shim);
-            const expectedExport = shim === 'index.js' ? 'useSyncExternalStore' : 'useSyncExternalStoreWithSelector';
-            assert.ok(transformed.code.includes(expectedExport), shim + ': ESM selector export reaches React');
             assert.ok(!transformed.code.includes('module.exports'), shim + ': raw CommonJS is replaced');
+            if (shim === 'index.js') {
+              assert.ok(transformed.code.includes('useSyncExternalStore'), 'the base shim re-exports the React hook');
+              continue;
+            }
+            const adapter = await clientEnvironment.pluginContainer.resolveId(
+              'use-sync-external-store/shim/with-selector',
+              baseUi,
+            );
+            assert.ok(adapter?.id.endsWith('/src/kernel/use-sync-external-store-with-selector.ts'));
+            assert.ok(transformed.code.includes('use-sync-external-store-with-selector.ts'));
+            const module = await clientEnvironment.transformRequest('/@fs' + adapter.id.replace(/\\\\/g, '/'));
+            assert.ok(module?.code.includes('useSyncExternalStoreWithSelector'), 'the ESM adapter exports the selector');
           }
           const composition = await clientEnvironment.transformRequest('/src/features/zones/editor/composition.tsx');
           assert.ok(composition?.code.includes('Puck'), 'the installed Puck client entry transforms');
@@ -141,7 +162,7 @@ test('installed serve composition bounds client dependency optimization without 
         try {
           for (const [file, view] of [
             ['index', '/routes/-home'],
-            ['drafts', '/threads/drafts-route'],
+            ['drafts', '/threads/index.ts'],
             ['editions/new', '/content-editions/edition-create-route'],
             ['editions/index', '/content-editions/creator-editions-route'],
             ['editions/$id', '/content-editions/edition-route'],
@@ -151,7 +172,6 @@ test('installed serve composition bounds client dependency optimization without 
             ['moderation/workbench', '/moderation/workbench-queue/route-page.tsx'],
             ['zones/$id', '/zones/zone-shell.tsx'],
             ['knowledge/new', '/knowledge/private-page.tsx'],
-            ['search', '/search/search.tsx'],
           ]) {
             const path = '/src/routes/' + file + '.tsx';
             const reference = await routes.environments.ssr.transformRequest(path);
@@ -160,6 +180,9 @@ test('installed serve composition bounds client dependency optimization without 
             const visited = await routes.environments.ssr.transformRequest(path + '?tsr-split=component');
             assert.ok(visited.code.includes(view), file + ': visiting loads the unchanged view');
           }
+          const searchReference = await routes.environments.ssr.transformRequest('/src/routes/search.tsx');
+          assert.ok(searchReference.code.includes('/search/search-overlay-address.ts'), 'Search hands off to the overlay');
+          assert.ok(!searchReference.code.includes('lazyRouteComponent'), 'the Search redirect has no view');
           const studioLoader = await routes.environments.ssr.transformRequest('/src/routes/studio.tsx?tsr-split=loader');
           assert.ok(studioLoader.code.includes('/studio/hosted-actions.ts'), 'Studio retains the owned Book loader');
           assert.ok(!studioLoader.code.includes('/studio/index.ts'), 'Studio loader stays independent of the editor');
@@ -192,7 +215,10 @@ test('installed serve composition bounds client dependency optimization without 
           await writeFile(resolve(root, 'src/paraglide/messages', name + '.js'),
             'export const ' + name + ' = (inputs = {}, options = {}) => ' + JSON.stringify(value) + ' + (options.locale || "en");');
         }
-        await writeFile(resolve(root, 'src/paraglide/messages/unused.js'), 'throw new Error("unvisited message loaded");');
+        await writeFile(resolve(root, 'src/paraglide/messages/unused.js'),
+          'export const unused = (() => { throw new Error("unvisited message loaded"); })();');
+        await writeFile(resolve(root, 'src/paraglide/messages/_index.js'),
+          ['hello', 'label_one', 'label_two', 'unused'].map((name) => 'export * from "./' + name + '.js";').join('\\n'));
         await writeFile(resolve(root, 'src/paraglide/messages.js'), 'throw new Error("full catalogue loaded");');
         await writeFile(resolve(root, 'src/visit.js'),
           'import { m } from "./paraglide/messages.js"; export const hello = () => m.hello({}, {locale: "de"});' +

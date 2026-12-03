@@ -213,8 +213,8 @@ export const webViteClientOptimizeDeps = {
   exclude: [...webViteCalendarOptimizeDeps],
 } as const;
 
-/** Vite serves React 19's native useSyncExternalStore export as browser ESM. */
-export const webViteClientShimAliases = [
+/** Vite resolves the base CommonJS shim to the installed React hook in both graphs. */
+export const webViteSelectorShimAliases = [
   { find: /^use-sync-external-store\/shim(?:\/index\.js)?$/, replacement: 'react' },
 ] as const;
 
@@ -342,7 +342,7 @@ export const webViteWorkerSsrEnvironment = {
 export const webViteOptimizerIdentity = {
   client: webViteTestClientOptimizeDeps,
   walkClient: webViteWalkClientOptimizeDeps,
-  clientResolveAliases: webViteClientShimAliases.map(({ find, replacement }) => ({
+  selectorShimAliases: webViteSelectorShimAliases.map(({ find, replacement }) => ({
     find: find.source,
     replacement,
   })),

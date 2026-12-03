@@ -43,9 +43,9 @@ existing process-tree owner, forwarding interruption, escalating ignored termina
 Decision: interactive Web uses the installed TanStack Start route splitter with `codeSplittingOptions` for loaders and
 page components; route-safe Subject data helpers stay outside React view modules, and the Semantic renderer installs
 only from the lazy Subject component. The root shell imports Inbox and Settings adapters from their view-free leaves.
-Ordinary serve disables optimizer discovery and prebundles the pinned shell graph. The client resolves Base UI's
-CommonJS `use-sync-external-store/shim` to React's `useSyncExternalStore` export, and that alias is part of the shared
-cache identity.
+Ordinary serve disables optimizer discovery and prebundles the pinned shell graph. The top-level Vite resolver maps
+Base UI's CommonJS `use-sync-external-store/shim` to the installed React hook for both the browser and Worker.
+The shared cache identity includes that mapping.
 The authored cold `/en` gate asserts hydration, Home mount and shell interaction; browser acceptance remains unverified
 until the deferred owner run.
 
@@ -224,8 +224,8 @@ after the entry stage or on the explicit operator path. Readiness still requires
 hydration assertions.
 Decision: Vite owns test fixture transformation. `server.ts` does not import fixture bindings or honour a request
 header overlay; `WEB_TEST_WORKER_BINDINGS` is captured when Vite starts and injected into `test-runtime-bindings.ts`.
-The Worker selector shim resolves `use-sync-external-store/shim/with-selector` to the ESM adapter and leaves the
-client on the package implementation. Loan product semantics stay with Commerce. Source modules stay worktree-current; only the
+The selector shim resolves `use-sync-external-store/shim/with-selector` to the Web ESM adapter in both environments.
+Loan product semantics stay with Commerce. Source modules stay worktree-current; only the
 dependency output is shared until the lock changes. The runner stops that Vite process tree, including descendants that
 left the process group, when the invocation ends or is interrupted. Lifecycle, fixture-lock and lock-hash cache tests
 pin that composed-run behaviour; existing browser page assertions stay unchanged. Decision: wrap optimizer init from a
