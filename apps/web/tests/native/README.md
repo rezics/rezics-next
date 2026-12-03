@@ -29,6 +29,40 @@ bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profil
   tests/native/native-profile-collection-withdrawal.host.test.ts
 ```
 
+### Deferred persisted Back observation
+
+The named Collections loader reads current publication on entry. Its mounted query disables automatic refetch on
+mount, focus and reconnect. The Books ISBN intake explicitly rereads on a persisted return. These source paths
+leave the behavior of a restored Collections document open. [Named Profile loader](../../src/routes/@{$handle}_.$view.tsx) ·
+[ISBN return handling](../../src/books/catalogue/isbn-intake-view.tsx)
+
+When a managed replay is scheduled, reuse the [18C fixture](./native-profile-collection-withdrawal.host.test.ts),
+with one owner login and one independent anonymous context in the same case-owned Chromium process. Enable BFCache
+for that launch by omitting only Playwright's `--disable-back-forward-cache` through its `ignoreDefaultArgs` option.
+Keep the standard cold Back and old-cursor case on its existing launcher and selector.
+
+1. In the anonymous tab, open the localized Profile overview, then the first named Collections window as a separate
+   top-level document. Record the populated overview preview, an exact named-view row and its description, and the
+   visible Next link with its cursor. Follow the captured public Collection link as a top-level document navigation.
+2. Save the Collections listing change in the owner context. Confirm `publicViews.collections` is false with a
+   fresh anonymous read outside the observer tab, then close the owner context. Leave the underlying Collection
+   public. Return with browser Back in the same anonymous tab. Check the named view on the first return and the
+   overview preview on the next return if its original entry is reached.
+3. Instrument each original anonymous document before navigation. Record its document token, the restored URL and
+   the genuine top-level `pageshow` event. Evaluate disclosure only when a trusted event on that same document has
+   `persisted === true`. Capture the old row, its description or overview preview, and the old Next control at
+   restoration and after the first rendering opportunity. Retain the settled result and any publication reread or
+   redirect before any probe-driven reload or navigation. [Page transition event](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-pagetransitionevent-persisted)
+4. After sampling the returns, reopen the exact public Collection link. Verify HTTP 200 and the same visible title
+   and description.
+
+Record a verdict per original document. A stale row, preview or Next control that remains visible or actionable
+reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
+the first rendered observation and after settling clears the exercised document. A cold return, a missing event
+or a different document leaves the BFCache question open. Record `notRestoredReasons` on a miss when available.
+Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
+this receipt separate from cold Back evidence.
+
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
