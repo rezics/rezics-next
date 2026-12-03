@@ -1,5 +1,6 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { fixture, snak, statement } from '../semantic/support/public-filter-source.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
@@ -23,6 +24,7 @@ import type { OpenSearch } from '../../src/search/opensearch.ts';
 test.each([
   ['ordinary', '+0'],
   ['ordinary', '-0'],
+  ['credit-partial', '+0'],
   ['superseded', '-0'],
   ['changed-target', null],
   ['mixed-target', '+0'],
@@ -30,7 +32,7 @@ test.each([
 ] as const)('Book birth retains its original copy proof through %s publication with word count %s', publish);
 
 async function publish(
-  mode: 'ordinary' | 'superseded' | 'changed-target' | 'mixed-target' | 'multi-copy-target',
+  mode: 'ordinary' | 'credit-partial' | 'superseded' | 'changed-target' | 'mixed-target' | 'multi-copy-target',
   amount: '+0' | '-0' | null,
 ) {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
@@ -60,7 +62,7 @@ async function publish(
   try {
     const receipt = crypto.randomUUID();
     const wordCount = 'schema:wordCount';
-    const tag = waitForBulk ? await f.create('skos:Concept') : undefined;
+    const tag = waitForBulk || reverseCredit ? await f.create('skos:Concept') : undefined;
     let existing: string | undefined;
     if (mode === 'mixed-target') {
       const home = partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, receipt).route);
@@ -144,6 +146,7 @@ async function publish(
     let writes = 0;
     let refreshes = 0;
     let parked = false;
+    let partialCredit = mode === 'credit-partial';
     let replaceAtFinalCheck = false;
     let attemptedCopies: readonly { id: string; version: string }[] | undefined;
     let applied: { _id: string; _index: string; _version: string; _source: unknown } | undefined;
@@ -234,6 +237,16 @@ async function publish(
             });
             reverseCredit.started.resolve();
             await reverseCredit.reply.promise;
+          } else if (partialCredit) {
+            partialCredit = false;
+            return {
+              status: 200,
+              body: {
+                timed_out: false,
+                _shards: { total: 2, successful: 1, failed: 1, skipped: 0 },
+                hits: { hits: [] },
+              } as T,
+            };
           }
           return {
             status: 200,
@@ -385,7 +398,12 @@ async function publish(
         },
         () => relay.run(home),
       );
-    if (mode !== 'ordinary') {
+    if (mode === 'credit-partial') {
+      await assert.rejects(run(), /OpenSearch shard completion metadata is missing, malformed, incomplete or failed/);
+      assert.equal(writes, 0);
+      assert.equal(await copy(), undefined);
+      assert.equal(await checkpoint(), String(through - 1n));
+    } else if (mode !== 'ordinary') {
       await assert.rejects(
         run(),
         mode === 'superseded'
@@ -408,31 +426,54 @@ async function publish(
         consumer,
       );
       const completed = Promise.withResolvers<string>();
+      const keyRead = Promise.withResolvers<void>();
+      const releaseKeyRead = Promise.withResolvers<void>();
+      const parkedForCredit = Promise.withResolvers<void>();
       const schedule: RelayScheduleObservation[] = [];
       const phases: RelayProjectionObservation[] = [];
-      const scheduler = startRelays(pool, [relay], {
-        concurrency: 1,
-        maxTransportHomes: 2,
-        intervalMs: 60_000,
-        observeSchedule(edge) {
-          schedule.push(edge);
-          if (edge.kind === 'claim' && edge.partition === home) parked = false;
-          if (edge.kind !== 'release' || edge.partition !== home) return;
-          if (edge.outcome === 'parked') parked = true;
-          else completed.resolve(edge.outcome);
+      const scheduler = await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _operands, dispatch) {
+            if (sql.includes('UNION SELECT source_id::text,route,kind FROM search.discovery_copy')) {
+              keyRead.resolve();
+              await releaseKeyRead.promise;
+            }
+            return dispatch();
+          },
         },
-        observeProjection: (edge) => phases.push(edge),
-      });
-      const timeout = setTimeout(() => completed.reject(new Error('Discovery did not release the Book home')), 5000);
+        async () =>
+          startRelays(pool, [relay], {
+            concurrency: 1,
+            maxTransportHomes: 2,
+            intervalMs: 60_000,
+            observeSchedule(edge) {
+              schedule.push(edge);
+              if (edge.kind === 'claim' && edge.partition === home) parked = false;
+              if (edge.kind !== 'release' || edge.partition !== home) return;
+              if (edge.outcome === 'parked') {
+                parked = true;
+                parkedForCredit.resolve();
+              } else completed.resolve(edge.outcome);
+            },
+            observeProjection: (edge) => phases.push(edge),
+          }),
+      );
+      const timeout = setTimeout(
+        () => completed.reject(new Error('Discovery did not overlap reverse credit and key lookup')),
+        5000,
+      );
       let releasedCreditAt: number;
       try {
-        await Promise.race([
-          reverseCredit.started.promise,
-          completed.promise.then((outcome) =>
-            assert.fail(`Discovery released the home before reverse credit: ${outcome}`),
-          ),
-        ]);
+        const earlyRelease = completed.promise.then((outcome) =>
+          assert.fail(`Discovery released the home before reverse credit: ${outcome}`),
+        );
+        await Promise.race([Promise.all([keyRead.promise, reverseCredit.started.promise]), earlyRelease]);
+        assert.equal(parked, false);
+        releaseKeyRead.resolve();
+        await Promise.race([parkedForCredit.promise, earlyRelease]);
         assert.equal(parked, true);
+        assert.deepEqual(await writersAvailable(), { home: true, generation: true });
         assert.equal(writes, 0);
         assert.equal(await copy(), undefined);
         assert.equal(await checkpoint(), String(through - 1n));
@@ -441,6 +482,7 @@ async function publish(
         assert.equal(await completed.promise, 'read');
       } finally {
         clearTimeout(timeout);
+        releaseKeyRead.resolve();
         reverseCredit.reply.resolve();
         await scheduler.stop();
       }
@@ -476,7 +518,7 @@ async function publish(
     } else {
       assert.equal((await run()).status, 'read');
     }
-    assert.equal(writes, mode === 'ordinary' ? 1 : 2);
+    assert.equal(writes, mode === 'ordinary' || mode === 'credit-partial' ? 1 : 2);
     assert.equal(refreshes, waitForBulk ? 0 : writes);
     assert.equal(BigInt(await checkpoint()), batchEnd);
     const recorded = await copy();

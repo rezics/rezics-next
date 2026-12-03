@@ -149,6 +149,31 @@ const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
   SEMANTIC_LOCATOR_ADVANCED,
 ]);
 
+async function readDiscoverySubjectKeys(
+  pool: Pool,
+  { prefix, generation }: DiscoveryProjection['target'],
+  partition: number,
+  ids: readonly string[],
+): Promise<DiscoveryKey[]> {
+  const keys: DiscoveryKey[] = [];
+  for (let offset = 0; offset < ids.length; offset += 256) {
+    const rows = await withConnection(
+      pool,
+      async (client) =>
+        (
+          await client.query<{ id: string; route: number; kind: string }>(
+            `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
+             UNION SELECT source_id::text,route,kind FROM search.discovery_copy WHERE prefix=$4 AND generation=$5
+             AND route >= $1 AND route < $2 AND source_id=ANY($3::uuid[]) AND kind <> 'account'`,
+            [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
+          )
+        ).rows,
+    );
+    keys.push(...rows.map((row): DiscoveryKey => ({ owner: 'semantic', ...row })));
+  }
+  return keys;
+}
+
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   return {
@@ -230,28 +255,24 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             id,
             route: routeOf(id)!,
           }));
-          const ids = [...subjects];
-          for (let offset = 0; offset < ids.length; offset += 256) {
-            const chunk = ids.slice(offset, offset + 256);
-            const rows = await withConnection(
-              pool,
-              async (client) =>
-                (
-                  await client.query<{ id: string; route: number; kind: string }>(
-                    `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
-           UNION SELECT source_id::text,route,kind FROM search.discovery_copy WHERE prefix=$4 AND generation=$5
-           AND route >= $1 AND route < $2 AND source_id=ANY($3::uuid[]) AND kind <> 'account'`,
-                    [
-                      partition * 16,
-                      (partition + 1) * 16,
-                      chunk,
-                      projection.target.prefix,
-                      projection.target.generation,
-                    ],
-                  )
-                ).rows,
-            );
-            keys.push(...rows.map((row): DiscoveryKey => ({ owner: 'semantic', ...row })));
+          let dependents: readonly DiscoveryKey[] = [];
+          if (subjects.size) {
+            const ids = [...subjects];
+            // Both readers use the captured IDs. The native kind and old copy keys are only
+            // needed when assembling the writes. Keep the grant until their SQL has released.
+            const readReverse = Promise.resolve().then(() => projection.creditDependents({ creators: ids }));
+            let completedReverse: PromiseSettledResult<readonly DiscoveryKey[]> | undefined;
+            const reverse = Promise.allSettled([readReverse]).then(([result]) => (completedReverse = result));
+            const [local] = await Promise.allSettled([
+              readDiscoverySubjectKeys(pool, projection.target, partition, ids),
+            ]);
+            // Drain either failure before releasing the admitted home. Only a pending transport
+            // can yield the grant, after the native lookup has finished with its connection.
+            const remote = completedReverse ?? (await awaitRelayTransport(pool, () => reverse));
+            if (local.status === 'rejected') throw local.reason;
+            if (remote.status === 'rejected') throw remote.reason;
+            keys.push(...local.value);
+            dependents = remote.value;
           }
           // A changed Subject can be a creator: every indexed work citing it re-projects, even in another partition.
           const byHome = new Map<number, DiscoveryKey[]>([[partition, keys]]);
@@ -263,10 +284,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               else byHome.set(home, [dependent]);
             }
           }
-          // The outbox and key reads have released their connections. This reverse
-          // lookup only visits OpenSearch; reacquire the grant before applying its result.
-          if (subjects.size)
-            collect(await awaitRelayTransport(pool, () => projection.creditDependents({ creators: ids })));
+          collect(dependents);
           // An activated release can change every credited name's release stamp. Only its own partition's relay
           // sees the event, so each stale work is refreshed once for the whole family.
           for (const envelope of envelopes)

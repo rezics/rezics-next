@@ -29,13 +29,15 @@ test('credit invalidations project every dependent in its own home before the so
   const linked = Array.from({ length: 32 }, () => work(partition + 1));
   const requests: Array<{ home: number; keys: readonly DiscoveryKey[]; floor: bigint }> = [];
   let readingWithoutGrant = false;
+  let finishReverse: (() => void) | undefined;
   let fail = true;
   const projection = {
     target: { prefix: 'credit-relay-', generation: 1 },
     async creditDependents(query: { creators: string[] } | { staleRelease: string }) {
       if ('creators' in query) {
-        expect(readingWithoutGrant).toBe(true);
+        expect(readingWithoutGrant).toBe(false);
         expect(query.creators).toEqual([creator]);
+        await new Promise<void>((resolve) => (finishReverse = resolve));
         return [first, last, local, ...linked];
       }
       expect(readingWithoutGrant).toBe(false);
@@ -67,6 +69,8 @@ test('credit invalidations project every dependent in its own home before the so
         expect(readingWithoutGrant).toBe(false);
         readingWithoutGrant = true;
         try {
+          expect(finishReverse).toBeDefined();
+          finishReverse?.();
           return await read();
         } finally {
           readingWithoutGrant = false;
