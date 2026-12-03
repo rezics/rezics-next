@@ -599,6 +599,15 @@ export function searchRoutes<App>(
                     access: ownerAccess,
                     actor,
                     deadline: job.deadline,
+                    ...(needsAdvanced && actor.kind === 'anonymous'
+                      ? {
+                          bookOwnerAdmission: {
+                            job,
+                            wait: permit,
+                            admit: (work) => admission.run('normal', job, work),
+                          },
+                        }
+                      : {}),
                     ...(body.languages === undefined ? {} : { languages: body.languages }),
                     descriptions: body.descriptions === true,
                     ...(body.spoilerThreshold === undefined
