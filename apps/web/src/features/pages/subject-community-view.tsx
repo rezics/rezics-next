@@ -43,6 +43,7 @@ import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectReviewRow } from './subject-review-row';
+import { rememberBookReviewReturn, restoreBookReviewReturn } from './subject-review-history';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import {
   GLOBAL,
@@ -462,6 +463,7 @@ export function SubjectCommunityRegion({
       threads: region.threads.map(({ actions: _actions, viewerReaction: _viewerReaction, ...thread }) => thread),
     };
   }
+  const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<EventTarget | null>(null);
   useLayoutEffect(() => {
@@ -469,6 +471,10 @@ export function SubjectCommunityRegion({
     if (isDomElement(focused.current) && !focused.current.isConnected && document.activeElement === document.body)
       heading.current?.focus();
   }, [reading.key, reading.available]);
+  useLayoutEffect(() => {
+    if (bookReviews && paged && currentHref && section.current && heading.current && reading.isCurrent())
+      restoreBookReviewReturn(currentHref, section.current, heading.current);
+  }, [bookReviews, paged, currentHref, reading.key, reading.available]);
   const review = kind === 'review';
   const title =
     bookReviews && !paged
@@ -534,6 +540,7 @@ export function SubjectCommunityRegion({
   });
   return (
     <section
+      ref={section}
       id={communityRegionAnchor(id)}
       data-slot={review ? 'review-list' : 'thread-list'}
       data-state={state}
@@ -546,6 +553,11 @@ export function SubjectCommunityRegion({
         if (!reading.available || !reading.isCurrent() || (privateControl && !viewerActionsCurrent)) {
           event.preventDefault();
           event.stopPropagation();
+          return;
+        }
+        if (bookReviews && paged && currentHref && isDomElement(target)) {
+          const link = target.closest<HTMLAnchorElement>('a[data-book-review-return][href]');
+          if (link) rememberBookReviewReturn(currentHref, link, event.nativeEvent);
         }
       }}
       onFocusCapture={(event) => {

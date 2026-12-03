@@ -396,9 +396,21 @@ export const SignedOutNavigationInteraction: Story = {
     await bookReady(context);
     await expect(within(context.canvasElement).queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
     await visit(context, 'reviews');
-    await expect(
-      await within(context.canvasElement).findByRole('link', { name: 'A city worth getting lost in' }),
-    ).toBeVisible();
+    const title = 'A city worth getting lost in';
+    const search = () => within(context.canvasElement).getByRole('searchbox', { name: m.subject_book_review_search() });
+    const review = () =>
+      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!).findByRole('link', {
+        name: title,
+        exact: true,
+      });
+    await userEvent.type(search(), title.toUpperCase() + '{Enter}');
+    await waitFor(() => expect(search()).toHaveValue(title.toLowerCase()));
+    (await review()).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await within(context.canvasElement).findByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await historyTo(context, 'back', 'reviews');
+    await expect(search()).toHaveValue(title.toLowerCase());
+    await expect(await review()).toHaveFocus();
     await visit(context, 'overview');
   },
 };
