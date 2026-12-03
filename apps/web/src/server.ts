@@ -67,6 +67,7 @@ import { configuredKernelOrigin, kernelClient } from './kernel/client';
 import { createHostedCatalogueApi } from './books/reader/native-api';
 import { createNonce, requestNonce } from './security/nonce.ts';
 import { adaptUnavailableDocument } from './shell/dependency-recovery/document';
+import { adaptSettingsSignInDocument } from './session/settings-sign-in-document';
 import {
   baseLocale,
   defineCustomServerStrategy,
@@ -730,9 +731,10 @@ async function pageRedirect(request: Request, url: URL): Promise<Response | unde
 async function siteRequest(request: Request): Promise<Response> {
   const pathname = new URL(request.url).pathname;
   // Server function RPCs are locale-neutral and must reach Start at their root endpoint.
-  const response = pathname.startsWith('/_serverFn/')
+  const rendered = pathname.startsWith('/_serverFn/')
     ? await fetchHandler(request)
     : await paraglideMiddleware(request, () => fetchHandler(request));
+  const response = adaptSettingsSignInDocument(request, rendered);
   const headers = new Headers(response.headers);
   // Native result directives survive to the public cache classifier. Mutable redirects always resolve afresh.
   if (!isPublicCacheRender(request) || (response.status >= 300 && response.status < 400))

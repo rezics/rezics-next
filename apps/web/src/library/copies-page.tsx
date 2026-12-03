@@ -5,7 +5,7 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useLayoutEffect, useId, useState, useRef, type FormEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useId, useState, useRef, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { getLocale } from '../paraglide/runtime.js';
@@ -906,6 +906,7 @@ export function CopyForm({
 export function CopyRow({
   as = 'li',
   copy,
+  canOpen,
   onEdit,
   ratio,
   returnTo,
@@ -914,6 +915,7 @@ export function CopyRow({
 }: {
   as?: 'li' | 'div';
   copy: CopyItem;
+  canOpen?: () => boolean;
   onEdit?: (launcher: HTMLButtonElement | null) => void;
   ratio: CoverRatio;
   returnTo?: string | undefined;
@@ -942,6 +944,9 @@ export function CopyRow({
       .at(-1)
       ?.replace(/^./u, (letter) => letter.toLocaleUpperCase(locale())) ??
     '';
+  const guardOpen = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!canOpen?.()) event.preventDefault();
+  };
   return (
     <ContentItem
       as={as}
@@ -1022,6 +1027,19 @@ export function CopyRow({
       trailing={
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
           {comparison ? <CopyInventorySelect {...comparison} title={title} /> : null}
+          {canOpen?.() ? (
+            <Link
+              to="/library/copies/$id"
+              params={{ id: copy.id }}
+              preload={false}
+              className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+              onClick={guardOpen}
+              onAuxClick={guardOpen}
+              onContextMenu={guardOpen}
+            >
+              {m.library_copy_open_exact()}
+            </Link>
+          ) : null}
           {onEdit ? (
             <Menu
               title={m.library_copy_more_actions()}
@@ -1461,6 +1479,7 @@ function LoadedCopiesPage({
               <CopyRow
                 key={`${copy.id}:${copy.revision}`}
                 copy={copy}
+                canOpen={() => currentPage('copy.get')}
                 ratio={rowRatio([copy.subject])}
                 returnTo={returnTo}
                 comparison={{

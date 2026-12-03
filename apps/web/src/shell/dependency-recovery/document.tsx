@@ -11,6 +11,7 @@ import {
   safeRecoveryReturn,
 } from '../../session/unavailable';
 import { securityHeaders } from '../../security/headers.ts';
+import { isDocumentNavigation } from '../../security/document-navigation';
 import { createNonce } from '../../security/nonce.ts';
 import { preferencesBootstrap } from '../preferences-script';
 import { routeRetry, safeRetryAfter } from '../error-state';
@@ -26,22 +27,6 @@ export type DocumentRecoveryOptions = {
   issuer?: string;
   development?: boolean;
 };
-
-function isHtmlAccept(request: Request): boolean {
-  return (request.headers.get('accept') ?? '').split(',').some((entry) => {
-    const [type, ...parameters] = entry.trim().toLowerCase().split(';');
-    if (type !== 'text/html' && type !== 'application/xhtml+xml') return false;
-    const quality = parameters.find((parameter) => parameter.trim().startsWith('q='));
-    return quality === undefined || Number(quality.trim().slice(2)) > 0;
-  });
-}
-
-function isDocumentNavigation(request: Request): boolean {
-  const mode = request.headers.get('sec-fetch-mode');
-  const destination = request.headers.get('sec-fetch-dest');
-  if (mode !== null || destination !== null) return mode === 'navigate' && destination === 'document';
-  return isHtmlAccept(request);
-}
 
 function formDocumentNavigation(request: Request): boolean {
   const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
