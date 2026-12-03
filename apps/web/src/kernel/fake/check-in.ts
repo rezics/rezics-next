@@ -78,8 +78,12 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/me/realms',
     story: ({ request }) => {
-      if (!fixtureFor(request)) return;
-      return { status: 200, ...interfaceInventory(interfaceCursors.member) };
+      const fixture = fixtureFor(request);
+      if (!fixture) return;
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      const first = fixture.scenario === 'attendance-only' ? interfaceCursors.sparse : interfaceCursors.member;
+      const page = interfaceInventory(cursor ?? first);
+      return page ? { status: 200, ...page } : { status: 400, code: 'invalid_request' };
     },
   },
   ...(['GET', 'POST'] as const).map((method): FakeRoute => ({
