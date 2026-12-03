@@ -37,6 +37,8 @@ const authors = [
     avatar: null,
   },
 ];
+const questionAuthor = { ...authors[0]!, id: id(23) };
+const questionAuthors = [...authors, questionAuthor];
 type SuppliedReactions = { reactions: { like: number }; viewerReaction: null };
 type AvailablePost = Extract<ReadingPageResponse['thread']['firstPost'], { availability: 'available' }> &
   SuppliedReactions;
@@ -177,7 +179,7 @@ export const questionThread = questionOpening(
   5,
   'Which translation keeps the repeated line?',
   'I found two translations in the library. Which translation repeats the line at the end of each visit?',
-  storyViewerId,
+  questionAuthor.id,
 );
 export const unansweredQuestionThread = questionOpening(
   6,
@@ -425,7 +427,8 @@ function questionWindow(request: Request) {
 }
 
 function card(value: Thread, signedIn: boolean, index: number): BoardPageResponse['threads'][number] {
-  const author = authors.find((item) => item.id === value.authorId)!;
+  const sourceAuthors = value.boardId === questionBoardId ? questionAuthors : authors;
+  const author = sourceAuthors.find((item) => item.id === value.authorId)!;
   return {
     thread: value,
     target: { kind: 'thread', id: value.id, boardId: value.boardId },
@@ -571,7 +574,11 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
         return index < largeThreadReplyCount ? largeThreadReply(index) : savedReplies[index - largeThreadReplyCount]!;
       })
     : [...replies, ...savedReplies];
-  const page = authoredReadingPage(value, cursor === conversationThreadCursor ? [] : currentReplies, authors);
+  const page = authoredReadingPage(
+    value,
+    cursor === conversationThreadCursor ? [] : currentReplies,
+    isQuestion ? questionAuthors : authors,
+  );
   page.query.cursor = cursor;
   page.viewer = viewerId ? { kind: 'account', id: viewerId } : { kind: 'anonymous' };
   page.replies.next = largeThread

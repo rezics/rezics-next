@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
   questionBoardAnsweredCursor,
   questionBoardId,
@@ -148,7 +149,13 @@ async function acceptAndReplaceAnswer(
 }
 
 export const AuthorAcceptsAndReplacesAnswer: Story = {
-  args: { visitor: 'Signed In', credentialMode: 'session', path: threadHref(questionThread) },
+  args: {
+    visitor: 'Signed In',
+    accountId: questionThread.authorId,
+    credentialMode: 'session',
+    path: threadHref(questionThread),
+    prepareFixture: prepareStoryServerRequests,
+  },
   beforeEach: () => resetQuestionExamples(),
   play: (context) => acceptAndReplaceAnswer(context),
 };
