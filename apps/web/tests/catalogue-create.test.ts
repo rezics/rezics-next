@@ -59,7 +59,11 @@ test('Create a real catalogue subject from an admitted Type through the existing
   expect(result).toEqual({
     ok: true,
     id: catalogueCreatedId,
-    reader: { state: 'ready', href: `/en/subjects/${catalogueCreatedId}/a-new-film` },
+    reader: {
+      state: 'ready',
+      href: `/en/subjects/${catalogueCreatedId}/a-new-film`,
+      identity: { id: catalogueCreatedId, type: 'schema:Movie', label: 'A new film' },
+    },
   });
   expect(fixture.calls).toEqual([
     {

@@ -3,6 +3,7 @@ import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { CreateSubjectLifetime, CreateSubjectProfileDraft, hasInitialDraft } from './create-subject-lifetime';
 import { LiteraryProfileEntry } from './literary-profile-entry';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { LoaderCircle } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -18,6 +19,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { readWithin } from '../../kernel/read-deadline';
 import { PageHeading } from '../../shell/page-heading';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { DefinitionMeaning } from './definition-meaning';
@@ -52,11 +54,13 @@ import {
 } from './generic-create-facts-view';
 import {
   initialTerms,
+  type CreateAcknowledgement,
   type CreateFailure,
   type CreateResult,
   type CreateSubjectCommand,
   type CreateTransport,
   type CreateType,
+  type DeferredCreateResult,
   type TermDraft,
 } from './create-subject';
 import {
@@ -70,6 +74,11 @@ import {
 
 type Session = 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
 type Created = Extract<CreateResult, { ok: true }>;
+export type CreateFormTransport = Omit<CreateTransport, 'submit'> & {
+  submit: (command: CreateSubjectCommand) => Promise<CreateResult | DeferredCreateResult>;
+};
+// A dropped response stream can leave the decoded reader promise pending.
+const createdReaderFrameTimeout = 10_000;
 type CreateItemReview = {
   item: InitialSubject;
   fingerprint: string;
@@ -186,6 +195,7 @@ function CreateSubjectFormLive({
   transport,
   onNavigate,
   profile,
+  onAcknowledged,
   onCreated,
   navigation,
   typeAdmission,
@@ -231,8 +241,9 @@ function CreateSubjectFormLive({
   };
   locale: string;
   session: Session;
-  transport: CreateTransport;
+  transport: CreateFormTransport;
   onNavigate: (href: string) => void;
+  onAcknowledged?: (id: string) => void;
   onCreated?: (result: Created) => void;
   /** A containing workspace composes creation state into its shared departure decision. */
   navigation?: (state: Parameters<typeof CreateSubjectLifetime>[0]) => ReactNode;
@@ -342,11 +353,12 @@ function CreateSubjectFormLive({
     setFailure(result);
   }
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<Created | undefined>(() =>
+  const [created, setCreated] = useState<CreateAcknowledgement | Created | undefined>(() =>
     restoredAcknowledgementId
       ? { ok: true, id: restoredAcknowledgementId, reader: { state: 'unavailable' } }
       : undefined,
   );
+  const createdReader = created && 'reader' in created ? created.reader : undefined;
   const [itemReview, setItemReview] = useState<CreateItemReview>();
   const confirmed = useRef(!!restoredAcknowledgementId);
   function invalidateReview() {
@@ -369,6 +381,11 @@ function CreateSubjectFormLive({
     retireOutcomeIntent();
     keyboardActivation.current = null;
     onNavigate(href);
+  }
+  function showCreatedReader(result: Created) {
+    setCreated(result);
+    onCreated?.(result);
+    if (result.reader.state === 'ready') navigateTo(result.reader.href);
   }
   useLayoutEffect(() => {
     outcomeIntent.current = null;
@@ -618,7 +635,7 @@ function CreateSubjectFormLive({
     if (
       running.current ||
       session !== 'signed-in' ||
-      created ||
+      confirmed.current ||
       failure?.reason === 'conflict' ||
       definitionsBlocked ||
       (directIdentityIntake && (!identityKey || identityConfirmation?.key !== identityKey))
@@ -729,9 +746,16 @@ function CreateSubjectFormLive({
       if (result.ok) {
         outcomeCommitted = true;
         confirmed.current = true;
-        setCreated(result);
-        onCreated?.(result);
-        if (result.reader.state === 'ready') navigateTo(result.reader.href);
+        const { reader, ...acknowledgement } = result;
+        setCreated(acknowledgement);
+        onAcknowledged?.(acknowledgement.id);
+        if ('then' in reader) {
+          setBusy(false);
+          const current = await readWithin(() => reader, undefined, createdReaderFrameTimeout).catch(() => ({
+            state: 'unavailable' as const,
+          }));
+          if (lifetime.active()) showCreatedReader({ ...acknowledgement, reader: current });
+        } else showCreatedReader({ ...acknowledgement, reader });
       } else {
         outcomeCommitted = true;
         reject(result);
@@ -751,11 +775,11 @@ function CreateSubjectFormLive({
       }
     } catch {
       if (!lifetime.active()) return;
-      if (postStarted) {
+      if (postStarted && !confirmed.current) {
         outcomeCommitted = true;
         unresolvedDelivery.current = true;
         setFailure({ ok: false, reason: 'unavailable' });
-      } else setDirectoryCheckError('unavailable');
+      } else if (!postStarted) setDirectoryCheckError('unavailable');
     } finally {
       if (!outcomeCommitted && intent && outcomeIntent.current === intent) outcomeIntent.current = null;
       if (!lifetime.active()) return;
@@ -776,9 +800,7 @@ function CreateSubjectFormLive({
       const reader = await transport.read(created.id);
       if (!lifetime.active()) return;
       outcomeCommitted = true;
-      setCreated({ ...created, reader });
-      onCreated?.({ ...created, reader });
-      if (reader.state === 'ready') navigateTo(reader.href);
+      showCreatedReader({ ...created, reader });
     } catch {
       if (!lifetime.active()) return;
       outcomeCommitted = true;
@@ -839,18 +861,23 @@ function CreateSubjectFormLive({
           <p className="min-w-0 break-all">
             {m.people_profile_created_id({}, options)} <code className="select-all">{created.id}</code>
           </p>
-          {created.reader.state === 'ready' ? (
-            <a href={created.reader.href} className={buttonVariants()}>
+          {!createdReader ? (
+            <Button type="button" disabled aria-busy="true">
+              <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
+              {m.catalogue_create_open({}, options)}
+            </Button>
+          ) : createdReader.state === 'ready' ? (
+            <a href={createdReader.href} className={buttonVariants()}>
               {m.catalogue_create_open({}, options)}
             </a>
           ) : (
             <>
               <p>
-                {created.reader.state === 'concealed'
+                {createdReader.state === 'concealed'
                   ? m.catalogue_create_concealed({}, options)
-                  : created.reader.state === 'stale'
+                  : createdReader.state === 'stale'
                     ? m.catalogue_create_reader_stale({}, options)
-                    : created.reader.state === 'denied'
+                    : createdReader.state === 'denied'
                       ? m.catalogue_create_reader_denied({}, options)
                       : m.catalogue_create_reader_unavailable({}, options)}
               </p>

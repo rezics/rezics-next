@@ -3,8 +3,8 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
 import type { SessionEnv } from '../../session/client';
-import type { InitialSubject, CreateResult } from './create-subject';
-import { createSubjectRecord } from './create-subject-request';
+import type { InitialSubject, DeferredCreateResult } from './create-subject';
+import { createSubjectRecordWithDeferredReader } from './create-subject-request';
 import {
   correctionProperty,
   creationStatement,
@@ -95,10 +95,10 @@ export async function createLiteraryWork(
   command: LiteraryCommand,
   locale: string,
   preparedAuthorization?: string,
-): Promise<CreateResult> {
+): Promise<DeferredCreateResult> {
   const metadata = await readLiteraryProfile(client);
   if (!metadata.ok) return { ok: false, reason: 'unavailable' };
   const errors = validateLiteraryItem(metadata.release, command.item, locale);
   if (errors.length) return { ok: false, reason: 'invalid', errors, refreshDefinitions: true };
-  return createSubjectRecord(client, request, env, command, locale, preparedAuthorization);
+  return createSubjectRecordWithDeferredReader(client, request, env, command, locale, preparedAuthorization);
 }
