@@ -404,6 +404,54 @@ test('a transferred public Board and its signed-in reload can share a counter wi
   }
 });
 
+test('an anonymous Board recovers after the session changes during a route commit', async () => {
+  calls.length = 0;
+  await setLocale('en', { reload: false });
+  const session = { state: 'signed-out', csrfToken: null } as const;
+  const client = makeQueryClient(session);
+  const router = makeRouter(client, { id: boardA, mode: 'anonymous', session });
+  const host = window.document.createElement('main') as unknown as HTMLElement;
+  window.document.body.append(host);
+  const root = createRoot(host);
+  const currentPage = () => router.stores.matches.get().at(-1)?.loaderData as BoardPageLoadResult | undefined;
+  try {
+    const { pending: initial } = await start(() => router.load());
+    await resolveRead(0, 'Initial window');
+    await initial;
+    await act(async () => root.render(app(client, router)));
+    visible(host, 'Initial window');
+
+    let supersededCaller: string | undefined;
+    let loadingAtReplacement = false;
+    const stop = router.subscribe('onLoad', () => {
+      stop();
+      loadingAtReplacement = router.state.isLoading;
+      supersededCaller = currentPage()?.caller.id;
+      // Install the signed-out observation after the next page has finished reading, before it mounts.
+      client.setQueryData(sessionQuery.queryKey, { ...session, subject: null });
+    });
+    const { pending: navigation } = await start(() =>
+      router.navigate({ to: '/boards/$id', params: { id: boardA }, search: { sort: 'hot' } }),
+    );
+    expect(calls[1]?.input).toEqual({ id: boardA, sort: 'hot', credentialMode: 'anonymous' });
+    await resolveRead(1, 'Hot window');
+    await act(async () => {
+      await navigation;
+    });
+
+    expect(loadingAtReplacement).toBe(true);
+    expect(supersededCaller).toBeDefined();
+    expect(currentPage()?.caller.id).not.toBe(supersededCaller);
+    expect(calls).toHaveLength(2);
+    visible(host, 'Hot window');
+    absent(host, 'Initial window');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    client.clear();
+  }
+});
+
 test('Complete Board listing page caller lifetime through actual route/query/render composition', async () => {
   calls.length = 0;
   await setLocale('en', { reload: false });

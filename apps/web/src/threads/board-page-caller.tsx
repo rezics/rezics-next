@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { QueryClientContext } from '@tanstack/react-query';
-import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
 import {
   createElement,
   useContext,
@@ -886,6 +886,7 @@ function BoardPageVisit({
 }) {
   const client = useContext(QueryClientContext);
   const router = useRouter();
+  const isLoading = useRouterState({ select: (state) => state.isLoading });
   const [caller] = useState(() => (client ? currentCallerForResult(client, result, input) : undefined));
   const lifecycle = useCallerLifecycle(caller, input);
   const source = useMemo(() => {
@@ -910,12 +911,12 @@ function BoardPageVisit({
 
   useEffect(() => {
     const needsCurrentVisit = refreshForSession || (!lifecycle.current && (lifecycle.reason === 'session' || !caller));
-    if (!needsCurrentVisit || router.state.isLoading) return;
+    if (!needsCurrentVisit || isLoading) return;
     const key = `${result.caller?.id ?? 'missing'}:${lifecycle.reason ?? 'missing'}`;
     if (reloadFor.current === key) return;
     reloadFor.current = key;
     void router.invalidate();
-  }, [caller, lifecycle.current, lifecycle.reason, refreshForSession, result.caller?.id, router]);
+  }, [caller, isLoading, lifecycle.current, lifecycle.reason, refreshForSession, result.caller?.id, router]);
 
   if (
     !lifecycle.current &&
