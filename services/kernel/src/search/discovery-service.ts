@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import type { FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import { snapshotReadActor } from '../request/access.ts';
+import { withRequestDeadline } from '../request/deadline.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { compileText, type TextNode } from './text.ts';
 import { boundMatchEvidencePage, compileMatchEvidence } from './match-evidence.ts';
@@ -42,6 +43,7 @@ import type {
   DiscoveryReadContext,
   DiscoveryRegistry,
   DiscoveryOwnerRegistry,
+  DiscoveryOmittedKind,
   DiscoveryUnionHit,
   DiscoveryConsumerQuery,
   DiscoveryEngineHit,
@@ -151,6 +153,7 @@ type DiscoveryConfiguration = {
     registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>;
     release: FilterRelease;
     digest: string;
+    observeOmittedKinds?(): Promise<readonly DiscoveryOmittedKind[]>;
   }>;
   readTerminal?(
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
@@ -379,7 +382,7 @@ function executeDiscoverySearch(
 ): DiscoverySearch {
   const disclosure = config.disclosure ?? { finishDiscoveryDisclosure, revalidateOwnerCurrentSummaries };
   const execute: DiscoverySearch = async (principal, request, context) => {
-    const { registry, release, digest } = await config.resolve(request);
+    const { registry, release, digest, observeOmittedKinds } = await config.resolve(request);
     // Directory capability is advertised on a ready Collection adapter. An omitted producer must not
     // reach filter admission or enumeration: missing Commerce listing operands are readiness.
     if (request.collectionDirectory !== undefined && !hasCollectionDirectoryCapability(registry)) throw ready();
@@ -419,19 +422,20 @@ function executeDiscoverySearch(
           });
     if (taggedWork?.execution === 'preparing') throw ready();
     const taggedScanBound = taggedWorkHitScanBound(taggedWork, admitted.limit);
-    const registryDigest = createHash('sha256')
-      .update(
-        canonicalize({
-          directory: kindDirectory.map(({ kind, metadata }) => ({
-            kind,
-            domains: registry.domains?.(kind) ??
-              registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-            metadata,
-          })),
-          omitted: registry.omittedKinds ?? [],
-        })!,
-      )
-      .digest('hex');
+    const digestRegistry = (omitted: readonly DiscoveryOmittedKind[]) =>
+      createHash('sha256')
+        .update(
+          canonicalize({
+            directory: kindDirectory.map(({ kind, metadata }) => ({
+              kind,
+              domains: registry.domains?.(kind) ??
+                registry.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
+              metadata,
+            })),
+            omitted,
+          })!,
+        )
+        .digest('hex');
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,
@@ -442,6 +446,11 @@ function executeDiscoverySearch(
     const prepare = (job: PublicFilterConsumerJob) =>
       config.prepare ? config.prepare(job) : config.consumer.repairStep(job, nativeContext);
     let coverage = openPublicFilterCoveragePage(config.consumer, nativeContext);
+    const knownOmissions = registry.omittedKinds ?? [];
+    const omittedObservation =
+      observeOmittedKinds && withRequestDeadline(context.deadline, async () => observeOmittedKinds());
+    void omittedObservation?.catch(() => {});
+    let checkedRegistryDigest = omittedObservation ? undefined : digestRegistry(knownOmissions);
     try {
       let queried!: PublicFilterQueriedObservation;
       let observationOpened = false;
@@ -469,7 +478,8 @@ function executeDiscoverySearch(
           terminalDirectory = { generation: token.generation, scope: token.after[4] };
         } else if (token.after.length === 4) kindPhysical = token.after[3];
         else throw invalid('/kindPage/cursor');
-        if (token.after[0] !== digest || token.after[1] !== registryDigest)
+        checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+        if (token.after[0] !== digest || token.after[1] !== checkedRegistryDigest)
           throw new ProblemError('search_restart_required');
         kindAfter = token.after[2];
       }
@@ -477,7 +487,8 @@ function executeDiscoverySearch(
         const token = await decodeDiscoveryCursor(config.keys, binding, request.cursor, now);
         if (!token.ok)
           throw token.reason === 'expired' ? new ProblemError('search_restart_required') : invalid('/cursor');
-        if (token.state.release !== digest || token.state.registry !== registryDigest)
+        checkedRegistryDigest ??= digestRegistry(await (omittedObservation ?? knownOmissions));
+        if (token.state.release !== digest || token.state.registry !== checkedRegistryDigest)
           throw new ProblemError('search_restart_required');
         if (admitted.collectionDirectory) {
           // Directory pages recapture the identity frontier so newly eligible rows sort globally.
@@ -997,6 +1008,8 @@ function executeDiscoverySearch(
             aggregateProof,
             witnesses: kindWitnesses,
           });
+          const omitted = omittedObservation ? await omittedObservation : knownOmissions;
+          const registryDigest = checkedRegistryDigest ?? digestRegistry(omitted);
           const observed = terminal ? await config.terminalAsOf!(terminal) : await config.asOf(queried);
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
@@ -1007,7 +1020,7 @@ function executeDiscoverySearch(
                   (hit.summary.kind === 'subject' ? { state: 'absent' as const } : { state: 'unsupported' as const }),
               })),
             ),
-            kinds: { values, next: null, omitted: [...(registry.omittedKinds ?? [])] },
+            kinds: { values, next: null, omitted: [...omitted] },
             applicability: discoveryFilterApplicability(registry, selectedKindsForApplicability(admitted.filter)),
             next: null,
             ...(typeof observed === 'string'
@@ -1107,7 +1120,11 @@ function executeDiscoverySearch(
         }
       }
     } finally {
-      await coverage.dispose();
+      try {
+        await coverage.dispose();
+      } finally {
+        await omittedObservation?.catch(() => {});
+      }
     }
   };
   return async (...args) => {

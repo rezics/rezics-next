@@ -17,6 +17,7 @@ export const SECOND_SCOPE_PUBLIC_METADATA_KINDS = Object.freeze(['collection', '
 export async function classifyDiscoveryMetadataProducers(
   producers: DiscoveryMetadataProducers,
   purpose?: 'population',
+  kinds: readonly DiscoveryMetadataKind[] = SECOND_SCOPE_PUBLIC_METADATA_KINDS,
 ): Promise<{
   availableKinds: DiscoveryMetadataKind[];
   omittedKinds: DiscoveryProducerOmission[];
@@ -25,7 +26,7 @@ export async function classifyDiscoveryMetadataProducers(
   const witnesses: Record<string, Extract<SpaceDiscoveryDependencyReadiness, { state: 'ready' }>> = {};
   const availableKinds: DiscoveryMetadataKind[] = [];
   const omittedKinds: DiscoveryProducerOmission[] = [];
-  for (const kind of SECOND_SCOPE_PUBLIC_METADATA_KINDS) {
+  for (const kind of kinds) {
     const producer = producers[kind];
     if (!producer) {
       omittedKinds.push({ kind, state: 'unavailable' });

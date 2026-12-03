@@ -3,8 +3,12 @@ import { readRelease, verifiedBaseRelease } from '../semantic/definition-release
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryGeneration } from './generations.ts';
-import { classifyDiscoveryMetadataProducers } from './discovery-readiness.ts';
-import type { DiscoveryCapabilityWitnesses } from './discovery-readiness.ts';
+import {
+  classifyDiscoveryMetadataProducers,
+  SECOND_SCOPE_PUBLIC_METADATA_KINDS,
+  type DiscoveryCapabilityWitnesses,
+  type DiscoveryProducerOmission,
+} from './discovery-readiness.ts';
 import type {
   DiscoveryMetadataKind,
   DiscoveryMetadataProducer,
@@ -144,9 +148,51 @@ export async function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: stri
   if (selected?.scope) return { ...selected, scope: selected.scope };
 }
 
+type DiscoveryOwners = Pick<DiscoveryProducerEntry, 'ownerAdapters' | 'metadataProducers'>;
+
+function discoveryOmissions(
+  omitted: readonly DiscoveryProducerOmission[],
+  readyOutsideView: readonly DiscoveryMetadataKind[],
+): readonly DiscoveryOmittedKind[] {
+  const states = new Map(omitted.map(({ kind, state }) => [kind, state]));
+  return Object.freeze([
+    ...SECOND_SCOPE_PUBLIC_METADATA_KINDS.flatMap((kind) => {
+      const state = states.get(kind);
+      return state ? [{ id: kind, labels: DISCOVERY_OWNER_METADATA[kind].labels, state }] : [];
+    }),
+    ...readyOutsideView.map((kind) => ({
+      id: kind,
+      labels: DISCOVERY_OWNER_METADATA[kind].labels,
+      state: 'preparing' as const,
+    })),
+  ]);
+}
+
+function bindDiscoveryOwnerAdapters(
+  producers: DiscoveryOwners,
+  available: ReadonlySet<DiscoveryMetadataKind>,
+  witnesses: DiscoveryCapabilityWitnesses,
+) {
+  const metadataProducers = Object.freeze(
+    Object.fromEntries([...available].map((kind) => [kind, producers.metadataProducers[kind]!])) as Partial<
+      Record<DiscoveryMetadataKind, DiscoveryMetadataProducer>
+    >,
+  );
+  const capabilityWitnesses = Object.freeze(
+    Object.fromEntries(Object.entries(witnesses).filter(([kind]) => available.has(kind as DiscoveryMetadataKind))),
+  ) as DiscoveryCapabilityWitnesses;
+  const unavailable = Object.freeze({ readiness: 'unavailable' as const });
+  const ownerAdapters: DiscoveryOwnerAdapterSlots = Object.freeze({
+    collection: available.has('collection') ? producers.ownerAdapters.collection : unavailable,
+    review: available.has('review') ? producers.ownerAdapters.review : unavailable,
+    space: available.has('space') ? producers.ownerAdapters.space : unavailable,
+  });
+  return { ownerAdapters, metadataProducers, capabilityWitnesses };
+}
+
 /** Resolve readiness for the current registry and bind candidates to the published kind set. */
 export async function resolveDiscoveryOwnerAdapters(
-  producers: Pick<DiscoveryProducerEntry, 'ownerAdapters' | 'metadataProducers'>,
+  producers: DiscoveryOwners,
   publishedKinds?: readonly string[],
   purpose?: 'population',
 ): Promise<ResolvedDiscoveryOwnerAdapters> {
@@ -155,36 +201,26 @@ export async function resolveDiscoveryOwnerAdapters(
   const available = new Set(
     classification.availableKinds.filter((kind) => published === undefined || published.has(kind)),
   );
-  const omittedKinds: DiscoveryOmittedKind[] = [
-    ...classification.omittedKinds.map(({ kind, state }) => ({
-      id: kind,
-      labels: DISCOVERY_OWNER_METADATA[kind].labels,
-      state,
-    })),
-    ...classification.availableKinds
-      .filter((kind) => published !== undefined && !published.has(kind))
-      .map((kind) => ({ id: kind, labels: DISCOVERY_OWNER_METADATA[kind].labels, state: 'preparing' as const })),
-  ];
-  const metadataProducers = Object.freeze(
-    Object.fromEntries([...available].map((kind) => [kind, producers.metadataProducers[kind]!])) as Partial<
-      Record<DiscoveryMetadataKind, DiscoveryMetadataProducer>
-    >,
-  );
-  const capabilityWitnesses = Object.freeze(
-    Object.fromEntries(
-      Object.entries(classification.witnesses).filter(([kind]) => available.has(kind as DiscoveryMetadataKind)),
-    ),
-  ) as DiscoveryCapabilityWitnesses;
-  const unavailable = Object.freeze({ readiness: 'unavailable' as const });
-  const ownerAdapters: DiscoveryOwnerAdapterSlots = Object.freeze({
-    collection: available.has('collection') ? producers.ownerAdapters.collection : unavailable,
-    review: available.has('review') ? producers.ownerAdapters.review : unavailable,
-    space: available.has('space') ? producers.ownerAdapters.space : unavailable,
-  });
   return Object.freeze({
-    ownerAdapters,
-    metadataProducers,
-    omittedKinds: Object.freeze(omittedKinds),
-    capabilityWitnesses,
+    ...bindDiscoveryOwnerAdapters(producers, available, classification.witnesses),
+    omittedKinds: discoveryOmissions(
+      classification.omittedKinds,
+      classification.availableKinds.filter((kind) => !available.has(kind)),
+    ),
   });
+}
+
+/** Only owners admitted to the published corpus can delay first-page ranking. */
+export async function resolveFirstBookDiscoveryOwners(producers: DiscoveryOwners, publishedKinds: readonly string[]) {
+  const published = new Set(publishedKinds);
+  const inView = SECOND_SCOPE_PUBLIC_METADATA_KINDS.filter((kind) => published.has(kind));
+  const outsideView = SECOND_SCOPE_PUBLIC_METADATA_KINDS.filter((kind) => !published.has(kind));
+  const required = await classifyDiscoveryMetadataProducers(producers.metadataProducers, 'population', inView);
+  return {
+    ...bindDiscoveryOwnerAdapters(producers, new Set(required.availableKinds), required.witnesses),
+    async observeOmittedKinds() {
+      const outside = await classifyDiscoveryMetadataProducers(producers.metadataProducers, 'population', outsideView);
+      return discoveryOmissions([...required.omittedKinds, ...outside.omittedKinds], outside.availableKinds);
+    },
+  };
 }

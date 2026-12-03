@@ -29,6 +29,7 @@ import {
   readBookDiscoveryScope,
   readDiscoveryScope,
   resolveDiscoveryOwnerAdapters,
+  resolveFirstBookDiscoveryOwners,
 } from './discovery-owner-registry.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import type {
@@ -361,11 +362,14 @@ export function createDefaultDiscoverySearch(
       observe('allocation', book ? 'book-view' : enrollmentOnly ? 'no_active_generation' : 'active');
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-      const ownerAdapters = await resolveDiscoveryOwnerAdapters(
-        producers,
-        activeGeneration.metadataKinds,
-        enrollmentOnly || book ? 'population' : undefined,
-      );
+      const ownerAdapters =
+        book && !request.cursor && !request.kindPage?.cursor
+          ? await resolveFirstBookDiscoveryOwners(producers, book.metadataKinds)
+          : await resolveDiscoveryOwnerAdapters(
+              producers,
+              activeGeneration.metadataKinds,
+              enrollmentOnly || book ? 'population' : undefined,
+            );
       const missingKinds = activeGeneration.metadataKinds.filter((kind) => !ownerAdapters.metadataProducers[kind]);
       if (missingKinds.length) {
         observe('capability', missingKinds.includes('space') ? 'published_space_reader_missing' : 'capability_changed');
@@ -380,7 +384,7 @@ export function createDefaultDiscoverySearch(
         accountContext,
         ownerAdapters: ownerAdapters.ownerAdapters,
         accounts,
-        omittedKinds: ownerAdapters.omittedKinds,
+        ...('omittedKinds' in ownerAdapters && { omittedKinds: ownerAdapters.omittedKinds }),
       });
       const bound = () => {
         if (!operations) throw new Error('Discovery capture or retained resume must precede consumer work');
@@ -533,7 +537,11 @@ export function createDefaultDiscoverySearch(
             disclosureApplication,
           ),
         now: () => config.clock().getTime(),
-        resolve: async () => ({ ...current, registry }),
+        resolve: async () => ({
+          ...current,
+          registry,
+          ...('observeOmittedKinds' in ownerAdapters && { observeOmittedKinds: ownerAdapters.observeOmittedKinds }),
+        }),
         currentTextMatches: (target, subject, query) => textDisclosure(target).matchesText(subject, query),
         currentBookTextMatches: (target, subjects, query) => textDisclosure(target).matchesTexts(subjects, query),
         currentTextProjection: 'terms',

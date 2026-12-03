@@ -16,10 +16,16 @@ import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts'
 import { compileDiscoveryCapture, currentDiscoveryFilter } from '../../src/search/discovery-filter.ts';
 import { admitDiscoveryRequest, type MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
 import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
-import { encodeDiscoveryCursor } from '../../src/search/cursor.ts';
+import { decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from '../../src/search/cursor.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
-import type { DiscoveryEngineHit, DiscoveryReadContext, DiscoveryRegistry } from '../../src/search/discovery.ts';
+import type {
+  DiscoveryEngineHit,
+  DiscoveryOwnerAdapterSlots,
+  DiscoveryOwnerRegistry,
+  DiscoveryReadContext,
+  DiscoveryRegistry,
+} from '../../src/search/discovery.ts';
 import type {
   PublicCanonicalCaptureInput,
   PublicDiscoveryConsumerOperations,
@@ -63,7 +69,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function registry(): DiscoveryRegistry {
+function registry(ownerAdapters?: DiscoveryOwnerAdapterSlots): DiscoveryRegistry {
   return createDiscoveryRegistry({
     release: bundledRelease,
     semantic: {
@@ -105,7 +111,7 @@ function registry(): DiscoveryRegistry {
       labels: { en: 'Accounts' },
       icon: 'account',
     },
-    ownerAdapters: {
+    ownerAdapters: ownerAdapters ?? {
       collection: {
         readiness: 'ready',
         adapter: {
@@ -119,6 +125,22 @@ function registry(): DiscoveryRegistry {
       space: { readiness: 'unavailable' },
     },
   });
+}
+
+function registryFingerprint(directory: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>) {
+  return createHash('sha256')
+    .update(
+      canonicalize({
+        directory: discoveryKindDirectory(directory).map(({ kind, metadata }) => ({
+          kind,
+          domains: directory.domains?.(kind) ??
+            directory.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
+          metadata,
+        })),
+        omitted: directory.omittedKinds ?? [],
+      })!,
+    )
+    .digest('hex');
 }
 
 test('Collection directory selection is canonical and bound to its native cursor', () => {
@@ -405,21 +427,7 @@ test('capture-time mutation cannot change continuation selection or authenticate
 
   const original = liveRequest();
   const admitted = admitDiscoveryRequest(original, f.current, bundledRelease);
-  const directory = f.current as DiscoveryRegistry &
-    Partial<import('../../src/search/discovery.ts').DiscoveryOwnerRegistry>;
-  const registryDigest = createHash('sha256')
-    .update(
-      canonicalize({
-        directory: discoveryKindDirectory(directory).map(({ kind, metadata }) => ({
-          kind,
-          domains: directory.domains?.(kind) ??
-            directory.entries.find((entry) => entry.kind === kind)?.domains ?? ['text', 'kind'],
-          metadata,
-        })),
-        omitted: directory.omittedKinds ?? [],
-      })!,
-    )
-    .digest('hex');
+  const registryDigest = registryFingerprint(f.current);
   const consumer = {
     physicalTarget: 'discovery-unit',
     incarnation: 'incarnation',
@@ -581,7 +589,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     incarnation: 'allocation',
     state: 'active',
     capability: null,
-    metadataKinds: [],
+    metadataKinds: [] as Array<'review'>,
   };
   const consumer = {
     physicalTarget: 'own-discovery-g1',
@@ -590,6 +598,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     projectionGeneration: '1',
     meaningDigest: bundledDigest,
     readDefinition: 'definition',
+    catalogue: null,
   };
   const queried = { consumer, snapshot: { kind: 'pit' as const, observation: 'book-observation', pit: 'book-pit' } };
   const calls: string[] = [];
@@ -597,6 +606,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   let refuseCapability = false;
   let combinedClose = true;
   let rankedHits: DiscoveryEngineHit[] = [];
+  let queries = 0;
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
     captureDiscovery: unused,
@@ -617,6 +627,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       },
       query: unused,
       async queryDiscovery() {
+        queries++;
         return {
           status: 'queried',
           queried,
@@ -655,7 +666,10 @@ test('default Book Discovery finishes current authority before closing an exhaus
       digest: bundledDigest,
     }),
     spyOn(hydration, 'createNativeDiscoveryRegistry').mockImplementation(() => registry()),
-    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async () => registry()),
+    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async (_pool, _route, _source, options) => ({
+      ...registry(options?.ownerAdapters),
+      ...(options?.omittedKinds && { omittedKinds: options.omittedKinds }),
+    })),
     spyOn(publicRuntime, 'createDefaultPublicFilterRuntime').mockImplementation((config) => ({
       ...createRuntime(config),
       async openDiscovery(_registry, target, digest, _context, _queried, mode, selection) {
@@ -691,12 +705,36 @@ test('default Book Discovery finishes current authority before closing an exhaus
   };
   composeSemanticAdapters();
   composeSearchNativePorts();
-  const producers = createDiscoveryProducerEntry({ ...config, tokens: keys });
-  const discovery = createDefaultDiscoverySearch(config, { ...producers, metadataProducers: {} });
+  const reviewStarted = deferred();
+  const releaseReview = deferred();
+  let reviewState: 'ready' | 'preparing' | 'unavailable' = 'ready';
+  let reviewFailure = false;
+  const producers = createDiscoveryProducerEntry({
+    ...config,
+    tokens: keys,
+    reviewSource: {
+      read: unused,
+      hydrate: unused,
+      count: unused,
+      page: unused,
+      async pageWithCut(partition, after, limit) {
+        expect([partition, after, limit]).toEqual([0, null, 1]);
+        reviewStarted.resolve();
+        await releaseReview.promise;
+        if (reviewFailure) throw new Error('Review readiness transport failed');
+        return reviewState === 'ready'
+          ? { state: 'ready', partition, position: 0n, reviews: [], next: null }
+          : { state: reviewState, partition, position: 0n, reviews: [], next: null, missing: 'review-fixture' };
+      },
+    },
+  });
+  const bookProducers = { ...producers, metadataProducers: { review: producers.metadataProducers.review! } };
+  const discovery = createDefaultDiscoverySearch(config, bookProducers);
   const request: MixedDiscoveryRequest = {
     representation: 'discovery-v1',
     text: 'book',
     limit: 1,
+    kindPage: { limit: 1 },
     filter: {
       and: [
         { type: { in: ['schema:Book'] } },
@@ -705,14 +743,96 @@ test('default Book Discovery finishes current authority before closing an exhaus
       ],
     },
   };
-  const open = () => discovery.open('anonymous', request, { access, actor: { kind: 'anonymous' }, deadline });
+  const open = (input = request) =>
+    discovery.open('anonymous', input, { access, actor: { kind: 'anonymous' }, deadline });
   try {
-    const read = await open();
-    expect(await read.search()).toMatchObject({ hits: [], next: null, freshness: { state: 'current' } });
+    const pending = open();
+    void pending.catch(() => {});
+    try {
+      await Promise.race([reviewStarted.promise, pending]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(queries).toBe(1);
+      expect(calls).toEqual([]);
+    } finally {
+      releaseReview.resolve();
+    }
+    const read = await pending;
+    const first = await read.search();
+    expect(first).toMatchObject({
+      hits: [],
+      next: null,
+      freshness: { state: 'current' },
+      kinds: {
+        omitted: [
+          { id: 'collection', state: 'unavailable' },
+          { id: 'space', state: 'unavailable' },
+          { id: 'review', state: 'preparing' },
+        ],
+      },
+    });
     expect(calls).toEqual(['freshness']);
     await read.finish();
     await read.close();
     expect(calls).toEqual(['freshness', 'native-final', 'capability', 'close-exhausted']);
+
+    const legacy = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
+    expect(first.kinds.omitted).toEqual(legacy.omittedKinds);
+    const directory = { ...registry(legacy.ownerAdapters), omittedKinds: legacy.omittedKinds };
+    const admitted = admitDiscoveryRequest({ ...request, languages: ['en'] }, directory, bundledRelease);
+    const binding = {
+      operation: 'subjects.search.discovery-v1',
+      principal: 'anonymous' as const,
+      request: { ...admitted.bindingRequest, spaceObservation: null },
+    };
+    const digest = registryFingerprint(directory);
+    const kindBinding = { ...binding, operation: binding.operation + '.kinds' };
+    const kindFrontier = [bundledDigest, digest, first.kinds.values[0]!.id, canonicalize(consumer)!];
+    expect(await decodeSearchCursor(keys, kindBinding, first.kinds.next!, now)).toMatchObject({
+      ok: true,
+      after: kindFrontier,
+    });
+    const legacyKindCursor = await encodeSearchCursor(keys, kindBinding, { generation: 1, after: kindFrontier }, now);
+    const legacyHitCursor = await encodeDiscoveryCursor(
+      keys,
+      binding,
+      {
+        release: bundledDigest,
+        registry: digest,
+        queried,
+        after: [],
+        retained: { execution: 'execution', consumed: 1 },
+      },
+      now,
+    );
+    const continuations = [
+      { ...request, cursor: legacyHitCursor },
+      { ...request, kindPage: { limit: 1, cursor: legacyKindCursor } },
+    ];
+    for (const next of continuations) {
+      const continuation = await open(next);
+      expect((await continuation.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      await continuation.finish();
+      await continuation.close();
+    }
+    // The omitted Review keeps the same displayed state, but its position changes.
+    reviewState = 'preparing';
+    const beforeRefusal = queries;
+    for (const next of continuations)
+      await expect(open(next)).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(queries).toBe(beforeRefusal);
+    reviewState = 'unavailable';
+    scope.metadataKinds = ['review'];
+    await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(queries).toBe(beforeRefusal);
+    scope.metadataKinds = [];
+    reviewState = 'ready';
+
+    calls.length = 0;
+    reviewFailure = true;
+    await expect(open()).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(queries - beforeRefusal).toBe(1);
+    expect(calls).toEqual(['dispose', 'close-observation']);
+    reviewFailure = false;
 
     calls.length = 0;
     refuseCapability = true;

@@ -1028,6 +1028,16 @@ factory. A retained cursor still checks its physical target.
 [Runtime opening control](../../../services/kernel/test/search/subject-runtime-retained-lifetime.test.ts) ·
 [Native registration control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
+An off-view Review producer can require a native opening page just to report its omission.
+The first Book page now starts ranking after admitting its published owner set and resolves
+off-view statuses concurrently. The composed control holds Review readiness and observes the
+ranked query before the hold is released. The response still waits for the correct omission
+states and order, and both cursor types keep the same registry digest. The change removes a
+serial wait before ranking. The Review read still costs work, and the complete installed
+response time has not been measured.
+[Mounted first-page and cursor control](../../../services/kernel/test/search/discovery-request-ownership.test.ts) ·
+[Mixed Discovery contract](../../../services/kernel/src/search/discovery-query.md#kinds-and-applicability)
+
 The fresh ranked Book PIT now reads its exact active registration and original rank cut
 as it grants the existing Source opening claim. The paired component control removed one
 PostgreSQL round trip with the same retained consumer and first-page reference. An expired
