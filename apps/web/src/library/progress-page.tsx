@@ -76,6 +76,8 @@ import {
   type ProgressIndexWindowState,
 } from './progress-index-windows';
 import {
+  progressIndexReturnSelectionFromLocationState,
+  progressIndexSelectionLocationState,
   progressReturnContextForPage,
   progressReturnLocationState,
   progressStartDraftChanged,
@@ -83,6 +85,7 @@ import {
   progressStartDraftNavigationContext,
   progressStartDraftNavigationMessages,
   type ProgressIndexReturnSelection,
+  type ProgressReturnContext,
   type ProgressStartDraft,
 } from './progress-start-draft-navigation';
 import {
@@ -234,7 +237,7 @@ export function CurrentViewerProgressIndexPage(props: CurrentViewerProgressIndex
 function CurrentViewerProgressIndexContent({
   loader,
   requested,
-  returnSelection,
+  returnSelection: explicitReturnSelection,
   sourceReturnTo,
 }: CurrentViewerProgressIndexProps) {
   const renderedSession = useSession();
@@ -272,6 +275,16 @@ function CurrentViewerProgressIndexContent({
     locale,
     address.key,
   ]);
+  const departureId = useRef<string | undefined>(undefined);
+  const historyReturn = progressSearchRecord(progressSearchRecord(location.state).progressIndexBack);
+  const browserReturnSelection =
+    hydrated &&
+    historyReturn.scope === scope &&
+    typeof historyReturn.id === 'string' &&
+    historyReturn.id !== departureId.current
+      ? progressIndexReturnSelectionFromLocationState(historyReturn, locale)
+      : undefined;
+  const returnSelection = explicitReturnSelection ?? browserReturnSelection;
   const origin = useProgressEpisode(
     scope,
     () => {
@@ -657,6 +670,26 @@ function CurrentViewerProgressIndexContent({
     },
   };
   const returnCoordinates = progressIndexWindowSnapshot(exactWindow);
+  const rememberBrowserReturn = (context: ProgressReturnContext) => {
+    if (!context.startedAt || !currentReadAllowed() || !source.isCurrent() || result?.page.cursorRestarted) return;
+    const entry = router.history.location;
+    if (progressHistoryLocationKey(entry) !== historyLocationKey) return;
+    const id = crypto.randomUUID();
+    departureId.current = id;
+    try {
+      // Keep the opener on the list entry. The detail keeps its existing explicit return context.
+      router.history.replace(
+        entry.href,
+        {
+          ...entry.state,
+          progressIndexBack: { id, scope, ...progressIndexSelectionLocationState(context, context.startedAt) },
+        } as never,
+        { ignoreBlocker: true },
+      );
+    } catch {
+      // The exact session still opens if this browser cannot write its history state.
+    }
+  };
   const rowSource = useRef<{ page?: ProgressIndex; contexts: Set<string> }>({ contexts: new Set() });
   const authority: ProgressAuthority = {
     key: source,
@@ -764,6 +797,8 @@ function CurrentViewerProgressIndexContent({
         }
         authority={authority}
         returnSelection={returnSelection}
+        focusOnBrowserReturn={!explicitReturnSelection && !!browserReturnSelection}
+        rememberBrowserReturn={rememberBrowserReturn}
         sourceReturnTo={sourceReturnTo}
         windowActions={windowActions}
         windowCoordinates={returnCoordinates}
@@ -791,6 +826,8 @@ export function ProgressIndexPage(props: {
   authority?: ProgressAuthority;
   reviewRow?: ProgressRowReview;
   returnSelection?: ProgressIndexReturnSelection | undefined;
+  focusOnBrowserReturn?: boolean;
+  rememberBrowserReturn?: (context: ProgressReturnContext) => void;
   sourceReturnTo?: string | undefined;
   windowActions?: ProgressWindowActions;
   windowCoordinates?: ReturnType<typeof progressIndexWindowSnapshot>;
@@ -813,6 +850,8 @@ function ProgressIndexPageContent({
   authority,
   reviewRow,
   returnSelection,
+  focusOnBrowserReturn = false,
+  rememberBrowserReturn,
   sourceReturnTo,
   windowActions,
   windowCoordinates,
@@ -824,6 +863,8 @@ function ProgressIndexPageContent({
   authority?: ProgressAuthority;
   reviewRow?: ProgressRowReview;
   returnSelection?: ProgressIndexReturnSelection | undefined;
+  focusOnBrowserReturn?: boolean;
+  rememberBrowserReturn?: (context: ProgressReturnContext) => void;
   sourceReturnTo?: string | undefined;
   windowActions?: ProgressWindowActions;
   windowCoordinates?: ReturnType<typeof progressIndexWindowSnapshot>;
@@ -903,6 +944,7 @@ function ProgressIndexPageContent({
   useEffect(() => {
     if (
       !selectedReturnRow ||
+      (focusOnBrowserReturn && (loading || page.cursorRestarted)) ||
       (authority !== undefined && !authority.isCurrent()) ||
       authority?.rowCurrent(progressRowContext(selectedReturnRow)) === false
     )
@@ -914,8 +956,19 @@ function ProgressIndexPageContent({
     const focusKey = `${returnSelection.sessionId}:${returnSelection.startedAt ?? ''}`;
     if (focusedReturn.current === focusKey) return;
     focusedReturn.current = focusKey;
+    const active = document.activeElement;
+    if (
+      focusOnBrowserReturn &&
+      active &&
+      !row.contains(active) &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      active !== document.getElementById('main-content') &&
+      active !== sessionsHeading.current
+    )
+      return;
     row.focus();
-  }, [authority, returnSelection, selectedReturnRow]);
+  }, [authority, focusOnBrowserReturn, loading, page.cursorRestarted, returnSelection, selectedReturnRow]);
 
   useEffect(() => {
     const token = windowActions?.focusToken;
@@ -983,6 +1036,13 @@ function ProgressIndexPageContent({
   };
   const changed = progressStartDraftChanged(initialDraft.current, startDraft);
   const needsDeparture = () => current() && !completedStart.current && (changed || pending || intent.current !== null);
+  const openSession = (link: HTMLAnchorElement, context: ProgressReturnContext) => {
+    rememberBrowserReturn?.(context);
+    void router.navigate({
+      href: link.getAttribute('href') ?? link.href,
+      state: progressReturnLocationState(context) as never,
+    });
+  };
   const departure = useAuthoringDeparture(
     needsDeparture,
     () => pending || intent.current !== null,
@@ -995,10 +1055,7 @@ function ProgressIndexPageContent({
       pendingReturnContext.current = undefined;
       if (link?.isConnected) {
         if (context) {
-          void router.navigate({
-            href: link.getAttribute('href') ?? link.href,
-            state: progressReturnLocationState(context) as never,
-          });
+          openSession(link, context);
         } else {
           replayingNavigation.current = link;
           link.click();
@@ -1065,10 +1122,7 @@ function ProgressIndexPageContent({
           pendingReturnContext.current = context;
           departure.requestDiscard();
         } else {
-          void router.navigate({
-            href: link.getAttribute('href') ?? link.href,
-            state: progressReturnLocationState(context) as never,
-          });
+          openSession(link, context);
         }
         return;
       }
