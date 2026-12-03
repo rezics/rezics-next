@@ -244,6 +244,30 @@ without hits or a replacement token. These are individual private
 functional samples. [Resume comparison](../../../.temp/book-http-focused/book-resume-comparison.txt) ·
 [Cursor and withdrawal receipt](../../../.temp/book-http-focused/lean-foreground-clean-resume-recovery-1.log)
 
+On a populated withdrawal observation in the native fixture, the full inlined
+START spent 80–102 ms in planning and execution together. FINAL took 84–90 ms.
+Removing the unrelated mixed branch left most of the planning cost. Moving the
+retained withdrawal proof to a plain reusable SQL function still cost 76 ms on
+its first START. Giving that function a fixed join order for the bounded parent
+and receipt lookups lowered the total to 5–7 ms at START, including first use,
+and about 10 ms at the subsequent FINAL. Each alternative returned the same
+admitted row on the same snapshot. The Semantic function runs at each role's current observation
+and shares the exact live check with first-page capture.
+[Native plan receipt](../../../.temp/book-ordinary-settlement/withdrawal-plan-boundaries-fixed.log) ·
+[Withdrawal proof](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
+
+In the ordinary HTTP recheck, the fresh continuation after Hide used 27.1 ms
+across START and FINAL, down from 231.5 ms in the previous fixture. It returned
+the expected surviving Books in 205 ms at HTTP versus 403 ms. The old cursor
+returned a readiness refusal without hits or a token, and Detail returned 404.
+The first recovery page still spent 410–421 ms in withdrawal capture. The cold
+named view took 139.4 s, and Create became searchable 1.09 s after its durable
+acknowledgement. The two normal first-page samples took 652 and 362 ms. These are
+individual private observations with ordinary workers. The installed rate and
+first usable browser page still need measurement.
+[HTTP receipt](../../../.temp/book-http-focused/native-book-withdrawal-ordinary.log) ·
+[Trace comparison](../../../.temp/book-http-focused/native-book-withdrawal-ordinary-comparison.txt)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each

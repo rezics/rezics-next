@@ -17,20 +17,6 @@ export const settledDiscoveryBookWithdrawalEvidence = readStatement(
     'SELECT p.prefix,p.physical_generation AS generation,p.registration,p.bootstrap,p.coverage_keys /* book-withdrawal-classifier-guard */',
   );
 const scope = readStatement('./public-filter-discovery-book-withdrawal-scope.sql');
-const current = readStatement('./public-filter-discovery-book-withdrawal-current.sql');
-const live = readStatement('./public-filter-discovery-book-withdrawal-live.sql');
-
-function liveWithdrawal(
-  receipt: string,
-  registration: string,
-  bootstrap: string,
-  prefix: string,
-  generation: string,
-  coverageKeys: string,
-): string {
-  const operands = [receipt, registration, bootstrap, prefix, generation, coverageKeys];
-  return live.replace(/\$([1-6])\b/g, (_, slot: string) => operands[Number(slot) - 1]!);
-}
 
 // Capture checks the placement clock and eight tag lanes alongside the literal
 // proofs. Later roles also reserve up to eight changed identities from those lanes.
@@ -86,16 +72,6 @@ export function discoveryBookWithdrawalScope(
              ) s ON true`
         : direct,
     )
-    .replace('/* discovery-book-withdrawal-live */', () =>
-      liveWithdrawal(
-        'p.settled_withdrawal',
-        'p.registration',
-        'p.bootstrap',
-        'p.prefix',
-        'p.physical_generation',
-        'p.coverage_keys',
-      ),
-    )
     .replace('/* discovery-book-withdrawal-evidence */', () =>
       settledDiscoveryBookWithdrawalEvidence.replace(
         '/* book-withdrawal-classifier-guard */',
@@ -120,28 +96,10 @@ export function currentDiscoveryBookWithdrawalCoverage(
   generation: string,
   activeOwnerEpoch?: string,
 ): string {
-  const operands = [
-    target,
-    incarnation,
-    definition,
-    bootstrap,
-    consumer,
-    receipt,
-    generation,
-    activeOwnerEpoch ?? 'NULL',
-  ];
-  const parent =
-    activeOwnerEpoch === undefined
-      ? current
-      : current.replace(
-          /\/\* discovery-book-withdrawal-parent-owner \*\/[\s\S]*?\/\* end-discovery-book-withdrawal-parent-owner \*\//,
-          'AND b.owner_epoch=i.active_owner_epoch',
-        );
-  return parent
-    .replace(/\$([1-8])\b/g, (_, slot: string) => operands[Number(slot) - 1]!)
-    .replace('/* discovery-book-withdrawal-live */', () =>
-      liveWithdrawal('i.receipt->0', 'r.id', 'b.bootstrap', 'v.prefix', 'v.generation', 'd.coverage_keys'),
-    );
+  const epoch = activeOwnerEpoch ?? "(SELECT epoch FROM core.partition WHERE partition_no=0 AND write_state='active')";
+  return `SELECT * FROM semantic.discovery_book_current_withdrawal_coverage(
+    ${target},${incarnation},${definition},${bootstrap},${consumer},${receipt},${generation},${epoch}
+  )`;
 }
 
 /** Verify the exact active child and the scalar custody owner's uniqueness at attachment. */

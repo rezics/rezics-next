@@ -314,10 +314,13 @@ test('only the sealed Book page and exact linked transaction can omit the curren
           seen.at(-1)!.query.text,
           /b\.coverage_publication IS NOT NULL AND b\.book_withdrawals IS NULL AND b\.state='adopted'/,
         );
-        assert.doesNotMatch(seen.at(-1)!.query.text, /\bactive_owner_epoch\b/);
+        assert.doesNotMatch(seen.at(-1)!.query.text, /semantic\.discovery_book_current_withdrawal_coverage\(/);
         for (const saved of [{ ...clean.start }, withdrawn.start]) {
           await read({ ...request, start: saved });
-          assert.match(seen.at(-1)!.query.text, /\bactive_owner_epoch\b/);
+          assert.match(
+            seen.at(-1)!.query.text,
+            /semantic\.discovery_book_current_withdrawal_coverage\(\s*[^)]*b\.book_withdrawals,b\.coverage_generation,p\.epoch\s*\)/,
+          );
         }
         await read();
         const { backend: label, query } = seen.at(-1)!;

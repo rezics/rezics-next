@@ -835,8 +835,8 @@ async function readPopulations(
               ? stableBook
                 ? cleanStableBook
                   ? 'semantic_privacy_discovery_clean_book_final_v1'
-                  : 'semantic_privacy_discovery_stable_book_final_v1'
-                : `semantic_privacy_discovery_${role}_v${final ? 15 : 10}`
+                  : 'semantic_privacy_discovery_stable_book_final_v2'
+                : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
               : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,

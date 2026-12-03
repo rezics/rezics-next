@@ -315,7 +315,7 @@ produce the exact contract outcome, including safe restart when the cut cannot p
 prefix, followed by a correct fresh page after settlement. Use the existing owner controls
 first. Native route, browser and mixed-load measurements follow the maintainer's run window.
 [Copy settlement](../../../services/kernel/src/search/discovery-settle-book-withdrawal.sql) ·
-[Current withdrawal cut](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-current.sql) ·
+[Current withdrawal cut](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql) ·
 [Existing owner controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Overflow candidate selection](../../../services/kernel/src/search/discovery-service.ts) ·
 [Content fence checks](../../../services/kernel/src/semantic/search-relations.ts)
@@ -326,7 +326,7 @@ view or receiver receipt clears the stored withdrawal. Capture may reuse it once
 copy, owner head, and sole dirty receiver home still agree. Capture still qualifies the parent
 and requested tags. An unavailable receipt leaves the existing exact classification in place.
 [Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql) ·
-[Shared live withdrawal check](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-live.sql)
+[Shared live withdrawal check](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
 
 Replaying a Book delete through mixed repair opens a new copy intent and clears the previous
 withdrawal stamps. The repair now uses the same settlement as ordinary replay after verifying
@@ -781,7 +781,7 @@ parent epoch, a missing raw privacy row, a fenced home and a changed prefix stil
 Confirmed handoff also retires one reused point, for five fewer input keys on that complete
 settled-withdrawal path. On the earlier three-rotation ledger this would leave a subtotal of
 995. Installed HTTP latency and capacity remain unmeasured at this revision.
-[Native withdrawal proof](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-current.sql) ·
+[Native withdrawal proof](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql) ·
 [Population binding](../../../services/kernel/src/semantic/public-filter-coverage-population.ts) ·
 [Paired PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-preparation-reuse-pg19/native.log)
 

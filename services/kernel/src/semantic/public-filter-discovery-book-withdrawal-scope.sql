@@ -127,9 +127,8 @@ CROSS JOIN LATERAL (
   WITH published AS MATERIALIZED (
     SELECT 'settled'::text AS status,jsonb_build_array(p.settled_withdrawal) AS withdrawals,true AS from_publication
     WHERE p.withdrawal_generation=p.generation
-      AND EXISTS (
-        /* discovery-book-withdrawal-live */
-      )
+      AND semantic.discovery_book_withdrawal_is_current(
+        p.settled_withdrawal,p.registration,p.bootstrap,p.prefix,p.physical_generation,p.coverage_keys)
   )
   SELECT * FROM published
   UNION ALL
