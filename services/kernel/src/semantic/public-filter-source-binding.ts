@@ -1180,8 +1180,9 @@ function restoreDefinition(
   };
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
+const handoffCurrentPopulation = /\/\* handoff-current-population \*\/[\s\S]*?\/\* end-handoff-current-population \*\//;
 const handoffDiscoveryBookPit = handoffServingPit.replace(
-  /\/\* handoff-current-population \*\/[\s\S]*?\/\* end-handoff-current-population \*\//,
+  handoffCurrentPopulation,
   () =>
     `SELECT proof.tag_change_keys FROM (${currentDiscoveryBookWithdrawalCoverage(
       'i.physical_target',
@@ -1195,17 +1196,35 @@ const handoffDiscoveryBookPit = handoffServingPit.replace(
     )}) proof WHERE b.book_withdrawals IS NOT NULL AND proof.generation>=b.coverage_generation
       AND i.physical_target ~ 'discovery-g[1-9][0-9]*$' LIMIT 1`,
 );
-export const handoffDiscoveryBookPitForPage = handoffDiscoveryBookPit
-  .replace('SELECT proof.tag_change_keys FROM (', 'SELECT proof.tag_change_keys,to_jsonb(proof) AS coverage FROM (')
-  .replace(
-    '/* handoff-retained-proof */',
-    `,population.coverage || jsonb_build_object(
+function returnDiscoveryBookHandoffCoverage(statement: string) {
+  return statement
+    .replace(
+      '/* handoff-retained-proof */',
+      `,population.coverage || jsonb_build_object(
       'physical_target',i.physical_target,'incarnation',i.incarnation,'child_definition',i.read_definition,
       'child_bootstrap',b.bootstrap,'observation',o.observation,'child_generation',b.coverage_generation,
-      'owner_epoch',i.owner_epoch,'book_withdrawals',b.book_withdrawals) AS coverage`,
-  )
-  .replace('/* handoff-moved-proof */', ',a.coverage')
-  .replace('/* handoff-returned-proof */', ',m.coverage::text AS proof');
+      'child_consumer',i.search_consumer,'owner_epoch',i.owner_epoch,'book_withdrawals',b.book_withdrawals) AS coverage`,
+    )
+    .replace('/* handoff-moved-proof */', ',a.coverage')
+    .replace('/* handoff-returned-proof */', ',m.coverage::text AS proof');
+}
+export const handoffDiscoveryBookPitForPage = returnDiscoveryBookHandoffCoverage(
+  handoffDiscoveryBookPit.replace(
+    'SELECT proof.tag_change_keys FROM (',
+    'SELECT proof.tag_change_keys,to_jsonb(proof) AS coverage FROM (',
+  ),
+);
+export const handoffCleanDiscoveryBookPitForPage = returnDiscoveryBookHandoffCoverage(
+  handoffServingPit.replace(
+    handoffCurrentPopulation,
+    () => `SELECT NULL::integer AS tag_change_keys,to_jsonb(proof) AS coverage
+      FROM semantic.public_filter_mixed_coverage(
+        i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.search_consumer
+      ) proof WHERE b.book_withdrawals IS NULL AND proof.generation>=b.coverage_generation
+        AND i.physical_target ~ 'discovery-g[1-9][0-9]*$'
+        AND semantic.discovery_book_view_capture(i.capture)`,
+  ),
+);
 const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
   CROSS JOIN LATERAL (${currentDiscoveryBookWithdrawalCoverage(
     '$1',
@@ -3743,7 +3762,7 @@ export function createNativePublicFilterSourceBinding(
             const q = structuredClone(queried);
             const client = page && ports.search.coverageRoleClient?.(page.context, pool, 'REPEATABLE READ');
             const pageId = page && ports.search.coverageStart(page.context);
-            if (page && (!scopedWithdrawal || !client || !pageId || page.context.deadline !== deadline))
+            if (page && (!mixed || !client || !pageId || page.context.deadline !== deadline))
               return fail('binding_mismatch');
             const settled = await run({ deadline }, async (cost, store) => {
               if (
@@ -3756,7 +3775,9 @@ export function createNativePublicFilterSourceBinding(
               // stored bytes from both owners before handing this exact physical receipt to its page.
               const query = {
                 name: page
-                  ? 'semantic_discovery_book_withdrawal_page_handoff_v1'
+                  ? scopedWithdrawal
+                    ? 'semantic_discovery_book_withdrawal_page_handoff_v2'
+                    : 'semantic_discovery_book_clean_page_handoff_v1'
                   : scopedWithdrawal
                     ? 'semantic_discovery_book_withdrawal_pit_handoff_v6'
                     : 'semantic_fresh_serving_pit_handoff_v5',
@@ -3765,7 +3786,9 @@ export function createNativePublicFilterSourceBinding(
                       '25:47:3',
                       `${25 + receiptCost}:${47 + receiptCost}:3`,
                     )
-                  : handoffServingPit,
+                  : page
+                    ? handoffCleanDiscoveryBookPitForPage
+                    : handoffServingPit,
                 values: [
                   id,
                   registration.registration.id,

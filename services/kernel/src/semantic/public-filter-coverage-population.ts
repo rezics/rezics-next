@@ -52,10 +52,7 @@ const discoveryWithdrawalProof = currentDiscoveryBookWithdrawalCoverage(
   'b.coverage_generation',
   'p.epoch',
 );
-const discoveryStatement = statement
-  .replace(
-    attachedCoverage,
-    () => `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
+const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
       FROM semantic.public_filter_mixed_coverage(
         r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
       ) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL
@@ -65,33 +62,38 @@ const discoveryStatement = statement
         proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
         proof.tag_change_keys,proof.legacy_population_clock
       FROM (${discoveryWithdrawalProof}) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NOT NULL
-        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
-  )
-  // The exact withdrawal attachment already joined this completed preparation
-  // in the current statement. The matching root and tail checks below still run.
-  .replace(
-    coveragePreparation,
-    (_, ordinary: string) => `SELECT o.partition_no,attached.registration,attached.bootstrap,
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
+function discoveryPopulationStatement(attachment: string) {
+  return (
+    statement
+      .replace(attachedCoverage, () => attachment)
+      // The exact withdrawal attachment already joined this completed preparation
+      // in the current statement. The matching root and tail checks below still run.
+      .replace(
+        coveragePreparation,
+        (_, ordinary: string) => `SELECT o.partition_no,attached.registration,attached.bootstrap,
       attached.coverage_root AS root,attached.covered_generation AS generation,attached.definition,attached.consumer,
       4096 AS after_home,1 AS population_protocol,0 AS ack_protocol,attached.legacy_population_clock
       WHERE ${verifiedWithdrawal}
       UNION ALL
       (${ordinary.replace('/* semantic.preparation-fallback */', `AND NOT (${verifiedWithdrawal})`)})`,
-  )
-  // The withdrawal branch alone proves the original home, pending parent keys
-  // and global fence. Extra compiler scope still needs its own pending check.
-  .replace(
-    'false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,',
-    `${verifiedWithdrawal} AS withdrawal_verified,
+      )
+      // The withdrawal branch alone proves the original home, pending parent keys
+      // and global fence. Extra compiler scope still needs its own pending check.
+      .replace(
+        'false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,',
+        `${verifiedWithdrawal} AS withdrawal_verified,
       (${verifiedWithdrawal} AND attached.coverage_keys @> pending_scope.keys) IS TRUE AS pending_verified,
       attached.tag_change_keys,`,
-  )
-  .replace(
-    '/* semantic.discovery-withdrawal-cost */',
-    `-CASE WHEN withdrawal_verified THEN ${reusedWithdrawalPoints} ELSE 0 END
+      )
+      .replace(
+        '/* semantic.discovery-withdrawal-cost */',
+        `-CASE WHEN withdrawal_verified THEN ${reusedWithdrawalPoints} ELSE 0 END
       +CASE WHEN book_withdrawals IS NULL THEN 0 ELSE ${DISCOVERY_BOOK_WITHDRAWAL_CURRENT_FIXED_KEYS}
       +coalesce(tag_change_keys,${DISCOVERY_BOOK_TAG_CHANGE_LIMIT}) END`,
+      )
   );
+}
 // A START has no execution or retained children. Its current population checks and
 // original durable enrollment still run together in the same statement.
 function populationRoles(statement: string) {
@@ -108,7 +110,7 @@ function populationRoles(statement: string) {
   return { start, final: statement };
 }
 const subjectRoles = populationRoles(statement);
-const discoveryRoles = populationRoles(discoveryStatement);
+const discoveryRoles = populationRoles(discoveryPopulationStatement(discoveryAttachment));
 // A bracketed PIT's settled Book cut must still hold in the very snapshot
 // that authorizes disclosure and finishes the page.
 export const discoveryPopulationFinal = discoveryRoles.final
@@ -133,23 +135,25 @@ export const discoveryPopulationFinal = discoveryRoles.final
     "AND b.admitted AND b.execution_id IS NOT NULL AND pg.state='sealed'",
     "AND b.admitted AND b.book_rank_verified AND b.execution_id IS NOT NULL AND pg.state='sealed'",
   );
-const handedOffDiscoveryStart = discoveryRoles.start
-  .replace(
-    `(${discoveryWithdrawalProof}) proof WHERE`,
-    () => `jsonb_to_record($7::jsonb) proof(
+const handedOffAttachment = `SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
+       proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
+       proof.tag_change_keys,proof.legacy_population_clock
+     FROM jsonb_to_record($7::jsonb) proof(
        job uuid,bootstrap uuid,registration text,definition uuid,consumer text,generation bigint,
        covered_generation bigint,coverage_root text,coverage_keys text[],tag_change_keys integer,
        legacy_population_clock boolean,physical_target text,incarnation text,child_definition uuid,
-       child_bootstrap uuid,observation text,child_generation bigint,owner_epoch integer,book_withdrawals jsonb)
+       child_bootstrap uuid,observation text,child_generation bigint,child_consumer text,owner_epoch integer,
+       book_withdrawals jsonb)
      WHERE (proof.physical_target,proof.incarnation,proof.child_definition,proof.child_bootstrap,
-            proof.observation,proof.child_generation,proof.owner_epoch,proof.job,proof.book_withdrawals)=
+            proof.observation,proof.child_generation,proof.child_consumer,proof.owner_epoch,proof.job)=
            (r.physical_target,t.incarnation,b.read_definition,b.bootstrap,o.observation,
-            b.coverage_generation,p.epoch,b.coverage_publication,b.book_withdrawals) AND`,
-  )
-  .replace(
-    'FROM binding b WHERE b.execution_id IS NULL AND EXISTS',
-    'FROM binding b WHERE b.execution_id IS NULL AND b.withdrawal_verified AND EXISTS',
-  );
+            b.coverage_generation,r.consumer,p.epoch,b.coverage_publication)
+        AND proof.book_withdrawals IS NOT DISTINCT FROM b.book_withdrawals
+        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'`;
+const handedOffDiscoveryStart = populationRoles(discoveryPopulationStatement(handedOffAttachment)).start.replace(
+  'AND c.after_home=4096 AND c.population_protocol=1',
+  'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',
+);
 type HandedOffStart = Readonly<{ client: PoolClient; pageId: string; proof: string }>;
 type PopulationAccess = Pick<PublicFilterAccessBindingPort, 'requireDeadline' | 'classifyUnavailability'>;
 // A sealed publication owns its coverage. The bootstrap constraint excludes a
@@ -538,7 +542,7 @@ function populationResult(
   const admissible =
     cost.bytes <= 4 * 1024 * 1024 &&
     validBindings(row, request, search, row, publication) &&
-    (!handedOff || row.withdrawal_verified) &&
+    (!handedOff || row.book_withdrawals === null || row.withdrawal_verified) &&
     row.book_rank_verified !== false &&
     !row.pending &&
     !row.fenced &&
@@ -736,7 +740,7 @@ async function readPopulations(
     dispatched = true;
     const query = {
       name: handedOff
-        ? 'semantic_privacy_discovery_handed_off_start_v1'
+        ? 'semantic_privacy_discovery_handed_off_start_v2'
         : publication
           ? maintenanceStart
             ? 'semantic_privacy_publication_final_v3'

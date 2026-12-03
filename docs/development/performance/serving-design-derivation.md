@@ -918,6 +918,13 @@ during POST retires the exact opened PIT before it can become a reusable page.
 [Claim control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [PostgreSQL receipt](../../../.temp/book-ranked-grant/postgres.log)
 
+For a fresh ranked Book page with no withdrawals, PIT handoff and START share one
+repeatable-read transaction and one evaluation of published coverage. START matches
+the physical target, incarnation, child definition and consumer, PIT observation,
+owner epoch and pinned parent. START still enrolls the live page reference, reads the
+original preparation and checks pending privacy work. FINAL takes its own observation.
+[Handoff and START control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
 #### Route measurement
 
 The next Performance checkpoint is a complete ordinary Book page served from the published

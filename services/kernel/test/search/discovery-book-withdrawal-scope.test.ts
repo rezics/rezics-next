@@ -18,7 +18,10 @@ import {
   readHandedOffDiscoveryStart,
   readPublicFilterPopulation,
 } from '../../src/semantic/public-filter-coverage-population.ts';
-import { handoffDiscoveryBookPitForPage } from '../../src/semantic/public-filter-source-binding.ts';
+import {
+  handoffCleanDiscoveryBookPitForPage,
+  handoffDiscoveryBookPitForPage,
+} from '../../src/semantic/public-filter-source-binding.ts';
 import {
   PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
   publicFilterCoverageKeys,
@@ -105,6 +108,145 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       'schema:wordCount': { datatype: 'quantity' },
       'fixture:scalar': { datatype: 'quantity' },
     },
+  };
+  const routeKey = new Uint8Array(32);
+  const startPage = async (
+    child: string,
+    lease: string,
+    capture: string,
+    generation: string | number,
+    epoch: number,
+    withdrawn: boolean,
+  ) => {
+    // The ordinary and shared roles must start the same page from the same
+    // retained PIT, with an exact live reference and the native adopted cut.
+    const hash = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
+    const routeDigest = hash(routeKey);
+    const definition = {
+      source: { id: source, partition: 0, configuration, epoch },
+      readDefinition: child,
+      meaning: { digest: release, release: releaseBody },
+      capture: decode(capture),
+      dependencyKeys: [],
+    };
+    const registered = encode({ digest: hash(encode(definition)), data: definition });
+    const obs = '0:' + lease;
+    const queried = {
+      consumer: consumer(child),
+      snapshot: { kind: 'pit' as const, observation: obs, pit: 'fixture' },
+    };
+    const covered = encode({ observation: obs });
+    const now = Date.now();
+    const context = Object.freeze({ deadline: now + 60_000 });
+    const ref = uid(),
+      pageId = uid();
+    await q('SAVEPOINT before_page_handoff');
+    await q('UPDATE semantic.public_filter_source SET route_digest=$1 WHERE source_id=$2', routeDigest, source);
+    await q('UPDATE search.public_filter_registration SET definition=$1 WHERE id=$2', registered, child);
+    await q(
+      "UPDATE search.public_filter_pit_claim SET state='retained',consumer_work='previous' WHERE bootstrap=$1",
+      lease,
+    );
+    await q(
+      "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state) VALUES(0,$1,$2,$3,$4,$5,'open')",
+      obs,
+      child,
+      encode(queried),
+      covered,
+      context.deadline,
+    );
+    await q('SAVEPOINT hand_and_start');
+    const moved = await q(
+      withdrawn ? handoffDiscoveryBookPitForPage : handoffCleanDiscoveryBookPitForPage,
+      lease,
+      child,
+      obs,
+      now,
+      'previous',
+      'adopted',
+      encode(queried),
+      covered,
+      clauses(child),
+      child,
+      parent,
+      generation,
+      release,
+      capture,
+      '[]',
+      routeDigest,
+      source,
+      configuration,
+      physicalTarget,
+      clauses(child),
+      registered,
+      target.uuid,
+      [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
+    );
+    assert.equal(moved.rows[0]?.bootstrap, lease);
+    const proof: string = moved.rows[0]?.proof;
+    assert.equal(typeof proof, 'string');
+    await q(
+      'INSERT INTO search.public_filter_reference(partition_no,observation,token,expires_at) VALUES(0,$1,$2,$3)',
+      obs,
+      ref,
+      context.deadline,
+    );
+    assert.equal(
+      (await q(singlePageControls.plan.text, 0, obs, pageId, ref, now, context.deadline, null, 0, null, 303, 'fixture'))
+        .rows[0]?.id,
+      pageId,
+    );
+    const search = createSearchSourceBindingAdapter();
+    const access = {
+      requireDeadline: (deadline: number) => assert.ok(deadline > Date.now()),
+      classifyUnavailability: () => undefined,
+    };
+    const request = { kind: 'population' as const, queried, start: null, context };
+    const sharedStart = (value = proof) =>
+      readHandedOffDiscoveryStart(pool, routeKey, request, search, access, { client, pageId, proof: value });
+    const receipt = JSON.parse(proof);
+    assert.equal((await sharedStart(JSON.stringify({ ...receipt, observation }))).status, 'unready');
+    assert.equal(
+      (await sharedStart(JSON.stringify({ ...receipt, child_consumer: clauses(namedId) }))).status,
+      'unready',
+    );
+    await q('SAVEPOINT missing_page_reference');
+    await q('DELETE FROM search.public_filter_reference WHERE observation=$1 AND token=$2', obs, ref);
+    assert.equal((await sharedStart()).status, 'unready');
+    await q('ROLLBACK TO missing_page_reference');
+    if (!withdrawn) {
+      await q('SAVEPOINT fence_clean_page_start');
+      await q('UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=0');
+      assert.equal((await sharedStart()).status, 'unready');
+      await q('ROLLBACK TO fence_clean_page_start');
+    }
+    await q('SAVEPOINT compare_page_start');
+    const original = await withPublicFilterRoleClient(context, pool, client, () =>
+      withPublicFilterCoverageStart(context, pageId, () =>
+        readPublicFilterPopulation(pool, routeKey, request, search, access),
+      ),
+    );
+    await q('ROLLBACK TO compare_page_start');
+    const shared = await sharedStart();
+    assert.equal(original.status, 'observed');
+    assert.equal(shared.status, 'observed');
+    assert.deepEqual({ ...shared, cost: original.cost }, original);
+    if (withdrawn) assert.equal(original.cost.inputKeys - shared.cost.inputKeys, 41);
+    else assert.equal(receipt.book_withdrawals, null);
+    assert.equal(
+      (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
+      'open',
+    );
+    const rollback = async () => {
+      await q('ROLLBACK TO hand_and_start');
+      assert.equal(
+        (await q('SELECT state FROM search.public_filter_pit_claim WHERE bootstrap=$1', lease)).rows[0]?.state,
+        'retained',
+      );
+      assert.equal((await q('SELECT 1 FROM semantic.public_filter_population_start WHERE id=$1', pageId)).rowCount, 0);
+      await q('ROLLBACK TO before_page_handoff');
+    };
+    return { definition, obs, queried, context, now, ref, pageId, search, access, request, shared, rollback };
   };
   const read = async (child = childId, ready = false) =>
     (
@@ -341,7 +483,17 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       registration,
     );
     const clean = uid();
-    assert.equal((await cleanAttach(clean)).rows[0]?.bootstrap, clean);
+    const cleanAttachment = (await cleanAttach(clean)).rows[0];
+    assert.equal(cleanAttachment?.bootstrap, clean);
+    const cleanPage = await startPage(
+      childId,
+      clean,
+      define('sea log', true),
+      cleanAttachment.coverage_generation,
+      epoch,
+      false,
+    );
+    await cleanPage.rollback();
     assert.equal(
       (await q('SELECT registration FROM search.public_filter_pit_claim WHERE bootstrap=$1', clean)).rows[0]
         ?.registration,
@@ -534,129 +686,9 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       assert.deepEqual(await readRetained(child, lastReceipt, 2), []);
       if (child !== wideId) continue;
 
-      // The ordinary and shared roles must start the same page from the same
-      // retained PIT, with an exact live reference and the native adopted cut.
-      const routeKey = new Uint8Array(32);
-      const hash = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
-      const routeDigest = hash(routeKey);
       const capture = define('ocean log', false, 50, wideTags);
-      const definition = {
-        source: { id: source, partition: 0, configuration, epoch },
-        readDefinition: child,
-        meaning: { digest: release, release: releaseBody },
-        capture: decode(capture),
-        dependencyKeys: [],
-      };
-      const registered = encode({ digest: hash(encode(definition)), data: definition });
-      const obs = '0:' + lease;
-      const queried = {
-        consumer: consumer(child),
-        snapshot: { kind: 'pit' as const, observation: obs, pit: 'fixture' },
-      };
-      const covered = encode({ observation: obs });
-      const now = Date.now();
-      const context = Object.freeze({ deadline: now + 60_000 });
-      const ref = uid(),
-        pageId = uid();
-      await q('SAVEPOINT before_page_handoff');
-      await q('UPDATE semantic.public_filter_source SET route_digest=$1 WHERE source_id=$2', routeDigest, source);
-      await q('UPDATE search.public_filter_registration SET definition=$1 WHERE id=$2', registered, child);
-      await q(
-        "UPDATE search.public_filter_pit_claim SET state='retained',consumer_work='previous' WHERE bootstrap=$1",
-        lease,
-      );
-      await q(
-        "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state) VALUES(0,$1,$2,$3,$4,$5,'open')",
-        obs,
-        child,
-        encode(queried),
-        covered,
-        context.deadline,
-      );
-      await q('SAVEPOINT hand_and_start');
-      const moved = await q(
-        handoffDiscoveryBookPitForPage,
-        lease,
-        child,
-        obs,
-        now,
-        'previous',
-        'adopted',
-        encode(queried),
-        covered,
-        clauses(child),
-        child,
-        parent,
-        3,
-        release,
-        capture,
-        '[]',
-        routeDigest,
-        source,
-        configuration,
-        physicalTarget,
-        clauses(child),
-        registered,
-        target.uuid,
-        [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
-      );
-      assert.equal(moved.rows[0]?.bootstrap, lease);
-      const proof: string = moved.rows[0]?.proof;
-      assert.equal(typeof proof, 'string');
-      await q(
-        'INSERT INTO search.public_filter_reference(partition_no,observation,token,expires_at) VALUES(0,$1,$2,$3)',
-        obs,
-        ref,
-        context.deadline,
-      );
-      assert.equal(
-        (
-          await q(
-            singlePageControls.plan.text,
-            0,
-            obs,
-            pageId,
-            ref,
-            now,
-            context.deadline,
-            null,
-            0,
-            null,
-            303,
-            'fixture',
-          )
-        ).rows[0]?.id,
-        pageId,
-      );
-      const search = createSearchSourceBindingAdapter();
-      const access = {
-        requireDeadline: (deadline: number) => assert.ok(deadline > Date.now()),
-        classifyUnavailability: () => undefined,
-      };
-      const request = { kind: 'population' as const, queried, start: null, context };
-      const sharedStart = (value = proof) =>
-        readHandedOffDiscoveryStart(pool, routeKey, request, search, access, { client, pageId, proof: value });
-      assert.equal((await sharedStart(JSON.stringify({ ...JSON.parse(proof), observation }))).status, 'unready');
-      await q('SAVEPOINT missing_page_reference');
-      await q('DELETE FROM search.public_filter_reference WHERE observation=$1 AND token=$2', obs, ref);
-      assert.equal((await sharedStart()).status, 'unready');
-      await q('ROLLBACK TO missing_page_reference');
-      await q('SAVEPOINT compare_page_start');
-      const original = await withPublicFilterRoleClient(context, pool, client, () =>
-        withPublicFilterCoverageStart(context, pageId, () =>
-          readPublicFilterPopulation(pool, routeKey, request, search, access),
-        ),
-      );
-      await q('ROLLBACK TO compare_page_start');
-      const shared = await sharedStart();
-      assert.equal(original.status, 'observed');
-      assert.equal(shared.status, 'observed');
-      assert.deepEqual({ ...shared, cost: original.cost }, original);
-      assert.equal(original.cost.inputKeys - shared.cost.inputKeys, 41);
-      assert.equal(
-        (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
-        'open',
-      );
+      const { definition, obs, queried, context, now, ref, pageId, search, access, request, shared, rollback } =
+        await startPage(child, lease, capture, 3, epoch, true);
       assert.equal(
         (
           await q(
@@ -790,13 +822,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
         'sealed',
       );
-      await q('ROLLBACK TO hand_and_start');
-      assert.equal(
-        (await q('SELECT state FROM search.public_filter_pit_claim WHERE bootstrap=$1', lease)).rows[0]?.state,
-        'retained',
-      );
-      assert.equal((await q('SELECT 1 FROM semantic.public_filter_population_start WHERE id=$1', pageId)).rowCount, 0);
-      await q('ROLLBACK TO before_page_handoff');
+      await rollback();
     }
     await q('SAVEPOINT changed_receiver');
     await q(

@@ -3170,7 +3170,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const withdrawn = freshPit?.withdrawnDiscoveryBooks;
     // The new PIT is UUID-bracketed in custody. The inline page still checks
     // the canonical Book publication immediately before its first ranked query.
-    const deferPhysicalCheck = page?.ownsCapture && openedRankedBookPit && freshTransfer && withdrawn === undefined;
+    const freshCleanRankedPage =
+      page?.ownsCapture && openedRankedBookPit && freshTransfer !== undefined && withdrawn === undefined;
     if (preparedBook && work.materializing) {
       // Segment retention and its registration CAS have committed the prepared tuple.
       // Its input PIT can drain independently of checking the serving incarnation.
@@ -3185,7 +3186,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       owned.delete(pit.snapshot.observation);
       work.materializing = null;
       if (incarnation.status === 'rejected') throw incarnation.reason;
-    } else if (!deferPhysicalCheck) await physical(q, m, context);
+    } else if (!freshCleanRankedPage) await physical(q, m, context);
     let transferred = false;
     // A mixed page transfers the adopted PIT directly from its original registration.
     // Both the first delivery and recovery use the same guarded handoff.
@@ -3209,7 +3210,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // The transfer adopts the prepared Source cut before the first ranked candidate.
         const adoptedWork = boundedWork({ ...work, adopted: true });
         if (
-          withdrawn &&
+          (withdrawn || freshCleanRankedPage) &&
           page.use &&
           config.discoveryBookView &&
           config.discoveryPreparation === undefined &&
