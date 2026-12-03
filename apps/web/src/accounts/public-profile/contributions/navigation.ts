@@ -6,7 +6,7 @@ const returnKey = 'rezicsProfileContributionReturn';
 
 type ReturnSelection = { item: string; destination: string; occurrence?: string };
 type ReturnPoint = ReturnSelection & { address: string };
-export type RoutedContributionReturn = { key: string | undefined; selection: ReturnSelection };
+export type RoutedContributionReturn = { key: string | undefined; href: string; selection: ReturnSelection };
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -166,14 +166,16 @@ export function restoreRoutedContributionRecovery(
   notice: HTMLElement,
   previous?: RoutedContributionReturn,
 ): RoutedContributionReturn | undefined {
-  const key = router.state.location.state.__TSR_key;
+  const location = router.state.location;
+  const key = location.state.__TSR_key;
+  const href = location.publicHref;
   let current: RoutedContributionReturn | undefined;
   restoreHistoryReturnFocus(router, 'profile-activity', notice, undefined, (opener) => {
-    current = { key, selection: JSON.parse(opener) as ReturnSelection };
+    current = { key, href, selection: JSON.parse(opener) as ReturnSelection };
     return contributionRecoveryTarget(notice, current.selection)?.target;
   });
   if (current) return current;
-  if (previous && previous.key === key) {
+  if (previous && previous.key === key && previous.href === href) {
     contributionRecoveryTarget(notice, previous.selection);
     return previous;
   }

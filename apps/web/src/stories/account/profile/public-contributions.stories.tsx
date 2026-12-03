@@ -235,6 +235,7 @@ async function openLaterActivity({ canvasElement, userEvent }: ActivityInteracti
   const { router } = activityReturnPage;
   const origin = router.history.location;
   expect(new URL(origin.href, 'https://rezics.invalid').searchParams.get('cursor')).toBe(activityReturnCursor);
+  await waitFor(() => expect(router.state.resolvedLocation?.state.__TSR_key).toBe(origin.state.__TSR_key));
 
   const document = canvasElement.ownerDocument;
   const leave = async (link: HTMLElement) => {
@@ -250,7 +251,12 @@ async function openLaterActivity({ canvasElement, userEvent }: ActivityInteracti
     expect(router.history.location.href).toBe(origin.href);
     expect(router.history.location.state.__TSR_key).toBe(origin.state.__TSR_key);
   };
-  (await posts()).focus();
+  const currentPosts = await posts();
+  currentPosts.focus();
+  await userEvent.tab();
+  await expect(
+    within(currentPosts).getByRole('link', { name: m.profile_contribution_actions_sign_in() }),
+  ).toHaveFocus();
   await userEvent.tab();
   const destination = await leave(await exact());
   expect(destination.searchParams.get('post')).toBe(activityReturnPost.id);
@@ -269,7 +275,7 @@ export const RoutedActivityBack: Story = {
   play: async (context) => {
     const { back, checkOrigin, conversation, exact, leave } = await openLaterActivity(context);
     back();
-    await expect(await exact()).toHaveFocus();
+    await waitFor(async () => expect(await exact()).toHaveFocus());
     checkOrigin();
     await context.userEvent.tab();
     await context.userEvent.tab();
@@ -277,7 +283,7 @@ export const RoutedActivityBack: Story = {
     expect(thread.searchParams.has('post')).toBe(false);
     expect(thread.hash).toBe('');
     back();
-    await expect(await conversation()).toHaveFocus();
+    await waitFor(async () => expect(await conversation()).toHaveFocus());
     checkOrigin();
   },
 };
@@ -292,8 +298,8 @@ export const RoutedActivityBackAfterWithdrawal: Story = {
     back();
     const list = within(await posts());
     const recovery = await list.findByText(m.profile_contribution_return_recovered());
+    await waitFor(() => expect(recovery).toHaveFocus());
     await expect(recovery).toBeVisible();
-    await expect(recovery).toHaveFocus();
     await expect(list.queryByRole('link', { name: postName, exact: true })).not.toBeInTheDocument();
     await expect(list.getAllByRole('listitem')).toHaveLength(1);
     checkOrigin();
