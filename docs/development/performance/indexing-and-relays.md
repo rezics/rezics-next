@@ -8,6 +8,13 @@ In the two retained physical indexes, all 3,498 Book pairs had equal values for 
 
 ## Ordinary publication: the resource budget cannot meet the target at observed cost
 
+Both ordinary publishers load the Semantic Subject snapshot. In the retained
+eight-Book title-only cohort, the Subject writer made one empty nonrelation
+statement read and one empty relation selection read for each Book. The
+[singleton selection witness](../../../services/kernel/src/semantic/search-source-cost.md#ready-read)
+removes both reads when that snapshot proves the active prefix empty. Independent
+credit observations, physical writes, and visibility settlement still apply.
+
 In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
 applications through drain. Subject held about 467 ms of grant time per birth; Discovery held about 297 ms.
 At the measured cost, nine grants exclusively for these two lanes imply `9 / 0.764 ≈ 11.8 births/s`. The target

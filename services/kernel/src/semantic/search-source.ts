@@ -233,13 +233,18 @@ export function subjectSource(
         if (!requested.has(id)) requested.set(id, route);
       }
       const pairs = [...requested].map(([id, route]) => ({ id, route }));
+      const singleton = pairs.length === 1 ? pairs[0] : undefined;
 
       // Keep the original cut for the snapshot, any selection repair, and relation disclosure.
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const snapshot = await withReadTransaction(
         pool,
         observeSubjectSnapshot(async (client) => {
-          const positionRow = await readPosition.run(client, { partition_no: partition });
+          const positionRow = await readPosition.run(client, {
+            partition_no: partition,
+            singleton_routes: singleton ? [singleton.route] : [],
+            singleton_ids: singleton ? [singleton.id] : [],
+          });
           if (!positionRow) throw new CommandUnavailableError('fenced', partition);
           if (positionRow.writeState === 'moved')
             throw new CommandUnavailableError('moved', partition, positionRow.movedTo);
@@ -262,6 +267,8 @@ export function subjectSource(
           const unreadied = rows.find((row) => !row.selection_ready);
           if (unreadied)
             return { partition, position, subjects: [] as IndexedSubject[], pending: unreadied, rebuild: true };
+          // Both statement readers use active selections from this same snapshot.
+          const noActiveStatements = singleton !== undefined && positionRow.no_active_statements === true;
           const present = rows.map(({ id, route }) => ({ id, route }));
           const factRows = (await readFacts.run(
             present.length === 1
@@ -273,21 +280,23 @@ export function subjectSource(
               subject_ids: present.map(({ id }) => id),
             },
           )) as FactRow[];
-          const currentRows = (await readCurrentStatements.run(
-            present.length === 1
-              ? preparedStatementClient(
-                  client,
-                  readCurrentStatements['~standard'].query.text,
-                  'semantic_search_one_statements_v1',
-                )
-              : client,
-            {
-              partition_no: partition,
-              routes: present.map(({ route }) => route),
-              subject_ids: present.map(({ id }) => id),
-              subject_limit: CURRENT_STATEMENT_LIMIT,
-            },
-          )) as FactRow[];
+          const currentRows = noActiveStatements
+            ? []
+            : ((await readCurrentStatements.run(
+                present.length === 1
+                  ? preparedStatementClient(
+                      client,
+                      readCurrentStatements['~standard'].query.text,
+                      'semantic_search_one_statements_v1',
+                    )
+                  : client,
+                {
+                  partition_no: partition,
+                  routes: present.map(({ route }) => route),
+                  subject_ids: present.map(({ id }) => id),
+                  subject_limit: CURRENT_STATEMENT_LIMIT,
+                },
+              )) as FactRow[]);
           const currentCounts = new Map<string, number>();
           for (const row of currentRows) currentCounts.set(row.id, (currentCounts.get(row.id) ?? 0) + 1);
           const overflow = present.find(({ id }) => (currentCounts.get(id) ?? 0) >= CURRENT_STATEMENT_LIMIT);
@@ -357,7 +366,7 @@ export function subjectSource(
             indexed.set(row.subject_id, properties);
           }
 
-          const relation = await relations.prepare(client, rows, releases, partition);
+          const relation = await relations.prepare(client, rows, releases, partition, noActiveStatements);
           const subjects: IndexedSubject[] = [];
           for (const { id } of pairs) {
             const row = found.get(id);

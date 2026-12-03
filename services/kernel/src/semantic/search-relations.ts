@@ -926,6 +926,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       subjects: readonly SourceSubject[],
       releases: ReadonlyMap<string, Release>,
       partition: number,
+      noActiveStatements: boolean,
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = await activeRelease(client);
@@ -937,7 +938,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           ? facetProperties(release, [subject.type]).filter((p) => relationFacetProperty(release, p))
           : [];
         prepared.subjects.push({ subject, properties });
-        if (!routeKey || !subject.selection_ready || subject.visibility !== 'visible' || subject.redirect) continue;
+        if (
+          noActiveStatements ||
+          !routeKey ||
+          !subject.selection_ready ||
+          subject.visibility !== 'visible' ||
+          subject.redirect
+        )
+          continue;
         for (const property of properties)
           if (requests.length < 1000) requests.push({ route: subject.route, subject_id: subject.id, property });
       }
