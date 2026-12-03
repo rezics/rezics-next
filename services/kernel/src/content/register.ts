@@ -32,6 +32,8 @@ import {
 import { createConversationActivityEffect } from './conversation-activity.ts';
 import { createPublicationFrequencyEffect } from './publication-frequency.ts';
 import { registerPublicationFrequencyRetention } from './publication-frequency-retention.ts';
+import { createPublicationFrequencyShadowEffect } from './publication-frequency-shadow.ts';
+import { registerPublicationFrequencyShadowWork } from './publication-frequency-shadow-work.ts';
 import { registerPublicationAssessmentWork } from './publication-assessment-work.ts';
 import { FEED_OPERATION_DECLARATIONS } from './feed-operation-declarations.ts';
 import { contentViewerActionResources } from './viewer-actions.ts';
@@ -231,9 +233,11 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       registerReportLocatorWork(context);
       registerModerationDirectoryWork(context);
       await registerPublicationFrequencyRetention(context);
+      await registerPublicationFrequencyShadowWork(context, routeKey);
       const assessPublication = registerPublicationAssessmentWork(context, ambient.fetch, access, now);
       context.addEffects([
         createPublicationFrequencyEffect(context.pool, routeKey, assessPublication),
+        createPublicationFrequencyShadowEffect(context.pool, routeKey),
         ...contentDeclaredEffects(
           context.pool,
           context.client,

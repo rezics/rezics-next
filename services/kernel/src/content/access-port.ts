@@ -51,6 +51,7 @@ export interface ContentAccessPort {
   readonly resolveRetention: typeof NativeAccess.resolveRetention;
   readonly resourceAuthorization: typeof NativeAccess.resourceAuthorization;
   readonly resourceAuthorizationPage: typeof NativeAccess.resourceAuthorizationPage;
+  readonly shareAccount: typeof NativeAccess.shareAccount;
   readonly verifiedBearerExpiry: typeof NativeAccess.verifiedBearerExpiry;
   readonly within: typeof NativeAccess.within;
 }
@@ -119,5 +120,6 @@ export const resolveLateErasureItem = forward('resolveLateErasureItem');
 export const resolveRetention = forward('resolveRetention');
 export const resourceAuthorization = forward('resourceAuthorization');
 export const resourceAuthorizationPage = forward('resourceAuthorizationPage');
+export const shareAccount = forward('shareAccount');
 export const verifiedBearerExpiry = forward('verifiedBearerExpiry');
 export const within = forward('within');

@@ -43,6 +43,7 @@ export const ERASURE_LOCATOR_EFFECTS: ReadonlySet<string> = new Set<string>([
   'content_community_poll_ballot_locator',
   'content_party_locator',
   'content_account_upload_index',
+  'content_publication_frequency_shadow',
   'community_party_locator',
   'semantic_erasure',
   'semantic_erasure_locator',

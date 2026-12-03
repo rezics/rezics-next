@@ -1998,7 +1998,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -4993,6 +4993,108 @@ CREATE TABLE content.protected_work_release_source_consent (
 
 
 --
+-- Name: publication_frequency_shadow_coverage; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_shadow_coverage (
+    route integer NOT NULL,
+    bucket timestamp with time zone NOT NULL,
+    reason text NOT NULL,
+    count bigint NOT NULL,
+    CONSTRAINT publication_frequency_shadow_coverage_count_check CHECK ((count > 0)),
+    CONSTRAINT publication_frequency_shadow_coverage_reason_check CHECK ((reason = ANY (ARRAY['late'::text, 'future'::text, 'overflow'::text, 'backlog'::text]))),
+    CONSTRAINT publication_frequency_shadow_coverage_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_frequency_shadow_group; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_shadow_group (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    actor_key bytea NOT NULL,
+    due_at timestamp with time zone,
+    settled_at timestamp with time zone,
+    gap_from timestamp with time zone,
+    gap_until timestamp with time zone,
+    blocked_until timestamp with time zone,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_frequency_shadow_group_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT publication_frequency_shadow_group_check CHECK ((((gap_from IS NULL) AND (gap_until IS NULL)) OR ((gap_from IS NOT NULL) AND (gap_until IS NOT NULL) AND (gap_until > gap_from)))),
+    CONSTRAINT publication_frequency_shadow_group_check1 CHECK (((blocked_until IS NULL) OR (due_at IS NULL))),
+    CONSTRAINT publication_frequency_shadow_group_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_frequency_shadow_locator; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_shadow_locator (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    board_route integer NOT NULL,
+    board_id uuid NOT NULL,
+    actor_key bytea NOT NULL,
+    write_until timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_frequency_shadow_locator_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT publication_frequency_shadow_locator_board_route_check CHECK (((board_route >= 0) AND (board_route <= 65535))),
+    CONSTRAINT publication_frequency_shadow_locator_check CHECK ((expires_at >= write_until)),
+    CONSTRAINT publication_frequency_shadow_locator_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_frequency_shadow_observation; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_shadow_observation (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    actor_key bytea NOT NULL,
+    post_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    event_id uuid NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint CONSTRAINT publication_frequency_shadow_observati_source_position_not_null NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_frequency_shadow_observation_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT publication_frequency_shadow_observation_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT publication_frequency_shadow_observation_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT publication_frequency_shadow_observation_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: publication_frequency_shadow_result; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_frequency_shadow_result (
+    route integer NOT NULL,
+    board_id uuid NOT NULL,
+    actor_key bytea NOT NULL,
+    terminal_minute timestamp with time zone NOT NULL,
+    state text NOT NULL,
+    event_id uuid,
+    post_id uuid,
+    thread_id uuid,
+    revision_id uuid,
+    recorded_at timestamp with time zone,
+    baseline_signal boolean,
+    compared_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_frequency_shadow_result_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT publication_frequency_shadow_result_check CHECK ((((state = 'signal'::text) AND (event_id IS NOT NULL) AND (post_id IS NOT NULL) AND (thread_id IS NOT NULL) AND (revision_id IS NOT NULL) AND (recorded_at IS NOT NULL)) OR ((state <> 'signal'::text) AND (event_id IS NULL) AND (post_id IS NULL) AND (thread_id IS NULL) AND (revision_id IS NULL) AND (recorded_at IS NULL)))),
+    CONSTRAINT publication_frequency_shadow_result_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT publication_frequency_shadow_result_state_check CHECK ((state = ANY (ARRAY['signal'::text, 'incomplete'::text, 'no_signal'::text])))
+);
+
+
+--
 -- Name: publication_frequency_signal; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -7218,6 +7320,46 @@ ALTER TABLE ONLY content.protected_work_release_source_consent
 
 
 --
+-- Name: publication_frequency_shadow_coverage publication_frequency_shadow_coverage_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_shadow_coverage
+    ADD CONSTRAINT publication_frequency_shadow_coverage_pkey PRIMARY KEY (route, bucket, reason);
+
+
+--
+-- Name: publication_frequency_shadow_group publication_frequency_shadow_group_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_shadow_group
+    ADD CONSTRAINT publication_frequency_shadow_group_pkey PRIMARY KEY (route, board_id, actor_key);
+
+
+--
+-- Name: publication_frequency_shadow_locator publication_frequency_shadow_locator_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_shadow_locator
+    ADD CONSTRAINT publication_frequency_shadow_locator_pkey PRIMARY KEY (route, account_id, board_route, board_id, actor_key);
+
+
+--
+-- Name: publication_frequency_shadow_observation publication_frequency_shadow_observation_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_shadow_observation
+    ADD CONSTRAINT publication_frequency_shadow_observation_pkey PRIMARY KEY (route, board_id, actor_key, post_id);
+
+
+--
+-- Name: publication_frequency_shadow_result publication_frequency_shadow_result_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_frequency_shadow_result
+    ADD CONSTRAINT publication_frequency_shadow_result_pkey PRIMARY KEY (route, board_id, actor_key, terminal_minute);
+
+
+--
 -- Name: publication_frequency_signal publication_frequency_signal_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8420,6 +8562,48 @@ CREATE INDEX post_thread_author_page_idx ON content.post USING btree (route, thr
 --
 
 CREATE INDEX post_thread_page_idx ON content.post USING btree (route, thread_id, created_at, post_id);
+
+
+--
+-- Name: publication_frequency_shadow_coverage_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_shadow_coverage_expiry_idx ON content.publication_frequency_shadow_coverage USING btree (bucket, route, reason);
+
+
+--
+-- Name: publication_frequency_shadow_group_due_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_shadow_group_due_idx ON content.publication_frequency_shadow_group USING btree (due_at, route, board_id, actor_key) WHERE ((due_at IS NOT NULL) AND (blocked_until IS NULL));
+
+
+--
+-- Name: publication_frequency_shadow_group_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_shadow_group_expiry_idx ON content.publication_frequency_shadow_group USING btree (expires_at, route, board_id, actor_key) WHERE (due_at IS NULL);
+
+
+--
+-- Name: publication_frequency_shadow_locator_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_shadow_locator_expiry_idx ON content.publication_frequency_shadow_locator USING btree (expires_at, route, account_id, board_route, board_id, actor_key);
+
+
+--
+-- Name: publication_frequency_shadow_observation_time_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_shadow_observation_time_idx ON content.publication_frequency_shadow_observation USING btree (route, board_id, actor_key, recorded_at, post_id);
+
+
+--
+-- Name: publication_frequency_shadow_result_expiry_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX publication_frequency_shadow_result_expiry_idx ON content.publication_frequency_shadow_result USING btree (expires_at, route, board_id, actor_key, terminal_minute);
 
 
 --
