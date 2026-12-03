@@ -9,7 +9,7 @@ import { communityKernel, sourceRevision } from '../../scripts/first-public-scop
 import { createAndReadNativeBook, subjectHref, type KernelCall } from '../../scripts/semantic-first-public-native.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { nativeRouteOf, requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
+import { requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { joinQuestionRealm } from './question-realm-browser.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -127,13 +127,19 @@ nativeTest(
       const book = await createAndReadNativeBook(call, bearer, 'The Lantern Index');
       const realm = await seedBookReviewRealm(call, bearer);
       Object.assign(evidence, { bookId: book.id, realmId: realm.realmId, boardId: realm.boardId });
-      const admitted = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
-        resource: { route: nativeRouteOf(realm.boardId), id: realm.boardId },
-        subject: { kind: 'account', id: author.accountId },
-        actions: ['board:read', 'thread:create'],
-        valid: '(,)',
+      const destination = `/v1/realms/${realm.realmId}/review-destinations?${new URLSearchParams({
+        subjectId: book.id,
+        boardId: realm.boardId,
+      })}`;
+      evidence.stage = 'verify the exact review destination refuses an ordinary nonmember';
+      const beforeJoin = await requestNativeCommunity(stack, 'alice', 'GET', destination);
+      expect(beforeJoin.status).toBe(200);
+      expect(beforeJoin.data).toMatchObject({
+        state: 'denied',
+        viewer: { state: 'denied' },
+        context: { subject: { id: book.id }, realm: { id: realm.realmId } },
       });
-      expect(admitted.status).toBe(201);
+      expect(beforeJoin.data.items).toEqual([]);
 
       evidence.stage = 'sign in the ordinary author and separate reader';
       const authorVisit = await auth.signIn('alice', { sessionOnly: true });
@@ -151,6 +157,21 @@ nativeTest(
         activate: (control) => control.click(),
         waitForMembership: (expected) => waitForRealmMembership(stack, realm.realmId, 'alice', expected),
         stage: (stage) => (evidence.stage = stage),
+      });
+
+      evidence.stage = 'verify the public review Board admits the joined author';
+      const afterJoin = await requestNativeCommunity(stack, 'alice', 'GET', destination);
+      expect(afterJoin.status).toBe(200);
+      expect(afterJoin.data).toMatchObject({
+        state: 'choices',
+        viewer: { state: 'current' },
+        context: { subject: { id: book.id }, realm: { id: realm.realmId } },
+      });
+      expect(afterJoin.data.items).toHaveLength(1);
+      expect(afterJoin.data.items[0]).toMatchObject({
+        id: realm.boardId,
+        actions: { createReview: 'allowed' },
+        native: { kind: 'review', boardId: realm.boardId, subjectIds: [book.id] },
       });
 
       evidence.stage = 'choose the exact Realm and review Board from Book Overview';

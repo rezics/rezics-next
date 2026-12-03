@@ -62,6 +62,7 @@ function DeviceDraftSelection({
   const [status, setStatus] = useState<DeviceDraftStatus | 'opening' | 'locked' | 'denied'>();
   const [entry, setEntry] = useState<DeviceDraftEntry | null>(null);
   const [offlinePreparation, setOfflinePreparation] = useState<'preparing' | 'ready' | 'failed'>('preparing');
+  const [offlineAvailable, setOfflineAvailable] = useState(false);
   const [offlineAttempt, setOfflineAttempt] = useState(0);
   const [visit, setVisit] = useState<DeviceDraftVisit>();
   const request = useRef<AbortController | null>(null);
@@ -81,13 +82,21 @@ function DeviceDraftSelection({
       deviceDraftViewerMatches(accountId, authorizationEpoch);
     if (!current()) return;
     setOfflinePreparation('preparing');
-    void prepareDeviceDraftOffline(signal).then((result) => {
+    void prepareDeviceDraftOffline(signal, (available) => {
+      if (current()) setOfflineAvailable(available);
+    }).then((result) => {
       if (result !== 'cancelled' && current()) setOfflinePreparation(result);
     });
     return () => request.abort();
   }, [accountId, authorizationEpoch, controller, denied, offlineAttempt, postId, visit]);
 
   if (!granted && !visit) return null;
+  const offlineStatus =
+    offlineAvailable && offlinePreparation !== 'ready'
+      ? offlinePreparation === 'failed'
+        ? 'updateFailed'
+        : 'updating'
+      : offlinePreparation;
   const displayedStatus = visit
     ? selected.invalid
       ? 'unavailable'
@@ -158,6 +167,7 @@ function DeviceDraftSelection({
         },
         () => {
           setEntry(null);
+          setOfflineAvailable(false);
           setVisit(undefined);
           setStatus('denied');
         },
@@ -208,7 +218,12 @@ function DeviceDraftSelection({
       ) : null}
       {visit && !denied ? (
         <div className="studio-stack" data-slot="studio-device-offline-preparation">
-          <p aria-live="polite">{copy.offlinePreparation[offlinePreparation]}</p>
+          <p aria-live="polite">{copy.offlinePreparation[offlineStatus]}</p>
+          {offlineAvailable && entry ? (
+            <a className="studio-skip" href={deviceDraftOfflineHref(scope)}>
+              {copy.offlineLink}
+            </a>
+          ) : null}
           {offlinePreparation === 'failed' ? (
             <Button
               className="w-fit"
@@ -220,10 +235,6 @@ function DeviceDraftSelection({
             >
               {copy.offlinePreparationRetry}
             </Button>
-          ) : offlinePreparation === 'ready' && entry ? (
-            <a className="studio-skip" href={deviceDraftOfflineHref(scope)}>
-              {copy.offlineLink}
-            </a>
           ) : null}
         </div>
       ) : null}

@@ -1,7 +1,10 @@
 import { expect, mock, test } from 'bun:test';
 import { prepareDeviceDraftOffline } from './device-draft-offline-link';
 
+const scope = 'https://studio.example.test/studio-offline/';
+
 class DeviceWorker extends EventTarget {
+  readonly scriptURL = scope + 'worker.js';
   observing = false;
 
   constructor(public state: ServiceWorkerState) {
@@ -24,88 +27,192 @@ class DeviceWorker extends EventTarget {
   }
 }
 
-function registration(worker: DeviceWorker, slot: 'installing' | 'waiting' | 'active' = 'installing') {
-  return { installing: null, waiting: null, active: null, [slot]: worker } as unknown as ServiceWorkerRegistration;
+class DeviceRegistration extends EventTarget {
+  readonly scope = scope;
+  installing: DeviceWorker | null = null;
+  active: DeviceWorker | null = null;
+  waiting: DeviceWorker | null = null;
+  readonly registration = this as unknown as ServiceWorkerRegistration;
+  readonly update = mock(async () => this.registration);
+
+  found(worker: DeviceWorker) {
+    this.installing = worker;
+    this.dispatchEvent(new Event('updatefound'));
+  }
+
+  activate(worker: DeviceWorker) {
+    this.installing = null;
+    this.active = worker;
+    worker.change('activated');
+  }
 }
 
-test('preparation follows the scoped worker through installation and succeeds on activation', async () => {
+const lookup = (registration?: DeviceRegistration) => mock(async (_scope?: string) => registration?.registration);
+const first = (registration: DeviceRegistration) =>
+  mock(async (_address: string | URL, _options?: RegistrationOptions) => registration.registration);
+
+test('first preparation reports availability only after the scoped worker activates', async () => {
   const worker = new DeviceWorker('installing');
+  const registration = new DeviceRegistration();
+  registration.installing = worker;
+  const getRegistration = lookup();
+  const register = first(registration);
+  const available = mock<(available: boolean) => void>();
+  const outcome = prepareDeviceDraftOffline(new AbortController().signal, available, { getRegistration, register });
+  await Bun.sleep(0);
+  expect(getRegistration.mock.calls).toEqual([['/studio-offline/']]);
+  expect(register.mock.calls).toEqual([['/studio-offline/worker.js', { scope: '/studio-offline/' }]]);
+  expect(worker.observing).toBe(true);
+  expect(available.mock.calls).toEqual([[false]]);
+
+  worker.change('installed');
+  worker.change('activating');
+  expect(available.mock.calls).toEqual([[false]]);
+  registration.activate(worker);
+  expect(await outcome).toBe('ready');
+  expect(available.mock.calls).toEqual([[false], [true]]);
+  expect(worker.observing).toBe(false);
+});
+
+test('an incumbent stays available while an existing candidate fails and through an explicit retry', async () => {
+  const incumbent = new DeviceWorker('activated');
+  const rejected = new DeviceWorker('installing');
+  const registration = new DeviceRegistration();
+  registration.active = incumbent;
+  registration.installing = rejected;
+  const available = mock<(available: boolean) => void>();
+  const source = { getRegistration: lookup(registration), register: first(registration) };
   const signal = new AbortController().signal;
-  const register = mock(async (_address: string | URL, _options?: RegistrationOptions) => registration(worker));
   let settled = false;
-  const outcome = prepareDeviceDraftOffline(signal, { register }).then((result) => {
+  const update = prepareDeviceDraftOffline(signal, available, source).then((result) => {
     settled = true;
     return result;
   });
-  await Promise.resolve();
-  expect(register.mock.calls).toEqual([['/studio-offline/worker.js', { scope: '/studio-offline/' }]]);
-  expect(worker.observing).toBe(true);
+  await Bun.sleep(0);
+  expect(available.mock.calls).toEqual([[true]]);
+  expect(settled).toBe(false);
+  expect(rejected.observing).toBe(true);
+  expect(registration.update).not.toHaveBeenCalled();
+  expect(source.register).not.toHaveBeenCalled();
 
-  worker.change('installed');
-  await Promise.resolve();
-  expect(settled).toBe(false);
-  worker.change('activating');
-  await Promise.resolve();
-  expect(settled).toBe(false);
-  worker.change('activated');
-  expect(await outcome).toBe('ready');
-  expect(worker.observing).toBe(false);
+  registration.installing = null;
+  rejected.change('redundant');
+  expect(await update).toBe('failed');
+  expect(available.mock.calls).toEqual([[true]]);
+  expect(rejected.observing).toBe(false);
+
+  const replacement = new DeviceWorker('installing');
+  registration.update.mockImplementationOnce(async () => {
+    registration.found(replacement);
+    return registration.registration;
+  });
+  const retry = prepareDeviceDraftOffline(signal, available, source);
+  await Bun.sleep(0);
+  expect(registration.update).toHaveBeenCalledTimes(1);
+  expect(replacement.observing).toBe(true);
+  expect(available.mock.calls).toEqual([[true], [true]]);
+  registration.activate(replacement);
+  expect(await retry).toBe('ready');
+  expect(available.mock.calls).toEqual([[true], [true]]);
 });
 
-test('a redundant install fails and a fresh preparation can use the activated worker', async () => {
-  const worker = new DeviceWorker('installing');
-  const active = new DeviceWorker('activated');
+test('an unchanged update is ready and a rejected check keeps the incumbent available', async () => {
+  const registration = new DeviceRegistration();
+  registration.active = new DeviceWorker('activated');
+  const source = { getRegistration: lookup(registration), register: first(registration) };
+  const available = mock<(available: boolean) => void>();
   const signal = new AbortController().signal;
-  const register = mock(async () => registration(worker));
-  const outcome = prepareDeviceDraftOffline(signal, { register });
-  await Promise.resolve();
+
+  expect(await prepareDeviceDraftOffline(signal, available, source)).toBe('ready');
+  registration.update.mockRejectedValueOnce(new TypeError('The update check failed'));
+  expect(await prepareDeviceDraftOffline(signal, available, source)).toBe('failed');
+  expect(available.mock.calls).toEqual([[true], [true]]);
+  expect(source.register).not.toHaveBeenCalled();
+});
+
+test('a redundant first install never reports an available shell', async () => {
+  const worker = new DeviceWorker('installing');
+  const registration = new DeviceRegistration();
+  registration.installing = worker;
+  const available = mock<(available: boolean) => void>();
+  const outcome = prepareDeviceDraftOffline(new AbortController().signal, available, {
+    getRegistration: lookup(),
+    register: first(registration),
+  });
+  await Bun.sleep(0);
   worker.change('redundant');
   expect(await outcome).toBe('failed');
-  expect(worker.observing).toBe(false);
-
-  register.mockResolvedValueOnce(registration(active, 'active'));
-  expect(await prepareDeviceDraftOffline(signal, { register })).toBe('ready');
-  expect(active.observing).toBe(false);
-  expect(register).toHaveBeenCalledTimes(2);
+  expect(available.mock.calls).toEqual([[false]]);
 });
 
-test('cancellation settles before registration and leaves a late worker unobserved', async () => {
+test('a rejected first registration reports failure without an available shell', async () => {
+  const available = mock<(available: boolean) => void>();
+  expect(
+    await prepareDeviceDraftOffline(new AbortController().signal, available, {
+      getRegistration: lookup(),
+      async register() {
+        throw new TypeError('Registration failed');
+      },
+    }),
+  ).toBe('failed');
+  expect(available.mock.calls).toEqual([[false]]);
+});
+
+test('cancellation during lookup ignores a late incumbent', async () => {
+  const controller = new AbortController();
+  const registration = new DeviceRegistration();
+  registration.active = new DeviceWorker('activated');
+  const delayed = Promise.withResolvers<ServiceWorkerRegistration>();
+  const source = { getRegistration: mock(() => delayed.promise), register: first(registration) };
+  const available = mock<(available: boolean) => void>();
+  const outcome = prepareDeviceDraftOffline(controller.signal, available, source);
+  controller.abort();
+  expect(await outcome).toBe('cancelled');
+  delayed.resolve(registration.registration);
+  await Bun.sleep(0);
+  expect(available).not.toHaveBeenCalled();
+  expect(registration.update).not.toHaveBeenCalled();
+  expect(source.register).not.toHaveBeenCalled();
+});
+
+test('cancellation during registration settles early and leaves a late worker unobserved', async () => {
   const controller = new AbortController();
   const worker = new DeviceWorker('installing');
+  const registration = new DeviceRegistration();
+  registration.installing = worker;
   const delayed = Promise.withResolvers<ServiceWorkerRegistration>();
   const register = mock(() => delayed.promise);
-  const outcome = prepareDeviceDraftOffline(controller.signal, { register });
+  const source = { getRegistration: lookup(), register };
+  const available = mock<(available: boolean) => void>();
+  const outcome = prepareDeviceDraftOffline(controller.signal, available, source);
+  await Bun.sleep(0);
   controller.abort();
   expect(await outcome).toBe('cancelled');
 
-  delayed.resolve(registration(worker));
-  await Promise.resolve();
+  delayed.resolve(registration.registration);
+  await Bun.sleep(0);
   expect(worker.observing).toBe(false);
-  expect(await prepareDeviceDraftOffline(controller.signal, { register })).toBe('cancelled');
+  expect(available.mock.calls).toEqual([[false]]);
+  expect(await prepareDeviceDraftOffline(controller.signal, available, source)).toBe('cancelled');
   expect(register).toHaveBeenCalledTimes(1);
 });
 
 test('cancellation removes an attached observer and ignores later activation', async () => {
   const controller = new AbortController();
   const worker = new DeviceWorker('installed');
-  const outcome = prepareDeviceDraftOffline(controller.signal, {
-    register: async () => registration(worker, 'waiting'),
+  const registration = new DeviceRegistration();
+  registration.waiting = worker;
+  const available = mock<(available: boolean) => void>();
+  const outcome = prepareDeviceDraftOffline(controller.signal, available, {
+    getRegistration: lookup(registration),
+    register: first(registration),
   });
-  await Promise.resolve();
+  await Bun.sleep(0);
   expect(worker.observing).toBe(true);
 
   controller.abort();
   expect(await outcome).toBe('cancelled');
   expect(worker.observing).toBe(false);
   worker.change('activated');
-  expect(await outcome).toBe('cancelled');
-});
-
-test('a rejected registration reports a preparation failure', async () => {
-  const outcome = prepareDeviceDraftOffline(new AbortController().signal, {
-    async register() {
-      throw new TypeError('Registration failed');
-    },
-  });
-  expect(await outcome).toBe('failed');
+  expect(available.mock.calls).toEqual([[false]]);
 });

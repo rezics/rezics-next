@@ -22,7 +22,9 @@ The offline shell has a standalone client build. The Website publishes its JavaS
 the full English dataset, matching the offline interface. Authored text keeps its original Unicode content.
 The scoped worker fetches up to three assets at a time and caches only the offline graph and public shell. Its
 generation binds the emitted HTML and the worker's instructions, including the asset paths. Studio observes worker
-activation for the life of the current draft visit and offers a retry if registration or installation fails.
+activation for the life of the current draft visit. An activated shell keeps the saved draft bookmark available
+while its replacement downloads or fails. An interrupted update can be retried from Studio and only an activated
+replacement takes over the bookmark. First-time preparation exposes the bookmark after activation.
 [Asset packaging check](../../scripts/studio-offline-assets.test.ts)
 
 [Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. The shared verifier owns native

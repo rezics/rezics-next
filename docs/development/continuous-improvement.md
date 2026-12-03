@@ -165,13 +165,15 @@ The owning Web lane is verifying the mounted refusal. Post-R2 export and withdra
 
 The prior production service worker precached 23 resources totaling 8.12 MB uncompressed. Eight locale emoji
 datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
-control in `6b6ad1bab97b`. A bounded slow Chromium probe reopened the sealed editor from a known bookmark after
-a candidate update failed. The mounted online editor still needs to show that usable bookmark while an update
-installs and distinguish a failed update from initial preparation. The current control uses one preparation
-state for both facts. Studio owns splitting them and retaining independent account and epoch admission.
+control in `6b6ad1bab97b`. Fix `fc2c52374852` separates the active offline shell and candidate update status.
+A focused Chromium fixture checked the older worker's scoped activation and exact cache entries, then reopened
+the encrypted draft through the unchanged bookmark while an update was held and again after HTTP 503. Retry
+activated the replacement and the same draft reopened offline. A fresh profile showed first-install failure
+and Retry without the bookmark. Explicit grant denial removed the link and fenced a previous bookmark's unlock.
 [Scoped worker and candidate acceptance](../research/studio-offline-preparation-recovery-codex.md#falsifiable-phone-acceptance-for-the-existing-verifier)
-Host B `mx6v86i7-d85806dd` proved grant,
-sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
+
+Host B `mx6v86i7-d85806dd` proved grant, sign-in and exact saved body on the earlier source, then waited for
+the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 
 ### CI-STUDIO-03 · Verify draft authority when browser connectivity is wrong · P1
