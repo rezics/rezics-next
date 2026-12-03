@@ -414,8 +414,8 @@ export function subjectSource(
             });
           }
           const emptyBookCredit =
-            captureEmptyBookCredit && noActiveStatements && rows.length === 1 && rows[0]!.id === singleton?.id
-              ? emptyBookCreditOpening(rows[0]!, positionRow.epoch, releases)
+            captureEmptyBookCredit && rows.length === 1 && rows[0]!.id === singleton?.id
+              ? await emptyBookCreditOpening(client, rows[0]!, positionRow.epoch, releases, noActiveStatements)
               : undefined;
           return { partition, position, subjects, relation, emptyBookCredit };
         }, observe),

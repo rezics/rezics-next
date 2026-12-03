@@ -339,52 +339,119 @@ test('an empty Book credit cut survives unrelated writes and expires when the Bo
   });
 });
 
-test('native rated Book credit opening still rejects an active key added after Source releases', async () => {
-  const { id } = (await ok('/v1/subjects', { type: 'schema:Book', labels: { en: 'Credit opening' } }, 201)).subject;
-  const home = subjectPartition(id);
-  const { source } = createRatedSubjectSource(pool, routeKey, adapter, composeSearchNativePorts());
-  const { readForIndex: _indexOnly, ...stock } = source;
-  expect(await readCreditIndexSnapshot(source, home, [id])).toEqual(await readCreditIndexSnapshot(stock, home, [id]));
-
-  const slot = randomUUID();
-  const route = routeOf(id);
-  let checkouts = 0;
-  try {
-    await expect(
-      withQueryAccounting(
+test.each([
+  ['title only', false],
+  ['title, tag and word count', true],
+] as const)(
+  'native rated Book credit opening for %s rejects a key added after Source releases',
+  async (_, filtered) => {
+    const tag =
+      filtered && (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Book tag' } }, 201)).subject;
+    const { id } = (
+      await ok(
+        '/v1/subjects',
         {
-          query: (_sql, _operands, dispatch) => dispatch(),
-          async connection(dispatch) {
-            const first = ++checkouts === 1;
-            const value = await dispatch();
-            if (first) {
-              // Change the raw selection so the current work header and source position alone cannot prove absence.
-              const added = await admin.query(
-                `INSERT INTO semantic.search_selected
+          type: 'schema:Book',
+          labels: { en: 'Credit opening' },
+          ...(tag && {
+            statements: {
+              'schema:keywords': [statement('schema:keywords', tag.id)],
+              'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+            },
+          }),
+        },
+        201,
+      )
+    ).subject;
+    const home = subjectPartition(id);
+    const ports = composeSearchNativePorts();
+    const { source } = createRatedSubjectSource(pool, routeKey, adapter, ports);
+    const { readForIndex: _indexOnly, ...stock } = source;
+    async function read(reader: typeof stock) {
+      let leases = 0;
+      let statements = 0;
+      let rawSeeks = 0;
+      const snapshot = await withQueryAccounting(
+        {
+          query(sql, _operands, dispatch) {
+            statements++;
+            if (sql.includes('FROM semantic.search_selected selected') && sql.includes('ANY(request.properties)'))
+              rawSeeks++;
+            return dispatch();
+          },
+          connection(dispatch) {
+            leases++;
+            return dispatch();
+          },
+        },
+        () => readCreditIndexSnapshot(reader, home, [id]),
+      );
+      return { snapshot, leases, statements, rawSeeks };
+    }
+    const control = await read(stock);
+    const shared = await read(source);
+    expect(shared.snapshot).toEqual(control.snapshot);
+    expect(shared.snapshot.creditSearch?.get(id)).toEqual({ state: 'complete', names: [] });
+    if (filtered) {
+      expect(shared.snapshot.subjects[0]?.statements.map(({ property }) => property)).toEqual(
+        expect.arrayContaining(['schema:keywords', 'schema:wordCount']),
+      );
+    }
+    expect([control.leases, shared.leases]).toEqual(filtered ? [6, 5] : [3, 2]);
+    expect(shared.statements).toBeLessThan(control.statements);
+    expect([control.rawSeeks, shared.rawSeeks]).toEqual(filtered ? [2, 2] : [0, 0]);
+
+    const slot = randomUUID();
+    const route = routeOf(id);
+    let checkouts = 0;
+    try {
+      await expect(
+        withQueryAccounting(
+          {
+            query: (_sql, _operands, dispatch) => dispatch(),
+            async connection(dispatch) {
+              const first = ++checkouts === 1;
+              const value = await dispatch();
+              if (first) {
+                // Change the raw selection so the current work header and source position alone cannot prove absence.
+                const added = await admin.query(
+                  `INSERT INTO semantic.search_selected
                  (route, subject_id, slot_id, candidate_id, property, rank, ordinal, body, release,
                   revision, source, relation, compact, active, log_seq)
                  SELECT route, subject_id, $3, $4, 'schema:author', 'normal', 0, '{}', current_release,
                         1, NULL, true, true, true, 0
                  FROM semantic.subject WHERE route=$1 AND subject_id=$2`,
-                [route, id, slot, randomUUID()],
-              );
-              expect(added.rowCount).toBe(1);
-            }
-            return value;
+                  [route, id, slot, randomUUID()],
+                );
+                expect(added.rowCount).toBe(1);
+              }
+              return value;
+            },
           },
+          () => readCreditIndexSnapshot(source, home, [id]),
+        ),
+      ).rejects.toThrow('Credit index observation changed');
+      expect(checkouts).toBe(shared.leases);
+      let observed = false;
+      await ports.subjectSource(pool, routeKey).read(
+        home,
+        [id],
+        async (_client, observation) => {
+          observed = true;
+          expect(observation?.emptyBookCredit).toBeUndefined();
         },
-        () => readCreditIndexSnapshot(source, home, [id]),
-      ),
-    ).rejects.toThrow('Credit index observation changed');
-    expect(checkouts).toBe(2);
-  } finally {
-    await admin.query('DELETE FROM semantic.search_selected WHERE route=$1 AND subject_id=$2 AND slot_id=$3', [
-      route,
-      id,
-      slot,
-    ]);
-  }
-});
+        true,
+      );
+      expect(observed).toBe(true);
+    } finally {
+      await admin.query('DELETE FROM semantic.search_selected WHERE route=$1 AND subject_id=$2 AND slot_id=$3', [
+        route,
+        id,
+        slot,
+      ]);
+    }
+  },
+);
 
 test('native rated Source shares the Semantic position and keeps figures on the same snapshot', async () => {
   const { id } = (await ok('/v1/subjects', { type: 'schema:Book', labels: { en: 'Rated snapshot' } }, 201)).subject;

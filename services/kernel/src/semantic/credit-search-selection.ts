@@ -88,13 +88,29 @@ export async function workCut(pool: Pool, workId: string): Promise<WorkCut | 'un
   });
 }
 
-/** The Source supplies the exact header and release after proving its active selection empty. */
-export function emptyBookCreditOpening(work: WorkHeader, epoch: number, releases: ReadonlyMap<string, Release>) {
+/** Prove the released credit selection on the same snapshot as the work header. */
+export async function emptyBookCreditOpening(
+  client: PoolClient,
+  work: WorkHeader,
+  epoch: number,
+  releases: ReadonlyMap<string, Release>,
+  noActiveStatements: boolean,
+) {
   const cut = { work, epoch, ready: work.selection_ready && work.current_revision !== null };
   if (work.type !== 'schema:Book' || !publicWorkCut(cut) || !work.currentRelease) return;
   const release = releases.get(work.currentRelease);
-  if (release && creditSearchProperties(release, work.type, work.currentRelease).length)
-    return emptySelectionObservationOf(cut);
+  if (!release) return;
+  const properties = creditSearchProperties(release, work.type, work.currentRelease);
+  if (!properties.length) return;
+  if (!noActiveStatements) {
+    // Match raw active keys, including relation statements outside Source facts.
+    const selected = await readNonemptyCreditKeys.run(client, {
+      partition_no: partitionOf(work.route),
+      requests: [{ route: work.route, subject_id: work.id, properties: [...properties] }],
+    });
+    if (selected.length) return;
+  }
+  return emptySelectionObservationOf(cut);
 }
 
 /** One home snapshot for the work headers, released plans and raw selected-key seeks. */
