@@ -45,7 +45,8 @@ import {
 import { usePublicationEditorNavigation } from './publication-editor-navigation';
 import { PublicationReview } from './publication-editor-review';
 import { PublicationTerms } from './publication-editor-terms';
-import type { StatementInput } from './statement-editor';
+import { emptyCreationStatement, type StatementInput } from './statement-editor';
+import { publicationEditorHref } from './publication-editor-address';
 import type { StatementFieldsRead } from './statement-editor-view';
 
 const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
@@ -61,6 +62,7 @@ export const PublicationEditor = catalogueEditor(PublicationEditorLive);
 
 function PublicationEditorLive({
   work,
+  initialIsbn,
   locale,
   session,
   transport,
@@ -68,6 +70,7 @@ function PublicationEditorLive({
   onNavigate,
 }: {
   work: string;
+  initialIsbn?: string | undefined;
   locale: string;
   session: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
   transport: PublicationTransport;
@@ -169,7 +172,11 @@ function PublicationEditorLive({
   const renderedReadingGeneration = readingGeneration.current;
   const matchingRead = query.data?.ok && query.data.public.subject.id === work ? query.data : undefined;
   const read = matchingRead && !refreshRequired && !refreshRequiredRef.current ? matchingRead : undefined;
-  const currentProfile = read?.profiles.find((entry) => !draftProfile || entry.id === draftProfile.id);
+  const currentProfile = read?.profiles.find(
+    (entry) =>
+      (!draftProfile || entry.id === draftProfile.id) &&
+      (!initialIsbn || (entry.id === 'bf:Instance' && entry.fields.includes('schema:isbn'))),
+  );
   const profile = currentProfile ?? draftProfile;
   const displayRelease =
     (reviewDefinitions || refreshRequired) && privateDefinitions.current?.release
@@ -183,6 +190,7 @@ function PublicationEditorLive({
   ]);
   const [workLink, setWorkLink] = useState<StatementInput>();
   const [facts, setFacts] = useState<PublicationFactRow[]>([]);
+  const [isbnSeeded, setIsbnSeeded] = useState(false);
   const [picked, setPicked] = useState<Record<string, EntityPickerSubject>>({});
   const [field, setField] = useState('');
   const [independent, setIndependent] = useState(false);
@@ -209,6 +217,20 @@ function PublicationEditorLive({
     !admission.current.disabled &&
     !admission.current.created;
   if (read && relation && !workLink) setWorkLink(publicationWorkStatement(relation, work, read.release));
+  if (read && currentProfile && initialIsbn && !isbnSeeded) {
+    setIsbnSeeded(true);
+    setFacts([
+      {
+        key: 'isbn-handoff',
+        statement: {
+          ...emptyCreationStatement('schema:isbn', read.release),
+          value: { type: 'value', content: initialIsbn },
+        },
+      },
+    ]);
+  }
+  const editorHref = publicationEditorHref({ locale, work, isbn: initialIsbn });
+  const chooseBookHref = initialIsbn ? publicationEditorHref({ locale, isbn: initialIsbn }) : undefined;
   const name = (property: string) =>
     pickText(displayRelease?.properties[property]?.labels ?? {}, locale).text || draftNames[property] || '';
   const title = read ? pickText(read.public.subject.labels, locale).text : '';
@@ -596,7 +618,7 @@ function PublicationEditorLive({
             <CreateAuthorityStatus
               locale={locale}
               authority={observedAuthority}
-              href={`/${locale}/catalogue/publication?work=${work}`}
+              href={editorHref}
               {...(eligibilityQuery.isPending || eligibilityQuery.isFetching ? { pending: true } : {})}
               onRetry={() => {
                 void refreshCreateEligibility();
@@ -629,7 +651,11 @@ function PublicationEditorLive({
                     ? m.publication_missing_work({}, o)
                     : m.catalogue_create_unavailable({}, o)}
               </ContentItemHeading>
-              {query.data?.ok === false && query.data.reason === 'invalid' && !refreshRequired ? (
+              {chooseBookHref && query.data?.ok === false && query.data.reason === 'concealed' && !refreshRequired ? (
+                <a href={chooseBookHref} className={outlineLinkClassName}>
+                  {m.publication_choose_book({}, o)}
+                </a>
+              ) : query.data?.ok === false && query.data.reason === 'invalid' && !refreshRequired ? (
                 <a href={`/${locale}/search`} className={outlineLinkClassName}>
                   {m.catalogue_create_search({}, o)}
                 </a>
@@ -677,9 +703,14 @@ function PublicationEditorLive({
                   tabIndex={-1}
                   as="div"
                   role="status"
-                  className={cn('p-4', recoveryFocusClassName)}
+                  className={cn('space-y-3 p-4', recoveryFocusClassName)}
                 >
-                  {m.publication_empty({}, o)}
+                  <p>{m.publication_empty({}, o)}</p>
+                  {chooseBookHref && (
+                    <a href={chooseBookHref} className={outlineLinkClassName}>
+                      {m.publication_choose_book({}, o)}
+                    </a>
+                  )}
                 </ContentItemFrame>
               )}
             </>
@@ -737,10 +768,7 @@ function PublicationEditorLive({
               {session === 'signed-out' && !transport.eligibility && (
                 <p>
                   {m.catalogue_create_signed_out({}, o)}{' '}
-                  <a
-                    className={linkClassName}
-                    href={`/auth/sign-in?return_to=${encodeURIComponent(`/${locale}/catalogue/publication?work=${work}`)}`}
-                  >
+                  <a className={linkClassName} href={`/auth/sign-in?return_to=${encodeURIComponent(editorHref)}`}>
                     {m.account_sign_in({}, o)}
                   </a>
                 </p>
@@ -886,7 +914,7 @@ function PublicationEditorLive({
                       picked={picked}
                       disabled={disabled}
                       reviewDefinitions={reviewDefinitions}
-                      guideReturn={`/${locale}/catalogue/publication?work=${work}`}
+                      guideReturn={editorHref}
                       field={field}
                       errors={errorRows}
                       onWorkChange={(statement) => edit(() => setWorkLink(statement))}
