@@ -233,10 +233,12 @@ export function resetQuestionExamples() {
   });
 }
 
-export function seedAcceptedQuestionAnswer(index = 0) {
+export function seedAcceptedQuestionAnswer(index = 0, { concealed = false } = {}) {
   const answer = questionReplies[index];
   if (!answer) throw new Error('The accepted answer fixture must identify a supplied reply');
-  questionSelections.set(questionThread.id, { selectionId: id(92), answer: answerReference(answer) });
+  const reference = answerReference(answer);
+  questionSelections.set(questionThread.id, { selectionId: id(92), answer: reference });
+  if (concealed) questionConcealment = { answer: reference, denyBoard: false, concealed: true };
 }
 
 /** The card stays readable until its exact link reaches the fixture's native revision read. */
@@ -808,12 +810,14 @@ export const routes: FakeRoute[] = [
       if (!value) return;
       const selection = questionSelections.get(value.id);
       const reply = selectedQuestionReply(value);
-      const mayReadSelection = reply || questionViewer(request) === value.firstPost.authorId;
+      const writer = questionViewer(request) === value.firstPost.authorId;
+      const mayReadSelection = reply || writer;
       return {
         status: 200,
         headers: { 'cache-control': 'private, no-store' },
         selectionId: mayReadSelection ? (selection?.selectionId ?? null) : null,
         answer: reply ? answerReference(reply) : null,
+        ...(writer && selection?.answer && !reply ? { canClear: true } : {}),
       };
     },
   },
