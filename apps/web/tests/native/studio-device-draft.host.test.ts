@@ -74,9 +74,13 @@ async function installStudioConnectivityHint(context: BrowserContext, origin: st
   );
 }
 
+async function setStudioConnectivityHint(context: BrowserContext, origin: string, offline: boolean) {
+  await context.addCookies([{ name: connectivityCookie, value: offline ? 'offline' : 'online', url: origin }]);
+}
+
 async function setStudioOffline(context: BrowserContext, origin: string, offline: boolean) {
   await context.setOffline(offline);
-  await context.addCookies([{ name: connectivityCookie, value: offline ? 'offline' : 'online', url: origin }]);
+  await setStudioConnectivityHint(context, origin, offline);
   const studioPages = context.pages().filter((page) => new URL(page.url()).origin === origin);
   await Promise.all(
     studioPages.map((page) =>
@@ -150,7 +154,10 @@ nativeTest(
 
     try {
       await installStudioConnectivityHint(context, origin);
+      // The browser reports offline before it actually loses the authenticated Web connection.
+      await setStudioConnectivityHint(context, origin, true);
       const first = (await auth.signIn('alice', { returnTo: path, context })).continueOnPage();
+      expect(await first.evaluate(() => navigator.onLine)).toBe(false);
       await expectPage(paragraph(first)).toHaveText(baseText);
       const block = await paragraph(first).getAttribute('data-block-id');
       if (!block) throw new Error('Native Studio editor omitted the original block ID');

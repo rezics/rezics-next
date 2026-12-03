@@ -671,6 +671,7 @@ export class StudioController {
       (this.hasUnresolvedCommand() && !this.saveAttempt)
     )
       return false;
+    const retrying = this.saveAttempt !== null;
     if (!this.saveAttempt) {
       if (selected.snapshotPending || selected.invalid || selected.uploading || !selected.title.trim()) return false;
       if (!selected.dirty && bookSubjectIds === undefined) return true;
@@ -702,10 +703,15 @@ export class StudioController {
     return this.run<StudioSelection>(
       'save',
       async (signal) => {
-        if (this.deviceSaveFence && !(await this.deviceSaveFence(signal)))
+        const admitted = !this.deviceSaveFence || (await this.deviceSaveFence(signal));
+        if (!admitted || signal.aborted || !this.current() || this.state.deviceNativeBlocked) {
+          // A fresh intent stopped by the fence has never reached the native writer.
+          if (!retrying && this.saveAttempt === attempt) {
+            this.saveAttempt = null;
+            if (this.deviceCurrent) this.observeDeviceDraftHead(this.deviceCurrent);
+          }
           return { ok: false, error: failure('unavailable') };
-        if (signal.aborted || !this.current() || this.state.deviceNativeBlocked)
-          return { ok: false, error: failure('unavailable') };
+        }
         const result = await this.port.saveDraft(attempt, signal);
         if (!result.ok) {
           if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') this.saveAttempt = null;
