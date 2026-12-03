@@ -89,7 +89,11 @@ Web published `a1f3d10213b47` to omit Subject sections for an account-only respo
 the story. Ten focused cases and the public `8dae224378d7` browser readbacks passed at 1280 and 390 pixels.
 Intentional suppression showed neither activity nor Retry. A linked-Subject 503 still offered Retry. The ordinary
 visitor preview used a public biography and Collection while the owner remained signed in, without showing
-private follower counts or Collections. Live owner-to-visitor withdrawal remains a separate readback.
+private follower counts or Collections. BrowserOS on `e990c66744c3` observed the Settings fixture's switch-only
+play leave its activity choices unsaved. The installed owner-to-visitor witness needs the explicit save and a
+fresh read of the same anonymous Profile Collections address after Back. A listing change should hide the
+profile row while the same public member link still works. A Collection privacy change has its own current
+member readback. [Discovery and existing-link acceptance](../research/collection-occurrence-sharing-codex.md#bookwyrm--discovery-and-an-existing-link)
 [Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47020915572)
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · P1
@@ -139,7 +143,9 @@ Books routes. It observed one stale POST returning 412, an absent publication, a
 reselection and deliberate publication. The anonymous reader opened the exact English and French chapters
 from the frozen contents and saw no later private edit. The mounted file ended at the Library selector before
 Bob could save and resume the book. The published witness targets the ordinary Overview's Library landmark.
-Bob's saved state and exact reading checkpoint still need the installed browser readback.
+`39d3ec0e1626c` waits for Book's visible localized Planned status after the deliberate save and keeps the
+native readbacks for Bob and Alice. Bob's saved state and exact reading checkpoint still need the installed
+browser verdict.
 
 ### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
 
@@ -158,7 +164,9 @@ download matched the native bytes and digests before private R2. The test then r
 checks the exact issuer origin and `/login` page. B `mx73h9hi-bfafb33f` completed the genuine Reuse sign-in,
 returned Bob to the same pinned public R1 and verified its disclosed body. It then stopped because Bob's
 private-route visit did not show either expected refusal message. Earlier native private reads denied Bob.
-The owning Web lane is verifying the mounted refusal. Post-R2 export and withdrawal remain unreached.
+The retained accessibility snapshot showed the lifecycle missing alert and withheld the private fixture text.
+`4d9e61332845` asserts that alert at the exact private address and requires the editor and private text to be
+absent. Post-R2 export and withdrawal remain unreached.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -249,9 +257,12 @@ On `b377e7fe2c28a`, B `mx72v3gc-49eebb0d` completed the desktop walk. It read th
 revision, returned to the exact reply and Answered Board row and window, and left the Realm. The phone walk
 stopped during Alice's first sign-in attempt. The Auth fixture now verifies the signed-in shell and the visible
 account control at the active width. The receipt records the actor and fixed sign-in operation. The full phone
-journey still needs a managed witness.
+journey still needs a managed witness. B `mx73zdpx-18deca26` passed both desktop Auth sessions, Realm Join
+and question creation. It stopped before desktop answer selection while writing two distinct mounted replies.
+The previous desktop receipt and this earlier failure are both retained. The Board and Thread owner is
+isolating which submission or readback stopped.
 
-### W36 · Find a Book and resume its exact saved block · P0
+### W36 · Find a Book and resume its exact saved block · verified
 
 The [native Book witness](../../apps/web/tests/native/hosted-book-resume.host.test.ts) on `9ee4a8d45e6ac`
 starts with a title and two Editions, restores the typed result on Back, and follows the second Edition's
@@ -261,7 +272,12 @@ receipts cover separate Search and Reader boundaries. On B `mx72v3gc-49eebb0d`, 
 restored search passed, and the mounted browser opened the second Edition with the expected `via` address. It
 then timed out locating the exact Work link on that Edition, before the reader and Library Continue steps.
 Both exact public Work relations had passed native readback. `faaf6a3869e54` opens the ordinary Edition's
-More details disclosure before looking for the named Work link. The corrected installed replay remains open.
+More details disclosure before looking for the named Work link. The corrected production Worker on B
+`mx73zdpx-18deca26` at `bac782e14252` passed the named W36 case. The mounted reader opened the exact second
+Edition and its Work, restored the selected chapter through Back and Forward, and saved the native block.
+Library Continue in a fresh tab restored the same publication and chapter with the block in view and no
+private block ID in the address. The controller verified source and full cleanup. The sibling question
+case failed separately in the same invocation.
 
 ### WEB-BOOK-NATIVE-REVIEW · Publish and return to the exact filtered Book review · P1
 
@@ -274,7 +290,9 @@ to the currently admitted exact review or to the region heading if that row is u
 1280 and 390 pixels restored the exact filtered review's focus. That same-document preview left the focused
 link below the fold. Installed B `mx73h9hi-bfafb33f` seeded the Book, Realm and Board, then received 403 for
 the fixture's direct Board grant before the author and reader signed in. Book Web owns the ordinary review
-admission replay. The installed viewport behavior, cited edit and later vote change remain open.
+admission replay. `a74b7076958d` uses ordinary Realm membership and checks the same author before and after
+Join. `645dd95fef263` records the focused link's viewport intersection in the browser witness. The installed
+viewport behavior, cited edit and later vote change remain open.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 

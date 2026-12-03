@@ -107,6 +107,26 @@ architecture. REZICS already controls its Collection routes. Its context can use
 publication without matching text or preserving an external URL. A substitute same-title item would conceal a
 failed context return.
 
+## BookWyrm · discovery and an existing link
+
+BookWyrm enumerates only public lists on its anonymous discovery page. A known list address performs its own
+viewer check, which can admit an unlisted list. This makes the existing address and the discovery result
+separately observable. REZICS can apply that distinction to its own rules. A profile visibility change removes
+the listing. A Collection visibility change governs the exact public member address and its context.
+[BookWyrm discovery](https://github.com/bookwyrm-social/bookwyrm/blob/79e0472211c28286f189af9ed5b9b8ae0d4504c6/bookwyrm/views/list/lists.py#L21-L36) ·
+[direct list route](https://github.com/bookwyrm-social/bookwyrm/blob/79e0472211c28286f189af9ed5b9b8ae0d4504c6/bookwyrm/views/list/list.py#L31-L40) ·
+[viewer admission](https://github.com/bookwyrm-social/bookwyrm/blob/79e0472211c28286f189af9ed5b9b8ae0d4504c6/bookwyrm/models/base_model.py#L65-L76)
+
+BrowserOS reached the public Settings Profile Self fixture at `e990c66744c3`. Its retained interaction toggled
+Reviews and left the activity changes unsaved. Use the ordinary Profile and Public activity entries, then
+deliberately save the selected activity settings. In an independent anonymous browser, open the same named
+Profile Collections URL and continuation before the owner hides the listing. Back and a fresh visit should
+withhold withdrawn rows and actions, preserve the account and keep the exact previously copied public member
+address readable. Record whether Back restored a cached document. In a separate current Collection privacy
+change, revisit the same member and context addresses and verify concealed refusal without the old note.
+[Settings fixture](https://storybook.rezics.com/?path=/story/pages-settings-profile--self) ·
+[Native profile-list distinction](../../services/kernel/test/library/account-collections.test.ts#L180)
+
 ## Product candidates
 
 | Candidate                                        | Observable result and cost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
