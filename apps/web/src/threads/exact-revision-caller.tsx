@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { EditionCreateEntry } from '../content-editions/edition-create-entry';
@@ -242,6 +243,7 @@ export function ExactRevisionCaller({
   recoveryEntry?: ReturnType<typeof acceptedAnswerRecoveryEntry>;
 }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const source = historicalReaderSource(queryClient);
   useSyncExternalStore(source.subscribe, source.revision, source.revision);
   const recoveryToken = recoveryEntry?.token;
@@ -368,6 +370,7 @@ export function ExactRevisionCaller({
     )
       return;
 
+    router.clearCache({ filter: (match) => match.routeId === '/boards/$id' && match.params.id === recovery.boardId });
     const search = boardPreparedSearch({ href: recoveryHref }, locale);
     if (!search.query) {
       const query = boardPageQuery(recovery.boardId, search.cursor, search.sort, credentialMode, search.questionStatus);
