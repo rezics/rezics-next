@@ -64,3 +64,30 @@ The external step occupied 58% and 79% of these two intervals; this favors measu
 before tuning the PostgreSQL pool in this shape. `bulk` does not separate indexing execution, network
 and refresh. Do not extrapolate two low-load fixture observations to the prior 350/s cohort. The timers
 remain an isolated candidate rather than an integrated implementation or an end-to-end speed-up.
+
+## Current singleton before first submit
+
+A signed title-only Book on `36bb3af083a5d` used the ordinary Subject relay,
+a scheduler with one slot, PostgreSQL 19 and an in-process substitute for engine
+responses. The writer produced one versioned bulk and covered the original
+Create checkpoint. The first grant to that bulk occupied 41.67 grant-ms.
+The outbox checkout took 9.79 ms, writer enrollment 12.11 ms, the two Source
+snapshots together 5.82 ms, and the durable dispatch checkout 8.12 ms. The
+listing read overlapped engine name analysis. These are one low-contention
+sample and nested intervals. Checkout time includes SQL responses and
+the command fence or commit where applicable.
+
+The outbox read submitted explicit BEGIN and COMMIT commands even when the
+captured batch needed ordinary publication. Read the outbox in autocommit and
+certify unaffected batches with the existing nonblocking compare-and-set on
+the same checkout. This removes two transaction commands before a Book
+writer can start. The independent enrollment, dispatch, receipt and post-apply
+checkpoint obligations still apply. A competing advance of an unaffected
+range causes the obsolete reader to report busy.
+The candidate replay retained the covering checkpoint and one bulk. The
+outbox checkout submitted two statements where the reference submitted four,
+including the same catalogue lookup in both arms. Total time to first bulk on
+an occupied grant was 42.25 ms in the candidate replay. These single samples
+price the removed statements and leave installed publication latency open.
+[Baseline and candidate logs](../../../.temp/book-publication-first-submit/) ·
+[Projection tests](../../../services/kernel/test/relays-order.test.ts)

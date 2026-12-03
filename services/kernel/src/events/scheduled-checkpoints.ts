@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import advance from './advance-scheduled-checkpoints.sql';
 
@@ -11,6 +11,22 @@ type Checkpoint = Home & {
 
 const scheduler = new AsyncLocalStorage<Pool>();
 const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
+
+function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
+  return advance.run(client, {
+    partitions: inputs.map((item) => item.partition),
+    consumers: inputs.map((item) => item.consumer),
+    expected_epochs: inputs.map((item) => item.previous.epoch ?? -1),
+    expected_positions: inputs.map((item) => item.previous.position),
+    next_epochs: inputs.map((item) => item.next.epoch),
+    next_positions: inputs.map((item) => item.next.position),
+  });
+}
+
+/** Commit an unaffected snapshot on its existing checkout if the checkpoint is still available. */
+export async function tryAdvanceCheckpoint(client: PoolClient, input: Checkpoint): Promise<boolean> {
+  return (await compareCheckpoints(client, [input])).length > 0;
+}
 
 export function withScheduledRelay<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
   return scheduler.run(pool, run);
@@ -84,16 +100,7 @@ function scheduledRelayBatch<Input extends Home, Result>(
 
 /** Applied projections retain independent epoch/position CAS results in this shared autocommit. */
 export const advanceScheduledCheckpoint = scheduledRelayBatch<Checkpoint, boolean>(32, async (pool, inputs) => {
-  const rows = await withConnection(pool, (client) =>
-    advance.run(client, {
-      partitions: inputs.map((item) => item.partition),
-      consumers: inputs.map((item) => item.consumer),
-      expected_epochs: inputs.map((item) => item.previous.epoch ?? -1),
-      expected_positions: inputs.map((item) => item.previous.position),
-      next_epochs: inputs.map((item) => item.next.epoch),
-      next_positions: inputs.map((item) => item.next.position),
-    }),
-  );
+  const rows = await withConnection(pool, (client) => compareCheckpoints(client, inputs));
   const advanced = new Set(rows.map((row) => key(row.partition_no, row.consumer)));
   return inputs.map((item) => advanced.has(key(item.partition, item.consumer)));
 });

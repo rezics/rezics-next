@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
-import { createPool } from '../src/database/pool.ts';
+import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/database/pool.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
 import { projectBatch } from '../src/events/log.ts';
 import { startRelays, type Relay } from '../src/events/relays.ts';
@@ -18,18 +18,19 @@ const CREATED = 'com.rezics.subject.created.v1';
 const freshConsumer = () => `test_${crypto.randomUUID().replaceAll('-', '')}`;
 
 /** Appends one envelope as the fence does. */
-async function append(partition: number): Promise<void> {
+async function append(partition: number): Promise<bigint> {
   const client = await admin.connect();
   try {
     await client.query('BEGIN');
-    await appendInTransaction(client, partition);
+    const position = await appendInTransaction(client, partition);
     await client.query('COMMIT');
+    return position;
   } finally {
     client.release();
   }
 }
 
-async function appendInTransaction(client: pg.PoolClient, partition: number): Promise<void> {
+async function appendInTransaction(client: pg.PoolClient, partition: number): Promise<bigint> {
   const { rows } = await client.query<{ epoch: number; position: string }>(
     'UPDATE core.partition SET position = position + 1 WHERE partition_no = $1 RETURNING epoch, position::text',
     [partition],
@@ -41,6 +42,7 @@ async function appendInTransaction(client: pg.PoolClient, partition: number): Pr
        VALUES ($1, $2, 0, 1, $3, $4, $5, $6, $7)`,
     [partition, position, epoch, Bun.randomUUIDv7(), CREATED, id, JSON.stringify({ id })],
   );
+  return BigInt(position);
 }
 
 /** A consumer that starts at every partition's head, so only envelopes appended later are ahead of it. */
@@ -53,6 +55,81 @@ async function consumerAtHead(): Promise<string> {
   );
   return consumer;
 }
+
+async function checkpoint(consumer: string, partition: number): Promise<string | undefined> {
+  const { rows } = await admin.query<{ position: string }>(
+    'SELECT position::text FROM core.consumer_checkpoint WHERE consumer = $1 AND partition_no = $2',
+    [consumer, partition],
+  );
+  return rows[0]?.position;
+}
+
+test('projectBatch reads an affected suffix without a transaction wrapper', async () => {
+  const partition = 977;
+  const consumer = await consumerAtHead();
+  const position = await append(partition);
+  const statements: string[] = [];
+  const result = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () =>
+      projectBatch(pool, {
+        consumer,
+        partition,
+        noEffects: () => false,
+        async apply(envelopes) {
+          expect(envelopes.map((envelope) => envelope.position)).toEqual([position]);
+          expect(await checkpoint(consumer, partition)).toBe(String(position - 1n));
+        },
+      }),
+  );
+  expect(result).toEqual({ status: 'read', envelopes: 1, position });
+  expect(await checkpoint(consumer, partition)).toBe(String(position));
+  expect(statements.filter((text) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(text))).toEqual([]);
+});
+
+test('projectBatch skips an unaffected suffix when its checkpoint was superseded', async () => {
+  const partition = 978;
+  const consumer = await consumerAtHead();
+  await append(partition);
+  const latest = await append(partition);
+  const peer = createPool(databaseUrl!, { max: 1 });
+  const options = {
+    consumer,
+    partition,
+    noEffects: () => true,
+    async apply() {
+      throw new Error('An unaffected suffix must never be applied');
+    },
+  };
+  try {
+    let raced = false;
+    const result = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _operands, dispatch) {
+          if (!raced && sql.includes('FOR NO KEY UPDATE OF checkpoint SKIP LOCKED')) {
+            raced = true;
+            const committed = await withoutQueryAccounting(() => projectBatch(peer, options));
+            expect(committed).toEqual({ status: 'read', envelopes: 2, position: latest });
+          }
+          return dispatch();
+        },
+      },
+      () => projectBatch(pool, { ...options, envelopes: 1 }),
+    );
+    expect(raced).toBe(true);
+    expect(result).toEqual({ status: 'busy' });
+    expect(await checkpoint(consumer, partition)).toBe(String(latest));
+  } finally {
+    await peer.end();
+  }
+});
 
 async function until(condition: () => boolean | Promise<boolean>, ms = 30_000): Promise<void> {
   const deadline = performance.now() + ms;

@@ -43,6 +43,12 @@ attempts by one consumer run in successive batches. Each consumer advances only 
 position. A stale or locked checkpoint reports busy and can retry while the other consumers commit. An apply
 failure never enters the checkpoint batch.
 
+Projection intake reads the checkpoint and validates its bounded outbox slice.
+A consumer that classifies the entire validated slice as unaffected advances it
+on the same checkout using the observed epoch and position. The update skips a
+locked or changed checkpoint and reports busy. Batches with effects release the
+read checkout before apply and advance only after apply succeeds.
+
 `readConsumerLag(client, consumer)` returns the consumer's `{ oldestPendingAt, observedAt }` with one primary-key
 read, or `null` if no tick has recorded the consumer. `consumerReady(lag, { maxLagMs, now })` is true only when the
 row was observed within the maximum age and either no envelope is pending or its oldest pending time is within that
