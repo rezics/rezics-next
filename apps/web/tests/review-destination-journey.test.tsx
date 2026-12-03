@@ -8,6 +8,7 @@ import memberships from '../src/kernel/recorded/my-realms.json';
 import boardRecording from '../src/kernel/recorded/realm-boards.json';
 import subjectRecording from '../src/kernel/recorded/subject.json';
 import type { ReviewDestinationPage } from '../src/threads/review-board-choices';
+import type { SubjectCommunity } from '../src/features/pages/subject-community';
 
 type ReviewDestinationsRoute = ReturnType<KernelClient['realms']>['review-destinations'];
 type InstalledReviewDestinationPage = NonNullable<Awaited<ReturnType<ReviewDestinationsRoute['get']>>['data']>;
@@ -19,9 +20,19 @@ const csrf = 'story-csrf-token';
 const subjectId = subjectRecording.subject.id;
 const subjectTitle = '旅人の物語 & المراجعات';
 const firstRealm = { ...memberships.items[0]!, name: `مكتبة ${'RealmNameWithoutSpaces'.repeat(25)}` };
+const laterRealmId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
 const laterRealm = {
-  realmId: '0192f3a0-6c1e-7b2a-9d4e-000000000099',
+  ...firstRealm,
+  realmId: laterRealmId,
   name: `القرّاء ${'LateRealm'.repeat(24)}`,
+  current: {
+    ...firstRealm.current,
+    destination: { ...firstRealm.current.destination, realmId: laterRealmId },
+    actions: {
+      ...firstRealm.current.actions,
+      enter: { ...firstRealm.current.actions.enter, path: `/v1/realms/${laterRealmId}` },
+    },
+  },
 };
 const recordedBoard = boardRecording.items.find((board) => board.purpose === 'reviews')!;
 const longTitle = `مراجعات الرحلة ${'عنوان'.repeat(60)}`;
@@ -155,7 +166,9 @@ mock.module('cloudflare:workers', () => ({
     },
   },
 }));
+const kernelModule = await import('../src/kernel/client');
 mock.module('../src/kernel/client', () => ({
+  ...kernelModule,
   kernelClient: (_locale?: string, _authorization?: string, decorate = (fetch: typeof fetch) => fetch) =>
     createKernelClient('https://kernel.review.test', { fetch: decorate(fetcher) }),
   requestLocale: () => 'en',
@@ -185,6 +198,13 @@ const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
 const { WriteReviewAction } = await import('../src/subject/write-review');
 const { reviewThreadHref } = await import('../src/threads/review-policy');
+const { BookRatingsAuthoring } = await import('../src/features/pages/book-ratings-authoring');
+const { RatingControlContext } = await import('../src/features/pages/subject-ratings-view');
+const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
+const { GLOBAL } = await import('../src/features/pages/subject-ratings');
+const { threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
+const { boardPreparedSearch, boardRequestHref } = await import('../src/threads/board-navigation');
+const { threadLocation, threadSearch } = await import('../src/threads/thread-href');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const navigations: string[] = [];
@@ -203,7 +223,10 @@ async function until(ready: () => boolean) {
   throw new Error('Review destination journey did not settle');
 }
 
-async function surface(session: 'signed-in' | 'signed-out' | 'unavailable' = 'signed-in') {
+async function surface(
+  session: 'signed-in' | 'signed-out' | 'unavailable' = 'signed-in',
+  book?: { href: string; node: string },
+) {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   query.setQueryData(sessionQuery.queryKey, signedIn());
   const host = window.document.createElement('main');
@@ -213,9 +236,39 @@ async function surface(session: 'signed-in' | 'signed-out' | 'unavailable' = 'si
   let target = { subjectId, subjectTitle, locale: 'en', returnTo, session };
   async function render(next: Partial<typeof target> = {}) {
     target = { ...target, ...next };
-    await act(async () =>
-      root.render(h(QueryClientProvider, { client: query }, h(StrictMode, null, h(WriteReviewAction, target)))),
-    );
+    const review: NonNullable<SubjectCommunity['regions']['review']> = {
+      state: 'ready',
+      threads: [],
+      next: null,
+      reactionsAsOf: null,
+      context: {
+        subjectId: target.subjectId,
+        subjectLabel: target.subjectTitle,
+        place: { kind: 'global', id: GLOBAL },
+      },
+      request: { kind: 'subjectThreads', id: target.subjectId, place: GLOBAL, threadKind: 'review', limit: 10 },
+      entry: { state: 'not_selected' },
+    };
+    const action = book
+      ? h(
+          SubjectCommunityContext.Provider,
+          {
+            value: {
+              now: '2026-12-03T00:00:00Z',
+              reader,
+              authors: {},
+              regions: { review },
+              nodes: { [book.node]: review },
+            },
+          },
+          h(
+            RatingControlContext.Provider,
+            { value: { ...target, returnTo: book.href, session: 'signed-in', own: undefined } },
+            h(BookRatingsAuthoring, { ...target, returnTo: book.href, reviewNode: book.node }),
+          ),
+        )
+      : h(WriteReviewAction, target);
+    await act(async () => root.render(h(QueryClientProvider, { client: query }, h(StrictMode, null, action))));
   }
   async function click(text: string) {
     await until(() => [...host.querySelectorAll('button')].some((entry) => entry.textContent?.includes(text)));
@@ -330,6 +383,39 @@ test('the later Realm page and exact Board require deliberate selection before t
         .filter(({ path }) => path.endsWith('/review-destinations'))
         .every(({ cache, credentials }) => cache === 'no-store' && credentials === 'omit'),
     ).toBe(true);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('Book authoring preserves the mounted review region through an eligible composer and public Thread', async () => {
+  reset();
+  realmRead = async () => Response.json({ items: [laterRealm], next: null });
+  const href = `/en/subjects/${subjectId}/work`;
+  const node = 'readers-reviews';
+  const expectedReturn = `${href}#subject-community-${node}`;
+  const view = await surface('signed-in', { href, node });
+  try {
+    await view.click(m.thread_review_write());
+    await view.click(laterRealm.name);
+    await view.click(m.thread_review_select_board());
+    await until(() => navigations.length === 1);
+
+    const composer = new URL(navigations[0]!, 'https://review.test');
+    const preset = threadCreationPreset(Object.fromEntries(composer.searchParams), 'en');
+    expect(composer.pathname).toBe(`/en/boards/${recordedBoard.id}/new`);
+    expect(preset.subject).toBe(subjectId);
+    expect(preset.returnTo).toBe(expectedReturn);
+
+    const published = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000095', title: 'The return journey' };
+    const boardReturn = boardRequestHref('en', recordedBoard.id, { returnTo: preset.returnTo! });
+    const location = new URL(
+      threadLocation('en', published, undefined, undefined, undefined, boardReturn),
+      'https://review.test',
+    );
+    const origin = threadSearch(Object.fromEntries(location.searchParams)).boardReturn;
+    expect(location.pathname).toBe(`/en/threads/${published.id}/the-return-journey`);
+    expect(boardPreparedSearch(origin ? { href: origin } : undefined, 'en').returnTo).toBe(expectedReturn);
   } finally {
     await view.unmount();
   }
