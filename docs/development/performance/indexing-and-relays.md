@@ -445,6 +445,23 @@ This establishes overlapping publisher progress under contention. Installed thro
 and acknowledgement-to-searchable latency await measurement.
 [Paired native receipt](../../../.temp/book-subject-publication-parking/native-final.log)
 
+The ordinary Subject writer also parks the scheduler grant during its first physical index and
+write-alias lookup. It has no enrolled writer at that point. It resumes inside the same admitted
+home before native enrollment and still checks the allocation again before dispatch. With one
+shared grant, a paired PostgreSQL control held the first lookup open and let the peer advance
+its checkpoint before the original writer enrolled. The successful arms sent one bulk apiece
+and observed three physical allocation reads each. A replacement UUID at the second lookup
+left the original checkpoint pending, cancelled the enrollment, and sent no bulk.
+[Ordinary writer](../../../services/kernel/src/search/writer-guard.ts) ·
+[Allocation control](../../../.temp/book-first-allocation-parking/postgres.log)
+
+In the older eight-Book singleton fixture, all 24 physical allocation GETs together cost
+49.679 client-ms, or 6.210 ms per Book. The initial GET is a subset of that charge. The
+receipts support a bound on this operation's historical cost and a fault-isolation result
+under a held lookup. First enrollment age and installed capacity stay open.
+[Singleton phase evidence](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/home-price/singleton-component.md) ·
+[Measured cell](../../../.temp/handoffs/serving-acceptance-2026-11-30/publication-real-engine/source-66ceb2c9/receipt.jsonl)
+
 ### Sharing a fresh negative reverse-credit lookup
 
 The ordinary Discovery relay now returns its shared grant during the

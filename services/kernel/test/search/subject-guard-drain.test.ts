@@ -2676,12 +2676,28 @@ test.each([
       const prior = schedule.slice(0, eventsBeforeBulk).filter((event) => event.consumer === t.consumer);
       const claim = prior.findLast((event) => event.kind === 'claim' && event.partition === t.partition);
       if (claim?.kind !== 'claim') throw new Error('Subject home was not claimed before sending its bulk');
+      const grants = new Set([claim.sequence]);
+      let priorClaim = claim;
+      while (priorClaim.parkedGrantSequence !== undefined) {
+        const previous = prior.find(
+          (event) =>
+            event.kind === 'claim' &&
+            event.session === priorClaim.session &&
+            event.partition === priorClaim.partition &&
+            event.sequence === priorClaim.parkedGrantSequence,
+        );
+        if (previous?.kind !== 'claim' || previous.sequence >= priorClaim.sequence)
+          throw new Error('A resumed Subject grant has no earlier claim');
+        grants.add(previous.sequence);
+        priorClaim = previous;
+      }
+      expect(grants.size).toBe(parked ? 2 : 1);
       const applying = projection.findLast(
         (event) =>
           event.session === claim.session &&
           event.consumer === t.consumer &&
           event.partition === t.partition &&
-          event.grantSequence === claim.sequence &&
+          grants.has(event.grantSequence) &&
           event.progress.phase === 'apply',
       );
       if (!applying) throw new Error('The transported Subject lacks its projection batch');

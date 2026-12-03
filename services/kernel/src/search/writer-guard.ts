@@ -3223,10 +3223,14 @@ export function createSearchWriterGuard(options: {
       if (typeof obligation !== 'bigint' || obligation < 0n)
         throw new TypeError('Search writer requires a native nonnegative obligation');
       const ids = keys(partition, input);
-      const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(options.search, options.index);
+      const relay = options.recoverRelayEnrollment === true && !renewal;
+      const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
+      // No writer is enrolled and no PostgreSQL session is held during this physical lookup.
+      const { incarnation, writeAlias } = await (relay
+        ? awaitRelayTransport(options.pool, readAllocation)
+        : readAllocation());
       const token = crypto.randomUUID();
       const commandOptions = { partition, ...(renewal && { deadline: renewal.context.deadline }) };
-      const relay = options.recoverRelayEnrollment === true && !renewal;
       const publicationFenced = unavailable('Search generation is fenced for native publication');
       const generationClosed = unavailable('Search generation is closed to writer enrollment');
       const enrollWriter = () =>

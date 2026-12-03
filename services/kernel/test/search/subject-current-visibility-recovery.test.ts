@@ -870,13 +870,12 @@ async function verifyInstalledSubjectPublication(scenario: PublicationCase) {
       let parkedEvidence: Record<string, unknown> | undefined;
       if (readyBeforeSend) {
         const parkedSample = await capturedSchedule(managed);
-        const originalClaim = lastClaim(parkedSample.events, consumer, book.home);
-        if (!originalClaim) throw new Error('Missing the original Subject grant before the ready wait');
-        const parkedRelease = releasedClaim(parkedSample.events, originalClaim);
-        expect(originalClaim.resumed).toBeUndefined();
-        expect(BigInt(originalClaim.through)).toBeGreaterThanOrEqual(BigInt(published.position));
+        const parkedClaim = lastClaim(parkedSample.events, consumer, book.home);
+        if (!parkedClaim) throw new Error('Missing the Subject grant immediately before the ready wait');
+        const parkedRelease = releasedClaim(parkedSample.events, parkedClaim);
+        expect(BigInt(parkedClaim.through)).toBeGreaterThanOrEqual(BigInt(published.position));
         expect(parkedRelease).toMatchObject({ outcome: 'parked' });
-        parkedEvidence = { workerPid: pid, originalClaim, parkedRelease };
+        parkedEvidence = { workerPid: pid, parkedClaim, parkedRelease };
         expect(await checkpoint(book.home)).toEqual(before);
         expect(wire.snapshot()).toEqual({ ...intactWire, actions: [] });
         // The replacement must not resolve the old row until its custody has been read.
