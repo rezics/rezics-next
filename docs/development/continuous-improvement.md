@@ -141,7 +141,9 @@ witness follows that same link anonymously, compares the downloaded export with 
 and verifies refusal from the open page and a fresh visit after withdrawal. A `mx70ds3k-86929c97` reached
 the anonymous native export and browser download event. Fixture fix `3d5c20d2ae6ac` reads the remote browser
 download as a stream, verified in a separate Chromium transport control. The first corrected managed run
-was interrupted by host pressure before the browser opened. The combined installed receipt remains open.
+was interrupted by host pressure before the browser opened. A second production prebuild on A
+`mx71ves3-21e317cf` also exited 124 before browser startup with the Rolldown and Rayon pools reduced to
+two each. The next replay uses B's managed production build. The combined installed receipt remains open.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -245,7 +247,7 @@ and kept the unrated Book without a figure. The separate unavailable story retai
 Public `efefe6791962` also passed the 1280-pixel mixed result play after reacquiring the result-kind navigation
 on each transition. [Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47023574686)
 
-### W35 · Verify public links and crawler discovery on an admitted preview · P0
+### W35 · Verify public links and crawler discovery · installed verified, deployment open
 
 Web and the first-public coordinator own the existing W35 receipt. The December 3 ordinary Web probe returned
 a redirect from `rezics.com` to `www.rezics.com`, then the latter closed the TLS connection from the audit client.
@@ -253,9 +255,12 @@ The public Storybook served its separate artifact. Installed B `mx717nv7-d0268da
 sitemap inventory and times, reciprocal English and Simplified Chinese URL checks, and immediate page
 concealment after the fixture Book was withdrawn. R2 refused the second export's quoted compare-and-swap
 token in its raw ETag field. Production fix `21095912c8e8f` uses a conditional header. The pinned Workerd
-probe replaced the index and refused a stale publisher while retaining the new index. The installed
-second export and surviving inventory still need a matched receipt. A reachable live deployment remains
-necessary for public qualification.
+probe replaced the index and refused a stale publisher while retaining the new index. Installed replay B
+`mx71xap5-56f0c5de` on `750c0151187f` passed 69,698 assertions through the production Worker. Before the
+second export, both exact pages concealed the withdrawn Book for fresh and conditional requests. The
+replacement index and shards removed its localized URL family and retained the other exact URLs and
+timestamps. Source, remote cleanup, transport reaping and frozen checkout removal were verified. A reachable
+live deployment remains necessary for public qualification.
 
 ### CI-HOME-01 · Restore an older Following window on a cold return · P1
 
