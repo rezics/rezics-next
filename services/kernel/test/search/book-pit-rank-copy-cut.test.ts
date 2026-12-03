@@ -590,10 +590,20 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.ok((await take(1n, otherTag))?.retained);
     await settle();
     assert.ok((await take(2n, otherTag))?.retained);
+    for (let i = 0; i < 3; i++) {
+      await q(
+        `INSERT INTO search.discovery_copy
+          (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+         VALUES(0,$1,$2,1,'schema:Book',1,1,false,false,$3::jsonb,$3::jsonb)`,
+        newId(0),
+        prefix,
+        JSON.stringify({ keywords: [requestedTag], wordCount: [10, 99] }),
+      );
+    }
     const outside = await tryOpen('ready', { scoped: true });
     assert.equal(outside.result.status, 'retained');
     assert.equal(outside.result.bookRankCut, 'scoped');
-    assert.equal(outside.result.cost.inputKeys - quiet.result.cost.inputKeys, 3);
+    assert.equal(outside.result.cost.inputKeys - quiet.result.cost.inputKeys, 4);
     assert.deepEqual(outside.methods, ['GET', 'POST', 'GET']);
     assert.equal(await state(outside.claim), 'retained');
     const use = await custody.acquire(outside.result.queried, { deadline: Date.now() + 10_000 });

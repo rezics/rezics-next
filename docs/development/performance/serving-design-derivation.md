@@ -546,13 +546,28 @@ or a unit-one count interval outside the requested range needs no further engine
 The bounded changed-copy inventory, original PIT scores and native FINAL still govern
 the retained page. When neither dimension can exclude a possible match, Search uses
 the existing engine check. If the generation-wide gate withholds a current cut, an
-already retained PIT can try the registered query predicate. The pending index reads at
-most three entries to prove the complete set has at most two. Both the predecessor and
-planned copy must exclude the exact child query. When neither dimension supplies proof for
-one of those states, or the pending set exceeds the bound, the reader withholds the cut. FINAL repeats that
-check before disclosure. The pending fallback prices its own native lookup and reserves
-capacity for the rank check in FINAL.
+already retained PIT can try the registered query predicate. The pending index uses
+the exact physical generation, the requested keyword set, and the word-count
+interval to skip copies whose known bounds exclude them. The indexed bounds enclose
+both predecessor and proposed states. An unknown dimension contributes an unbounded
+interval, and matching an inclusive endpoint remains possible. The exact native
+predicate classifies at most two candidates. A third index candidate or a state that
+cannot be excluded withholds the cut. FINAL repeats that check before disclosure.
+The registered lookup prices its own native work and reserves capacity for FINAL.
+The index can retain candidates between known tags or across different predecessor
+and proposed bounds. The exact predicate still handles those candidates within the
+limit. The native control finished a retained page with thirteen unrelated pending
+copies and withheld it when a predecessor, proposed state or unknown predecessor
+could match. The PIT still requires an unchanged lane vector across its engine open.
+[Pending operand index](../../../services/kernel/db/search/migrations/20261203070000_index_pending_book_rank_operands.sql) ·
 [Changed-copy control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
+
+The local index probe stopped at three when over a thousand entries overlapped and
+returned zero for a disjoint target and operand combination. A separate 512-row
+scratch insert with the same inputs recorded 114,279 WAL bytes for the prefix B-tree
+and 216,193 for the GiST bounds. This charges the native index trade-off in isolation.
+The writer cost under ordinary publication and the installed mixed-request result
+still need measurement.
 
 The first PIT opener supported an optional managed-copy cut with the retained
 observation. The existing owner read captures four lane revisions, allocation and restore

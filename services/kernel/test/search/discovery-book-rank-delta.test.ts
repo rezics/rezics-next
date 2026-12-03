@@ -102,7 +102,7 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
           assert.equal(keys, 16);
           return { rows: [{ status: 'unproven', examined: 0, original_cut: original, copy_cut: null, live: [] }] };
         }
-        assert.equal(keys, 35);
+        assert.equal(keys, 36);
         return {
           rows: [
             {
@@ -155,12 +155,12 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
     keys: 0,
     calls: 0,
   });
-  assert.deepEqual(await run([], 11, 48, false, true), {
+  assert.deepEqual(await run([], 11, 50, false, true), {
     result: { status: 'disjoint', cuts: { original, current: { ...current, scope: true } } },
-    keys: 35,
+    keys: 36,
     calls: 0,
   });
-  assert.deepEqual(await run([], 11, 47, false, true), {
+  assert.deepEqual(await run([], 11, 49, false, true), {
     result: { status: 'unproven' },
     keys: 16,
     calls: 0,

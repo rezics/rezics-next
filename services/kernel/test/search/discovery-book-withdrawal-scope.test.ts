@@ -808,7 +808,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           capture: decode<DiscoveryConsumerCaptureInput>(capture),
           meaning: definition.meaning as PublicFilterProjectionMeaning,
           read: (statement, values) => q(statement.text, ...values),
-          remainingInputs: 50,
+          remainingInputs: 52,
           scoped,
           reserve: () => {},
           search: {
@@ -933,20 +933,45 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           )
         ).rows[0]?.cut;
       await q('SAVEPOINT multiple_disjoint_pending_books');
-      for (const pending of [2, 3]) {
-        const id = newId(route);
-        await q(
+      const insertPending = (previous: unknown, planned: unknown) =>
+        q(
           `INSERT INTO search.discovery_copy
             (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
-           VALUES($1,$2,$3,$4,'schema:Book',3,3,false,false,$5::jsonb,$5::jsonb)`,
+           VALUES($1,$2,$3,$4,'schema:Book',3,3,false,false,$5::jsonb,$6::jsonb)`,
           route,
-          id,
+          newId(route),
           target.prefix,
           target.generation,
-          JSON.stringify(edit.bookRankFilter),
+          JSON.stringify(planned),
+          previous === null ? null : JSON.stringify(previous),
         );
-        if (pending === 2) assert.equal((await readScopedCut())?.scope, true);
-        else assert.equal(await readScopedCut(), null);
+      const short = { keywords: [tagged], wordCount: [10, 99] };
+      for (let i = 0; i < 12; i++) {
+        const excluded = i % 2 ? edit.bookRankFilter : short;
+        await insertPending(excluded, excluded);
+      }
+      assert.equal((await readScopedCut())?.scope, true);
+      const large = await rankDelta();
+      assert.equal(large.status, 'disjoint');
+      await q('SAVEPOINT outside_backlog');
+      assert.equal(
+        (await withBookRankFinalCuts(context, queried, execution, large.cuts, readFinal)).status,
+        'observed',
+      );
+      await q('ROLLBACK TO outside_backlog');
+      const inclusive = { keywords: [tagged], wordCount: [10, 100] };
+      for (const [previous, planned] of [
+        [inclusive, short],
+        [short, inclusive],
+        [null, short],
+      ]) {
+        await insertPending(previous, planned);
+        assert.equal(await readScopedCut(), null);
+        assert.equal(
+          (await withBookRankFinalCuts(context, queried, execution, large.cuts, readFinal)).status,
+          'unready',
+        );
+        await q('ROLLBACK TO outside_backlog');
       }
       await q('ROLLBACK TO multiple_disjoint_pending_books');
       assert.ok(

@@ -768,7 +768,7 @@ function rankedBookPitClaim(scoped: boolean) {
     ? 'search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer)'
     : 'search.discovery_book_rank_copy_cut(physical_target,incarnation)';
   return {
-    name: scoped ? 'semantic_open_scoped_book_pit_claim_v1' : 'semantic_open_ranked_book_pit_claim_v1',
+    name: scoped ? 'semantic_open_scoped_book_pit_claim_v2' : 'semantic_open_ranked_book_pit_claim_v1',
     text: `/* semantic.native-keyed:${6 + DISCOVERY_BOOK_RANK_CUT_KEYS + extra}:${DISCOVERY_BOOK_RANK_CLAIM_KEYS + extra}:1 */
     WITH eligible AS MATERIALIZED (
       SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation

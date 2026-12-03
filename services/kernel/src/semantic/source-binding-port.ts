@@ -40,8 +40,8 @@ export type BookRankCopyCuts = Readonly<{
 }>;
 /** Bounds one call to Search's native managed Book cut reader. */
 export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
-/** Two extra pending slots and one immutable definition for the predicate-specific cut. */
-export const DISCOVERY_BOOK_RANK_SCOPED_KEYS = 3;
+/** The indexed three-row candidate prefix and its immutable query definition. */
+export const DISCOVERY_BOOK_RANK_SCOPED_KEYS = 4;
 /** Native claim keys, including one strict Book cut. */
 export const DISCOVERY_BOOK_RANK_CLAIM_KEYS = 13 + DISCOVERY_BOOK_RANK_CUT_KEYS;
 export type RankedBookPitOwner = Readonly<{ consumer: string; cut: BookRankCopyCuts['original'] }>;
