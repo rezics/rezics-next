@@ -205,6 +205,7 @@ export async function checkHits<NativeHit extends Hit>(
     relationProperties?: readonly string[];
     spoilerThreshold?: SpoilerThreshold;
     observeRelationRelease?: () => Promise<CurrentRelationRelease | null>;
+    openingRelationRelease?: CurrentRelationRelease;
     conceptFilter?: ConceptFilterExecution;
     /** Return aligned three-valued matches for bounded internal preparation. */
     includeOutcomes?: boolean;
@@ -239,7 +240,7 @@ export async function checkHits<NativeHit extends Hit>(
   if (hasInverse && (!plan || !options?.observeRelationRelease))
     throw new Error('Inverse disclosure requires the current filter plan and runtime release observer');
   const observeRelease = options?.observeRelationRelease;
-  const releaseBefore = observeRelease ? await observeRelease() : undefined;
+  const releaseBefore = observeRelease ? (options?.openingRelationRelease ?? (await observeRelease())) : undefined;
   if (observeRelease && !releaseBefore)
     return {
       passed: [],

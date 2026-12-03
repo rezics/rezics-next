@@ -1,5 +1,6 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { openingBookTermRelease } from '../semantic/search-candidate-page.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
   MAX_ACCOUNT_DISCOVERY_BATCH,
@@ -501,10 +502,15 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
   };
   if (source) {
     const keys = semantic.map(({ key }) => key);
+    const observeRelationRelease = context.observeRelationRelease;
     const terms =
       context.initialBookTerms !== undefined
         ? context.initialBookTerms
         : await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead);
+    const openingRelationRelease =
+      context.initialBookTerms && observeRelationRelease
+        ? openingBookTermRelease(context.initialBookTerms, observeRelationRelease, context.deadline)
+        : undefined;
     if (context.initialBookTerms && terms?.size !== partitioned(keys).size) unavailable();
     const bookPositions = new Map<number, BookSourcePosition>();
     for (const [partition, { epoch, position }] of context.initialBookTerms ?? [])
@@ -592,9 +598,8 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         }),
         ...(bookPositions.size && { bookSourcePositions: bookPositions }),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
-        ...(context.observeRelationRelease === undefined
-          ? {}
-          : { observeRelationRelease: context.observeRelationRelease }),
+        ...(observeRelationRelease && { observeRelationRelease }),
+        ...(openingRelationRelease && { openingRelationRelease }),
         ...(context.conceptFilter ? { conceptFilter: context.conceptFilter } : {}),
       });
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.

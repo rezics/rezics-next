@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { releaseDigest } from '@rezics/definitions';
+import { parseText } from '@rezics/search-text';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
 import { runCommand } from '../../src/command/command.ts';
 import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
@@ -28,6 +29,10 @@ import {
   readRelease,
 } from '../../src/semantic/definition-release-read.ts';
 import { checkHits } from '../../src/search/disclosure/check.ts';
+import { currentDiscoveryCandidates } from '../../src/search/discovery-current.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import type { DiscoveryEngineHit } from '../../src/search/discovery.ts';
+import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
@@ -532,7 +537,7 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(calls.filter((sql) => sql === anonymousPermissionRead['~standard'].query.text)).toHaveLength(1);
     const original = subjects[0]!;
     const termsRead: string[] = [];
-    const termsContext = readContext();
+    const termsContext = { deadline: Date.now() + 15_000 };
     const withTerms = await withQueryAccounting(
       {
         connection: (dispatch) => dispatch(),
@@ -590,6 +595,104 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(withTerms.bookTerms).toEqual(separate);
     expect(separateReads.filter((sql) => sql === candidateAnchors.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === candidateAnchors.sql)).toHaveLength(0);
+
+    const terms = withTerms.bookTerms!;
+    const candidate: DiscoveryEngineHit = {
+      key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(original)!, id: original },
+      sourcePosition: String(terms.get(expected[0]!.partition)!.position),
+      revision: expected[0]!.securityRevision,
+      index: 'books-discovery-g1',
+      matched: [],
+      sort: [1, original],
+    };
+    const unexpected = async () => {
+      throw new Error('Unexpected Account candidate');
+    };
+    const registry = createDiscoveryRegistry({
+      release: retained,
+      semantic: {
+        source: subjectSource(f.db.pool, f.config.routeKey),
+        async hydrate(ids) {
+          return new Map(
+            ids.map((id) => [
+              id,
+              { id, type: 'schema:Book', types: ['schema:Book'], creativeWork: true, label: null, cover: null },
+            ]),
+          );
+        },
+        icons: Object.fromEntries(Object.keys(retained.types).map((kind) => [kind, 'catalogue'])),
+      },
+      accounts: {
+        source: { read: unexpected, page: unexpected, count: unexpected },
+        hydrate: unexpected,
+        labels: { en: 'Accounts' },
+        icon: 'account',
+      },
+    });
+    const filter: DiscoveryFilterDocument = {
+      and: [
+        { type: { in: ['schema:Book'] } },
+        { statement: { property: 'schema:keywords', in: [tag] } },
+        { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100000 } } },
+      ],
+    };
+    const observeRelease = createActiveRelationReleaseObserver(f.db.pool, termsContext.deadline);
+    const ranked = (initialBookTerms: typeof terms, afterText?: () => Promise<void>) => {
+      const work = { checkouts: 0, releaseReads: 0 };
+      const result = withQueryAccounting(
+        {
+          connection(dispatch) {
+            work.checkouts++;
+            return dispatch();
+          },
+          query(sql, _values, dispatch) {
+            if (sql.includes('FROM semantic.definition_activation')) work.releaseReads++;
+            return dispatch();
+          },
+        },
+        () =>
+          currentDiscoveryCandidates(registry, [candidate], filter, retained, {
+            ...termsContext,
+            actor: { kind: 'anonymous' },
+            access: f.config.access,
+            allowDefiniteRelationNonmatches: true,
+            initialBookTerms,
+            textQuery: parseText('Native public filter'),
+            currentTextMatches: async () => true,
+            currentBookTextBatch: async (subjects) => {
+              await afterText?.();
+              return subjects.map(() => true);
+            },
+            observeRelationRelease: observeRelease,
+          }),
+      );
+      return { result, work };
+    };
+    const independent = ranked(new Map(terms));
+    const independentResult = await independent.result;
+    expect([...independentResult.keys()]).toEqual([candidate]);
+    const shared = ranked(terms);
+    expect(await shared.result).toEqual(independentResult);
+    expect(independent.work.checkouts - shared.work.checkouts).toBe(1);
+    expect(independent.work.releaseReads - shared.work.releaseReads).toBe(1);
+
+    const alternate = { ...retained, catalogue: { id: 'https://example.test/public-filter', version: '2' } };
+    const alternateDigest = releaseDigest(alternate);
+    await f.post('/v1/definitions/releases', { release: alternate });
+    let restored = false;
+    const changedRelease = ranked(terms, () =>
+      withoutQueryAccounting(async () => {
+        const before = (await activeRelease(f.db.pool))!;
+        const moved = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
+          expected_head: before.head,
+        });
+        await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: moved.head });
+        restored = true;
+      }),
+    );
+    await expect(changedRelease.result).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(restored).toBe(true);
+
     let prepared = 0;
     const changed = publicFilterSource({
       ...f.config,

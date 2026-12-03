@@ -1106,6 +1106,7 @@ export async function readPublicFilterSubjectIdentityWindows(
             })),
             meaning.digest,
             config.routeKey,
+            { pool: config.pool, deadline },
           );
         }
       : undefined;

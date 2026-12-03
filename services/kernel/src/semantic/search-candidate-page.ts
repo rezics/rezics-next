@@ -1,4 +1,4 @@
-import { relationFacetProperty } from '@rezics/filter';
+import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
 import type { Pool, PoolClient } from 'pg';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
@@ -7,6 +7,7 @@ import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../eve
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
 import {
   SUBJECT_CANDIDATE_BATCH,
   type BookSourcePositions,
@@ -15,7 +16,12 @@ import {
   type SubjectSource,
 } from '../search/source.ts';
 import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_CONTINUATION } from './canonical-generation-events.ts';
-import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
+import {
+  activeRelease,
+  ownsActiveRelationReleaseObserver,
+  readBaseReleases,
+  readRelease,
+} from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
@@ -42,6 +48,21 @@ type CandidateHeader = {
   securityRevision: string;
 };
 type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
+
+const bookTermReleases = new WeakMap<
+  ReadonlyMap<number, SubjectSnapshot>,
+  { pool: Pool; deadline: number; release: CurrentRelationRelease }
+>();
+
+export function openingBookTermRelease(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  observe: () => Promise<CurrentRelationRelease | null>,
+  deadline: number,
+): CurrentRelationRelease | undefined {
+  const native = bookTermReleases.get(terms);
+  if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
+    return native.release;
+}
 
 function candidateSubject(row: CandidateHeader): IndexedSubject {
   return {
@@ -140,6 +161,7 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   headers: readonly (CandidateHeader & { sourcePosition: string; epoch: number })[],
   meaning: string,
   routeKey: Uint8Array,
+  owner: { pool: Pool; deadline: number },
 ): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
   const release = await activeRelease(client);
   if (
@@ -161,7 +183,18 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     snapshots.set(partition, snapshot);
     subjects.set(subject.id, subject);
   }
-  return (await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey)) ? snapshots : null;
+  if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey))) return null;
+  // The opening Definitions head belongs to this exact native candidate packet.
+  bookTermReleases.set(snapshots, {
+    ...owner,
+    release: Object.freeze({
+      digest: release.digest,
+      head: release.head,
+      release: release.release as FilterRelease,
+      definitions: release.release,
+    }),
+  });
+  return snapshots;
 }
 
 export function searchCandidatePage(
