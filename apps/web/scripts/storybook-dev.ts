@@ -1,7 +1,12 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { resolve } from 'node:path';
-import { bundledWebStage, catalogueWebOutputEnv, releaseWebOutput } from './bundled-web-startup.ts';
+import {
+  bundledWebStage,
+  catalogueWebOutputEnv,
+  prebuiltSitemapFixture,
+  releaseWebOutput,
+} from './bundled-web-startup.ts';
 import { ensureMessagesReady, prepareLiveMessages } from './messages-ready.ts';
 import { ownBunProcess } from '../tests/support/server-custody.ts';
 import { webDevRestartEnv } from './web-dev-restart.ts';
@@ -164,7 +169,9 @@ async function runBundledPreview(plan: LaunchPlan, env: NodeJS.ProcessEnv, signa
     };
     if (buildOnly || !output) {
       bundledWebStage('prepare-build');
-      for (const input of ['cloudflare.config.ts', 'scripts', 'src', 'public', 'node_modules', 'package.json']) {
+      const inputs = ['cloudflare.config.ts', 'scripts', 'src', 'public', 'node_modules', 'package.json'];
+      if (prebuiltSitemapFixture(options.env)) inputs.push('tests');
+      for (const input of inputs) {
         await symlink(resolve(webRoot, input), resolve(root, input));
       }
       if (catalogueBuild) {
