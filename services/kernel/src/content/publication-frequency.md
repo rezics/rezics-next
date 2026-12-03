@@ -42,3 +42,36 @@ Signals expire after seven days. The private worker prunes the indexed due windo
 batches of up to 100. Due-index selection can step over fenced routes. A once-per-minute workflow gives the whole
 sweep one 40-second deadline and bounds each table to 16 pages. Writes do not recreate expired counting windows. Delayed pruning leaves expired rows
 inaccessible through the review endpoint.
+
+## Event-time shadow comparison
+
+A separate private worker compares a rolling window against the existing aligned detector. It has no Board API,
+classifier handoff, review action, or enforcement. Moderators continue to use the exact existing Board signals and
+review authority described above.
+
+The shadow uses the exact UTC microsecond timestamp from the committed publication outbox. Observation admission
+requires `0 <= database_now - recorded_at < 120s` under the Board group lock. Settlement uses database time minus
+120 seconds, so an idle Board can settle after the grace period. Each endpoint `t` needs six distinct native Post
+publications from one Board and account in `(t - 60s, t]`. A span of exactly 60 seconds is excluded. The worker
+rechecks source receipt, account, Post, Thread, first revision, current placement and availability before counting
+support. Equal timestamps settle together; the first qualifying terminal timestamp per UTC minute retains one
+exact anchor, with ties ordered by Post ID.
+
+DBOS wakes the durable due index every minute. Observation admission, the due marker, and the settled frontier
+survive process restarts. Each Board/account group holds at most 64 canonical Post locators. When the cap or a
+15-minute backlog excludes information, the affected interval is marked incomplete instead of supplying a negative
+comparison. Late and future deliveries also have distinct coarse counters. Counters contain only the route, hour,
+and reason. They record attempts and can include a replay. A private terminal-minute row keeps the shadow outcome
+and a sample of the aligned minute at comparison time. The aligned worker can receive older deliveries after the
+sample. The two results therefore describe separate admission envelopes. A missing private row does not establish
+silence. Raw observations are pruned after the last endpoint they could support has settled. Comparison rows and
+coarse coverage expire after seven days.
+
+Each shadow Board write first commits a private locator in the Account home and receives a permit bound to its
+Board group and exact source or finalization basis, usable for at most 30 seconds. The native Access account-share
+fence, Content erasure fence, and committed Access erasure obligation prevent new permits on a closed account.
+The Board stores a shadow-specific HMAC. Only the Account-home erasure locator retains the account ID. Content
+erasure blocks that Board group under its own write lock and purges observations and results in pages. The blocker
+stays until previously issued permits expire. The participant can retry a fenced route and acknowledges completion
+after the exact Board copies and Account locators are gone. Ordinary locator expiry cannot bypass an open erasure or
+remove a locator for a live Board group.

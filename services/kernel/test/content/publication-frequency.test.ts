@@ -1,17 +1,27 @@
 import { expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
+import { readErasureStatus } from '../../src/access/erasure.ts';
+import { createAccountErasureEffect } from '../../src/content/account-erasure.ts';
+import { threadTarget } from '../../src/content/commands.ts';
 import { createPublicationFrequencyEffect } from '../../src/content/publication-frequency.ts';
 import { prunePublicationFrequencyPage } from '../../src/content/publication-frequency-retention.ts';
+import {
+  createPublicationFrequencyShadowEffect,
+  settlePublicationShadowDuePage,
+} from '../../src/content/publication-frequency-shadow.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import type { Effect } from '../../src/events/effects.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createContentWorkModule } from '../../src/content/register.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/work/registry.ts';
+import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 
 async function publishedEvent(db: Pool, postId: string): Promise<CloudEvent> {
   const { rows } = await db.query<{
@@ -41,6 +51,528 @@ async function publishedEvent(db: Pool, postId: string): Promise<CloudEvent> {
     data: row.data,
   };
 }
+
+test('measure the UTC boundary gap in native Board publication frequency review', async () => {
+  const base = await createReactionRelayBase();
+  const { pool } = base.system.database;
+  const cohorts = [
+    { name: 'aligned', times: [5, 10, 15, 20, 25, 30], bucketCounts: [6], withinMinute: true },
+    { name: 'crossMinute', times: [47, 52, 58, 62, 67, 71], bucketCounts: [3, 3], withinMinute: true },
+    { name: 'sparse', times: [0, 1, 2, 117, 118, 119], bucketCounts: [3, 3], withinMinute: false },
+    { name: 'cutoff', times: [0, 1, 2, 58, 59, 60], bucketCounts: [5, 1], withinMinute: false },
+  ] as const;
+  const observed: string[] = [];
+  const effect = createPublicationFrequencyEffect(pool, base.system.routeKey, async (signal) => {
+    observed.push(signal.id);
+  });
+
+  try {
+    const scenarios = [];
+    for (const cohort of cohorts) {
+      const boardId =
+        cohort.name === 'aligned'
+          ? base.mainBoardId
+          : (await base.createRealmTarget(`Frequency comparison ${cohort.name}`, 'public')).boardId;
+      scenarios.push({ ...cohort, boardId, events: [] as CloudEvent[] });
+    }
+    // Interleave native writes by time to keep all scenarios inside the same Auth credential lifetime.
+    const origin = Math.ceil(Date.now() / 60_000) * 60_000;
+    const writes = scenarios
+      .flatMap((scenario) => scenario.times.map((seconds) => ({ scenario, seconds })))
+      .sort((a, b) => a.seconds - b.seconds);
+    // The production outbox uses PostgreSQL time independently of the command clock.
+    // Set the default inside this test's isolated database before each native write.
+    try {
+      for (const { scenario, seconds } of writes) {
+        const timestamp = origin + seconds * 1000;
+        const at = new Date(timestamp).toISOString();
+        await base.system.clock.setCommandTime(at);
+        await pool.query(
+          `ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT to_timestamp(${timestamp / 1000})`,
+        );
+        const target = await base.createThread(scenario.boardId, `Ferry reading notes ${scenario.name}`);
+        const event = await publishedEvent(pool, target.postId);
+        expect(event.time).toBe(at);
+        scenario.events.push(event);
+      }
+    } finally {
+      await pool.query('ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT now()');
+    }
+
+    const cohortsObserved: Record<string, { distinct: number; spanMs: number; buckets: number[] }> = {};
+    for (const cohort of scenarios) {
+      const { boardId, events } = cohort;
+      const distinct = new Set(events.map((event) => event.subject)).size;
+      const times = events.map((event) => Date.parse(event.time!));
+      const first = Math.min(...times);
+      const last = Math.max(...times);
+      const spanMs = last - first;
+      expect(distinct).toBe(6);
+      expect(spanMs < 60_000).toBe(cohort.withinMinute);
+
+      // The boundary cases receive out-of-order delivery and two exact replays.
+      const deliver = cohort.name === 'aligned' ? events : [3, 0, 4, 1, 5, 2, 5, 0].map((index) => events[index]!);
+      for (const event of deliver) await effect.run(event);
+      const { rows } = await pool.query<{ count: number }>(
+        `SELECT cardinality(post_ids) AS count FROM content.publication_frequency_window
+         WHERE route=$1 AND board_id=$2 AND starts_at BETWEEN $3 AND $4
+         ORDER BY starts_at`,
+        [routeOf(boardId), boardId, new Date(Math.floor(first / 60_000) * 60_000), new Date(last)],
+      );
+      const buckets = rows.map(({ count }) => count);
+      expect(buckets).toEqual(cohort.bucketCounts);
+      cohortsObserved[cohort.name] = { distinct, spanMs, buckets };
+      await pool.query(
+        `INSERT INTO access.resource_grant
+         (route,resource_id,subject_id,action,valid,transaction_id)
+         VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
+        [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
+      );
+      const list = await base.call('GET', `/v1/boards/${boardId}/moderation/publicationSignals`, {
+        bearer: base.other.bearer,
+      });
+      expect(list.response.status).toBe(200);
+      expect(list.value?.items.map((signal: { id: string }) => signal.id)).toEqual(
+        cohort.name === 'aligned' ? [events.at(-1)!.id] : [],
+      );
+      expect(list.text).not.toContain('Ferry reading notes');
+    }
+    expect(observed).toEqual([scenarios[0]!.events.at(-1)!.id]);
+    console.info('Publication frequency comparison:', JSON.stringify({ cohorts: cohortsObserved, nativeSignals: 1 }));
+  } finally {
+    await base.system.close();
+  }
+}, 120_000);
+
+type FrequencyFixture = Awaited<ReturnType<typeof createReactionRelayBase>>;
+
+function preciseTime(origin: number, offsetMicros: number): string {
+  const ms = Math.floor(offsetMicros / 1000);
+  const micros = String(offsetMicros - ms * 1000).padStart(3, '0');
+  return new Date(origin + ms).toISOString().replace('Z', `${micros}Z`);
+}
+
+async function pinPublicationTime(pool: Pool, time: string): Promise<void> {
+  // Every timestamp comes from preciseTime, and the default belongs to this isolated native database.
+  await pool.query(`ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT '${time}'::timestamptz`);
+}
+
+async function precisePublishedEvent(pool: Pool, postId: string, time: string): Promise<CloudEvent> {
+  const event = await publishedEvent(pool, postId);
+  const { rows } = await pool.query<{ recorded_at: string }>(
+    `SELECT to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
+     FROM core.outbox WHERE id=$1 AND subject=$2`,
+    [event.id, postId],
+  );
+  expect(rows).toEqual([{ recorded_at: time }]);
+  return { ...event, time };
+}
+
+async function startFrequencyWorker(fixture: FrequencyFixture) {
+  const { pool } = fixture.system.database;
+  const databaseUrl = pool.options.connectionString!;
+  const module = createContentWorkModule({
+    readIdentityMappings: readTestRealmSubjectIdentityMappings,
+    now: Date.now,
+    async fetch(request) {
+      throw new Error(`Unexpected outbound shadow observation request: ${request.url}`);
+    },
+  });
+  await DBOS.shutdown({ deregister: true });
+  const client = await createWorkClient(databaseUrl, pool);
+  let worker: Awaited<ReturnType<typeof composeWork>> | undefined;
+  const effects: Effect[] = [];
+  const stop = async () => {
+    try {
+      await worker?.shutdown();
+    } finally {
+      await client.close();
+    }
+  };
+  try {
+    worker = await composeWork(
+      [
+        {
+          name: module.name,
+          register(context) {
+            return module.register({
+              ...context,
+              addEffects(items) {
+                effects.push(...items);
+                context.addEffects(items);
+              },
+            });
+          },
+        },
+      ],
+      {
+        databaseUrl,
+        pool,
+        client,
+        env: workerTestEnv({
+          KERNEL_ROUTE_KEY: Buffer.from(fixture.system.routeKey).toString('base64url'),
+          CONTENT_TEST_COLLECTION_PARTITIONS: '0',
+        }),
+      },
+    );
+    await worker.launch();
+    return { client, effects, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+test('settles exact Board shadow observations without changing the human signal queue', async () => {
+  const base = await createReactionRelayBase();
+  const { pool } = base.system.database;
+  const routeKey = base.system.routeKey;
+  let runtime: Awaited<ReturnType<typeof startFrequencyWorker>> | undefined;
+  try {
+    const cohort = (name: string, offsets: number[]) => ({ name, offsets, boardId: '', events: [] as CloudEvent[] });
+    const crossing = cohort('cross-minute', [47e6, 52e6, 58e6, 62e6, 67e6, 71e6, 71e6]);
+    const under = cohort('under-sixty', [0, 1e6, 2e6, 58e6, 59e6, 60e6 - 1]);
+    const exact = cohort('exactly-sixty', [0, 1e6, 2e6, 58e6, 59e6, 60e6]);
+    const withdrawn = cohort('withdrawn-support', [47e6, 52e6, 58e6, 62e6, 67e6, 71e6]);
+    const overflow = cohort('over-bound', [0, 61e6, 62e6, 63e6, 64e6, 65e6, 66e6]);
+    const age = cohort('admission-age', [0, 1, 120e6, 120e6 + 1]);
+    const scenarios = [crossing, under, exact, withdrawn, overflow, age];
+    for (const scenario of scenarios) {
+      scenario.boardId = (await base.createRealmTarget(`Shadow ${scenario.name}`, 'public')).boardId;
+    }
+
+    // Use a complete UTC minute in the past so a new worker can settle the retained work immediately.
+    const origin = Math.floor(Date.now() / 60_000) * 60_000 - 4 * 60_000;
+    try {
+      for (const { scenario, offset } of scenarios.flatMap((scenario) =>
+        scenario.offsets.map((offset) => ({ scenario, offset })),
+      )) {
+        const time = preciseTime(origin, offset);
+        await pinPublicationTime(pool, time);
+        const target = await base.createThread(scenario.boardId, `Real shadow publication ${scenario.name}`);
+        scenario.events.push(await precisePublishedEvent(pool, target.postId, time));
+      }
+    } finally {
+      await pool.query('ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT now()');
+    }
+
+    const legacy = createPublicationFrequencyEffect(pool, routeKey);
+    const shadow = createPublicationFrequencyShadowEffect(pool, routeKey, { now: () => preciseTime(origin, 80e6) });
+    const lastReceived = crossing.events[2]!;
+    for (const index of [3, 0, 4, 1, 6, 5]) {
+      const event = crossing.events[index]!;
+      await legacy.run(event);
+      await shadow.run(event);
+    }
+    await legacy.run(lastReceived);
+    await Promise.all([shadow.run(lastReceived), shadow.run(lastReceived)]);
+    await shadow.run(crossing.events[5]!);
+
+    for (const scenario of [under, exact, withdrawn]) {
+      for (const event of scenario.events) {
+        if (scenario === under) await legacy.run(event);
+        await shadow.run(event);
+      }
+    }
+    const unavailable = withdrawn.events[1]!;
+    await base.command('DELETE', `/v1/posts/${unavailable.subject}`, undefined);
+    const withdrawnPost = await base.call('GET', `/v1/posts/${unavailable.subject}`);
+    expect(withdrawnPost.response.status).toBe(200);
+    expect(withdrawnPost.value?.post).toMatchObject({ id: unavailable.subject, removed: true, body: null });
+    await shadow.run(unavailable);
+
+    const bounded = createPublicationFrequencyShadowEffect(pool, routeKey, {
+      now: () => preciseTime(origin, 80e6),
+      observationLimit: 6,
+    });
+    for (const event of overflow.events) await bounded.run(event);
+    const ageBound = createPublicationFrequencyShadowEffect(pool, routeKey, { now: () => preciseTime(origin, 120e6) });
+    for (const event of age.events) await ageBound.run(event);
+
+    const observations = async (boardId: string) =>
+      (
+        await pool.query<{ post_id: string }>(
+          `SELECT post_id::text FROM content.publication_frequency_shadow_observation
+           WHERE route=$1 AND board_id=$2 ORDER BY recorded_at,post_id`,
+          [routeOf(boardId), boardId],
+        )
+      ).rows.map(({ post_id }) => post_id);
+    const orderedCrossing = crossing.events.toSorted(
+      (left, right) => left.time!.localeCompare(right.time!) || left.subject!.localeCompare(right.subject!),
+    );
+    const crossingAnchor = orderedCrossing[5]!;
+    expect(await observations(crossing.boardId)).toEqual(orderedCrossing.map((event) => event.subject));
+    expect(await observations(overflow.boardId)).toHaveLength(6);
+    expect(await observations(age.boardId)).toEqual([age.events[1]!.subject, age.events[2]!.subject]);
+    const coverage = await pool.query<{ reason: string }>(
+      `SELECT DISTINCT reason FROM content.publication_frequency_shadow_coverage
+       WHERE route=ANY($1::integer[]) AND count>0 ORDER BY reason`,
+      [[routeOf(overflow.boardId), routeOf(age.boardId)]],
+    );
+    expect(coverage.rows.map(({ reason }) => reason)).toEqual(expect.arrayContaining(['future', 'late', 'overflow']));
+
+    async function signals(boardId: string) {
+      const { rows } = await pool.query<{
+        event_id: string;
+        post_id: string;
+        thread_id: string;
+        revision_id: string;
+        recorded_at: string;
+        baseline_signal: boolean;
+      }>(
+        `SELECT event_id::text,post_id::text,thread_id::text,revision_id::text,
+                to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at,
+                baseline_signal
+         FROM content.publication_frequency_shadow_result WHERE route=$1 AND board_id=$2 AND state='signal'`,
+        [routeOf(boardId), boardId],
+      );
+      return rows;
+    }
+    expect(await signals(crossing.boardId)).toEqual([]);
+    await settlePublicationShadowDuePage(pool, routeKey, undefined, { now: () => preciseTime(origin, 120e6 - 1) });
+    expect(await signals(crossing.boardId)).toEqual([]);
+
+    // The production work registration is loaded after the effects that populated the persisted due state.
+    runtime = await startFrequencyWorker(base);
+    expect(runtime.effects.filter(({ name }) => name === 'content_publication_frequency_shadow')).toHaveLength(1);
+    const scheduleName = 'content.publication-frequency.shadow.every-minute';
+    expect(await runtime.client.getSchedule(scheduleName)).toMatchObject({
+      workflowName: 'content.publication-frequency.shadow',
+      queueName: 'maintenance',
+    });
+    const wake = await runtime.client.triggerSchedule(scheduleName);
+    await wake.getResult();
+
+    function anchor(event: CloudEvent, baselineSignal: boolean) {
+      const { threadId, revisionId } = event.data as { threadId: string; revisionId: string };
+      return {
+        event_id: event.id,
+        post_id: event.subject,
+        thread_id: threadId,
+        revision_id: revisionId,
+        recorded_at: event.time,
+        baseline_signal: baselineSignal,
+      };
+    }
+    expect(await signals(crossing.boardId)).toEqual([anchor(crossingAnchor, false)]);
+    expect(await signals(under.boardId)).toEqual([anchor(under.events[5]!, true)]);
+    expect(await signals(exact.boardId)).toEqual([]);
+    expect(await signals(withdrawn.boardId)).toEqual([]);
+    expect(await signals(overflow.boardId)).toEqual([]);
+    expect(
+      (
+        await pool.query<{ state: string }>(
+          `SELECT state FROM content.publication_frequency_shadow_result
+           WHERE route=$1 AND board_id=$2 AND state='incomplete'`,
+          [routeOf(overflow.boardId), overflow.boardId],
+        )
+      ).rows,
+    ).not.toHaveLength(0);
+    await settlePublicationShadowDuePage(pool, routeKey);
+    expect(await signals(crossing.boardId)).toEqual([anchor(crossingAnchor, false)]);
+
+    await pool.query(
+      `INSERT INTO access.resource_grant
+       (route,resource_id,subject_id,action,valid,transaction_id)
+       VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
+      [routeOf(crossing.boardId), crossing.boardId, base.other.accountId, crypto.randomUUID()],
+    );
+    const path = `/v1/boards/${crossing.boardId}/moderation/publicationSignals`;
+    const queue = await base.call('GET', path, { bearer: base.other.bearer });
+    expect(queue.response.status).toBe(200);
+    expect(queue.value).toEqual({ state: 'pending', items: [], nextCursor: null, viewer: { markReviewed: 'denied' } });
+    expect((await base.call('GET', path)).response.status).toBe(401);
+    expect(
+      (await pool.query('SELECT 1 FROM content.report WHERE target_id=$1', [crossingAnchor.subject])).rowCount,
+    ).toBe(0);
+  } finally {
+    try {
+      await runtime?.stop();
+    } finally {
+      await base.system.close();
+    }
+  }
+}, 180_000);
+
+async function waitForFrequencyCondition(condition: () => Promise<boolean>, label: string, timeout: number) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await condition()) return;
+    await Bun.sleep(25);
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
+test('the Content erasure participant drains the Board shadow while a previous permit is in flight', async () => {
+  const base = await createReactionRelayBase();
+  const { pool } = base.system.database;
+  const routeKey = base.system.routeKey;
+  const boardId = base.mainBoardId;
+  const boardRoute = routeOf(boardId)!;
+  let runtime: Awaited<ReturnType<typeof startFrequencyWorker>> | undefined;
+  try {
+    const auth = accountDeletionRuntime(base.system);
+    let author = await auth.person();
+    while (partitionOf(routeOf(author.accountId)!) === partitionOf(boardRoute)) author = await auth.person();
+    const authorRoute = routeOf(author.accountId)!;
+    expect(partitionOf(authorRoute)).not.toBe(partitionOf(boardRoute));
+    await seedGovernanceAuthority(pool, boardRoute, boardId, author.accountId, ['thread:create', 'board:read']);
+
+    const origin = Math.floor(Date.now() / 60_000) * 60_000 - 4 * 60_000;
+    const events: CloudEvent[] = [];
+    try {
+      for (const offset of [47e6, 52e6, 58e6, 62e6, 67e6, 71e6, 72e6]) {
+        let key = crypto.randomUUID();
+        while (
+          [authorRoute, boardRoute].some(
+            (route) => partitionOf(threadTarget(routeKey, author.accountId, key).route) === partitionOf(route),
+          )
+        ) {
+          key = crypto.randomUUID();
+        }
+        const time = preciseTime(origin, offset);
+        await pinPublicationTime(pool, time);
+        const { thread } = await base.command<{ thread: { id: string; firstPost: { id: string } } }>(
+          'POST',
+          '/v1/threads',
+          {
+            title: 'Publication before account deletion',
+            body: fromPlainText('A genuine first publication on this Board'),
+            licence: 'CC0-1.0',
+            subjectIds: [],
+            boardId,
+            visibility: 'published',
+          },
+          { bearer: author.bearer, key },
+        );
+        expect(new Set([authorRoute, boardRoute, routeOf(thread.id)!].map(partitionOf)).size).toBe(3);
+        events.push(await precisePublishedEvent(pool, thread.firstPost.id, time));
+      }
+    } finally {
+      await pool.query('ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT now()');
+    }
+
+    const shadow = createPublicationFrequencyShadowEffect(pool, routeKey, { now: () => preciseTime(origin, 80e6) });
+    for (const event of events.slice(0, -1)) await shadow.run(event);
+    await settlePublicationShadowDuePage(pool, routeKey, undefined, { now: () => preciseTime(origin, 191e6) });
+    const scopedRows = async () =>
+      (
+        await pool.query<{ groups: number; observations: number; results: number; locators: number }>(
+          `SELECT (SELECT count(*)::int FROM content.publication_frequency_shadow_group
+                 WHERE route=$1 AND board_id=$2) AS groups,
+                (SELECT count(*)::int FROM content.publication_frequency_shadow_observation
+                 WHERE route=$1 AND board_id=$2) AS observations,
+                (SELECT count(*)::int FROM content.publication_frequency_shadow_result
+                 WHERE route=$1 AND board_id=$2) AS results,
+                (SELECT count(*)::int FROM content.publication_frequency_shadow_locator
+                 WHERE route=$3 AND account_id=$4 AND board_route=$1 AND board_id=$2) AS locators`,
+          [boardRoute, boardId, authorRoute, author.accountId],
+        )
+      ).rows[0]!;
+    expect(await scopedRows()).toMatchObject({ groups: 1, observations: 6, locators: 1 });
+    expect((await scopedRows()).results).toBeGreaterThan(0);
+
+    const held = await pool.connect();
+    const inFlightEvent = events.at(-1)!;
+    let inFlight: Promise<unknown> | undefined;
+    try {
+      await held.query('BEGIN');
+      const {
+        rows: [locker],
+      } = await held.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      expect(
+        (
+          await held.query(
+            `SELECT 1 FROM content.publication_frequency_shadow_group WHERE route=$1 AND board_id=$2 FOR UPDATE`,
+            [boardRoute, boardId],
+          )
+        ).rowCount,
+      ).toBe(1);
+      inFlight = shadow.run(inFlightEvent).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      await waitForFrequencyCondition(
+        async () =>
+          (
+            await pool.query<{ blocked: boolean }>(
+              `SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+             WHERE $1=ANY(pg_blocking_pids(pid)) AND query LIKE '%publication_frequency_shadow_group%') AS blocked`,
+              [locker!.pid],
+            )
+          ).rows[0]!.blocked,
+        'a reserved writer to wait at the Board',
+        10_000,
+      );
+
+      await deletePersona({ version: 1, pool, auth: auth.auth }, author);
+      const {
+        rows: [tombstone],
+      } = await pool.query<{
+        id: string;
+        partition_no: number;
+        epoch: number;
+        position: string;
+        data: unknown;
+      }>(
+        `SELECT id,partition_no,epoch,position::text,data FROM core.outbox
+         WHERE subject=$1 AND type='com.rezics.access.account-tombstoned.v1'`,
+        [author.accountId],
+      );
+      if (!tombstone) throw new Error('Native Auth deletion did not commit its tombstone');
+      runtime = await startFrequencyWorker(base);
+      await createAccountErasureEffect(runtime).run({
+        specversion: '1.0',
+        id: tombstone.id,
+        source: `urn:rezics:log:${tombstone.partition_no}.${tombstone.epoch}`,
+        sequence: tombstone.position.padStart(19, '0'),
+        subject: author.accountId,
+        type: 'com.rezics.access.account-tombstoned.v1',
+        datacontenttype: 'application/json',
+        data: tombstone.data,
+      });
+      await waitForFrequencyCondition(
+        async () =>
+          (
+            await pool.query(
+              `SELECT 1 FROM content.erasure_fence WHERE route=$1 AND account_id=$2 AND closed_at IS NOT NULL`,
+              [authorRoute, author.accountId],
+            )
+          ).rowCount === 1,
+        'the Content account fence to close',
+        10_000,
+      );
+
+      // A fresh delivery through the same published source must return without waiting on the held Board row.
+      await shadow.run(inFlightEvent);
+    } finally {
+      try {
+        await held.query('ROLLBACK');
+      } finally {
+        held.release();
+      }
+      await inFlight;
+    }
+    expect(await inFlight).toBeUndefined();
+    await waitForFrequencyCondition(
+      async () => (await readErasureStatus(pool, author.accountId))?.participants.content?.outcome === 'erased',
+      'the Content erasure acknowledgement',
+      100_000,
+    );
+
+    const empty = { groups: 0, observations: 0, results: 0, locators: 0 };
+    expect(await scopedRows()).toEqual(empty);
+    await shadow.run(inFlightEvent);
+    await settlePublicationShadowDuePage(pool, routeKey);
+    expect(await scopedRows()).toEqual(empty);
+  } finally {
+    try {
+      await runtime?.stop();
+    } finally {
+      await base.system.close();
+    }
+  }
+}, 180_000);
 
 test('rapid first publication is idempotent and separately visible to a current board moderator', async () => {
   const base = await createReactionRelayBase();

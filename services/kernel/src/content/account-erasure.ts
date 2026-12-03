@@ -25,6 +25,7 @@ import { eraseFeedInboxPage } from './feed-activity.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { eraseAccountNoticesPage, type NoticeErasureCursor } from './notices.ts';
 import { eraseBoardSlowModeAccountPage } from './board-slow.ts';
+import { erasePublicationShadowAccountPage } from './publication-frequency-shadow-erasure.ts';
 import { markAccountErasureFound } from './account-erasure-progress.ts';
 import { advanceKnowledgeAccountErasure, isKnowledgeAccountErasureCursor } from './knowledge-account-erasure.ts';
 
@@ -34,6 +35,7 @@ type Phase =
   | 'close'
   | 'favorites'
   | 'slow-mode'
+  | 'publication-shadow'
   | 'authored'
   | 'knowledge'
   | 'uploads'
@@ -108,21 +110,26 @@ async function start(pool: Pool, accountId: string): Promise<Continuation> {
   return { phase: progress.phase, step: Number(progress.step) };
 }
 
-async function assertContentErasureProofReady(pool: Pool, accountId: string, erasedAt: Date): Promise<void> {
+async function assertContentErasureProofReady(pool: Pool, accountId: string, erasedAt: Date): Promise<boolean> {
   const home = route(accountId);
   const ready = await withConnection(pool, async (client) => {
-    const { rows } = await client.query<{ ready: boolean }>(
+    const { rows } = await client.query<{ ready: boolean; shadow_pending: boolean }>(
       `SELECT NOT EXISTS (
          SELECT 1 FROM access.erasure_late_item
          WHERE route=$1 AND account_id=$2 AND participant='content' AND resolved_at IS NULL
-       ) AS ready
+       ) AS ready, EXISTS (
+         SELECT 1 FROM content.publication_frequency_shadow_locator
+         WHERE route=$1 AND account_id=$2
+       ) AS shadow_pending
        FROM access.erasure
        WHERE route=$1 AND account_id=$2 AND date_trunc('milliseconds',at)=$3::timestamptz`,
       [home, accountId, erasedAt],
     );
-    return rows[0]?.ready === true;
+    return rows[0];
   });
-  if (!ready) throw new Error('Content erasure proof requires its committed obligation and no open Content late item');
+  if (!ready?.ready)
+    throw new Error('Content erasure proof requires its committed obligation and no open Content late item');
+  return ready.shadow_pending;
 }
 
 async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: string, cursor: unknown) {
@@ -138,6 +145,7 @@ async function assertFinalProof(pool: Pool, storage: MediaStorage, accountId: st
           EXISTS(SELECT 1 FROM content.reaction WHERE route=$1 AND actor_account_id=$2 LIMIT 1) OR
           EXISTS(SELECT 1 FROM content.reaction_liked_version WHERE route=$1 AND actor_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.community_poll_ballot_locator WHERE route=$1 AND account_id=$2) OR
+          EXISTS(SELECT 1 FROM content.publication_frequency_shadow_locator WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.report_reporter WHERE route=$1 AND reporter_account_id=$2) OR
           EXISTS(SELECT 1 FROM content.feed_inbox WHERE route=$1 AND account_id=$2) OR
           EXISTS(SELECT 1 FROM content.favorite WHERE route=$1 AND account_id=$2) OR
@@ -273,9 +281,17 @@ async function step(
       } else if (page.more) {
         nextCursor = null;
       } else {
-        nextPhase = 'authored';
+        nextPhase = 'publication-shadow';
         nextCursor = null;
       }
+    }
+  } else if (currentPhase === 'publication-shadow') {
+    const page = await erasePublicationShadowAccountPage(pool, accountId);
+    if (page.more) {
+      delayMs = page.delayMs || undefined;
+    } else {
+      nextPhase = 'authored';
+      nextCursor = null;
     }
   } else if (currentPhase === 'authored') {
     const feedRows = await eraseFeedInboxPage(pool, accountId, deadlineFor(5000));
@@ -415,10 +431,11 @@ async function step(
       nextCursor = null;
     }
   } else if (currentPhase === 'proof') {
-    await assertContentErasureProofReady(pool, accountId, progress.erased_at);
-    const proof = await assertFinalProof(pool, storage, accountId, progress.cursor);
-    if (proof.done) {
-      await assertContentErasureProofReady(pool, accountId, progress.erased_at);
+    const shadowPending = await assertContentErasureProofReady(pool, accountId, progress.erased_at);
+    const proof = shadowPending ? null : await assertFinalProof(pool, storage, accountId, progress.cursor);
+    if (proof?.done) {
+      if (await assertContentErasureProofReady(pool, accountId, progress.erased_at))
+        throw new Error('Content erasure proof found an open publication shadow locator');
       const latest = await readProgress(pool, accountId);
       statementsKeptUntil = latest?.statements_kept_until ?? statementsKeptUntil;
       if (statementsKeptUntil) {
@@ -448,8 +465,11 @@ async function step(
       nextPhase = 'complete';
       nextCursor = null;
       finished = true;
-    } else {
+    } else if (proof) {
       nextCursor = proof.next;
+    } else {
+      // An in-flight erasure may have advanced beyond the new shadow phase.
+      delayMs = (await erasePublicationShadowAccountPage(pool, accountId)).delayMs || undefined;
     }
   } else {
     return null;
