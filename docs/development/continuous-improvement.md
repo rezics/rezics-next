@@ -93,6 +93,18 @@ installs and distinguish a failed update from initial preparation. Host B `mx6v8
 sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 
+### CI-STUDIO-04 · Column draft navigation focus and names · P1
+
+Web Studio owns the product follow-up from CI-SB-01. Public Chromium replay at `848e3435efbd` showed two
+remaining gaps in the [Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench).
+
+- On a phone, tapping the already-open Column draft closes the navigation sheet and retains the draft, but
+  strands focus on the page body. Restore focus and the selection range in the existing title field after
+  dismissing the sheet. Verify this with both a clean and an edited draft, keeping the same Post and editor.
+- In the desktop navigation rail, axe flags `label-content-name-mismatch` on draft buttons that show a title
+  and status while exposing only the title as their accessible name. Include the visible status in the name,
+  retain the current-row indication, and rerun the two Column replays with the rail open.
+
 ### CI-WEB-01 · Public Collection member route split · verified
 
 Fix `3fe518fae84f` keeps the blocking disclosure loader in the route and the member view lazy. The compiler
@@ -129,12 +141,17 @@ The existing coverage owner reproduced the catalogue-wide story identity failure
 across devices and themes, preserve published links, and retain device-specific checks outside review defaults.
 The source is on `dev` in `39d974cb2e57`. Verify representative keyboard and touch paths and public aliases.
 
-### CI-ECON-01 · Follow a private timed auction as seller · P2
+### CI-ECON-01 · Follow a private timed auction as seller · verified
 
-The timed-auction owner holds the seller journey and existing market authority. Use the ordinary Market route
-to select a controlled item, list it with test points and zero fees, reopen its exact receipt and cancel before
-an accepted bid. Show custody release and the refusal when there is an accepted bid. Keep public Storybook
-links stable and verify desktop keyboard and phone touch through the native contract-shaped fixture.
+The shared Market seller journey landed in `23e3f0f0eb58f`. The contract-shaped fixture at `422ffe840c91a`
+supports manual replay of the zero-fee points pilot. The seller finds an owned item, publishes it, reopens the
+same auction, and reads the pending and released custody states after cancellation. The first-bid scenario rejects
+a stale cancellation, keeps the auction open, and keeps the bid sealed.
+[Public Storybook publication](https://github.com/rezics/rezics-next/actions/runs/47015648458) passed built-in play
+and independent keyboard and touch replays for both seller stories at 1280 and 390 pixels.
+[Seller lifecycle](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-lifecycle) ·
+[Cancellation refusal](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-cancellation-rejected) ·
+[Retained 250 bps buyer example](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--sealed-bid-receipt)
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 

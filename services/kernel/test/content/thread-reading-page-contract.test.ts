@@ -106,7 +106,7 @@ test('reading-page cursor, reply and withheld-entry bounds are closed', () => {
   const withheldEntry = {
     id: id('10'),
     threadId,
-    route: 0,
+    route: 65_535,
     parentId: openingId,
     removed: true,
     availability: 'withheld',
@@ -120,6 +120,8 @@ test('reading-page cursor, reply and withheld-entry bounds are closed', () => {
   Reflect.deleteProperty(withheldEntry, 'authorId');
   Reflect.deleteProperty(withheldEntry, 'decisionId');
   expect(page.Check(withheld)).toBe(true);
+  withheldEntry.route = 65_536;
+  expect(page.Check(withheld)).toBe(false);
   const unavailableReactions = response(0);
   unavailableReactions.currentness.reactions = 'unavailable';
   expect(page.Check(unavailableReactions)).toBe(true);
