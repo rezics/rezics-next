@@ -64,6 +64,11 @@ selector matched both the Additional details region and the textarea, before any
 the exact textbox and submit action within the report dialog. Preserve the older evidence for native outsider and
 sibling Board refusals. The decision, private notice and appeal reversal still require the exact named Web case.
 
+B `mx78rcn2-449a5782` filled the corrected input and observed a Website POST response. The transient success
+announcement was absent. The old response filter admitted any same-origin POST, so that receipt does not
+establish the report result. The witness now correlates the form payload with the Website response, records
+the exact native report requests and requires the visible receipt link for the independently read native ID.
+
 ### CI-READ-01 · Exact quotation return · verified
 
 Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
@@ -382,6 +387,20 @@ a canceled tap by matching the Board row heading, and timed out after a committe
 Thread heading arrived after five seconds. The corrected witness rejected the canceled navigation and
 admitted the delayed exact heading. Published Storybook touch controls also reached the Thread in
 anonymous and recorded signed-in sessions. The installed phone walk remains pending.
+
+B `mx78rcn2-449a5782` on `e4822d369e14` passed both desktop reply writes and readbacks, acceptance, the edit
+and exact Inbox return. It stopped finding the exact Answered row after the filter was admitted. The later
+Thread entry assertions and touch walk did not run. Board and Thread retain the receipt for the row diagnosis.
+
+### CI-REALM-CATALOGUE-RETURN · Preserve a shared Catalogue when returning from a Book · routed verified
+
+Opening Browse all works from a shared Catalogue fragment changed the selected Realm view to Home. The Book's
+source link still reopened the exact Search with the right Realm. Closing Search then left the reader on Home.
+On `6e0d7096f63c`, Browse and header Search preserve the Catalogue view in the outer URL and keep the same-visit
+anchor when dismissing Search. Mounted navigation and adjacent handoff coverage passed 23 tests and 296 assertions.
+The public `b64650e51ceb` Storybook exercised both the shared address and the explicit Catalogue tab at 390 and
+1280 pixels. All four walks opened the same Book, returned to the same Search and revealed the Catalogue list
+when Search closed. [Routed Storybook](https://storybook.rezics.com/?path=/story/realms-readers-across-languages--catalogue)
 
 ### CI-KEYBOARD-01 and CI-KEYBOARD-02 · Keep narrow-page keyboard focus visible · routed verified
 

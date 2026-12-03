@@ -564,43 +564,40 @@ nativeTest(
     const reportDialog = alicePage.getByRole('dialog', { name: 'Report this content', exact: true });
     await reportDialog.getByRole('radio', { name: 'Other', exact: true }).check();
     await reportDialog.getByRole('textbox', { name: 'Additional details', exact: true }).fill(reportEvidence);
+    const beforeReport = (await current.stack.sampleKernelRequests()).length;
     const reportSubmission = alicePage.waitForResponse(
       (response) =>
-        response.request().method() === 'POST' && new URL(response.url()).origin === new URL(current.stack.web).origin,
+        response.request().method() === 'POST' &&
+        new URL(response.url()).origin === new URL(current.stack.web).origin &&
+        response.request().postData()?.includes(reportEvidence) === true,
     );
-    const reportSuccess = reportDialog
-      .getByRole('status', { name: 'Thank you for your report.', exact: true })
-      .waitFor({ timeout: 15_000 })
-      .then(
-        () => true,
-        () => false,
-      );
     const submitReport = reportDialog.getByRole('button', { name: 'Submit report', exact: true });
     await submitReport.focus();
     await submitReport.press('Enter');
     const reportReceipt = await reportSubmission;
-    const reportReceiptBody = await reportReceipt.text();
+    const reportRequests = (await current.stack.sampleKernelRequests())
+      .slice(beforeReport)
+      .filter((request) => request.method === 'POST' && request.url === '/v1/reports');
+    console.info('served report submission', {
+      status: reportReceipt.status(),
+      nativeRequests: reportRequests.length,
+      nativeFailures: reportRequests.filter(({ failure }) => failure !== undefined).length,
+    });
     expect(reportReceipt.status()).toBe(200);
-    expect(await reportSuccess).toBe(true);
+    const reportLink = alicePage.locator(`#post-${current.postId}`).getByRole('link', {
+      name: 'View report status',
+      exact: true,
+    });
+    try {
+      await reportLink.waitFor({ state: 'visible', timeout: 15_000 });
+    } catch (cause) {
+      const alerts = await reportDialog.getByRole('alert').allTextContents();
+      throw new Error(`No visible report receipt after submission. Report dialog alerts: ${JSON.stringify(alerts)}`, {
+        cause,
+      });
+    }
     const preModerationPost = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-alice');
     expect(preModerationPost.status).toBe(200);
-    const reportRequests = current.stack
-      .kernelRequests()
-      .filter((request) => request.method === 'POST' && request.url === '/v1/reports');
-    console.info(
-      'served report response',
-      JSON.stringify({
-        url: reportReceipt.url(),
-        status: reportReceipt.status(),
-        body: reportReceiptBody,
-        nativeRequests: reportRequests.map(({ method, url, failure }) => ({
-          method,
-          url,
-          ...(failure ? { failure } : {}),
-        })),
-      }),
-    );
-    expect(reportReceipt.status()).toBe(200);
     const reportPath = `/v1/posts/${current.postId}/reports?limit=20`;
     const reportPage = await waitForReport(current.postId);
     const report = reportPage.reports.find((item) => item.target.id === current.postId);
@@ -611,6 +608,7 @@ nativeTest(
       evidence: reportEvidence,
     });
     if (!report) throw new Error('The native report queue omitted Alice’s report');
+    await expect(reportLink).toHaveAttribute('href', `/en/moderation/reports/${report.id}`);
     await alicePage.close();
 
     const ordinaryQueue = await current.stack.kernel(reportPath, {}, 'outsider');
