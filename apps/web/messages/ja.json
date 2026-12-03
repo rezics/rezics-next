@@ -1576,6 +1576,7 @@
   "collection_reading_copy_pending": "リンクをコピー中…",
   "collection_reading_copy_reference": "参照リンクをコピー",
   "collection_reading_copy_unavailable": "リンクをコピーできませんでした。参照先を開くか、もう一度お試しください。",
+  "collection_reading_find_in_collection": "コレクション内のこの項目を表示",
   "collection_reading_inspect": "詳細を確認",
   "collection_reading_metadata": "提供されたメタデータ",
   "collection_reading_note": "キュレーターのメモ",

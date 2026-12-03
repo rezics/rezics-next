@@ -19,6 +19,7 @@ export const exactCollectionShare = {
   collection,
   original,
   duplicate,
+  laterPageCursor: 'exact-share-later-page',
   absentId: '01a17a3b-6e78-73b5-9efd-f4cc070cc9e7',
   restricted: { id: collectionStoryPaths.readerPrivate, title: 'A private shelf' },
 };
@@ -32,19 +33,43 @@ type PointRead = {
 };
 
 type Disposition = 'public' | 'withdrawn' | 'private';
-type ShareState = { reads: PointRead[]; disposition: Disposition; pendingDenial: Promise<void> | undefined };
+type ShareState = {
+  reads: PointRead[];
+  contextReads: PointRead[];
+  listCursors: (string | null)[];
+  paginated: boolean;
+  reordered: boolean;
+  disposition: Disposition;
+  pendingDenial: Promise<void> | undefined;
+};
 let active: ShareState | undefined;
 
-export function exactCollectionShareFixture() {
-  const state: ShareState = { reads: [], disposition: 'public', pendingDenial: undefined };
+export function exactCollectionShareFixture({ paginated = false } = {}) {
+  const state: ShareState = {
+    reads: [],
+    contextReads: [],
+    listCursors: [],
+    paginated,
+    reordered: false,
+    disposition: 'public',
+    pendingDenial: undefined,
+  };
   return {
     reads: state.reads,
+    contextReads: state.contextReads,
+    listCursors: state.listCursors,
+    reorder() {
+      state.reordered = true;
+    },
     setDisposition(disposition: Exclude<Disposition, 'public'>, pendingDenial: Promise<void>) {
       state.disposition = disposition;
       state.pendingDenial = pendingDenial;
     },
     prepare() {
       state.reads.length = 0;
+      state.contextReads.length = 0;
+      state.listCursors.length = 0;
+      state.reordered = false;
       state.disposition = 'public';
       state.pendingDenial = undefined;
       active = state;
@@ -64,9 +89,24 @@ const publicCollection = {
 const headers = { 'cache-control': 'private, no-store' };
 const missing = { status: 404, code: 'not_found', headers };
 
-function admittedMembers({ disposition }: ShareState) {
+function admittedMembers({ disposition, reordered }: ShareState) {
   if (disposition === 'private') return null;
-  return disposition === 'withdrawn' ? [original] : publicMembers;
+  if (disposition === 'withdrawn') return [original];
+  return reordered ? [duplicate, original] : publicMembers;
+}
+
+function collectionRevision({ reordered }: ShareState) {
+  return reordered ? revision + 1 : revision;
+}
+
+function occurrenceRead(request: Request, collectionId: string, memberId: string, status: number): PointRead {
+  return {
+    collectionId,
+    memberId,
+    credentials: request.credentials,
+    hasAuthorization: request.headers.has('authorization'),
+    status,
+  };
 }
 
 export const routes: FakeRoute[] = [
@@ -76,16 +116,31 @@ export const routes: FakeRoute[] = [
     story: () => {
       if (!active) return;
       const members = admittedMembers(active);
-      return members ? { status: 200, collection: { ...publicCollection, memberCount: members.length } } : missing;
+      return members
+        ? {
+            status: 200,
+            collection: { ...publicCollection, revision: collectionRevision(active), memberCount: members.length },
+          }
+        : missing;
     },
   },
   {
     method: 'GET',
     path: `/v1/collections/${id}/members`,
-    story: () => {
+    story: ({ request }) => {
       if (!active) return;
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      active.listCursors.push(cursor);
       const members = admittedMembers(active);
-      return members ? { status: 200, members, next: null } : missing;
+      if (!members) return missing;
+      if (!active.paginated) return { status: 200, members, next: null };
+      if (cursor === exactCollectionShare.laterPageCursor)
+        return { status: 200, members: members.slice(1), next: null };
+      return {
+        status: 200,
+        members: members.slice(0, 1),
+        next: members.length > 1 ? exactCollectionShare.laterPageCursor : null,
+      };
     },
   },
   {
@@ -99,18 +154,35 @@ export const routes: FakeRoute[] = [
         collectionId === id
           ? admittedMembers(active)?.find(({ id: occurrenceId }) => occurrenceId === memberId)
           : undefined;
-      active.reads.push({
-        collectionId,
-        memberId,
-        credentials: request.credentials,
-        hasAuthorization: request.headers.has('authorization'),
-        status: member ? 200 : 404,
-      });
+      active.reads.push(occurrenceRead(request, collectionId, memberId, member ? 200 : 404));
       if (!member) {
         await active.pendingDenial;
         return missing;
       }
-      return { status: 200, collection, member, headers };
+      return { status: 200, collection: { ...collection, revision: collectionRevision(active) }, member, headers };
+    },
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/v1/collections/(${id}|${exactCollectionShare.restricted.id})/members/([^/]+)/context$`),
+    story: async ({ request, match }) => {
+      const collectionId = match?.[1];
+      const memberId = match?.[2];
+      if (!active || !collectionId || !memberId) return;
+      const members = collectionId === id ? admittedMembers(active) : null;
+      const available = members?.some(({ id: occurrenceId }) => occurrenceId === memberId);
+      active.contextReads.push(occurrenceRead(request, collectionId, memberId, available ? 200 : 404));
+      if (!members || !available) {
+        await active.pendingDenial;
+        return missing;
+      }
+      return {
+        status: 200,
+        collection: { ...collection, revision: collectionRevision(active) },
+        anchorMemberId: memberId,
+        members,
+        headers,
+      };
     },
   },
 ];

@@ -1576,6 +1576,7 @@
   "collection_reading_copy_pending": "正在复制链接…",
   "collection_reading_copy_reference": "复制引用链接",
   "collection_reading_copy_unavailable": "无法复制链接。请打开引用或重试。",
+  "collection_reading_find_in_collection": "在收藏集中找到此条目",
   "collection_reading_inspect": "查看详情",
   "collection_reading_metadata": "提供的元数据",
   "collection_reading_note": "策展人附注",
