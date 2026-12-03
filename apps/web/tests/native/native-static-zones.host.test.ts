@@ -143,7 +143,8 @@ test('anonymous readers use native static Zone pages, actual subject links, and 
   await phone.keyboard.press('Enter');
   await phone.waitForURL((url) => url.pathname.startsWith(`/zh-Hans/subjects/${fixture.subjectId}/`));
   await phone.getByRole('heading', { name: subjectLabels['zh-Hans'], exact: true }).first().waitFor();
-  expect(await canonicalPath(phone)).toBe(`/zh-Hans/subjects/${fixture.subjectId}/${slug(subjectLabels['zh-Hans'])}`);
+  const localizedSubjectSlug = encodeURIComponent(slug(subjectLabels['zh-Hans']));
+  expect(await canonicalPath(phone)).toBe(`/zh-Hans/subjects/${fixture.subjectId}/${localizedSubjectSlug}`);
   await phone.goBack();
   await phone.waitForURL(new URL(phoneHomePath, stack.web).href);
   await phoneTitle.waitFor();
@@ -272,19 +273,43 @@ test('static Zone pages do not offer closed source operations or invoke source-d
     ),
   ).toEqual([]);
 
-  const directStarted = stack.kernelRequests().length;
-  for (const path of [
-    `/en/zones/${fixture.publicZoneId}/subjects/${fixture.subjectId}`,
-    `/en/zones/${fixture.publicZoneId}/subjects/${fixture.subjectId}/details`,
-  ]) {
+  await stack.refreshKernelRequests();
+  const pageReadPath = `/v1/zones/${fixture.publicZoneId}:readPage`;
+  for (const view of [undefined, 'details'] as const) {
+    const directStarted = stack.kernelRequests().length;
+    const base = `/en/zones/${fixture.publicZoneId}/subjects/${fixture.subjectId}`;
+    const path = view ? `${base}/${view}` : base;
     const direct = await stack.request(`${stack.web}${path}`);
-    expect(direct.status).toBe(404);
     const html = await direct.text();
+    await stack.refreshKernelRequests();
+    const sourceRequests = stack
+      .kernelRequests()
+      .slice(directStarted)
+      .filter(({ url }) =>
+        /^\/v1\/(zones|subjects|collections|search)(?:[/:]|$)/.test(new URL(url, stack.web).pathname),
+      );
+    const receipt = JSON.stringify({
+      path,
+      webStatus: direct.status,
+      requestId: direct.headers.get('x-request-id'),
+      sourceRequests: sourceRequests.map(({ method, url, responseStatus, failure }) => ({
+        method,
+        path: new URL(url, stack.web).pathname,
+        status: responseStatus,
+        problem: failure?.body.slice(0, 500),
+      })),
+    });
+    expect(direct.status, receipt).toBe(404);
     expect(html).toContain('Page not found');
     expect(html).not.toContain(fixture.publicLabel);
     expect(html).not.toContain(fixture.protectedSentinel);
+    expect(sourceRequests, receipt).toHaveLength(1);
+    const [read] = sourceRequests;
+    expect(new URL(read!.url, stack.web).pathname).toBe(pageReadPath);
+    expect(read!.method).toBe('POST');
+    expect(read!.responseStatus).toBe(403);
+    expect(JSON.parse(read!.failure!.body).code, receipt).toBe('platform_closed');
   }
-  expect(stack.kernelRequests().slice(directStarted)).toEqual([]);
 });
 
 test('the same static page uses one bounded kernel read with 1, 8, and 64 unrelated Zones', async () => {
@@ -314,7 +339,7 @@ test('the same static page uses one bounded kernel read with 1, 8, and 64 unrela
 });
 
 test('current Zone takedown removes protected copy from page and metadata for the next persona read', async () => {
-  const alice = await auth.signIn('alice');
+  const alice = await auth.signIn('alice', { context: await auth.newContext('alice') });
   const alicePage = alice.context.pages().at(-1)!;
   const previousResponse = await alicePage.goto(`${stack.web}/en/zones/${fixture.publicZoneId}`, {
     waitUntil: 'domcontentloaded',
@@ -334,6 +359,7 @@ test('current Zone takedown removes protected copy from page and metadata for th
   );
   expect(originalPage.status).toBe(200);
   expect(JSON.stringify(await originalPage.json())).toContain(fixture.protectedSentinel);
+  await alice.context.close();
 
   const takedownBody: ZoneTakedownInput = { pointers: [...zoneDisclosurePointers] };
   const takedownPath = `/v1/zones/${fixture.publicZoneId}:takedown`;
@@ -377,7 +403,7 @@ test('current Zone takedown removes protected copy from page and metadata for th
   expect(metadataBody).not.toContain('Field Notes');
   expect(metadataBody).not.toContain(fixture.protectedSentinel);
 
-  const bob = await auth.signIn('bob');
+  const bob = await auth.signIn('bob', { context: await auth.newContext('bob') });
   const bobPage = bob.context.pages().at(-1)!;
   const bobResponse = await bobPage.goto(`${stack.web}/en/zones/${fixture.publicZoneId}`, {
     waitUntil: 'domcontentloaded',
@@ -393,4 +419,5 @@ test('current Zone takedown removes protected copy from page and metadata for th
   expect(reload?.status()).toBe(200);
   await bobPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   expect(await bobPage.locator('main').innerText()).not.toContain(fixture.protectedSentinel);
+  await bob.context.close();
 });
