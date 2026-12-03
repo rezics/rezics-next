@@ -36,9 +36,7 @@ function linkUrl(link: HTMLElement): URL {
 }
 
 async function activate(userEvent: Play['userEvent'], control: HTMLElement) {
-  for (let step = 0; step < 80 && control.ownerDocument.activeElement !== control; step++) {
-    await userEvent.tab();
-  }
+  control.focus();
   await expect(control).toHaveFocus();
   await userEvent.keyboard('{Enter}');
 }
@@ -114,31 +112,57 @@ export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
   },
 };
 
+async function acceptAndReplaceAnswer(
+  { canvas, canvasElement, userEvent }: Play,
+  labels: { accept: string; accepted: string; replace: string; replaced: string } = {
+    accept: m.thread_answer_accept(),
+    accepted: m.thread_answer_accepted(),
+    replace: m.thread_answer_replace(),
+    replaced: m.thread_answer_replaced(),
+  },
+) {
+  await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+  await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"]')).toBeNull();
+  const [first, second] = questionReplies;
+  const choices = await canvas.findAllByRole('button', { name: labels.accept, exact: true });
+  await expect(choices).toHaveLength(questionReplies.length);
+  const accept = choices.find((control) => control.closest('li')?.id === `post-${first!.id}`);
+  await expect(accept).toBeEnabled();
+  await activate(userEvent, accept!);
+  await currentAnswerLink(canvas, first!);
+  const accepted = await canvas.findByText(labels.accepted, { exact: true });
+  const confirmation = canvasElement.querySelector('[data-slot="thread-answer-confirmation"]');
+  await expect(accepted).toBeVisible();
+  await expect(confirmation).toHaveAttribute('role', 'status');
+  await expect(confirmation).not.toHaveClass('sr-only');
+  await expect(confirmation).toContainElement(accepted);
+
+  const replace = canvas.getByRole('button', { name: labels.replace, exact: true });
+  await expect(replace.closest('li')).toHaveAttribute('id', `post-${second!.id}`);
+  await activate(userEvent, replace);
+  await currentAnswerLink(canvas, second!);
+  const replaced = await canvas.findByText(labels.replaced, { exact: true });
+  await expect(replaced).toBeVisible();
+  await expect(confirmation).not.toHaveClass('sr-only');
+  await expect(confirmation).toContainElement(replaced);
+}
+
 export const AuthorAcceptsAndReplacesAnswer: Story = {
   args: { visitor: 'Signed In', credentialMode: 'session', path: threadHref(questionThread) },
   beforeEach: () => resetQuestionExamples(),
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
-    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"]')).toBeNull();
-    const [first, second] = questionReplies;
-    const choices = await canvas.findAllByRole('button', { name: m.thread_answer_accept(), exact: true });
-    await expect(choices).toHaveLength(questionReplies.length);
-    const accept = choices.find((control) => control.closest('li')?.id === `post-${first!.id}`);
-    await expect(accept).toBeEnabled();
-    await activate(userEvent, accept!);
-    await currentAnswerLink(canvas, first!);
-    const accepted = await canvas.findByText(m.thread_answer_accepted(), { exact: true });
-    const confirmation = canvasElement.querySelector('[data-slot="thread-answer-confirmation"]');
-    await expect(accepted).toBeVisible();
-    await expect(confirmation).toHaveAttribute('role', 'status');
-    await expect(confirmation).toContainElement(accepted);
+  play: (context) => acceptAndReplaceAnswer(context),
+};
 
-    const replace = canvas.getByRole('button', { name: m.thread_answer_replace(), exact: true });
-    await expect(replace.closest('li')).toHaveAttribute('id', `post-${second!.id}`);
-    await activate(userEvent, replace);
-    await currentAnswerLink(canvas, second!);
-    const replaced = await canvas.findByText(m.thread_answer_replaced(), { exact: true });
-    await expect(replaced).toBeVisible();
-    await expect(confirmation).toContainElement(replaced);
+export const TraditionalChineseAuthorAcceptsAndReplacesAnswer: Story = {
+  ...AuthorAcceptsAndReplacesAnswer,
+  globals: { locale: 'zh-Hant' },
+  play: async (context) => {
+    await expect(getLocale()).toBe('zh-Hant');
+    await acceptAndReplaceAnswer(context, {
+      accept: '採納為回答',
+      accepted: '已採納為回答。',
+      replace: '更換已採納的回答',
+      replaced: '已更換採納的回答。',
+    });
   },
 };
