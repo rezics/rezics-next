@@ -1,6 +1,7 @@
 import * as oidc from 'openid-client';
 import { dependencyUnavailable, problem, problemResponse } from '../media/kernel.ts';
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
+import { trustedAuthUrl } from '../settings/account-safety-links';
 import { authClient, configured, unreachable, type SessionEnv } from './client.ts';
 import { newCsrfToken } from './csrf.ts';
 import { websiteRequestedScopes } from './website-scopes';
@@ -283,6 +284,17 @@ export async function authRequest(
 ): Promise<Response> {
   assertPublicCacheReadAllowed(request, 'Auth');
   const path = new URL(request.url).pathname;
+  if (path === '/auth/privacy-contact') {
+    const headers = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' };
+    if (request.method !== 'GET' && request.method !== 'HEAD')
+      return problemResponse(problem(405, 'invalid_request', 'Invalid Request'), { ...headers, allow: 'GET, HEAD' });
+    const issuer = trustedAuthUrl(env.AUTH_ISSUER);
+    if (!issuer) return problemResponse(dependencyUnavailable(503), headers);
+    return new Response(null, {
+      status: 303,
+      headers: { ...headers, location: new URL('/privacy-contact', issuer.origin).href },
+    });
+  }
   let response: Response;
   try {
     if (!configured(env)) throw dependencyUnavailable(503);
