@@ -135,6 +135,20 @@ const fake = Bun.serve({
         token_endpoint_auth_signing_alg_values_supported: ['ES256'],
       });
     if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
+    if (url.pathname === '/auth/authorize') {
+      const code = `code-${randomUUID()}`;
+      const redirectUri = url.searchParams.get('redirect_uri')!;
+      const callback = new URL(redirectUri);
+      codes.set(code, {
+        challenge: url.searchParams.get('code_challenge')!,
+        nonce: url.searchParams.get('nonce')!,
+        redirectUri,
+        sub: 'alice',
+      });
+      callback.searchParams.set('code', code);
+      callback.searchParams.set('state', url.searchParams.get('state')!);
+      return new Response(null, { status: 302, headers: { location: callback.href } });
+    }
     if (url.pathname === '/auth/token' && request.method === 'POST') {
       const form = new URLSearchParams(await request.text());
       if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
@@ -287,6 +301,52 @@ afterAll(async () => {
   fake.stop(true);
   await server?.stop();
 });
+
+test(
+  'cold signed-out Settings returns through Website sign-in to the exact notification and focus',
+  async () => {
+    const origin = await site();
+    browser ??= await chromium.launch();
+    for (const [start, destination] of [
+      ['/fr/settings?notification=reply#notifications', '/fr/settings?notification=reply#notifications'],
+      ['/fr/settings?from=profile', '/fr/settings?from=profile'],
+      [
+        '/auth/sign-in?return_to=' + encodeURIComponent('/fr/settings?notification=reply#notifications'),
+        '/fr/settings?notification=reply#notifications',
+      ],
+    ] as const) {
+      reset();
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
+      try {
+        const page = await context.newPage();
+        await page.route(`${fake.url.origin}/auth/authorize?**`, async (route) => {
+          expect(preferenceGets()).toHaveLength(0);
+          await route.continue();
+        });
+        const callback = page.waitForResponse((response) => new URL(response.url()).pathname === '/auth/callback');
+        await page.goto(origin + start, { waitUntil: 'commit' });
+        const completed = await callback;
+        expect(completed.status()).toBe(303);
+        expect(await completed.headerValue('location')).toBe(destination);
+        await page.waitForURL(origin + destination);
+        await page.locator('html[lang="fr"][data-hydrated]').waitFor({ state: 'attached' });
+        if (destination.endsWith('#notifications')) {
+          const panel = page.locator('[data-settings-panel="notifications"]');
+          await panel.getByRole('heading', { name: 'Notifications', exact: true }).waitFor();
+          await panel
+            .locator('form:has(input[name="notificationKind"][value="reply"]) [role="switch"]:focus')
+            .waitFor();
+        } else {
+          await page.locator('[data-settings-panel="reading"]:visible').waitFor();
+        }
+        expect(preferenceGets().length).toBeGreaterThan(0);
+      } finally {
+        await context.close();
+      }
+    }
+  },
+  timeout,
+);
 
 test(
   'notification switches follow the owner page, omit unknown kinds and explain compulsory policy',

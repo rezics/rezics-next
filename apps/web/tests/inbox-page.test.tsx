@@ -232,6 +232,7 @@ async function mountRouted(
   const inboxRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/en/inbox',
+    validateSearch: inboxPageSearch,
     component: () => {
       const historyKey = useRouterState({
         select: (state) => {
@@ -240,9 +241,9 @@ async function mountRouted(
           return typeof key === 'string' ? key : state.location.href;
         },
       });
-      const search = useRouterState({ select: (state) => state.location.search });
+      const search = inboxRoute.useSearch();
       return createElement(InboxPageView, {
-        initialAddress: inboxPageSearch(search),
+        initialAddress: search,
         loadPage,
         content: inboxContent,
         historyKey,
@@ -254,6 +255,11 @@ async function mountRouted(
   const threadRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/threads/$threadId',
+    component: () => createElement('h1', null, 'Thread destination'),
+  });
+  const canonicalThreadRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/en/threads/$threadId/$slug',
     component: () => createElement('h1', null, 'Thread destination'),
   });
   const preferenceWrites: NotificationPatch[] = [];
@@ -284,7 +290,7 @@ async function mountRouted(
     },
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([inboxRoute, threadRoute, settingsRoute]),
+    routeTree: rootRoute.addChildren([inboxRoute, threadRoute, canonicalThreadRoute, settingsRoute]),
     history: createMemoryHistory({ initialEntries: [initialHref] }),
   });
   const host = document.createElement('div');
@@ -801,7 +807,7 @@ test('Mention follows a sparse page and returns to the exact filtered cursor', a
   }
 });
 
-function threadNotice(id: string, threadId: string, kind = 'reply', unread = true) {
+function threadNotice(id: string, threadId: string, kind = 'reply', unread = true, postId = id) {
   const reportId = kind === 'moderation_decision' ? 'private-report' : null;
   return {
     id,
@@ -821,20 +827,20 @@ function threadNotice(id: string, threadId: string, kind = 'reply', unread = tru
           automated: false,
         },
     threadId,
-    postId: id,
+    postId,
     decisionId: null,
     reportId,
     target: {
       state: 'available',
       threadId,
-      postId: id,
+      postId,
       boardId: 'board',
       threadTitle: 'Shared title',
       boardTitle: null,
     },
     summary: 'Discussion activity',
     actions: {
-      open: reportId ? { kind: 'report_outcome', reportId } : { kind: 'thread_post', threadId, postId: id },
+      open: reportId ? { kind: 'report_outcome', reportId } : { kind: 'thread_post', threadId, postId },
       markSeen: { method: 'POST', path: `/v1/accounts/alice/notifications/${id}:markSeen` },
     },
   };
@@ -845,7 +851,7 @@ async function resolvedThreadPage(rows: ReturnType<typeof threadNotice>[], next:
     reads.nativeInboxEnvelope(rows, next, 'alice', query.selection, query.kind),
     'alice',
   );
-  const resolved = await reads.resolveInboxItems(page, (_, { id, postId }) => `/threads/${id}#post-${postId}`);
+  const resolved = await reads.resolveInboxItems(page, inboxContent.threadHref);
   return { signedIn: true as const, state: 'ready' as const, ...resolved };
 }
 
@@ -1016,7 +1022,9 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
         .querySelector('a[href]')!
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
     });
-    await view.settle(() => view.router.state.location.pathname === '/threads/thread');
+    await view.settle(
+      () => view.router.state.location.href === '/en/threads/thread/shared-title?post=chosen#post-chosen',
+    );
     expect(attempts).toEqual([]);
     await act(async () => view.router.history.back());
     await view.settle(() => !!action() && document.activeElement === action());
@@ -1169,72 +1177,62 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
   }
 });
 
-test('a missing returned notice names the changed result, focuses the heading, and offers a fresh first-page read', async () => {
+test('Back to a later Unread window drops a revoked reply and offers a deliberate first-page read', async () => {
+  const cursor = 'older/+opaque==';
+  const first = { selection: 'unread' } as const;
+  const later = { ...first, cursor };
+  const origin = threadNotice('reply-notice', 'original-thread', 'reply', true, 'original-post');
+  origin.target.threadTitle = 'Title before withdrawal';
+  const href = '/en/threads/original-thread/title-before-withdrawal?post=original-post#post-original-post';
+  const returned = Promise.withResolvers<void>();
   const queries: InboxPageQuery[] = [];
-  const noticeAcknowledgements: InboxNoticeSeenAttempt[] = [];
-  let firstPageReads = 0;
+  const acknowledge = mock(async () => {});
+  const bulkWrites = seenCommands.length;
   const view = await mountRouted(
     async (query) => {
       queries.push(query);
-      if (query.selection === 'all') return readyInboxPage([notice('all-first')], null, 'alice', 'all');
-      if (query.cursor) return readyInboxPage([notice('sparse-only')], 'unread-end', 'alice', 'unread');
-      firstPageReads += 1;
-      if (firstPageReads <= 2)
-        return readyInboxPage(
-          [notice('disappearing-origin', true, { text: 'Original unread notice' })],
-          'unread-old',
-          'alice',
-          'unread',
-        );
-      return readyInboxPage(
-        [notice('current-neighbor', true, { text: 'Fresh selected page' })],
-        null,
-        'alice',
-        'unread',
-      );
+      if (!query.cursor) return resolvedThreadPage([], cursor, query);
+      expect(query.cursor).toBe(cursor);
+      if (queries.length === 2) return resolvedThreadPage([origin], 'next-window', query);
+      await returned.promise;
+      return resolvedThreadPage([threadNotice('current-neighbor', 'current-thread')], 'next-window', query);
     },
-    async (attempt) => {
-      noticeAcknowledgements.push(attempt);
-    },
+    acknowledge,
+    undefined,
+    '/en/inbox?selection=unread',
   );
+  const oldLink = () => view.host.querySelector<HTMLAnchorElement>(`[data-notice-id="reply-notice"] a[href="${href}"]`);
   try {
-    await view.settle(() => view.host.textContent?.includes('all-first') === true);
-    await view.click(m.inbox_triage_filter_unread());
-    await view.settle(() => view.host.textContent?.includes('Original unread notice') === true);
-    await view.click(m.inbox_load_more());
-    await view.settle(() => view.host.textContent?.includes('sparse-only') === true);
-    await view.click(m.inbox_previous_page());
-    await view.settle(() => view.host.textContent?.includes('Original unread notice') === true);
-    const destination = view.host.querySelector<HTMLAnchorElement>('[data-notice-id="disappearing-origin"] a[href]');
-    await act(async () => {
-      destination!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, button: 0 }));
-    });
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    await view.click(m.inbox_next_page());
+    await view.settle(() => !!oldLink());
+    expect(view.host.textContent).toContain(origin.target.threadTitle);
+    await act(async () => oldLink()!.click());
     await view.settle(() => view.host.textContent?.includes('Thread destination') === true);
-    await act(async () => view.router.history.back());
-    await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_missing()) === true);
+    expect(view.router.state.location.href).toBe(href);
 
-    expect(view.host.textContent).toContain('Fresh selected page');
-    expect(view.host.textContent).not.toContain('Original unread notice');
-    expect(document.activeElement).toBe(view.host.querySelector('h1'));
-    expect(document.activeElement).not.toBe(
-      view.host.querySelector('[data-notice-id="current-neighbor"] [data-inbox-notice-action]'),
-    );
-    expect(noticeAcknowledgements).toEqual([]);
-    expect(seenCommands).toEqual([]);
+    await act(async () => view.router.history.back());
+    await view.settle(() => queries.length === 3 && view.host.textContent?.includes(m.inbox_loading()) === true);
+    expect(queries).toEqual([first, later, later]);
+    expect(view.host.textContent).not.toContain(origin.target.threadTitle);
+    expect(oldLink()).toBeNull();
+
+    await act(async () => returned.resolve());
+    await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_missing()) === true);
+    expect(view.host.querySelector('[data-notice-id="current-neighbor"][data-unread="true"]')).not.toBeNull();
+    expect(view.host.querySelector('[data-notice-id="reply-notice"]')).toBeNull();
+    expect(view.host.textContent).not.toContain(origin.target.threadTitle);
+    expect(view.host.textContent).not.toContain(m.inbox_return_notice_restored());
+    expect(document.activeElement).toBe(getByRole(view.host, 'heading', { name: m.inbox_heading(), level: 1 }));
+    expect(queries).toEqual([first, later, later]);
 
     await view.click(m.inbox_start_first_page());
-    await view.settle(() => view.host.textContent?.includes('Fresh selected page') === true);
-    expect(queries).toEqual([
-      { selection: 'all' },
-      { selection: 'unread' },
-      { selection: 'unread', cursor: 'unread-old' },
-      { selection: 'unread' },
-      { selection: 'unread' },
-      { selection: 'unread' },
-    ]);
-    expect(noticeAcknowledgements).toEqual([]);
-    expect(seenCommands).toEqual([]);
+    await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
+    expect(queries).toEqual([first, later, later, first]);
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(seenCommands).toHaveLength(bulkWrites);
   } finally {
+    returned.resolve();
     await view.unmount();
   }
 });

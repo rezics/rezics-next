@@ -14,6 +14,7 @@ import {
 import type { CreateAuthority } from './identity-intake';
 import { creationStatement, editableScalar, emptyCreationStatement, type StatementInput } from './statement-editor';
 import { definitionText } from './definition-guide';
+import { publicationUuid } from './publication-editor-address';
 
 export type PublicationItem = InitialSubject & { statements: Record<string, StatementInput[]> };
 export type PublicationCommand = { work: string; relation: string; item: PublicationItem; key: string };
@@ -36,7 +37,6 @@ export type PublicationTransport = {
   submit: (command: PublicationCommand) => Promise<CreateResult>;
   read: (id: string) => Promise<CreatedReader>;
 };
-export const publicationUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const publicationTypes = new Set(['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656']);
 const fields = [
   'schema:isbn',

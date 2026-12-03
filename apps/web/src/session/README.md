@@ -45,6 +45,12 @@ publish React notifications through this same observer without changing speciali
 
 Decision: outage recovery retains only a bounded, query-free local return path in a short-lived HttpOnly login cookie; callback credentials and private query state are never replayed. An indeterminate private route offers explicit session retry and safe sign-in with that same bounded path. Neither action admits a private loader until a current signed-in observation succeeds.
 
+On a cold Settings document visit, the signed-out guard redirect becomes a private sign-in document at the
+requested address. The browser joins the original path and query with an allowlisted Settings anchor and opens
+the ordinary Website sign-in. Script-free fallback keeps the path and query. A client route that already sees
+the anchor sends its existing encoded return directly. Only the established signed-in route loads preferences
+or focuses a targeted notification switch.
+
 Website sign-in selects the latest pending transaction with a short-lived HttpOnly cookie. The callback consumes the
 selected transaction only when its state and origin match and it is still live. The same Durable Object transaction
 checks the binding and removes the record and alarm. On consumption, the callback clears only that login's

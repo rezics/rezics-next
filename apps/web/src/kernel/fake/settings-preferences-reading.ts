@@ -143,9 +143,30 @@ export function readingFixture(
 }
 
 const fixtures = new WeakMap<object, ReturnType<typeof readingFixture>>();
-export function readingPageFixture() {
-  const context = (globalThis as typeof globalThis & { __rezicsStoryContext?: { url?: string } }).__rezicsStoryContext;
+let routedFixture: { accountId: string; preferences: ReturnType<typeof readingFixture> } | undefined;
+
+/** The same recorded account preferences serve consecutive routes of an explicitly mounted journey. */
+export function prepareRoutedReadingFixture(accountId: string) {
+  const owner = { accountId, preferences: readingFixture() };
+  routedFixture = owner;
+  return () => {
+    if (routedFixture === owner) routedFixture = undefined;
+  };
+}
+
+export function readingPageFixture(request?: Request) {
+  const context = (
+    globalThis as typeof globalThis & {
+      __rezicsStoryContext?: { url?: string; accountId?: string; visitor?: string };
+    }
+  ).__rezicsStoryContext;
   if (!context) return;
+  if (routedFixture && context.visitor === 'Signed In' && context.accountId === routedFixture.accountId) {
+    const path = `/v1/accounts/${encodeURIComponent(routedFixture.accountId)}/preferences`;
+    if (!request || (new URL(request.url).pathname === path && request.headers.has('authorization')))
+      return routedFixture.preferences;
+    return;
+  }
   const scenario = new URL(context.url ?? '/', 'https://rezics.local').searchParams.get('reading-state');
   if (
     scenario !== 'default' &&
@@ -167,8 +188,8 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/accounts\/[^/]+\/preferences$/,
-    story: async () => {
-      const fixture = readingPageFixture();
+    story: async ({ request }) => {
+      const fixture = readingPageFixture(request);
       if (!fixture) return;
       const result = await fixture.io.read();
       if ('preferences' in result) {
@@ -199,7 +220,7 @@ export const routes: FakeRoute[] = [
     method: 'PATCH',
     path: /^\/v1\/accounts\/[^/]+\/preferences$/,
     story: async ({ request }) => {
-      const fixture = readingPageFixture();
+      const fixture = readingPageFixture(request);
       if (!fixture) return;
       const body: object = await request.json();
       let key: unknown;
