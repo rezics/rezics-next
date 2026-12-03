@@ -193,6 +193,11 @@ answer, acceptance and the existing reply notice. Edit the reply after acceptanc
 notice's exact Post from the selected revision. Exercise exact read and list return with keyboard and touch.
 CI-QA-02 retains authority and recovery qualification for hidden selections.
 
+The [scoped native Web case](../../apps/web/tests/native/README.md#realm-question-and-answer-return)
+extends the CI-QA-01 entry with this mounted journey. Managed attempts stopped before browser startup:
+the first reached the Worker SSR memory ceiling, and the prebuild retry lost its host during dependency
+preparation. The keyboard and touch verdicts remain pending on an admitted managed host.
+
 ### CI-SEARCH-01 · Restore the public rated Search review story · verified
 
 The `2a9992f41aa9` public story returned a legacy response for a Discovery request, so the ready result window
