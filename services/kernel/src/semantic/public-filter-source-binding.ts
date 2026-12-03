@@ -139,7 +139,9 @@ import type {
   SourceBindingCustodyExecution,
   SourceBindingRepairSettlement,
   SourceBindingFailureReason,
+  RankedBookPitOwner,
 } from './source-binding-port.ts';
+import { DISCOVERY_BOOK_RANK_CUT_KEYS } from './source-binding-port.ts';
 import { sourceBindingApplication } from './source-binding-application.ts';
 import { hasPublicFilterMeaningShape, terminalSubjectCandidateLimit } from './public-filter-source-contract.ts';
 /** Internal native receipt, resolved from the original independently verified
@@ -755,6 +757,36 @@ export type FreshPitTransfer = (
 ) => Promise<
   { transferred: boolean; cost: PublicFilterCost; started?: PrivacyReductionObservation } | PublicFilterBindingFailure
 >;
+/** Lock the exact unissued claim before classifying its current Book rank proof. */
+export const openRankedBookPitClaim = {
+  name: 'semantic_open_ranked_book_pit_claim_v1',
+  text: `/* semantic.native-keyed:${6 + DISCOVERY_BOOK_RANK_CUT_KEYS}:${13 + DISCOVERY_BOOK_RANK_CUT_KEYS}:1 */
+    WITH eligible AS MATERIALIZED (
+      SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation
+      FROM search.public_filter_pit_claim c
+      JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
+      JOIN core.partition p USING(partition_no)
+      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(c.partition_no,c.registration)
+      JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+      WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,$2)
+        AND b.state='begun' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
+        AND b.snapshot_kind='pit' AND b.consumer=$3 AND p.epoch=b.owner_epoch AND p.write_state='active'
+        AND c.state='new' AND c.deadline>$4
+        AND (($7::text IS NOT NULL AND c.consumer_work IS NULL) OR ($7::text IS NULL AND c.consumer_work IS NOT NULL))
+        AND r.state='active' AND r.consumer=$5 AND t.incarnation=$6
+      FOR UPDATE OF c
+    ), qualified AS MATERIALIZED (
+      SELECT *,search.discovery_book_rank_copy_cut(physical_target,incarnation) AS cut FROM eligible
+      WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+    ), opened AS (
+      UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
+      FROM qualified q
+      WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,q.bootstrap) AND c.state='new' AND q.cut IS NOT NULL
+      RETURNING q.consumer,q.cut
+    )
+    SELECT consumer,cut FROM opened
+    UNION ALL SELECT NULL,NULL FROM qualified WHERE cut IS NULL`,
+};
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
@@ -764,7 +796,11 @@ export type NativePublicFilterPreparation =
         withdrawnDiscoveryBooks?: readonly string[];
         unopened(
           initialWork?: string,
-        ): Promise<{ unopened: boolean; cost: PublicFilterCost } | PublicFilterBindingFailure>;
+          rankedBook?: true,
+        ): Promise<
+          | { unopened: boolean; cost: PublicFilterCost; rankPending?: true; rankedOwner?: RankedBookPitOwner }
+          | PublicFilterBindingFailure
+        >;
         adopt(queried: PublicFilterQueriedObservation): ReturnType<PublicFilterSourceBootstrapBinding['adopt']>;
       }>;
     })
@@ -3807,11 +3843,31 @@ export function createNativePublicFilterSourceBinding(
                 ? { independent: true as const, ...(definitionPayload === undefined ? {} : { transfer }) }
                 : {}),
               ...(withdrawnDiscoveryBooks === undefined ? {} : { withdrawnDiscoveryBooks }),
-              unopened(initialWork?: string) {
+              unopened(initialWork?: string, rankedBook?: true) {
                 // Recheck under the actual Search registration claim. A competing
                 // opener can complete between cut insertion and claim acquisition.
                 return run({ deadline }, async (cost, store) => {
                   if (independent) {
+                    const values = [
+                      registration.registration.id,
+                      id,
+                      encode(bootstrap.consumer),
+                      Date.now(),
+                      ports.search.encodeConsumer(bootstrap.consumer),
+                      bootstrap.consumer.incarnation,
+                      initialWork ?? null,
+                    ];
+                    if (rankedBook) {
+                      const {
+                        rows: [owner],
+                      } = await store.query<RankedBookPitOwner | { consumer: null; cut: null }>({
+                        ...openRankedBookPitClaim,
+                        values,
+                      });
+                      if (!owner) return { unopened: false, cost };
+                      if (owner.consumer === null) return { unopened: false, rankPending: true as const, cost };
+                      return { unopened: true, rankedOwner: owner, cost };
+                    }
                     const opened = await store.query({
                       name: 'semantic_open_serving_pit_claim_v1',
                       text: `/* semantic.native-keyed:5:12:1 */
@@ -3826,15 +3882,7 @@ export function createNativePublicFilterSourceBinding(
                            OR ($7::text IS NULL AND c.consumer_work IS NOT NULL))
                          AND (r.partition_no,r.id)=(c.partition_no,c.registration) AND r.state='active'
                          AND r.consumer=$5 AND t.incarnation=$6 RETURNING c.bootstrap`,
-                      values: [
-                        registration.registration.id,
-                        id,
-                        encode(bootstrap.consumer),
-                        Date.now(),
-                        ports.search.encodeConsumer(bootstrap.consumer),
-                        bootstrap.consumer.incarnation,
-                        initialWork ?? null,
-                      ],
+                      values,
                     });
                     return { unopened: opened.rowCount === 1, cost };
                   }

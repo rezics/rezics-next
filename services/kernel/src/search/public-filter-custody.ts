@@ -1976,10 +1976,12 @@ export function createPublicFilterCustody(
     openPit(request, search, context, admitPhysicalOpen, claimWork) {
       const input = decode<typeof request>(encode(request));
       lifetime(input.keepAliveMs);
-      requireValue((input.claim !== undefined) === (admitPhysicalOpen !== undefined));
+      const rankedOpen = claimWork?.rankedOpen;
+      requireValue((input.claim !== undefined) === Boolean(admitPhysicalOpen || rankedOpen));
       if (claimWork) requireValue(input.claim !== undefined);
       const trackBookRank = input.retainBookRankCopyCut !== undefined;
       const requireBookRank = input.retainBookRankCopyCut === 'required';
+      if (rankedOpen) requireValue(requireBookRank && !admitPhysicalOpen);
       if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.retainRankedPageUse) requireValue(requireBookRank);
       if (input.claim !== undefined) {
@@ -1991,32 +1993,31 @@ export function createPublicFilterCustody(
       }
       text(input.covered.observation);
       return run(context, async (meter, context) => {
-        const owners = bookRows(
-          'pitOwner',
-          JSON.stringify([input.registration.partition, trackBookRank]),
-          input.registration.id,
-          input.registration.id,
-          meter,
-          (ids, shared) => {
-            const rankKeys = DISCOVERY_BOOK_RANK_CUT_KEYS * ids.length;
-            return sql(
-              pool,
-              shared,
-              `SELECT r.id,r.consumer${trackBookRank ? bookRankCutColumn : ''} FROM search.public_filter_registration r
+        const readOwner = async () => {
+          const owners = bookRows(
+            'pitOwner',
+            JSON.stringify([input.registration.partition, trackBookRank]),
+            input.registration.id,
+            input.registration.id,
+            meter,
+            (ids, shared) => {
+              const rankKeys = DISCOVERY_BOOK_RANK_CUT_KEYS * ids.length;
+              return sql(
+                pool,
+                shared,
+                `SELECT r.id,r.consumer${trackBookRank ? bookRankCutColumn : ''} FROM search.public_filter_registration r
              JOIN search.public_filter_target t USING(partition_no,physical_target)
              WHERE r.partition_no=$1 AND r.id=ANY($2::text[]) AND r.state='active'`,
-              [input.registration.partition, ids],
-              trackBookRank ? { points: 2 * ids.length + rankKeys, keys: 2 + rankKeys, writes: 0 } : undefined,
-            );
-          },
-        );
-        const owner = owners ? await owners : await registeredOwner(input.registration, meter, trackBookRank);
-        if (!owner) throw new Failure('definition_missing');
-        if (requireBookRank && owner.book_rank_copy_cut == null) throw new Failure('identity_pending');
-        const encoding: string = owner.consumer;
-        const consumer = decode<PublicFilterConsumer>(encoding);
-        publicFilterCatalogue(consumer);
-        const checkTarget = async (step: 'beforePit' | 'afterPit') => {
+                [input.registration.partition, ids],
+                trackBookRank ? { points: 2 * ids.length + rankKeys, keys: 2 + rankKeys, writes: 0 } : undefined,
+              );
+            },
+          );
+          const owner = owners ? await owners : await registeredOwner(input.registration, meter, trackBookRank);
+          if (!owner) throw new Failure('definition_missing');
+          return owner;
+        };
+        const checkTarget = async (consumer: PublicFilterConsumer, step: 'beforePit' | 'afterPit') => {
           const batch = bookBindingStep(
             step,
             search,
@@ -2041,15 +2042,40 @@ export function createPublicFilterCustody(
           if ('reason' in result) throw new Failure(result.reason);
           return result.incarnation;
         };
-        if ((await checkTarget('beforePit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
-        // Before this grant, the durable intent proves the physical request could never have run.
-        const fund = admitPhysicalOpen && (await admitPhysicalOpen());
-        if (admitPhysicalOpen && !fund) throw new Failure('binding_mismatch');
+        let fund: (() => void) | undefined;
         let dispatched = false;
-        const openedAt = Date.now();
+        let openedAt: number;
+        let encoding: string;
+        let consumer: PublicFilterConsumer;
+        let rankCopyCut: unknown;
         let opened: { pit_id: string; _shards: { failed: number } };
         try {
-          fund?.();
+          if (rankedOpen) {
+            const grant = await rankedOpen();
+            if (!grant) throw new Failure('binding_mismatch');
+            if (grant.status === 'rank_pending') throw new Failure('identity_pending');
+            // Record the sole opener before charging or calling the engine.
+            fund = grant.fund;
+            fund();
+            encoding = grant.owner.consumer;
+            rankCopyCut = grant.owner.cut;
+          } else {
+            const owner = await readOwner();
+            encoding = owner.consumer;
+            rankCopyCut = owner.book_rank_copy_cut;
+          }
+          if (requireBookRank && rankCopyCut == null) throw new Failure('identity_pending');
+          consumer = decode<PublicFilterConsumer>(encoding);
+          publicFilterCatalogue(consumer);
+          if ((await checkTarget(consumer, 'beforePit')) !== consumer.incarnation)
+            throw new Failure('binding_mismatch');
+          if (admitPhysicalOpen) {
+            // Before this grant, the durable intent proves the physical request could never have run.
+            fund = await admitPhysicalOpen();
+            if (!fund) throw new Failure('binding_mismatch');
+            fund();
+          }
+          openedAt = Date.now();
           opened = await engine<typeof opened>(
             search,
             meter,
@@ -2095,7 +2121,7 @@ export function createPublicFilterCustody(
         let attemptedRetention = false;
         try {
           if (opened._shards.failed) throw new Failure('observation_lost');
-          if ((await checkTarget('afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
+          if ((await checkTarget(consumer, 'afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
           if (input.claim) {
             const retainedWork = claimWork?.retained(q);
             const item = {
@@ -2110,7 +2136,7 @@ export function createPublicFilterCustody(
               expires: openedAt + input.keepAliveMs,
               hash: digest(opened.pit_id),
               pit: opened.pit_id,
-              book_rank_copy_cut: trackBookRank ? owner.book_rank_copy_cut : undefined,
+              book_rank_copy_cut: trackBookRank ? rankCopyCut : undefined,
               require_book_rank: requireBookRank,
               reference_token: rankedPageUse?.token,
               reference_deadline: rankedPageUse ? context.deadline : undefined,

@@ -40,6 +40,7 @@ export type BookRankCopyCuts = Readonly<{
 }>;
 /** Bounds one call to Search's native managed Book cut reader. */
 export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
+export type RankedBookPitOwner = Readonly<{ consumer: string; cut: BookRankCopyCuts['original'] }>;
 export type PublicFilterConsumerUnavailable = Readonly<{
   status: 'unready' | 'unavailable';
   reason:

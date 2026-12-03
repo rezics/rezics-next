@@ -906,6 +906,18 @@ The physical PIT bracket, the check after rank reservation and FINAL retain thei
 observations. Installed click-to-results latency and throughput remain open.
 [Registration control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
+The fresh ranked Book PIT now reads its exact active registration and original rank cut
+as it grants the existing Source opening claim. The paired component control removed one
+PostgreSQL round trip with the same retained consumer and first-page reference. An expired
+claim cannot open, and only one concurrent invocation can take it. Missing rank evidence
+returns before dispatching any index request. The winning claim is charged before the first
+UUID check. A definite failure before POST settles that claim without a PIT. Lost grant and
+POST replies remain under the original claim for recovery. Both UUID checks stay in place,
+and retention compares the same cut again after acquiring the publication lock. Movement
+during POST retires the exact opened PIT before it can become a reusable page.
+[Claim control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
+[PostgreSQL receipt](../../../.temp/book-ranked-grant/postgres.log)
+
 #### Route measurement
 
 The next Performance checkpoint is a complete ordinary Book page served from the published

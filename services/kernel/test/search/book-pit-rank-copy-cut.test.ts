@@ -12,6 +12,8 @@ import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-inten
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { activeRelease } from '../../src/semantic/definitions.ts';
+import { openRankedBookPitClaim } from '../../src/semantic/public-filter-source-binding.ts';
+import type { RankedBookPitOwner } from '../../src/semantic/source-binding-port.ts';
 import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
@@ -296,6 +298,217 @@ test('Book registration reads the ready view and replay together and checks the 
       [physicalTarget],
     );
     assert.deepEqual(stored.rows, [{ incarnation: bookScope.uuid, id: cold.registration.id }]);
+  } finally {
+    await custody.close();
+    await pool.end();
+  }
+});
+
+test('a ranked PIT claim supplies the owner and cut, charges one opener and settles only definite absence', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const custody = createPublicFilterCustody(pool);
+  const prefix = `rank-grant-${crypto.randomUUID().slice(0, 8)}-`;
+  const physical = prefix + 'discovery-g1';
+  const uuid = 'ranked-native-uuid';
+  const registration = { partition: 0, id: createHash('sha256').update(physical).digest('hex') };
+  const definition = crypto.randomUUID();
+  const source = crypto.randomUUID();
+  const configuration = crypto.randomUUID();
+  const digest = 'sha256:' + 'a'.repeat(64);
+  const consumer = encode({
+    physicalTarget: physical,
+    incarnation: uuid,
+    readDefinition: definition,
+    consumerGeneration: configuration,
+    projectionGeneration: definition,
+    meaningDigest: digest,
+    catalogue: null,
+  });
+  const q = (sql: string, ...values: unknown[]) => pool.query(sql, values);
+  const state = (claim: string) =>
+    q('SELECT state FROM search.public_filter_pit_claim WHERE partition_no=0 AND bootstrap=$1', claim).then(
+      ({ rows }) => rows[0]?.state,
+    );
+  const active = (value: 'active' | 'quarantined') =>
+    q('UPDATE search.discovery_generation SET state=$2 WHERE partition_no=0 AND prefix=$1', prefix, value);
+  async function issue(claim: string, deadline = Date.now()) {
+    const { rows } = await pool.query<RankedBookPitOwner | { consumer: null; cut: null }>({
+      ...openRankedBookPitClaim,
+      values: [registration.id, claim, consumer, deadline, consumer, uuid, 'initial'],
+    });
+    return rows[0];
+  }
+  async function seedClaim(deadline = Date.now() + 30_000) {
+    const claim = crypto.randomUUID();
+    await q(
+      `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,
+         snapshot_kind,native_snapshot,owner_epoch,source_position,state,coverage_generation,coverage_publication)
+       SELECT 0,$1,$2,$3,$4,'pit',pg_current_snapshot(),epoch,0,'begun',1,$5 FROM core.partition WHERE partition_no=0`,
+      claim,
+      definition,
+      'pit:' + claim,
+      consumer,
+      crypto.randomUUID(),
+    );
+    await q(
+      `INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
+       VALUES(0,$1,$2,$3,$4,$3)`,
+      registration.id,
+      claim,
+      deadline,
+      prefix,
+    );
+    return claim;
+  }
+  async function tryOpen(mode: 'control' | 'ready' | 'pending' | 'before' | 'lost_grant' | 'lost_post' | 'changed') {
+    const claim = await seedClaim();
+    const methods: string[] = [];
+    let charged = 0;
+    const pit = 'ranked-' + claim;
+    const search: OpenSearch = {
+      async request<T>(method: string) {
+        methods.push(method);
+        if (method === 'GET')
+          return {
+            status: 200,
+            body: { [physical]: { settings: { index: { uuid: mode === 'before' ? 'different' : uuid } } } } as T,
+          };
+        if (method === 'POST') {
+          if (mode === 'lost_post') throw new Error('Unknown POST outcome');
+          if (mode === 'changed') await active('quarantined');
+          return { status: 200, body: { pit_id: pit, _shards: { failed: 0 } } as T };
+        }
+        assert.equal(method, 'DELETE');
+        return { status: 200, body: { pits: [{ pit_id: pit, successful: true }] } as T };
+      },
+      async bulk() {
+        throw new Error('Unexpected bulk request');
+      },
+    };
+    const observation = '0:' + claim;
+    const fund = () => {
+      charged++;
+    };
+    const result = await custody.openPit(
+      {
+        registration,
+        claim: observation,
+        covered: { observation },
+        keepAliveMs: 30_000,
+        retainBookRankCopyCut: 'required',
+        retainRankedPageUse: true,
+      },
+      search,
+      { deadline: Date.now() + 10_000 },
+      mode === 'control'
+        ? async () => {
+            await q(
+              "UPDATE search.public_filter_pit_claim SET state='opening',consumer_work='initial' WHERE bootstrap=$1",
+              claim,
+            );
+            return fund;
+          }
+        : undefined,
+      {
+        previous: 'initial',
+        retained: () => 'retained',
+        ...(mode !== 'control' && {
+          async rankedOpen() {
+            const owner = await issue(claim);
+            if (mode === 'lost_grant' || !owner) return;
+            if (owner.consumer === null) return { status: 'rank_pending' as const };
+            return { status: 'granted' as const, owner, fund };
+          },
+        }),
+      },
+    );
+    return { result, claim, methods, charged };
+  }
+  try {
+    await q(
+      `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds)
+      VALUES ($1,1,$2,$3,'active',ARRAY['schema:Book'])`,
+      prefix,
+      uuid,
+      crypto.randomUUID(),
+    );
+    await q(
+      'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES (0,$1,$2)',
+      physical,
+      uuid,
+    );
+    await q(
+      `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
+      VALUES (0,$1,$2,$3,$4,'active')`,
+      registration.id,
+      physical,
+      consumer,
+      encode({}),
+    );
+    await q(
+      `INSERT INTO semantic.public_filter_source(partition_no,source_id,configuration,route_digest,owner_epoch,family)
+      SELECT 0,$1,$2,$3,epoch,'global-subject-v1' FROM core.partition WHERE partition_no=0`,
+      source,
+      configuration,
+      createHash('sha256').update(source).digest('hex'),
+    );
+    await q(
+      `INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,
+      release_digest,capture_digest,capture,dependency_keys,coverage_keys)
+      VALUES(0,$1,$2,$3,$4,$5,$6,'[]','{}')`,
+      definition,
+      source,
+      configuration,
+      digest,
+      createHash('sha256').update(definition).digest('hex'),
+      encode({}),
+    );
+
+    const expired = await seedClaim(Date.now() - 5_000);
+    assert.equal(await issue(expired, Date.now() - 15_000), undefined);
+    assert.equal(await state(expired), 'new');
+    const contested = await seedClaim();
+    const grants = await Promise.all([issue(contested), issue(contested)]);
+    assert.equal(grants.filter((owner) => owner?.consumer === consumer).length, 1);
+    assert.equal(await state(contested), 'opening');
+
+    const control = await tryOpen('control');
+    const ready = await tryOpen('ready');
+    if (control.result.status !== 'retained') throw new Error(JSON.stringify(control.result));
+    if (ready.result.status !== 'retained') throw new Error(JSON.stringify(ready.result));
+    assert.deepEqual(ready.result.queried.consumer, control.result.queried.consumer);
+    assert.equal(ready.result.rankedPageUse?.observation, ready.result.queried.snapshot.observation);
+    assert.deepEqual(ready.methods, ['GET', 'POST', 'GET']);
+    assert.deepEqual(ready.methods, control.methods);
+    assert.equal(control.result.cost.statements - ready.result.cost.statements, 1);
+    assert.equal(await state(ready.claim), 'retained');
+
+    await active('quarantined');
+    const pending = await tryOpen('pending');
+    assert.ok('reason' in pending.result && pending.result.reason === 'identity_pending');
+    assert.deepEqual(pending.methods, []);
+    assert.equal(await state(pending.claim), 'new');
+    await active('active');
+
+    const before = await tryOpen('before');
+    assert.deepEqual(before.methods, ['GET']);
+    assert.equal(before.charged, 1);
+    assert.equal(await state(before.claim), undefined);
+    assert.equal(
+      (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', before.claim)).rows[0]?.state,
+      'aborted',
+    );
+    const lostGrant = await tryOpen('lost_grant');
+    assert.deepEqual(lostGrant.methods, []);
+    assert.equal(lostGrant.charged, 0);
+    assert.equal(await state(lostGrant.claim), 'opening');
+    const lostPost = await tryOpen('lost_post');
+    assert.deepEqual(lostPost.methods, ['GET', 'POST']);
+    assert.equal(await state(lostPost.claim), 'opening');
+    const changed = await tryOpen('changed');
+    assert.ok('reason' in changed.result);
+    assert.deepEqual(changed.methods, ['GET', 'POST', 'GET', 'DELETE']);
+    assert.equal(await state(changed.claim), undefined);
   } finally {
     await custody.close();
     await pool.end();

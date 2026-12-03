@@ -731,6 +731,7 @@ import type {
   CustodyUse,
   CustodyCost,
   CustodyExecution,
+  CustodyRankedPitGrant,
   PublicFilterCustody,
 } from './public-filter-custody-contract.ts';
 import {
@@ -2634,6 +2635,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     > & {
       bootstrap: PublicSourceBootstrap;
       admitPhysicalOpen?: () => Promise<(() => void) | undefined>;
+      admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
     },
   ): Promise<PublicFilterConsumerCapture> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
@@ -2763,6 +2765,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (rankRequired && !work.independentPit) return m.unavailable('source_pending');
       const retainRankedPageUse =
         page?.ownsCapture && rankRequired && freshPit?.transfer && freshPit.withdrawnDiscoveryBooks === undefined;
+      const rankedOpen = rankRequired && work.independentPit ? freshPit?.admitRankedOpen : undefined;
       const retained = await custody.openPit(
         {
           registration: work.registration,
@@ -2774,9 +2777,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         },
         config.search,
         context,
-        freshPit?.admitPhysicalOpen,
+        rankedOpen ? undefined : freshPit?.admitPhysicalOpen,
         work.independentPit && freshPit
-          ? { previous: encoded, retained: (queried) => boundedWork({ ...work, queried }) }
+          ? {
+              previous: encoded,
+              retained: (queried) => boundedWork({ ...work, queried }),
+              ...(rankedOpen && { rankedOpen }),
+            }
           : undefined,
       );
       // The capture owns a returned token even if accounting refuses further work.
@@ -3901,6 +3908,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         begun.bootstrap.coveragePublication !== undefined;
       const claim = fresh && !fresh.independent ? m.take(await fresh.unopened()) : undefined;
       if (claim && !('unopened' in claim)) return m.unavailable('source_pending');
+      const admitOpen = async (ranked?: true) => {
+        if (!fresh) return;
+        const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined, ranked);
+        if (!('unopened' in admission) || !admission.unopened) {
+          m.take(admission);
+          if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' as const };
+          return;
+        }
+        if (initializeAtOpen) m.cost.frontierWrites++;
+        grantedOpen = true;
+        return {
+          status: 'granted' as const,
+          owner: admission.rankedOwner,
+          fund: () => m.take(admission),
+        };
+      };
       const result = await advanceCapture(
         work,
         encoded,
@@ -3919,16 +3942,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ...(fresh.independent
                 ? {
                     admitPhysicalOpen: async () => {
-                      const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined);
-                      if (!('unopened' in admission) || !admission.unopened) {
-                        m.take(admission);
-                        return;
+                      const admitted = await admitOpen();
+                      if (admitted?.status === 'granted') return admitted.fund;
+                    },
+                    admitRankedOpen: async () => {
+                      const admitted = await admitOpen(true);
+                      if (!admitted || admitted.status === 'rank_pending') return admitted;
+                      if (!admitted.owner) {
+                        admitted.fund();
+                        throw new ConsumerFailure('observation_lost');
                       }
-                      if (initializeAtOpen) m.cost.frontierWrites++;
-                      grantedOpen = true;
-                      return () => {
-                        m.take(admission);
-                      };
+                      return { ...admitted, owner: admitted.owner };
                     },
                   }
                 : {}),

@@ -14,6 +14,7 @@ import type {
   SourceBindingBookRegistrationReplay,
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
+import type { RankedBookPitOwner } from '../semantic/source-binding-port.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { PublicFilterSourceBinding, NativeSourceRepairLocator, PublicSourceRepair } from '../semantic/index.ts';
 import type {
@@ -57,6 +58,9 @@ export type CustodyExecution = Readonly<{
 }>;
 /** Durable bounded lease: the producer must release in finally, including failed native work. */
 export type CustodyUse = Readonly<{ observation: string; token: string }>;
+export type CustodyRankedPitGrant =
+  | Readonly<{ status: 'granted'; owner: RankedBookPitOwner; fund(): void }>
+  | Readonly<{ status: 'rank_pending' }>;
 export type CustodyCost = PublicFilterCost &
   Readonly<{ statements: number; rows: number; bytes: number; engineRequests: number }>;
 export type CustodyFailure = Readonly<{
@@ -210,7 +214,11 @@ export interface PublicFilterCustody {
     /** An original grant returns the budget check to perform immediately before its sole physical dispatch. */
     admitPhysicalOpen?: () => Promise<(() => void) | undefined>,
     /** Move this exact opener's recovery work with its retained physical receipt. */
-    claimWork?: Readonly<{ previous: string; retained(queried: PublicFilterQueriedObservation): string }>,
+    claimWork?: Readonly<{
+      previous: string;
+      retained(queried: PublicFilterQueriedObservation): string;
+      rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
+    }>,
   ): Promise<CustodyRetained | CustodyFailure>;
   /** Immutable SQL prepared input owned by this observation, not a mutable cache or population proof. */
   retainPrepared(
