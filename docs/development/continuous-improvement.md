@@ -265,9 +265,9 @@ revision, returned to the exact reply and Answered Board row and window, and lef
 stopped during Alice's first sign-in attempt. The Auth fixture now verifies the signed-in shell and the visible
 account control at the active width. The receipt records the actor and fixed sign-in operation. The full phone
 journey still needs a managed witness. B `mx73zdpx-18deca26` passed both desktop Auth sessions, Realm Join
-and question creation. It stopped before desktop answer selection while writing two distinct mounted replies.
-The previous desktop receipt and this earlier failure are both retained. The Board and Thread owner is
-isolating which submission or readback stopped.
+and question creation. It stopped in the combined reply stage, before answer selection. The witness now
+confirms the mounted editor and exact parent for each reply, then records the native POST status, independent
+Post readback, and visibility of the exact reading row as separate operations. Both receipts remain available.
 
 ### W36 · Find a Book and resume its exact saved block · verified
 
