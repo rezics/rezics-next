@@ -167,6 +167,36 @@ test('subject metadata uses the localized label, type and available year, locali
   expect(meta(view, 'title', 'title')).toBe('The Lamp (Book, 2021) – Editions – REZICS');
 });
 
+test('a field-withheld Edition language leaves the Overview and its disclosed metadata readable', async () => {
+  const property = { id: 'schema:inLanguage', data_type: 'string' };
+  const page = makePage({
+    type: 'bf:Instance',
+    labels: { en: 'The Lamp', ja: 'ランプ' },
+    statements: {
+      'schema:inLanguage': [
+        {
+          id: 'withheld-language',
+          property,
+          rank: 'preferred',
+          qualifiers: [],
+          references: [],
+          availability: { state: 'partial', withheld: ['/value'] },
+        },
+        { id: 'remaining-language', property, rank: 'normal', value: value('ja'), qualifiers: [], references: [] },
+      ],
+    },
+  });
+
+  expect(subjectPageTitle(page, 'fr')).toBe('ランプ');
+  const [edition] = JSON.parse(head(page, 'fr').scripts[0]!.children!)['@graph'];
+  expect(edition.inLanguage).toBe('ja');
+  const overview = await renderSubject(
+    createElement(SubjectPage, { page, locale: 'fr', messages, renderJsonLd: true } as never),
+    paths.fr,
+  );
+  expect(overview).toContain('ランプ');
+});
+
 test('structured data uses the released type, keeps the fallback mapping, and adds only public breadcrumbs', () => {
   const page = makePage({ labels: { en: 'The Lamp' }, aliases: { en: ['Old Lamp'] } });
   const {
