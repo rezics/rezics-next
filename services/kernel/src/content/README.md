@@ -2088,6 +2088,12 @@ candidate frontier and every anonymous authority and source dependency still mat
 contains the public total and its census generation; stale or partial coverage stays unavailable. Realm
 discussion-popularity counts continue to exclude reviews.
 
+The one-result first page used by Search's readiness probe reads the raw candidate prefix and, when
+it is empty, the root home's cut in the same SQL statement. An empty raw prefix has no candidate
+dependency homes. The opening still checks the root write state and pending lifecycle invalidation.
+A separate native snapshot reobserves the same cut before publishing the empty page. A nonempty
+prefix retains the original dependency, owner hydration, cut and continuation checks.
+
 #### Retained census installation
 
 Decision: expose a public total only after complete anonymous eligibility coverage for the current generation;

@@ -352,25 +352,31 @@ async function currentCandidatesMatch(
   return observed.every((item) => JSON.stringify(item) === JSON.stringify(byId.get(item.id)));
 }
 
+const populationCandidatePage = `SELECT ${candidateColumns} ${populationJoins}
+       AND t.route >= $1 AND t.route < $2
+       AND (t.route, t.thread_id) > ($3::integer, $4::uuid)
+     ORDER BY t.route, t.thread_id LIMIT $5`;
+
+function populationPageParameters(partition: number, after: ReviewDiscoveryPageKey | null, limit: number) {
+  const routeFloor = partition * 16;
+  return [
+    routeFloor,
+    routeFloor + 16,
+    after?.route ?? routeFloor - 1,
+    after?.id ?? '00000000-0000-0000-0000-000000000000',
+    limit,
+  ];
+}
+
 async function populationCandidates(
   client: PoolClient,
   partition: number,
   after: ReviewDiscoveryPageKey | null,
   limit: number,
 ): Promise<Candidate[]> {
-  const routeFloor = partition * 16;
   const rows = await client.query<CandidateRow>(
-    `SELECT ${candidateColumns} ${populationJoins}
-       AND t.route >= $1 AND t.route < $2
-       AND (t.route, t.thread_id) > ($3::integer, $4::uuid)
-     ORDER BY t.route, t.thread_id LIMIT $5`,
-    [
-      routeFloor,
-      routeFloor + 16,
-      after?.route ?? routeFloor - 1,
-      after?.id ?? '00000000-0000-0000-0000-000000000000',
-      limit,
-    ],
+    populationCandidatePage,
+    populationPageParameters(partition, after, limit),
   );
   return rows.rows.map(candidate);
 }
@@ -472,12 +478,42 @@ async function captureCut(
   return cutState(partition, rows, selected.length);
 }
 
-async function captureEmptyCuts(client: PoolClient, partitions: readonly number[], requireEmptyPage = false) {
-  const { rows } = await client.query<CutHomeRow & { moved_to: string | null }>(
-    `SELECT p.partition_no AS partition,p.epoch,p.position::text,p.write_state,p.moved_to,
+const singleHomeCutColumns = `p.partition_no AS partition,p.epoch,p.position::text,p.write_state,
             COALESCE((SELECT revision FROM content.review_census_source_frontier WHERE route=p.partition_no*16),0)::text AS projection,
             ${pendingInvalidation} AS pending,
-            COALESCE((SELECT position FROM content.review_discovery_frontier WHERE route=p.partition_no*16),0)::text AS frontier
+            COALESCE((SELECT position FROM content.review_discovery_frontier WHERE route=p.partition_no*16),0)::text AS frontier`;
+
+/** The one-row readiness page can collect the root cut alongside an empty raw prefix. */
+async function observeReviewSampleOpening(client: PoolClient, partition: number, limit: number) {
+  const { rows } = await client.query<
+    (CandidateRow & { empty_home: null }) | { id: null; empty_home: CutHomeRow | null }
+  >(
+    `WITH candidates AS MATERIALIZED (${populationCandidatePage})
+     SELECT c.*,
+            CASE WHEN c.id IS NULL THEN (
+              SELECT row_to_json(home)
+              FROM (SELECT ${singleHomeCutColumns}
+                    FROM core.partition p WHERE p.partition_no=$1::integer / 16) home
+            ) END AS empty_home
+     FROM (VALUES (1)) probe(seed) LEFT JOIN candidates c ON true
+     ORDER BY c.route,c.id::uuid`,
+    populationPageParameters(partition, null, limit),
+  );
+  const first = rows[0];
+  if (!first) throw new Error('Missing Review sample opening observation');
+  if (first.id === null)
+    return { candidates: [], emptyCut: cutState(partition, first.empty_home ? [first.empty_home] : [], 1) };
+  return {
+    candidates: rows.map(({ empty_home: _emptyHome, ...row }) => {
+      if (row.id === null) throw new TypeError('Empty Review sample carried candidate rows');
+      return candidate(row);
+    }),
+  };
+}
+
+async function captureEmptyCuts(client: PoolClient, partitions: readonly number[], requireEmptyPage = false) {
+  const { rows } = await client.query<CutHomeRow & { moved_to: string | null }>(
+    `SELECT ${singleHomeCutColumns},p.moved_to
      FROM core.partition p WHERE p.partition_no=ANY($1::integer[])
        AND (NOT $2::boolean OR NOT EXISTS (
          SELECT 1 FROM content.thread t WHERE t.kind='review'
@@ -936,7 +972,12 @@ export function createReviewDiscoverySource(
           if (!sameCut(previousCut, before.cut))
             return { state: 'changed' as const, missing: 'population-cut', position: before.position };
         }
-        const candidates = await populationCandidates(client, partition, frontier, candidateLimit + 1);
+        const sample =
+          after === null && limit === 1 && !retainEpisodes
+            ? await observeReviewSampleOpening(client, partition, candidateLimit + 1)
+            : undefined;
+        const candidates =
+          sample?.candidates ?? (await populationCandidates(client, partition, frontier, candidateLimit + 1));
         const selected = candidates.slice(0, candidateLimit);
         const depSet = await readDependencies(
           client,
@@ -947,7 +988,7 @@ export function createReviewDiscoverySource(
         const homes = [...new Set([...(previousCut?.homes.map((home) => home.partition) ?? []), ...depSet.homes])];
         if (homes.length > REVIEW_DISCOVERY_MAX_CUT_HOMES)
           return { state: 'unavailable' as const, missing: 'dependency-home-bound', position: 0n };
-        const state = await captureCut(client, partition, homes);
+        const state = sample?.emptyCut ?? (await captureCut(client, partition, homes));
         if (state.status !== 'ready') return { state: state.status, missing: state.missing, position: state.position };
         if (previousCut && !currentSubsetMatches(previousCut, state.cut))
           return { state: 'changed' as const, missing: 'population-cut', position: state.position };

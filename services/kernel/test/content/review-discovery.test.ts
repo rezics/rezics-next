@@ -370,6 +370,45 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
   }
 });
 
+test('the empty Review readiness page captures its opening cut in the candidate read and checks it again', async () => {
+  const source = createReviewDiscoverySource(
+    { clock: () => new Date(), pool: fixture.pool, access: fixture.access, tokens },
+    () => ({ actor: { kind: 'anonymous' }, deadline: Date.now() + 30_000 }),
+  );
+  const observer = observeSql(fixture.pool);
+  try {
+    const first = await source.pageWithCut(0, null, 1);
+    expect(first).toMatchObject({ state: 'ready', reviews: [], next: null });
+    const reads = observer.records.filter(
+      ({ statement }) =>
+        statement.includes('ORDER BY t.route, t.thread_id LIMIT $5') ||
+        statement.includes('content.review_discovery_frontier'),
+    );
+    expect(reads).toHaveLength(2);
+
+    const barrier = observer.hold({ statement: reads[0]!.statement }, 'after');
+    const pending = source.pageWithCut(0, null, 1);
+    try {
+      await Promise.race([barrier.entered, pending]);
+      const id = newId(0);
+      await runCommand(fixture.reader, { partition: 0, deadline: Date.now() + 10_000 }, async () => ({
+        value: null,
+        events: [{ type: 'com.rezics.search.recent-changed.v1', subject: id, data: { accountId: id } }],
+      }));
+    } finally {
+      barrier.release();
+    }
+    expect(await pending).toMatchObject({
+      state: 'changed',
+      missing: 'eligibility-dependency',
+      reviews: [],
+      next: null,
+    });
+  } finally {
+    await observer.close();
+  }
+});
+
 test('a changed Review home leaves the other native empty positions usable', async () => {
   const source = createReviewDiscoverySource(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, tokens },
