@@ -77,7 +77,7 @@ function DraftEntry({
         <span className="studio-navigation-document-copy min-w-0">
           <span id={`${id}-title`} className="min-w-0 [overflow-wrap:anywhere]">
             {title}
-          </span>
+          </span>{' '}
           <span id={`${id}-status`} className="studio-navigation-document-state min-w-0 [overflow-wrap:anywhere]">
             {status}
           </span>

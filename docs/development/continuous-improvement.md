@@ -72,16 +72,18 @@ owns the matched ordinary signed-out and signed-in readbacks, including the unav
 
 The anonymous Private Activity story showed unavailable Discussion and Lists even with activity hidden.
 Web published `a1f3d10213b47` to omit Subject sections for an account-only response and to use that shape in
-the story. Six focused cases passed, including the still-retryable linked-Subject 503. The same-revision browser
-replay and the independent owner-to-visitor visibility change remain with Accounts Web.
+the story. Ten focused cases and the public `8dae224378d7` browser readbacks passed at 1280 and 390 pixels.
+Intentional suppression showed neither activity nor Retry. A linked-Subject 503 still offered Retry. The ordinary
+visitor preview used a public biography and Collection while the owner remained signed in, without showing
+private follower counts or Collections. Live owner-to-visitor withdrawal remains a separate readback.
+[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47020915572)
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · P1
 
-Progression and Space Web own the handoff from an existing menu to the standalone Check-in page. A joined Space
-outside the first membership picker page should open preselected without paging or writing attendance. Recheck the
-exact Space and signed-in member on entry and after account or membership changes. Keep the existing separate
-Global and Space XP grants and their current rollout. Verify that Global XP admission leaves Space XP and history
-withheld while ordinary Space attendance still works.
+Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
+selects the exact Space without paging or writing attendance. Fifteen focused Web cases passed 130 assertions for
+the current member, account replacement, membership loss and Global-only XP admission. Space attendance worked
+while Space XP and history stayed withheld. The ordinary deployed browser menu and visit remain open for acceptance.
 [Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
@@ -142,17 +144,15 @@ The full connectivity fixture used earlier versions of the visit and save contro
 connectivity and offline update journeys still need a matched verdict.
 [Browser connectivity research](../research/studio-connectivity-admission-codex.md)
 
-### CI-STUDIO-04 · Column draft navigation focus and names · P1
+### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
-Web Studio owns the product follow-up from CI-SB-01. Public Chromium replay at `848e3435efbd` showed two
-remaining gaps in the [Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench).
-
-- On a phone, tapping the already-open Column draft closes the navigation sheet and retains the draft, but
-  strands focus on the page body. Restore focus and the selection range in the existing title field after
-  dismissing the sheet. Verify this with both a clean and an edited draft, keeping the same Post and editor.
-- In the desktop navigation rail, axe flags `label-content-name-mismatch` on draft buttons that show a title
-  and status while exposing only the title as their accessible name. Include the visible status in the name,
-  retain the current-row indication, and rerun the two Column replays with the rail open.
+Studio published the focus handoff and draft names in `b2001b026ebf6` and the title/status text separator in
+`df241b63378d`. Public Storybook at `80294d1fcecc` passed four Chromium replays for clean and edited Column
+drafts. At 390 pixels, trusted touch closed the sheet and restored focus and the selected text range in the same
+title field. At 1280 pixels, keyboard activation preserved the title, editor, selection and open rail. The draft
+buttons exposed their visible title and status and retained the current-row marker. Both open-rail axe scans
+reported zero violations. The focused workspace check also observed zero draft opens or saves on reselection.
+[Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench)
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -192,6 +192,14 @@ directory and follows the same Realm, Board, Thread and reply through join, ques
 answer, acceptance and the existing reply notice. Edit the reply after acceptance to distinguish the
 notice's exact Post from the selected revision. Exercise exact read and list return with keyboard and touch.
 CI-QA-02 retains authority and recovery qualification for hidden selections.
+
+### CI-SEARCH-01 · Restore the public rated Search review story · P1
+
+The `2a9992f41aa9` public story returned a legacy response for a Discovery request, so the ready result window
+displayed the unavailable state. The revised fixture returns the ordered Discovery response for the Global
+rating example. The story checks the current rating population field and independent unavailable stories check
+the current retry message. Eight focused cases passed, including the exact titles and rating fields in English
+and Simplified Chinese. Qualify the ready and unavailable pages on the exact published Storybook.
 
 ### W35 · Verify public links and crawler discovery on an admitted preview · P0
 
