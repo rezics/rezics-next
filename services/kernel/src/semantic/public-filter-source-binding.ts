@@ -36,6 +36,7 @@ import readDefinition from './public-filter-source-binding-definition.sql';
 import captureBookWithdrawals from './public-filter-book-withdrawals.sql';
 import {
   attachDiscoveryBookPit,
+  attachRankedDiscoveryBookPit,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
@@ -735,6 +736,13 @@ type PublishedCoverageMode =
   | 'independent-pit'
   | 'discovery-book-pit'
   | 'discovery-book-attach-only';
+type RankedBookWorkParts = (claim: string) => readonly [string, string] | undefined;
+type RankedBookOpen = Readonly<{
+  unopened: boolean;
+  cost: PublicFilterCost;
+  rankPending?: true;
+  rankedOwner?: RankedBookPitOwner;
+}>;
 type NativePreparationInput =
   | (Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
       Readonly<{
@@ -742,6 +750,7 @@ type NativePreparationInput =
         usePublishedCoverage?: PublishedCoverageMode;
         definition?: PublicFilterSourceDefinition;
         bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
+        rankedBookWorkParts?: RankedBookWorkParts;
       }>)
   | Readonly<{
       bootstrap: string;
@@ -762,39 +771,16 @@ export type FreshPitTransfer = (
   { transferred: boolean; cost: PublicFilterCost; started?: PrivacyReductionObservation } | PublicFilterBindingFailure
 >;
 /** Lock the exact unissued claim before classifying its current Book rank proof. */
+const bookRankClaimPoints = 6 + DISCOVERY_BOOK_RANK_CUT_KEYS;
+const scopedBookRankClaimPoints = bookRankClaimPoints + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+const scopedBookRankClaimKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+const bookAttachPoints = 25;
+const bookAttachKeys = 35;
 function rankedBookPitClaim(scoped: boolean) {
-  const extra = scoped ? DISCOVERY_BOOK_RANK_SCOPED_KEYS : 0;
-  const cut = scoped
-    ? 'search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer)'
-    : 'search.discovery_book_rank_copy_cut(physical_target,incarnation)';
   return {
-    name: scoped ? 'semantic_open_scoped_book_pit_claim_v2' : 'semantic_open_ranked_book_pit_claim_v1',
-    text: `/* semantic.native-keyed:${6 + DISCOVERY_BOOK_RANK_CUT_KEYS + extra}:${DISCOVERY_BOOK_RANK_CLAIM_KEYS + extra}:1 */
-    WITH eligible AS MATERIALIZED (
-      SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation
-      FROM search.public_filter_pit_claim c
-      JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
-      JOIN core.partition p USING(partition_no)
-      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(c.partition_no,c.registration)
-      JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
-      WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,$2)
-        AND b.state='begun' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
-        AND b.snapshot_kind='pit' AND b.consumer=$3 AND p.epoch=b.owner_epoch AND p.write_state='active'
-        AND c.state='new' AND c.deadline>$4
-        AND (($7::text IS NOT NULL AND c.consumer_work IS NULL) OR ($7::text IS NULL AND c.consumer_work IS NOT NULL))
-        AND r.state='active' AND r.consumer=$5 AND t.incarnation=$6
-      FOR UPDATE OF c
-    ), qualified AS MATERIALIZED (
-      SELECT *,${cut} AS cut FROM eligible
-      WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
-    ), opened AS (
-      UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
-      FROM qualified q
-      WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,q.bootstrap) AND c.state='new' AND q.cut IS NOT NULL
-      RETURNING q.consumer,q.cut
-    )
-    SELECT consumer,cut FROM opened
-    UNION ALL SELECT NULL,NULL FROM qualified WHERE cut IS NULL`,
+    name: scoped ? 'semantic_open_scoped_book_pit_claim_v3' : 'semantic_open_ranked_book_pit_claim_v2',
+    text: `/* semantic.native-keyed:${scoped ? scopedBookRankClaimPoints : bookRankClaimPoints}:${scoped ? scopedBookRankClaimKeys : DISCOVERY_BOOK_RANK_CLAIM_KEYS}:1 */
+      SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,${scoped})`,
   };
 }
 export const openRankedBookPitClaim = rankedBookPitClaim(false);
@@ -806,13 +792,11 @@ export type NativePublicFilterPreparation =
         independent?: true;
         transfer?: FreshPitTransfer;
         withdrawnDiscoveryBooks?: readonly string[];
+        attachedRank?: RankedBookOpen;
         unopened(
           initialWork?: string,
           rankedBook?: true | 'scoped',
-        ): Promise<
-          | { unopened: boolean; cost: PublicFilterCost; rankPending?: true; rankedOwner?: RankedBookPitOwner }
-          | PublicFilterBindingFailure
-        >;
+        ): Promise<RankedBookOpen | PublicFilterBindingFailure>;
         adopt(queried: PublicFilterQueriedObservation): ReturnType<PublicFilterSourceBootstrapBinding['adopt']>;
       }>;
     })
@@ -3633,7 +3617,10 @@ export function createNativePublicFilterSourceBinding(
   };
   async function beginRetained(
     request: Parameters<PublicFilterSourceBootstrapBinding['begin']>[0] &
-      Readonly<{ bookRegistrationReplay?: SourceBindingBookRegistrationReplay }>,
+      Readonly<{
+        bookRegistrationReplay?: SourceBindingBookRegistrationReplay;
+        rankedBookWorkParts?: RankedBookWorkParts;
+      }>,
     context: PublicFilterConsumerContext,
     existing?: Awaited<ReturnType<typeof loadBootstrap>> & {
       enrollmentRegistration?: { partition: number; id: string };
@@ -3759,7 +3746,12 @@ export function createNativePublicFilterSourceBinding(
               ))`
           : 'NULL::jsonb';
         const newId = randomUUID();
-        const attachedCut = async (id: string, row?: CutWitness, withdrawnDiscoveryBooks?: readonly string[]) => {
+        const attachedCut = async (
+          id: string,
+          row?: CutWitness,
+          withdrawnDiscoveryBooks?: readonly string[],
+          attachedRank?: RankedBookOpen,
+        ) => {
           const locator = '0:' + id;
           const cut = row
             ? materializeBootstrap(locator, row, resolved.definition)
@@ -3887,6 +3879,7 @@ export function createNativePublicFilterSourceBinding(
                 ? { independent: true as const, ...(definitionPayload === undefined ? {} : { transfer }) }
                 : {}),
               ...(withdrawnDiscoveryBooks === undefined ? {} : { withdrawnDiscoveryBooks }),
+              ...(attachedRank && { attachedRank }),
               unopened(initialWork?: string, rankedBook?: true | 'scoped') {
                 // Recheck under the actual Search registration claim. A competing
                 // opener can complete between cut insertion and claim acquisition.
@@ -4171,21 +4164,29 @@ export function createNativePublicFilterSourceBinding(
               : undefined;
           if (preferred?.delta?.bootstrap)
             return attachedCut(preferred.delta.bootstrap, preferred.delta, preferred.delta.withdrawn_ids);
+          const workParts =
+            discoveryBook && inputLimit - cost.inputKeys >= bookAttachKeys + scopedBookRankClaimKeys
+              ? request.rankedBookWorkParts?.('0:' + newId)
+              : undefined;
           const statement = {
-            name: discoveryBook
-              ? 'semantic_attach_discovery_book_request_pit_v2'
-              : independent
-                ? mixed
-                  ? 'semantic_attach_mixed_request_pit_v1'
-                  : 'semantic_attach_request_pit_v3'
-                : mixed
-                  ? 'semantic_attach_mixed_coverage_v1'
-                  : bookList
-                    ? 'semantic_attach_book_coverage_v1'
-                    : 'semantic_attach_subject_coverage_v1',
-            text: discoveryBook
-              ? `/* semantic.native-keyed:25:35:2 */\n${attachDiscoveryBookPit}`
-              : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
+            name: workParts
+              ? 'semantic_attach_ranked_discovery_book_pit_v1'
+              : discoveryBook
+                ? 'semantic_attach_discovery_book_request_pit_v3'
+                : independent
+                  ? mixed
+                    ? 'semantic_attach_mixed_request_pit_v1'
+                    : 'semantic_attach_request_pit_v3'
+                  : mixed
+                    ? 'semantic_attach_mixed_coverage_v1'
+                    : bookList
+                      ? 'semantic_attach_book_coverage_v1'
+                      : 'semantic_attach_subject_coverage_v1',
+            text: workParts
+              ? `/* semantic.native-keyed:${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3 */\n${attachRankedDiscoveryBookPit}`
+              : discoveryBook
+                ? `/* semantic.native-keyed:${bookAttachPoints}:${bookAttachKeys}:2 */\n${attachDiscoveryBookPit}`
+                : `/* semantic.native-keyed:${independent ? '21:30:2' : bookList ? '36:52:1' : '18:24:1'} */
            WITH parent AS MATERIALIZED (
              SELECT * FROM ${coverage}
            ), cut AS MATERIALIZED (SELECT parent.*, ${withdrawals} AS withdrawals FROM parent)${independent ? ', attached AS (' : ''}
@@ -4230,17 +4231,49 @@ export function createNativePublicFilterSourceBinding(
               ...(independent ? [registration.registration.id, deadline] : []),
               ...(mixed ? [ports.search.encodeConsumer(consumer)] : []),
               ...(discoveryBook ? [registration.registeredDefinition] : []),
+              ...(workParts ? [workParts, Date.now()] : []),
             ],
           };
           if (independent) {
             // The claim and its exact Source cut are returned by the same native statement.
             const [row] = (
               await db.query<
-                | (CutWitness & { bootstrap: string })
-                | { bootstrap: null; ready_placement: boolean | null; registration_bound: boolean }
+                (
+                  | (CutWitness & { bootstrap: string })
+                  | { bootstrap: null; ready_placement: boolean | null; registration_bound: boolean }
+                ) & {
+                  rank_status?: 'granted' | 'pending' | 'refused' | null;
+                  rank_consumer?: string;
+                  rank_cut?: RankedBookPitOwner['cut'];
+                }
               >(statement)
             ).rows;
-            if (row?.bootstrap) return attachedCut(row.bootstrap, row);
+            let attachedRank: RankedBookOpen | undefined;
+            if (workParts && row) {
+              // Keep the rank cost in its original admission stage and refund confirmed skips.
+              const rankCost = publicFilterBindingCost();
+              cost.inputKeys -= scopedBookRankClaimKeys;
+              cost.dependencyPoints -= scopedBookRankClaimPoints;
+              cost.rows -= scopedBookRankClaimPoints;
+              cost.resultWrites--;
+              if (row.rank_status) {
+                const quiet = row.rank_status === 'granted' && row.rank_cut?.scope !== true;
+                const refund = quiet ? DISCOVERY_BOOK_RANK_SCOPED_KEYS : 0;
+                rankCost.inputKeys = scopedBookRankClaimKeys - refund;
+                rankCost.dependencyPoints = rankCost.rows = scopedBookRankClaimPoints - refund;
+                rankCost.resultWrites = 1;
+                attachedRank = {
+                  unopened: row.rank_status === 'granted',
+                  cost: rankCost,
+                  ...(row.rank_status === 'pending' && { rankPending: true as const }),
+                  ...(row.rank_consumer &&
+                    row.rank_cut && {
+                      rankedOwner: { consumer: row.rank_consumer, cut: row.rank_cut },
+                    }),
+                };
+              }
+            }
+            if (row?.bootstrap) return attachedCut(row.bootstrap, row, undefined, attachedRank);
             if (discoveryBook) {
               if (!row || !('registration_bound' in row) || !row.registration_bound)
                 throw new BindingError('definition_missing');

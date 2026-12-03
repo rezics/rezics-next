@@ -30,6 +30,7 @@ import {
 } from '../../src/semantic/public-filter-coverage-pending.ts';
 import {
   attachDiscoveryBookPit,
+  attachRankedDiscoveryBookPit,
   captureDiscoveryBookWithdrawals,
   captureDiscoveryBookWithdrawalsOnReadyPlacement,
   currentDiscoveryBookWithdrawalCoverage,
@@ -487,6 +488,36 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     const clean = uid();
     const cleanAttachment = (await cleanAttach(clean)).rows[0];
     assert.equal(cleanAttachment?.bootstrap, clean);
+    // The outer fixture uses repeatable read for the page proof. A combined
+    // request cannot grant there because it needs a fresh post-attachment snapshot.
+    const ranked = uid();
+    const rankedAttachment = (
+      await q(
+        attachRankedDiscoveryBookPit,
+        physicalTarget,
+        target.uuid,
+        childId,
+        [],
+        ranked,
+        'pit:' + ranked,
+        clauses(childId),
+        'pit',
+        epoch,
+        childId,
+        Date.now() + 30_000,
+        clauses(childId),
+        'fixture',
+        ['before:', ':after'],
+        Date.now(),
+      )
+    ).rows[0];
+    assert.equal(rankedAttachment?.bootstrap, ranked);
+    assert.equal(rankedAttachment?.coverage_publication, cleanAttachment.coverage_publication);
+    assert.equal(rankedAttachment?.rank_status, null);
+    assert.deepEqual(
+      (await q('SELECT state,consumer_work FROM search.public_filter_pit_claim WHERE bootstrap=$1', ranked)).rows[0],
+      { state: 'new', consumer_work: null },
+    );
     const cleanPage = await startPage(
       childId,
       clean,

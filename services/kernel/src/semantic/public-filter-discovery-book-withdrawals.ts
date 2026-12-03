@@ -152,19 +152,12 @@ function discoveryBookCaptureRegistration(
   consumer: string,
   definition: string,
 ): string {
-  return `SELECT 1 FROM search.public_filter_registration r
-    JOIN search.public_filter_target t ON (t.partition_no,t.physical_target,t.incarnation)=(0,${target},${incarnation})
-    WHERE (r.partition_no,r.id,r.physical_target)=(0,${registration},${target})
-      AND r.consumer=${consumer} AND r.definition=${definition} AND r.state='active'
-      AND NOT EXISTS (SELECT FROM search.public_filter_registration other
-        WHERE other.partition_no=0 AND other.physical_target=r.physical_target AND other.state='active'
-          AND md5(other.consumer)=md5(r.consumer) AND other.consumer=r.consumer AND other.id<>r.id)`;
+  return `SELECT 1 WHERE semantic.discovery_book_capture_registration_bound(
+    ${registration},${target},${incarnation},${consumer},${definition})`;
 }
 
-export const attachDiscoveryBookPit = readStatement('./public-filter-discovery-book-attach.sql').replace(
-  '/* discovery-book-guest-registration */',
-  () => discoveryBookCaptureRegistration('$10', '$1', '$2', '$12', '$13'),
-);
+export const attachDiscoveryBookPit = readStatement('./public-filter-discovery-book-attach.sql');
+export const attachRankedDiscoveryBookPit = attachDiscoveryBookPit.replace('$13)', '$13,$14,$15)');
 
 /** Persist the immutable Source cut and its exact Search claim together. */
 const capture = readStatement('./public-filter-discovery-book-withdrawal-capture.sql');

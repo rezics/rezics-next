@@ -1714,6 +1714,42 @@ $$;
 
 
 --
+-- Name: open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean) RETURNS TABLE(consumer text, cut jsonb)
+    LANGUAGE sql
+    AS $_$
+WITH eligible AS MATERIALIZED (
+  SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation
+  FROM search.public_filter_pit_claim c
+  JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
+  JOIN core.partition p USING(partition_no)
+  JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(c.partition_no,c.registration)
+  JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+  WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,$2)
+    AND b.state='begun' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
+    AND b.snapshot_kind='pit' AND b.consumer=$3 AND p.epoch=b.owner_epoch AND p.write_state='active'
+    AND c.state='new' AND c.deadline>$4
+    AND (($7::text IS NOT NULL AND c.consumer_work IS NULL) OR ($7::text IS NULL AND c.consumer_work IS NOT NULL))
+    AND r.state='active' AND r.consumer=$5 AND t.incarnation=$6
+  FOR UPDATE OF c
+), qualified AS MATERIALIZED (
+  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer)
+      ELSE search.discovery_book_rank_copy_cut(physical_target,incarnation) END AS cut FROM eligible
+  WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+), opened AS (
+  UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
+  FROM qualified q
+  WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,q.bootstrap) AND c.state='new' AND q.cut IS NOT NULL
+  RETURNING q.consumer,q.cut
+)
+SELECT consumer,cut FROM opened
+UNION ALL SELECT NULL,NULL FROM qualified WHERE cut IS NULL
+$_$;
+
+
+--
 -- Name: pin_subject_source_format_v1(); Type: FUNCTION; Schema: search; Owner: -
 --
 

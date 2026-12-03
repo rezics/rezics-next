@@ -1251,40 +1251,40 @@ uncompressed application bytes. Installed latency and RPS await measurement.
 [Mapping transport control](../../../services/kernel/test/search/release-search-mixed-calendar.test.ts) ·
 [OpenSearch response filtering](https://docs.opensearch.org/latest/api-reference/common-parameters/#filtered-responses)
 
-The ordinary ranked first page sends clean Source attachment and the exact claim
-grant as two primary database calls. Attachment creates the Source cut and the
-`new` claim. The grant sees a later read-committed snapshot, classifies the current
-Book rank cut and installs the opening work. Keep that later snapshot. A writable
-CTE shares its snapshot with its siblings and cannot lock and update the claim it
-just inserted through a sibling base-table scan. Inserting `opening` from the
-attachment snapshot also admits a stale cut if a matching Book write commits while
-attachment waits.
-
-A private PostgreSQL 19 control wrapped both production statements in a static
-`VOLATILE` function. Its two internal commands preserved the later snapshot and
-completed through one application call. On the clean Book fixture the grant's
-consumer, rank cut and initial work bytes matched the two-call path. A second
-grant of the same claim was refused. An expired request left the exact claim
-`new`. In the interleave a second connection made a tag- and word-count-matching
-Book copy pending while attachment waited on its registration foreign key. The
-grant saw the committed rank change and left the claim `new` without opening
-work. The variant also refused a quarantined allocation at the same boundary.
-[Primary attachment](../../../services/kernel/src/semantic/public-filter-discovery-book-attach.sql) ·
-[Original claim grant](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
-[Native comparison](../../../.temp/book-attach-rank-native/static-fresh.log) ·
-[Concurrent allocation control](../../../.temp/book-attach-rank-native/race-final.log) ·
+Clean ranked Book capture attaches its Source cut and grants the exact PIT opener
+in one primary database call. The server function uses two commands. The first
+inserts the Source cut and `new` claim. The second takes a fresh read-committed
+snapshot, classifies the current Book rank cut and installs the initial Search
+work. A writable CTE shares its snapshot with its siblings and cannot lock the
+claim it just inserted through a sibling base-table scan. Granting from the
+attachment snapshot would also miss a matching Book write committed while
+attachment waits. The independent physical and post-open rank guards still run.
+[Combined Source command](../../../services/kernel/src/semantic/public-filter-discovery-book-attach.sql) ·
+[Source and Search functions](../../../services/kernel/db/semantic/migrations/20261203104906_attach_ranked_discovery_book_pit.sql) ·
 [PostgreSQL function snapshots](https://www.postgresql.org/docs/current/xfunc-volatility.html) ·
 [PostgreSQL writable CTE snapshots](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING)
 
-A serving version can save one primary checkout, wire round trip and commit.
-The two owner commands and independent physical and post-open rank guards still
-run. Keep one definition of each command and bind the publication UUID in the
-Search-owned initial-work encoding. Close accounting refusal and confirmed
-pre-dispatch failure for the exact original. If the combined reply is lost, only the
-original claim may retain the unknown outcome, and no caller without a confirmed
-grant can dispatch. Verify these boundaries at the mounted first-page entry point,
-including the original fallbacks and a lost grant or POST. The prototype has no
-installed latency or throughput result.
+The Search encoding supplies a single slot for the selected publication UUID.
+The combined grant installs the same initial work that the original owner
+would have encoded after the attachment reply. Withdrawal attachment, population
+recovery and capture with insufficient scope budget retain their existing paths.
+The server leaves a new claim for separate admission under stronger isolation.
+Only a confirmed grant funds engine dispatch. On a confirmed grant followed by
+accounting refusal before dispatch, Search aborts the exact original. A lost
+database reply leaves the original claim recoverable. After dispatch, a lost
+engine reply retains the original uncertain outcome.
+
+A PostgreSQL 19 control matched the clean grant, rank cut and installed work,
+refused a duplicate grant and left the expired original `new`. A second connection
+made a tag- and word-count-matching Book copy pending while attachment waited for
+its registration foreign key. The fresh grant saw the committed change and left
+the original `new`. The mounted capture test verifies the exact work encoding
+at retention and the original outcomes on rank refusal, accounting refusal,
+lost database reply and lost PIT reply. The clean path saves one checkout, wire
+round trip and commit. Installed latency and throughput await measurement.
+[Native attachment](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
+[Concurrent native control](../../../.temp/book-attach-rank-serving/interleave-final.log) ·
+[Mounted capture](../../../services/kernel/test/search/discovery-registry.test.ts)
 
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.

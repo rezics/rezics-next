@@ -752,6 +752,7 @@ import {
   closeFencedBookLease,
   stepRetainedObservationErasure,
   retireServingPitClaim,
+  cancelUndispatchedServingPitClaim,
   encodePublicFilterNativeState as encodeNative,
   decodePublicFilterNativeState as decodeNative,
   readPublicFilterRepairSettlement,
@@ -973,6 +974,55 @@ function retainedBootstrap(bootstrap: PublicSourceBootstrap): Omit<PublicSourceB
     ...(bootstrap.coveragePublication ? { coveragePublication: bootstrap.coveragePublication } : {}),
   };
 }
+function initialCaptureWork(
+  registration: CustodyRegistration,
+  bootstrap: ConsumerWork['bootstrap'],
+  independent?: true,
+): ConsumerWork {
+  return {
+    registration,
+    bootstrap,
+    ...(independent && { independentPit: true as const }),
+    queried: null,
+    materializing: null,
+    projectionSource: null,
+    execution: null,
+    frontier: null,
+    repair: null,
+    repairPage: null,
+    records: [],
+    dispatch: null,
+    rounds: 0,
+    charged: 0,
+    adopted: false,
+  };
+}
+
+function rankedBookWorkParts(
+  registration: CustodyRegistration,
+  consumer: PublicFilterConsumer,
+  claim: string,
+): readonly [string, string] | undefined {
+  // The selected publication is only known inside attachment. Give SQL a
+  // single slot in the normal Search encoding for its canonical UUID.
+  const publicationSlot = randomUUID();
+  const template = boundedWork(
+    initialCaptureWork(
+      registration,
+      {
+        id: claim,
+        consumer,
+        snapshot: 'pit',
+        covered: { observation: claim },
+        coveragePublication: publicationSlot,
+      },
+      true,
+    ),
+  );
+  const parts = template.split(publicationSlot);
+  return parts.length === 2 ? [parts[0]!, parts[1]!] : undefined;
+}
+
 function isTextBookCapture(plan: PublicCanonicalCaptureInput, sort?: 'relevance'): boolean {
   return (
     !('representation' in plan) &&
@@ -1139,9 +1189,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       check();
       return result;
     };
-    const takePreparation = <T extends { cost: PublicFilterCost }>(result: T): T => {
+    const takePreparation = <T extends { cost: PublicFilterCost }>(
+      result: T,
+      attachedRankCost?: PublicFilterCost,
+    ): T => {
       add(result.cost);
       preparationInputKeys += result.cost.inputKeys;
+      if (attachedRankCost) add(attachedRankCost);
       check();
       return result;
     };
@@ -3529,6 +3583,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     preparationMeter?: Meter,
   ): Promise<PublicFilterConsumerCapture> {
     let unpublished: { registration: string; bootstrap: string } | undefined;
+    let undispatchedRank: typeof unpublished;
     let grantedOpen = false;
     const m = page?.m ?? preparationMeter ?? meter(context);
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
@@ -3811,6 +3866,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ...preparation,
             definition: resolved.definition,
             ...(bookRegistrationReplay && { bookRegistrationReplay }),
+            ...(discoveryBookPit &&
+              !m.enrollmentOnly &&
+              requiresBookRank(canonical) && {
+                rankedBookWorkParts: (claim: string) => rankedBookWorkParts(registration, registered.consumer, claim),
+              }),
             ...(!publication &&
             ('representation' in canonical
               ? Boolean(config.discoveryTarget)
@@ -3837,7 +3897,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           },
           context,
         ));
-      const begun = grouped ?? m.takePreparation(native ?? (await binding.begin(preparation, context)));
+      const attachedRank = native?.status === 'begun' ? native.freshPit?.attachedRank : undefined;
+      if (native?.status === 'begun' && attachedRank?.unopened) {
+        undispatchedRank = { registration: registration.id, bootstrap: native.bootstrap.id };
+        m.cost.frontierWrites++;
+      }
+      const begun =
+        grouped ?? m.takePreparation(native ?? (await binding.begin(preparation, context)), attachedRank?.cost);
       if (begun.status === 'repairing') {
         if (mixedPage) mixedPage.captureWitness = { stage: 'population-repair' };
         return {
@@ -3867,23 +3933,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         begun.bootstrap.snapshot !== snapshot
       )
         return m.unavailable('registration_missing');
-      const work: ConsumerWork = {
+      const work = initialCaptureWork(
         registration,
-        bootstrap: retainedBootstrap(begun.bootstrap),
-        ...(native?.status === 'begun' && native.freshPit?.independent ? { independentPit: true as const } : {}),
-        queried: null,
-        materializing: null,
-        projectionSource: null,
-        execution: null,
-        frontier: null,
-        repair: null,
-        repairPage: null,
-        records: [],
-        dispatch: null,
-        rounds: 0,
-        charged: 0,
-        adopted: false,
-      };
+        retainedBootstrap(begun.bootstrap),
+        native?.status === 'begun' ? native.freshPit?.independent : undefined,
+      );
       if (work.independentPit) unpublished = { registration: registration.id, bootstrap: work.bootstrap.id };
       const fresh =
         page && !publication && native?.status === 'begun' && (!config.discoveryTarget || native.freshPit?.independent)
@@ -3919,10 +3973,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         begun.bootstrap.coveragePublication !== undefined;
       const claim = fresh && !fresh.independent ? m.take(await fresh.unopened()) : undefined;
       if (claim && !('unopened' in claim)) return m.unavailable('source_pending');
+      let deliveredAttachedRank = false;
       const admitOpen = async (ranked?: true) => {
-        if (!fresh) return;
+        if (!fresh || (attachedRank && (!ranked || deliveredAttachedRank))) return;
+        deliveredAttachedRank = attachedRank !== undefined;
+        const remainingRankInputs = m.inputLimit - m.cost.inputKeys + (attachedRank?.cost.inputKeys ?? 0);
         const mode =
-          ranked && m.inputLimit - m.cost.inputKeys >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS
+          ranked && remainingRankInputs >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS
             ? 'scoped'
             : ranked;
         const historyHeadroom =
@@ -3930,20 +3987,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           DISCOVERY_BOOK_RANK_RETENTION_KEYS +
           2 * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
           DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
-        const allowRankHistory = mode === 'scoped' && m.inputLimit - m.cost.inputKeys >= historyHeadroom;
-        const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined, mode);
+        const allowRankHistory = mode === 'scoped' && remainingRankInputs >= historyHeadroom;
+        const admission = attachedRank ?? (await fresh.unopened(initializeAtOpen ? encoded : undefined, mode));
         if (!('unopened' in admission) || !admission.unopened) {
-          m.take(admission);
+          if (!attachedRank) m.take(admission);
           if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' as const };
           return;
         }
-        if (initializeAtOpen) m.cost.frontierWrites++;
+        if (initializeAtOpen && !attachedRank) m.cost.frontierWrites++;
+        undispatchedRank = undefined;
         grantedOpen = true;
         return {
           status: 'granted' as const,
           owner: admission.rankedOwner,
           ...(allowRankHistory && { allowRankHistory: true as const }),
-          fund: () => m.take(admission),
+          fund: () => (attachedRank ? m.check() : m.take(admission)),
         };
       };
       const result = await advanceCapture(
@@ -3993,6 +4051,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // Release the failed capture's reference before attempting claim retirement.
         await withRequestDeadline(cleanupDeadline, () => custody.release(use, { deadline: cleanupDeadline }))
           .then((released) => m.add(released.cost))
+          .catch(() => {});
+      }
+      if (undispatchedRank) {
+        await cancelUndispatchedServingPitClaim(config.pool, undispatchedRank, { deadline: cleanupDeadline })
+          .then((cost) => m.add(cost))
           .catch(() => {});
       }
       if (unpublished && grantedOpen && !claimRetirement) {

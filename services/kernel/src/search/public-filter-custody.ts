@@ -3552,6 +3552,19 @@ function settleUnretainedServingPit(pool: Pool, meter: Meter, registration: stri
   );
 }
 
+/** The confirmed grant still belongs to the requester and physical dispatch has not started. */
+export async function cancelUndispatchedServingPitClaim(
+  pool: Pool,
+  original: Readonly<{ registration: string; bootstrap: string }>,
+  context: PublicFilterConsumerContext,
+): Promise<CustodyCost> {
+  const meter = operationCost(pool, context);
+  await withRequestDeadline(context.deadline, () =>
+    settleUnretainedServingPit(pool, meter, original.registration, original.bootstrap),
+  );
+  return meter;
+}
+
 /** Drain the indexed due prefix without one transaction per already-closed or undispatched PIT.
  * All other phases still need their original native cleanup. Nothing here proves a lost OS reply. */
 export async function drainExpiredServingPits(
