@@ -561,20 +561,21 @@ nativeTest(
     const postActions = alicePage.locator(`#post-${current.postId}`).getByRole('button', { name: 'More actions' });
     await postActions.click();
     await alicePage.getByRole('menuitem', { name: 'Report', exact: true }).click();
-    await alicePage.getByRole('radio', { name: 'Other', exact: true }).check();
-    await alicePage.getByLabel('Additional details').fill(reportEvidence);
+    const reportDialog = alicePage.getByRole('dialog', { name: 'Report this content', exact: true });
+    await reportDialog.getByRole('radio', { name: 'Other', exact: true }).check();
+    await reportDialog.getByRole('textbox', { name: 'Additional details', exact: true }).fill(reportEvidence);
     const reportSubmission = alicePage.waitForResponse(
       (response) =>
         response.request().method() === 'POST' && new URL(response.url()).origin === new URL(current.stack.web).origin,
     );
-    const reportSuccess = alicePage
+    const reportSuccess = reportDialog
       .getByRole('status', { name: 'Thank you for your report.', exact: true })
       .waitFor({ timeout: 15_000 })
       .then(
         () => true,
         () => false,
       );
-    const submitReport = alicePage.getByRole('button', { name: 'Submit report', exact: true });
+    const submitReport = reportDialog.getByRole('button', { name: 'Submit report', exact: true });
     await submitReport.focus();
     await submitReport.press('Enter');
     const reportReceipt = await reportSubmission;

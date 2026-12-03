@@ -57,6 +57,13 @@ removed, and stale replay could not recreate them. The existing Board queue, hum
 existing entry points. Official Content schema and client declarations came from A `mx6z1qd6-ff873ac1`.
 [Content owner contract](../../services/kernel/src/content/publication-frequency.md#event-time-shadow-comparison)
 
+### W32 · Follow a scoped Post report through decision and appeal · P0
+
+B `mx784m58-564617ab` on `541e57685648` reached the admitted Post and opened the report dialog. Its legacy label
+selector matched both the Additional details region and the textarea, before any submission. The witness now selects
+the exact textbox and submit action within the report dialog. Preserve the older evidence for native outsider and
+sibling Board refusals. The decision, private notice and appeal reversal still require the exact named Web case.
+
 ### CI-READ-01 · Exact quotation return · verified
 
 Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
@@ -322,6 +329,10 @@ landed in `5abd53785edc`. The Thread clear flow landed in `2412d20ee6a1`. Offici
 selectable [CI-QA-02 native Web case](../../apps/web/tests/native/README.md#withdrawn-accepted-answer-recovery)
 exercises the installed journey from withdrawal through author clear and replacement, including the admitted
 Board return and a separate cold-link read. The managed browser run remains to be qualified.
+
+B `mx784m58-564617ab` on `541e57685648` exercised the exact withdrawn revision, the original Answered Board
+return, the withheld Thread row and a separate neutral cold-link read. It stopped during the author's reload and
+clear stage. The Board owner is separating that stage's admission, current capability, write and receipt before replay.
 
 ### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
 
