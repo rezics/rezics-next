@@ -197,6 +197,7 @@ export async function startAuthStack(
     nativeFixtureKey?: string;
     preparedMessages?: boolean;
     useHeadlessShell?: boolean;
+    enableBackForwardCache?: boolean;
     traceModules?: boolean;
     webTurnstileOrigin?: string;
   } = {},
@@ -370,6 +371,7 @@ export async function startAuthStack(
       [stack.web, origin, turnstile.url.origin, ...(options.webTurnstileOrigin ? [options.webTurnstileOrigin] : [])],
       moduleFailureTrace,
       options.useHeadlessShell,
+      options.enableBackForwardCache,
     );
     lifecycle.assertOpen('finish private Auth browser startup');
     browser = privateBrowser.browser;
