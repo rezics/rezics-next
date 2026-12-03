@@ -8412,10 +8412,11 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
             post: {
                 body: {
                     target: {
-                        kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                        kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         id: string;
                     };
                     revisionId?: string;
+                    profileVersion?: string;
                     botToken?: string;
                     reason: "illegal" | "inappropriate" | "off_topic" | "other" | "spam";
                     evidence?: string;
@@ -8562,7 +8563,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             entries: {
                                 id: string;
                                 target: {
-                                    kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                                    kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                                     id: string;
                                 };
                                 revisionId: string | null;
@@ -8703,6 +8704,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                     };
                     query: {
                         includeRelatedCases?: "true";
+                        view?: "reporter";
                     };
                     headers: unknown;
                     response: {
@@ -9187,8 +9189,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         query: {
                             cursor?: string;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             order?: "newest" | "oldest";
+                            targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             limit?: string | number;
                         };
                         headers: unknown;
@@ -9553,8 +9555,8 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                     query: {
                         cursor?: string;
                         status?: "all" | "pending" | "resolved";
-                        targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         order?: "newest" | "oldest";
+                        targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         limit?: string | number;
                     };
                     headers: unknown;
@@ -32057,10 +32059,11 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
             post: {
                 body: {
                     target: {
-                        kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                        kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         id: string;
                     };
                     revisionId?: string;
+                    profileVersion?: string;
                     botToken?: string;
                     reason: "illegal" | "inappropriate" | "off_topic" | "other" | "spam";
                     evidence?: string;
@@ -32207,7 +32210,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             entries: {
                                 id: string;
                                 target: {
-                                    kind: "board" | "post" | "realm" | "space" | "subject" | "thread";
+                                    kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                                     id: string;
                                 };
                                 revisionId: string | null;
@@ -32348,6 +32351,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     };
                     query: {
                         includeRelatedCases?: "true";
+                        view?: "reporter";
                     };
                     headers: unknown;
                     response: {
@@ -32832,8 +32836,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         query: {
                             cursor?: string;
                             status?: "all" | "pending" | "resolved";
-                            targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             order?: "newest" | "oldest";
+                            targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                             limit?: string | number;
                         };
                         headers: unknown;
@@ -33198,8 +33202,8 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     query: {
                         cursor?: string;
                         status?: "all" | "pending" | "resolved";
-                        targetKind?: "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         order?: "newest" | "oldest";
+                        targetKind?: "account" | "all" | "board" | "post" | "realm" | "space" | "subject" | "thread";
                         limit?: string | number;
                     };
                     headers: unknown;
