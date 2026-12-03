@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { expect as browserExpect } from 'playwright/test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
+import { LIBRARY_PAGE_LIMIT } from '../../src/library/reads.ts';
 import {
   startNativeCuratedCollectionsFixture,
   type NativeCuratedCollectionsFixture,
@@ -221,21 +222,7 @@ nativeTest(
   lifecycle,
 );
 
-async function editAndPublishCollections() {
-  const alicePage = await fixture.page('alice');
-  const bobPage = await fixture.page('bob');
-  const anonymousPage = await fixture.page('anonymous');
-  observePage(alicePage);
-  observePage(bobPage);
-  observePage(anonymousPage);
-
-  const collectionTitle = `Lantern shelf ${crypto.randomUUID().slice(0, 8)}`;
-  const [firstSubject, secondSubject, hiddenSubject] = await Promise.all([
-    fixture.createSubject(`Native curated first ${crypto.randomUUID().slice(0, 6)}`),
-    fixture.createSubject(`Native curated second ${crypto.randomUUID().slice(0, 6)}`),
-    fixture.createSubject(`Native curated hidden ${crypto.randomUUID().slice(0, 6)}`),
-  ]);
-
+async function createPrivateCollectionInLibrary(alicePage: Page, collectionTitle: string): Promise<string> {
   const beforeCollectionsPage = fixture.stack.kernelRequests().length;
   await alicePage.goto(new URL('/en/library/collections', fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
   await pageReady(alicePage);
@@ -310,7 +297,25 @@ async function editAndPublishCollections() {
     visibility: 'private',
     memberCount: 0,
   });
+  return collectionId;
+}
 
+async function editAndPublishCollections() {
+  const alicePage = await fixture.page('alice');
+  const bobPage = await fixture.page('bob');
+  const anonymousPage = await fixture.page('anonymous');
+  observePage(alicePage);
+  observePage(bobPage);
+  observePage(anonymousPage);
+
+  const collectionTitle = `Lantern shelf ${crypto.randomUUID().slice(0, 8)}`;
+  const [firstSubject, secondSubject, hiddenSubject] = await Promise.all([
+    fixture.createSubject(`Native curated first ${crypto.randomUUID().slice(0, 6)}`),
+    fixture.createSubject(`Native curated second ${crypto.randomUUID().slice(0, 6)}`),
+    fixture.createSubject(`Native curated hidden ${crypto.randomUUID().slice(0, 6)}`),
+  ]);
+
+  const collectionId = await createPrivateCollectionInLibrary(alicePage, collectionTitle);
   await addSubjectFromSubjectPage(alicePage, firstSubject, collectionTitle, 2);
   await addSubjectFromSubjectPage(alicePage, secondSubject, collectionTitle);
   await addSubjectFromSubjectPage(alicePage, hiddenSubject, collectionTitle);
@@ -803,3 +808,189 @@ function subjectHrefFor(id: string, subjects: NativeCuratedSubject[]): string {
   if (!subject) throw new Error(`Unknown fixture subject ${id}`);
   return subject.href;
 }
+
+async function openCollectionEditor(page: Page) {
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await browserExpect(page.getByRole('button', { name: 'Save collection', exact: true })).toBeEnabled();
+}
+
+async function saveCollectionDraft(page: Page) {
+  const save = page.getByRole('button', { name: 'Save collection', exact: true });
+  await clickServerAction(page, () => save.click());
+  await browserExpect(save).toHaveCount(0);
+}
+
+async function moveToCollectionBoundary(page: Page, member: NativeMember, boundary: 'start' | 'end') {
+  const row = occurrenceRow(page, member.id);
+  await row.getByRole('button', { name: /^More actions:/ }).click();
+  await clickServerAction(page, () => page.getByRole('menuitem', { name: `Move to ${boundary}`, exact: true }).click());
+  await browserExpect(page.locator('[data-collection-boundary]')).toContainText(`to the Collection ${boundary}.`);
+}
+
+async function padCollectionForMountedPagination(collectionId: string, subjectId: string) {
+  let { revision } = await nativeCollection(collectionId);
+  // The exact Book occurrences are authored in the browser. The unannotated rows fill its first page.
+  for (let index = 1; index < LIBRARY_PAGE_LIMIT; index++) {
+    const response = await fixture.stack.kernel(
+      `/v1/collections/${collectionId}/members`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          'if-match': JSON.stringify(String(revision)),
+        },
+        body: JSON.stringify({ subjectId }),
+      },
+      'alice',
+    );
+    await json<unknown>(response, 201, `Append pagination fixture row ${index}`);
+    const currentRevision = Number(response.headers.get('Library-Collection-Revision'));
+    if (!Number.isSafeInteger(currentRevision) || currentRevision <= revision)
+      throw new Error(`Pagination fixture row ${index} returned no advanced Collection revision`);
+    revision = currentRevision;
+  }
+}
+
+async function sharePublishedBookOccurrence() {
+  const owner = await fixture.page('alice');
+  const marker = crypto.randomUUID().slice(0, 8);
+  const title = `Book occurrence notes ${marker}`;
+  const book = await fixture.createSubject(`Shared Book ${marker}`);
+  const filler = await fixture.createSubject(`Pagination Book ${marker}`);
+  const firstNote = 'First copy has the illustrated introduction.';
+  const sharedNote = 'Second copy includes the annotated map and the complete index.';
+  const collectionId = await createPrivateCollectionInLibrary(owner, title);
+  const listUrl = new URL(`/en/collections/${collectionId}?layout=list`, fixture.stack.web);
+  await addSubjectFromSubjectPage(owner, book, title, 2);
+  const [first, shared] = await nativeMembers(collectionId);
+  if (!first || !shared) throw new Error('Expected two separately saved Book occurrences');
+  expect([first.subjectId, shared.subjectId]).toEqual([book.id, book.id]);
+  expect(first.id).not.toBe(shared.id);
+
+  await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(owner);
+  await openCollectionEditor(owner);
+  const review = owner.locator('[data-collection-edit-review]');
+  for (const [member, note] of [
+    [first, firstNote],
+    [shared, sharedNote],
+  ] as const) {
+    const row = occurrenceRow(owner, member.id);
+    await row.locator('[data-collection-note-editor] > summary').click();
+    await row.getByRole('textbox', { name: `Note: ${book.label}`, exact: true }).fill(note);
+    await browserExpect(review.locator(`[data-operation-kind="note"][data-member-id="${member.id}"]`)).toContainText(
+      note,
+    );
+  }
+  expect((await nativeMembers(collectionId)).map(({ note }) => note)).toEqual([null, null]);
+  await saveCollectionDraft(owner);
+  expect((await nativeMembers(collectionId)).map(({ id, note }) => [id, note])).toEqual([
+    [first.id, firstNote],
+    [shared.id, sharedNote],
+  ]);
+
+  await padCollectionForMountedPagination(collectionId, filler.id);
+  await owner.reload({ waitUntil: 'domcontentloaded' });
+  await pageReady(owner);
+  await openCollectionEditor(owner);
+  await moveToCollectionBoundary(owner, shared, 'end');
+  const ordered = await nativeMembers(collectionId, 'alice', LIBRARY_PAGE_LIMIT);
+  expect(ordered).toHaveLength(LIBRARY_PAGE_LIMIT + 1);
+  expect(ordered[0]?.id).toBe(first.id);
+  expect(ordered.at(-1)?.id).toBe(shared.id);
+
+  await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(owner);
+  await openCollectionEditor(owner);
+  await owner.locator('[data-collection-details] > summary').click();
+  await owner.locator('[data-collection-advanced-settings] > summary').click();
+  await owner.getByRole('radio', { name: /^Public/ }).click();
+  await browserExpect(
+    review.locator('[data-metadata-field="visibility"] [data-metadata-after="public"]'),
+  ).toBeVisible();
+  expect((await nativeCollection(collectionId)).visibility).toBe('private');
+  await saveCollectionDraft(owner);
+  expect((await nativeCollection(collectionId, 'anonymous')).visibility).toBe('public');
+
+  const sender = await fixture.page('anonymous');
+  await sender.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: listUrl.origin });
+  await sender.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(sender);
+  await browserExpect(sender.locator(`#collection-member-${first.id}`)).toBeVisible();
+  await browserExpect(sender.locator(`#collection-member-${shared.id}`)).toHaveCount(0);
+  await sender.getByRole('link', { name: 'More', exact: true }).click();
+  await browserExpect(sender).toHaveURL((url) => url.searchParams.has('cursor'));
+  const shareRow = sender.locator(`#collection-member-${shared.id}`);
+  await shareRow.getByRole('button', { name: /^Inspect details:/ }).click();
+  const detail = shareRow.getByRole('region', { name: `${book.label} (item 1 on this page)`, exact: true });
+  await browserExpect(detail.getByText(sharedNote, { exact: true })).toBeVisible();
+  await sender.bringToFront();
+  await detail.getByRole('button', { name: 'Copy collection link from this item', exact: true }).click();
+  await browserExpect(detail.getByText('Link copied.', { exact: true })).toBeVisible();
+  const sharedUrl = new URL(await sender.evaluate(() => navigator.clipboard.readText()));
+  expect(sharedUrl.origin).toBe(listUrl.origin);
+  expect(sharedUrl.pathname).toBe(`${listUrl.pathname}/members/${shared.id}`);
+  expect(sharedUrl.searchParams.has('cursor')).toBe(false);
+  expect(sharedUrl.hash).toBe(`#collection-member-${shared.id}`);
+  const returnAddress = sharedUrl.pathname + sharedUrl.search + sharedUrl.hash;
+
+  const readerContext = await fixture.auth.newContext('anonymous', {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const reader = await readerContext.newPage();
+  await reader.goto(sharedUrl.href, { waitUntil: 'domcontentloaded' });
+  await pageReady(reader);
+  const landing = reader.locator('[data-collection-shared-member]');
+  const chosen = landing.locator(`#collection-member-${shared.id}`);
+  const note = chosen.locator('[data-slot="collection-member-note"]');
+  await browserExpect(note).toHaveText(sharedNote);
+  await browserExpect(landing.getByText(sharedNote, { exact: true })).toHaveCount(1);
+  await browserExpect(landing.getByText(firstNote, { exact: true })).toHaveCount(0);
+  const bookLink = chosen.getByRole('link', { name: book.label, exact: true });
+  await bookLink.click();
+  await browserExpect(reader).toHaveURL(
+    (url) => url.pathname === book.href && url.searchParams.get('via') === returnAddress,
+  );
+  await browserExpect(reader.getByRole('heading', { name: book.label, level: 1, exact: true })).toBeVisible();
+
+  await owner.getByRole('link', { name: 'More', exact: true }).click();
+  await browserExpect(owner).toHaveURL((url) => url.searchParams.has('cursor'));
+  await openCollectionEditor(owner);
+  await moveToCollectionBoundary(owner, shared, 'start');
+  const reordered = await nativeMembers(collectionId, 'anonymous', LIBRARY_PAGE_LIMIT);
+  expect(reordered.slice(0, 2).map(({ id, note }) => [id, note])).toEqual([
+    [shared.id, sharedNote],
+    [first.id, firstNote],
+  ]);
+
+  await reader
+    .getByRole('link', { name: 'Return to the source page', exact: true })
+    .and(reader.locator(`a[href=${JSON.stringify(returnAddress)}]`))
+    .click();
+  await browserExpect(reader).toHaveURL(sharedUrl.href);
+  await browserExpect(note).toHaveText(sharedNote);
+  await landing.getByRole('link', { name: 'Find this entry in the Collection', exact: true }).click();
+  await browserExpect(reader).toHaveURL(
+    (url) => url.pathname === sharedUrl.pathname && url.searchParams.get('view') === 'context',
+  );
+  await browserExpect(chosen).toBeFocused();
+  await browserExpect(landing.locator('li[id^="collection-member-"]').first()).toHaveAttribute(
+    'id',
+    `collection-member-${shared.id}`,
+  );
+  await browserExpect(chosen.locator('[data-collection-note-available]')).toHaveText(sharedNote);
+  await browserExpect(landing.locator(`#collection-member-${first.id} [data-collection-note-available]`)).toHaveText(
+    firstNote,
+  );
+}
+
+nativeTest(
+  'first-public Collection shares the owner-published Book occurrence across reorder',
+  480_000,
+  sharePublishedBookOccurrence,
+  lifecycle,
+);
