@@ -53,6 +53,73 @@ hold on matched inputs, including one hot home and one rare or sparse path. Reje
 move cost or backlog to the worker without shrinking the combined bill. Only then combine
 independently qualified changes in the unchanged mixed workload with ordinary indexing.
 
+## Single-host sensitivity at 3,000 useful requests/s
+
+At the same 75/15/10 mix, 3,000 useful requests/s means 2,250 Detail reads, 450 exact searches,
+and 300 distinct durable Creates per second. The necessary host budget is
+`2250*c_D + 450*c_S + 300*c_C + background_cpu_ms_per_s < 12000`. That gives 4 CPU-ms per
+useful request at saturation, or 3.2 CPU-ms with 20% CPU headroom. Publication, retries and
+recovery consume this budget as well. The low ends of the earlier illustrative operating
+regions consume 20.25 CPU cores and 50.70 foreground permits in design A, or 15.075 CPU cores
+and 41.25 permits in design B, at 3,000/s before common work. Both exceed the available 12
+cores and 32 permits at those assumed costs. The two ordinary publication lanes would have
+at most 30 combined grant-ms per committed Book at 300/s with exclusive use of nine grants.
+[Earlier operating regions](serving-design-derivation.md#a-conditional-operating-region)
+
+On the same 12 cores, the low end of design B gives a useful sensitivity around 2,000/s.
+Using the earlier common reserves of 1.3 cores and two foreground permits, the foreground
+CPU and permit ceilings are approximately 2,129/s and 2,182/s. At 2,000/s that model uses
+11.35 cores and 29.50 permits. With 3.1 of the nine relay grants reserved, the 200 ordinary
+Creates per second would need under 29.50 combined grant-ms per Book. At the earlier low
+estimate of 36 grant-ms per Book, the corresponding mixed rate is about 1,639/s. These
+are conditional capacity screens. The ordinary publisher must sustain complete distinct
+settlements and a bounded oldest pending age on the same input as the foreground reader.
+
+The first architectural comparison should price a complete ordinary Book result card read
+against a typed, page-sized read of the maintained Semantic selections. Start with the
+existing selected statements and relation locators. Covered common requests should consume
+one ready versioned payload path, with current Access, selection and publication
+dependencies verified at the retained page's native disclosure boundary. Keep the independent
+opening authorization. The close has to bind the published version, active release and head,
+selected and related Subject identity, provenance and consent, source fences, and the current
+Rating observation. Keep a whole-prefix rank proof to detect new higher-ranked matches.
+A missing or changed proof uses the existing exact recovery path.
+[Native selected-statement reader](../../../services/kernel/src/semantic/public-filter-projection-page.sql) ·
+[Current Book card reader](../../../services/kernel/src/semantic/list-presentation.ts) ·
+[Retained ranked-page control](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+Test an authored Book with current author and word count, and a two-window query with a tie
+at the cursor. Compare exact returned cards, match evidence, order, continuation and current
+authority. Include an unrelated write, a matching predecessor, author withdrawal, a release
+activation returning to the original digest, and a Rating change with the same visible
+number. The first comparison must eliminate a complete foreground owner transaction on
+covered requests and record the price of validation, uncovered requests and publication.
+The earlier two-factor card prototype could replace only 200 of 8,874 SQL submissions on
+its covered signed singletons. Another payload-only substitution has to show additional
+work removed before it justifies a writer or cache. Price the ready-view/PIT opening
+separately: two of seven historical warm first pages already exceeded 200 ms when the
+ranked query returned. Removing 100 ms from every complete response in that fixture puts
+only three of seven under 200 ms at HTTP, before browser work. Current percentiles and a
+release forecast require a new matched comparison.
+[Card prototype evidence](single-a-work-bounds.md#search-response-cost-and-the-industry-comparison) ·
+[Compound HTTP stage evidence](serving-design-derivation.md#route-measurement)
+
+The historical card compiler replay reached a changed property classification on the current
+source. Archived original 23 expects `schema:genre` in the scalar basis. The current
+Definitions rule assigns it to target-slotted relation evidence. Build the next card
+comparison from new owner outputs under the active release and treat the original replay
+only as old-version evidence.
+[Current property classification](../../../services/kernel/src/semantic/core/item-projection.ts)
+
+An embedded reader and durable store would also need to reproduce the deployed scoring
+snapshot, the publication/replay contract and the current Authority decision. Preserve the
+current physical scorer in the first comparison so any saved work can be attributed to the
+reader and publisher design. The existing two-term Book control shows that an ineligible
+document can reverse Book order while sampled aggregate refresh observations stay equal.
+Any exact continuation depends on the actual scoring reader alongside its order boundary.
+[Physical reader evidence](serving-design-derivation.md) ·
+[Rank-change control](../../../.temp/book-birth-guarded-settlement/reader-counterexample.test.ts)
+
 ## Ordinary Book qualification order
 
 The first product milestone is a clickable, correctly ranked page for title, tag and word count,
