@@ -87,7 +87,7 @@ export const SaveBookState: Story = {
 
     window.history.back();
     await atView(context, 'overview');
-    await expect(await state()).toHaveTextContent(planned);
+    await waitFor(async () => expect(await state()).toHaveTextContent(planned));
   },
 };
 
