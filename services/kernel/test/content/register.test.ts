@@ -251,6 +251,7 @@ if (process.argv.includes('--content-registration')) {
       'content_subject_thread',
       'content_author_item',
       'content_report_reporter',
+      'content_community_poll_ballot_locator',
       'content_creator_edition',
       'content_party_locator',
       'content_account_upload_index',

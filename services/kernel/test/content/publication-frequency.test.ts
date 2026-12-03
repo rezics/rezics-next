@@ -16,6 +16,13 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import type { Effect } from '../../src/events/effects.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createContentWorkModule } from '../../src/content/register.ts';
+import {
+  bindWorkApplication,
+  createNativeWorkPorts,
+  tryWorkApplication,
+  unbindWorkApplication,
+} from '../../src/work/adapters/index.ts';
+import { createWorkApplication } from '../../src/work/application/index.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/work/registry.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
@@ -183,16 +190,24 @@ async function startFrequencyWorker(fixture: FrequencyFixture) {
   });
   await DBOS.shutdown({ deregister: true });
   const client = await createWorkClient(databaseUrl, pool);
+  const previousWork = tryWorkApplication();
   let worker: Awaited<ReturnType<typeof composeWork>> | undefined;
   const effects: Effect[] = [];
   const stop = async () => {
     try {
       await worker?.shutdown();
     } finally {
-      await client.close();
+      try {
+        await client.close();
+      } finally {
+        if (previousWork) bindWorkApplication(previousWork);
+        else unbindWorkApplication();
+      }
     }
   };
   try {
+    // Each fixture owns one native composition and restores the process binding on exit.
+    bindWorkApplication(createWorkApplication(createNativeWorkPorts()));
     worker = await composeWork(
       [
         {
