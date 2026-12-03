@@ -171,7 +171,18 @@ test('the question author and Realm moderator manage the exact accepted reply on
     expect(await read(author)).toEqual(concealed);
     expect(await read(moderator)).toEqual({ selectionId: null, answer: null });
     expect(await read()).toEqual({ selectionId: null, answer: null });
-    expect((await open()).acceptedAnswer).toBeUndefined();
+    const concealedPage = await open();
+    expect(concealedPage.acceptedAnswer).toBeUndefined();
+    expect(concealedPage.replies.items.find(({ id }) => id === first.id)).toEqual({
+      id: first.id,
+      threadId,
+      route: routeOf(first.id),
+      parentId: null,
+      availability: 'withheld',
+      removed: true,
+      body: null,
+      sha256: null,
+    });
 
     // A current Realm moderator replaces the selection using the newly read reply revision.
     await fixture.command('/v1/roleGrants', {
