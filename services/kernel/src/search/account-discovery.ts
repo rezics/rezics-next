@@ -1,5 +1,9 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
-import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from './discovery-copy-intent.ts';
+import {
+  retainDiscoveryCopyIntent,
+  settleDiscoveryBookWithdrawal,
+  settleDiscoveryCopyIntent,
+} from './discovery-copy-intent.ts';
 import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
@@ -711,7 +715,7 @@ export function createDiscoveryProjection(options: {
     };
     const effects: DiscoveryWriteEffect<Action, Key>[] = [];
     const apply = async (client: PoolClient, index: string) => {
-      const pending: Action[] = [];
+      const pending: { action: Action; key: DiscoveryDocumentKey; bookWriteAttempt: string | null }[] = [];
       const withdrawals = new Map<Action, DiscoveryDocumentKey>();
       for (const action of actions) {
         live();
@@ -752,7 +756,9 @@ export function createDiscoveryProjection(options: {
         });
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
         if (copy.retained) {
-          pending.push(action);
+          if (key.kind === 'schema:Book' && action.op === 'index' && !copy.bookWriteAttempt)
+            throw new SearchUnavailableError('Discovery Book write attempt is unavailable');
+          pending.push({ action, key, bookWriteAttempt: copy.bookWriteAttempt });
           if (bookDelete) withdrawals.set(action, key);
           continue;
         }
@@ -777,12 +783,17 @@ export function createDiscoveryProjection(options: {
       }
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
-      const receipt = await writeDiscoveryActions(transport, registry, index, pending);
+      const receipt = await writeDiscoveryActions(
+        transport,
+        registry,
+        index,
+        pending.map(({ action }) => action),
+      );
       if (captureKey && pending.length > 0) {
         const bulk = receipt?.bulk;
         if (!record(bulk) || !Array.isArray(bulk.items) || bulk.items.length !== pending.length)
           throw new Error('Discovery repair has no exact native response');
-        for (const [offset, action] of pending.entries()) {
+        for (const [offset, { action }] of pending.entries()) {
           const item = bulk.items[offset];
           const result = record(item) ? item[action.op] : undefined;
           let evidence: DiscoveryRepairEffect['evidence'];
@@ -809,20 +820,17 @@ export function createDiscoveryProjection(options: {
       if (withdrawals.size > 0 && !(await discoveryPhysicalTargetMatches(transport, target)))
         throw new DiscoveryPhysicalTargetChangedError();
       if (held) {
-        for (const action of pending) await readDiscoveryRepairWinner(transport, index, action);
+        for (const { action } of pending) await readDiscoveryRepairWinner(transport, index, action);
         if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
         live();
         await client.query('BEGIN');
       }
       try {
-        for (const action of pending) {
+        for (const { action, key, bookWriteAttempt } of pending) {
           live();
           if (withdrawals.has(action)) continue;
-          const key = parseDiscoveryDocumentKey(registry, action.id);
-          await client.query(
-            `UPDATE search.discovery_copy SET settled=true WHERE route=$1 AND source_id=$2 AND prefix=$3 AND generation=$4 AND kind=$5 AND position=$6`,
-            [key.route, key.id, target.prefix, target.generation, key.kind, action.version.toString()],
-          );
+          if (!(await settleDiscoveryCopyIntent(client, key, target, action.version, bookWriteAttempt)))
+            throw new SearchUnavailableError('Discovery write intent changed before settlement');
         }
         for (const [action, key] of withdrawals)
           await settleDiscoveryBookWithdrawal(client, key, target, action.version);

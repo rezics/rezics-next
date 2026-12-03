@@ -188,6 +188,89 @@ test('Discovery can prepare versioned Book withdrawals while listing counts are 
   expect(await projection.prepareRepair(id, position)).toEqual(expected);
 });
 
+test('ordinary Discovery refuses a bulk acknowledgement after losing its Book write attempt', async () => {
+  const attempt = crypto.randomUUID();
+  const actionId = discoveryDocumentId(registry, book);
+  const applied: string[] = [];
+  const client = {
+    async query(sql: string, values: unknown[]) {
+      if (sql.startsWith('WITH home AS')) return { rows: [] };
+      if (sql.startsWith('SELECT pg_advisory_unlock')) return { rows: [{ unlocked: true }] };
+      if (sql.startsWith('SELECT index_uuid'))
+        return { rows: [{ index_uuid: target.uuid, incarnation: target.incarnation, state: 'active' }] };
+      if (sql.includes('WITH intent AS')) {
+        applied.push('intent');
+        return { rows: [{ retained: true, bookWriteAttempt: attempt }] };
+      }
+      if (sql.startsWith('UPDATE search.discovery_copy SET settled=true')) {
+        expect(values).toEqual([
+          book.route,
+          id,
+          target.prefix,
+          target.generation,
+          book.kind,
+          String(position),
+          attempt,
+        ]);
+        applied.push('settlement');
+        return { rowCount: 0 };
+      }
+      throw new Error('Unexpected Discovery SQL');
+    },
+    release() {},
+  };
+  const pool = { connect: async () => client } as unknown as Pool;
+  const base = engine(async () => {});
+  const canonical = discoveryIndexDefinition().mappings;
+  const mappings = { ...canonical, _meta: { ...canonical._meta, incarnation: target.incarnation } };
+  const search: OpenSearch = {
+    ...base,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      if (args[0] !== 'GET' || args[1] !== `/${index}`) return base.request<T>(...args);
+      return {
+        status: 200,
+        body: {
+          [index]: {
+            settings: { index: { uuid: target.uuid } },
+            mappings,
+          },
+        } as T,
+      };
+    },
+    async bulkRaw<T>() {
+      applied.push('visible');
+      return {
+        errors: false,
+        items: [
+          {
+            index: {
+              _index: index,
+              _id: actionId,
+              _version: String(position),
+              _seq_no: 1,
+              _primary_term: 1,
+              _shards: { total: 1, successful: 1, failed: 0 },
+              status: 201,
+              result: 'created',
+            },
+          },
+        ],
+      } as T;
+    },
+  };
+  const projection = createDiscoveryProjection({
+    pool,
+    search,
+    registry,
+    listing: { read: async () => new Map() },
+    target,
+  });
+  await expect(projection.project(partition, [book], position)).rejects.toThrow(
+    'Discovery write intent changed before settlement',
+  );
+  expect(applied).toEqual(['intent', 'visible', 'settlement']);
+});
+
 test('Discovery repair requalifies a Book withdrawal only after its exact delete is visible', async () => {
   const action = { op: 'delete', id: discoveryDocumentId(registry, book), version: position } as const;
   const steps: string[] = [];

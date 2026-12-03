@@ -103,14 +103,19 @@ a bounded visibility barrier for all serving copies and evidence that the added 
 leave room for effective publication. Coalesce ready waits by physical allocation and test lost acknowledgment,
 erasure and Book-view rotation with the original writer still active. [Native handoff control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/discovery-ack-visibility-native.log)
 
-A released writer also needs the identity of its exact retained intent. An
-unsettled copy can accept a replacement intent at the same external version.
+An unsettled copy can accept a replacement intent at the same external version.
 If the replacement fails before publication, the engine can still return the
-original exact winner. The current position-only settlement would then mark
-the replacement intent settled. The held session currently excludes that
-interleaving. Any split must compare a durable attempt identity when settling,
-including when a foreign credit edit changes the body at the same local
-position. [Same-version PostgreSQL control](../../../.temp/book-empty-credit-cut/settlement-control.log)
+original exact winner. A PostgreSQL control showed that the former position-only
+settlement would mark the replacement intent settled. The existing Discovery
+intent statement now assigns each Book index attempt its own UUID. The
+settlement statement requires that UUID on the unsettled row and a successful
+one-row update before the relay can advance. An older writer reopening the row
+clears the inherited UUID. Other Book write paths still retain their existing
+physical custody. The attempt check uses the existing intent and settlement
+submissions. A split still needs to re-establish physical allocation custody
+and prove visibility across serving copies before settlement.
+[Same-version counterexample](../../../.temp/book-empty-credit-cut/settlement-control.log) ·
+[Native settlement control](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
 
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for

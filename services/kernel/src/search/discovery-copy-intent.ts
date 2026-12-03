@@ -29,20 +29,23 @@ export async function settleDiscoveryBookWithdrawal(
   });
 }
 
+type CopyKey = { route: number; id: string; kind: string };
+type CopyTarget = { prefix: string; generation: number };
 type DiscoveryCopy = {
   retained: boolean;
   position: string;
   revision: string;
   settled: boolean;
   deleted: boolean;
+  bookWriteAttempt: string | null;
 };
 
 /** Take the copy high water under the physical writer's existing custody. A refusal
  * returns the original row in the same statement so callers can grade replay exactly. */
 export async function retainDiscoveryCopyIntent(
   client: Pick<PoolClient, 'query'>,
-  { route, id, kind }: { route: number; id: string; kind: string },
-  { prefix, generation }: { prefix: string; generation: number },
+  { route, id, kind }: CopyKey,
+  { prefix, generation }: CopyTarget,
   {
     position,
     revision,
@@ -66,8 +69,10 @@ export async function retainDiscoveryCopyIntent(
   const { rows } = await client.query<DiscoveryCopy>(
     `WITH intent AS (
        INSERT INTO search.discovery_copy AS copy
-         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,$10::jsonb,
+         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_write_attempt,
+          book_rank_filter,book_rank_previous_filter)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,
+         CASE WHEN $5='schema:Book' AND NOT $8 THEN gen_random_uuid() END, $10::jsonb,
          CASE WHEN $12::boolean AND search.book_rank_filter_excludes($10::jsonb) THEN (
            SELECT $11::jsonb FROM semantic.subject s CROSS JOIN dbos.workflow_writer_fence_domain restore
            WHERE (s.route,s.subject_id,s.type)=($1,$2,'schema:Book') AND restore.singleton
@@ -85,6 +90,7 @@ export async function retainDiscoveryCopyIntent(
        SET position=EXCLUDED.position,revision=GREATEST(copy.revision,EXCLUDED.revision),
            deleted=EXCLUDED.deleted,settled=false,book_withdrawal_epoch=NULL,book_withdrawal_position=NULL,
            book_withdrawal_revision=NULL,book_withdrawal_command=NULL,
+           book_write_attempt=EXCLUDED.book_write_attempt,
            book_rank_filter=EXCLUDED.book_rank_filter,
            book_rank_previous_filter=CASE
              WHEN copy.settled THEN CASE WHEN copy.deleted THEN $11::jsonb ELSE copy.book_rank_filter END
@@ -96,11 +102,11 @@ export async function retainDiscoveryCopyIntent(
          AND (EXCLUDED.revision=0 OR copy.revision<=EXCLUDED.revision)
          AND (copy.position<>EXCLUDED.position OR NOT copy.deleted OR EXCLUDED.deleted)
          AND (copy.position<>EXCLUDED.position OR NOT copy.settled OR $9::boolean)
-       RETURNING true AS retained,position::text,revision::text,settled,deleted
+       RETURNING true AS retained,position::text,revision::text,settled,deleted,book_write_attempt::text AS "bookWriteAttempt"
      )
      SELECT * FROM intent
      UNION ALL
-     SELECT false,position::text,revision::text,settled,deleted FROM search.discovery_copy
+     SELECT false,position::text,revision::text,settled,deleted,NULL::text FROM search.discovery_copy
      WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)
        AND NOT EXISTS (SELECT FROM intent)`,
     [
@@ -119,4 +125,23 @@ export async function retainDiscoveryCopyIntent(
     ],
   );
   return rows[0];
+}
+
+/** The caller holds physical writer custody and has qualified the visible effect.
+ * A later Book intent can reuse the external version, so match its exact attempt. */
+export async function settleDiscoveryCopyIntent(
+  client: Pick<PoolClient, 'query'>,
+  { route, id, kind }: CopyKey,
+  { prefix, generation }: CopyTarget,
+  position: bigint,
+  bookWriteAttempt: string | null,
+): Promise<boolean> {
+  const result = await client.query(
+    `UPDATE search.discovery_copy SET settled=true
+     WHERE (route,source_id,prefix,generation,kind,position)=($1,$2,$3,$4,$5,$6)
+       AND NOT settled
+       AND (kind <> 'schema:Book' OR book_write_attempt=$7::uuid)`,
+    [route, id, prefix, generation, kind, String(position), bookWriteAttempt],
+  );
+  return result.rowCount === 1;
 }

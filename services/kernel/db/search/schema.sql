@@ -476,6 +476,19 @@ END $$;
 
 
 --
+-- Name: clear_inherited_discovery_book_write_attempt(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.clear_inherited_discovery_book_write_attempt() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.book_write_attempt := NULL;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: clear_settled_relay_intent(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2883,6 +2896,7 @@ CREATE TABLE search.discovery_copy (
     book_withdrawal_position bigint,
     book_withdrawal_revision bigint,
     book_withdrawal_command bigint,
+    book_write_attempt uuid,
     book_rank_revision bigint,
     book_rank_filter jsonb,
     book_rank_previous_filter jsonb,
@@ -5970,6 +5984,13 @@ CREATE TRIGGER discovery_book_rank_copy_update BEFORE UPDATE ON search.discovery
 --
 
 CREATE TRIGGER discovery_book_rank_unknown_writer AFTER INSERT OR DELETE OR UPDATE ON search.identity_receiving_native_pending FOR EACH ROW EXECUTE FUNCTION search.mark_discovery_book_rank_unknown_writer();
+
+
+--
+-- Name: discovery_copy discovery_book_write_attempt_update; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_write_attempt_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((new.kind = 'schema:Book'::text) AND (NOT new.settled) AND (new.book_write_attempt = old.book_write_attempt))) EXECUTE FUNCTION search.clear_inherited_discovery_book_write_attempt();
 
 
 --

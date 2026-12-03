@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
-import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
+import {
+  retainDiscoveryCopyIntent,
+  settleDiscoveryBookWithdrawal,
+  settleDiscoveryCopyIntent,
+} from '../../src/search/discovery-copy-intent.ts';
 import { lockDiscoveryReplacement, reserveDiscoveryReplacement } from '../../src/search/discovery-replacement.ts';
 
 test('retains the native Discovery intent and returns the original high water on refusal', async () => {
@@ -16,8 +20,6 @@ test('retains the native Discovery intent and returns the original high water on
   const bookPosition = 9007199254740993n;
   const intent = (key: typeof book, position: bigint, revision = 0n, deleted = false, repair = false) =>
     retainDiscoveryCopyIntent(client, key, target, { position, revision, deleted, repair });
-  const settled = (id: string) =>
-    client.query('UPDATE search.discovery_copy SET settled=true WHERE source_id=$1 AND prefix=$2', [id, target.prefix]);
   const authorityRevision = async () =>
     (
       await client.query<{ revision: string }>(
@@ -29,23 +31,55 @@ test('retains the native Discovery intent and returns the original high water on
   try {
     await client.query('BEGIN');
     const created = { retained: true, position: String(bookPosition), revision: '0', deleted: false, settled: false };
-    expect(await intent(book, bookPosition)).toEqual(created);
-    expect(await intent(book, bookPosition)).toEqual(created); // An unsettled dispatch can be retried.
-    await settled(book.id);
+    const initial = await intent(book, bookPosition);
+    const retry = await intent(book, bookPosition);
+    expect(initial).toEqual({ ...created, bookWriteAttempt: expect.any(String) });
+    expect(retry).toEqual({ ...created, bookWriteAttempt: expect.any(String) });
+    expect(retry?.bookWriteAttempt).not.toBe(initial?.bookWriteAttempt);
+    expect(await settleDiscoveryCopyIntent(client, book, target, bookPosition, initial?.bookWriteAttempt ?? null)).toBe(
+      false,
+    );
+    expect(await settleDiscoveryCopyIntent(client, book, target, bookPosition, retry?.bookWriteAttempt ?? null)).toBe(
+      true,
+    );
     const settledRevision = await authorityRevision();
-    expect(await intent(book, bookPosition)).toEqual({ ...created, retained: false, settled: true });
+    expect(await intent(book, bookPosition)).toEqual({
+      ...created,
+      retained: false,
+      settled: true,
+      bookWriteAttempt: null,
+    });
     expect(await intent(book, bookPosition - 1n, 0n, true, true)).toEqual({
       ...created,
       retained: false,
       settled: true,
+      bookWriteAttempt: null,
     });
     expect(await authorityRevision()).toBe(settledRevision);
-    expect(await intent(book, bookPosition, 0n, false, true)).toEqual(created);
+    const repair = await intent(book, bookPosition, 0n, false, true);
+    expect(repair).toEqual({ ...created, bookWriteAttempt: expect.any(String) });
+    await client.query(
+      `UPDATE search.discovery_copy SET settled=false
+       WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)`,
+      [book.route, book.id, target.prefix, target.generation, book.kind],
+    );
+    const afterOldWriter = await client.query(
+      'SELECT book_write_attempt FROM search.discovery_copy WHERE source_id=$1 AND prefix=$2',
+      [book.id, target.prefix],
+    );
+    expect(afterOldWriter.rows).toEqual([{ book_write_attempt: null }]);
+    expect(await settleDiscoveryCopyIntent(client, book, target, bookPosition, repair?.bookWriteAttempt ?? null)).toBe(
+      false,
+    );
 
-    const removed = { ...created, deleted: true, position: String(bookPosition + 1n) };
+    const removed = { ...created, deleted: true, position: String(bookPosition + 1n), bookWriteAttempt: null };
     expect(await intent(book, bookPosition + 1n, 0n, true)).toEqual(removed);
     expect(await intent(book, bookPosition + 1n, 0n, false, true)).toEqual({ ...removed, retained: false });
-    expect(await intent(book, bookPosition + 2n)).toEqual({ ...created, position: String(bookPosition + 2n) });
+    expect(await intent(book, bookPosition + 2n)).toEqual({
+      ...created,
+      position: String(bookPosition + 2n),
+      bookWriteAttempt: expect.any(String),
+    });
 
     expect(await intent(account, 11n, 7n)).toMatchObject({ retained: true, position: '11', revision: '7' });
     expect(await intent(account, 12n, 6n)).toMatchObject({ retained: false, position: '11', revision: '7' });
