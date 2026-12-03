@@ -101,11 +101,11 @@ Source `26819a5889259` places the installed listing witness before unrelated org
 managed run reached three browser sign-ins and exited 137 at its 8 GiB limit, with no Back verdict.
 `24ea4b44c4cb3` publishes the isolated case with the necessary owner and anonymous contexts. B `mx77ohpq-3e02c905`
 on `86133bee9fb7` saved the owner's profile, seeded the public Collections and opened the named profile URL with
-HTTP 200 in an independent anonymous context. The expected public profile heading did not appear, so the run
-never reached Back, cursor withdrawal or direct reopening. Web owns the named-route diagnosis. A separate source
-review found no Profile-listing reread on persisted pageshow. Chrome history restoration via BFCache remains
-unverified and has a distinct witness
-requirement. [Browser restoration behavior](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
+HTTP 200 in an independent anonymous context. The witness waited for the profile name as the page heading and
+stopped before Back, cursor withdrawal or direct reopening. `f57695b3feac` now checks the named Collections
+heading and the link to the exact public profile, and retains those downstream checks for the next run.
+A separate source review found no Profile-listing reread on persisted pageshow. Chrome history restoration via
+BFCache has a distinct witness requirement. [Browser restoration behavior](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
@@ -272,10 +272,11 @@ a real cut, offline editing and a closed-page reopen. The revised installed witn
 mounted preparation and a saved bookmark before cutting transport. It requires the same address after the
 cut and checks the exact title and body after closing the authoring page.
 
-B `mx77d3dv-6b18aa9e` on `c4478cb92083` reached the standalone shell after closing the original authoring page.
-It unlocked the exact bookmark and read the same block with the saved first edit. The next suffix landed inside a
-wrapped paragraph after the witness used `End`. Studio owns the caret diagnosis. The epoch, second account,
-conflict and revocation checks were still ahead of that stop.
+Host B `mx77d3dv-6b18aa9e` on `c4478cb92083` reopened the exact bookmark after the real cut and restored
+the original block and first offline edit. The second edit exposed a witness input error at phone width.
+The End key moved to the end of the clicked visual line. At 390 pixels, a focused Chromium replay of the
+revised helper used Control+End to reach the single paragraph's text end and preserved the exact body and
+block. The epoch, Bob, conflict and revocation steps need the next installed run.
 
 ### CI-STUDIO-04 · Column draft navigation focus and names · verified
 

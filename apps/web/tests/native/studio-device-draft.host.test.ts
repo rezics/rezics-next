@@ -91,8 +91,19 @@ async function setStudioTransport(context: BrowserContext, origin: string, offli
 }
 
 async function addText(page: Page, suffix: string) {
-  await paragraph(page).click();
-  await page.keyboard.press('End');
+  const block = paragraph(page);
+  await block.click();
+  // This fixture has one paragraph. Control+End reaches its text end across visual line wraps.
+  await page.keyboard.press('Control+End');
+  const atEnd = await block.evaluate((node) => {
+    const selection = node.ownerDocument.getSelection();
+    if (!selection?.isCollapsed || !selection.focusNode || !node.contains(selection.focusNode)) return false;
+    const tail = node.ownerDocument.createRange();
+    tail.selectNodeContents(node);
+    tail.setStart(selection.focusNode, selection.focusOffset);
+    return tail.toString() === '';
+  });
+  expect(atEnd, 'Chromium caret at the end of the fixture paragraph').toBe(true);
   await page.keyboard.insertText(suffix);
 }
 
