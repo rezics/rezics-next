@@ -1,9 +1,9 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
-import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -15,10 +15,8 @@ import { libraryWorkModule } from '../../src/library/work-module.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/work/registry.ts';
-import type { AccountActor } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import { decodeCursor, encodeCursor } from '../../src/tokens/cursor.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { testKernel, registerTestClient } from '../support/test-kernel.ts';
@@ -193,7 +191,7 @@ beforeAll(async () => {
       id,
       await new SignJWT({
         client_id: 'web',
-        scope: scopes.join(' '),
+        scope: (id === owner ? [...scopes, 'access:grant', 'subject:create'] : scopes).join(' '),
         authn_epoch: 1,
         auth_time: Math.floor(Date.now() / 1000),
         amr: ['pwd'],
@@ -209,24 +207,22 @@ beforeAll(async () => {
   }
   await bootstrapGovernance(db.pool, owner);
   await json(await request('POST', '/v1/platform/exposure/collections:open'), 200);
-  const requestKey = randomUUID();
-  const actor: AccountActor = {
-    kind: 'account',
-    accountId: owner,
-    clientId: 'web',
-    scopes,
-    requestedBy: null,
-    authnEpoch: 1,
-  };
-  const subject = await createSubject(db.pool, {
-    actor,
-    target: subjectTarget(routeKey, owner, requestKey),
-    idempotencyKey: requestKey,
-    digest: createHash('sha256').update(requestKey).digest(),
-    item: { type: 'schema:Book', labels: { en: 'Collection HTTP subject' } },
-    release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
-  });
+  await json(
+    await request('POST', '/v1/grants', {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: owner },
+      actions: ['subject:create'],
+      valid: '(,)',
+    }),
+    201,
+  );
+  const subject = await json<{ subject: { id: string } }>(
+    await request('POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels: { en: 'Collection HTTP subject' },
+    }),
+    201,
+  );
   subjectId = subject.subject.id;
   // The command module owns a second real pool. Include its SQL in the shared capture.
   const NativePool = pg.Pool;
