@@ -28,6 +28,7 @@ type Evidence = {
   sharedBrowser?: boolean;
   separateAnonymousContext?: boolean;
   ownerClosedBeforeBack?: boolean;
+  namedView?: { path: string; status: number | null };
   admittedCursor?: string;
   publicCollection?: { path: string; status: number | null };
   back?: { path: string; collectionInDocument: boolean };
@@ -76,7 +77,7 @@ async function verifyWithdrawal(stack: NativeWebStack, auth: NativeAuthStack, ev
     const collectionId = await createPublicCollection(stack, collectionTitle, description);
     const collectionPath = `/en/collections/${encodeURIComponent(collectionId)}`;
 
-    evidence.stage = 'open the admitted continuation in an independent anonymous context';
+    evidence.stage = 'open the named Profile Collections view in an independent anonymous context';
     const anonymous = await auth.newContext('anonymous');
     try {
       const browser = journey.context.browser();
@@ -91,8 +92,16 @@ async function verifyWithdrawal(stack: NativeWebStack, auth: NativeAuthStack, ev
       const collectionHeading = observer.getByRole('heading', { level: 1, name: collectionTitle, exact: true });
 
       const namedView = `${profileHref}/collections`;
-      expect((await settledPage(observer, namedView))?.status()).toBe(200);
-      await profileHeading.waitFor();
+      const namedResponse = await settledPage(observer, namedView);
+      evidence.namedView = { path: pathOf(observer.url()), status: namedResponse?.status() ?? null };
+      expect(evidence.namedView.status).toBe(200);
+      expect(observer.url()).toBe(namedView);
+      const viewHeading = observer.locator('[data-slot="view-heading"]');
+      await viewHeading.getByRole('heading', { level: 1, name: 'Collections', exact: true }).waitFor();
+      const profileLink = viewHeading.getByRole('link', { name: nativeProfileName, exact: true });
+      expect(await profileLink.getAttribute('href')).toBe(pathOf(profileHref));
+
+      evidence.stage = 'open the admitted continuation in the same anonymous context';
       const next = listed.getByRole('link', { name: 'Next page', exact: true });
       const nextHref = await next.getAttribute('href');
       if (!nextHref) throw new Error('The admitted Profile Collections window has no continuation link');

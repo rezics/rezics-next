@@ -106,6 +106,28 @@ NATIVE_WEB_BUNDLED_CLIENT=prebuild \
   bun scripts/check.ts --host --test-name-pattern '^CI-QA-02 ' tests/native/first-public-community.host.test.ts
 ```
 
+## Settled timed auction participant readback
+
+CI-ECON-05 runs one zero-fee points auction on its own test book and item home. Kernel accepts the seller's
+listing and two sealed bids. The fixture lets the native cutoff pass, drives custody and funds settlement, and
+replays the retained result. It checks one completed trade, one item generation advance and exact Wallet postings.
+The installed Web then opens the same lot from seller, winner and loser receipts in independent signed-in sessions.
+The winner reads the transferred item generation and single capture, the loser reads the full release, and an
+unrelated account cannot open the closed lot. The same account loses panel admission after grant revocation.
+
+The [native auction cases](../../../../services/kernel/test/economy/auction-native.test.ts) retain the no-sale and
+late-cancel controls. The [seller Storybook](../../src/stories/commerce/economy/item-auctions.stories.tsx) retains
+listing and cancellation interaction coverage.
+
+From `apps/web`, select this case independently through the managed Web host lane.
+
+```sh
+NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun scripts/check-placement.ts -- \
+  bun scripts/check.ts --host --test-name-pattern '^CI-ECON-05 settled timed auction keeps item delivery and participant receipts exact$' \
+  tests/native/economy-auction-readback.host.test.ts
+```
+
 ## Library Everything continuation
 
 The W17 case opts into Collection filters when it runs against a prebuilt Worker.
