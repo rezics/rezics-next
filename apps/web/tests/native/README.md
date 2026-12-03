@@ -8,7 +8,8 @@ a 390-pixel touch viewport, the browser actors join the same Realm, publish a qu
 and accept the first reply. Its author edits the Post after acceptance. The asker's reply notification reaches the
 current Post, while the Answered Board follows up to six exposed Next links to the exact Thread and opens the
 immutable accepted revision. Each return preserves its list, including the Answered cursor and row. If the case
-fails, the receipt identifies the fixed Board, exact row, revision, or return operation.
+fails, the receipt identifies the actor and operation during sign-in or the fixed Board, exact row, revision,
+or return operation.
 
 From `apps/web`, build the Worker before starting the native stack. Return the scoped evidence with the run.
 
