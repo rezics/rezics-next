@@ -369,6 +369,7 @@ export function createDefaultDiscoverySearch(
               producers,
               activeGeneration.metadataKinds,
               enrollmentOnly || book ? 'population' : undefined,
+              book ? 'overlap' : undefined,
             );
       const missingKinds = activeGeneration.metadataKinds.filter((kind) => !ownerAdapters.metadataProducers[kind]);
       if (missingKinds.length) {

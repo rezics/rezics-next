@@ -50,7 +50,10 @@ parent text cannot affect matching, exclusion, ranking or displayed summaries.
 The first page of an exact Book query on a published Book view admits the view's metadata owners before capture.
 It observes other metadata owners while the native reader captures and ranks the page. Their current omission
 states and order still enter the response and the registry digest carried by both cursor types. A request with a
-cursor checks the full current registry before using its retained observation.
+cursor checks the full current registry before using its retained observation. Within each Book serving group the
+fixed Collection, Review and Space readiness reads can overlap. Search settles the whole group and classifies its
+results in the declared kind order before using them. A failed observation still refuses the page. Maintenance
+keeps its existing observation schedule.
 
 `kind` applies to every registered kind. `type` and semantic statement predicates apply to Subject kinds only.
 For a kind outside a leaf's declared domain, both truth polarities remain unproved: a Subject-only leaf and its

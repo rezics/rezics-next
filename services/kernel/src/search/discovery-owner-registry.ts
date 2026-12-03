@@ -5,6 +5,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { DiscoveryGeneration } from './generations.ts';
 import {
   classifyDiscoveryMetadataProducers,
+  type DiscoveryReadinessSchedule,
   SECOND_SCOPE_PUBLIC_METADATA_KINDS,
   type DiscoveryCapabilityWitnesses,
   type DiscoveryProducerOmission,
@@ -195,8 +196,14 @@ export async function resolveDiscoveryOwnerAdapters(
   producers: DiscoveryOwners,
   publishedKinds?: readonly string[],
   purpose?: 'population',
+  schedule?: DiscoveryReadinessSchedule,
 ): Promise<ResolvedDiscoveryOwnerAdapters> {
-  const classification = await classifyDiscoveryMetadataProducers(producers.metadataProducers, purpose);
+  const classification = await classifyDiscoveryMetadataProducers(
+    producers.metadataProducers,
+    purpose,
+    undefined,
+    schedule,
+  );
   const published = publishedKinds === undefined ? undefined : new Set(publishedKinds);
   const available = new Set(
     classification.availableKinds.filter((kind) => published === undefined || published.has(kind)),
@@ -215,11 +222,21 @@ export async function resolveFirstBookDiscoveryOwners(producers: DiscoveryOwners
   const published = new Set(publishedKinds);
   const inView = SECOND_SCOPE_PUBLIC_METADATA_KINDS.filter((kind) => published.has(kind));
   const outsideView = SECOND_SCOPE_PUBLIC_METADATA_KINDS.filter((kind) => !published.has(kind));
-  const required = await classifyDiscoveryMetadataProducers(producers.metadataProducers, 'population', inView);
+  const required = await classifyDiscoveryMetadataProducers(
+    producers.metadataProducers,
+    'population',
+    inView,
+    'overlap',
+  );
   return {
     ...bindDiscoveryOwnerAdapters(producers, new Set(required.availableKinds), required.witnesses),
     async observeOmittedKinds() {
-      const outside = await classifyDiscoveryMetadataProducers(producers.metadataProducers, 'population', outsideView);
+      const outside = await classifyDiscoveryMetadataProducers(
+        producers.metadataProducers,
+        'population',
+        outsideView,
+        'overlap',
+      );
       return discoveryOmissions([...required.omittedKinds, ...outside.omittedKinds], outside.availableKinds);
     },
   };

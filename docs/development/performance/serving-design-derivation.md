@@ -1341,6 +1341,16 @@ page, with two preceding cursorless restarts. Withdrawal recovery failed in the 
 That revision's recovery experiment was reverted. These readings price one historical fixture.
 [Second HTTP receipt](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-reconcile-current-7bb57451beb3.log#L121)
 
+The six-Book allocation included Review and Space. Those owners use independent database reads,
+and both first-page admission and cursor resume used to await Review before starting Space.
+Book serving now overlaps readiness within the fixed owner group. The controlled test holds
+Review while Space starts and completes, then confirms admission still waits for Review and
+preserves the same omissions and Space witness. Resume still checks the current registry before
+using the retained PIT. This overlaps waiting and may increase simultaneous pool demand.
+Installed HTTP latency and useful throughput remain open.
+[Serving owner registry](../../../services/kernel/src/search/discovery-owner-registry.ts) ·
+[Ordering and witness control](../../../services/kernel/test/search/second-scope-generations.test.ts)
+
 The historical Search-only 150/s cell refused 41.3% of originals before scored search and was
 already near its capacity bound from permit residence. Improving ranked execution alone cannot
 account for the gap in the HTTP trace or that cell. The cross-home positive-insertion control
