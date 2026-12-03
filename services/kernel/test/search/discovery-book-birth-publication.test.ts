@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fixture } from '../semantic/support/public-filter-source.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
+import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { absentBookRankFilter } from '../../src/search/discovery-book-rank-filter.ts';
@@ -12,7 +13,12 @@ import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { discoveryIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
-test('normal Book creation publishes an empty predecessor only on its first proved native copy', async () => {
+test.each(['ordinary', 'superseded'] as const)(
+  'Book birth retains its original copy proof through %s publication',
+  publish,
+);
+
+async function publish(mode: 'ordinary' | 'superseded') {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
   const pool = f.db.pool;
   const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
@@ -40,7 +46,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
     const key = { owner: 'semantic', kind: 'schema:Book', route, id } as const;
     const births = await q(
       `SELECT position::text,epoch FROM core.outbox
-       WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.created.v1'`,
+     WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.created.v1'`,
       home,
       id,
     );
@@ -48,7 +54,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
     const through = BigInt(births.rows[0]!.position);
     await q(
       `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
-       VALUES($1,$2,CASE WHEN $4::bigint=0 THEN NULL ELSE $3::integer END,$4)`,
+     VALUES($1,$2,CASE WHEN $4::bigint=0 THEN NULL ELSE $3::integer END,$4)`,
       home,
       consumer,
       births.rows[0]!.epoch,
@@ -56,7 +62,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
     );
     await q(
       `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds)
-       VALUES($1,1,$2,$3,'active',ARRAY['schema:Book'])`,
+     VALUES($1,1,$2,$3,'active',ARRAY['schema:Book'])`,
       target.prefix,
       target.uuid,
       target.incarnation,
@@ -65,7 +71,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
       (
         await q(
           `SELECT book_rank_previous_filter AS previous,book_rank_filter AS planned,settled,position::text
-           FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')`,
+         FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')`,
           route,
           id,
           target.prefix,
@@ -74,16 +80,60 @@ test('normal Book creation publishes an empty predecessor only on its first prov
     const before = await liveCut();
     assert.ok(before);
     let writes = 0;
+    let refreshes = 0;
+    let parked = false;
+    let applied: { _id: string; _index: string; _version: string; _source: unknown } | undefined;
+    const checkpoint = async () =>
+      (
+        await q(
+          'SELECT position::text FROM core.consumer_checkpoint WHERE (partition_no,consumer)=($1,$2)',
+          home,
+          consumer,
+        )
+      ).rows[0]?.position;
+    const writersAvailable = async () =>
+      (
+        await q(
+          'SELECT pg_try_advisory_xact_lock(hashtext($1),$2::integer) AS home, pg_try_advisory_xact_lock(hashtextextended($1,0)) AS generation',
+          index,
+          home,
+        )
+      ).rows[0];
     const search: OpenSearch = {
       bulk: noRead,
       async request<T>(method: string, path: string, body?: unknown) {
         if (method === 'GET' && path === '/' + index)
           return {
             status: 200,
-            body: { [index]: { mappings: mapping, settings: { index: { uuid: target.uuid } } } } as T,
+            body: {
+              [index]: {
+                mappings: mapping,
+                settings: { index: { uuid: target.uuid, number_of_shards: '1', number_of_replicas: '0' } },
+              },
+            } as T,
           };
         if (method === 'GET' && path === '/' + index + '/_mapping')
           return { status: 200, body: { [index]: { mappings: mapping } } as T };
+        if (method === 'POST' && path === '/' + index + '/_refresh') {
+          refreshes++;
+          assert.ok(applied);
+          const recovering = writes === 2;
+          assert.equal(parked, !recovering);
+          assert.deepEqual(await writersAvailable(), { home: !recovering, generation: !recovering });
+          assert.equal(await checkpoint(), String(through - 1n));
+          assert.equal((await copy())?.settled, false);
+          if (mode === 'superseded' && !recovering) {
+            const replaced = await q(
+              `UPDATE search.discovery_copy SET book_write_attempt=gen_random_uuid()
+             WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book') AND NOT settled`,
+              route,
+              id,
+              target.prefix,
+            );
+            assert.equal(replaced.rowCount, 1);
+          }
+          return { status: 200, body: { _shards: { total: 1, successful: 1, failed: 0 } } as T };
+        }
         if (method === 'POST' && path === '/' + index + '/_analyze') {
           const { text } = body as { text: string[] };
           let offset = 0;
@@ -100,13 +150,22 @@ test('normal Book creation publishes an empty predecessor only on its first prov
           return { status: 200, body: { tokens } as T };
         }
         if (method === 'POST' && path === '/' + index + '/_search') {
-          // The new Book does not have any indexed credit dependents.
+          const ids = (body as { query: { ids?: { values: string[] } } }).query.ids;
+          if (ids) {
+            assert.ok(applied);
+            assert.deepEqual(ids.values, [applied._id]);
+            assert.equal(refreshes, writes);
+            assert.equal(parked, false);
+            assert.deepEqual(await writersAvailable(), { home: false, generation: false });
+            assert.equal((await copy())?.settled, false);
+            assert.equal(await checkpoint(), String(through - 1n));
+          }
           return {
             status: 200,
             body: {
               timed_out: false,
               _shards: { total: 1, successful: 1, failed: 0, skipped: 0 },
-              hits: { hits: [], total: { value: 0, relation: 'eq' } },
+              hits: { hits: ids ? [applied] : [], total: { value: ids ? 1 : 0, relation: 'eq' } },
             } as T,
           };
         }
@@ -114,7 +173,9 @@ test('normal Book creation publishes an empty predecessor only on its first prov
       },
       async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
         writes++;
-        assert.equal(options?.query?.refresh, 'wait_for');
+        assert.equal(options?.query?.refresh, 'false');
+        assert.equal(parked, false);
+        assert.deepEqual(await writersAvailable(), { home: false, generation: false });
         const [metadata, document] = body
           .trim()
           .split('\n')
@@ -125,6 +186,36 @@ test('normal Book creation publishes an empty predecessor only on its first prov
         assert.deepEqual(staged?.planned?.wordCount, []);
         assert.equal(staged?.settled, false);
         assert.deepEqual(await liveCut(), before);
+        const effect = {
+          _id: metadata.index._id,
+          _index: index,
+          _version: String(metadata.index.version),
+          _source: document,
+        };
+        if (writes === 2) {
+          assert.equal(mode, 'superseded');
+          assert.deepEqual(applied, effect);
+          return {
+            errors: true,
+            items: [
+              {
+                index: {
+                  _index: index,
+                  _id: metadata.index._id,
+                  status: 409,
+                  error: {
+                    index,
+                    index_uuid: target.uuid,
+                    shard: '0',
+                    type: 'version_conflict_engine_exception',
+                    reason: 'same version already applied',
+                  },
+                },
+              },
+            ],
+          } as T;
+        }
+        applied = effect;
         return {
           errors: false,
           items: [
@@ -169,9 +260,31 @@ test('normal Book creation publishes an empty predecessor only on its first prov
         },
       },
     });
-    const replay = await createDiscoveryIndexer(pool, projection, consumer).run(home);
+    const relay = createDiscoveryIndexer(pool, projection, consumer);
+    const run = () =>
+      withRelayTransportParking(
+        pool,
+        async (send) => {
+          assert.equal(parked, false);
+          parked = true;
+          try {
+            return await send();
+          } finally {
+            parked = false;
+          }
+        },
+        () => relay.run(home),
+      );
+    if (mode === 'superseded') {
+      await assert.rejects(run(), /Discovery write intent changed before settlement/);
+      assert.equal(await checkpoint(), String(through - 1n));
+      assert.equal((await copy())?.settled, false);
+    }
+    const replay = await run();
     assert.equal(replay.status, 'read');
-    assert.equal(writes, 1);
+    assert.equal(writes, mode === 'superseded' ? 2 : 1);
+    assert.equal(refreshes, writes);
+    assert.ok(BigInt(await checkpoint()) >= through);
     const recorded = await copy();
     assert.ok(recorded?.settled);
     assert.equal(recorded?.previous, null);
@@ -194,7 +307,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
         (
           await client.query(
             `SELECT book_rank_previous_filter AS previous FROM search.discovery_copy
-             WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,$4)`,
+           WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,$4)`,
             [route, id, prefix, key.kind],
           )
         ).rows;
@@ -215,7 +328,7 @@ test('normal Book creation publishes an empty predecessor only on its first prov
       assert.deepEqual(await previous(populatedTarget.prefix), [{ previous: absentBookRankFilter }]);
 
       await client.query(`UPDATE dbos.workflow_writer_fence_domain SET
-        revision=revision+1,restore_generation=gen_random_uuid() WHERE singleton`);
+      revision=revision+1,restore_generation=gen_random_uuid() WHERE singleton`);
       assert.ok(
         (await retainDiscoveryCopyIntent(client, key, restoreTarget, { ...intent, bookBirth: true }))?.retained,
       );
@@ -240,4 +353,4 @@ test('normal Book creation publishes an empty predecessor only on its first prov
   } finally {
     await f.close();
   }
-});
+}

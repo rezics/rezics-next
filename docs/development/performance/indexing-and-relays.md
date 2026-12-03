@@ -160,6 +160,27 @@ measure refresh work and complete publication before changing the writer.
 [Existing whole-shard checkpoint](../../../services/kernel/src/search/public-filter-repair-checkpoint.ts) ·
 [Controlled winner and placement observations](../../../.temp/book-discovery-opening-admission/visibility-control.log)
 
+The ordinary single-primary Book birth path now splits after a validated positive bulk
+application. It releases the database session and both writer locks before yielding the
+relay grant during the refresh. A publisher shares one refresh across acknowledgments
+already waiting at dispatch and spaces explicit starts by the installed 100 ms refresh
+interval. A later acknowledgment needs its own barrier. The publisher reacquires its
+home and physical generation, checks the one-copy topology and exact searchable version
+and body, then settles the original attempt UUID. Core advances the original checkpoint
+after this completes. Replicated allocations use the existing visibility path. A version
+conflict recovers under the existing writer custody and verifies every sibling if the bulk
+used deferred visibility.
+
+The focused native control exercises Create, its outbox, the ordinary projector and the
+original checkpoint with a scripted OpenSearch transport. Both advisory locks were
+available during the parked refresh and held during application and verification.
+A same-version replacement attempt prevented settlement despite a matching engine
+readback. The subsequent replay recovered that exact visible winner and advanced.
+The change adds an independent reacquisition and exact winner read. Its net installed
+refresh cost, publication freshness and mixed-request throughput remain open.
+[Book birth publisher control](../../../services/kernel/test/search/discovery-book-birth-publication.test.ts) ·
+[Refresh cohort control](../../../services/kernel/test/search/discovery-book-visibility.test.ts)
+
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for
 lower durable input rate and worse per-route service.
