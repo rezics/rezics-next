@@ -53,10 +53,12 @@ export function CollectionMemberSummary({
   member,
   listPresentations,
   comparisonDefinitions,
+  showNote = true,
 }: {
   member: CollectionReadMember;
   listPresentations?: CollectionListPresentations | undefined;
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
+  showNote?: boolean;
 }) {
   if (!member.subject) return <p className="text-sm text-muted-foreground">{m.library_subject_unavailable()}</p>;
   const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, getLocale());
@@ -94,13 +96,27 @@ export function CollectionMemberSummary({
         )}
         {facts.length && comparisonDefinitions === undefined ? <p>{m.catalogue_context_unavailable()}</p> : null}
       </div>
-      {member.note ? (
+      {showNote && member.note ? (
         <p data-collection-note-available className="line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]">
           <span className="sr-only">{m.collection_reading_note_available()} </span>
           {member.note}
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: string; heading?: 'h3' | 'h4' }) {
+  return (
+    <section className="min-w-0 space-y-2 border-t border-border pt-4">
+      <Heading className="font-medium">{m.collection_reading_note()}</Heading>
+      <p
+        data-slot="collection-member-note"
+        className="min-w-0 max-w-full whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
+      >
+        {note}
+      </p>
+    </section>
   );
 }
 
@@ -225,6 +241,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
   onReferenceNavigate,
   share,
   onCopy,
+  showNote = true,
 }: {
   member: Member;
   currentHref?: string | undefined;
@@ -233,6 +250,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
   onReferenceNavigate?: ((anchor: HTMLAnchorElement) => void) | undefined;
   share?: CollectionMemberShare | undefined;
   onCopy: (member: Member) => void | Promise<void>;
+  showNote?: boolean;
 }) {
   const subject = member.subject;
   const shareHref =
@@ -277,17 +295,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
       ) : (
         <p>{m.library_subject_unavailable()}</p>
       )}
-      {subject && member.note ? (
-        <section className="min-w-0 space-y-2 border-t border-border pt-4">
-          <h4 className="font-medium">{m.collection_reading_note()}</h4>
-          <p
-            data-slot="collection-member-note"
-            className="min-w-0 max-w-full whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-          >
-            {member.note}
-          </p>
-        </section>
-      ) : null}
+      {showNote && subject && member.note ? <CollectionMemberNote note={member.note} /> : null}
     </div>
   );
 }

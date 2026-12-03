@@ -13,6 +13,7 @@ import { collectionComparisonHref, type CollectionComparisonDefinitions } from '
 import { useCollectionComparisonReturn } from './collection-comparison/return';
 import {
   CollectionMemberActionEvidence,
+  CollectionMemberNote,
   CollectionMemberOccurrenceDetails,
   CollectionMemberSummary,
   collectionPositionScopeMessage,
@@ -190,6 +191,40 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     const title = titleValue?.text || (subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
     const occurrenceLabel = exactOccurrence ? title : m.library_member_occurrence({ title, position: index + 1 });
     const presentation = subject && listPresentations?.[subject.type];
+    const sharedNote = exactOccurrence && subject && member.note?.trim() ? member.note : null;
+    const inspection =
+      selected && selectionCurrent && selection.key === key ? (
+        <MemberReadingDetail
+          key={`${pageKey}:${key}`}
+          id={detailId}
+          title={occurrenceLabel}
+          closeLabel={m.collection_reading_close()}
+          opener={selection.opener}
+          onClose={() => setSelection(undefined)}
+        >
+          {layout === 'list' && (
+            <CollectionMemberActionEvidence
+              member={selected}
+              viewerProjection={viewerProjection}
+              actionHref={viewerActionHref?.(selected)}
+              collection={collection}
+            />
+          )}
+          <CollectionMemberOccurrenceDetails
+            member={selected}
+            currentHref={currentHref}
+            listPresentations={listPresentations}
+            comparisonDefinitions={comparisonDefinitions}
+            share={shareMembers}
+            onCopy={onCopy}
+            showNote={!exactOccurrence}
+            onReferenceNavigate={(anchor) => {
+              admitReferenceReturn(anchor);
+              onReferenceNavigate?.();
+            }}
+          />
+        </MemberReadingDetail>
+      ) : null;
     return (
       <MemberReadingItem
         key={key}
@@ -216,6 +251,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             member={member}
             listPresentations={listPresentations}
             comparisonDefinitions={comparisonDefinitions}
+            showNote={!exactOccurrence}
           />
         }
         evidence={
@@ -229,37 +265,14 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           ) : null
         }
         detail={
-          selected && selectionCurrent && selection.key === key ? (
-            <MemberReadingDetail
-              key={`${pageKey}:${key}`}
-              id={detailId}
-              title={occurrenceLabel}
-              closeLabel={m.collection_reading_close()}
-              opener={selection.opener}
-              onClose={() => setSelection(undefined)}
-            >
-              {layout === 'list' && (
-                <CollectionMemberActionEvidence
-                  member={selected}
-                  viewerProjection={viewerProjection}
-                  actionHref={viewerActionHref?.(selected)}
-                  collection={collection}
-                />
-              )}
-              <CollectionMemberOccurrenceDetails
-                member={selected}
-                currentHref={currentHref}
-                listPresentations={listPresentations}
-                comparisonDefinitions={comparisonDefinitions}
-                share={shareMembers}
-                onCopy={onCopy}
-                onReferenceNavigate={(anchor) => {
-                  admitReferenceReturn(anchor);
-                  onReferenceNavigate?.();
-                }}
-              />
-            </MemberReadingDetail>
-          ) : null
+          sharedNote ? (
+            <>
+              <CollectionMemberNote note={sharedNote} heading="h3" />
+              {inspection}
+            </>
+          ) : (
+            inspection
+          )
         }
         detailId={detailId}
         expanded={Boolean(selected && selection?.key === key)}

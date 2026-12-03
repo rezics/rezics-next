@@ -1,6 +1,24 @@
 {
   "reports": [
     {
+      "path": "docs/research/accepted-answer-recovery-codex.md",
+      "topic": "accepted-answer-recovery",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/public-profile-report-evidence-codex.md",
+      "topic": "public-profile-report-evidence",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/publication-frequency-rolling-window-codex.md",
+      "topic": "publication-frequency-rolling-window",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/hosted-book-language-version-return-codex.md",
       "topic": "hosted-book-language-version-return",
       "researcher": "codex",

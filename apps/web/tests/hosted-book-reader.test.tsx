@@ -217,6 +217,28 @@ test('offline reading keeps local text and display while the live session and na
   expect(source.read.mock.calls).toHaveLength(reads);
 });
 
+test.each(['an unknown current release', 'offline reading'] as const)(
+  'omits the earlier published version note for %s',
+  async (condition) => {
+    const book = createIllustrativeHostedBook('moved');
+    const chapter = await book.chapter();
+    const offline = condition === 'offline reading';
+    const source: HostedBookSource = {
+      ...book.source,
+      async read(request, signal) {
+        const result = await book.source.read(request, signal);
+        if (result.state !== 'ready') return result;
+        const { currentReleaseRevisionId, ...page } = result.page;
+        expect(currentReleaseRevisionId).toBe(ids.currentRelease);
+        return offline ? result : { ...result, page };
+      },
+    };
+    await mount(source, chapter, offline ? { credentialMode: 'offline-public' } : {});
+    await waitForChapter('The keeper opened the eastern shutters.');
+    expect(host.querySelector('h1')?.hasAttribute('aria-describedby')).toBe(false);
+  },
+);
+
 test('opening contents publishes one complete outline update', async () => {
   const book = createIllustrativeHostedBook();
   await book.ready;

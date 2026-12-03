@@ -1,3 +1,4 @@
+import { emojiDatasets } from '#emoji-picker-datasets';
 import type { EmojiData, EmojiDetails, SkinTone } from 'frimousse';
 
 type EmojibaseSkin = { emoji: string; tone?: number | readonly number[] };
@@ -14,25 +15,12 @@ type EmojibaseMessages = {
   skinTones: { key: string; message: string }[];
 };
 
-const datasets = {
-  de: () => Promise.all([import('emojibase-data/de/data.json'), import('emojibase-data/de/messages.json')]),
-  en: () => Promise.all([import('emojibase-data/en/data.json'), import('emojibase-data/en/messages.json')]),
-  es: () => Promise.all([import('emojibase-data/es/data.json'), import('emojibase-data/es/messages.json')]),
-  fr: () => Promise.all([import('emojibase-data/fr/data.json'), import('emojibase-data/fr/messages.json')]),
-  ja: () => Promise.all([import('emojibase-data/ja/data.json'), import('emojibase-data/ja/messages.json')]),
-  ko: () => Promise.all([import('emojibase-data/ko/data.json'), import('emojibase-data/ko/messages.json')]),
-  zh: () => Promise.all([import('emojibase-data/zh/data.json'), import('emojibase-data/zh/messages.json')]),
-  'zh-hant': () =>
-    Promise.all([import('emojibase-data/zh-hant/data.json'), import('emojibase-data/zh-hant/messages.json')]),
-};
-
-export type EmojiPickerLocale = keyof typeof datasets;
+export type EmojiPickerLocale = keyof typeof emojiDatasets;
 
 export function emojiPickerLocale(locale: string): EmojiPickerLocale {
   const normalized = locale.toLowerCase();
-  const base = normalized.split('-')[0] ?? '';
-  if (/^zh-(?:hant|hk|mo|tw)(?:-|$)/.test(normalized)) return 'zh-hant';
-  return Object.hasOwn(datasets, base) ? (base as EmojiPickerLocale) : 'en';
+  const localeKey = /^zh-(?:hant|hk|mo|tw)(?:-|$)/.test(normalized) ? 'zh-hant' : (normalized.split('-')[0] ?? '');
+  return Object.hasOwn(emojiDatasets, localeKey) ? (localeKey as EmojiPickerLocale) : 'en';
 }
 
 const skinKeys = ['light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const;
@@ -61,9 +49,10 @@ const loaded = new Map<EmojiPickerLocale, Promise<EmojiData>>();
 
 /** A trusted, same-origin module per interface locale. No query or data request reaches a third-party CDN. */
 export function loadPickerEmoji(locale: EmojiPickerLocale): Promise<EmojiData> {
-  const cached = loaded.get(locale);
+  const dataLocale = emojiPickerLocale(locale);
+  const cached = loaded.get(dataLocale);
   if (cached) return cached;
-  const pending = datasets[locale]().then(([source, translation]) => {
+  const pending = emojiDatasets[dataLocale]().then(([source, translation]) => {
     const entries: readonly EmojibaseEntry[] = source.default;
     const messages: EmojibaseMessages = translation.default;
     const categories = messages.groups
@@ -78,9 +67,9 @@ export function loadPickerEmoji(locale: EmojiPickerLocale): Promise<EmojiData> {
       Tone,
       string
     >;
-    return { locale, emojis, categories, skinTones };
+    return { locale: dataLocale, emojis, categories, skinTones };
   });
-  loaded.set(locale, pending);
-  void pending.catch(() => loaded.delete(locale));
+  loaded.set(dataLocale, pending);
+  void pending.catch(() => loaded.delete(dataLocale));
   return pending;
 }

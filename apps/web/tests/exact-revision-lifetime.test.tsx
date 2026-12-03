@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import { boardRequestHref, boardRowAnchor } from '../src/threads/board-navigation';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
@@ -35,6 +35,7 @@ const globals = {
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   matchMedia: window.matchMedia.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
@@ -254,7 +255,7 @@ async function mount({
   let activeRoot = root;
   const dispose = async () => {
     await act(async () => activeRoot.unmount());
-    router.dispose();
+    router.history.destroy();
     client.clear();
     host.remove();
   };
@@ -479,7 +480,7 @@ test('SSR route admission hydrates on the matching browser cache and retires whe
 
   const browserClient = new QueryClient();
   browserClient.setQueryData(['session'], signedOut);
-  const html = renderToStaticMarkup(
+  const html = renderToString(
     <QueryClientProvider client={serverClient}>
       <ExactRevisionCaller
         visit={visit}

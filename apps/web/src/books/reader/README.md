@@ -63,6 +63,10 @@ Omission of the language key pins the semantic canonical default, not a guessed 
 previous/next propagate preference while preserving the current body's exact selector. A different preference
 retires revealed outline pages so their labels and targets cannot leak into the replacement choice.
 
+A ready online chapter shows an earlier published version note beside the heading when its selected release and
+the independently observed current release are both known and differ. The heading refers to the note as its
+accessible description. The served language and current contents location remain separate observations.
+
 ## Production admission and links
 
 `routes/books_.$id.read.tsx` uses the file router's non-nested segment to mount the session-aware reader beside the
