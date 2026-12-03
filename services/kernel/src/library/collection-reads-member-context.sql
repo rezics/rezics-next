@@ -1,28 +1,31 @@
-WITH anchor AS MATERIALIZED (
-  SELECT member_id, subject_id, note, ordinal_key, added_at
-  FROM library.collection_member
-  WHERE route = :route AND collection_id = :collection_id
-    AND member_id = :member_id AND deletion_id IS NULL
+WITH input AS NOT MATERIALIZED (
+  SELECT :route::integer AS route, :collection_id::uuid AS collection_id,
+         :member_id::uuid AS member_id, :side_limit::integer AS side_limit
+), anchor AS MATERIALIZED (
+  SELECT m.member_id, m.subject_id, m.note, m.ordinal_key, m.added_at
+  FROM library.collection_member m CROSS JOIN input
+  WHERE m.route = input.route AND m.collection_id = input.collection_id
+    AND m.member_id = input.member_id AND m.deletion_id IS NULL
 ), previous_members AS (
-  SELECT previous.*
-  FROM anchor CROSS JOIN LATERAL (
+  SELECT neighbors.*
+  FROM input CROSS JOIN anchor CROSS JOIN LATERAL (
     SELECT m.member_id, m.subject_id, m.note, m.ordinal_key, m.added_at
     FROM library.collection_member m
-    WHERE m.route = :route AND m.collection_id = :collection_id AND m.deletion_id IS NULL
+    WHERE m.route = input.route AND m.collection_id = input.collection_id AND m.deletion_id IS NULL
       AND (m.ordinal_key, m.member_id) < (anchor.ordinal_key, anchor.member_id)
     ORDER BY m.ordinal_key DESC, m.member_id DESC
-    LIMIT :side_limit
-  ) previous
+    LIMIT input.side_limit
+  ) neighbors
 ), next_members AS (
-  SELECT following.*
-  FROM anchor CROSS JOIN LATERAL (
+  SELECT neighbors.*
+  FROM input CROSS JOIN anchor CROSS JOIN LATERAL (
     SELECT m.member_id, m.subject_id, m.note, m.ordinal_key, m.added_at
     FROM library.collection_member m
-    WHERE m.route = :route AND m.collection_id = :collection_id AND m.deletion_id IS NULL
+    WHERE m.route = input.route AND m.collection_id = input.collection_id AND m.deletion_id IS NULL
       AND (m.ordinal_key, m.member_id) > (anchor.ordinal_key, anchor.member_id)
     ORDER BY m.ordinal_key, m.member_id
-    LIMIT :side_limit
-  ) following
+    LIMIT input.side_limit
+  ) neighbors
 ), window_rows AS (
   SELECT * FROM previous_members
   UNION ALL SELECT * FROM anchor
