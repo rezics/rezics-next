@@ -82,6 +82,7 @@ export type LoadedCopiesPageData = Omit<CopiesPageData, 'copies'> & { copies: Lo
 export type CopiesPageData = CopiesLocationFilter & {
   signedIn: boolean;
   subjectId: string | null;
+  selectedSubject?: LibrarySubject;
   kind?: string | null;
   status?: string | null;
   filterOptions?: CopyInventoryOptions;
@@ -114,7 +115,12 @@ export type CopyWriteFailure = {
   ok: false;
   reason: 'closed' | 'conflict' | 'forbidden' | 'invalid' | 'unavailable' | 'unsupported';
 };
-export type CopySaved = { ok: true; copy: SavedCopy };
+export type CopySaved = {
+  ok: true;
+  copy: SavedCopy;
+  /** A create receipt can name a different canonical subject from the submitted one. */
+  matchesRequestedSubject?: boolean;
+};
 export type CopyRemoved = { ok: true; undo?: DeletionEvidence };
 export type CopyWriteResult = CopySaved | CopyWriteFailure;
 export type CopyRemoveResult = CopyRemoved | CopyWriteFailure;
@@ -540,7 +546,7 @@ export function copyStatusChange(copy: CopyItem, status: string): { status?: str
     : undefined;
 }
 
-/** One create write. The returned copy omits the subject id; the page keeps a label only when it already has one. */
+/** One create write. Preserve the receipt's subject match without exposing a new Subject ID. */
 export async function submitCopy(
   client: KernelClient,
   request: Request,
@@ -569,7 +575,11 @@ export async function submitCopy(
       { headers: writeHeaders(authorization, draft.idempotencyKey) },
     );
     if (result.error || !result.data?.copy) return writeFailure(result.status, result.error);
-    return { ok: true, copy: saved(result.data.copy) };
+    return {
+      ok: true,
+      copy: saved(result.data.copy),
+      matchesRequestedSubject: result.data.copy.subjectId === draft.subjectId,
+    };
   } catch (error) {
     if (isPlatformClosedError(error) || error instanceof PlatformClosedError) return { ok: false, reason: 'closed' };
     throw error;

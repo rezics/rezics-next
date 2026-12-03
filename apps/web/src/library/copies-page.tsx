@@ -16,6 +16,7 @@ import { PageHeading } from '../shell/page-heading';
 import { csrfHeaders } from '../threads/composer';
 import { createCopy, deleteCopy, updateCopy, readCopySubject, readCopyDetail } from './copies-actions';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from './copies-read';
+import type { LibrarySubject } from './reads';
 import { CopyLabel } from './copy-reading-context/copy-label';
 import { CopyReadingContextView } from './copy-reading-context/view';
 import { copyInventoryReturnHref } from './copy-reading-context/navigation';
@@ -103,6 +104,7 @@ export function CopyForm({
   inspectionRetired = false,
   onRetryDetail,
   subjectId,
+  selectedSubject,
   addKey,
   onClose,
   onCreated,
@@ -125,9 +127,10 @@ export function CopyForm({
   inspectionRetired?: boolean;
   onRetryDetail?: (() => void) | undefined;
   subjectId: string | null;
+  selectedSubject?: LibrarySubject | null;
   addKey: string;
   onClose: () => void;
-  onCreated: (copy: CopyItem) => void;
+  onCreated: (copy: CopyItem, matchesRequestedSubject: boolean) => void;
   onSaved: (copy: CopyItem) => void;
   onReviewed?: ((copy: CopyItem) => void) | undefined;
   onRemoved: (id: string, result: CopyRemoved, deadline: number) => void;
@@ -143,6 +146,9 @@ export function CopyForm({
   const [editionProfile, setEditionProfile] = useState<CopySubjectResult | { state: 'idle' | 'loading' }>({
     state: 'idle',
   });
+  const fixedSubject = selectedSubject && selectedSubject.id === subjectId ? selectedSubject : null;
+  const formSubject = copy ? copy.subject : fixedSubject;
+  const formTitle = formSubject && displayLibraryTitle(formSubject.label, locale());
   const binding = useRef<Extract<CopySubjectResult, { state: 'ready' }> | null>(null);
   const choices = subjectId
     ? profile
@@ -442,23 +448,32 @@ export function CopyForm({
         });
       } else {
         if (!current(operation)) return;
-        onCreated({
-          ...result.copy,
-          kind: result.copy.kind ?? null,
-          mediaCondition: written('mediaCondition'),
-          packagingCondition: written('packagingCondition'),
-          subject:
-            editionBinding && edition
-              ? {
-                  ...editionBinding.subject,
-                  cover: edition.cover ?? editionBinding.subject.cover,
-                  typeLabel: edition.typeLabel,
-                }
-              : null,
-          meaning: 'unavailable',
-          statusEditing: { state: 'unavailable' },
-          idempotencyKey: crypto.randomUUID(),
-        });
+        const matchesRequestedSubject = result.matchesRequestedSubject === true;
+        const pickedSubject =
+          editionBinding &&
+          edition &&
+          editionBinding.subject.id === captured.data.subjectId &&
+          edition.id === captured.data.subjectId
+            ? {
+                ...editionBinding.subject,
+                cover: edition.cover ?? editionBinding.subject.cover,
+                typeLabel: edition.typeLabel,
+              }
+            : null;
+        const submittedSubject = fixedSubject?.id === captured.data.subjectId ? fixedSubject : pickedSubject;
+        onCreated(
+          {
+            ...result.copy,
+            kind: result.copy.kind ?? null,
+            mediaCondition: written('mediaCondition'),
+            packagingCondition: written('packagingCondition'),
+            subject: matchesRequestedSubject ? submittedSubject : null,
+            meaning: 'unavailable',
+            statusEditing: { state: 'unavailable' },
+            idempotencyKey: crypto.randomUUID(),
+          },
+          matchesRequestedSubject,
+        );
         if (!current(operation)) return;
         onKey(crypto.randomUUID());
       }
@@ -584,22 +599,17 @@ export function CopyForm({
           }
         }}
       >
-        {copy?.subject ? (
+        {formSubject && formTitle ? (
           <section aria-label={m.library_copy_edition()} className="flex min-w-0 items-start gap-3">
             <div className="w-14 shrink-0">
-              <SubjectCover subject={copy.subject} ratio={rowRatio([copy.subject])} size="fill" />
+              <SubjectCover subject={formSubject} ratio={rowRatio([formSubject])} size="fill" />
             </div>
             <div className="min-w-0 space-y-1">
               <p className="text-sm text-muted-foreground">{m.library_copy_edition()}</p>
-              <p
-                lang={displayLibraryTitle(copy.subject.label, locale()).lang}
-                className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]"
-              >
-                {displayLibraryTitle(copy.subject.label, locale()).text}
+              <p lang={formTitle.lang} className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">
+                {formTitle.text}
               </p>
-              {copy.subject.typeLabel ? (
-                <p className="text-sm text-muted-foreground">{copy.subject.typeLabel}</p>
-              ) : null}
+              {formSubject.typeLabel ? <p className="text-sm text-muted-foreground">{formSubject.typeLabel}</p> : null}
             </div>
           </section>
         ) : null}
@@ -1174,6 +1184,7 @@ function LoadedCopiesPage({
     locale(),
   );
   const [changed, setChanged] = useState(false);
+  const [savedOutsideEdition, setSavedOutsideEdition] = useState(false);
   const previousPage = useRef(page);
   const [addKey, setAddKey] = useState(page.addKey);
   const [removed, setRemoved] = useState<{ copy: CopyItem; result: CopyRemoved; deadline: number } | null>(null);
@@ -1239,6 +1250,7 @@ function LoadedCopiesPage({
     previousPage.current = page;
     setCopies(page.copies);
     setChanged(false);
+    setSavedOutsideEdition(false);
     if (page.inventoryState === 'forbidden') {
       detailRead.current += 1;
       if (editing !== undefined) retiredInspection.current = editorKey;
@@ -1313,7 +1325,9 @@ function LoadedCopiesPage({
       setCopies((current) => current.filter((item) => item.id !== next.id));
     }
   }
-  const filteredLabel = page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
+  const selectedSubject = page.selectedSubject?.id === page.subjectId ? (page.selectedSubject ?? null) : null;
+  const filteredLabel =
+    selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredTitle = filteredLabel ? displayLibraryTitle(filteredLabel, locale()).text : undefined;
   const predicateFilters = [
     ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
@@ -1356,6 +1370,7 @@ function LoadedCopiesPage({
               className={controlWrap}
               onClick={(event) => {
                 if (!currentPage('copy.create')) return;
+                setSavedOutsideEdition(false);
                 editorLauncher.current = event.currentTarget;
                 setEditorKey(++inspection.current);
                 setDetailState('ready');
@@ -1373,6 +1388,7 @@ function LoadedCopiesPage({
         </Exposure>
       ) : null}
       {page.cursorRestarted ? <p role="status">{m.library_copies_address_cursor_restarted()}</p> : null}
+      {savedOutsideEdition ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
       {failure ? (
         <p role="alert">{failure === 'unsupported' ? m.library_copy_unsupported() : m.library_copy_failure()}</p>
       ) : null}
@@ -1687,13 +1703,18 @@ function LoadedCopiesPage({
           profile={editing ? undefined : page.profile}
           sendKind={page.sendKind}
           subjectId={page.subjectId}
+          selectedSubject={selectedSubject}
           addKey={addKey}
           onClose={closeEditor}
           onKey={(key) => {
             if (currentEditor()) setAddKey(key);
           }}
-          onCreated={(copy) => {
+          onCreated={(copy, matchesRequestedSubject) => {
             if (!currentEditor()) return;
+            if (page.subjectId && !matchesRequestedSubject) {
+              setSavedOutsideEdition(true);
+              return;
+            }
             if (page.inventoryState !== 'forbidden' && matchesCopiesLocation(copy.location, page)) {
               setChanged(true);
               setCopies((current) => [
