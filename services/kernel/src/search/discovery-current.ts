@@ -563,6 +563,22 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       else checks.push({ currentFilter, group });
     }
     if (admitted.length) checks.push({ currentFilter: true, group: admitted });
+    const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
+    const hasNativeNegatives = semanticEntry?.hydrateCurrent !== undefined;
+    const page = context.initialBookTerms && hasNativeNegatives ? context.bookPage : undefined;
+    const mayDeferUnproven =
+      page &&
+      context.allowDefiniteRelationNonmatches &&
+      !context.conceptFilter &&
+      checks.length === 1 &&
+      semantic.length === candidates.length &&
+      semantic.every(({ key }) => key.kind === 'schema:Book');
+    type PredicateRefusal = Extract<DiscoverySubjectRefusal, 'relation_unproven' | 'text_unproven'>;
+    function refusePredicate(reason: PredicateRefusal): never {
+      context.observeSubjectRefusal?.(reason);
+      throw new SearchOperationError('index_not_ready');
+    }
+    let deferred: { candidate: Candidate; reason: PredicateRefusal } | undefined;
     const checkedSubjects = new Map<Candidate, IndexedSubject>();
     for (const { currentFilter, group } of checks) {
       const hits = group.map((candidate) => {
@@ -592,6 +608,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
               }),
         relationProperties: currentRelationProperties(currentFilter, release),
         ...(context.currentBookTextBatch && { currentTextBatch: context.currentBookTextBatch }),
+        ...(mayDeferUnproven && { includeUnprovenCandidates: true }),
         ...(context.allowDefiniteRelationNonmatches && {
           allowDefiniteRelationNonmatches: true,
           candidateTermsDeadline: context.deadline,
@@ -605,34 +622,41 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.
       if (creditChanged) throw new SearchOperationError('search_restart_required');
       if (checked.relationRejected || checked.textRejected) {
-        context.observeSubjectRefusal?.(checked.relationRejected ? 'relation_unproven' : 'text_unproven');
-        throw new SearchOperationError('index_not_ready');
+        const reason = checked.relationRejected ? 'relation_unproven' : 'text_unproven';
+        const first = mayDeferUnproven && hits.find((hit) => checked.unprovenCandidates?.has(hit));
+        if (!first || checked.passed.length === 0) refusePredicate(reason);
+        deferred = { candidate: first.candidate, reason };
       }
       for (const { hit, subject } of checked.passed)
         if (subject.type === hit.candidate.key.kind) checkedSubjects.set(hit.candidate, subject);
     }
     const selectedSemantic = semantic.filter((candidate) => checkedSubjects.has(candidate));
-    const semanticEntry = registry.entries.find((entry) => entry.owner === 'semantic');
+    if (deferred && !selectedSemantic.length) refusePredicate(deferred.reason);
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
       const hydrate = (ids: readonly string[]) =>
         semanticEntry.hydrateCurrent ? semanticEntry.hydrateCurrent(ids, context) : semanticEntry.hydrate(ids, context);
-      const hasNativeNegatives = semanticEntry.hydrateCurrent !== undefined;
-      const page = context.initialBookTerms && hasNativeNegatives ? context.bookPage : undefined;
+      // A candidate-local refusal can stay unread only beyond a currently usable
+      // lookahead. Selection stops before that lookahead, so neither is consumed.
+      const cardCandidates = deferred
+        ? semantic.slice(0, semantic.indexOf(deferred.candidate)).filter((candidate) => checkedSubjects.has(candidate))
+        : selectedSemantic;
       const ids = page
         ? [
             ...new Set(
-              selectedSemantic.filter(({ key }) => !page.seen.has(predicateIdentity(key))).map(({ key }) => key.id),
+              cardCandidates.filter(({ key }) => !page.seen.has(predicateIdentity(key))).map(({ key }) => key.id),
             ),
           ]
-        : selectedSemantic.map(({ key }) => key.id);
+        : cardCandidates.map(({ key }) => key.id);
       const throughLookahead = page ? page.remaining + 1 : ids.length;
+      if (deferred && ids.length < throughLookahead) refusePredicate(deferred.reason);
       let summaries = await completeSummaries(ids.slice(0, throughLookahead), hydrate, hasNativeNegatives);
       // A native negative can move the first usable lookahead into the suffix.
-      // Read the entire batch on that path so its summaries share the ordinary owner observation.
+      // Read the eligible prefix together so its summaries share the ordinary owner observation.
       if (ids.length > throughLookahead && summaries.size < throughLookahead)
         summaries = await completeSummaries(ids, hydrate, hasNativeNegatives);
-      for (const candidate of selectedSemantic) {
+      if (deferred && summaries.size < throughLookahead) refusePredicate(deferred.reason);
+      for (const candidate of cardCandidates) {
         const summary = summaries.get(candidate.key.id);
         const subject = checkedSubjects.get(candidate);
         if (!summary || !subject) continue;

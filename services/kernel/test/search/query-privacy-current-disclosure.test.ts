@@ -5,6 +5,7 @@ import { parseText } from '@rezics/search-text';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { currentDiscoveryCandidates, currentDiscoveryPrimaryCandidates } from '../../src/search/discovery-current.ts';
+import { createDiscoverySearch } from '../../src/search/discovery-service.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
@@ -13,6 +14,10 @@ import { proveKindCount } from '../../src/search/kind-count-proof.ts';
 import { predicateIdentity, selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
 import { compileMatchEvidence } from '../../src/search/match-evidence.ts';
 import { compileText } from '../../src/search/text.ts';
+import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
+import type { PublicDiscoveryConsumerOperations } from '../../src/search/public-filter-consumer-contract.ts';
+import { emptyScopePublicCost } from '../../src/search/scope-ordered.ts';
+import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import type { DiscoveryEngineHit, DiscoveryReadContext, DiscoveryRegistryOptions } from '../../src/search/discovery.ts';
 import { SearchUnavailableError } from '../../src/search/opensearch.ts';
 import {
@@ -601,13 +606,19 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   const batches: string[][] = [];
   const closingBatches: string[][] = [];
   let denied: string | undefined;
+  let unprovenKeyword: string | undefined;
+  let unprovenText: string | undefined;
+  let relationsCurrent = true;
   let changed: string | undefined;
   let hydrated = false;
   let advancedAnchor: SubjectAnchorSnapshot | undefined;
   source.prepareRelationFacets = async (probes) => ({
     bounds: [],
-    match: async () => probes.map(({ property, value }) => property === 'schema:keywords' && value === tag),
-    revalidate: async () => true,
+    match: async () =>
+      probes.map(({ subject, property, value }) =>
+        subject === unprovenKeyword ? 'not_proven' : property === 'schema:keywords' && value === tag,
+      ),
+    revalidate: async () => relationsCurrent,
   });
   source.readAnchors = async (keys, _deadline, baseline) => {
     if (hydrated) closingBatches.push([...keys]);
@@ -646,6 +657,13 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
       { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
     ],
   };
+  const termsFor = (window: readonly DiscoveryEngineHit[]) =>
+    new Map(
+      window.map(({ key }) => {
+        const home = subjectPartition(key.id);
+        return [home, initialBookTerms.get(home)!];
+      }),
+    );
   const read = async (
     limit: number,
     scoped: boolean,
@@ -653,21 +671,15 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
     window = candidates.slice(0, 2 * limit + 1),
   ) => {
     hydrated = false;
-    const windowTerms = new Map(
-      window.map(({ key }) => {
-        const home = subjectPartition(key.id);
-        return [home, initialBookTerms.get(home)!];
-      }),
-    );
     const current = await currentDiscoveryCandidates(mounted, window, filter, bundledRelease, {
       ...context,
-      initialBookTerms: windowTerms,
+      initialBookTerms: termsFor(window),
       allowDefiniteRelationNonmatches: true,
       ...(scoped && { bookPage: { remaining: limit, seen } }),
       textQuery,
       matchEvidencePlan,
       currentTextProjection: 'terms',
-      currentTextMatches: async () => true,
+      currentTextMatches: async (subject) => (subject.id === unprovenText ? 'not_proven' : true),
     });
     return selectCurrentPredicatePage(window, current, { limit, exhausted: true, seen: new Set(seen) });
   };
@@ -684,6 +696,28 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   expect(next).toEqual(await read(20, false, new Set(), continuation));
   expect(next.hits.map(({ key }) => key.id)).toEqual(ids.slice(20, 40));
   expect(batches.splice(0)).toEqual([ids.slice(20, 41), ids.slice(20, 41)]);
+
+  unprovenKeyword = ids[40];
+  expect(await read(20, true)).toEqual(limited);
+  await expect(read(20, false)).rejects.toMatchObject({ code: 'index_not_ready' });
+  await expect(read(20, true, new Set(), continuation)).rejects.toMatchObject({ code: 'index_not_ready' });
+  unprovenKeyword = undefined;
+  expect(await read(20, true, new Set(), continuation)).toEqual(next);
+
+  unprovenText = ids[40];
+  expect(await read(20, true)).toEqual(limited);
+  unprovenText = ids[20];
+  await expect(read(20, true)).rejects.toMatchObject({ code: 'index_not_ready' });
+  unprovenText = undefined;
+  unprovenKeyword = ids[21];
+  denied = ids[3];
+  await expect(read(20, true)).rejects.toMatchObject({ code: 'index_not_ready' });
+  denied = undefined;
+  relationsCurrent = false;
+  await expect(read(20, true)).rejects.toMatchObject({ code: 'index_not_ready' });
+  relationsCurrent = true;
+  unprovenKeyword = undefined;
+  batches.splice(0);
 
   expect(await read(50, true)).toEqual(await read(50, false));
   expect(batches.splice(0)).toEqual([ids.slice(0, 51), ids.slice(0, 100), ids.slice(100)]);
@@ -726,6 +760,97 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
     await expect(read(20, true)).rejects.toMatchObject({ code: 'index_not_ready' });
   }
   expect(batches).toEqual([]);
+
+  // Exercise the ordinary service's token and FINAL boundaries with the same ranked proofs.
+  advancedAnchor = undefined;
+  const queried = {
+    consumer: {
+      catalogue: null,
+      physicalTarget: candidates[0]!.index,
+      incarnation: 'index',
+      consumerGeneration: '1',
+      projectionGeneration: '1',
+      meaningDigest: bundledDigest,
+      readDefinition: 'definition',
+    },
+    snapshot: { kind: 'pit' as const, observation: 'book-observation', pit: 'book-pit' },
+  };
+  const cost = emptyScopePublicCost();
+  const operations: PublicDiscoveryConsumerOperations = {
+    capture: unused,
+    captureDiscovery: unused,
+    query: unused,
+    queryDiscovery: unused,
+    repairStep: unused,
+    readStatus: unused,
+    close: unused,
+    async closeObservation() {},
+  };
+  let revokeAtFinal = true;
+  const consumed: number[] = [];
+  const reopened: number[] = [];
+  installPublicFilterCoveragePage(operations, () => ({
+    async capture() {
+      return { status: 'captured', queried, repair: { consumer: queried.consumer, job: 'job' }, cost };
+    },
+    query: unused,
+    async queryDiscovery(_queried, refill) {
+      const after = refill ? Number(refill.execution) + refill.consumed : 0;
+      reopened.push(after);
+      const hits = candidates.slice(after, 3);
+      return {
+        status: 'queried',
+        queried,
+        execution: String(after),
+        start: { observation: 'start' },
+        result: { hits, bookTerms: termsFor(hits) },
+        window: { positions: hits.map((_, index) => index), examined: hits.length, exhausted: true },
+        cost,
+      };
+    },
+    async consume(_execution, count) {
+      consumed.push(count);
+    },
+    async finish() {
+      if (revokeAtFinal) throw new Error('Current publication authority refused the ranked page');
+    },
+    async dispose() {},
+    failure: () => ({ status: 'unavailable', reason: 'observation_lost', cost }),
+  }));
+  const search = createDiscoverySearch({
+    consumer: operations,
+    source: {} as PublicFilterSource,
+    keys: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) },
+    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
+    now: Date.now,
+    currentTextProjection: 'terms',
+    currentTextMatches: async () => true,
+    asOf: async () => '2026-11-02T00:00:00.000Z',
+  });
+  const serve = (cursor?: string) =>
+    search(
+      'anonymous',
+      { representation: 'discovery-v1', text: 'Book', filter, limit: 1, cursor },
+      {
+        ...context,
+        deadline: Date.now() + 30_000,
+      },
+    );
+  unprovenKeyword = ids[2];
+  await expect(serve()).rejects.toMatchObject({ code: 'index_not_ready' });
+  revokeAtFinal = false;
+  const firstPage = await serve();
+  expect(firstPage.hits.map(({ key }) => key.id)).toEqual(ids.slice(0, 1));
+  expect(firstPage.next).toEqual(expect.any(String));
+  unprovenKeyword = undefined;
+  const secondPage = await serve(firstPage.next!);
+  expect(secondPage.hits.map(({ key }) => key.id)).toEqual(ids.slice(1, 2));
+  expect(secondPage.next).toEqual(expect.any(String));
+  const thirdPage = await serve(secondPage.next!);
+  expect(thirdPage.hits.map(({ key }) => key.id)).toEqual(ids.slice(2, 3));
+  expect(thirdPage.next).toBeNull();
+  expect(reopened).toEqual([0, 0, 1, 2]);
+  expect(consumed).toEqual([1, 1, 1, 1]);
 });
 
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {

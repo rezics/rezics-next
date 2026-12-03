@@ -209,6 +209,8 @@ export async function checkHits<NativeHit extends Hit>(
     conceptFilter?: ConceptFilterExecution;
     /** Return aligned three-valued matches for bounded internal preparation. */
     includeOutcomes?: boolean;
+    /** Identify individual unresolved candidates after the shared observations close. */
+    includeUnprovenCandidates?: true;
     /** A ranked candidate superset can consume an authoritatively false predicate. */
     allowDefiniteRelationNonmatches?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
@@ -224,6 +226,7 @@ export async function checkHits<NativeHit extends Hit>(
   dropped: number;
   /** Aligned current predicate results for internal preparation consumers; false is definitive. */
   outcomes?: readonly RelationFacetMatch[];
+  unprovenCandidates?: ReadonlySet<NativeHit>;
   relationRejected?: true;
   /** An eligible candidate has undecidable text; it cannot certify counts or a consumed continuation. */
   textRejected?: true;
@@ -306,10 +309,12 @@ export async function checkHits<NativeHit extends Hit>(
   const outcomes: RelationFacetMatch[] | undefined = options?.includeOutcomes
     ? hits.map(() => 'not_proven')
     : undefined;
+  const unprovenCandidates = options?.includeUnprovenCandidates ? new Set<NativeHit>() : undefined;
   type CurrentTextCandidate = { hit: NativeHit; subject: IndexedSubject; index: number };
   const textCandidates: CurrentTextCandidate[] = [];
   const recordText = ({ hit, subject, index }: CurrentTextCandidate, match: RelationFacetMatch) => {
     textRejected ||= match === 'not_proven';
+    if (match === 'not_proven') unprovenCandidates?.add(hit);
     if (outcomes) outcomes[index] = match;
     if (match === true) checked[index] = { hit, subject };
   };
@@ -645,6 +650,7 @@ export async function checkHits<NativeHit extends Hit>(
           if (result.match === true) await checkCurrentText({ hit, subject, index });
           else if (outcomes) outcomes[index] = result.match;
           relationRejected ||= result.relationRejected;
+          if (result.relationRejected) unprovenCandidates?.add(hit);
         }
       });
     }
@@ -756,6 +762,7 @@ export async function checkHits<NativeHit extends Hit>(
     passed,
     dropped: hits.length - passed.length,
     ...(outcomes ? { outcomes } : {}),
+    ...(unprovenCandidates?.size ? { unprovenCandidates } : {}),
     ...(relationRejected ? { relationRejected: true } : {}),
     ...(textRejected ? { textRejected: true } : {}),
   };
