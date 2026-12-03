@@ -142,17 +142,15 @@ The full connectivity fixture used earlier versions of the visit and save contro
 connectivity and offline update journeys still need a matched verdict.
 [Browser connectivity research](../research/studio-connectivity-admission-codex.md)
 
-### CI-STUDIO-04 · Column draft navigation focus and names · P1
+### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
-Web Studio owns the product follow-up from CI-SB-01. Public Chromium replay at `848e3435efbd` showed two
-remaining gaps in the [Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench).
-
-- On a phone, tapping the already-open Column draft closes the navigation sheet and retains the draft, but
-  strands focus on the page body. Restore focus and the selection range in the existing title field after
-  dismissing the sheet. Verify this with both a clean and an edited draft, keeping the same Post and editor.
-- In the desktop navigation rail, axe flags `label-content-name-mismatch` on draft buttons that show a title
-  and status while exposing only the title as their accessible name. Include the visible status in the name,
-  retain the current-row indication, and rerun the two Column replays with the rail open.
+Studio published the focus handoff and draft names in `b2001b026ebf6` and the title/status text separator in
+`df241b63378d`. Public Storybook at `80294d1fcecc` passed four Chromium replays for clean and edited Column
+drafts. At 390 pixels, trusted touch closed the sheet and restored focus and the selected text range in the same
+title field. At 1280 pixels, keyboard activation preserved the title, editor, selection and open rail. The draft
+buttons exposed their visible title and status and retained the current-row marker. Both open-rail axe scans
+reported zero violations. The focused workspace check also observed zero draft opens or saves on reselection.
+[Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench)
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
