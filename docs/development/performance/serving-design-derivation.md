@@ -1230,6 +1230,27 @@ deletion. If dispatch completes with an unknown locator, recovery owns the origi
 [Pinned OpenSearch creation flag](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/rest/action/search/RestCreatePitAction.java#L35-L44) ·
 [Pinned shard receipt](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/CreatePitResponse.java#L76-L90)
 
+An exact warm registration replay is read-only, but a successful attach-only
+operation still commits the Source bootstrap and original PIT claim. Keep the
+canonical mapping check before that attachment. The later UUID check qualifies the
+physical target at the original opener's dispatch boundary. A target replacement
+between the two checks must refuse the POST. The pinned engine accepts index names
+when creating a PIT. Its internal locator includes shard index UUIDs after dispatch,
+when a lost reply can already leave an uncertain physical open.
+[Attachment SQL](../../../services/kernel/src/semantic/public-filter-discovery-book-attach.sql) ·
+[Pinned PIT request](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/rest/action/search/RestCreatePitAction.java#L35-L49) ·
+[Pinned locator encoding](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/SearchContextId.java#L75-L89) ·
+[Index identity serialization](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/libs/core/src/main/java/org/opensearch/core/index/Index.java#L147-L155)
+
+Canonical index qualification now requests the mapping metadata and the complete
+match-atom, calendar and credit subtrees needed by the existing predicates.
+In a loopback HTTP control the bundled response and encoded request path fell from
+3,496 to 1,930 bytes per check. Adding 64 unrelated fields left the latter size fixed.
+The same transport rejects missing format witnesses and a changed UUID. This controls
+uncompressed application bytes. Installed latency and RPS await measurement.
+[Mapping transport control](../../../services/kernel/test/search/release-search-mixed-calendar.test.ts) ·
+[OpenSearch response filtering](https://docs.opensearch.org/latest/api-reference/common-parameters/#filtered-responses)
+
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.
 Against the clean retained arm's six engine submissions through the first successful FINAL,

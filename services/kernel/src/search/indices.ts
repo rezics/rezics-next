@@ -10,6 +10,7 @@ import {
   type SearchRequestWork,
 } from './opensearch.ts';
 import {
+  DISCOVERY_FORMAT_MAPPING_FIELDS,
   discoveryIndexDefinition as nativeDiscoveryDefinition,
   hasDiscoveryDocumentFormat,
 } from './discovery-documents.ts';
@@ -169,7 +170,8 @@ async function readPhysicalSearchIdentity(
     const identity =
       '*.settings.index.uuid,*.mappings._meta.incarnation,*.mappings._meta.calendar_range_format,error,status';
     const identityFields = options?.requireDiscoveryFormat
-      ? '*.settings.index.uuid,*.mappings,error,status'
+      ? `*.settings.index.uuid,${DISCOVERY_FORMAT_MAPPING_FIELDS},error,status` +
+        (options.lexical ? ',*.mappings.properties.search_text' : '')
       : options?.lexical
         ? identity +
           ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'

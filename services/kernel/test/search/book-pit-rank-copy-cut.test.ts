@@ -11,7 +11,7 @@ import { pageControls } from '../../src/search/book-page-controls.ts';
 import { encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
-import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { DISCOVERY_FORMAT_MAPPING_FIELDS, discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { activeRelease } from '../../src/semantic/definitions.ts';
 import { openRankedBookPitClaim, openScopedBookPitClaim } from '../../src/semantic/public-filter-source-binding.ts';
 import type { RankedBookPitOwner } from '../../src/semantic/source-binding-port.ts';
@@ -167,7 +167,9 @@ test('Book registration reads the ready view and replay together and checks the 
     async request<T>(...[method, path, _body, options]: Parameters<OpenSearch['request']>) {
       assert.equal(method, 'GET');
       assert.equal(path, `/${physicalTarget}`);
-      assert.ok(String(options?.query?.filter_path).includes('*.mappings,'));
+      assert.deepEqual(options?.query, {
+        filter_path: `*.settings.index.uuid,${DISCOVERY_FORMAT_MAPPING_FIELDS},error,status`,
+      });
       calls.push(path);
       return {
         status: 200,

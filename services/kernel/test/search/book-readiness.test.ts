@@ -4,7 +4,7 @@ import { readBookReadiness } from '../../src/search/book-readiness.ts';
 import { observeDiscoveryShardCheckpoint } from '../../src/search/discovery-shard-custody.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
-import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { DISCOVERY_FORMAT_MAPPING_FIELDS, discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { discoveryPhysicalTargetMatches } from '../../src/search/indices.ts';
 
 const view = {
@@ -149,7 +149,9 @@ test('Book ranking binds canonical mappings and the exact physical allocation in
   const search: OpenSearch = {
     async request<T>(method: string, path: string, _body: unknown, options?: Parameters<OpenSearch['request']>[3]) {
       expect(method).toBe('GET');
-      expect(options?.query).toEqual({ filter_path: '*.settings.index.uuid,*.mappings,error,status' });
+      expect(options?.query).toEqual({
+        filter_path: `*.settings.index.uuid,${DISCOVERY_FORMAT_MAPPING_FIELDS},error,status`,
+      });
       requestPaths.push(path);
       return { status: 200, body: body as T };
     },
