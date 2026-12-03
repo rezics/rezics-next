@@ -14,8 +14,15 @@ Coordinate any overlap with the standing Performance owner before changing its b
 
 Community and Moderation owns the [Content signal](../../services/kernel/src/content/publication-frequency.md) and its
 Web queue. The review command, pending/history controls and generated contracts are on `dev` at `7717c80e2b4b`.
-Six focused Web cases passed. The native HTTP witness is being replayed after the Board visibility SQL fix. Close
-after exact disposition, current authority, idempotent replay and keyboard/phone navigation are verified.
+Six focused Web cases passed. The mounted HTTP case passed 47 assertions for precise disposition, replay and
+revoked authority on B. Physical desktop keyboard and phone touch passed. The landmark fix is published;
+the accessibility replay on the updated Storybook artifact remains open.
+
+### CI-MOD-02 · Open the exact Catalogue report · P1
+
+Community and Moderation published the Workbench-to-Catalogue link and exact report read in 41e3a62d8248.
+Nineteen focused Web cases passed, covering exact identity, refresh, return and hidden Subject refusal.
+Verify the ordinary Workbench route opens the selected report and returns to its captured queue.
 
 ### CI-READ-01 · Exact quotation return · P1
 
@@ -33,7 +40,8 @@ Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 
 
 The original Studio device-draft owner is restoring the single Start entry while preserving the offline shell's
 static asset closure. On `mx6t32em-88f9e440`, Start rejected the main and offline chunks as two entries after
-transforming 22,853 modules. Reuse one complete build for the existing Hosted Book and Reader cases.
+transforming 22,853 modules. The runner selection probe routes Hosted Book, Reader quote return and Studio offline
+reopen through one production build. Accept all three browser outcomes against that artifact.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -45,6 +53,12 @@ regression passed and the real production client completed module transforms. Th
 The existing 06B owner will surface the already admitted occurrence note on the exact share landing. Verify
 distinct notes for duplicate work entries and no stale details after withdrawal. Coordinate a separate bounded
 read with Library if returning to the exact entry within the Collection requires it.
+
+### CI-QA-01 · Operable question and answer previews · P1
+
+Board and Thread owns the ordinary configured-board journey. The native question states, exact answer selection
+and mounted tests exist. Add routed Storybook coverage for filter, exact reply and return as a reader, and
+selection or replacement as the author. Verify desktop keyboard and phone without widening the Board gate.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
