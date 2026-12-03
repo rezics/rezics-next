@@ -489,9 +489,11 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   };
   let grouped = 0;
   let currentRelation = true;
+  const provisional: (true | undefined)[] = [];
   source.prepareRelationFacets = unused;
-  source.prepareBookKeywords = async (ids, values) => {
+  source.prepareBookKeywords = async (ids, values, _deadline, options) => {
     grouped++;
+    provisional.push(options?.provisional);
     expect(ids).toEqual(rows.map(({ id }) => id));
     expect(values).toEqual([...keywords].sort());
     return { matches: [false, true], revalidate: async () => currentRelation };
@@ -526,6 +528,7 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   const anchorCount = anchorPages;
   expect((await read(true, belowRange, wideFilter)).size).toBe(0);
   expect(grouped).toBe(5);
+  expect(provisional).toEqual([undefined, true, true, true, undefined]);
   expect(anchorPages).toBe(anchorCount + 1);
 
   // The same exact scalar rejection avoids even a one-tag read. It still

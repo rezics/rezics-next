@@ -28,6 +28,7 @@ export type RelationFacetMatch = boolean | 'not_proven';
 
 /** One shared positive keyword set over a retained window of Book originals. */
 export type RetainedBookKeywordPage = Readonly<{
+  /** Provisional openings require a successful revalidation before disclosure. */
   matches: readonly RelationFacetMatch[];
   revalidate(): Promise<boolean>;
 }>;
@@ -182,6 +183,7 @@ export interface SubjectSource {
     subjects: readonly string[],
     keywords: readonly string[],
     deadline: number,
+    options?: Readonly<{ provisional: true }>,
   ): Promise<RetainedBookKeywordPage>;
   matchRelationFacets?(partition: number, probes: readonly RelationFacetProbe[]): Promise<RelationFacetMatch[]>;
   /** Read the complete adopted Global exampleOfWork selection for current visible releases. */

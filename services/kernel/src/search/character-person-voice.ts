@@ -226,6 +226,8 @@ export async function prepareCharacterPersonPage<Cut extends CharacterPersonSour
   input: readonly RelationFacetProbe[],
   prepareMatch: (partition: number, probes: readonly RelationFacetProbe[]) => Promise<Cut | null>,
   revalidateBookKeywords?: (cuts: readonly Cut[]) => Promise<boolean>,
+  /** Only under a shared native opening snapshot, with disclosure gated by subsequent revalidation. */
+  useBookKeywordOpening = false,
 ): Promise<Omit<RetainedRelationFacetPage, 'bounds'> & { bounds: readonly CharacterPersonWitnessPoolBound[] }> {
   // Own the input: caller mutation must not enlarge an already authorized page.
   const probes = structuredClone(input);
@@ -288,8 +290,10 @@ export async function prepareCharacterPersonPage<Cut extends CharacterPersonSour
       if (matched) throw new Error('Relation page was already dispatched');
       matched = true;
       try {
-        if (!(await revalidate())) return probes.map(() => 'not_proven');
-        // The current read closes the owner-certified cut. Its only remaining work is returning the matches.
+        if (retired || authorization.retired) return probes.map(() => 'not_proven');
+        if (!(provenBookKeywords && useBookKeywordOpening) && !(await revalidate()))
+          return probes.map(() => 'not_proven');
+        // An owner-certified positive cut only needs to return its aligned matches.
         if (provenBookKeywords) return probes.map(() => true);
         let appearance = 0;
         const witnesses = await matchCharacterPersonWitnessPlan(plan, async (_, partition) => {

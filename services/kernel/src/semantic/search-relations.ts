@@ -892,6 +892,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     subjects: readonly string[],
     requested: readonly string[],
     deadline: number,
+    provisional: boolean,
   ): Promise<RetainedBookKeywordPage> {
     const ids = [...subjects];
     const keywords = [...requested];
@@ -969,6 +970,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           // The phase lease has returned. Check the live activation once for all of its cuts.
           return current && (await runtimeIsCurrent(runtime, deadline));
         },
+        provisional && opening !== undefined,
       );
     async function prepare(probes: RelationFacetProbe[]) {
       // Keep one shared opening within the existing native probe width, including on the wide complement path.
@@ -1006,9 +1008,15 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   }
 
   const source = {
-    prepareBookKeywords(ids: readonly string[], keywords: readonly string[], deadline: number) {
+    prepareBookKeywords(
+      ids: readonly string[],
+      keywords: readonly string[],
+      deadline: number,
+      options?: Readonly<{ provisional: true }>,
+    ) {
+      const provisional = options?.provisional === true;
       return withRequestDeadline(deadline, async () => {
-        const page = await prepareBookKeywords(ids, keywords, deadline);
+        const page = await prepareBookKeywords(ids, keywords, deadline, provisional);
         return {
           matches: page.matches,
           revalidate: () => withRequestDeadline(deadline, () => page.revalidate()),

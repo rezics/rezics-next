@@ -846,16 +846,17 @@ proves true, the remaining values use the exact per-literal path. Prefix misses 
 cannot prove absence. Candidate anchors and retained relation evidence are checked again before
 the result can be disclosed.
 
-When every literal in the retained probe group has a disclosed Book witness, the Semantic
-owner finishes matching after one current revalidation. This path has no probe cursor write.
-The post-title revalidation remains independent. Both checks reread selected-row eligibility
-in the Subject snapshot because erasure and retention can change that eligibility independently.
+When every literal in the retained probe group has a disclosed Book witness in its shared
+repeatable-read opening, ordinary Discovery can provisionally use those matches through title
+analysis. The post-title revalidation still rereads selected-row eligibility in a fresh
+Subject snapshot because erasure and retention can change that eligibility independently.
 The owner also compares the active partition epoch, the foreign identity and provenance
-evidence, and the Definitions activation head. Unresolved probes retain their cursor and
-absence checks.
+evidence, and the Definitions activation head. This path has no probe cursor write.
+Independent match callers still perform current match revalidation. Unresolved probes retain
+their cursor and absence checks.
 
-Each of the two read-only checks for a fully witnessed group uses its own deadline-bounded
-Semantic snapshot. The source home and selected-row checks stay keyed to each Book. A tag,
+Each retained read-only phase for a fully witnessed group uses a deadline-bounded Semantic
+snapshot. The source home and selected-row checks stay keyed to each Book. A tag,
 redirect step or qualifier target shared by several Books is read once in that snapshot, and
 each cut compares its own dependency observations. Provenance fences remain keyed to their
 source tuples. The read lease is released before one live Definitions head check for the
@@ -865,9 +866,9 @@ ends that attempt. The existing per-home path then performs the bounded rebuild 
 read lease returns. The ordinary cursor writes still run outside these snapshots.
 
 The PostgreSQL comparison for one and two Book homes returned the same match and currentness
-results with fewer SQL submissions. The two-home case read the shared tag and active Definitions
-once in each of preparation, match validation and post-title validation.
-It retained three selected-row reads per Book and skipped cursor writes. Withdrawing either
+results with fewer SQL submissions and checkouts. Provisional matching reduced selected-row
+reads per Book from three to two and removed one read each of the shared tag and active
+Definitions. Withdrawing either
 the selection disclosure or the shared tag retired the entire retained witness, and a later
 restore could only be used by a new page. Activating a different Definitions release and
 returning to the original digest also retired the witness. These measurements cover relation

@@ -137,7 +137,7 @@ test('native Book keyword any-of gives the same current witness without probing 
   }
 });
 
-test('fully witnessed direct Book keywords use one match closing and recheck live row disclosure', async () => {
+test('a shared Book keyword opening removes the provisional match read and still rechecks current disclosure', async () => {
   const f = await fixture({ bookSearchFacets: true });
   try {
     const tag = await f.create('skos:Concept');
@@ -171,10 +171,23 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
 
     const source = relationSource(f.db.pool, f.config.routeKey);
     const observe = async (run: () => Promise<unknown>) => {
-      const reads = { all: 0, subjects: 0, tag: 0, definitions: 0, selected: 0, prefix: 0, progress: 0, rebuild: 0 };
+      const reads = {
+        all: 0,
+        checkouts: 0,
+        subjects: 0,
+        tag: 0,
+        definitions: 0,
+        selected: 0,
+        prefix: 0,
+        progress: 0,
+        rebuild: 0,
+      };
       const result = await withQueryAccounting(
         {
-          connection: (dispatch) => dispatch(),
+          connection(dispatch) {
+            reads.checkouts++;
+            return dispatch();
+          },
           query(sql, values, dispatch) {
             reads.all++;
             if (sql === readRelationSubjects['~standard'].query.text) {
@@ -193,7 +206,8 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
       );
       return { reads, result };
     };
-    const prepare = (subjects = [first, second]) => source.prepareBookKeywords(subjects, [tag], Date.now() + 5000);
+    const prepare = (subjects = [first, second], provisional = false) =>
+      source.prepareBookKeywords(subjects, [tag], Date.now() + 5000, provisional ? { provisional: true } : undefined);
     for (const subjects of [[first], [first, second]]) {
       const control = await observe(async () => {
         const page = await source.preparePage(
@@ -205,20 +219,32 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
         const page = await prepare(subjects);
         return { matches: page.matches, current: await page.revalidate() };
       });
+      const opened = await observe(async () => {
+        const page = await prepare(subjects, true);
+        return { matches: page.matches, current: await page.revalidate() };
+      });
       expect(control.result).toEqual({ matches: subjects.map(() => true), current: true });
       expect(compact.result).toEqual(control.result);
+      expect(opened.result).toEqual(control.result);
       expect(compact.reads.prefix).toBe(0);
       expect(compact.reads.progress).toBe(0);
       expect(compact.reads.rebuild).toBe(0);
       expect(compact.reads.selected).toBe(3 * subjects.length);
       expect(compact.reads.tag).toBe(3);
       expect(compact.reads.definitions).toBe(3);
+      expect(opened.reads.selected).toBe(2 * subjects.length);
+      expect(opened.reads.tag).toBe(2);
+      expect(opened.reads.definitions).toBe(2);
+      expect(opened.reads.checkouts).toBeLessThan(compact.reads.checkouts);
+      expect(opened.reads.all).toBeLessThan(compact.reads.all);
+      expect(opened.reads.progress).toBe(0);
+      expect(opened.reads.rebuild).toBe(0);
       expect(control.reads.tag).toBe(4 * subjects.length);
       expect(compact.reads.subjects).toBeLessThan(control.reads.subjects);
       expect(compact.reads.all).toBeLessThan(control.reads.all);
     }
 
-    const retained = await prepare();
+    const retained = await prepare([first, second], true);
     expect(retained.matches).toEqual([true, true]);
     const disclose = (current: boolean) =>
       f.db.admin.query(
@@ -230,14 +256,14 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
       );
     await disclose(false);
     expect(await retained.revalidate()).toBe(false);
-    const withheld = await observe(async () => (await prepare()).matches);
+    const withheld = await observe(async () => (await prepare([first, second], true)).matches);
     expect(withheld.result).toEqual([true, 'not_proven']);
     expect(withheld.reads.progress).toBe(1);
     await disclose(true);
     expect(await retained.revalidate()).toBe(false);
     // The unresolved sweep advances and resets its exact cursor before it can revisit the restored row.
     expect((await prepare()).matches).toEqual([true, 'not_proven']);
-    const reactivated = await prepare();
+    const reactivated = await prepare([first, second], true);
     expect(reactivated.matches).toEqual([true, true]);
 
     const original = (await activeRelease(f.db.pool))!;
@@ -251,7 +277,7 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
     await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
     expect(await reactivated.revalidate()).toBe(false);
 
-    const beforeHiddenTag = await prepare();
+    const beforeHiddenTag = await prepare([first, second], true);
     expect(beforeHiddenTag.matches).toEqual([true, true]);
     await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
@@ -267,7 +293,7 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
       secondKey,
     );
     const repaired = await observe(async () => {
-      const page = await prepare();
+      const page = await prepare([first, second], true);
       return { matches: page.matches, current: await page.revalidate() };
     });
     expect(repaired.reads.rebuild).toBe(1);

@@ -662,7 +662,12 @@ export async function checkHits<NativeHit extends Hit>(
   const bookIds = [...bookSubjects];
   const bookPage =
     bookKeywords && bookIds.length
-      ? await source.prepareBookKeywords!(bookIds, bookKeywords, bookDeadline!)
+      ? await source.prepareBookKeywords!(
+          bookIds,
+          bookKeywords,
+          bookDeadline!,
+          options?.currentTextBatch ? { provisional: true } : undefined,
+        )
       : undefined;
   if (bookPage) {
     if (
