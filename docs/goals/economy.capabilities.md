@@ -22,6 +22,12 @@ proves the owner reservation across the offer deadline and repeats authenticated
 after lost acknowledgment, exact fees and conservation, and release of both protections after an early fenced abort.
 The timed auction uses this internal owner path after it retains a winner.
 
+The [managed closed-auction readback](../../apps/web/tests/native/economy-auction-readback.host.test.ts) binds one
+zero-fee points lot and exact custody generation to separate seller, winning bidder and losing bidder sessions.
+It checks native settlement replay and opens the delivered item, winner capture and losing release in installed
+Web. An unrelated viewer cannot open the closed lot. The [managed selector](../../apps/web/tests/native/README.md#settled-timed-auction-participant-readback)
+is independent of the fixed-price fixture. The native cutoff case continues to cover no-sale custody release.
+
 The selected native command is:
 
 ```sh

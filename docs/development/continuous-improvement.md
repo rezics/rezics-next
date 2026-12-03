@@ -523,6 +523,8 @@ Timed Auction owns the separate installed seller, winner and losing bidder readb
 under the zero-fee test-point policy and compare exact item delivery, winner settlement and losing hold release.
 The receipt must remain private to its admitted audience. Reuse the native no-sale and late-cancel controls
 and the existing seller Storybook evidence. Coordinate shared test setup with Fixed-price Market.
+The [independent managed Web case](../../apps/web/tests/native/README.md#settled-timed-auction-participant-readback)
+retains the selector and fixture boundary. The managed browser result is pending.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
