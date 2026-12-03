@@ -2,7 +2,9 @@ import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/database/pool.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
-import { projectBatch } from '../src/events/log.ts';
+import { projectBatch, type ProjectionTrace } from '../src/events/log.ts';
+import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
+import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
 import { startRelays, type Relay } from '../src/events/relays.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -18,11 +20,11 @@ const CREATED = 'com.rezics.subject.created.v1';
 const freshConsumer = () => `test_${crypto.randomUUID().replaceAll('-', '')}`;
 
 /** Appends one envelope as the fence does. */
-async function append(partition: number): Promise<bigint> {
+async function append(partition: number, type: string | null = CREATED): Promise<bigint> {
   const client = await admin.connect();
   try {
     await client.query('BEGIN');
-    const position = await appendInTransaction(client, partition);
+    const position = await appendInTransaction(client, partition, type);
     await client.query('COMMIT');
     return position;
   } finally {
@@ -30,18 +32,24 @@ async function append(partition: number): Promise<bigint> {
   }
 }
 
-async function appendInTransaction(client: pg.PoolClient, partition: number): Promise<bigint> {
+async function appendInTransaction(
+  client: pg.PoolClient,
+  partition: number,
+  type: string | null = CREATED,
+): Promise<bigint> {
   const { rows } = await client.query<{ epoch: number; position: string }>(
     'UPDATE core.partition SET position = position + 1 WHERE partition_no = $1 RETURNING epoch, position::text',
     [partition],
   );
   const { epoch, position } = rows[0]!;
-  const id = crypto.randomUUID();
-  await client.query(
-    `INSERT INTO core.outbox (partition_no, position, event_seq, event_count, epoch, id, type, subject, data)
-       VALUES ($1, $2, 0, 1, $3, $4, $5, $6, $7)`,
-    [partition, position, epoch, Bun.randomUUIDv7(), CREATED, id, JSON.stringify({ id })],
-  );
+  if (type !== null) {
+    const id = type === CREATED ? crypto.randomUUID() : null;
+    await client.query(
+      `INSERT INTO core.outbox (partition_no, position, event_seq, event_count, epoch, id, type, subject, data)
+         VALUES ($1, $2, 0, 1, $3, $4, $5, $6, $7)`,
+      [partition, position, epoch, Bun.randomUUIDv7(), type, id, JSON.stringify(id ? { id } : {})],
+    );
+  }
   return BigInt(position);
 }
 
@@ -91,6 +99,45 @@ test('projectBatch reads an affected suffix without a transaction wrapper', asyn
   expect(result).toEqual({ status: 'read', envelopes: 1, position });
   expect(await checkpoint(consumer, partition)).toBe(String(position));
   expect(statements.filter((text) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(text))).toEqual([]);
+});
+
+test('the applied relay checkpoint includes only a contiguous bounded tail of its writer markers', async () => {
+  const marker = SEARCH_IDENTITY_WRITER_CHANGED;
+  const cases = [
+    { events: [marker, marker, marker, marker], covered: 4 },
+    { events: [marker, CREATED, marker, marker], covered: 1 },
+    { events: [marker, null, marker, marker], covered: 1 },
+    { events: [marker, marker, marker, marker], limit: 2, covered: 1 },
+    { events: [marker, marker, marker, marker], fail: true, covered: -1 },
+  ];
+  for (const [index, fixture] of cases.entries()) {
+    const partition = 970 + index;
+    const consumer = await consumerAtHead();
+    const applied = await append(partition);
+    const trace: ProjectionTrace[] = [];
+    const run = withScheduledRelay(pool, () =>
+      projectBatch(pool, {
+        consumer,
+        partition,
+        envelopes: fixture.limit ?? 64,
+        checkpointMaintenanceEvent: marker,
+        trace: (event) => trace.push(event),
+        async apply(envelopes) {
+          expect(envelopes.map(({ position }) => position)).toEqual([applied]);
+          for (const type of fixture.events) await append(partition, type);
+          if (fixture.fail) throw new Error('Lost bulk acknowledgement');
+        },
+      }),
+    );
+    const expected = applied + BigInt(fixture.covered);
+    if (fixture.fail) {
+      await expect(run).rejects.toThrow('Lost bulk acknowledgement');
+    } else {
+      expect(await run).toEqual({ status: 'read', envelopes: 1 + fixture.covered, position: expected });
+      expect(trace.at(-1)).toEqual({ phase: 'checkpoint_advanced', committedThrough: String(expected) });
+    }
+    expect(await checkpoint(consumer, partition)).toBe(String(expected));
+  }
 });
 
 test('projectBatch skips an unaffected suffix when its checkpoint was superseded', async () => {
