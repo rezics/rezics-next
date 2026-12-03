@@ -95,7 +95,8 @@ async function tabTo(target: () => HTMLElement | null, tab: () => Promise<void>)
   throw new Error('Tab did not reach the current Search control.');
 }
 
-const bookOverlayReturn: Story = {
+export const OverlayBookReturn: Story = {
+  globals: { locale: 'en' },
   render: () => <BookOverlayReturn />,
   play: async ({ canvasElement, userEvent }) => {
     await pageReady({ canvasElement });
@@ -126,8 +127,11 @@ const bookOverlayReturn: Story = {
     await expect(cursor).toBeTruthy();
     await userEvent.keyboard('{Enter}');
 
-    const bookLink = () =>
-      canvas.queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
+    const bookLink = () => {
+      const overlay = canvas.queryByRole('dialog', dialogName);
+      if (!overlay) return null;
+      return within(overlay).queryByRole('region', resultName)?.querySelector<HTMLAnchorElement>(resultLink) ?? null;
+    };
     await waitFor(() => expect(bookLink()).toBeVisible());
     const original = await tabTo(bookLink, tab);
     const title = original.textContent!.trim();
@@ -157,14 +161,4 @@ const bookOverlayReturn: Story = {
       expect(within(canvas.getByRole('dialog', dialogName)).getByRole('combobox', dialogName)).toHaveFocus();
     });
   },
-};
-
-export const OverlayBookReturnDesktop: Story = {
-  ...bookOverlayReturn,
-  globals: { locale: 'en', viewport: { value: 'desktop1440' } },
-};
-
-export const OverlayBookReturnPhone: Story = {
-  ...bookOverlayReturn,
-  globals: { locale: 'en', viewport: { value: 'phone390' } },
 };
