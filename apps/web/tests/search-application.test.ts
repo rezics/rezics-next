@@ -145,6 +145,85 @@ test.each([
   },
 );
 
+test.each([
+  { status: 409, code: 'search_restart_required', recovery: 'restart' },
+  { status: 503, code: 'semantic_not_ready', recovery: 'source-not-ready' },
+] as const)('filtered Book continuation exposes $recovery while display Definitions are held', async (reply) => {
+  const release = Promise.withResolvers<typeof bundledRelease>();
+  const response = Promise.withResolvers<void>();
+  const retryAfter = new Date(Date.now() + 60_000).toUTCString();
+  const searches: Parameters<KernelClient['subjects']['$search']['post']>[0][] = [];
+  const options: FacetRequest[] = [];
+  const app = createSearchApplication({
+    readRelease: () => release.promise,
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: (typeof searches)[number]) {
+              searches.push(body);
+              await response.promise;
+              return {
+                status: reply.status,
+                error: { code: reply.code },
+                ...(reply.status === 503 ? { response: { headers: new Headers({ 'retry-after': retryAfter }) } } : {}),
+              };
+            },
+          },
+          $facets: {
+            post(body: FacetRequest) {
+              options.push(body);
+              throw new Error('A failed ranked cursor cannot request facet options.');
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const keyword = '01a1a000-0000-7000-8000-000000000821';
+  const ranges = { 'schema:wordCount': { unit: '1', gte: 90_000 } };
+  const page = app.read(
+    validateSearchInput({
+      query: 'Atlas',
+      type: 'schema:Book',
+      locale: 'en',
+      facetValues: { 'schema:keywords': [keyword] },
+      ranges,
+      cursor: 'retained-book-page',
+      deferBookFacets: true,
+      bookFamilyRecovery: true,
+    }),
+    { signal: new AbortController().signal },
+  );
+  await Bun.sleep(0);
+  const submitted = searches.slice();
+  response.resolve();
+  const early = await Promise.race([page, new Promise<undefined>((resolve) => setImmediate(resolve))]);
+  release.resolve(bundledRelease);
+  const shown = await page;
+
+  expect(early).toBe(shown);
+  expect(shown).toMatchObject({
+    queryState: { query: 'Atlas', cursor: 'retained-book-page', facets: { 'schema:keywords': [keyword] }, ranges },
+    recovery: {
+      status: reply.recovery,
+      problem: { code: reply.code },
+      ...(reply.status === 503 ? { retryAt: Date.parse(retryAfter) } : {}),
+    },
+  });
+  expect(shown.discovery).toBeUndefined();
+  expect(shown.refinement).toBeUndefined();
+  expect(shown.conditionMetadata).toBeUndefined();
+  const presentation = await shown.bookPresentation;
+  expect(presentation?.conditionMetadata?.properties['schema:wordCount']).toBeDefined();
+  expect(presentation?.refinement).toBeUndefined();
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]).toMatchObject({ cursor: 'retained-book-page', text: 'Atlas' });
+  expect(submitted[0]).not.toHaveProperty('emptyRecovery');
+  expect(searches).toEqual(submitted);
+  expect(options).toEqual([]);
+});
+
 test('filtered Book windows request visible facet options and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {

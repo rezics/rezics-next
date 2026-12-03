@@ -193,7 +193,14 @@ async function readSearch(
       ? await readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
       : undefined;
   const assembly = { adapters, data, context, queryState, languages, hasSearch, body, kernel, sendSearch };
-  if (data.deferBookFacets && filteredBookRequest && earlyOutcome?.bookDisclosureChecked && !definitionsSettled) {
+  if (
+    data.deferBookFacets &&
+    filteredBookRequest &&
+    earlyOutcome &&
+    (earlyOutcome.bookDisclosureChecked ||
+      (queryState.cursor !== undefined && earlyOutcome.recovery.status !== 'ready')) &&
+    !definitionsSettled
+  ) {
     const first = await assemblePage(assembly, undefined, earlyOutcome);
     const bookPresentation = definitions
       .then(async (release): Promise<BookSearchPresentation | undefined> => {
