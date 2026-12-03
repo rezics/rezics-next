@@ -968,11 +968,15 @@ test('publication creation uses Global Context eligibility independently of the 
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+  const { createMemoryHistory, createRootRoute, createRouter, defaultParseSearch, RouterProvider } =
+    await import('@tanstack/react-router');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
   const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
   const { PublicationEditor } = await import('../src/features/catalogue/publication-editor-form');
+  const { PublicationIsbnWorkPicker } = await import('../src/features/catalogue/publication-isbn-work-picker');
+  const { publicationEditorSearch } = await import('../src/features/catalogue/publication-editor-address');
+  const { catalogueEntries } = await import('../src/features/catalogue/catalogue-entry');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { publicationFixture, publicationCreatedId } = await import('../src/kernel/fake/publication-editor');
   const { m } = await import('../src/paraglide/messages.js');
@@ -984,6 +988,8 @@ test('publication creation uses Global Context eligibility independently of the 
   const canvas = within(host as unknown as HTMLElement);
   type Entry = {
     session: 'signed-in' | 'signed-out';
+    initialIsbn?: string;
+    chooseWork?: (href: string) => void;
     observation: CreateAuthority | Promise<CreateAuthority>;
     fixture: ReturnType<typeof publicationFixture>;
     commands: PublicationCommand[];
@@ -1004,6 +1010,26 @@ test('publication creation uses Global Context eligibility independently of the 
       () => revision,
       () => revision,
     );
+    if (entry?.initialIsbn && entry.chooseWork) {
+      const { fixture, initialIsbn, chooseWork } = entry;
+      return (
+        <PublicationIsbnWorkPicker
+          isbn={initialIsbn}
+          locale="en"
+          guest={entry.session === 'signed-out'}
+          search={async () => [
+            {
+              id: fixture.work.subject.id,
+              title: 'Selected Book',
+              types: ['schema:Book'],
+              typeLabel: 'Book',
+              cover: null,
+            },
+          ]}
+          onNavigate={chooseWork}
+        />
+      );
+    }
     return entry ? (
       <CandidateReaderBoundary
         address={`publication-eligibility-${scene}`}
@@ -1016,6 +1042,7 @@ test('publication creation uses Global Context eligibility independently of the 
         <PublicationEditor
           key={scene}
           work={entry.fixture.work.subject.id}
+          initialIsbn={entry.initialIsbn}
           locale="en"
           session={entry.session}
           transport={entry.transport}
@@ -1102,6 +1129,78 @@ test('publication creation uses Global Context eligibility independently of the 
     await fillDraft();
   };
   try {
+    const isbn = '9780140328721';
+    const editedIsbn = '9780140444308';
+    const zeroHref = catalogueEntries.publication({ locale: 'en', isbn }).href;
+    expect(zeroHref).toBe(`/en/catalogue/publication?isbn=${isbn}`);
+    expect(publicationEditorSearch(defaultParseSearch(new URL(zeroHref, window.location.href).search))).toEqual({
+      work: '',
+      isbn,
+    });
+    expect(publicationEditorSearch({ isbn: '0-14-032872-6' })).toEqual({ work: '', isbn });
+    expect(publicationEditorSearch({ isbn: 9780140328722 }).isbn).toBeUndefined();
+    expect(publicationEditorSearch({ isbn: '9780140328722' }).isbn).toBeUndefined();
+
+    const handoff = make(allowedCreateAuthority);
+    handoff.initialIsbn = isbn;
+    handoff.session = 'signed-out';
+    handoff.chooseWork = () => {};
+    await mount(handoff);
+    const signInReturn = () =>
+      new URL(
+        canvas.getByRole('link', { name: m.account_sign_in() }).getAttribute('href')!,
+        window.location.href,
+      ).searchParams.get('return_to');
+    expect(signInReturn()).toBe(zeroHref);
+    expect(canvas.getByRole('combobox', { name: m.publication_choose_book() })).toBeDefined();
+    const selectedHref = catalogueEntries.publication({
+      locale: 'en',
+      work: handoff.fixture.work.subject.id,
+      isbn,
+    }).href;
+    const selected = publicationEditorSearch(defaultParseSearch(new URL(selectedHref, window.location.href).search));
+    expect(selected).toEqual({ work: handoff.fixture.work.subject.id, isbn });
+    expect(handoff.fixture.calls).toEqual([]);
+    delete handoff.chooseWork;
+    await mount(handoff);
+    await settled();
+    expect(signInReturn()).toBe(selectedHref);
+    expect(handoff.commands).toEqual([]);
+
+    handoff.session = 'signed-in';
+    await mount(handoff);
+    await ready();
+    const isbnField = () =>
+      within(
+        canvas.getByRole('article').querySelector<HTMLElement>('[data-publication-property="schema:isbn"]')!,
+      ).getByRole('textbox', {
+        name: m.correction_value(),
+      }) as HTMLInputElement;
+    expect(isbnField().value).toBe(isbn);
+    await act(async () => {
+      await user.clear(isbnField());
+      await user.type(isbnField(), editedIsbn);
+    });
+    await act(async () => user.click(reviewButton()));
+    await scope().findByRole('heading', { name: m.publication_review() });
+    expect(scope().getByText(editedIsbn)).toBeDefined();
+    expect(handoff.commands).toEqual([]);
+    await act(async () => user.click(scope().getByRole('button', { name: m.publication_submit() })));
+    await scope().findByRole('link', { name: m.catalogue_create_open() });
+    expect(handoff.commands).toHaveLength(1);
+    expect(handoff.commands[0]!.work).toBe(selected.work);
+    expect(handoff.commands[0]!.item.statements['schema:isbn']).toEqual([
+      expect.objectContaining({ value: { type: 'value', content: editedIsbn }, references: [] }),
+    ]);
+
+    const unsupportedHandoff = make(allowedCreateAuthority, 'empty');
+    unsupportedHandoff.initialIsbn = isbn;
+    await mount(unsupportedHandoff);
+    await scope().findByText(m.publication_empty());
+    expect(scope().getByRole('link', { name: m.publication_choose_book() }).getAttribute('href')).toBe(zeroHref);
+    expect(canvas.queryByRole('textbox', { name: m.catalogue_create_label() })).toBeNull();
+    expect(unsupportedHandoff.commands).toEqual([]);
+
     const refused = make({ state: 'refused', reason: 'permission' });
     await mount(refused);
     await ready();

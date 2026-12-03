@@ -494,7 +494,17 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/spaces/${interfaceSpaceId}`,
-    story: () => ({ status: 200, space: interfaceRealmHome(false).space }),
+    story: ({ request }) => {
+      const signedIn = request.headers.has('authorization');
+      return {
+        status: 200,
+        space: interfaceRealmHome(false).space,
+        community: {
+          ...presentation,
+          join: signedIn ? { membership: 'member', action: 'leave' } : { membership: 'unknown', action: 'sign-in' },
+        },
+      };
+    },
   },
   {
     method: 'GET',

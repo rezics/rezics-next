@@ -360,19 +360,17 @@ test('geographic notices open only the admitted Subject and do not accept privat
   ).toThrow();
 });
 
-async function mountFilteredNotice(cursor: string) {
+async function mountFilteredNotice(cursor: string, kind?: 'mention') {
   const cache = new QueryClient();
   cache.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'token' });
   const parent = createRootRoute();
   const detail = detailRoute.update({ path: '/en/inbox/notice', getParentRoute: () => parent } as never);
   const inbox = inboxRoute.update({ path: '/en/inbox', getParentRoute: () => parent } as never);
+  const search = new URLSearchParams({ noticeId: 'notice-1', selection: 'unread', cursor });
+  if (kind) search.set('kind', kind);
   const router = createRouter({
     routeTree: parent.addChildren([detail, inbox]),
-    history: createMemoryHistory({
-      initialEntries: [
-        `/en/inbox/notice?${new URLSearchParams({ noticeId: 'notice-1', selection: 'unread', kind: 'mention', cursor })}`,
-      ],
-    }),
+    history: createMemoryHistory({ initialEntries: [`/en/inbox/notice?${search}`] }),
   });
   const host = document.createElement('div');
   document.body.append(host);
@@ -420,7 +418,7 @@ for (const outcome of ['post', 'filtered Inbox', 'moved focus', 'pointer'] as co
         return response.promise;
       }) as typeof fetch,
     });
-    const view = await mountFilteredNotice('old+/cursor=');
+    const view = await mountFilteredNotice('old+/cursor=', 'mention');
     const user = userEvent.setup({ document });
     try {
       await view.waitForText(m.inbox_notice_mark_seen());
@@ -476,7 +474,7 @@ test('Back to Inbox reopens the exact Unread Mention window for the current view
       return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
     }) as typeof fetch,
   });
-  const view = await mountFilteredNotice(cursor);
+  const view = await mountFilteredNotice(cursor, 'mention');
   const { host, router, tick } = view;
   try {
     await view.waitForText('Momo Lin');
@@ -493,6 +491,56 @@ test('Back to Inbox reopens the exact Unread Mention window for the current view
       kind: 'mention',
       cursor,
     });
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('reopening a withdrawn reply notice retires its source and keeps Back on the same unread window', async () => {
+  const renewedRead = Promise.withResolvers<Response>();
+  const methods: string[] = [];
+  let exactReads = 0;
+  detailKernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      methods.push(request.method);
+      if (request.method === 'GET' && path === '/v1/accounts/alice/notifications/notice-1') {
+        if (++exactReads === 1) return Response.json({ viewer: { state: 'current' }, notice: notice() });
+        return renewedRead.promise;
+      }
+      if (request.method === 'GET' && path === '/v1/accounts/alice/notifications')
+        return Response.json(nativeInboxEnvelope([], null, 'alice', 'unread'));
+      return Response.json({ code: 'not_found' }, { status: 404 });
+    }) as typeof fetch,
+  });
+  const view = await mountFilteredNotice('reply+/cursor=');
+  const sourceText = ['Momo replied in a discussion', 'Momo Lin', 'Current discussion', 'Current board'];
+  const back = '/en/inbox?selection=unread&cursor=reply%2B%2Fcursor%3D';
+  const expectSourceRemoved = () => {
+    for (const text of sourceText) expect(view.host.textContent).not.toContain(text);
+    const links = [...view.host.querySelectorAll('a')];
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([[m.inbox_notice_back(), back]]);
+    expect(view.host.querySelector('[data-inbox-notice-action]')).toBeNull();
+  };
+  try {
+    await view.waitForText('Momo Lin');
+    for (const text of sourceText) expect(view.host.textContent).toContain(text);
+    expect(view.host.querySelector('a[href*="#post-post-1"]')).not.toBeNull();
+    const backLink = view.host.querySelector('a')!;
+    expect(backLink.getAttribute('href')).toBe(back);
+    await act(async () => view.router.navigate({ href: backLink.getAttribute('href')! }));
+    await view.waitForText(m.inbox_triage_no_unread_loaded());
+
+    await act(async () => view.router.history.back());
+    await view.waitForText(m.inbox_loading());
+    expect(exactReads).toBe(2);
+    expectSourceRemoved();
+    await act(async () => renewedRead.resolve(Response.json({ code: 'not_found' }, { status: 404 })));
+    await view.waitForText(m.inbox_notice_target_unavailable());
+    expectSourceRemoved();
+    expect(exactReads).toBe(2);
+    expect(new Set(methods)).toEqual(new Set(['GET']));
   } finally {
     await view.unmount();
   }
