@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover, ReadingDisclosureScope } from '@rezics/ui/cover';
 import { DocumentValue, readableDocument } from '../../../features/pages/values';
@@ -15,11 +16,15 @@ import { m } from '../../../paraglide/messages.js';
 import { locales, type Locale } from '../../../paraglide/runtime.js';
 import {
   rememberContribution,
+  rememberRoutedContribution,
   restoreContribution,
   restoreContributionRecovery,
+  restoreRoutedContributionRecovery,
   contributionReturnOccurrence,
+  type RoutedContributionReturn,
 } from './navigation';
 import { ContributionRowActions } from './row-actions';
+import { useContributionWindowRoute } from '../contribution-windows/route';
 
 export type ContributionKind = 'reply' | 'review' | 'discussion';
 
@@ -74,10 +79,14 @@ export function ContributionReturnRecovery({
   locale: string;
 }) {
   const notice = useRef<HTMLParagraphElement>(null);
+  const router = useRouter({ warn: false });
+  const returned = useRef<RoutedContributionReturn>(undefined);
   const activeLocale = locales.find((candidate) => candidate === locale) ?? 'en';
   useEffect(() => {
     const restore = () => {
-      if (notice.current) restoreContributionRecovery(notice.current);
+      if (!notice.current) return;
+      if (router) returned.current = restoreRoutedContributionRecovery(router, notice.current, returned.current);
+      if (!returned.current) restoreContributionRecovery(notice.current);
     };
     restore();
     window.addEventListener('pageshow', restore);
@@ -86,7 +95,7 @@ export function ContributionReturnRecovery({
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('popstate', restore);
     };
-  }, [rows]);
+  }, [rows, router]);
   return (
     <p
       ref={notice}
@@ -111,6 +120,8 @@ function ContributionVisit({
   value: OverviewValue;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const router = useRouter({ warn: false });
+  const contributionWindow = useContributionWindowRoute();
   const disclosure = useContext(ReadingDisclosureScope);
   const locale = locales.find((candidate) => candidate === value.locale) ?? 'en';
   const options = { locale };
@@ -143,6 +154,10 @@ function ContributionVisit({
   const thread = kind === 'reply' && isRecord(item.thread) && item.thread.id === item.threadId ? item.thread : item;
   const title = typeof thread.title === 'string' && thread.title ? thread.title : m.threads_untitled({}, options);
   const href = contributionDestination(item, kind, locale);
+  const conversation =
+    kind === 'reply' && key(item.threadId)
+      ? threadLocation(locale, threadAddress(item.threadId, thread.title))
+      : undefined;
   const author = item.authorId === value.profile?.id ? value.profile : undefined;
   const authorName =
     author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
@@ -162,13 +177,32 @@ function ContributionVisit({
       : undefined;
   return (
     <ContentItem
-      onClickCapture={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      onClick={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey
+        )
+          return;
         const target = event.target;
         if (!(target instanceof Element)) return;
-        const link = target.closest('a[href]');
+        const link = target.closest<HTMLAnchorElement>('a[href]');
         const destination = link?.getAttribute('href');
-        if (id && destination) rememberContribution(id, destination, window, occurrence);
+        if (!id || !link || !destination) return;
+        if (
+          router &&
+          contributionWindow?.activitySearch &&
+          (destination === href || destination === conversation) &&
+          rememberRoutedContribution(router, event, link, { item: id, destination, occurrence })
+        ) {
+          event.preventDefault();
+          void router.navigate({ href: destination });
+          return;
+        }
+        rememberContribution(id, destination, window, occurrence);
       }}
       title={title}
       {...(href ? { href } : {})}
@@ -240,9 +274,9 @@ function ContributionVisit({
           {kind === 'reply' ? (
             <section data-profile-conversation>
               <span>{m.home_card_kind_discussion({}, options)}: </span>
-              {key(item.threadId) ? (
+              {conversation ? (
                 <a
-                  href={threadLocation(locale, threadAddress(item.threadId, thread.title))}
+                  href={conversation}
                   aria-label={m.profile_contribution_open_thread({ title }, options)}
                   className={feedCardLinkClassName}
                 >
