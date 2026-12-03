@@ -58,6 +58,7 @@ import {
 import { publicFilterCreationConsumer } from './public-filter-creation-consumer.ts';
 import { mixedCreationPrefixHomes, readPublicFilterCreationPrefix } from './public-filter-creation-prefix.ts';
 import {
+  confirmPublicFilterRepairTerminal,
   publicFilterRepairPageRoot,
   readPublicFilterRepairVerification,
   readPublicFilterRepairVerificationTip,
@@ -4361,8 +4362,31 @@ export function createNativePublicFilterSourceBinding(
       let count = gap === -1 ? windows.length : gap;
       if (windows.length > 0 && count === 0) throw new BindingError('configuration_changed');
       if (batched) cost.candidates += before.length;
+      const originalTerminal =
+        mixedMaintenance && terminal.predecessor !== null && terminal.root !== null
+          ? { step: terminal.step, predecessor: terminal.predecessor, root: terminal.root }
+          : undefined;
       const readSettlement = () =>
-        ports.search.readRepairSettlement(pool, { queried: input.queried, execution: input.execution }, { deadline });
+        ports.search.readRepairSettlement(
+          pool,
+          {
+            queried: input.queried,
+            execution: input.execution,
+            ...(originalTerminal && {
+              retainedSourceTerminal: {
+                bootstrap: input.bootstrap,
+                step: originalTerminal.step,
+                predecessor: originalTerminal.predecessor,
+                confirm: (client: Pick<Pool, 'query'>) =>
+                  confirmPublicFilterRepairTerminal(client, chain, originalTerminal, {
+                    ...cut.row,
+                    queried: input.queried.snapshot.observation,
+                  }),
+              },
+            }),
+          },
+          { deadline },
+        );
       const spent = publicationCost ? { ...publicationCost } : undefined;
       if (spent) {
         addCost(spent, cost);

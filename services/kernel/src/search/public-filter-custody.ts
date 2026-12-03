@@ -1,4 +1,5 @@
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
+import type { SourceBindingRepairSettlementRequest } from '../semantic/source-binding-port.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
 import { encode, decode, requireValue, treeByteLength } from './public-filter-codec.ts';
 import { encodeGenerationPublicationQueried } from './generation-publication-pin.ts';
@@ -678,11 +679,7 @@ type RepairSubjectVerification = RepairWinnerCoordinate & {
 
 export async function readPublicFilterRepairSettlement(
   pool: Pool,
-  request: Readonly<{
-    queried: PublicFilterQueriedObservation;
-    execution: string;
-    commitReceiverManifest?: true;
-  }>,
+  request: SourceBindingRepairSettlementRequest,
   context: PublicFilterConsumerContext,
 ): Promise<PublicFilterRepairSettlementResult> {
   context = requestContext(context);
@@ -690,7 +687,8 @@ export async function readPublicFilterRepairSettlement(
   const allowance = repairAllowance.getStore();
   const spent = allowance?.spent ?? cost();
   const inputLimit = 1000;
-  const input = structuredClone(request);
+  const { retainedSourceTerminal, ...locator } = request;
+  const input = structuredClone(locator);
   try {
     check(context);
     queried(input.queried);
@@ -1251,7 +1249,12 @@ export async function readPublicFilterRepairSettlement(
         await readSearchRepairWinner(search, physical_target, receipt.action);
       }
     };
-    const reopen = async (db: Queryable, raw: Queryable, current: Awaited<ReturnType<typeof load>>) => {
+    const reopen = async (
+      db: Queryable,
+      raw: Queryable,
+      current: Awaited<ReturnType<typeof load>>,
+      confirmSourceTerminal?: () => Promise<void>,
+    ) => {
       const { progress, revision, retained, state } = current;
       const owners = [...new Set([home, retained.definition.source.partition])];
       const ownerRows = await repairOwner.run(db, { homes: owners });
@@ -1336,6 +1339,7 @@ export async function readPublicFilterRepairSettlement(
         throw new Failure('identity_pending');
       }
       if (!cursor.done) {
+        if (confirmSourceTerminal) await confirmSourceTerminal();
         await save(db, current, { ...progress, winners: cursor });
         return null;
       }
@@ -1360,6 +1364,7 @@ export async function readPublicFilterRepairSettlement(
         (engineVersion !== (await checkpoint()) || !isDeepStrictEqual(await physicalFor(db), physical))
       )
         throw new Failure('binding_mismatch');
+      if (confirmSourceTerminal) await confirmSourceTerminal();
       const final = await read(raw, input, context, meter, initial.definition);
       if (!isDeepStrictEqual(final.execution, retained.execution) || !isDeepStrictEqual(final.covered, state.covered))
         throw new Failure('binding_mismatch');
@@ -1444,6 +1449,27 @@ export async function readPublicFilterRepairSettlement(
         const page = decode<RetainedRepairPage>(row.intent);
         validatePage(page, row.ordinal, terminal);
         if (row.ordinal <= progress.after && row.ordinal !== terminal) throw new Failure('binding_mismatch');
+        if (
+          retainedSourceTerminal &&
+          allowance?.maintenance &&
+          'representation' in current.retained.definition.capture &&
+          progress.after === terminal &&
+          row.ordinal === terminal &&
+          !page.repairs.length &&
+          retainedSourceTerminal.bootstrap === state.bootstrap &&
+          retainedSourceTerminal.step === page.sourceStep &&
+          retainedSourceTerminal.predecessor === page.predecessor
+        ) {
+          const result = await reopen(db, raw, current, async () => {
+            // The metered query also reads the original owner, bootstrap and predecessor.
+            meter.inputKeys += 4;
+            meter.dependencyPoints += 4;
+            meter.rows += 3;
+            admit();
+            if (!(await retainedSourceTerminal.confirm(db))) throw new Failure('binding_mismatch');
+          });
+          return result ? { kind: 'settled' as const, result } : { kind: 'advanced' as const };
+        }
         return { kind: 'source' as const, row, page, current };
       });
       if (stage.kind === 'settled') return confirmed(stage.result);
