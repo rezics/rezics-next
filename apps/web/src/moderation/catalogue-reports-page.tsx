@@ -99,10 +99,13 @@ export function CatalogueReportsView({
     const recovering = page.state !== 'loading' && page.state !== 'denied';
     const restart = page.state === 'stale';
     return (
-      <main
+      <section
         className={`mx-auto w-full ${page.state === 'loading' ? 'max-w-6xl' : 'max-w-3xl'} space-y-4 px-4 py-6 sm:px-8 sm:py-10`}
+        aria-labelledby="catalogue-reports-heading"
       >
-        <h1 className="text-2xl font-semibold">{m.moderation_reports_heading()}</h1>
+        <h1 id="catalogue-reports-heading" className="text-2xl font-semibold">
+          {m.moderation_reports_heading()}
+        </h1>
         <ModerationReadNotice message={message} role={recovering ? 'alert' : 'status'} busy={page.state === 'loading'}>
           {recovering ? (
             <Button type="button" onClick={restart ? onRestart : onRetryPage}>
@@ -110,7 +113,7 @@ export function CatalogueReportsView({
             </Button>
           ) : null}
         </ModerationReadNotice>
-      </main>
+      </section>
     );
   }
 
@@ -143,7 +146,10 @@ export function CatalogueReportsView({
             : m.report_unavailable();
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10" aria-labelledby="catalogue-reports-heading">
+    <section
+      className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10"
+      aria-labelledby="catalogue-reports-heading"
+    >
       <h1 id="catalogue-reports-heading" className="text-2xl font-semibold">
         {m.moderation_reports_heading()}
       </h1>
@@ -473,7 +479,7 @@ export function CatalogueReportsView({
           {m.moderation_queue_next_hint()}
         </p>
       ) : null}
-    </main>
+    </section>
   );
 }
 
