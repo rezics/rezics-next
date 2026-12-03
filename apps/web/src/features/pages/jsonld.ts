@@ -232,6 +232,7 @@ function statementValue(
 /** Choose rank and document language only after applying the public statement eligibility rules. */
 function publicStatements(statements: Statement[], locale: string, original?: string): Statement[] {
   const eligible = statements.filter((statement) => {
+    if (statement.value === undefined) return false;
     if (statement.rank !== 'normal' && statement.rank !== 'preferred') return false;
     return !spoilerLevel(statement as unknown as Stmt);
   });
