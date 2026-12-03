@@ -49,12 +49,15 @@ export async function retainDiscoveryCopyIntent(
     deleted,
     repair,
     bookRankFilter,
+    bookBirth,
   }: {
     position: bigint;
     revision: bigint;
     deleted: boolean;
     repair: boolean;
     bookRankFilter?: BookRankFilter;
+    /** Only the original ordinary relay can nominate its matching source birth. */
+    bookBirth?: true;
   },
 ): Promise<DiscoveryCopy | undefined> {
   const absentBook = kind === 'schema:Book' ? JSON.stringify(absentBookRankFilter) : null;
@@ -63,8 +66,21 @@ export async function retainDiscoveryCopyIntent(
   const { rows } = await client.query<DiscoveryCopy>(
     `WITH intent AS (
        INSERT INTO search.discovery_copy AS copy
-         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,$10::jsonb)
+         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,$10::jsonb,
+         CASE WHEN $12::boolean AND search.book_rank_filter_excludes($10::jsonb) THEN (
+           SELECT $11::jsonb FROM semantic.subject s CROSS JOIN dbos.workflow_writer_fence_domain restore
+           WHERE (s.route,s.subject_id,s.type)=($1,$2,'schema:Book') AND restore.singleton
+             AND s.book_birth_lineage=core.subject_retention_store_v1()||'/'||restore.restore_generation::text
+             AND NOT EXISTS (
+               SELECT FROM search.discovery_copy prior
+               WHERE (prior.route,prior.source_id,prior.prefix,prior.generation,prior.kind)=($1,$2,$3,$4,$5))
+             AND NOT EXISTS (
+               SELECT FROM search.public_filter_repair_authority a
+               WHERE (a.physical_target,a.lane)=($3||'discovery-g'||$4::bigint,($1::integer/16)%4) AND a.book_rank_floor>0)
+             AND NOT EXISTS (
+               SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$3||'discovery-g'||$4::bigint)
+         ) END)
        ON CONFLICT(route,source_id,prefix,generation,kind) DO UPDATE
        SET position=EXCLUDED.position,revision=GREATEST(copy.revision,EXCLUDED.revision),
            deleted=EXCLUDED.deleted,settled=false,book_withdrawal_epoch=NULL,book_withdrawal_position=NULL,
@@ -87,7 +103,20 @@ export async function retainDiscoveryCopyIntent(
      SELECT false,position::text,revision::text,settled,deleted FROM search.discovery_copy
      WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,$5)
        AND NOT EXISTS (SELECT FROM intent)`,
-    [route, id, prefix, generation, kind, String(position), String(revision), deleted, repair, intended, absentBook],
+    [
+      route,
+      id,
+      prefix,
+      generation,
+      kind,
+      String(position),
+      String(revision),
+      deleted,
+      repair,
+      intended,
+      absentBook,
+      kind === 'schema:Book' && !deleted && !repair && bookBirth === true,
+    ],
   );
   return rows[0];
 }

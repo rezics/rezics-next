@@ -68,6 +68,15 @@ returns an empty page. [Measured Board and Search paths](relationship-search.md)
 
 ### Catalogue search reference and decision
 
+Bookbot is a close production reference for books with structured filters and mutable availability.
+Its 5.30 million-document live index preserves same-copy filters and title grouping. A 3.59 million-record
+title index serves equivalent browse queries. A MySQL change stream feeds inventory updates to the search
+index. In its production snapshot, successful application-to-engine item selection averaged 7.7 ms, and
+98.6% finished within 50 ms. The reported 234 operations/s is a daily average across listing operations,
+which can include several engine calls for one page. Use the timing as a retrieval reference and keep
+the REZICS complete-page and durability measurements at their original boundaries.
+[Bookbot production architecture and measurements](https://manticoresearch.com/blog/bookbot/)
+
 Vinted reported a production peak near 20,000 search requests/s at p99 below 150 ms for roughly
 one billion active listings. Its 60 content nodes each had 128 cores and 512 GB RAM. The independent
 Flink-to-Vespa update path took 4.64 seconds at p99. It feeds indexed listing changes continuously
@@ -624,11 +633,9 @@ this evidence with the existing intent update and keeps it with the winning copy
 The PostgreSQL projector control observed the real prepared action before the scripted
 refresh-visible reply. A qualifying edit retained a word-count interval at 100,001 and a
 title-only Create retained an empty word-count interval. Both carried a keyword overflow
-marker in this fixture. The new Book is therefore disjoint from both positive Book query
-forms by word count alone if its possible predecessor can also be excluded. Test the
-predecessor on first publication before exempting that write from the cut. The literal-kind
-guard also checks the pinned registry and release for Book descendants before trusting its
-copy interval.
+marker in this fixture. The new Book is disjoint from both positive Book query forms by word
+count alone when its possible predecessor can also be excluded. The literal-kind guard checks
+the pinned registry and release for Book descendants before trusting its copy interval.
 [Writer evidence](../../../services/kernel/src/search/discovery-copy-intent.ts) ·
 [Supersession control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [Ordinary projector control](../../../.temp/book-rank-filter-write/projector-replay.log)
@@ -647,12 +654,21 @@ the partial index. The native control kept the original cut across a disjoint Bo
 and across a same-UUID Account settlement. A first inventory entry without evidence of its
 predecessor withheld the cut before the engine open. A possibly matching write superseded
 inside the open also withheld it, deleted the exact PIT and aborted the original claim.
-The ordinary title-only Create needs independent first-copy evidence before its initial write
-can use the disjoint path. The 34 focused cases cover custody, delta and current disclosure.
-Both installed Web request forms and wide continuation under ordinary publishing still need
-the complete-route comparison.
+For an ordinary first Book copy, the existing intent INSERT can now prove an empty predecessor
+from the canonical Create in the same database and restore lineage, the matching creation event
+on its owning home, and the absence of exact copy inventory, a loss floor or opaque target writes.
+The check runs in the existing writer SQL and the existing physical custody. An unknown in-flight
+copy, a restored source and an independently deleted live inventory row each retain conservative
+rank handling. The proof covers managed physical copies. An out-of-band index reload or inventory
+replacement requires offline restore or a new physical allocation.
+
+The focused PostgreSQL control drove Create, the durable event, relay and projected copy through
+the exact recorded intent and a scripted refresh-visible reply. The original cut held both while
+the write was pending and after settlement. Seven focused tests passed. Both installed Web
+request forms and wide continuation under ordinary publishing still need the complete-route comparison.
 [Strict custody and pending writes](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [Exact final result controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
+[Create and managed first-copy control](../../../services/kernel/test/search/discovery-book-birth-publication.test.ts) ·
 [Book rank scope](../../../services/kernel/db/search/migrations/20261203052000_exclude_disjoint_book_rank_writes.sql)
 
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
@@ -911,6 +927,17 @@ Two pages had already spent more than 200 ms when QUERY finished. Keep separate 
 for admission and ranking, and for current owner validation and presentation, even on this
 warm sample. These sequential fixture requests do not establish a traffic percentile.
 [Installed request stages](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-http-withdrawal-restart-ffd68346bb5a.log#L123)
+
+The critical path has two independently priced boundaries. The seven later first pages still spent
+129.37–178.21 ms after QUERY. The earlier first page had already spent 426.22 ms by that point.
+Make the next decision from a paired full-request ledger on one retained generation. Check the
+actual submissions removed by reusing the publication proof and identify the largest remaining
+pre-query dependency. Independently pair page-sized current predicate and card reads with the
+existing FINAL observation. Require removal of repeated foreground work at both boundaries on
+the exact path, with all publisher work and conservative fallback charged. Count the title-only
+birth control as cursor availability evidence. The first-page and click-to-readable Detail clocks,
+the rate of successful original actions and the acknowledgement-to-searchable clock decide the
+user outcome once the installed run window opens.
 
 Use that sample to screen the proposed repair. Reaching 200 ms in the browser would require at
 least 481.51 ms off the historical HTTP path even if network and rendering outside HTTP were free.

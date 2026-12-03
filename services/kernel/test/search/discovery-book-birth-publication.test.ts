@@ -1,0 +1,231 @@
+import { test } from 'bun:test';
+import assert from 'node:assert/strict';
+import { fixture } from '../semantic/support/public-filter-source.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { subjectSource } from '../../src/semantic/search-source.ts';
+import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
+import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import { absentBookRankFilter } from '../../src/search/discovery-book-rank-filter.ts';
+import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
+import { discoveryIndexName } from '../../src/search/indices.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
+
+test('normal Book creation publishes an empty predecessor only on its first proved native copy', async () => {
+  const f = await fixture({ isolated: true, bookSearchFacets: true });
+  const pool = f.db.pool;
+  const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
+  const target = {
+    prefix: 'birth-' + crypto.randomUUID() + '-',
+    generation: 1,
+    uuid: crypto.randomUUID(),
+    incarnation: crypto.randomUUID(),
+  };
+  const index = discoveryIndexName(target.prefix, target.generation);
+  const consumer = 'book_birth_' + crypto.randomUUID().replaceAll('-', '');
+  const noRead = async (): Promise<never> => {
+    throw new Error('Unexpected Discovery operation');
+  };
+  const canonical = discoveryIndexDefinition().mappings;
+  const mapping = { ...canonical, _meta: { ...canonical._meta, incarnation: target.incarnation } };
+  const liveCut = async () =>
+    (await q('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', index, target.uuid)).rows[0]?.cut;
+  try {
+    const receipt = crypto.randomUUID();
+    const id = await f.create('schema:Book', {}, receipt);
+    assert.equal(await f.create('schema:Book', {}, receipt), id);
+    const route = routeOf(id)!;
+    const home = partitionOf(route);
+    const key = { owner: 'semantic', kind: 'schema:Book', route, id } as const;
+    const births = await q(
+      `SELECT position::text,epoch FROM core.outbox
+       WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.created.v1'`,
+      home,
+      id,
+    );
+    assert.equal(births.rows.length, 1);
+    const through = BigInt(births.rows[0]!.position);
+    await q(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       VALUES($1,$2,CASE WHEN $4::bigint=0 THEN NULL ELSE $3::integer END,$4)`,
+      home,
+      consumer,
+      births.rows[0]!.epoch,
+      String(through - 1n),
+    );
+    await q(
+      `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds)
+       VALUES($1,1,$2,$3,'active',ARRAY['schema:Book'])`,
+      target.prefix,
+      target.uuid,
+      target.incarnation,
+    );
+    const copy = async () =>
+      (
+        await q(
+          `SELECT book_rank_previous_filter AS previous,book_rank_filter AS planned,settled,position::text
+           FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')`,
+          route,
+          id,
+          target.prefix,
+        )
+      ).rows[0];
+    const before = await liveCut();
+    assert.ok(before);
+    let writes = 0;
+    const search: OpenSearch = {
+      bulk: noRead,
+      async request<T>(method: string, path: string, body?: unknown) {
+        if (method === 'GET' && path === '/' + index)
+          return {
+            status: 200,
+            body: { [index]: { mappings: mapping, settings: { index: { uuid: target.uuid } } } } as T,
+          };
+        if (method === 'GET' && path === '/' + index + '/_mapping')
+          return { status: 200, body: { [index]: { mappings: mapping } } as T };
+        if (method === 'POST' && path === '/' + index + '/_analyze') {
+          const { text } = body as { text: string[] };
+          let offset = 0;
+          const tokens = text.map((name, position) => {
+            const token = {
+              token: name.toLowerCase(),
+              position,
+              start_offset: offset,
+              end_offset: offset + name.length,
+            };
+            offset += name.length + 1;
+            return token;
+          });
+          return { status: 200, body: { tokens } as T };
+        }
+        if (method === 'POST' && path === '/' + index + '/_search') {
+          // The new Book does not have any indexed credit dependents.
+          return {
+            status: 200,
+            body: {
+              timed_out: false,
+              _shards: { total: 1, successful: 1, failed: 0, skipped: 0 },
+              hits: { hits: [], total: { value: 0, relation: 'eq' } },
+            } as T,
+          };
+        }
+        throw new Error(`Unexpected Discovery request ${method} ${path}`);
+      },
+      async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
+        writes++;
+        assert.equal(options?.query?.refresh, 'wait_for');
+        const [metadata, document] = body
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line));
+        assert.equal(document.id, id);
+        const staged = await copy();
+        assert.deepEqual(staged?.previous, absentBookRankFilter);
+        assert.deepEqual(staged?.planned?.wordCount, []);
+        assert.equal(staged?.settled, false);
+        assert.deepEqual(await liveCut(), before);
+        return {
+          errors: false,
+          items: [
+            {
+              index: {
+                _index: index,
+                _id: metadata.index._id,
+                _version: String(metadata.index.version),
+                status: 201,
+                result: 'created',
+                _seq_no: 1,
+                _primary_term: 1,
+                _shards: { total: 1, successful: 1, failed: 0 },
+              },
+            },
+          ],
+        } as T;
+      },
+    };
+    const registry = createDiscoveryRegistry({
+      release: f.meaning.release,
+      semantic: {
+        source: subjectSource(pool, f.config.routeKey),
+        hydrate: noRead,
+        icons: Object.fromEntries(Object.keys(f.meaning.release.types).map((kind) => [kind, 'book'])),
+      },
+      accounts: {
+        source: { read: noRead, count: noRead, page: noRead },
+        hydrate: noRead,
+        labels: { en: 'Accounts' },
+        icon: 'account',
+      },
+    });
+    const projection = createDiscoveryProjection({
+      pool,
+      search,
+      registry,
+      target,
+      listing: {
+        async read() {
+          return new Map();
+        },
+      },
+    });
+    const replay = await createDiscoveryIndexer(pool, projection, consumer).run(home);
+    assert.equal(replay.status, 'read');
+    assert.equal(writes, 1);
+    const recorded = await copy();
+    assert.ok(recorded?.settled);
+    assert.equal(recorded?.previous, null);
+    assert.deepEqual(await liveCut(), before);
+
+    const intent = {
+      position: BigInt(recorded.position),
+      revision: 0n,
+      deleted: false,
+      repair: false,
+      bookRankFilter: { keywords: null, wordCount: [] },
+    } as const;
+    const restoreTarget = { ...target, prefix: target.prefix + 'rewound-' };
+    const lostReplyTarget = { ...target, prefix: target.prefix + 'lost-reply-' };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const previous = async (prefix: string) =>
+        (
+          await client.query(
+            `SELECT book_rank_previous_filter AS previous FROM search.discovery_copy
+             WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,$4)`,
+            [route, id, prefix, key.kind],
+          )
+        ).rows;
+      assert.ok((await retainDiscoveryCopyIntent(client, key, lostReplyTarget, intent))?.retained);
+      assert.ok(
+        (await retainDiscoveryCopyIntent(client, key, lostReplyTarget, { ...intent, bookBirth: true }))?.retained,
+      );
+      assert.deepEqual(await previous(lostReplyTarget.prefix), [{ previous: null }]);
+      await client.query(`UPDATE dbos.workflow_writer_fence_domain SET
+        revision=revision+1,restore_generation=gen_random_uuid() WHERE singleton`);
+      assert.ok(
+        (await retainDiscoveryCopyIntent(client, key, restoreTarget, { ...intent, bookBirth: true }))?.retained,
+      );
+      assert.deepEqual(await previous(restoreTarget.prefix), [{ previous: null }]);
+    } finally {
+      try {
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
+    await q(
+      'DELETE FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,$4)',
+      route,
+      id,
+      target.prefix,
+      key.kind,
+    );
+    assert.ok((await retainDiscoveryCopyIntent(pool, key, target, { ...intent, bookBirth: true }))?.retained);
+    assert.equal((await copy())?.previous, null, 'an exact Source birth cannot recover lost native inventory');
+    assert.equal(await liveCut(), null);
+  } finally {
+    await f.close();
+  }
+});

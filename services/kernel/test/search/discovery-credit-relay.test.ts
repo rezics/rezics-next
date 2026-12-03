@@ -38,9 +38,19 @@ test('credit invalidations project every dependent in its own home before the so
       expect(query.staleRelease).toBe(release);
       return [first, local];
     },
-    async project(home: number, keys: readonly DiscoveryKey[], floor: bigint) {
+    async project(
+      home: number,
+      keys: readonly DiscoveryKey[],
+      floor: bigint,
+      repair?: boolean,
+      births?: ReadonlySet<string>,
+    ) {
       requests.push({ home, keys, floor });
       expect(keys.every((key) => partitionOf(key.route) === home)).toBe(true);
+      if (home === partition) {
+        expect(repair).toBe(false);
+        expect([...(births ?? [])]).toEqual([creator]);
+      } else expect(births).toBeUndefined();
       if (home === partition + 2 && fail) throw new Error('Last dependent pending');
     },
   } as unknown as DiscoveryProjection;

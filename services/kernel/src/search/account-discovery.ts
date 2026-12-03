@@ -703,9 +703,9 @@ export function createDiscoveryProjection(options: {
     actions: readonly Action[],
     repair: boolean,
     captureKey: ((id: string) => Key) | null,
-    custody: { held?: HeldDiscoveryTarget; ordinaryHome?: number } = {},
+    custody: { held?: HeldDiscoveryTarget; ordinaryHome?: number; births?: ReadonlySet<string> } = {},
   ) {
-    const { held, ordinaryHome } = custody;
+    const { held, ordinaryHome, births } = custody;
     const context = held?.context;
     const transport = projectionSearch(search, context);
     const live = () => {
@@ -746,7 +746,10 @@ export function createDiscoveryProjection(options: {
             action.op === 'index' &&
             action.document.owner === 'semantic' &&
             action.document.kind === key.kind &&
-            action.document.id === key.id && { bookRankFilter: discoveryBookRankFilter(action.document) }),
+            action.document.id === key.id && {
+              bookRankFilter: discoveryBookRankFilter(action.document),
+              ...(births?.has(key.id) && { bookBirth: true as const }),
+            }),
         });
         if (!copy) throw new SearchUnavailableError('Discovery copy intent is unavailable');
         if (copy.retained) {
@@ -843,7 +846,13 @@ export function createDiscoveryProjection(options: {
     else await withPhysicalDiscoveryTarget(pool, search, target, apply, false, undefined, ordinaryHome);
     return effects;
   }
-  async function project(partition: number, input: readonly DiscoveryKey[], atLeast = 0n, repair = false) {
+  async function project(
+    partition: number,
+    input: readonly DiscoveryKey[],
+    atLeast = 0n,
+    repair = false,
+    births?: ReadonlySet<string>,
+  ) {
     const unique = new Map(
       input.map((input) => {
         const key = registry.key(input);
@@ -861,7 +870,12 @@ export function createDiscoveryProjection(options: {
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
         )
           throw new RangeError('Foreign discovery action');
-        await applyActions(actions, repair, null, !repair && actions.length > 0 ? { ordinaryHome: partition } : {});
+        await applyActions(
+          actions,
+          repair,
+          null,
+          !repair && actions.length > 0 ? { ordinaryHome: partition, ...(births && { births }) } : {},
+        );
       }
     }
   }
