@@ -7,12 +7,16 @@ import {
   stressCheckpointChapter,
   stressCheckpointReader,
 } from '../../../kernel/fake/book-catalogue-stress';
+import { prepareHostedBookProgressReturn } from '../../../kernel/fake/hosted-book-progress-return';
 import {
   prepareWithdrawnRelease,
   releaseStoryChapter,
   releaseStoryChapterTitle,
   type ReleaseStoryEdition,
 } from '../../../kernel/fake/hosted-book-release-story';
+import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
+import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import {
   catalogueStressChapterTitle,
   catalogueStressPartLabel,
@@ -122,5 +126,31 @@ export const WithdrawnEarlierVersion: Story = {
     <Suspense fallback={null}>
       <ExactRelease edition="earlier" withdrawn />
     </Suspense>
+  ),
+};
+
+function prepareCompletedProgressChapter() {
+  setLibraryMemberStoryState('populated');
+  setContinueStorySize(0);
+  setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+  const dispose = prepareHostedBookProgressReturn();
+  return () => {
+    dispose();
+    setLibraryEntriesStoryMode('recorded');
+    setContinueStorySize(6);
+    setLibraryNavigationStoryState({});
+  };
+}
+
+export const CompletedProgressChapterReturn: Story = {
+  name: 'Return from a completed record’s earlier chapter',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareCompletedProgressChapter}
+    />
   ),
 };

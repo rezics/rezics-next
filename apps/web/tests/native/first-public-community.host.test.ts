@@ -1,10 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { BrowserContext } from 'playwright';
+import type { BrowserContext, Locator, Page } from 'playwright';
+import { expect as browserExpect } from 'playwright/test';
 import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import {
   communityOwnerActions,
+  questionRealmOwnerScopes,
   seedCommunityEntities,
+  seedQuestionRealm,
   type CommunityFixture,
 } from '../../scripts/first-public-scope-fixture.ts';
 import {
@@ -17,6 +20,8 @@ import {
 import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/selection.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
+import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
+import { answerQuestionAndReturn } from './question-reply-return.ts';
 import { startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native community');
@@ -34,6 +39,7 @@ const rosterScopes = ['realm:read', 'realm:manage'];
 const cases = [
   ['W29', 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'],
   ['W31', 'W31 adds the exact Realm member'],
+  ['CI-QA-01', 'CI-QA-01 joins a Realm and returns to the same Post and selected answer revision'],
 ] as const;
 type Case = (typeof cases)[number][0];
 const pattern = webTestNamePatterns(readWebTestSelectionContext()?.normalizedArgv ?? []).at(-1);
@@ -62,6 +68,8 @@ let auth: NativeAuthStack;
 let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
 let origins: Origins;
 let seed: CommunityFixture;
+let questionRealm: Awaited<ReturnType<typeof seedQuestionRealm>>;
+let questionActors: { aliceId: string; bobId: string };
 let signIn: Awaited<ReturnType<typeof probeSignIn>>;
 const results: Partial<Record<Case, Result>> = {};
 const setupTrace: SetupObservation[] = [];
@@ -151,13 +159,39 @@ async function activePersona(persona: 'alice' | 'bob'): Promise<CommunityFixture
   return { accountId, email, handle: account.handle };
 }
 
+async function grantCommunitySetup(accountId: string, actions: readonly string[]) {
+  await grantOrdinaryOwnerActions({
+    accountId,
+    actions,
+    async post({ path, body, idempotencyKey }) {
+      const observation = observeSetup(`grant ${body.actions[0]}`, 'POST');
+      const response = await stack.kernel(
+        path,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(idempotencyKey) },
+          body: JSON.stringify(body),
+        },
+        'governor',
+      );
+      observation.status = response.status;
+      if (response.status >= 400 && response.headers.get('content-type')?.startsWith('application/problem+json'))
+        observeStatus(observation, response.status, await response.json().catch(() => null));
+      else await response.body?.cancel();
+      return { status: response.status, text: '' };
+    },
+  });
+}
+
 nativeBeforeAll(lifecycle, 600_000, async () => {
   source = await sourceRevision();
   await retain();
   try {
     stack = await startNativeWebStack({
       localShowcaseBoardCreation: true,
-      ...(selected.includes('W29') ? { bundledClient: true, observeThreadCreation: true } : {}),
+      ...(selected.includes('W29') || selected.includes('CI-QA-01')
+        ? { bundledClient: true, observeThreadCreation: true }
+        : {}),
     });
     setup = 'native Auth Pages';
     auth = await startAuthStack(stack);
@@ -170,49 +204,48 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     setup = 'current fixture identities';
     const [owner, outsider] = await Promise.all([activePersona('alice'), activePersona('bob')]);
     if (owner.accountId === outsider.accountId) throw new Error('Community fixture actors were not distinct');
-    setup = 'governor grants';
-    await grantOrdinaryOwnerActions({
-      accountId: owner.accountId,
-      actions: communityOwnerActions,
-      async post({ path, body, idempotencyKey }) {
-        const observation = observeSetup(`grant ${body.actions[0]}`, 'POST');
-        const response = await stack.kernel(
-          path,
-          {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(idempotencyKey) },
-            body: JSON.stringify(body),
+    if (selected.includes('CI-QA-01')) {
+      setup = 'one public question Realm and configured discussion Board';
+      questionActors = { aliceId: owner.accountId, bobId: outsider.accountId };
+      const editor = await stack.authPersona('editor');
+      if ([owner.accountId, outsider.accountId].includes(editor.accountId))
+        throw new Error('The Realm fixture owner must be separate from both question participants');
+      await grantCommunitySetup(editor.accountId, ['space:create', 'realm:create']);
+      const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes]);
+      if (creator.accountId !== editor.accountId) throw new Error('Native Auth changed the Realm fixture owner');
+      questionRealm = await seedQuestionRealm(async (method, path, options) => {
+        const observation = observeSetup(`question Realm ${path.split('/')[2]}`, method);
+        const response = await communityKernel(origins, method, path, options);
+        observeStatus(observation, response.status, response.value);
+        return response;
+      }, bearer(creator));
+      await stack.configureAcceptedAnswerBoard(questionRealm.boardId);
+    }
+    if (selected.some((id) => id !== 'CI-QA-01')) {
+      setup = 'governor grants';
+      await grantCommunitySetup(owner.accountId, communityOwnerActions);
+      setup = 'scoped creator credential';
+      const credential = observeSetup('reissue Alice creator authorization');
+      const creator = await stack.authPersona('alice', ownerScopes);
+      credential.account = creator.accountId === owner.accountId ? 'expected' : 'unexpected';
+      if (creator.accountId !== owner.accountId) throw new Error('Native Auth changed the community creator');
+      setup = 'native community entities';
+      seed = {
+        owner,
+        outsider,
+        ...(await seedCommunityEntities(
+          async (method, path, options) => {
+            const action = seedActions[`${method} ${path.split('/')[2]}`] ?? 'other native seed request';
+            const observation = observeSetup(action, method);
+            const result = await communityKernel(origins, method, path, options);
+            observeStatus(observation, result.status, result.value);
+            return result;
           },
-          'governor',
-        );
-        observation.status = response.status;
-        if (response.status >= 400 && response.headers.get('content-type')?.startsWith('application/problem+json'))
-          observeStatus(observation, response.status, await response.json().catch(() => null));
-        else await response.body?.cancel();
-        return { status: response.status, text: '' };
-      },
-    });
-    setup = 'scoped creator credential';
-    const credential = observeSetup('reissue Alice creator authorization');
-    const creator = await stack.authPersona('alice', ownerScopes);
-    credential.account = creator.accountId === owner.accountId ? 'expected' : 'unexpected';
-    if (creator.accountId !== owner.accountId) throw new Error('Native Auth changed the community creator');
-    setup = 'native community entities';
-    seed = {
-      owner,
-      outsider,
-      ...(await seedCommunityEntities(
-        async (method, path, options) => {
-          const action = seedActions[`${method} ${path.split('/')[2]}`] ?? 'other native seed request';
-          const observation = observeSetup(action, method);
-          const result = await communityKernel(origins, method, path, options);
-          observeStatus(observation, result.status, result.value);
-          return result;
-        },
-        bearer(creator),
-        owner.accountId,
-      )),
-    };
+          bearer(creator),
+          owner.accountId,
+        )),
+      };
+    }
     setup = 'sign-in readiness';
     signIn = await probeSignIn(origins);
     if (!signIn.ok) throw new Error('Native community sign-in prerequisites unavailable');
@@ -260,14 +293,128 @@ async function prepareThreadCreation(boardId: string, title: string, authorId: s
   };
 }
 
+function questionInput(phone: boolean) {
+  async function activate(locator: Locator) {
+    await locator.waitFor({ state: 'visible' });
+    await browserExpect(locator).toBeEnabled({ timeout: 25_000 });
+    if (phone) {
+      await locator.tap();
+    } else {
+      await locator.focus();
+      if (!(await locator.evaluate((element) => document.activeElement === element)))
+        throw new Error('The journey’s keyboard control could not take focus');
+      await locator.page().keyboard.press('Enter');
+    }
+  }
+  async function typeText(locator: Locator, text: string) {
+    await locator.waitFor({ state: 'visible' });
+    if (phone) await locator.tap();
+    else await locator.focus();
+    const keyboard = locator.page().keyboard;
+    await keyboard.press('Control+a');
+    if (phone) await keyboard.insertText(text);
+    else await keyboard.type(text);
+  }
+  return { activate, typeText };
+}
+
+async function leaveQuestionRealm(page: Page, home: string, activate: (control: Locator) => Promise<void>) {
+  await page.goto(home, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const membership = page.getByRole('region', { name: 'Membership', exact: true });
+  await activate(membership.getByRole('button', { name: 'Leave', exact: true }));
+  await membership.getByRole('button', { name: 'Join', exact: true }).waitFor({ state: 'visible' });
+}
+
+async function runQuestionJourney() {
+  const evidence: unknown[] = [];
+  let stage = 'open the two ordinary Auth sessions';
+  try {
+    for (const device of ['desktop-keyboard', 'phone-touch'] as const) {
+      const phone = device === 'phone-touch';
+      stage = `${device}: open the two ordinary Auth sessions`;
+      const options = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : undefined;
+      const askerContext = await auth.newContext('alice', options);
+      try {
+        const responderContext = await auth.newContext('bob', options);
+        try {
+          const asker = (await auth.signIn('alice', { context: askerContext })).continueOnPage();
+          const responder = (await auth.signIn('bob', { context: responderContext })).continueOnPage();
+          if (askerContext === responderContext) throw new Error('The asker and responder shared a browser session');
+          if (phone && !(await asker.evaluate(() => navigator.maxTouchPoints > 0 && window.innerWidth <= 400)))
+            throw new Error('The phone journey did not have a touch viewport');
+          for (const page of [asker, responder]) page.setDefaultTimeout(25_000);
+          const input = questionInput(phone);
+          const mark = (value: string) => {
+            stage = `${device}: ${value}`;
+            console.info(`[CI-QA-01] ${stage}`);
+          };
+          const question = await openQuestionFromRealm({
+            page: asker,
+            web: origins.web,
+            fixture: questionRealm,
+            ...input,
+            observeCreation: (boardId, title) => prepareThreadCreation(boardId, title, questionActors.aliceId),
+            stage: mark,
+          });
+          const home = await joinQuestionRealm({
+            page: responder,
+            web: origins.web,
+            fixture: questionRealm,
+            activate: input.activate,
+            stage: mark,
+          });
+          const recorded = await answerQuestionAndReturn({
+            stack,
+            origins,
+            asker,
+            responder,
+            ...questionActors,
+            boardId: questionRealm.boardId,
+            question,
+            input,
+            stage: mark,
+          });
+          evidence.push({ device, ...recorded, openingRevisionId: question.openingRevisionId });
+          if (!phone) {
+            mark('restore nonmember standing before the independent phone walk');
+            await leaveQuestionRealm(asker, home, input.activate);
+            await leaveQuestionRealm(responder, home, input.activate);
+          }
+        } finally {
+          await responderContext.close();
+        }
+      } finally {
+        await askerContext.close();
+      }
+    }
+    return {
+      realmId: questionRealm.realmId,
+      spaceId: questionRealm.spaceId,
+      boardId: questionRealm.boardId,
+      walks: evidence,
+    };
+  } catch (error) {
+    throw Object.assign(new Error('The mounted question journey did not complete', { cause: error }), {
+      stage,
+      observed: { completedWalks: evidence, realmId: questionRealm.realmId, boardId: questionRealm.boardId },
+    });
+  }
+}
+
 for (const [id, name] of cases) {
   nativeTest(
     name,
-    300_000,
+    id === 'CI-QA-01' ? 540_000 : 300_000,
     async () => {
       const started = performance.now();
       let anonymous: BrowserContext | undefined;
       try {
+        if (id === 'CI-QA-01') {
+          const evidence = await runQuestionJourney();
+          results[id] = { status: 'PASS', elapsedMs: Math.round(performance.now() - started), evidence };
+          return;
+        }
         anonymous = await auth.newContext('anonymous');
         const page = await anonymous.newPage();
         page.setDefaultTimeout(60_000);

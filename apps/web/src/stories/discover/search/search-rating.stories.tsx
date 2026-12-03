@@ -103,7 +103,7 @@ export const MixedCards: Story = {
   play: async (context) => {
     await pageReady(context);
     const results = await searchStoryResults(context.canvasElement);
-    await within(results).findByText('Mira Reading Room');
+    await within(results).findByRole('heading', { name: 'Mira Reading Room', level: 2 });
     await expect(results.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(4);
     await mixedResultKindNavigation(context);
     const canvas = within(context.canvasElement);
