@@ -20039,6 +20039,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;

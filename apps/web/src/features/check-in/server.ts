@@ -4,7 +4,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
-import { checkInSubjectId } from './address';
+import { checkInSpaceId, checkInSubjectId } from './address';
 
 export type CheckInScope = { kind: 'global' } | { kind: 'space'; spaceId: string };
 type CheckIn = { day: string; checkedIn: boolean };
@@ -21,14 +21,15 @@ export type CheckInXpActivity = { day: string; xpDelta: number } & (
 export type CheckInXpHistory = { kind: 'ready'; rows: CheckInXpActivity[] } | ReadFailure;
 export type CheckInAction = { kind: 'check-in' } | { kind: 'claim'; subjectId: string };
 export type CheckInResult = { kind: 'complete' | 'ineligible' } | ReadFailure;
+type CheckInSpace = { id: string; name: string };
+export type CheckInSpaceRead = { kind: 'ready'; space: CheckInSpace } | ReadFailure;
 export type CheckInSpaces =
-  | { kind: 'ready'; spaces: { id: string; name: string }[]; next: string | null }
+  | { kind: 'ready'; spaces: CheckInSpace[]; next: string | null }
   | { kind: 'restart' }
   | ReadFailure;
 
 const readDeadline = 2_000;
 const writeDeadline = 5_000;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fields(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid check-in request');
@@ -41,8 +42,8 @@ function parseViewer(value: unknown): { subject: string; scope: CheckInScope } {
   const scope = fields(input.scope);
   if (typeof subject !== 'string' || !subject || subject.length > 256) throw new Error('Invalid check-in viewer');
   if (scope.kind === 'global') return { subject, scope: { kind: 'global' } };
-  if (scope.kind === 'space' && typeof scope.spaceId === 'string' && uuid.test(scope.spaceId))
-    return { subject, scope: { kind: 'space', spaceId: scope.spaceId } };
+  const spaceId = checkInSpaceId(scope.spaceId);
+  if (scope.kind === 'space' && spaceId) return { subject, scope: { kind: 'space', spaceId } };
   throw new Error('Invalid check-in scope');
 }
 
@@ -75,11 +76,45 @@ function requestFailure(error: unknown): ReadFailure {
   return { kind: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
 }
 
+export async function readCheckInMembership(
+  client: KernelClient,
+  spaceId: string,
+  signal: AbortSignal,
+): Promise<CheckInSpaceRead> {
+  try {
+    const result = await readWithin(
+      (fetchSignal) => client.spaces({ spaceId }).get({ fetch: { signal: fetchSignal, cache: 'no-store' } }),
+      signal,
+      readDeadline,
+    );
+    if (result.error || !result.data) return failure(result.status);
+    const { space, community } = result.data;
+    if (
+      space.spaceId !== spaceId ||
+      space.state !== 'active' ||
+      space.realmId === null ||
+      community === null ||
+      community.spaceId !== spaceId ||
+      community.realmId !== space.realmId ||
+      community.join.membership !== 'member'
+    ) {
+      return { kind: 'denied' };
+    }
+    return { kind: 'ready', space: { id: spaceId, name: community.name } };
+  } catch (error) {
+    return requestFailure(error);
+  }
+}
+
 export async function readCheckInScope(
   client: KernelClient,
   scope: CheckInScope,
   signal: AbortSignal,
 ): Promise<CheckInRead> {
+  if (scope.kind === 'space') {
+    const membership = await readCheckInMembership(client, scope.spaceId, signal);
+    if (membership.kind !== 'ready') return membership;
+  }
   const route = scopeClient(client, scope);
   // A failed XP read cannot hide independent attendance.
   const xpRead = readWithin(
@@ -107,6 +142,10 @@ export async function submitCheckInScope(
   action: CheckInAction,
   signal: AbortSignal,
 ): Promise<CheckInResult> {
+  if (scope.kind === 'space') {
+    const membership = await readCheckInMembership(client, scope.spaceId, signal);
+    if (membership.kind !== 'ready') return membership;
+  }
   const route = scopeClient(client, scope);
   try {
     return await readWithin(
@@ -132,6 +171,10 @@ export async function readCheckInScopeXpHistory(
   scope: CheckInScope,
   signal: AbortSignal,
 ): Promise<CheckInXpHistory> {
+  if (scope.kind === 'space') {
+    const membership = await readCheckInMembership(client, scope.spaceId, signal);
+    if (membership.kind !== 'ready') return membership;
+  }
   const route = scopeClient(client, scope);
   try {
     const result = await readWithin(
@@ -199,6 +242,25 @@ export const submitCheckIn = createServerFn({ method: 'POST' })
         data.action,
         writer.signal,
       );
+    } catch (error) {
+      return requestFailure(error);
+    }
+  });
+
+export const readCheckInSpace = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => {
+    const { subject, spaceId } = fields(value);
+    const id = checkInSpaceId(spaceId);
+    if (typeof subject !== 'string' || !subject || subject.length > 256 || !id)
+      throw new Error('Invalid Space check-in reader');
+    return { subject, spaceId: id };
+  })
+  .handler(async ({ data }): Promise<CheckInSpaceRead> => {
+    try {
+      const reader = await authorize(data.subject);
+      if (!reader) return { kind: 'denied' };
+      const { kernelClient } = await import('../../kernel/client');
+      return await readCheckInMembership(kernelClient(undefined, reader.credential), data.spaceId, reader.signal);
     } catch (error) {
       return requestFailure(error);
     }

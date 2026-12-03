@@ -1,9 +1,15 @@
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
-import type { CheckInAction, CheckInRead, CheckInScope, CheckInXpHistory } from '../src/features/check-in/server';
+import type {
+  CheckInAction,
+  CheckInRead,
+  CheckInScope,
+  CheckInSpaceRead,
+  CheckInXpHistory,
+} from '../src/features/check-in/server';
 
-test('the mounted Check-in keeps attendance available when XP is closed and retires private scope results', async () => {
+test('the mounted Check-in keeps attendance independent and rechecks exact Space selection for the current viewer', async () => {
   const window = new Window({ url: 'https://site.test/en/check-in' });
   const globals = {
     window,
@@ -24,30 +30,42 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
 
   const account = 'check-in-recipient';
   const otherAccount = 'another-recipient';
+  const linkedAccount = 'linked-space-recipient';
+  const unadmittedAccount = 'unadmitted-recipient';
   const token = 'check-in-csrf';
   const day = '2026-11-30';
   const space = '12800000-0000-7000-8000-000000000001';
+  const lateSpace = '12800000-0000-7000-8000-000000000002';
+  const lateSpaceName = 'Beyond the first page';
   const pending = Promise.withResolvers<CheckInRead>();
   const pendingHistory = Promise.withResolvers<CheckInXpHistory>();
+  const pendingOtherSpace = Promise.withResolvers<CheckInSpaceRead>();
+  let linkedSpaceResult: CheckInSpaceRead = { kind: 'ready', space: { id: lateSpace, name: lateSpaceName } };
+  const spaceReads: { spaceId: string; subject: string }[] = [];
+  const pickerReads: { subject: string; cursor?: string }[] = [];
+  const scopeReads: { scope: CheckInScope; subject: string }[] = [];
   const historyReads: { scope: CheckInScope; subject: string }[] = [];
   const history: CheckInXpHistory = {
     kind: 'ready',
     rows: [{ kind: 'correction', day, xpDelta: -25, reason: 'source_withdrawn' }],
   };
   const attended = new Set<string>();
+  const attendanceKey = ({ scope, subject }: { scope: CheckInScope; subject: string }) =>
+    `${subject}:${scope.kind === 'space' ? scope.spaceId : 'global'}`;
   const writes: { scope: CheckInScope; action: CheckInAction; subject: string; token: string | null }[] = [];
   const server = { ...(await import('../src/features/check-in/server')) };
   const query = { ...(await import('../src/kernel/query')) };
   mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
   mock.module('../src/features/check-in/server', () => ({
     readCheckIn({ data }: { data: { scope: CheckInScope; subject: string } }): Promise<CheckInRead> {
-      if (data.scope.kind === 'space') return pending.promise;
+      scopeReads.push(data);
+      if (data.scope.kind === 'space' && data.scope.spaceId === space) return pending.promise;
       return Promise.resolve({
         kind: 'ready',
         day,
-        checkedIn: attended.has(data.subject),
+        checkedIn: attended.has(attendanceKey(data)),
         xp:
-          data.subject === otherAccount
+          data.scope.kind === 'global' && (data.subject === otherAccount || data.subject === linkedAccount)
             ? {
                 progress: { version: 1, totalXp: 25, level: 1, nextLevelXp: 100 },
                 task: { id: 'catalogue_adoption', completed: true },
@@ -58,13 +76,22 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
     },
     readCheckInXpHistory({ data }: { data: { scope: CheckInScope; subject: string } }): Promise<CheckInXpHistory> {
       historyReads.push(data);
-      return historyReads.length === 1 ? Promise.resolve(history) : pendingHistory.promise;
+      return historyReads.length === 2 ? pendingHistory.promise : Promise.resolve(history);
     },
-    readCheckInSpaces({ data }: { data: { subject: string } }) {
+    readCheckInSpace({ data }: { data: { spaceId: string; subject: string } }): Promise<CheckInSpaceRead> {
+      spaceReads.push(data);
+      if (data.subject === unadmittedAccount) return pendingOtherSpace.promise;
+      return Promise.resolve(data.subject === linkedAccount ? linkedSpaceResult : { kind: 'denied' });
+    },
+    readCheckInSpaces({ data }: { data: { subject: string; cursor?: string } }) {
+      pickerReads.push(data);
+      if (data.subject === linkedAccount && data.cursor === 'second-page') {
+        return Promise.resolve({ kind: 'ready', spaces: [{ id: lateSpace, name: lateSpaceName }], next: null });
+      }
       return Promise.resolve({
         kind: 'ready',
-        spaces: data.subject === account ? [{ id: space, name: 'Reading club' }] : [],
-        next: null,
+        spaces: data.subject === account || data.subject === linkedAccount ? [{ id: space, name: 'Reading club' }] : [],
+        next: data.subject === linkedAccount ? 'second-page' : null,
       });
     },
     submitCheckIn({
@@ -75,7 +102,7 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
       headers: HeadersInit;
     }) {
       writes.push({ ...data, token: new Headers(headers).get('x-csrf-token') });
-      attended.add(data.subject);
+      attended.add(attendanceKey(data));
       return Promise.resolve({ kind: 'complete' });
     },
   }));
@@ -95,17 +122,22 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
     while (!predicate() && Date.now() < deadline) await act(tick);
     expect(predicate()).toBe(true);
   };
-  const button = (label: string) => [...host.querySelectorAll('button')].find((item) => item.textContent === label);
-
-  try {
-    setViewer(account);
-    await act(async () => {
+  const button = (label: string, ancestor: Pick<typeof host, 'querySelectorAll'> = host) =>
+    [...ancestor.querySelectorAll('button')].find((item) => item.textContent === label);
+  const panel = (title: string) =>
+    [...host.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === title);
+  const open = (preselectedSpaceId?: string) =>
+    act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <CheckInCurrent />
+          <CheckInCurrent {...(preselectedSpaceId ? { preselectedSpaceId } : {})} />
         </QueryClientProvider>,
       );
     });
+
+  try {
+    setViewer(account);
+    await open();
     await until(() => !!button('Check in') && !!host.querySelector('select'));
     expect(host.textContent).not.toContain('XP');
     await act(async () => button('Check in')!.click());
@@ -150,11 +182,74 @@ test('the mounted Check-in keeps attendance available when XP is closed and reti
     await act(async () => button('Recent XP activity')!.click());
     await act(async () => button('Recent XP activity')!.click());
     await until(() => historyReads.length === 2);
-    await act(async () => setViewer('unadmitted-recipient'));
+    await act(async () => setViewer(unadmittedAccount));
     await until(() => !!button('Check in') && !button('Recent XP activity'));
     await act(async () => pendingHistory.resolve(history));
     expect(host.textContent).not.toContain('Source withdrawn');
     expect(host.textContent).not.toContain('-25 XP');
+
+    expect(spaceReads).toEqual([]);
+    const writeCount = writes.length;
+    await act(async () => root.render(null));
+    setViewer(linkedAccount);
+    await open(lateSpace);
+    await until(
+      () =>
+        !!panel(lateSpaceName) &&
+        !!button('Check in', panel(lateSpaceName)) &&
+        !!host.querySelector('select')?.querySelector(`option[value="${space}"]`),
+    );
+    expect(host.querySelector('select')?.value).toBe(lateSpace);
+    expect(spaceReads).toEqual([{ spaceId: lateSpace, subject: linkedAccount }]);
+    expect(pickerReads.filter(({ subject }) => subject === linkedAccount).map(({ cursor }) => cursor)).toEqual([
+      undefined,
+    ]);
+    expect(writes).toHaveLength(writeCount);
+    expect(panel(lateSpaceName)?.textContent).not.toContain('XP');
+    expect(panel(lateSpaceName)?.querySelector('input')).toBeNull();
+    expect(button('Recent XP activity', panel(lateSpaceName))).toBeUndefined();
+
+    const globalPanel = panel('Global check-in')!;
+    await act(async () => button('Recent XP activity', globalPanel)!.click());
+    await until(() => !!globalPanel.textContent?.includes('Source withdrawn'));
+    expect(historyReads.at(-1)).toEqual({ scope: { kind: 'global' }, subject: linkedAccount });
+    await act(async () => button('Check in', panel(lateSpaceName))!.click());
+    await until(() => !!button('Checked in', panel(lateSpaceName))?.disabled);
+    expect(button('Check in', globalPanel)?.disabled).toBe(false);
+    expect(writes.slice(writeCount)).toEqual([
+      { scope: { kind: 'space', spaceId: lateSpace }, action: { kind: 'check-in' }, subject: linkedAccount, token },
+    ]);
+
+    // A replacement viewer cannot use the old hint, label or history while its own admission is unresolved.
+    await act(async () => setViewer(unadmittedAccount));
+    await until(() =>
+      spaceReads.some(({ spaceId, subject }) => spaceId === lateSpace && subject === unadmittedAccount),
+    );
+    expect(host.textContent).not.toContain(lateSpaceName);
+    expect(host.textContent).not.toContain('Source withdrawn');
+    await act(async () => pendingOtherSpace.resolve({ kind: 'denied' }));
+    expect(scopeReads).not.toContainEqual({ scope: { kind: 'space', spaceId: lateSpace }, subject: unadmittedAccount });
+
+    // Reopening the same address after membership loss must confirm the hint again.
+    await act(async () => root.render(null));
+    linkedSpaceResult = { kind: 'denied' };
+    const lastLinkedReadCount = spaceReads.filter(({ subject }) => subject === linkedAccount).length;
+    const lastLinkedSpaceReadCount = scopeReads.filter(
+      ({ scope, subject }) => subject === linkedAccount && scope.kind === 'space',
+    ).length;
+    setViewer(linkedAccount);
+    await open(lateSpace);
+    await until(
+      () =>
+        spaceReads.filter(({ subject }) => subject === linkedAccount).length > lastLinkedReadCount &&
+        !!host.querySelector('select')?.querySelector(`option[value="${space}"]`),
+    );
+    expect(host.querySelector('select')?.value).toBe('');
+    expect(host.textContent).not.toContain(lateSpaceName);
+    expect(scopeReads.filter(({ scope, subject }) => subject === linkedAccount && scope.kind === 'space')).toHaveLength(
+      lastLinkedSpaceReadCount,
+    );
+    expect(writes).toHaveLength(writeCount + 1);
   } finally {
     await act(async () => {
       root.unmount();

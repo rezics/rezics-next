@@ -736306,6 +736306,10 @@
                         "null"
                       ]
                     },
+                    "canClear": {
+                      "const": true,
+                      "type": "boolean"
+                    },
                     "selectionId": {
                       "format": "uuid",
                       "type": [
@@ -750283,7 +750287,7 @@
                                     "type": "boolean"
                                   },
                                   "route": {
-                                    "maximum": 4095,
+                                    "maximum": 65535,
                                     "minimum": 0,
                                     "type": "integer"
                                   },
