@@ -58,14 +58,15 @@ support. Equal timestamps settle together; the first qualifying terminal timesta
 exact anchor, with ties ordered by Post ID.
 
 DBOS wakes the durable due index every minute. Observation admission, the due marker, and the settled frontier
-survive process restarts. Each Board/account group holds at most 64 canonical Post locators. When the cap or a
-15-minute backlog excludes information, the affected interval is marked incomplete instead of supplying a negative
-comparison. Late and future deliveries also have distinct coarse counters. Counters contain only the route, hour,
-and reason. They record attempts and can include a replay. A private terminal-minute row keeps the shadow outcome
-and a sample of the aligned minute at comparison time. The aligned worker can receive older deliveries after the
-sample. The two results therefore describe separate admission envelopes. A missing private row does not establish
-silence. Raw observations are pruned after the last endpoint they could support has settled. Comparison rows and
-coarse coverage expire after seven days.
+survive process restarts. Each Board/account group holds at most 64 canonical Post locators. The cap and the
+15-minute backlog bound can exclude evidence. While that loss can affect a candidate, settlement reports the interval
+as incomplete. When no current source can identify the account, cleanup retires over-age inputs using only coarse
+backlog coverage. Late and future deliveries also have distinct coarse counters. Counters contain only the route,
+hour, and reason. They record attempts and can include a replay. A private terminal-minute row keeps the shadow
+outcome and a sample of the aligned minute at comparison time while its cell can still be retained. The aligned
+worker can receive older deliveries after the sample. The two results therefore describe separate admission
+envelopes. A missing private row does not establish silence. Raw observations are pruned after the last endpoint
+they could support has settled. Comparison rows and coarse coverage expire after seven days.
 
 Each shadow Board write first commits a private locator in the Account home and receives a permit bound to its
 Board group and exact source or finalization basis, usable for at most 30 seconds. The native Access account-share

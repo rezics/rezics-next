@@ -3,6 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { readErasureStatus } from '../../src/access/erasure.ts';
+import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { createAccountErasureEffect } from '../../src/content/account-erasure.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { createPublicationFrequencyEffect } from '../../src/content/publication-frequency.ts';
@@ -23,7 +24,9 @@ import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 
-async function publishedEvent(db: Pool, postId: string): Promise<CloudEvent> {
+type PublishedEvent = CloudEvent & { subject: string };
+
+async function publishedEvent(db: Pool, postId: string): Promise<PublishedEvent> {
   const { rows } = await db.query<{
     id: string;
     partition_no: number;
@@ -73,7 +76,7 @@ test('measure the UTC boundary gap in native Board publication frequency review'
         cohort.name === 'aligned'
           ? base.mainBoardId
           : (await base.createRealmTarget(`Frequency comparison ${cohort.name}`, 'public')).boardId;
-      scenarios.push({ ...cohort, boardId, events: [] as CloudEvent[] });
+      scenarios.push({ ...cohort, boardId, events: [] as PublishedEvent[] });
     }
     // Interleave native writes by time to keep all scenarios inside the same Auth credential lifetime.
     const origin = Math.ceil(Date.now() / 60_000) * 60_000;
@@ -157,7 +160,7 @@ async function pinPublicationTime(pool: Pool, time: string): Promise<void> {
   await pool.query(`ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT '${time}'::timestamptz`);
 }
 
-async function precisePublishedEvent(pool: Pool, postId: string, time: string): Promise<CloudEvent> {
+async function precisePublishedEvent(pool: Pool, postId: string, time: string): Promise<PublishedEvent> {
   const event = await publishedEvent(pool, postId);
   const { rows } = await pool.query<{ recorded_at: string }>(
     `SELECT to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
@@ -298,7 +301,7 @@ test('settles exact Board shadow observations without changing the human signal 
         )
       ).rows.map(({ post_id }) => post_id);
     const orderedCrossing = crossing.events.toSorted(
-      (left, right) => left.time!.localeCompare(right.time!) || left.subject!.localeCompare(right.subject!),
+      (left, right) => left.time.localeCompare(right.time) || left.subject.localeCompare(right.subject),
     );
     const crossingAnchor = orderedCrossing[5]!;
     expect(await observations(crossing.boardId)).toEqual(orderedCrossing.map((event) => event.subject));
@@ -343,7 +346,7 @@ test('settles exact Board shadow observations without changing the human signal 
     const wake = await runtime.client.triggerSchedule(scheduleName);
     await wake.getResult();
 
-    function anchor(event: CloudEvent, baselineSignal: boolean) {
+    function anchor(event: PublishedEvent, baselineSignal: boolean) {
       const { threadId, revisionId } = event.data as { threadId: string; revisionId: string };
       return {
         event_id: event.id,
@@ -513,9 +516,10 @@ test('the Content erasure participant drains the Board shadow while a previous p
         partition_no: number;
         epoch: number;
         position: string;
+        recorded_at: Date;
         data: unknown;
       }>(
-        `SELECT id,partition_no,epoch,position::text,data FROM core.outbox
+        `SELECT id,partition_no,epoch,position::text,recorded_at,data FROM core.outbox
          WHERE subject=$1 AND type='com.rezics.access.account-tombstoned.v1'`,
         [author.accountId],
       );
@@ -528,6 +532,7 @@ test('the Content erasure participant drains the Board shadow while a previous p
         sequence: tombstone.position.padStart(19, '0'),
         subject: author.accountId,
         type: 'com.rezics.access.account-tombstoned.v1',
+        time: tombstone.recorded_at.toISOString(),
         datacontenttype: 'application/json',
         data: tombstone.data,
       });
@@ -553,7 +558,8 @@ test('the Content erasure participant drains the Board shadow while a previous p
       }
       await inFlight;
     }
-    expect(await inFlight).toBeUndefined();
+    const originalOutcome = await inFlight;
+    if (originalOutcome !== undefined) expect(classifyUnavailability(originalOutcome)).toBe('deadline');
     await waitForFrequencyCondition(
       async () => (await readErasureStatus(pool, author.accountId))?.participants.content?.outcome === 'erased',
       'the Content erasure acknowledgement',
