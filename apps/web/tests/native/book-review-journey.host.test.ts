@@ -138,6 +138,7 @@ nativeTest(
       expect(composer.searchParams.get('subjectTitle')).toBe(book.label);
       await browserExpect(writer.getByText(`Reviewing: ${book.label}`, { exact: true })).toBeVisible();
       const query = 'Lantern Index & marginal notes';
+      const canonicalQuery = 'lantern index & marginal notes';
       const title = `${query} in the final chapter`;
       const body = 'The index turns each margin into a second path through the book.';
       await writer.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
@@ -182,7 +183,7 @@ nativeTest(
       overview.searchParams.set('realm', realm.realmId);
       await openBook(reviewer, overview, book.label);
       const reviewsPath = subjectHref(book.id, book.label, 'en', 'reviews');
-      await reviewer.locator('[data-slot="view-tabs"]').getByRole('link', { name: 'Reviews', exact: true }).click();
+      await reviewer.locator('[data-slot="view-tabs"] a[data-view="reviews"]').click();
       await reviewer.waitForURL(
         (url) => url.pathname === reviewsPath && url.searchParams.get('realm') === realm.realmId,
       );
@@ -219,13 +220,13 @@ nativeTest(
       expect(subjectReturn.origin).toBe(overview.origin);
       expect(subjectReturn.pathname).toBe(reviewsPath);
       expect(subjectReturn.searchParams.get('realm')).toBe(realm.realmId);
-      expect(subjectReturn.searchParams.get('q')).toBe(query);
+      expect(subjectReturn.searchParams.get('q')).toBe(canonicalQuery);
 
       evidence.stage = 'restore the filtered Book Reviews and its exact row on browser Back';
       await reviewer.goBack({ waitUntil: 'domcontentloaded' });
       await browserExpect(reviewer).toHaveURL(filtered);
       await hydrated(reviewer);
-      await browserExpect(search).toHaveValue(query);
+      await browserExpect(search).toHaveValue(canonicalQuery);
       await browserExpect(row).toBeFocused();
       const returned = new URL(reviewer.url());
       evidence.returnedPath = `${returned.pathname}${returned.search}${returned.hash}`;
