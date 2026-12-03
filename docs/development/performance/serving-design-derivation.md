@@ -1108,6 +1108,14 @@ an advanced Rating revision with the same displayed number withholds the page be
 The installed paired request still needs its latency and occupied leases measured.
 [Composed Search control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
 
+With a verified Definitions body already in memory, the anonymous co-located Semantic card opening
+reads the active Definitions digest and head together with the public security revisions of the
+original page IDs. This removes one SQL submission and one bounded checkout before reading the card
+headers. Access still evaluates those current headers on its owner snapshot, and final disclosure
+rechecks the original identities and the Definitions activation head. A cold opening reads the
+active pointer and body on the same snapshot, then obtains fresh revisions before admission.
+[Card opening and disclosure controls](../../../services/kernel/test/semantic/list-presentation-privacy.test.ts)
+
 The critical path has two independently priced boundaries. The seven later first pages still spent
 129.37–178.21 ms after QUERY. The earlier first page had already spent 426.22 ms by that point.
 Make the next decision from a paired full-request ledger on one retained generation. Check the

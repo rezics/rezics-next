@@ -3,7 +3,9 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
+import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
+import openingFloors from '../../src/semantic/list-presentation-opening-floors.sql';
 import identityConfirmation from '../../src/semantic/list-identity-confirmation.sql';
 import mappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import floors from '../../src/semantic/public-filter-identity-floors.sql';
@@ -166,13 +168,33 @@ test('native list header and Access observations stay page-bounded across 1, 8 a
         expect(records.filter((row) => row.statement === headers.sql)).toHaveLength(3);
         expect(records.filter((row) => row.statement === floors.sql)).toHaveLength(3);
       }
-      const visit = await prepareListPresentationFacts({ ...(await f.deps()), coLocatedHomes: true }, [id]);
+      const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+      for (const width of [1, 8, 100]) {
+        const openingStart = trace.records.length;
+        const visit = await prepareListPresentationFacts(deps, ids.slice(0, width));
+        const opening = trace.records.slice(openingStart);
+        expect(opening.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(1);
+        expect(opening.filter(({ statement }) => statement === floors.sql)).toHaveLength(0);
+        const closingStart = trace.records.length;
+        const page = await visit.finish();
+        expect(page?.get(id)).toEqual({ id, facts: {} });
+        expect([...page!.values()].filter((value) => value === null)).toHaveLength(width - 1);
+        const closing = trace.records.slice(closingStart);
+        expect(closing.filter(({ statement }) => statement === floors.sql)).toHaveLength(1);
+        expect(closing.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(0);
+      }
+      const missingStart = trace.records.length;
+      const missing = await prepareListPresentationFacts(deps, [ids[1]!]);
+      expect(trace.records.slice(missingStart).filter(({ statement }) => statement === floors.sql)).toHaveLength(0);
+      expect((await missing.finish())?.get(ids[1]!)).toBeNull();
+
+      const visit = await prepareListPresentationFacts(deps, [id]);
       const first = await visit.finish();
       expect(first?.get(id)).toEqual({ id, facts: {} });
       first!.get(id)!.facts['test:caller'] = [];
       expect((await visit.finish())?.get(id)).toEqual({ id, facts: {} });
-      const baseline = trace.hold({ statement: floors.sql }, 'after');
-      const read = readListPresentationFacts(await f.deps(), [id]);
+      const baseline = trace.hold({ statement: openingFloors.sql }, 'after');
+      const read = readListPresentationFacts(deps, [id]);
       try {
         await Promise.race([
           baseline.entered,
@@ -188,6 +210,34 @@ test('native list header and Access observations stay page-bounded across 1, 8 a
         baseline.release();
       }
       await expect(read).rejects.toMatchObject({ code: 'semantic_not_ready' });
+      expect(await visit.finish()).toBeNull();
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('a cold list opening reads fresh floors and refuses reuse after a Definitions ABA', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const id = await f.create('schema:Book', { 'schema:wordCount': quantity('+123') });
+    const release = structuredClone(bundledRelease);
+    release.types['schema:Book']!.listPresentation = { imageAspect: 'portrait', keyFacts: ['schema:wordCount'] };
+    const digest = await f.publish(release);
+    expect(verifiedBaseRelease(digest)).toBeUndefined();
+    const trace = observeSql(f.pool);
+    try {
+      const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+      const visit = await prepareListPresentationFacts(deps, [id]);
+      expect(trace.records.filter(({ statement }) => statement === openingFloors.sql)).toHaveLength(1);
+      expect(trace.records.filter(({ statement }) => statement === floors.sql)).toHaveLength(1);
+      expect((await visit.finish())?.get(id)?.facts['schema:wordCount']).toEqual([
+        { kind: 'quantity', amount: 123, unit: '1' },
+      ]);
+      await f.publish(bundledRelease);
+      expect(await f.publish(release)).toBe(digest);
       expect(await visit.finish()).toBeNull();
     } finally {
       await trace.close();

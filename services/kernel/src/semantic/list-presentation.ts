@@ -49,8 +49,10 @@ import { indexedStatement } from './search-source.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readLabels } from './subject.ts';
+import { currentReadSnapshot } from './read.ts';
 import readFloors from './public-filter-identity-floors.sql';
 import { readOpeningListInput, readGuardedListInput, type ListInputHeader as Header } from './list-input-page.ts';
+import openingFloorsSQL from './list-presentation-opening-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
 import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
@@ -183,6 +185,33 @@ async function observeListRelease(deps: Dependencies) {
   return snapshot(deps, [0], (client) => activeRelease(client));
 }
 
+async function observeListOpening(deps: Dependencies, ids: string[]) {
+  const rows = await withBoundedReadConnection(
+    deps.pool,
+    deps.deadline,
+    (client) =>
+      nativeSourceQuery(
+        client,
+        openingFloorsSQL,
+        { routes: ids.map((id) => routeOf(id)!), ids },
+        {
+          name: 'semantic_list_opening_release_floors_v1',
+        },
+      ),
+    readOptions,
+  );
+  const pointer = rows[0];
+  if (!pointer || pointer.digest === null || pointer.head === null) unready();
+  const release = verifiedBaseRelease(pointer.digest);
+  // On a cold body the authoritative pointer may change while the body is read.
+  if (!release) return { active: await snapshot(deps, [0], (client) => activeRelease(client)) };
+  const floors = new Map<string, string>();
+  for (const { id, revision } of rows) {
+    if (id !== null && revision !== null) floors.set(id, revision);
+  }
+  return { active: { digest: pointer.digest, head: pointer.head, release }, floors };
+}
+
 async function observeSubjects(
   deps: Dependencies,
   ids: readonly string[],
@@ -190,6 +219,7 @@ async function observeSubjects(
   facts: boolean | ReadonlySet<string>,
   options: {
     labels?: boolean | ReadonlySet<string>;
+    openingFloors?: ReadonlyMap<string, string> | undefined;
     workPlan?: ReturnType<typeof createListWorkPlanner> | undefined;
     readHomes?: HomeReader;
     readInput?: (client: AccessClient, homes: number[], routes: number[], ids: string[]) =>
@@ -215,17 +245,18 @@ async function observeSubjects(
       deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
         ? await prepareReadDecisions(deps.access, { actor: deps.actor, actions: new Set(['subject:read']), context })
         : undefined;
-    const floors = decisions
-      ? await withBoundedReadConnection(
-          deps.pool,
-          deps.deadline,
-          async (client) => {
-            const rows = await nativeSourceQuery(client, readFloors, { routes, ids: list });
-            return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
-          },
-          readOptions,
-        )
-      : undefined;
+    let floors = options.openingFloors;
+    if (decisions && !floors) {
+      floors = await withBoundedReadConnection(
+        deps.pool,
+        deps.deadline,
+        async (client) => {
+          const rows = await nativeSourceQuery(client, readFloors, { routes, ids: list });
+          return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
+        },
+        readOptions,
+      );
+    }
     // Prepare actual Access evidence with no source checkout. Never retain a verdict across reads.
     const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
     if (!decisions)
@@ -587,11 +618,14 @@ export async function prepareNativeListPresentationFacts(
   return withListPresentationRead(deps.deadline, async () => {
     const valid = input.filter((id) => routeOf(id) !== null);
     if (!valid.length) return empty;
-    const active = await observeListRelease(deps);
-    if (!active) unready();
-    const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
     const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
     const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
+    const { active, floors } =
+      nativeSnapshot && deps.actor.kind === 'anonymous' && !currentReadSnapshot(deps.pool)
+        ? await observeListOpening(deps, valid)
+        : { active: await observeListRelease(deps), floors: undefined };
+    if (!active) unready();
+    const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
     let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
     let guard: MappingGuard | undefined;
     let openingLineage: string | null = null;
@@ -599,6 +633,7 @@ export async function prepareNativeListPresentationFacts(
     // An admitted original can also be a terminal on this same physical snapshot. The
     // genuine released mapping determines which of these rows may supply terminal facts.
     const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
+      openingFloors: floors,
       workPlan,
       ...(nativeSnapshot
         ? {
