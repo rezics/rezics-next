@@ -1,6 +1,12 @@
+import type { AnyRouter } from '@tanstack/react-router';
+import type { MouseEvent } from 'react';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+
 const returnKey = 'rezicsProfileContributionReturn';
 
-type ReturnPoint = { address: string; item: string; destination: string; occurrence?: string };
+type ReturnSelection = { item: string; destination: string; occurrence?: string };
+type ReturnPoint = ReturnSelection & { address: string };
+export type RoutedContributionReturn = { key: string | undefined; selection: ReturnSelection };
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -49,7 +55,7 @@ export function contributionReturnOccurrence(row: Record<string, unknown>): stri
   ]);
 }
 
-function matchesOccurrence(root: HTMLElement, saved: ReturnPoint): boolean {
+function matchesOccurrence(root: HTMLElement, saved: ReturnSelection): boolean {
   if (saved.occurrence === undefined) return true;
   const candidates = [...root.querySelectorAll<HTMLElement>('[data-profile-contribution-id]')].filter(
     (candidate) => candidate.dataset.profileContributionId === saved.item,
@@ -85,6 +91,31 @@ export function rememberContribution(
   }
 }
 
+/** Let the Shell arbitrate focus for this exact router entry after the public list has been read again. */
+export function rememberRoutedContribution(
+  router: AnyRouter,
+  event: MouseEvent<HTMLElement>,
+  link: HTMLAnchorElement,
+  selection: ReturnSelection,
+): boolean {
+  if (
+    !rememberHistoryReturnFocus(router, 'profile-activity', event, undefined, { link, key: JSON.stringify(selection) })
+  )
+    return false;
+  const host = link.ownerDocument.defaultView;
+  if (host && currentPoint(host)) {
+    // A new in-app opener supersedes any previous document opener on this entry.
+    try {
+      const state = { ...host.history.state };
+      delete state[returnKey];
+      host.history.replaceState(state, '', host.location.href);
+    } catch {
+      // The router still retains the new opener if document history is unavailable.
+    }
+  }
+  return true;
+}
+
 /** Focus only the returning entry's exact surviving link; never scan or reload another page. */
 export function restoreContribution(root: HTMLElement, item: string, host: Window = window): void {
   const saved = currentPoint(host);
@@ -98,9 +129,7 @@ export function restoreContribution(root: HTMLElement, item: string, host: Windo
   link.focus({ preventScroll: true });
 }
 
-/** Focus a visible recovery notice if this history entry's exact destination no longer survives. */
-export function restoreContributionRecovery(notice: HTMLElement, host: Window = window): void {
-  const saved = currentPoint(host);
+function contributionRecoveryTarget(notice: HTMLElement, saved: ReturnSelection | undefined) {
   const region = notice.closest<HTMLElement>('section[data-slot^="account-"]');
   if (!saved || !region) {
     notice.hidden = true;
@@ -126,13 +155,35 @@ export function restoreContributionRecovery(notice: HTMLElement, host: Window = 
   }
   if (exactDestination) {
     notice.hidden = true;
-    const active = host.document.activeElement;
-    if (active === host.document.body || active === notice || (originalRow && originalRow.contains(active)))
-      exactDestination.focus({ preventScroll: true });
-    return;
+    return { target: exactDestination, originalRow };
   }
   notice.hidden = false;
+  return { target: notice, originalRow };
+}
+
+export function restoreRoutedContributionRecovery(
+  router: AnyRouter,
+  notice: HTMLElement,
+  previous?: RoutedContributionReturn,
+): RoutedContributionReturn | undefined {
+  const key = router.state.location.state.__TSR_key;
+  let current: RoutedContributionReturn | undefined;
+  restoreHistoryReturnFocus(router, 'profile-activity', notice, undefined, (opener) => {
+    current = { key, selection: JSON.parse(opener) as ReturnSelection };
+    return contributionRecoveryTarget(notice, current.selection)?.target;
+  });
+  if (current) return current;
+  if (previous && previous.key === key) {
+    contributionRecoveryTarget(notice, previous.selection);
+    return previous;
+  }
+}
+
+/** Focus a visible recovery notice if this document entry's exact destination no longer survives. */
+export function restoreContributionRecovery(notice: HTMLElement, host: Window = window): void {
+  const recovery = contributionRecoveryTarget(notice, currentPoint(host));
+  if (!recovery) return;
   const active = host.document.activeElement;
-  if (active === host.document.body || active === notice || (originalRow && originalRow.contains(active)))
-    notice.focus({ preventScroll: true });
+  if (active === host.document.body || active === notice || recovery.originalRow?.contains(active))
+    recovery.target.focus({ preventScroll: true });
 }
