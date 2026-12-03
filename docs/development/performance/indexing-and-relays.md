@@ -39,6 +39,18 @@ header and home position stopped the attempt before bulk dispatch.
 [Rated Source](../../../services/kernel/src/search/rated-source.ts) ·
 [PostgreSQL publication control](../../../.temp/book-credit-source-opening/proof.log)
 
+Rating figures read on the live Semantic snapshot use its observed home position.
+The partition and client must match. A position without an eligible observation
+is read by the Rating owner. Reusing the position removes one partition query per
+same-snapshot batch. The figures are still read from the same repeatable-read
+transaction, including when a newer rating commits before that figure read.
+The singleton Book comparison now runs 23 statements in the stock Source and
+15 with the opening credit witness. The two arms still use three and two
+snapshots, respectively. The same relay control covers Create after one bulk
+and leaves the checkpoint pending if a credit changes between cuts.
+[Rated snapshot control](../../../services/kernel/test/semantic/credit-search.test.ts) ·
+[Publication control](../../../.temp/book-rated-source-position/publication.log)
+
 In the registered diagnostic at 350 offered requests/s, 166 durable Book births were correlated with both index
 applications through drain. Subject held about 467 ms of grant time per birth; Discovery held about 297 ms.
 At the measured cost, nine grants exclusively for these two lanes imply `9 / 0.764 ≈ 11.8 births/s`. The target

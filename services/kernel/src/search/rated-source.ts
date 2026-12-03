@@ -41,10 +41,10 @@ export function createRatedSubjectSource(
         const subjects = await semantic.read(
           partition,
           ids,
-          async (client, emptyBookCredit) => {
+          async (client, observation) => {
             if (nativePorts.currentReadSnapshot(pool) !== client) return;
-            rating = await readPublicRatingSnapshotInTransaction(client, partition, ids);
-            capture?.(emptyBookCredit);
+            rating = await readPublicRatingSnapshotInTransaction(client, partition, ids, observation);
+            capture?.(observation?.emptyBookCredit);
           },
           capture !== undefined,
         );

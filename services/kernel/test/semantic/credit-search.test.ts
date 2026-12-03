@@ -3,17 +3,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { createPool, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createKernelCreditSearchSource, createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
 import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
+import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
 import { readCreditIndexSnapshot } from '../../src/search/credit-index.ts';
 import { assertNativeGenerationActionsVisible } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
+import type { SearchNativePorts } from '../../src/search/native-ports.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { createSearchWriterGuard, readSearchWriterGenerationActions } from '../../src/search/writer-guard.ts';
@@ -381,6 +384,106 @@ test('native rated Book credit opening still rejects an active key added after S
       slot,
     ]);
   }
+});
+
+test('native rated Source shares the Semantic position and keeps figures on the same snapshot', async () => {
+  const { id } = (await ok('/v1/subjects', { type: 'schema:Book', labels: { en: 'Rated snapshot' } }, 201)).subject;
+  const home = subjectPartition(id);
+  const key = [routeOf(id), STANDARD_QUESTION_ID, GLOBAL_CONTEXT, id];
+  const asOf = '2026-10-28T10:00:00.000Z';
+  const opened = await admin.query<{ position: string }>(
+    `INSERT INTO rating.public_figure
+      (route, question_id, population_id, subject_id, count, mean, revision, as_of, position)
+     SELECT $1, $2, $3, $4, 5, 6.5, 1, $6, position FROM core.partition WHERE partition_no = $5
+     RETURNING position::text`,
+    [...key, home, asOf],
+  );
+  const position = BigInt(opened.rows[0]!.position);
+
+  const ports = composeSearchNativePorts();
+  const rereadPosition: SearchNativePorts = {
+    ...ports,
+    subjectSource(...args) {
+      const semantic = ports.subjectSource(...args);
+      return {
+        ...semantic,
+        read(partition, ids, observe) {
+          return semantic.read(partition, ids, observe && ((client) => observe(client)));
+        },
+      };
+    },
+  };
+  const native = createRatedSubjectSource(pool, routeKey, undefined, ports).source;
+  const control = createRatedSubjectSource(pool, routeKey, undefined, rereadPosition).source;
+
+  async function read(source: typeof native, afterSubjectRead?: () => Promise<void>) {
+    const statements: string[] = [];
+    const snapshot = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _operands, dispatch) {
+          statements.push(sql);
+          const value = await dispatch();
+          if (afterSubjectRead && sql.includes('FROM semantic.search_subject subject')) {
+            const interleave = afterSubjectRead;
+            afterSubjectRead = undefined;
+            await withoutQueryAccounting(interleave);
+          }
+          return value;
+        },
+      },
+      () => source.read(home, [id]),
+    );
+    const positionQueries = statements.filter((sql) => sql.includes('FROM core.partition WHERE partition_no = $1'));
+    return { snapshot, statements: statements.length, positionQueries: positionQueries.length };
+  }
+
+  const expected = await read(control);
+  const held = await read(native, async () => {
+    const changed = await runCommand(admin, { partition: home }, async (tx) => {
+      const update = await tx.query<{ position: string }>(
+        `UPDATE rating.public_figure
+         SET mean = 8, revision = 2, position = (SELECT position + 1 FROM core.partition WHERE partition_no = $5)
+         WHERE route = $1 AND question_id = $2 AND population_id = $3 AND subject_id = $4
+         RETURNING position::text`,
+        [...key, home],
+      );
+      return {
+        value: null,
+        events: [
+          {
+            type: 'com.rezics.rating.public_figure.changed.v1',
+            subject: id,
+            data: {
+              questionId: STANDARD_QUESTION_ID,
+              populationId: GLOBAL_CONTEXT,
+              subjectId: id,
+              count: 5,
+              mean: 8,
+              score: null,
+              m: null,
+              C: null,
+              priorEpoch: null,
+              revision: '2',
+              asOf,
+              position: update.rows[0]!.position,
+            },
+          },
+        ],
+      };
+    });
+    expect(changed.position).toBe(position + 1n);
+  });
+  expect(held.snapshot).toEqual(expected.snapshot);
+  expect(held.snapshot.position).toBe(position);
+  expect(held.snapshot.subjects[0]?.publicRating).toMatchObject({ mean: 6.5, revision: '1' });
+  expect(expected.positionQueries).toBe(1);
+  expect(held.positionQueries).toBe(0);
+  expect(expected.statements - held.statements).toBe(1);
+
+  const fresh = await native.read(home, [id]);
+  expect(fresh.position).toBe(position + 1n);
+  expect(fresh.subjects[0]?.publicRating).toMatchObject({ mean: 8, revision: '2' });
 });
 
 test('a settled empty Book credit document agrees with publication after another Subject is written', async () => {
