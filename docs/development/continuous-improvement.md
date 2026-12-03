@@ -96,6 +96,11 @@ profile row while the same public member link still works. A Collection privacy 
 member readback. [Discovery and existing-link acceptance](../research/collection-occurrence-sharing-codex.md#bookwyrm--discovery-and-an-existing-link)
 [Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47020915572)
 
+The revised public Settings fixture passed the explicit save and readback at 1280 and 390 pixels.
+Source `26819a5889259` places the installed listing witness before unrelated organization checks. The
+managed run reached three browser sign-ins and exited 137 at its 8 GiB limit, with no Back verdict.
+The owner is isolating the listing sequence with the necessary owner and anonymous contexts.
+
 ### CI-GROWTH-01 · Open Check-in for the current Space · P1
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
@@ -105,6 +110,8 @@ while Space XP and history stayed withheld. The published Storybook follows the 
 not exercise the Space More menu. Progression and Realm Web own the mounted witness from that menu. The current
 member enters the selected Space without a write, then records one attendance command for the exact Space.
 With a Global-only grant the Space controls send no XP or history request.
+Source `87a9a4c19da5e` adds the named installed More-menu case and checks Space XP exposure before
+requesting any Space XP data. The installed browser result remains open.
 [Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
@@ -162,7 +169,9 @@ An anonymous Subject visit must omit the Book until activation. After the author
 selected chapter, the same anonymous Subject must lead to the exact release, occurrence and body digest.
 Studio and Content retain the stale write and post-publication rejection checks.
 The [installed case](../../apps/web/tests/native/hosted-book-journey.host.test.ts) landed in `97b57849d854`.
-The direct Content regression covers the opening's exact revision, replay and both publication boundaries.
+Managed A `mx75q959-98c6921e` passed the direct Content regression with 28 assertions. It verified the
+opening's exact revision, replay, both publication boundaries and refusal on a reply. The cross-home
+anonymous browser journey remains open.
 
 ### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
 
@@ -192,6 +201,10 @@ A `mx758ar0-57ab7121` stopped before any browser assertion when sustained memory
 prebuild. B built the same production inputs for QA and Studio. The supported runner keeps that bundle within
 its original invocation, so the corrected W38 and Book cases use one new prebuild on B under the existing
 resource guards.
+B `mx75wuhj-c1822aa4` built the corrected pin and reached the browser. The second private notebook
+was created. Its seed document click timed out on the short acknowledgement assertion before the copy
+and withdrawal steps. Knowledge owns distinguishing the native create response and exact outline read
+from the rendered acknowledgement. Prior named evidence remains separate.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -348,6 +361,10 @@ admission replay. B `mx74jjfp-7f40bfd7` then found the active author already adm
 public Realm policy allows. `b5f5f08297ae2` uses anonymous denial of the same Book destination as its control
 and checks Join as a membership transition. `645dd95fef263` records the focused link's viewport intersection.
 The installed viewport behavior, cited edit and later vote change remain open.
+B `mx75wuhj-c1822aa4` passed anonymous refusal, ordinary author admission and actual Book review
+publication. Its independent reader reached the filtered Reviews tab at 1280 pixels, then could not find
+the exact new review row. The receipt retains the published Thread and Post. Return focus and visibility
+remain unreached while Book Web checks native filtered disclosure and the rendered row.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
@@ -417,12 +434,16 @@ Economy and Web own the missing entry from the signed-in shell. Use the existing
 operations to disclose a destination without reading wallet balances or trades from the shell. Qualify desktop
 and phone. An ungranted, signed-out or revoked reader gets no entry or account data. The direct route keeps
 its existing authority and the test points contract.
+Source `9bc7717b02ca` mounts the capability read only while the signed-in menu is open. Its installed witness
+checks the ordinary desktop and phone menu, current destination and grant withdrawal.
 
 ### CI-ECON-03 · Review a fixed-price listing before and after expiry · P2
 
 Fixed-price Market owns the public Storybook fixture that pairs a fixed past expiry with a confirmable mock
 purchase. The active listing should have a verifiable future expiry. The separate expired state should explain
 unavailability and issue no purchase command. Keep native timestamp, generation and permission checks.
+Source `b351164ab0292` anchors display time to the Web listings read, keeps an original purchase retry
+available, and reopens the accepted receipt through the Market route. Public Storybook replay is in progress.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
