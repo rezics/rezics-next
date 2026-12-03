@@ -1,5 +1,5 @@
 import { afterAll, setDefaultTimeout } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import type { Page } from 'playwright';
 import { knowledgeMediaSource, parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import { lanternFerryCoverPng } from './hosted-book-journey-fixture';
@@ -53,9 +53,8 @@ async function downloadExactKnowledgeExport(page: Page, path: string, selected: 
   const nativeBytes = Buffer.from(await native.arrayBuffer());
   const pendingDownload = page.waitForEvent('download');
   await knowledgeJourneyClick(page, m.knowledge_transfer_export());
-  const downloadedPath = await (await pendingDownload).path();
-  if (!downloadedPath) throw new Error('The browser did not save the exact Knowledge export');
-  const downloaded = await readFile(downloadedPath);
+  const download = await pendingDownload;
+  const downloaded = await buffer(await download.createReadStream());
   expect(downloaded.equals(nativeBytes)).toBe(true);
   expect(JSON.parse(downloaded.toString('utf8'))).toMatchObject({
     version: 'knowledge-document-export-v1',
