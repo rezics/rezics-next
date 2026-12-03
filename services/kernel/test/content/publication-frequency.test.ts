@@ -70,13 +70,23 @@ test('measure the UTC boundary gap in native Board publication frequency review'
     const writes = scenarios
       .flatMap((scenario) => scenario.times.map((seconds) => ({ scenario, seconds })))
       .sort((a, b) => a.seconds - b.seconds);
-    for (const { scenario, seconds } of writes) {
-      const at = new Date(origin + seconds * 1000).toISOString();
-      await base.system.clock.setCommandTime(at);
-      const target = await base.createThread(scenario.boardId, `Ferry reading notes ${scenario.name}`);
-      const event = await publishedEvent(pool, target.postId);
-      expect(event.time).toBe(at);
-      scenario.events.push(event);
+    // The production outbox uses PostgreSQL time independently of the command clock.
+    // Set the default inside this test's isolated database before each native write.
+    try {
+      for (const { scenario, seconds } of writes) {
+        const timestamp = origin + seconds * 1000;
+        const at = new Date(timestamp).toISOString();
+        await base.system.clock.setCommandTime(at);
+        await pool.query(
+          `ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT to_timestamp(${timestamp / 1000})`,
+        );
+        const target = await base.createThread(scenario.boardId, `Ferry reading notes ${scenario.name}`);
+        const event = await publishedEvent(pool, target.postId);
+        expect(event.time).toBe(at);
+        scenario.events.push(event);
+      }
+    } finally {
+      await pool.query('ALTER TABLE core.outbox ALTER COLUMN recorded_at SET DEFAULT now()');
     }
 
     const cohortsObserved: Record<string, { distinct: number; spanMs: number; buckets: number[] }> = {};
