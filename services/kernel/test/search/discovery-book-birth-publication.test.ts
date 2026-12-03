@@ -13,12 +13,12 @@ import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { discoveryIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
-test.each(['ordinary', 'superseded'] as const)(
+test.each(['ordinary', 'superseded', 'changed-target'] as const)(
   'Book birth retains its original copy proof through %s publication',
   publish,
 );
 
-async function publish(mode: 'ordinary' | 'superseded') {
+async function publish(mode: 'ordinary' | 'superseded' | 'changed-target') {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
   const pool = f.db.pool;
   const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
@@ -82,6 +82,7 @@ async function publish(mode: 'ordinary' | 'superseded') {
     let writes = 0;
     let refreshes = 0;
     let parked = false;
+    let replaceAtFinalCheck = false;
     let applied: { _id: string; _index: string; _version: string; _source: unknown } | undefined;
     const checkpoint = async () =>
       (
@@ -102,16 +103,19 @@ async function publish(mode: 'ordinary' | 'superseded') {
     const search: OpenSearch = {
       bulk: noRead,
       async request<T>(method: string, path: string, body?: unknown) {
-        if (method === 'GET' && path === '/' + index)
+        if (method === 'GET' && path === '/' + index) {
+          const uuid = replaceAtFinalCheck ? crypto.randomUUID() : target.uuid;
+          replaceAtFinalCheck = false;
           return {
             status: 200,
             body: {
               [index]: {
                 mappings: mapping,
-                settings: { index: { uuid: target.uuid, number_of_shards: '1', number_of_replicas: '0' } },
+                settings: { index: { uuid, number_of_shards: '1', number_of_replicas: '0' } },
               },
             } as T,
           };
+        }
         if (method === 'GET' && path === '/' + index + '/_mapping')
           return { status: 200, body: { [index]: { mappings: mapping } } as T };
         if (method === 'POST' && path === '/' + index + '/_refresh') {
@@ -159,6 +163,7 @@ async function publish(mode: 'ordinary' | 'superseded') {
             assert.deepEqual(await writersAvailable(), { home: false, generation: false });
             assert.equal((await copy())?.settled, false);
             assert.equal(await checkpoint(), String(through - 1n));
+            if (mode === 'changed-target' && writes === 1) replaceAtFinalCheck = true;
           }
           return {
             status: 200,
@@ -193,7 +198,7 @@ async function publish(mode: 'ordinary' | 'superseded') {
           _source: document,
         };
         if (writes === 2) {
-          assert.equal(mode, 'superseded');
+          assert.notEqual(mode, 'ordinary');
           assert.deepEqual(applied, effect);
           return {
             errors: true,
@@ -275,14 +280,19 @@ async function publish(mode: 'ordinary' | 'superseded') {
         },
         () => relay.run(home),
       );
-    if (mode === 'superseded') {
-      await assert.rejects(run(), /Discovery write intent changed before settlement/);
+    if (mode !== 'ordinary') {
+      await assert.rejects(
+        run(),
+        mode === 'superseded'
+          ? /Discovery write intent changed before settlement/
+          : /Discovery physical incarnation is no longer writable/,
+      );
       assert.equal(await checkpoint(), String(through - 1n));
       assert.equal((await copy())?.settled, false);
     }
     const replay = await run();
     assert.equal(replay.status, 'read');
-    assert.equal(writes, mode === 'superseded' ? 2 : 1);
+    assert.equal(writes, mode === 'ordinary' ? 1 : 2);
     assert.equal(refreshes, writes);
     assert.ok(BigInt(await checkpoint()) >= through);
     const recorded = await copy();

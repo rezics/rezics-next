@@ -1,6 +1,7 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
 import {
   retainDiscoveryCopyIntent,
+  settleDiscoveryBookBirthIntents,
   settleDiscoveryBookWithdrawal,
   settleDiscoveryCopyIntent,
 } from './discovery-copy-intent.ts';
@@ -484,6 +485,7 @@ async function withPhysicalDiscoveryTarget<T>(
   context?: DiscoveryProjectionContext,
   ordinaryHome?: number,
   servingCopies?: true,
+  afterPhysicalCheck?: (client: PoolClient, value: T) => Promise<void>,
 ): Promise<T> {
   const index = discoveryIndexName(target.prefix, target.generation);
   const transport = projectionSearch(search, context);
@@ -540,6 +542,7 @@ async function withPhysicalDiscoveryTarget<T>(
       const current = await matchDiscoveryPhysicalTarget(transport, target, 'current', matched.oneServingCopy);
       if (!current || (matched.oneServingCopy && !current.oneServingCopy))
         throw new DiscoveryPhysicalTargetChangedError();
+      if (afterPhysicalCheck) await afterPhysicalCheck(client, value);
       return value;
     } finally {
       try {
@@ -760,6 +763,15 @@ export function createDiscoveryProjection(options: {
       if (!(await settleDiscoveryCopyIntent(client, key, target, action.version, bookWriteAttempt)))
         throw new SearchUnavailableError('Discovery write intent changed before settlement');
     };
+    const settleBirths = async (client: PoolClient, pending: readonly Pending[]) => {
+      const entries = pending.map(({ action, key, bookWriteAttempt }) => ({
+        key,
+        version: action.version,
+        bookWriteAttempt,
+      }));
+      if (!(await settleDiscoveryBookBirthIntents(client, target, entries)))
+        throw new SearchUnavailableError('Discovery write intent changed before settlement');
+    };
     const apply = async (client: PoolClient, index: string, oneServingCopy = false) => {
       const pending: Pending[] = [];
       const withdrawals = new Map<Action, DiscoveryDocumentKey>();
@@ -840,7 +852,10 @@ export function createDiscoveryProjection(options: {
         pending.map(({ action }) => action),
         birthOnly && oneServingCopy ? true : undefined,
       );
-      if (receipt?.visibilityPending) return pending;
+      if (birthOnly && oneServingCopy && pending.length) {
+        if (!receipt) throw new SearchUnavailableError('Discovery Book bulk receipt is missing');
+        return { pending, needsRefresh: receipt.visibilityPending === true };
+      }
       if (captureKey && pending.length > 0) {
         const bulk = receipt?.bulk;
         if (!record(bulk) || !Array.isArray(bulk.items) || bulk.items.length !== pending.length)
@@ -907,26 +922,32 @@ export function createDiscoveryProjection(options: {
         undefined,
         ordinaryHome,
         birthOnly ? true : undefined,
+        birthOnly
+          ? async (client, batch) => {
+              // Conflict recovery already proved the winners' visibility.
+              if (batch && !batch.needsRefresh) await settleBirths(client, batch.pending);
+            }
+          : undefined,
       );
-      if (deferred) {
+      if (deferred?.needsRefresh) {
         await awaitRelayTransport(pool, awaitBookRefresh);
         await withPhysicalDiscoveryTarget(
           pool,
           search,
           target,
-          async (client, index, oneServingCopy) => {
+          async (_client, index, oneServingCopy) => {
             if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
             await verifyDiscoveryBookBirthVisibility(
               transport,
               index,
-              deferred.map(({ action }) => action),
+              deferred.pending.map(({ action }) => action),
             );
-            for (const item of deferred) await settle(client, item);
           },
           false,
           undefined,
           ordinaryHome,
           true,
+          (client) => settleBirths(client, deferred.pending),
         );
       }
     }

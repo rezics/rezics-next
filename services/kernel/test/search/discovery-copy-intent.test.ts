@@ -3,6 +3,7 @@ import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
 import {
   retainDiscoveryCopyIntent,
+  settleDiscoveryBookBirthIntents,
   settleDiscoveryBookWithdrawal,
   settleDiscoveryCopyIntent,
 } from '../../src/search/discovery-copy-intent.ts';
@@ -88,6 +89,44 @@ test('retains the native Discovery intent and returns the original high water on
     await client.query('ROLLBACK');
     client.release();
     await pool.end();
+  }
+});
+
+test('Book birth settlement leaves every member pending when an attempt has changed', async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const client = new pg.Client({ connectionString: url });
+  const target = { prefix: `copy-birth-batch-${crypto.randomUUID()}-`, generation: 1 };
+  const route = 0x5560;
+  const keys = [newId(route), newId(route)].map((id) => ({ route, id, kind: 'schema:Book' }));
+  const version = 9007199254740993n;
+  const retain = (key: (typeof keys)[number]) =>
+    retainDiscoveryCopyIntent(client, key, target, { position: version, revision: 0n, deleted: false, repair: false });
+  const pending = async () =>
+    (
+      await client.query('SELECT count(*)::int AS count FROM search.discovery_copy WHERE prefix=$1 AND NOT settled', [
+        target.prefix,
+      ])
+    ).rows[0].count;
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    const entries = [];
+    for (const key of keys) {
+      const intent = await retain(key);
+      entries.push({ key, version, bookWriteAttempt: intent!.bookWriteAttempt });
+    }
+    const successor = await retain(keys[1]!);
+    expect(await settleDiscoveryBookBirthIntents(client, target, entries)).toBe(false);
+    expect(await pending()).toBe(2);
+    expect(await settleDiscoveryBookBirthIntents(client, target, [entries[0]!, entries[0]!])).toBe(false);
+    expect(await pending()).toBe(2);
+    entries[1]!.bookWriteAttempt = successor!.bookWriteAttempt;
+    expect(await settleDiscoveryBookBirthIntents(client, target, entries)).toBe(true);
+    expect(await pending()).toBe(0);
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
   }
 });
 

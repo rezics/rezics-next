@@ -145,3 +145,34 @@ export async function settleDiscoveryCopyIntent(
   );
   return result.rowCount === 1;
 }
+
+/** Settle a verified birth batch only when every Book still has its original write attempt. */
+export async function settleDiscoveryBookBirthIntents(
+  client: Pick<PoolClient, 'query'>,
+  { prefix, generation }: CopyTarget,
+  entries: readonly { key: Pick<CopyKey, 'route' | 'id'>; version: bigint; bookWriteAttempt: string | null }[],
+): Promise<boolean> {
+  const input = entries.map(({ key, version, bookWriteAttempt }) => ({
+    route: key.route,
+    source_id: key.id,
+    position: String(version),
+    attempt: bookWriteAttempt,
+  }));
+  const result = await client.query({
+    name: 'search_settle_discovery_book_births_v1',
+    text: `WITH requested AS MATERIALIZED (
+      SELECT * FROM jsonb_to_recordset($3::jsonb) AS i(route integer,source_id uuid,position bigint,attempt uuid)
+    ), locked AS MATERIALIZED (
+      SELECT c.route,c.source_id FROM requested i JOIN search.discovery_copy c
+        ON (c.route,c.source_id,c.prefix,c.generation,c.kind)=(i.route,i.source_id,$1,$2,'schema:Book')
+      WHERE NOT c.deleted AND NOT c.settled AND (c.position,c.book_write_attempt)=(i.position,i.attempt)
+      ORDER BY c.route,c.source_id FOR UPDATE OF c
+    ), complete AS (
+      SELECT count(DISTINCT (route,source_id))=(SELECT count(*) FROM requested) AS matched FROM locked
+    )
+    UPDATE search.discovery_copy c SET settled=true FROM locked l CROSS JOIN complete
+    WHERE complete.matched AND (c.route,c.source_id,c.prefix,c.generation,c.kind)=(l.route,l.source_id,$1,$2,'schema:Book')`,
+    values: [prefix, generation, JSON.stringify(input)],
+  });
+  return result.rowCount === entries.length;
+}

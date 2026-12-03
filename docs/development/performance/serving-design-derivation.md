@@ -1172,6 +1172,35 @@ foreground borrower work, and live generations pinned by idle cursors.
 [Pinned OpenSearch PIT implementation](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/AbstractSearchAsyncAction.java#L743-L754) ·
 [Lucene BM25 term score component](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java#L94-L101)
 
+The normal Book birth refresh confirms an engine refresh and the writer later verifies the exact
+body and external version of each Book. It supplies no identity for the scoring reader a later
+request would acquire. Non-Book writers and the engine's scheduled refreshes can advance the
+reader between these observations. On OpenSearch 3.10.1 the document statistics use the internal
+reader, and Lucene swaps the external reader before invoking its post-refresh callbacks. A
+processed non-Book write can therefore have identical sampled document, sequence and refresh
+counters on either side of the external swap until the callback advances the count. A new search
+can already rank against the new corpus in that interval. Do not use equality of this aggregate
+as a proof that a request arriving after a PIT opened can borrow it.
+[OpenSearch document statistics](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/index/engine/Engine.java#L251-L262) ·
+[Lucene external reader swap](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/search/ReferenceManager.java#L152-L172) ·
+[OpenSearch refresh metrics](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/index/shard/IndexShard.java#L1752-L1759)
+
+The scripted comparison admits a positive two-term Book query through the production route
+classifier. Two equally long Books tie with opposite term frequencies. An ineligible document
+changes the relative term weights, reversing the first Book under the production comparator
+while the scripted aggregate observations remain equal. The ranking calculation uses the pinned
+BM25 term-frequency and inverse-document-frequency formulas. The reader swap itself is a source
+interleave, with no installed engine measurement.
+[Positive Book rank control](../../../.temp/book-birth-guarded-settlement/reader-counterexample.test.ts)
+
+For a first serving comparison, close the admitted group before dispatching one actual PIT open.
+Every group member must already own its independent Source admission and rank proof. Later
+requests open their own reader or join a new unopened group. Preserve the original reader for
+each signed continuation. A group of (N) successful members can avoid at most (N-1) opens.
+Compare that with the ordinary independent route under mixed publication. Charge group wait,
+borrow and retirement work, and missed joins. Across-group reuse needs an engine witness tied to
+the exact external scoring reader.
+
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.
 Against the clean retained arm's six engine submissions through the first successful FINAL,
@@ -1183,6 +1212,23 @@ fallback removes work on ordinary queries while an unrelated committed write lea
 path eligible and a newly matching predecessor or withdrawal withholds disclosure.
 [Retained call sites](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [PIT opening bracket](../../../services/kernel/src/search/public-filter-custody.ts)
+
+#### Ordinary Book birth settlement
+
+The single-copy Book birth path now confirms the final physical allocation after its exact
+visibility read and before making the copy settlement durable. This also covers recovered
+winners after a version conflict. In the former order, a target change detected by the final
+engine check withheld the relay checkpoint, but the Book copy was already marked settled.
+Keeping the original attempts pending lets the ordinary retry qualify the visible winners again.
+
+One settlement statement locks and compares every exact positional write attempt in a verified
+batch, then settles the batch if they all match. For (N) winners it replaces (N) separate
+settlement submissions with one on the same writer session. A changed attempt keeps the whole
+batch pending. The original visibility and physical checks still apply, and a successful local
+statement count gives no installed throughput or freshness reading.
+[Ordinary relay](../../../services/kernel/src/search/account-discovery.ts) ·
+[Settlement SQL](../../../services/kernel/src/search/discovery-copy-intent.ts) ·
+[Local publication control](../../../services/kernel/test/search/discovery-book-birth-publication.test.ts)
 
 #### Route measurement
 
