@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import {
   createNativeLibraryNavigationResponsesFixture,
   type NativeLibraryNavigationRawResponse,
@@ -7,18 +8,15 @@ import {
 } from './native-library-navigation-responses-fixture.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
-let stack: NativeWebStack | undefined;
-let auth: NativeAuthStack | undefined;
+const lifecycle = new NativeTestLifecycle('native Library navigation responses');
+let stack: NativeWebStack;
+let auth: NativeAuthStack;
 
-beforeAll(async () => {
+nativeBeforeAll(lifecycle, 300_000, async () => {
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+});
+nativeAfterAll(lifecycle, 180_000);
 
 function responseFor(
   fixture: NativeLibraryNavigationResponseFixture,
@@ -36,8 +34,8 @@ function textOf(body: unknown): string {
   return JSON.stringify(body);
 }
 
-test('native Library and My Collections exports retain raw owner-local responses and emitted destinations', async () => {
-  const fixture = await createNativeLibraryNavigationResponsesFixture(stack!, auth!);
+async function checkNavigationResponses() {
+  const fixture = await createNativeLibraryNavigationResponsesFixture(stack, auth);
   expect(fixture.binding).toBeDefined();
   expect(fixture.binding.sourceIdentity).toMatch(/^(known|unknown)$/u);
   if (fixture.binding.sourceIdentity === 'known') {
@@ -148,4 +146,11 @@ test('native Library and My Collections exports retain raw owner-local responses
   expect(bobLinks.some(({ href }) => href === `/en/collections/${fixture.fixtureFacts.privateCollectionId}`)).toBe(
     false,
   );
-});
+}
+
+nativeTest(
+  'native Library and My Collections exports retain raw owner-local responses and emitted destinations',
+  300_000,
+  checkNavigationResponses,
+  lifecycle,
+);

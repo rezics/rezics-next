@@ -1,24 +1,22 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { startAuthStack } from './auth-stack.ts';
+import { expect } from 'bun:test';
+import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { createLibraryEntry, createLibraryNavigationFixture } from './library-navigation-fixture.ts';
-import { startNativeWebStack } from './stack.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>> | undefined;
-let auth: Awaited<ReturnType<typeof startAuthStack>> | undefined;
+const lifecycle = new NativeTestLifecycle('native Library navigation');
+let stack: NativeWebStack;
+let auth: NativeAuthStack;
 
-beforeAll(async () => {
+nativeBeforeAll(lifecycle, 300_000, async () => {
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
-}, 300_000);
+});
+nativeAfterAll(lifecycle, 180_000);
 
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
-
-test('Library follows a curated and real built-in Collection, and reloads the exact emitted destinations', async () => {
-  const native = stack!;
-  const authStack = auth!;
+async function followCollectionsAndReturnToShelf() {
+  const native = stack;
+  const authStack = auth;
   const fixture = await createLibraryNavigationFixture(native);
   const journey = await authStack.signIn('bob');
   const page = journey.context.pages().at(-1)!;
@@ -171,10 +169,10 @@ test('Library follows a curated and real built-in Collection, and reloads the ex
   const returnedEntry = await native.kernel(entryPath, {}, 'bob');
   expect(returnedEntry.status).toBe(200);
   expect(await returnedEntry.json()).toMatchObject({ libraryEntry });
-});
+}
 
-test('native dynamic Collection pages preserve preparing, empty and denied states without leaking private facts', async () => {
-  const native = stack!;
+async function checkDynamicCollectionStates() {
+  const native = stack;
   const owner = await native.authPersona('alice');
   const visitor = await native.authPersona('bob');
   const privateMember = await createLibraryEntry(native, 'bob', visitor.authorization);
@@ -233,4 +231,17 @@ test('native dynamic Collection pages preserve preparing, empty and denied state
   expect(deniedText.toLowerCase()).not.toContain('private');
   expect(deniedText).not.toContain(privateMember.id);
   expect(deniedText).not.toContain('Native library member');
-});
+}
+
+nativeTest(
+  'Library follows a curated and real built-in Collection, and reloads the exact emitted destinations',
+  300_000,
+  followCollectionsAndReturnToShelf,
+  lifecycle,
+);
+nativeTest(
+  'native dynamic Collection pages preserve preparing, empty and denied states without leaking private facts',
+  300_000,
+  checkDynamicCollectionStates,
+  lifecycle,
+);
