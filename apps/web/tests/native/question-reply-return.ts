@@ -11,10 +11,12 @@ import {
   type AnsweredThreadEntry,
   type AnsweredWindowGap,
 } from './question-answered-board.ts';
+import type { ThreadRowActivate } from './question-thread-tap-observation.ts';
 import type { NativeWebStack } from './stack.ts';
 
 export type QuestionJourneyInput = {
-  activate: (locator: Locator) => Promise<void>;
+  activate: ThreadRowActivate;
+  touch: boolean;
   typeText: (locator: Locator, text: string) => Promise<void>;
 };
 type Question = {
@@ -372,8 +374,10 @@ export async function answerQuestionAndReturn({
   const answeredThreadEntry = await openAnsweredThread({
     result,
     target: resultTarget,
+    threadId,
     title,
     activate,
+    touch: input.touch,
     stage,
     record: recordAnsweredThreadEntry,
   });

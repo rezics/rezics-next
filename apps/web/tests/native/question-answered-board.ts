@@ -1,5 +1,12 @@
 import type { ConsoleMessage, Locator, Page, Request, Response } from 'playwright';
 import { expect } from 'playwright/test';
+import {
+  describeThreadTapError,
+  observeThreadRowInput,
+  type ThreadRowActivate,
+  type ThreadRowActivationPhase,
+  type ThreadTapFailure,
+} from './question-thread-tap-observation.ts';
 
 const maxContinuations = 6;
 const boardWindowTimeout = 15_000;
@@ -177,6 +184,7 @@ export type AnsweredThreadEntry = {
   address: 'unobserved' | 'board-window' | 'exact-thread' | 'other';
   documentRequests: number;
   documentStatuses: number[];
+  tap?: ThreadTapFailure;
   landmark: 'not-checked' | 'exact-heading' | 'other-thread-heading' | 'route-state' | 'alert' | 'missing';
 };
 
@@ -184,15 +192,19 @@ export type AnsweredThreadEntry = {
 export async function openAnsweredThread({
   result,
   target,
+  threadId,
   title,
   activate,
+  touch = false,
   stage,
   record,
 }: {
   result: Locator;
   target: URL;
+  threadId: string;
   title: string;
-  activate: (locator: Locator) => Promise<void>;
+  activate: ThreadRowActivate;
+  touch?: boolean;
   stage: (operation: string) => void;
   record: (entry: AnsweredThreadEntry) => void;
 }) {
@@ -232,38 +244,25 @@ export async function openAnsweredThread({
   page.on('console', onConsole);
   page.on('request', onRequest);
   page.on('response', onResponse);
+  let inputObserver: Awaited<ReturnType<typeof observeThreadRowInput>> | undefined;
+  let activationPhase: ThreadRowActivationPhase | 'observe' = 'observe';
   try {
     stage('answered-thread-activate');
-    await result.evaluate((link, prefix) => {
-      const reportHit = (kind: 'touch' | 'click', event: Event) => {
-        if (!event.isTrusted) return;
-        const hit = event.target instanceof Element ? event.target : null;
-        const surface = link.contains(hit)
-          ? 'exact-link'
-          : hit?.closest('a,button,summary')
-            ? 'other-control'
-            : 'other-surface';
-        console.debug(prefix + kind + '-' + surface);
-      };
-      document.addEventListener('touchstart', (event) => reportHit('touch', event), {
-        capture: true,
-        once: true,
-        passive: true,
-      });
-      document.addEventListener('click', (event) => reportHit('click', event), { capture: true, once: true });
-      document.addEventListener(
-        'click',
-        (event) => {
-          if (event.isTrusted && event.defaultPrevented) console.debug(prefix + 'click-canceled');
-        },
-        { once: true },
-      );
-    }, inputPrefix);
     try {
-      await activate(result);
+      inputObserver = await observeThreadRowInput(result, threadId, inputPrefix, touch);
+      await activate(result, (phase) => {
+        activationPhase = phase;
+      });
       entry.activation = 'returned';
     } catch (error) {
       entry.activation = error instanceof Error && error.name === 'TimeoutError' ? 'timed-out' : 'failed';
+      if (touch)
+        entry.tap = {
+          phase: activationPhase,
+          locatorMatches: null,
+          playwright: describeThreadTapError(error),
+          dom: null,
+        };
       throw error;
     }
 
@@ -291,6 +290,14 @@ export async function openAnsweredThread({
     }
     throw error;
   } finally {
+    if (entry.tap) entry.tap.locatorMatches = await result.count().catch(() => null);
+    if (inputObserver) {
+      const dom = await inputObserver
+        .evaluate((observer, capture) => observer.finish(capture), Boolean(entry.tap))
+        .catch(() => null);
+      if (entry.tap) entry.tap.dom = dom ?? null;
+      await inputObserver.dispose().catch(() => {});
+    }
     const address = canonicalQuestionUrl(page.url());
     entry.address = address === expected ? 'exact-thread' : address === previous ? 'board-window' : 'other';
     page.off('response', onResponse);

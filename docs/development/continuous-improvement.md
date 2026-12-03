@@ -441,8 +441,11 @@ The managed journey remains pending.
 B `mx7a0lnw-9dbbc4d2` completed the desktop keyboard walk on `7f1118243768`, including the selected
 revision and exact Board return. On phone the native replies, Inbox return, settled Answered window and exact
 row link all passed. The locator tap timed out before any recorded trusted touch or click. The URL stayed on
-the Board with no Thread document request. Board and Thread own the physical target investigation. The phone
-return verdict remains open.
+the Board with no Thread document request. The witness keeps the original tap and records the active phase,
+fixed Playwright reasons, and before/after hit tests for the row midpoint and visible title. In 390-pixel Chromium
+controls, interception by a row control or the shell, viewport and ancestor clipping, movement, and row
+replacement each stopped input. The ordinary touch and keyboard controls reached the exact Thread. These
+controls leave the failed native blocker and phone return verdict open.
 
 ### CI-REALM-CATALOGUE-RETURN · Preserve a shared Catalogue when returning from a Book · routed verified
 
