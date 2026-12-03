@@ -3,7 +3,7 @@ import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
 import {
   retainDiscoveryCopyIntent,
-  settleDiscoveryBookBirthIntents,
+  settleDiscoveryBookCopyIntents,
   settleDiscoveryBookWithdrawal,
   settleDiscoveryCopyIntent,
 } from '../../src/search/discovery-copy-intent.ts';
@@ -117,12 +117,12 @@ test('Book birth settlement leaves every member pending when an attempt has chan
       entries.push({ key, version, bookWriteAttempt: intent!.bookWriteAttempt });
     }
     const successor = await retain(keys[1]!);
-    expect(await settleDiscoveryBookBirthIntents(client, target, entries)).toBe(false);
+    expect(await settleDiscoveryBookCopyIntents(client, target, entries)).toBe(false);
     expect(await pending()).toBe(2);
-    expect(await settleDiscoveryBookBirthIntents(client, target, [entries[0]!, entries[0]!])).toBe(false);
+    expect(await settleDiscoveryBookCopyIntents(client, target, [entries[0]!, entries[0]!])).toBe(false);
     expect(await pending()).toBe(2);
     entries[1]!.bookWriteAttempt = successor!.bookWriteAttempt;
-    expect(await settleDiscoveryBookBirthIntents(client, target, entries)).toBe(true);
+    expect(await settleDiscoveryBookCopyIntents(client, target, entries)).toBe(true);
     expect(await pending()).toBe(0);
   } finally {
     await client.query('ROLLBACK');

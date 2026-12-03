@@ -1,7 +1,7 @@
 import { lockDiscoveryGenerationSession, lockDiscoveryHomeSession } from './discovery-physical-admission.ts';
 import {
   retainDiscoveryCopyIntent,
-  settleDiscoveryBookBirthIntents,
+  settleDiscoveryBookCopyIntents,
   settleDiscoveryBookWithdrawal,
   settleDiscoveryCopyIntent,
 } from './discovery-copy-intent.ts';
@@ -763,13 +763,13 @@ export function createDiscoveryProjection(options: {
       if (!(await settleDiscoveryCopyIntent(client, key, target, action.version, bookWriteAttempt)))
         throw new SearchUnavailableError('Discovery write intent changed before settlement');
     };
-    const settleBirths = async (client: PoolClient, pending: readonly Pending[]) => {
+    const settleBooks = async (client: PoolClient, pending: readonly Pending[]) => {
       const entries = pending.map(({ action, key, bookWriteAttempt }) => ({
         key,
         version: action.version,
         bookWriteAttempt,
       }));
-      if (!(await settleDiscoveryBookBirthIntents(client, target, entries)))
+      if (!(await settleDiscoveryBookCopyIntents(client, target, entries)))
         throw new SearchUnavailableError('Discovery write intent changed before settlement');
     };
     const apply = async (client: PoolClient, index: string, oneServingCopy = false) => {
@@ -892,8 +892,16 @@ export function createDiscoveryProjection(options: {
         live();
         await client.query('BEGIN');
       }
+      const books: Pending[] = [];
       try {
-        for (const item of pending) if (!withdrawals.has(item.action)) await settle(client, item);
+        for (const item of pending) {
+          if (withdrawals.has(item.action)) continue;
+          // A successful bulk receipt does not establish the closing physical
+          // incarnation. Keep ordinary Book copies pending through that check.
+          if (ordinaryHome !== undefined && item.key.kind === 'schema:Book' && item.action.op === 'index')
+            books.push(item);
+          else await settle(client, item);
+        }
         for (const [action, key] of withdrawals)
           await settleDiscoveryBookWithdrawal(client, key, target, action.version);
         if (held) {
@@ -910,6 +918,7 @@ export function createDiscoveryProjection(options: {
         }
         throw error;
       }
+      if (books.length) return { pending: books, needsRefresh: false };
     };
     if (held) await apply(held.client, held.index);
     else {
@@ -922,10 +931,9 @@ export function createDiscoveryProjection(options: {
         undefined,
         ordinaryHome,
         birthOnly ? true : undefined,
-        birthOnly
+        ordinaryHome !== undefined
           ? async (client, batch) => {
-              // Conflict recovery already proved the winners' visibility.
-              if (batch && !batch.needsRefresh) await settleBirths(client, batch.pending);
+              if (batch && !batch.needsRefresh) await settleBooks(client, batch.pending);
             }
           : undefined,
       );
@@ -947,7 +955,7 @@ export function createDiscoveryProjection(options: {
           undefined,
           ordinaryHome,
           true,
-          (client) => settleBirths(client, deferred.pending),
+          (client) => settleBooks(client, deferred.pending),
         );
       }
     }

@@ -146,8 +146,8 @@ export async function settleDiscoveryCopyIntent(
   return result.rowCount === 1;
 }
 
-/** Settle a verified birth batch only when every Book still has its original write attempt. */
-export async function settleDiscoveryBookBirthIntents(
+/** Settle verified Book copies only when every copy still has its original write attempt. */
+export async function settleDiscoveryBookCopyIntents(
   client: Pick<PoolClient, 'query'>,
   { prefix, generation }: CopyTarget,
   entries: readonly { key: Pick<CopyKey, 'route' | 'id'>; version: bigint; bookWriteAttempt: string | null }[],
@@ -159,7 +159,7 @@ export async function settleDiscoveryBookBirthIntents(
     attempt: bookWriteAttempt,
   }));
   const result = await client.query({
-    name: 'search_settle_discovery_book_births_v1',
+    name: 'search_settle_discovery_book_copies_v1',
     text: `WITH requested AS MATERIALIZED (
       SELECT * FROM jsonb_to_recordset($3::jsonb) AS i(route integer,source_id uuid,position bigint,attempt uuid)
     ), locked AS MATERIALIZED (

@@ -1,8 +1,10 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { fixture, statement } from '../semantic/support/public-filter-source.ts';
+import { fixture, snak, statement } from '../semantic/support/public-filter-source.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
@@ -18,9 +20,14 @@ test.each([
   ['ordinary', '-0'],
   ['superseded', '-0'],
   ['changed-target', null],
+  ['mixed-target', '+0'],
+  ['multi-copy-target', '+0'],
 ] as const)('Book birth retains its original copy proof through %s publication with word count %s', publish);
 
-async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amount: '+0' | '-0' | null) {
+async function publish(
+  mode: 'ordinary' | 'superseded' | 'changed-target' | 'mixed-target' | 'multi-copy-target',
+  amount: '+0' | '-0' | null,
+) {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
   const pool = f.db.pool;
   const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
@@ -39,10 +46,27 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
   const mapping = { ...canonical, _meta: { ...canonical._meta, incarnation: target.incarnation } };
   const liveCut = async () =>
     (await q('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', index, target.uuid)).rows[0]?.cut;
+  const waitForBulk = mode === 'mixed-target' || mode === 'multi-copy-target';
+  const replicas = mode === 'multi-copy-target' ? 1 : 0;
   try {
     const receipt = crypto.randomUUID();
     const wordCount = 'schema:wordCount';
-    const statements = amount === null ? {} : { [wordCount]: [statement(wordCount, { amount, unit: '1' })] };
+    const tag = waitForBulk ? await f.create('skos:Concept') : undefined;
+    let existing: string | undefined;
+    if (mode === 'mixed-target') {
+      const home = partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, receipt).route);
+      for (let probe = 0; probe < 65_536; probe++) {
+        const key = 'mixed-birth-publication-' + probe;
+        if (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) !== home) continue;
+        existing = await f.create('schema:Book', {}, key);
+        break;
+      }
+      assert.ok(existing, 'find a same-home Book key');
+    }
+    const statements = {
+      ...(amount !== null && { [wordCount]: [statement(wordCount, { amount, unit: '1' })] }),
+      ...(tag && { 'schema:keywords': [statement('schema:keywords', tag)] }),
+    };
     const id = await f.create('schema:Book', statements, receipt);
     assert.equal(await f.create('schema:Book', statements, receipt), id);
     const route = routeOf(id)!;
@@ -71,14 +95,38 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
       target.uuid,
       target.incarnation,
     );
-    const copy = async () =>
+    if (existing) {
+      const property = 'schema:keywords';
+      const { candidate } = await f.post(`/v1/subjects/${existing}/candidates`, {
+        statement: {
+          ...statement(property, tag),
+          references: [{ parts: [snak('schema:url', 'https://example.test/evidence')] }],
+        },
+      });
+      await f.post(`/v1/subjects/${existing}/candidates/${candidate}:accept`, {
+        context: GLOBAL_CONTEXT,
+        expected_head: null,
+      });
+      await f.post(`/v1/subjects/${existing}:adopt`, {
+        context: GLOBAL_CONTEXT,
+        property,
+        target: tag,
+        mode: 'replace',
+        selection: [{ candidate, rank: 'normal' }],
+        expected_head: null,
+      });
+    }
+    const batchEnd = BigInt(
+      (await q('SELECT position::text FROM core.partition WHERE partition_no=$1', home)).rows[0].position,
+    );
+    const copy = async (original = id) =>
       (
         await q(
           `SELECT book_rank_previous_filter AS previous,book_rank_filter AS planned,settled,position::text,
             book_rank_revision::text AS "rankRevision"
          FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')`,
-          route,
-          id,
+          routeOf(original),
+          original,
           target.prefix,
         )
       ).rows[0];
@@ -88,6 +136,7 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
     let refreshes = 0;
     let parked = false;
     let replaceAtFinalCheck = false;
+    let attemptedCopies: readonly { id: string; version: string }[] | undefined;
     let applied: { _id: string; _index: string; _version: string; _source: unknown } | undefined;
     const checkpoint = async () =>
       (
@@ -116,7 +165,7 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
             body: {
               [index]: {
                 mappings: mapping,
-                settings: { index: { uuid, number_of_shards: '1', number_of_replicas: '0' } },
+                settings: { index: { uuid, number_of_shards: '1', number_of_replicas: String(replicas) } },
               },
             } as T,
           };
@@ -183,13 +232,17 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
       },
       async bulkRaw<T>(body: string, options?: Parameters<NonNullable<OpenSearch['bulkRaw']>>[1]) {
         writes++;
-        assert.equal(options?.query?.refresh, 'false');
+        assert.equal(options?.query?.refresh, waitForBulk ? 'wait_for' : 'false');
         assert.equal(parked, false);
         assert.deepEqual(await writersAvailable(), { home: false, generation: false });
-        const [metadata, document] = body
+        const lines = body
           .trim()
           .split('\n')
           .map((line) => JSON.parse(line));
+        const documents = lines.filter((_, i) => i % 2 === 1);
+        assert.deepEqual(documents.map(({ id }) => id).sort(), (existing ? [id, existing] : [id]).sort());
+        const item = documents.findIndex((document) => document.id === id) * 2;
+        const [metadata, document] = lines.slice(item, item + 2);
         assert.equal(document.id, id);
         if (amount !== null) {
           assert.ok(document.statements.includes(`${wordCount}=${amount}`));
@@ -209,6 +262,30 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
           _version: String(metadata.index.version),
           _source: document,
         };
+        if (waitForBulk) {
+          const copies = documents.map((_, i) => ({
+            id: lines[i * 2].index._id as string,
+            version: String(lines[i * 2].index.version),
+          }));
+          if (attemptedCopies) assert.deepEqual(copies, attemptedCopies, 'retry the exact unconfirmed versions');
+          else attemptedCopies = copies;
+          if (writes === 1) replaceAtFinalCheck = true;
+          return {
+            errors: false,
+            items: copies.map(({ id, version }) => ({
+              index: {
+                _index: index,
+                _id: id,
+                _version: version,
+                status: 201,
+                result: 'created',
+                _seq_no: 1,
+                _primary_term: 1,
+                _shards: { total: 1 + replicas, successful: 1 + replicas, failed: 0 },
+              },
+            })),
+          } as T;
+        }
         if (writes === 2) {
           assert.notEqual(mode, 'ordinary');
           assert.deepEqual(applied, effect);
@@ -301,26 +378,33 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amoun
       );
       assert.equal(await checkpoint(), String(through - 1n));
       assert.equal((await copy())?.settled, false);
+      if (waitForBulk) {
+        assert.equal(await liveCut(), null);
+        if (existing) assert.equal((await copy(existing))?.settled, false);
+      }
     }
     const replay = await run();
     assert.equal(replay.status, 'read');
     assert.equal(writes, mode === 'ordinary' ? 1 : 2);
-    assert.equal(refreshes, writes);
-    assert.ok(BigInt(await checkpoint()) >= through);
+    assert.equal(refreshes, waitForBulk ? 0 : writes);
+    assert.equal(BigInt(await checkpoint()), batchEnd);
     const recorded = await copy();
     assert.ok(recorded?.settled);
     assert.equal(recorded?.previous, null);
     if (amount === null) assert.deepEqual(await liveCut(), before);
     else {
       assert.ok(BigInt(recorded.rankRevision) > BigInt(before.lanes[home % 4]));
-      assert.deepEqual(await liveCut(), {
-        ...before,
-        lanes: before.lanes.map((revision: string, lane: number) =>
-          lane === home % 4 ? recorded.rankRevision : revision,
-        ),
-      });
+      const current = await liveCut();
+      assert.ok(BigInt(current.lanes[home % 4]) >= BigInt(recorded.rankRevision));
+      if (existing) assert.equal((await copy(existing))?.settled, true);
+      else assert.equal(current.lanes[home % 4], recorded.rankRevision);
+      assert.deepEqual(
+        current.lanes.filter((_: string, lane: number) => lane !== home % 4),
+        before.lanes.filter((_: string, lane: number) => lane !== home % 4),
+      );
     }
 
+    if (waitForBulk) return;
     const intent = {
       position: BigInt(recorded.position),
       revision: 0n,
