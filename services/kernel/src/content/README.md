@@ -2046,6 +2046,12 @@ Each change checks the selection ID and a successful withdrawal retains a new se
 shows the selected revision only while it remains readable and suppresses excerpts for spoiler content. The
 reader links to the exact revision. Votes and ratings are independent.
 
+The accepted-answer point read is private and no-store. If a reply remains selected and its exact revision is
+concealed, the point read supplies `canClear: true` only after proving that the current caller can clear that exact
+selection. The response carries the opaque selection ID and a null answer. A completed withdrawal retains a selection
+ID for the next conditional change but has no clear capability. The existing command rechecks the writer and selection
+when applying a withdrawal.
+
 The same setting enables public question states in the Board reading and discussion-search responses. The native
 list and search accept an optional `questionStatus` operand and return `questions` for the configured Board,
 including an empty array when the page contains no classified questions. Other Boards omit `questions` and reject

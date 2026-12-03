@@ -2341,7 +2341,10 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         params,
         response: {
           200: withHeaders(
-            t.Object({ selectionId: answerSelectionId, answer: answerReference }, { additionalProperties: false }),
+            t.Object(
+              { selectionId: answerSelectionId, answer: answerReference, canClear: t.Optional(t.Literal(true)) },
+              { additionalProperties: false },
+            ),
             sessionHeader(),
           ),
           ...readFailures(),
