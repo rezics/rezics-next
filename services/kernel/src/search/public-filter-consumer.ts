@@ -1,4 +1,4 @@
-import { encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
+import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -1690,7 +1690,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       prefix?.consumed ?? 0,
       previous,
       ceiling,
-      encodeState(page.m.cost),
+      encodePageWork(page.m.cost),
     ]);
   }
   async function beginPage(
@@ -1795,7 +1795,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         prefix?.consumed ?? 0,
         size,
         encodeNative({ id: execution, start: page.start!, ownRows: [] }),
-        encodeState(page.m.cost),
+        encodePageWork(page.m.cost),
         previous,
         encoded,
         work.bootstrap.id,
@@ -1832,7 +1832,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
         encodedWindow,
         reserved - rawLength,
-        encodeState(page.m.cost),
+        encodePageWork(page.m.cost),
         rawLength,
         ...(firstWindow
           ? [firstWindow.registration, firstWindow.bootstrap, firstWindow.previous, firstWindow.encoded, Date.now()]
@@ -5478,7 +5478,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               page.id,
               execution,
               consumed,
-              encodeState(page.m.cost),
+              encodePageWork(page.m.cost),
             ],
           );
         }),
@@ -5565,7 +5565,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 page.id!,
                 page.finalPrefix?.execution ?? page.tail,
                 context.deadline,
-                encodeState(page.m.cost),
+                encodePageWork(page.m.cost),
                 page.finalPrefix?.consumed ?? null,
                 ...(bookScope
                   ? [bookScope.prefix, bookScope.generation, bookScope.uuid, bookScope.incarnation, meaning.digest]
@@ -5750,7 +5750,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 { points: 1, keys: 2, writes: 1 },
                 `UPDATE search.public_filter_coverage_page SET state='failed',revision=revision+1,work=$3
              WHERE (partition_no,id)=($1,$2) AND state IN ('planned','open','sealed') RETURNING id`,
-                () => [locatorHome(page.queried!.snapshot.observation), page.id, encodeState(page.m.cost)],
+                () => [locatorHome(page.queried!.snapshot.observation), page.id, encodePageWork(page.m.cost)],
               );
             }
           } finally {

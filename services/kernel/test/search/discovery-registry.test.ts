@@ -580,7 +580,7 @@ test('a mounted Book first page owns its combined grant through refusal and resp
   // The native worker statements run through the actual Search custody owner.
   // Only the database and engine replies are scripted in this composition.
   const handleQuery = async ({ text, values }: { text: string; values?: unknown[] }) => {
-    if (text.includes("UPDATE search.public_filter_pit_claim c SET state='retained'")) {
+    if (text.includes('search.retain_serving_filter_pits(')) {
       const [item] = JSON.parse(String(values?.[2]));
       expect(item.bootstrap).toBe(claim.slice(2));
       expect(item.previous_work).toBe(initialWork);
@@ -609,7 +609,10 @@ test('a mounted Book first page owns its combined grant through refusal and resp
     async connect() {
       return { query: handleQuery, release() {} };
     },
-    query: noRead,
+    query(command: { text: string; values?: unknown[] }) {
+      if (!command.text.includes('search.retain_serving_filter_pits(')) return noRead();
+      return handleQuery(command);
+    },
   } as unknown as Pool;
   const register = spyOn(custodyModule, 'createPublicFilterCustody').mockImplementation((...args) => ({
     ...createCustody(...args),

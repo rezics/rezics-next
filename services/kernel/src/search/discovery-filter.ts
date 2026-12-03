@@ -168,6 +168,14 @@ export function compileDiscoveryCapture(
   registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
   release: FilterRelease,
 ): DiscoveryConsumerCaptureInput {
+  return deriveDiscoveryCapture(input, registry, release).capture;
+}
+
+function deriveDiscoveryCapture(
+  input: DiscoveryConsumerCaptureInput,
+  registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
+  release: FilterRelease,
+) {
   if (
     input.representation !== 'discovery-v1' ||
     input.comparator !== 'mixed-public-v1' ||
@@ -207,13 +215,14 @@ export function compileDiscoveryCapture(
     }
   }
   if (filterDocument) visit(filterDocument);
-  return {
+  const capture = {
     ...input,
     filterDocument,
     filter,
     ...(text ? { query: text.query } : {}),
     overflowProperties: [...properties],
   };
+  return { capture, text };
 }
 
 /** Native consumer and custody derive identical dependencies from the immutable mixed root.
@@ -277,7 +286,8 @@ export function compileDiscoveryConsumerCapture(
       parsed === undefined ? undefined : admitDiscoveryFilter(parsed, meaning.release, kinds, { inverse: true });
     if (admitted) visit(admitted, true);
   }
-  const plan = registry ? compileDiscoveryCapture(input, registry, meaning.release) : input;
+  const compiled = registry ? deriveDiscoveryCapture(input, registry, meaning.release) : undefined;
+  const plan = compiled?.capture ?? input;
   if (registry && plan.filterDocument) visit(plan.filterDocument, true);
   if (input.text !== undefined)
     keys.push(
@@ -290,7 +300,7 @@ export function compileDiscoveryConsumerCapture(
   if (credited)
     for (const [property, definition] of Object.entries(meaning.release.properties))
       if (definition.relation !== undefined) keys.push({ kind: 'property', property });
-  const text = input.text === undefined ? undefined : compileRequestText(input);
+  const text = compiled?.text ?? (input.text === undefined ? undefined : compileRequestText(input));
   // Catalogue text keeps its names evidence; credited text is evidenced by the nested credit inner hits.
   const matchEvidence = text && !credited ? compileMatchEvidence(text) : undefined;
   return {
