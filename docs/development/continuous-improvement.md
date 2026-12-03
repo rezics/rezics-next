@@ -99,9 +99,12 @@ member readback. [Discovery and existing-link acceptance](../research/collection
 The revised public Settings fixture passed the explicit save and readback at 1280 and 390 pixels.
 Source `26819a5889259` places the installed listing witness before unrelated organization checks. The
 managed run reached three browser sign-ins and exited 137 at its 8 GiB limit, with no Back verdict.
-The owner is isolating the listing sequence with the necessary owner and anonymous contexts.
+`24ea4b44c4cb3` publishes the isolated case with the necessary owner and anonymous contexts. That case
+is ready for the ordinary Back replay. A separate source review found no Profile-listing reread on
+persisted pageshow. Chrome history restoration via BFCache remains unverified and has a distinct witness
+requirement. [Browser restoration behavior](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
 
-### CI-GROWTH-01 · Open Check-in for the current Space · P1
+### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
 selects the exact Space without paging or writing attendance. Fifteen focused Web cases passed 130 assertions for
@@ -111,7 +114,11 @@ not exercise the Space More menu. Progression and Realm Web own the mounted witn
 member enters the selected Space without a write, then records one attendance command for the exact Space.
 With a Global-only grant the Space controls send no XP or history request.
 Source `87a9a4c19da5e` adds the named installed More-menu case and checks Space XP exposure before
-requesting any Space XP data. The installed browser result remains open.
+requesting any Space XP data. On `0660715f9d290`, managed B `mx76dgb5-669e5218` passed that named
+case. The ordinary member opened Check-in from the exact Space with no attendance write, then
+made one exact Space write after clicking. A Global-only member received native 403 for the Space
+XP and history controls, and the mounted visit sent neither request. The sibling Book case failed
+separately. Source and cleanup were verified.
 [Check-in owner contract](../../services/kernel/src/incentive/README.md#global-and-space-check-in)
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
@@ -171,7 +178,9 @@ Studio and Content retain the stale write and post-publication rejection checks.
 The [installed case](../../apps/web/tests/native/hosted-book-journey.host.test.ts) landed in `97b57849d854`.
 Managed A `mx75q959-98c6921e` passed the direct Content regression with 28 assertions. It verified the
 opening's exact revision, replay, both publication boundaries and refusal on a reply. The cross-home
-anonymous browser journey remains open.
+anonymous browser journey remains open. B `mx76dgb5-669e5218` reached the exact Subject selection
+and save click, then timed out before the generic saved message. That invocation did not establish
+the revision receipt, anonymous read or activation. Studio owns the exact mounted write diagnosis.
 
 ### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
 
@@ -205,6 +214,9 @@ B `mx75wuhj-c1822aa4` built the corrected pin and reached the browser. The secon
 was created. Its seed document click timed out on the short acknowledgement assertion before the copy
 and withdrawal steps. Knowledge owns distinguishing the native create response and exact outline read
 from the rendered acknowledgement. Prior named evidence remains separate.
+`edbc7c366bfa` waits for an active lifecycle before the new document's shared head read. The earlier
+stuck state was reproduced in a controlled mount. Seven focused checks passed with 105 assertions,
+and the native case now retains the exact create, lifecycle, head and outline observations.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -367,6 +379,8 @@ B `mx75wuhj-c1822aa4` passed anonymous refusal, ordinary author admission and ac
 publication. Its independent reader reached the filtered Reviews tab at 1280 pixels, then could not find
 the exact new review row. The receipt retains the published Thread and Post. Return focus and visibility
 remain unreached while Book Web checks native filtered disclosure and the rendered row.
+`cdd9042d79c2` adopts the fixture Book into the review Realm and observes the exact Subject index,
+authorized plain and filtered reads, composed page and row before testing return focus.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
