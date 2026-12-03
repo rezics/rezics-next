@@ -110,14 +110,17 @@ export const MixedCards: Story = {
     const input = canvas.getByRole('combobox', { name: m.search_label() });
     await userEvent.clear(input);
     await userEvent.type(input, 'Mira unavailable{Enter}');
-    await expect(await canvas.findByText(m.search_failed())).toBeVisible();
+    await expect(await canvas.findByText(m.search_reader_results_unavailable())).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: m.search_facet_retry() })).toBeVisible();
   },
 };
 export const MixedUnavailable: Story = {
   render: () => <SearchStoryPage visitor="Signed Out" path="/search?q=Mira%20unavailable" />,
   play: async (context) => {
     await pageReady(context);
-    await expect(await within(context.canvasElement).findByText(m.search_failed())).toBeVisible();
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByText(m.search_reader_results_unavailable())).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: m.search_facet_retry() })).toBeVisible();
   },
 };
 export const MixedPreparing: Story = {

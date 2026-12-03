@@ -564,7 +564,9 @@ export async function searchTypedReady(context: { canvasElement: HTMLElement }) 
 export async function searchRatingReady(context: { canvasElement: HTMLElement }) {
   const view = await searchViewOf(context);
   await expect(await view.findByLabelText(m.search_sort_label())).toHaveValue('rating');
-  await view.findByText(m.search_global_score());
+  await expect(await view.findByLabelText(m.search_population_label())).toHaveDisplayValue(
+    m.search_population_global(),
+  );
   await listItemWithLink(view, getLocale() === 'zh-Hans' ? '心' : 'Kokoro');
   await expect(view.getByText('8.6', { exact: true })).toBeVisible();
   const unscoredTitle = getLocale() === 'zh-Hans' ? '尚无评分的故事' : 'An Unscored Story';
