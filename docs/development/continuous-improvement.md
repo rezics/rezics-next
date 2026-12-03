@@ -353,14 +353,21 @@ replies returned native 201 and an independent current Post read returned 200 fo
 visible. The second never met the exact mounted row assertion. A focused mounted regression reproduced the
 first reply's refresh replacing the reader while the second write was in flight. A same-visit late receipt now
 requests a current page read. The focused case displays both exact rows and checks session replacement. The
-next native receipt distinguishes a missing or hidden row from composer acknowledgement. Phone acceptance,
-historical revision and Answered Board return remain open.
+next native receipt distinguishes a missing or hidden row from composer acknowledgement.
 
 B `mx77d3dv-6b18aa9e` on `c4478cb92083` completed the desktop walk. Both replies on the phone returned native
 201, separately read back as 200, and appeared in the same reader. The asker accepted the first reply, observed
 the edited Post through the exact Unread Inbox return and found the Answered row with the correct Board window
-and anchor in its link. The touch activation then failed to show the expected Thread heading. The phone's
-historical revision and return are still open. Board and Thread own the touch activation diagnosis.
+and anchor in its link. The touch activation then failed to show the expected Thread heading. The receipt combined the
+tap, document navigation, and Thread heading, so it cannot identify which one failed.
+
+The witness now records the trusted input, exact Thread document request and status, and first scoped
+Thread landmark separately. It waits for the exact URL with the original Board return, then for the
+conversation's level-one heading. In focused 390-pixel Chromium controls, the earlier assertion passed
+a canceled tap by matching the Board row heading, and timed out after a committed document whose
+Thread heading arrived after five seconds. The corrected witness rejected the canceled navigation and
+admitted the delayed exact heading. Published Storybook touch controls also reached the Thread in
+anonymous and recorded signed-in sessions. The installed phone walk remains pending.
 
 ### CI-KEYBOARD-01 and CI-KEYBOARD-02 · Keep narrow-page keyboard focus visible · routed verified
 

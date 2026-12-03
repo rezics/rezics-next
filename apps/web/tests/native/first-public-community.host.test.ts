@@ -21,6 +21,7 @@ import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
+import type { AnsweredThreadEntry } from './question-answered-board.ts';
 import { runHiddenAnswerJourney } from './question-hidden-answer.ts';
 import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
 import { answerQuestionAndReturn } from './question-reply-return.ts';
@@ -340,10 +341,12 @@ async function leaveQuestionRealm(
 
 async function runQuestionJourney() {
   const evidence: unknown[] = [];
+  let answeredThreadEntry: AnsweredThreadEntry | undefined;
   let stage = 'open the ordinary Auth sessions';
   try {
     for (const device of ['desktop-keyboard', 'phone-touch'] as const) {
       const phone = device === 'phone-touch';
+      answeredThreadEntry = undefined;
       const mark = (value: string) => {
         stage = `${device}: ${value}`;
         console.info(`[CI-QA-01] ${stage}`);
@@ -400,6 +403,10 @@ async function runQuestionJourney() {
             question,
             input,
             stage: mark,
+            recordAnsweredThreadEntry(entry) {
+              answeredThreadEntry = entry;
+              console.info(`[CI-QA-01] ${device}: answered-thread-entry ${JSON.stringify(entry)}`);
+            },
           });
           evidence.push({ device, ...recorded, openingRevisionId: question.openingRevisionId });
           if (!phone) {
@@ -423,7 +430,12 @@ async function runQuestionJourney() {
   } catch (error) {
     throw Object.assign(new Error('The mounted question journey did not complete', { cause: error }), {
       stage,
-      observed: { completedWalks: evidence, realmId: questionRealm.realmId, boardId: questionRealm.boardId },
+      observed: {
+        completedWalks: evidence,
+        realmId: questionRealm.realmId,
+        boardId: questionRealm.boardId,
+        ...(answeredThreadEntry ? { answeredThreadEntry } : {}),
+      },
     });
   }
 }

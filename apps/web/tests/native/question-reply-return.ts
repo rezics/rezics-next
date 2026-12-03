@@ -4,7 +4,12 @@ import { communityKernel } from '../../scripts/first-public-scope-walk.ts';
 import type { Json } from '../../scripts/semantic-first-public-native.ts';
 import { settledWithin } from './lifecycle.ts';
 import { readInbox } from './native-notifications-fixture.ts';
-import { canonicalQuestionUrl, findAnsweredThread } from './question-answered-board.ts';
+import {
+  canonicalQuestionUrl,
+  findAnsweredThread,
+  openAnsweredThread,
+  type AnsweredThreadEntry,
+} from './question-answered-board.ts';
 import type { NativeWebStack } from './stack.ts';
 
 export type QuestionJourneyInput = {
@@ -69,6 +74,7 @@ export async function answerQuestionAndReturn({
   question,
   input,
   stage,
+  recordAnsweredThreadEntry,
 }: {
   stack: NativeWebStack;
   origins: Parameters<typeof communityKernel>[0];
@@ -80,6 +86,7 @@ export async function answerQuestionAndReturn({
   question: Question;
   input: QuestionJourneyInput;
   stage: (name: string) => void;
+  recordAnsweredThreadEntry: (entry: AnsweredThreadEntry) => void;
 }) {
   const { threadId, openingPostId, title, threadUrl, boardUrl } = question;
   const { activate, typeText } = input;
@@ -264,9 +271,14 @@ export async function answerQuestionAndReturn({
   returnWindow.hash = '';
   if (canonicalQuestionUrl(returnWindow.href) !== canonicalQuestionUrl(boardWindow))
     throw new Error('The Answered result did not retain the caller’s Board window');
-  stage('answered-thread-admission');
-  await activate(result);
-  await expect(asker.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  const answeredThreadEntry = await openAnsweredThread({
+    result,
+    target: resultTarget,
+    title,
+    activate,
+    stage,
+    record: recordAnsweredThreadEntry,
+  });
   stage('answered-selected-revision-link');
   const answer = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   await expect(answer).toBeVisible();
@@ -306,5 +318,6 @@ export async function answerQuestionAndReturn({
     exactRevision: exact.href,
     boardWindow,
     answeredPagesVisited: pagesVisited,
+    answeredThreadEntry,
   };
 }
