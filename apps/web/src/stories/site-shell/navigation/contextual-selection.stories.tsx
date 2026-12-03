@@ -49,8 +49,20 @@ async function selectionAccepted(canvas: HTMLElement) {
 const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const canvas = within(canvasElement);
   const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
+  const selectTitleRange = () => {
+    const input = canvas.getByRole('textbox', { name: m.studio_workspace_title() }) as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(1, 3);
+    return input;
+  };
+  const restoredTitleRange = (input: HTMLInputElement) =>
+    waitFor(() => {
+      expect(input).toHaveFocus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
+    });
   const before = (title as HTMLInputElement).value;
   const second = args.profile === 'book' ? 'A map drawn from memory' : 'The case for taking the slow ferry';
+  const originalTitle = selectTitleRange();
   const navigation = within(await openNavigation(canvasElement));
   const choice = await navigation.findByRole('button', { name: second });
   choice.focus();
@@ -62,9 +74,9 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
     await waitFor(() => expect(review.contains(document.activeElement)).toBe(true));
     await userEvent.click(within(review).getByRole('button', { name: m.studio_workspace_keep_editing() }));
     await expect(title).toHaveValue(before);
-    await waitFor(() => expect(canvasElement.querySelector('.studio-document-heading h2')).toHaveFocus());
+    await restoredTitleRange(originalTitle);
   } else {
-    await waitFor(() => expect(canvas.getByRole('heading', { name: second })).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('heading', { name: second, level: 2 })).toHaveFocus());
   }
   const selected =
     args.scenario === 'dirty'
@@ -72,21 +84,25 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
         ? 'The lighthouse before dawn'
         : 'What the harbour keeps'
       : second;
+  const currentTitle = selectTitleRange();
   const currentNavigation = within(await openNavigation(canvasElement));
-  await userEvent.click(await currentNavigation.findByRole('button', { name: selected }));
+  const currentRow = await currentNavigation.findByRole('button', { name: selected });
+  await expect(currentRow).toHaveAttribute('aria-current', 'page');
+  await userEvent.click(currentRow);
   await selectionAccepted(canvasElement);
-  await waitFor(() => expect(canvasElement.querySelector('.studio-document-heading h2')).toHaveFocus());
+  await restoredTitleRange(currentTitle);
 };
 export const BookStudio: Story = { args: { profile: 'book', scenario: 'populated' }, play: studioSelection };
 export const ColumnStudio: Story = { args: { profile: 'column', scenario: 'populated' }, play: studioSelection };
 export const BookDirtyReview: Story = { args: { profile: 'book', scenario: 'dirty' }, play: studioSelection };
 export const ColumnDirtyReview: Story = { args: { profile: 'column', scenario: 'dirty' }, play: studioSelection };
 export const BookChapter: Story = {
-  render: () => <Book state="nested" />,
+  render: () => <Book state="nested" chapter direct="night" />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { level: 1 });
     const surface = await openNavigation(canvasElement);
     const navigation = within(surface);
+    await userEvent.click(await navigation.findByRole('button', { name: m.book_reader_root(), exact: true }));
     await userEvent.click(
       await navigation.findByRole('button', { name: `${m.book_reader_contents()} · Part I · The journey` }),
     );
@@ -150,7 +166,7 @@ function MenuLifecycle() {
         <Button type="button" onClick={() => setMounted(false)}>
           {unmountReader}
         </Button>
-        {mounted && <Book state="nested" />}
+        {mounted && <Book state="nested" chapter direct="night" />}
       </>
     );
   }
@@ -208,9 +224,22 @@ export const MenuDismissalFocus: Story = {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     fireEvent.click(trigger);
     await frames();
-    await expect(page().getByRole('dialog', navigationName())).toBeVisible();
-    await expect(trigger).not.toHaveFocus();
-    await escapeAndRestore();
+    const reopened = page().getByRole('dialog', navigationName());
+    await expect(reopened).toBeVisible();
+    if (compact(canvasElement)) {
+      await expect(trigger).not.toHaveFocus();
+      const close = reopened.querySelector<HTMLButtonElement>('button[data-responsive-control-id]');
+      await expect(close).toBeVisible();
+      await userEvent.click(close!);
+      await menuClosed();
+      await waitFor(() => expect(trigger).toHaveFocus());
+    } else {
+      const link = within(reopened).getByRole('link', { name: m.book_reader_contents(), exact: true });
+      link.focus();
+      await frames();
+      await expect(link).toHaveFocus();
+      await escapeAndRestore();
+    }
 
     for (const name of [replaceReaderAdmission, unmountReader]) {
       const destination = canvas.getByRole('button', { name, exact: true });

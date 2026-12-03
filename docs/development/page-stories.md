@@ -64,10 +64,14 @@ See [Storybook for web and UI](storybook.md) for review catalogue rules and the 
 
 ## Private timed item auction
 
-`apps/web/src/stories/commerce/economy/item-auctions.stories.tsx#SealedBidReceipt` mounts the shared Market at
-`/economy/market?panel=auctions` with a selected test item and an admitted bidder. It covers review of a sealed bid
-and receipt recovery after an interrupted response. The [Economy capability evidence](../goals/economy.capabilities.md)
-links the native settlement, mounted permissions and installed-client checks.
+`apps/web/src/stories/commerce/economy/item-auctions.stories.tsx` mounts the shared Market at
+`/economy/market?panel=auctions`. `SellerLifecycle` covers finding an owned item, listing it in the zero-fee
+points pilot, reopening the exact auction, cancelling before the first bid and reading the custody release.
+`SellerCancellationRejected` covers the same pilot when the first valid bid arrives after the seller's read.
+`SealedBidReceipt` retains the established buyer story URL and covers interrupted receipt recovery in a separate
+scale-two test credit example with a 250 basis point fee.
+[Economy capability evidence](../goals/economy.capabilities.md) links the native settlement, mounted permissions and
+installed-client checks.
 
 ## Private wallet actions
 
