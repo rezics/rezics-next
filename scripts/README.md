@@ -935,7 +935,11 @@ remain separate questions for the existing compiler/health chain; this cohort su
    The snapshot boundary is `merge-base(HEAD, dev)`, or `HEAD`
    without a usable `dev` merge base (affected-test selection then runs
    unscoped). The snapshot retains the checkout's real `HEAD`, staged index tree and commit paths from
-   `HEAD` and `dev` to their merge base. It does not transfer `.git`, the mutable index, configuration, remotes,
+   `HEAD` and `dev` to their merge base. A full pack marks additional boundary commits shallow when
+   an older side branch would otherwise reopen ancestors behind that merge base. It uses the original
+   boundary if the additional cuts change the merge-base result or the candidate's restore script lacks
+   support. The version-1 pack manifest can carry the additional boundaries for strict verification and
+   restoration. It does not transfer `.git`, the mutable index, configuration, remotes,
    credentials, hooks, reflogs or object alternates. A
    reusable immutable pack is accepted only when its object format, `HEAD`, `dev` base, shallow boundary, index tree
    and manifest/pack integrity match. The owned manifest marker is `rezics-native-git-snapshot-v1` for both

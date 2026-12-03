@@ -63,6 +63,15 @@ Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 
 Web Worker and ran the three selected Playwright fixtures. Source, remote cleanup and transport reaping verified.
 The product cases have independent remaining conditions in CI-BOOK-01, CI-READ-01 and CI-STUDIO-02.
 
+### CI-INFRA-01 · Bound native check snapshot history · locally verified
+
+The coordinator owns the Git transfer path. A side branch merged into `dev` caused the same candidate to
+pack 51,246 commits even though its development merge base was unchanged. On that exact candidate and
+development revision, the bounded pack reduced the measured size from 248,800,118 to 70,274,761 bytes.
+The isolated restore retained both tips, their unique merge base and the affected diff. The synthetic
+regression also preserves a nonempty affected diff. Older candidate restore scripts retain the legacy
+pack format. The next eligible managed receipt can verify transfer and cleanup of the bounded pack.
+
 ### CI-WEB-03 · Production Studio offline packaging · verified
 
 The Studio owner published the isolated asset bundle in `3cc423b4f13d`. Host A `mx6twhgi-c7060138` passed the
