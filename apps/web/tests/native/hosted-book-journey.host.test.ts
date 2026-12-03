@@ -1021,7 +1021,13 @@ async function readOwnedBook(client: KernelClient, accountId: string, catalogueI
     throw new Error(`Generated exact Book owner read returned ${result.status}`);
   const owner = result.data as {
     viewer: { accountId: string; authnEpoch: number };
-    item: { catalogueId: string; headRevisionId: string; publicationId: string | null };
+    item: {
+      catalogueId: string;
+      threadId: string;
+      postRevisionId: string;
+      headRevisionId: string;
+      publicationId: string | null;
+    };
   };
   if (owner.viewer.accountId !== accountId || owner.item.catalogueId !== catalogueId)
     throw new Error('Generated exact Book owner read changed its account or catalogue identity');
@@ -1179,27 +1185,92 @@ nativeTest(
 
       const write = page.getByRole('region', { name: m.studio_workspace_write_region({}, options), exact: true });
       const subjectLabel = m.own_drafts_subjects({}, options);
-      await write.getByRole('combobox', { name: subjectLabel, exact: true }).fill(subjectTitle);
+      const subjectField = write.getByRole('group', { name: subjectLabel, exact: true });
+      await subjectField.getByRole('combobox', { name: subjectLabel, exact: true }).fill(subjectTitle);
       await page
         .getByRole('listbox', { name: subjectLabel, exact: true })
         .getByRole('option')
         .filter({ has: page.getByText(subjectTitle, { exact: true }) })
         .click();
-      await write
-        .getByRole('button', { name: m.studio_book_catalogue_subjects_save({}, options), exact: true })
-        .click();
-      await page.getByText(m.studio_workspace_saved({}, options), { exact: true }).waitFor({ state: 'visible' });
-      const bound = await readNativePost(author, catalogueId);
-      expect(bound).toMatchObject({
-        id: catalogueId,
-        threadId: opening.threadId,
-        subjectIds: [subjectId],
-        visibility: 'draft',
-        sha256: opening.sha256,
+      const saveSubjects = subjectField.getByRole('button', {
+        name: m.studio_book_catalogue_subjects_save({}, options),
+        exact: true,
       });
-      expect(bound.revisionId).not.toBe(opening.revisionId);
-      expect(serializeDocument(bound.body)).toBe(serializeDocument(opening.body));
-      expect(await readOwnedBook(author, authorAccountId, catalogueId)).toEqual(unlinkedBook);
+      const nativeWrites = async () =>
+        (await stack.sampleKernelRequests())
+          .filter(
+            ({ fixtureRequest, method, url }) =>
+              !fixtureRequest &&
+              method === 'POST' &&
+              new URL(url, stack.kernelOrigin).pathname === `/v1/posts/${catalogueId}/revisions`,
+          )
+          .map(({ responseStatus, ifMatch, idempotencyKey }) => ({
+            status: responseStatus,
+            ifMatch,
+            hasIdempotencyKey: Boolean(idempotencyKey),
+          }));
+      let bound: Awaited<ReturnType<typeof readNativePost>>;
+      try {
+        const [response] = await Promise.all([
+          page.waitForResponse((response) => {
+            const request = response.request();
+            const data = request.postData();
+            return (
+              request.method() === 'POST' &&
+              new URL(request.url()).pathname.startsWith('/_serverFn/') &&
+              data?.includes(catalogueId) === true &&
+              data.includes(opening.revisionId) &&
+              data.includes(subjectId)
+            );
+          }),
+          saveSubjects.click(),
+        ]);
+        console.info(`Studio Subject save browser response HTTP ${response.status()}`);
+        expect(await nativeWrites()).toEqual([
+          { status: 200, ifMatch: JSON.stringify(opening.revisionId), hasIdempotencyKey: true },
+        ]);
+        bound = await readNativePost(author, catalogueId);
+        expect(bound).toMatchObject({
+          id: catalogueId,
+          threadId: opening.threadId,
+          subjectIds: [subjectId],
+          visibility: 'draft',
+          sha256: opening.sha256,
+        });
+        expect(bound.revisionId).not.toBe(opening.revisionId);
+        expect(serializeDocument(bound.body)).toBe(serializeDocument(opening.body));
+        expect(await readOwnedBook(author, authorAccountId, catalogueId)).toMatchObject({
+          viewer: unlinkedBook.viewer,
+          item: {
+            catalogueId,
+            threadId: opening.threadId,
+            postRevisionId: bound.revisionId,
+            headRevisionId: unlinkedBook.item.headRevisionId,
+            publicationId: null,
+          },
+        });
+
+        await subjectField.and(page.locator('[aria-busy="false"]')).waitFor({ state: 'visible' });
+        await saveSubjects.waitFor({ state: 'hidden' });
+        await subjectField.getByRole('button', { name: `Remove ${subjectTitle}`, exact: true }).waitFor({
+          state: 'visible',
+        });
+        const draftActions = write.getByRole('region', { name: 'Draft actions', exact: true });
+        const actionsToggle = draftActions.getByRole('button', { name: 'Draft actions', exact: true });
+        if ((await actionsToggle.getAttribute('aria-expanded')) === 'false') await actionsToggle.click();
+        await revealExactVersion(draftActions, bound);
+      } catch (cause) {
+        const [browser, writes, head] = await Promise.all([
+          pageObservation(page),
+          settledWithin(nativeWrites(), 1_200).catch(() => undefined),
+          settledWithin(readNativePost(author, catalogueId), 3_000).catch(() => undefined),
+        ]);
+        const saved = head && { revisionId: head.revisionId, subjectIds: head.subjectIds, sha256: head.sha256 };
+        throw new Error(
+          `Studio Subject save ${browser}; native writes=${JSON.stringify(writes)} head=${JSON.stringify(saved)}: ${errorText(cause)}`,
+          { cause },
+        );
+      }
 
       const removeSubject = (revisionId: string) =>
         author

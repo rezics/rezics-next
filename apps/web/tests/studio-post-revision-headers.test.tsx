@@ -77,6 +77,108 @@ function visit() {
 const address = (cursor: string | null = null) => ({ projectId: postId, postId, cursor });
 const signal = () => new AbortController().signal;
 
+test('Studio confirms the exact Text draft Subject save after a lost receipt', async () => {
+  const { port } = visit();
+  const body = fromPlainText('Keep this exact opening.');
+  const sha256 = await editionDocumentDigest(body);
+  const savedRevisionId = '00000000-0000-8000-8000-000200000003';
+  const subjectId = '00000000-0000-8000-8000-000300000001';
+  const boardId = '00000000-0000-8000-8000-000400000001';
+  const idempotencyKey = '00000000-0000-8000-8000-000500000001';
+  const title = 'Current Book opening';
+  const original = {
+    id: postId,
+    revisionId,
+    sha256,
+    threadId: postId,
+    parentId: null,
+    authorId: accountId,
+    boardId,
+    licence: header.licence,
+    subjectIds: [] as string[],
+    mediaIds: [] as string[],
+    availability: 'available',
+    visibility: 'draft',
+    createdAt: header.recordedAt,
+    body,
+  };
+  const saved = { ...original, revisionId: savedRevisionId, subjectIds: [subjectId] };
+  let head = original;
+  const postPath = `/v1/posts/${postId}`;
+  const threadPath = `/v1/threads/${postId}`;
+  const revisionsPath = `${postPath}/revisions`;
+  const basePath = `${revisionsPath}/${revisionId}`;
+  respond = async (call) => {
+    const path = new URL(call.url).pathname;
+    if (call.method === 'GET' && path === postPath)
+      return Response.json({ post: head }, { headers: { etag: JSON.stringify(head.revisionId) } });
+    if (call.method === 'GET' && path === threadPath)
+      return Response.json({ thread: { id: postId, title, kind: 'discussion', firstPost: head } });
+    if (call.method === 'GET' && path === basePath) return Response.json({ post: original });
+    if (call.method === 'GET' && path === `${revisionsPath}/${savedRevisionId}`) return Response.json({ post: saved });
+    if (call.method === 'POST' && path === revisionsPath) {
+      if (head === original) {
+        head = saved;
+        return Response.json({}, { status: 503 });
+      }
+      return Response.json({ post: saved });
+    }
+    return Response.json({}, { status: 404 });
+  };
+  const input = {
+    projectId: postId,
+    postId,
+    expectedRevisionId: revisionId,
+    title,
+    body,
+    mediaIds: [],
+    idempotencyKey,
+    native: { boardId, licence: header.licence, subjectIds: [subjectId], visibility: 'draft' as const },
+  };
+  expect(await port.saveDraft(input, signal())).toMatchObject({ ok: false, error: { kind: 'uncertain' } });
+  expect(head).toBe(saved);
+  expect(await port.saveDraft(input, signal())).toMatchObject({
+    ok: true,
+    value: {
+      revision: { exact: { postId, revisionId: savedRevisionId, sha256 }, body },
+      native: { subjectIds: [subjectId] },
+    },
+  });
+  expect(calls.map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+    ['GET', postPath],
+    ['GET', threadPath],
+    ['GET', basePath],
+    ['POST', revisionsPath],
+    ['GET', basePath],
+    ['POST', revisionsPath],
+    ['GET', postPath],
+    ['GET', threadPath],
+  ]);
+  for (const write of calls.filter((call) => call.method === 'POST')) {
+    expect(write.headers.get('if-match')).toBe(JSON.stringify(revisionId));
+    expect(write.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
+    expect(await write.json()).toEqual({ body, mediaIds: [], ...input.native });
+  }
+
+  expect(
+    await port.saveDraft(
+      {
+        ...input,
+        expectedRevisionId: savedRevisionId,
+        idempotencyKey: '00000000-0000-8000-8000-000500000002',
+        body: fromPlainText('Ordinary Text body change.'),
+        native: { ...input.native, subjectIds: [] },
+      },
+      signal(),
+    ),
+  ).toMatchObject({ ok: false, error: { kind: 'invalid' } });
+  expect(calls.slice(8).map((call) => [call.method, new URL(call.url).pathname])).toEqual([
+    ['GET', postPath],
+    ['GET', threadPath],
+    ['GET', `${revisionsPath}/${savedRevisionId}`],
+  ]);
+});
+
 test('Studio lists native headers with exact identity and precision, one authenticated request and no body/title joins', async () => {
   const { port } = visit();
   respond = async () => Response.json({ revisions: [header], next: 'opaque+/=' });
