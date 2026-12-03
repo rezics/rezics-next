@@ -4,6 +4,7 @@ import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { applySearchFacetState, createSearchApplication } from '../src/search/search-application';
 import { searchLoaderDeps } from '../src/search/search-params';
+import { validateSearchInput } from '../src/search/search-query-input';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import type { FacetRequest } from '../src/search/refinement/request';
@@ -95,7 +96,7 @@ test.each([undefined, 'retained-book-page'])(
         }) as unknown as KernelClient,
     });
     const page = app.read(
-      {
+      validateSearchInput({
         query: 'Atlas',
         type: 'schema:Book',
         locale: 'en',
@@ -103,7 +104,8 @@ test.each([undefined, 'retained-book-page'])(
         ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
         ...(cursor ? { cursor } : {}),
         deferBookFacets: true,
-      },
+        bookFamilyRecovery: true,
+      }),
       { signal: new AbortController().signal },
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -113,6 +115,8 @@ test.each([undefined, 'retained-book-page'])(
       discovery: { status: 'ready', page: { next: cursor ? null : 'retained-book-page' } },
     });
     expect(submitted).toHaveLength(1);
+    if (cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
+    else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
     expect(searches).toEqual(submitted);
   },
 );

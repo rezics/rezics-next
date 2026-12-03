@@ -172,7 +172,9 @@ async function readSearch(
     reader === undefined &&
     data.reader === undefined &&
     isFilteredBookSearch(queryState)
-      ? body
+      ? data.bookFamilyRecovery && queryState.cursor === undefined && data.kindCursor === undefined
+        ? { ...body, emptyRecovery: false as const }
+        : body
       : undefined;
   const earlyRequest = bookRequest ?? filteredBookRequest;
   const [release, earlyOutcome] = await Promise.all([

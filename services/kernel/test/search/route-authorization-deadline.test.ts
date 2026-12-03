@@ -5,8 +5,10 @@ import { ProblemError } from '../../src/http/problem-error.ts';
 import type { Access } from '../../src/request/access.ts';
 import { searchRoutes } from '../../src/search/http/routes.ts';
 import type { SearchService } from '../../src/search/service-scope.ts';
+import type { DiscoveryPage } from '../../src/search/discovery.ts';
 import { isBookViewRequest } from '../../src/search/discovery-request.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
+import { routeOf } from '../../src/route/route.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
   let checkouts = 0;
@@ -122,6 +124,12 @@ test('the mounted anonymous Book result closes both gates and current subject ac
   const trace: string[] = [];
   let revoke: string | undefined;
   let completeNativeClose = true;
+  let next: string | null = 'retained';
+  let hits: DiscoveryPage['hits'] = [];
+  let restart = false;
+  const startedSuggestions = Promise.withResolvers<void>();
+  const releaseSuggestions = Promise.withResolvers<void>();
+  const prefixes: string[] = [];
   const finalClient = {
     async query(input: string | { text: string }) {
       const sql = typeof input === 'string' ? input : input.text;
@@ -165,15 +173,26 @@ test('the mounted anonymous Book result closes both gates and current subject ac
     tokens,
     routeKey: new Uint8Array(32),
     clock,
+    search: {
+      async suggest(prefix: string) {
+        prefixes.push(prefix);
+        trace.push('suggest');
+        if (prefixes.length === 2) startedSuggestions.resolve();
+        await releaseSuggestions.promise;
+        throw new ProblemError('index_not_ready');
+      },
+    } as unknown as SearchService,
     async discovery(_principal, request, context) {
       expect(isBookViewRequest(request)).toBe(true);
+      expect(request).not.toHaveProperty('emptyRecovery');
       trace.push('projected');
       await context.bookDisclosure!.check(finalClient);
+      if (restart) throw new ProblemError('search_restart_required');
       if (completeNativeClose) context.bookDisclosure!.confirmed();
       return {
-        hits: [],
+        hits,
         kinds: { values: [], next: null, omitted: [] },
-        next: 'retained',
+        next,
         as_of: at,
         bookDisclosureChecked: true as const,
       };
@@ -187,18 +206,20 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 90_000 } } },
     ],
   };
+  const request = (options: Record<string, unknown>) =>
+    app.handle(
+      new Request('http://kernel.test/v1/subjects:search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ representation: 'discovery-v1', text: 'Atlas', filter, ...options }),
+      }),
+    );
   for (const form of [filter, { and: [filter] }]) {
     for (const changed of [undefined, ...groups, 'subject:read', 'shared']) {
       completeNativeClose = changed !== 'shared';
       revoke = completeNativeClose ? changed : undefined;
       trace.length = 0;
-      const response = await app.handle(
-        new Request('http://kernel.test/v1/subjects:search', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ representation: 'discovery-v1', text: 'Atlas', filter: form }),
-        }),
-      );
+      const response = await request({ filter: form });
       const body = await response.json();
       expect(trace).toEqual([
         'opening subject',
@@ -220,4 +241,60 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       }
     }
   }
+
+  next = null;
+  completeNativeClose = true;
+  trace.length = 0;
+  const selected = await request({ emptyRecovery: false });
+  const empty = await selected.json();
+  expect(selected.status).toBe(200);
+  expect(empty).toMatchObject({ hits: [], next: null, bookDisclosureChecked: true });
+  expect(empty).not.toHaveProperty('emptyRecovery');
+  expect(prefixes).toEqual([]);
+  expect(trace).toEqual(['opening subject', 'projected', 'current gates', 'current subject']);
+
+  trace.length = 0;
+  const baseline = request({});
+  try {
+    await Promise.race([
+      startedSuggestions.promise,
+      baseline.then(() => {
+        throw new Error('The default page returned before its suggestions');
+      }),
+    ]);
+    expect(prefixes).toEqual(['atl', 'at']);
+    expect(trace).toEqual(['opening subject', 'projected', 'current gates', 'current subject', 'suggest', 'suggest']);
+  } finally {
+    releaseSuggestions.resolve();
+    await baseline;
+  }
+  const { emptyRecovery, ...baselinePage } = await (await baseline).json();
+  expect(baselinePage).toEqual(empty);
+  expect(emptyRecovery).toMatchObject({ status: 'preparing', actions: [{ kind: 'edit-query' }] });
+
+  const id = '01a1a000-0000-7000-8000-000000000822';
+  hits = [
+    {
+      key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(id)!, id },
+      summary: {
+        kind: 'subject',
+        value: { id, type: 'schema:Book', types: ['schema:Book'], label: null, creativeWork: true, cover: null },
+      },
+    },
+  ];
+  const one = await request({});
+  expect(one.status).toBe(200);
+  expect(await one.json()).toMatchObject({ hits: [{ key: { id } }], next: null });
+  expect(prefixes).toHaveLength(2);
+
+  revoke = 'subject:read';
+  const denied = await request({ emptyRecovery: false });
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).not.toHaveProperty('hits');
+  revoke = undefined;
+  restart = true;
+  const stale = await request({ cursor: 'retained', emptyRecovery: false });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).not.toHaveProperty('hits');
+  expect(prefixes).toHaveLength(2);
 });

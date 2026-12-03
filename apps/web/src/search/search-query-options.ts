@@ -59,12 +59,12 @@ export function searchQueryOptions(
   locale: string,
   params: SearchLoaderDeps,
   reader?: string,
-  queryKey: SearchQueryKey | readonly [...SearchQueryKey, 'header', string] = searchApplication.queryKey(
+  queryKey: SearchQueryKey | readonly [...SearchQueryKey, 'header', string, boolean] = searchApplication.queryKey(
     locale,
     params,
     reader,
   ),
-  deferBookFacets = false,
+  presentation: Pick<SearchRequestParams, 'deferBookFacets' | 'bookFamilyRecovery'> = {},
 ) {
   const scoped = searchRequiresCurrentReader(params);
   return queryOptions({
@@ -91,7 +91,7 @@ export function searchQueryOptions(
           signal,
           data: {
             query: params.query,
-            ...(deferBookFacets ? { deferBookFacets: true as const } : {}),
+            ...presentation,
             ...(params.syntax ? { syntax: params.syntax } : {}),
             kinds: params.kinds,
             languages: params.languages,

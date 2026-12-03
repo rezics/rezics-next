@@ -28,6 +28,7 @@ export type SearchRequestParams = {
   representation?: 'subjects-v1';
   kindCursor?: string;
   deferBookFacets?: true;
+  bookFamilyRecovery?: true;
   reader?: string | undefined;
   facetValues: Record<string, string[]>;
   ranges?: Record<string, FilterRange>;

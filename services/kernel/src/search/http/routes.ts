@@ -304,6 +304,9 @@ export function searchRoutes<App>(
             descriptions: t.Optional(t.Boolean()),
             languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
             properties: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 4 })),
+            emptyRecovery: t.Optional(
+              t.Literal(false, { description: 'Omit supplemental recovery for an empty result.' }),
+            ),
             emptyRecoveryActions: EmptyRecoveryActionsSchema,
           },
           object,
@@ -331,7 +334,7 @@ export function searchRoutes<App>(
           security: [{ bearerAuth: [] }, {}],
         },
       },
-      async ({ body, authorize, admission, job, actor, set }) => {
+      async ({ body: { emptyRecovery: recoveryPreference, ...body }, authorize, admission, job, actor, set }) => {
         const admitSearch = () =>
           admitGroup({
             pool,
@@ -492,6 +495,7 @@ export function searchRoutes<App>(
           active?: Awaited<ReturnType<typeof activeRelease>>,
         ): Promise<Static<typeof EmptyRecoverySchema> | undefined> {
           if (
+            recoveryPreference === false ||
             page.count !== 0 ||
             page.next !== null ||
             body.cursor !== undefined ||

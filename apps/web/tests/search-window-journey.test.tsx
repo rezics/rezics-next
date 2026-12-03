@@ -1,10 +1,12 @@
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import type { SearchPageData } from '../src/search/search';
 import type { SearchLoaderDeps } from '../src/search/search-params';
+import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../src/search/search-input/intake';
 import { parseSearch, stringifySearch } from '../src/router-search';
-import { searchOverlayAt, searchOverlayHref } from '../src/search/search-overlay-address';
+import { searchOverlayAt, searchOverlayHref, searchOverlayHrefForState } from '../src/search/search-overlay-address';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
 import { SEARCH_WINDOW_STATE } from '../src/search/search-window/history';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
@@ -13,6 +15,7 @@ import { discoveryRequest } from '../src/search/search-request';
 import type { FacetState, RequestedFacet } from '../src/search/refinement/request';
 
 let checkedBook = false;
+let emptyBook = false;
 const bookTag = '01a1a000-0000-7000-8000-000000000821';
 const facetReads: {
   data: { query: string; facets: RequestedFacet[]; conditions: { facetValues: Record<string, string[]> } };
@@ -24,8 +27,12 @@ mock.module('../src/search/refinement/server', () => ({
     new Promise<FacetState>((finish) => facetReads.push({ data, signal, finish })),
 }));
 
-const reads: { params: SearchLoaderDeps; signal?: AbortSignal; finish: (status?: number, asOf?: string) => void }[] =
-  [];
+const reads: {
+  params: SearchLoaderDeps;
+  signal?: AbortSignal;
+  bookFamilyRecovery?: true;
+  finish: (status?: number, asOf?: string) => void;
+}[] = [];
 mock.module('../src/search/search-query-options', () => ({
   searchApplication: {
     queryKey: (locale: string, params: SearchLoaderDeps, reader?: string) => [
@@ -42,6 +49,7 @@ mock.module('../src/search/search-query-options', () => ({
     params: SearchLoaderDeps,
     reader?: string,
     queryKey = ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
+    presentation: { bookFamilyRecovery?: true } = {},
   ) => ({
     queryKey,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -49,6 +57,7 @@ mock.module('../src/search/search-query-options', () => ({
         reads.push({
           params,
           signal,
+          ...presentation,
           finish: async (status = 200, asOf?: string) => {
             try {
               const outcome = await readSearchOutcome(
@@ -59,7 +68,17 @@ mock.module('../src/search/search-query-options', () => ({
                     ...discoveryExample,
                     ...(checkedBook ? { bookDisclosureChecked: true } : {}),
                     ...(asOf === undefined ? {} : { as_of: asOf, freshness: { state: 'current' } }),
-                    next: params.cursor ? null : 'native-next',
+                    next: emptyBook || params.cursor ? null : 'native-next',
+                    ...(emptyBook && {
+                      hits: [],
+                      ...(!presentation.bookFamilyRecovery && {
+                        emptyRecovery: {
+                          status: 'ready',
+                          alternatives: [{ label: 'Suggested title', query: 'Suggested title' }],
+                          actions: [{ kind: 'edit-query' }],
+                        },
+                      }),
+                    }),
                   },
                   error: status === 409 ? { code: 'search_restart_required' } : undefined,
                 }),
@@ -233,6 +252,7 @@ afterEach(async () => {
   client?.clear();
   host.replaceChildren();
   checkedBook = false;
+  emptyBook = false;
   facetReads.length = 0;
 });
 afterAll(() => {
@@ -384,6 +404,7 @@ test('the Book overlay cancels replaced and closed searches and respects moved f
   await click('next');
   const abandoned = reads.at(-1)!;
   expect(abandoned.params.cursor).toBe('native-next');
+  expect(abandoned.bookFamilyRecovery).toBeUndefined();
   params.set('q', 'Atlas');
   await act(async () => {
     await router.navigate({ href: searchOverlayHref('/en', params) });
@@ -417,6 +438,46 @@ test('the Book overlay cancels replaced and closed searches and respects moved f
     closing.finish();
   });
   expect(host.querySelector('[data-search-results]')).toBeNull();
+});
+
+test('the mounted empty Book overlay only delegates recovery when its encoded family link fits', async () => {
+  emptyBook = true;
+  const params = new URLSearchParams({
+    q: '海風航誌',
+    type: 'schema:Book',
+    language: 'zh-Hant',
+    'f.schema:keywords': bookTag,
+    'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
+  });
+  const original = searchLoaderDeps(parseSearch('?' + params));
+  const broader = { ...original, type: undefined, facets: { ...original.facets, type: [...BOOK_CATALOGUE_TYPES] } };
+  const address = (length: number) => searchOverlayHref(`/en?host=${'a'.repeat(length)}`, params, false, 'shelf');
+  const padding = SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT - searchOverlayHrefForState(address(0), broader).length;
+  const exact = address(padding);
+  const linkAtLimit = searchOverlayHrefForState(exact, broader);
+  expect(linkAtLimit.length).toBe(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT);
+  const tooLong = address(padding + 1);
+  expect(tooLong.length).toBeLessThanOrEqual(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT);
+  expect(searchOverlayHrefForState(tooLong, broader).length).toBe(SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT + 1);
+
+  await show(exact);
+  expect(reads).toHaveLength(1);
+  expect(reads[0]).toMatchObject({ params: original, bookFamilyRecovery: true });
+  const family = [...host.querySelectorAll('a')].find((anchor) => anchor.getAttribute('href') === linkAtLimit);
+  expect(family).toBeDefined();
+  const overlay = searchOverlayAt(family!.href)!;
+  expect(overlay.zone).toBe('shelf');
+  expect(searchLoaderDeps(parseSearch(overlay.search))).toEqual(broader);
+  expect(host.textContent).not.toContain('Suggested title');
+
+  await act(async () => {
+    await router.navigate({ href: tooLong });
+  });
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.params).toEqual(original);
+  expect(reads[1]!.bookFamilyRecovery).toBeUndefined();
+  await finish();
+  expect(host.textContent).toContain('Suggested title');
 });
 
 test('checked Book results can page while options load and only current authority refusals retire their window', async () => {

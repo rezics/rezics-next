@@ -11,15 +11,9 @@ import { useSearchQuery } from './use-search-query';
 import { isRealmDiscoverySearch, realmDiscoveryQueryOptions } from './realm-discovery-loader';
 import { SearchInputRecovery } from './search-input-recovery';
 import { SearchPage } from './search';
-import {
-  correctSearchInput,
-  discoverySearchParams,
-  removeSearchInput,
-  searchUrlIntake,
-  type SearchLoaderDeps,
-} from './search-params';
+import { correctSearchInput, removeSearchInput, searchUrlIntake, type SearchLoaderDeps } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
-import { searchOverlayHref, type SearchOverlayAddress } from './search-overlay-address';
+import { searchOverlayHref, searchOverlayHrefForState, type SearchOverlayAddress } from './search-overlay-address';
 
 /** The installed Search presenter mounted beside the header form, inside its results surface. */
 export function SearchOverlay({ address }: { address: SearchOverlayAddress }) {
@@ -36,7 +30,7 @@ export function SearchOverlay({ address }: { address: SearchOverlayAddress }) {
     field?.focus({ preventScroll: true });
     if (range) field?.setSelectionRange(range.start, range.end);
   };
-  const hrefFor = (state: SearchLoaderDeps) => searchOverlayHref(location.publicHref, discoverySearchParams(state));
+  const hrefFor = (state: SearchLoaderDeps) => searchOverlayHrefForState(location.publicHref, state);
   const correct = (next: Record<string, unknown>) => {
     if (!current()) return;
     const source = document.activeElement;
