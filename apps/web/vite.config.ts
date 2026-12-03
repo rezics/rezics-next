@@ -34,8 +34,8 @@ import {
   alignViteLockfileHashes,
   bindViteDepCacheAlign,
   elysiaTypeboxLiveModuleCode,
-  webViteClientShimAliases,
   webViteClientOptimizeDepsFor,
+  webViteSelectorShimAliases,
   webViteTestClientOptimizeDeps,
   webViteTypeboxWorkerGraph,
   webViteWarmSsrEnvName,
@@ -190,6 +190,8 @@ const urlpatternPolyfillEsm = join(urlpatternPolyfillDir, 'index.js');
 const urlpatternPolyfillDistEsm = join(urlpatternPolyfillDir, 'dist/urlpattern.js');
 const urlpatternPolyfillAlias = { find: 'urlpattern-polyfill', replacement: urlpatternPolyfillEsm } as const;
 const workerResolveAliases: ViteWorkerResolveAlias[] = [urlpatternPolyfillAlias, ...webViteTypeboxWorkerGraph.aliases];
+// Vite takes aliases from the top-level resolver for all environments, including prebundling.
+const webResolveAliases = [...workerResolveAliases, ...webViteSelectorShimAliases];
 const urlpatternPolyfillId = /urlpattern-polyfill/;
 const typeboxBareSpecifierId = /^typebox(?:\/|$)/;
 const typeboxAliasByFind = new Map(webViteTypeboxWorkerGraph.aliases.map((alias) => [alias.find, alias.replacement]));
@@ -395,10 +397,9 @@ export default defineConfig((context) => {
       environments: {
         ssr: {
           ...webViteWorkerSsrEnvironment,
-          resolve: { ...webViteWorkerSsrEnvironment.resolve, alias: [...workerResolveAliases] },
         },
       },
-      resolve: { alias: [...workerResolveAliases] },
+      resolve: { alias: [...webResolveAliases] },
       optimizeDeps: { noDiscovery: true, include: [] },
     };
   }
@@ -470,7 +471,7 @@ export default defineConfig((context) => {
       },
     },
     html: { cspNonce: viteNonceMarker },
-    resolve: { alias: [...workerResolveAliases] },
+    resolve: { alias: [...webResolveAliases] },
     // Fonts must stay on the site origin; the page policy does not allow data: fonts.
     build: { assetsInlineLimit: 0, ...(previewRoot ? { sourcemap: false, reportCompressedSize: false } : {}) },
     environments: {
@@ -653,11 +654,8 @@ export default defineConfig((context) => {
           };
         },
         configEnvironment(name: string) {
-          if (name === 'client') {
-            return { resolve: { alias: [...workerResolveAliases, ...webViteClientShimAliases] } };
-          }
+          if (name === 'client') return;
           return {
-            resolve: { alias: [...workerResolveAliases] },
             optimizeDeps: { ...workerSsrOptimizeDeps, entries: [] },
           };
         },
