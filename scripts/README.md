@@ -1038,10 +1038,13 @@ remain separate questions for the existing compiler/health chain; this cohort su
    check out over the synced files, so tracked, staged, unstaged and untracked bytes remain intact. Missing or corrupt
    artifacts fail preparation before `command-started`; the manifest and pack are removed after restore and excluded
    from refreshed bases. Prepare dependencies at the copied checkout root, then run the command in its requested directory. A Python 3
-   supervisor inside the run's systemd scope and the independent host monitor apply an absolute **180,000 ms** preparation deadline, starting before base refresh and
+   supervisor inside the run's systemd scope and the independent host monitor apply an absolute **900,000 ms** preparation deadline, starting before base refresh and
    pinned-runtime verification/download and including cache lock waits, installation, lifecycle children, artifact
    verification, publication and restore. Output and CPU activity never extend it. Override it with
    `RemoteCheck.preparationTimeoutMs` or `REMOTE_CHECK_PREPARATION_TIMEOUT_MS` for finite fixtures.
+   After preparation, the runner hashes the effective inputs, including generated Web message and route modules.
+   The prepared inventory allows 65,536 leaves and 1 GiB. The live reader, recovery, settlement and generated-output
+   publication use the same bounds. The uploaded candidate source inventory remains capped at 50,000 leaves.
    A cold artifact miss runs `bun install --frozen-lockfile`, preserving every lifecycle script. The shared
    `BUN_INSTALL_CACHE_DIR=/srv/rezics-check/bun-cache` remains a download cache; it does not substitute for lifecycle outputs.
    Seeded VNDB/Bangumi walks restore the pinned archives onto `/srv/rezics-check/datasets/dumps/downloads` and extract

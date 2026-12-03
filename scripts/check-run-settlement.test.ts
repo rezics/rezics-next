@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { PREPARED_INPUT_MAX_FILES } from './check-prepared-input-bounds.ts';
 import {
   acceptCheckRunFinalSettlement,
   allocateCheckRunPhysical,
@@ -127,6 +128,16 @@ test('final bounded authenticated invocation binding rejects replay mismatch and
     nativeTerminalSeen: true,
   };
   expect(decodeCheckRunSettlement(encoded, expected)).toEqual(message);
+  const withPreparedCount = (fileCount: number) => ({
+    ...message,
+    preparedInputs: { ...message.preparedInputs, fileCount },
+  });
+  expect(decodeCheckRunSettlement(JSON.stringify(withPreparedCount(50_713)), expected)).toEqual(
+    withPreparedCount(50_713),
+  );
+  expect(() =>
+    decodeCheckRunSettlement(JSON.stringify(withPreparedCount(PREPARED_INPUT_MAX_FILES + 1)), expected),
+  ).toThrow('prepared input file count');
   expect(() => decodeCheckRunSettlement(`${encoded} ${encoded}`, expected)).toThrow();
   expect(() => decodeCheckRunSettlement(' '.repeat(65 * 1024), expected)).toThrow();
   expect(() => decodeCheckRunSettlement(encoded.slice(0, -1), expected)).toThrow();
