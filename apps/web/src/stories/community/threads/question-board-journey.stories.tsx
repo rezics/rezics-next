@@ -55,13 +55,16 @@ async function currentAnswerLink(canvas: Play['canvas'], reply: (typeof question
 }
 
 export const AnonymousReadsAcceptedAnswerAndReturns: Story = {
+  args: { prepareSessionOnEntry: true },
   beforeEach() {
     resetQuestionExamples();
     seedAcceptedQuestionAnswer();
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
-    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle });
-    await expect(await canvas.findByRole('link', { name: unansweredQuestionThread.title!, exact: true })).toBeVisible();
+    await canvas.findByRole('heading', { level: 1, name: questionBoardTitle }, routeWait);
+    await expect(
+      await canvas.findByRole('link', { name: unansweredQuestionThread.title!, exact: true }, routeWait),
+    ).toBeVisible();
     const answeredFilter = canvas.getByRole('link', { name: m.board_question_answered(), exact: true });
     await userEvent.click(answeredFilter);
     await waitFor(

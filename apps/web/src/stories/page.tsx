@@ -159,6 +159,7 @@ export function PageStory({
   labelsFixture,
   homeFeedFixture,
   prepareFixture,
+  prepareSessionOnEntry = false,
   previewNewTabs = false,
   onReady,
 }: {
@@ -171,6 +172,8 @@ export function PageStory({
   labelsFixture?: Parameters<typeof selectLabelStory>[0];
   homeFeedFixture?: HomeFeedStory;
   prepareFixture?: PreparePageFixture;
+  /** Resolve the recorded session before mounting a route that observes its lifetime. */
+  prepareSessionOnEntry?: boolean;
   previewNewTabs?: boolean;
   /** Let a routed story drive current admission and history through this page's actual owners. */
   onReady?: (context: PageStoryContext) => void | (() => void);
@@ -188,8 +191,20 @@ export function PageStory({
       labelsFixture,
       homeFeedFixture,
       prepareFixture,
+      prepareSessionOnEntry,
     }),
-    [entry, locale, visitor, accountId, credentialMode, ratingsFixture, labelsFixture, homeFeedFixture, prepareFixture],
+    [
+      entry,
+      locale,
+      visitor,
+      accountId,
+      credentialMode,
+      ratingsFixture,
+      labelsFixture,
+      homeFeedFixture,
+      prepareFixture,
+      prepareSessionOnEntry,
+    ],
   );
   const [visit, setVisit] = useState<{ source: typeof source; router: AnyRouter; queryClient: QueryClient }>();
   const [limitation, setLimitation] = useState<string>();
@@ -204,6 +219,7 @@ export function PageStory({
       labelsFixture,
       homeFeedFixture,
       prepareFixture,
+      prepareSessionOnEntry,
     } = source;
     setStoryRequestContext({ visitor, accountId, url: entry });
     selectRatingsFixture(ratingsFixture);
@@ -238,9 +254,9 @@ export function PageStory({
       setVisit({ source, router, queryClient });
       void router.load();
     };
-    // A session-bound visit captures its reader as the loader starts. Resolve the recorded
-    // session first, matching navigation from an already signed-in application shell.
-    if (credentialMode === 'session') void queryClient.ensureQueryData(sessionQuery).then(mount, mount);
+    // The loader can capture the recorded reader just as it would on navigation from an established app shell.
+    if (credentialMode === 'session' || prepareSessionOnEntry)
+      void queryClient.ensureQueryData(sessionQuery).then(mount, mount);
     else mount();
     return () => {
       active = false;
