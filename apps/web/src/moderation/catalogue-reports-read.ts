@@ -6,7 +6,6 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { catalogueReportsClient } from './catalogue-reports-client';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from './private-reader-origin';
 import { preparePrivateReaderRead, type PrivateReaderRead } from './private-reader-lifetime';
 import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
@@ -181,7 +180,7 @@ export async function readCatalogueReports(
     return readExactCatalogueReport(client, reportId, authorization, readerOrigin, targetKind);
   if (!authorization || !readerOrigin) return emptyRead(cursor, null, 'denied', targetKind);
   try {
-    const result = await catalogueReportsClient(client).catalogue.reports.get({
+    const result = await client.catalogue.reports.get({
       query: {
         limit: CATALOGUE_REPORTS_LIMIT,
         ...(cursor === undefined ? {} : { cursor }),
@@ -232,13 +231,12 @@ export async function readCatalogueSubject(
   if (!uuid.test(subjectId) || !uuid.test(reportId) || !authorization || !readerOrigin)
     return { subjectId, readerOrigin: null, result: { state: 'unavailable' } };
   try {
-    const catalogueClient = catalogueReportsClient(client);
     const [subjectResult, reportsResult] = await Promise.all([
-      catalogueClient.subjects({ id: subjectId }).get({
+      client.subjects({ id: subjectId }).get({
         headers: { authorization },
         fetch: { redirect: 'manual' },
       }),
-      catalogueClient.subjects({ id: subjectId }).reports.get({
+      client.subjects({ id: subjectId }).reports.get({
         query: { limit: CATALOGUE_REPORTS_LIMIT, order: 'newest', status: 'all', targetKind: 'subject' },
         headers: { authorization },
       }),
