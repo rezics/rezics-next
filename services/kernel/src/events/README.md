@@ -48,6 +48,10 @@ A consumer that classifies the entire validated slice as unaffected advances it
 on the same checkout using the observed epoch and position. The update skips a
 locked or changed checkpoint and reports busy. Batches with effects release the
 read checkout before apply and advance only after apply succeeds.
+An applied consumer can declare an empty maintenance event it owns. The
+checkpoint statement can also cover a contiguous singleton tail of that
+event on the same active home and epoch, using at most four positions from
+the remaining batch budget. The first unproven position stays pending.
 
 `readConsumerLag(client, consumer)` returns the consumer's `{ oldestPendingAt, observedAt }` with one primary-key
 read, or `null` if no tick has recorded the consumer. `consumerReady(lag, { maxLagMs, now })` is true only when the

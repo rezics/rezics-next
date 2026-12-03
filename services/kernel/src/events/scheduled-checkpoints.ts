@@ -7,6 +7,7 @@ type Home = { partition: number; consumer: string };
 type Checkpoint = Home & {
   previous: { epoch: number | null; position: bigint };
   next: { epoch: number; position: bigint };
+  maintenance?: { event: string; limit: number };
 };
 
 const scheduler = new AsyncLocalStorage<Pool>();
@@ -20,6 +21,8 @@ function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
     expected_positions: inputs.map((item) => item.previous.position),
     next_epochs: inputs.map((item) => item.next.epoch),
     next_positions: inputs.map((item) => item.next.position),
+    maintenance_events: inputs.map((item) => item.maintenance?.event ?? ''),
+    maintenance_limits: inputs.map((item) => item.maintenance?.limit ?? 0),
   });
 }
 
@@ -99,8 +102,19 @@ function scheduledRelayBatch<Input extends Home, Result>(
 }
 
 /** Applied projections retain independent epoch/position CAS results in this shared autocommit. */
-export const advanceScheduledCheckpoint = scheduledRelayBatch<Checkpoint, boolean>(32, async (pool, inputs) => {
+const scheduleCheckpoint = scheduledRelayBatch<Checkpoint, bigint | undefined>(32, async (pool, inputs) => {
   const rows = await withConnection(pool, (client) => compareCheckpoints(client, inputs));
-  const advanced = new Set(rows.map((row) => key(row.partition_no, row.consumer)));
-  return inputs.map((item) => advanced.has(key(item.partition, item.consumer)));
+  const advanced = new Map(rows.map((row) => [key(row.partition_no, row.consumer), row.position]));
+  return inputs.map((item) => advanced.get(key(item.partition, item.consumer)));
 });
+
+export function advanceScheduledCheckpoint(pool: Pool, input: Checkpoint) {
+  return scheduleCheckpoint(pool, input)?.then((position) => position !== undefined);
+}
+
+export function advanceProjectedCheckpoint(pool: Pool, input: Checkpoint) {
+  return (
+    scheduleCheckpoint(pool, input) ??
+    withConnection(pool, async (client) => (await compareCheckpoints(client, [input]))[0]?.position)
+  );
+}

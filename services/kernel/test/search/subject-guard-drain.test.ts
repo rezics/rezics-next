@@ -1100,8 +1100,9 @@ test('ordinary Subject prepares the listing and native name key concurrently bef
         source_position: string | null;
         visible_transaction_id: string | null;
         settled_transaction_id: string | null;
+        settled_position: string | null;
       }>(
-        `SELECT dispatch_state,relay_intent,source_position::text,visible_transaction_id,settled_transaction_id
+        `SELECT dispatch_state,relay_intent,source_position::text,visible_transaction_id,settled_transaction_id,settled_position::text
          FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
         [t.partition, t.index, t.id],
       )
@@ -1210,6 +1211,8 @@ test('ordinary Subject prepares the listing and native name key concurrently bef
       visible_transaction_id: expect.any(String),
     });
     expect(settled!.settled_transaction_id).toBe(settled!.visible_transaction_id);
+    expect(String(result.position)).toBe(settled?.settled_position);
+    expect(await relay.run(t.partition)).toMatchObject({ status: 'read', envelopes: 0, position: result.position });
     const { body } = await f.search.request<{ hits: { hits: unknown[] } }>(
       'POST',
       '/' + t.index + '/_search',

@@ -25,6 +25,7 @@ import {
   CANONICAL_GENERATION_REBUILD_CONTINUED,
 } from '../semantic/canonical-generation-events.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from '../semantic/erasure-locator-receipt.ts';
+import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
 
@@ -115,6 +116,7 @@ export function createSubjectIndexer(options: {
         partition,
         ...(trace ? { trace } : {}),
         ...(options.envelopes === undefined ? {} : { envelopes: options.envelopes }),
+        ...(options.writer && !options.aroundApply && { checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED }),
         // An independent coverage guard can have work even when no document changes.
         ...(options.aroundApply
           ? {}
