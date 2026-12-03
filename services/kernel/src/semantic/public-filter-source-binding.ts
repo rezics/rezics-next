@@ -141,7 +141,11 @@ import type {
   SourceBindingFailureReason,
   RankedBookPitOwner,
 } from './source-binding-port.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS } from './source-binding-port.ts';
+import {
+  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
+  DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+} from './source-binding-port.ts';
 import { sourceBindingApplication } from './source-binding-application.ts';
 import { hasPublicFilterMeaningShape, terminalSubjectCandidateLimit } from './public-filter-source-contract.ts';
 /** Internal native receipt, resolved from the original independently verified
@@ -758,9 +762,14 @@ export type FreshPitTransfer = (
   { transferred: boolean; cost: PublicFilterCost; started?: PrivacyReductionObservation } | PublicFilterBindingFailure
 >;
 /** Lock the exact unissued claim before classifying its current Book rank proof. */
-export const openRankedBookPitClaim = {
-  name: 'semantic_open_ranked_book_pit_claim_v1',
-  text: `/* semantic.native-keyed:${6 + DISCOVERY_BOOK_RANK_CUT_KEYS}:${13 + DISCOVERY_BOOK_RANK_CUT_KEYS}:1 */
+function rankedBookPitClaim(scoped: boolean) {
+  const extra = scoped ? DISCOVERY_BOOK_RANK_SCOPED_KEYS : 0;
+  const cut = scoped
+    ? 'search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer)'
+    : 'search.discovery_book_rank_copy_cut(physical_target,incarnation)';
+  return {
+    name: scoped ? 'semantic_open_scoped_book_pit_claim_v1' : 'semantic_open_ranked_book_pit_claim_v1',
+    text: `/* semantic.native-keyed:${6 + DISCOVERY_BOOK_RANK_CUT_KEYS + extra}:${DISCOVERY_BOOK_RANK_CLAIM_KEYS + extra}:1 */
     WITH eligible AS MATERIALIZED (
       SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation
       FROM search.public_filter_pit_claim c
@@ -776,7 +785,7 @@ export const openRankedBookPitClaim = {
         AND r.state='active' AND r.consumer=$5 AND t.incarnation=$6
       FOR UPDATE OF c
     ), qualified AS MATERIALIZED (
-      SELECT *,search.discovery_book_rank_copy_cut(physical_target,incarnation) AS cut FROM eligible
+      SELECT *,${cut} AS cut FROM eligible
       WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
     ), opened AS (
       UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
@@ -786,7 +795,10 @@ export const openRankedBookPitClaim = {
     )
     SELECT consumer,cut FROM opened
     UNION ALL SELECT NULL,NULL FROM qualified WHERE cut IS NULL`,
-};
+  };
+}
+export const openRankedBookPitClaim = rankedBookPitClaim(false);
+export const openScopedBookPitClaim = rankedBookPitClaim(true);
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
@@ -796,7 +808,7 @@ export type NativePublicFilterPreparation =
         withdrawnDiscoveryBooks?: readonly string[];
         unopened(
           initialWork?: string,
-          rankedBook?: true,
+          rankedBook?: true | 'scoped',
         ): Promise<
           | { unopened: boolean; cost: PublicFilterCost; rankPending?: true; rankedOwner?: RankedBookPitOwner }
           | PublicFilterBindingFailure
@@ -3866,7 +3878,7 @@ export function createNativePublicFilterSourceBinding(
                 ? { independent: true as const, ...(definitionPayload === undefined ? {} : { transfer }) }
                 : {}),
               ...(withdrawnDiscoveryBooks === undefined ? {} : { withdrawnDiscoveryBooks }),
-              unopened(initialWork?: string, rankedBook?: true) {
+              unopened(initialWork?: string, rankedBook?: true | 'scoped') {
                 // Recheck under the actual Search registration claim. A competing
                 // opener can complete between cut insertion and claim acquisition.
                 return run({ deadline }, async (cost, store) => {
@@ -3884,11 +3896,17 @@ export function createNativePublicFilterSourceBinding(
                       const {
                         rows: [owner],
                       } = await store.query<RankedBookPitOwner | { consumer: null; cut: null }>({
-                        ...openRankedBookPitClaim,
+                        ...(rankedBook === 'scoped' ? openScopedBookPitClaim : openRankedBookPitClaim),
                         values,
                       });
                       if (!owner) return { unopened: false, cost };
                       if (owner.consumer === null) return { unopened: false, rankPending: true as const, cost };
+                      if (rankedBook === 'scoped' && owner.cut.scope !== true) {
+                        // A confirmed quiet cut used no additional pending keys or child definition.
+                        cost.inputKeys -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+                        cost.dependencyPoints -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+                        cost.rows -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+                      }
                       return { unopened: true, rankedOwner: owner, cost };
                     }
                     const opened = await store.query({

@@ -752,12 +752,55 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         ).rows[0]?.saved,
         true,
       );
+      await q('SAVEPOINT scoped_book_seal');
+      const disjointOperands = JSON.stringify({ keywords: [unrelatedTag], wordCount: [150, 300] });
+      await q(
+        `INSERT INTO search.discovery_copy
+          (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+         VALUES($1,$2,$3,$4,'schema:Book',1,1,false,false,$5::jsonb,$5::jsonb)`,
+        route,
+        newId(route),
+        target.prefix,
+        target.generation,
+        disjointOperands,
+      );
+      const scopedCut = await q(
+        `UPDATE search.public_filter_observation SET book_rank_copy_cut=search.discovery_book_rank_registered_cut($2,$3,$4)
+         WHERE (partition_no,observation)=(0,$1) RETURNING book_rank_copy_cut->'scope' AS scoped`,
+        obs,
+        physicalTarget,
+        target.uuid,
+        clauses(child),
+      );
+      assert.equal(scopedCut.rows[0]?.scoped, true);
+      const scopedSeal = (scoped: boolean) =>
+        control(
+          'sealStableBook',
+          0,
+          pageId,
+          execution,
+          context.deadline,
+          'fixture',
+          0,
+          target.prefix,
+          target.generation,
+          target.uuid,
+          target.incarnation,
+          release,
+          obs,
+          encode(queried),
+          physicalTarget,
+          scoped,
+        );
+      assert.deepEqual((await scopedSeal(false)).rows, []);
+      assert.deepEqual((await scopedSeal(true)).rows, [{ id: pageId, book_bound: true, book_rank_moved: false }]);
+      await q('ROLLBACK TO scoped_book_seal');
       assert.equal((await control('seal', 0, pageId, execution, context.deadline, 'fixture', 0)).rows[0]?.id, pageId);
       const readFinal = () =>
         withPublicFilterRoleClient(context, pool, client, () =>
           readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, search, access),
         );
-      const rankDelta = () =>
+      const rankDelta = (scoped = false) =>
         readDiscoveryBookRankDelta({
           queried,
           target,
@@ -766,6 +809,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
           meaning: definition.meaning as PublicFilterProjectionMeaning,
           read: (statement, values) => q(statement.text, ...values),
           remainingInputs: 50,
+          scoped,
           reserve: () => {},
           search: {
             async request() {
@@ -870,6 +914,15 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       await q('SAVEPOINT outside_is_pending');
       assert.equal((await finishPending()).status, 'observed');
       await q('ROLLBACK TO outside_is_pending');
+      await q('SAVEPOINT retained_scoped_book_rank');
+      await q(
+        'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE (partition_no,observation)=(0,$1)',
+        obs,
+        pendingOutside.cuts.current,
+      );
+      assert.deepEqual(await rankDelta(true), { status: 'stable' });
+      assert.equal((await readFinal()).status, 'observed');
+      await q('ROLLBACK TO retained_scoped_book_rank');
       const readScopedCut = async () =>
         (
           await q(

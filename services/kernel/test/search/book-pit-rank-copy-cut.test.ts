@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { releaseDigest } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool, withConnection } from '../../src/database/pool.ts';
+import { withBookBindingSteps, type BindingOffer } from '../../src/request/book-binding-steps.ts';
 import { newId } from '../../src/route/route.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
@@ -12,7 +13,7 @@ import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-inten
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { activeRelease } from '../../src/semantic/definitions.ts';
-import { openRankedBookPitClaim } from '../../src/semantic/public-filter-source-binding.ts';
+import { openRankedBookPitClaim, openScopedBookPitClaim } from '../../src/semantic/public-filter-source-binding.ts';
 import type { RankedBookPitOwner } from '../../src/semantic/source-binding-port.ts';
 import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -314,16 +315,28 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
   const definition = crypto.randomUUID();
   const source = crypto.randomUUID();
   const configuration = crypto.randomUUID();
+  const allocation = crypto.randomUUID();
   const digest = 'sha256:' + 'a'.repeat(64);
-  const consumer = encode({
-    physicalTarget: physical,
-    incarnation: uuid,
-    readDefinition: definition,
-    consumerGeneration: configuration,
-    projectionGeneration: definition,
-    meaningDigest: digest,
-    catalogue: null,
-  });
+  const encodeConsumer = (readDefinition: string) =>
+    encode({
+      physicalTarget: physical,
+      incarnation: uuid,
+      readDefinition,
+      consumerGeneration: configuration,
+      projectionGeneration: readDefinition,
+      meaningDigest: digest,
+      catalogue: null,
+    });
+  const consumer = encodeConsumer(definition);
+  const original = { registration, definition, consumer };
+  const otherDefinition = crypto.randomUUID();
+  const other = {
+    registration: { partition: 0, id: createHash('sha256').update(otherDefinition).digest('hex') },
+    definition: otherDefinition,
+    consumer: encodeConsumer(otherDefinition),
+  };
+  const requestedTag = newId(0);
+  const otherTag = newId(0);
   const q = (sql: string, ...values: unknown[]) => pool.query(sql, values);
   const state = (claim: string) =>
     q('SELECT state FROM search.public_filter_pit_claim WHERE partition_no=0 AND bootstrap=$1', claim).then(
@@ -331,42 +344,51 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     );
   const active = (value: 'active' | 'quarantined') =>
     q('UPDATE search.discovery_generation SET state=$2 WHERE partition_no=0 AND prefix=$1', prefix, value);
-  async function issue(claim: string, deadline = Date.now()) {
+  async function issue(claim: string, deadline = Date.now(), child = original, scoped = false) {
     const { rows } = await pool.query<RankedBookPitOwner | { consumer: null; cut: null }>({
-      ...openRankedBookPitClaim,
-      values: [registration.id, claim, consumer, deadline, consumer, uuid, 'initial'],
+      ...(scoped ? openScopedBookPitClaim : openRankedBookPitClaim),
+      values: [child.registration.id, claim, child.consumer, deadline, child.consumer, uuid, 'initial'],
     });
     return rows[0];
   }
-  async function seedClaim(deadline = Date.now() + 30_000) {
+  async function seedClaim(deadline = Date.now() + 30_000, child = original) {
     const claim = crypto.randomUUID();
     await q(
       `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,
          snapshot_kind,native_snapshot,owner_epoch,source_position,state,coverage_generation,coverage_publication)
        SELECT 0,$1,$2,$3,$4,'pit',pg_current_snapshot(),epoch,0,'begun',1,$5 FROM core.partition WHERE partition_no=0`,
       claim,
-      definition,
+      child.definition,
       'pit:' + claim,
-      consumer,
+      child.consumer,
       crypto.randomUUID(),
     );
     await q(
       `INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
        VALUES(0,$1,$2,$3,$4,$3)`,
-      registration.id,
+      child.registration.id,
       claim,
       deadline,
       prefix,
     );
     return claim;
   }
-  async function tryOpen(mode: 'control' | 'ready' | 'pending' | 'before' | 'lost_grant' | 'lost_post' | 'changed') {
-    const claim = await seedClaim();
+  async function tryOpen(
+    mode: 'control' | 'ready' | 'pending' | 'before' | 'lost_grant' | 'lost_post' | 'changed',
+    options: {
+      child?: typeof original;
+      scoped?: true;
+      duringOpen?: () => Promise<void>;
+      cut?: RankedBookPitOwner['cut'];
+    } = {},
+  ) {
+    const child = options.child ?? original;
+    const claim = await seedClaim(undefined, child);
     const methods: string[] = [];
     let charged = 0;
     const pit = 'ranked-' + claim;
     const search: OpenSearch = {
-      async request<T>(method: string) {
+      async request<T>(method: string, _path: string, body?: unknown) {
         methods.push(method);
         if (method === 'GET')
           return {
@@ -376,9 +398,11 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
         if (method === 'POST') {
           if (mode === 'lost_post') throw new Error('Unknown POST outcome');
           if (mode === 'changed') await active('quarantined');
+          await options.duringOpen?.();
           return { status: 200, body: { pit_id: pit, _shards: { failed: 0 } } as T };
         }
         assert.equal(method, 'DELETE');
+        assert.deepEqual(body, { pit_id: [pit] });
         return { status: 200, body: { pits: [{ pit_id: pit, successful: true }] } as T };
       },
       async bulk() {
@@ -391,7 +415,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     };
     const result = await custody.openPit(
       {
-        registration,
+        registration: child.registration,
         claim: observation,
         covered: { observation },
         keepAliveMs: 30_000,
@@ -414,7 +438,14 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
         retained: () => 'retained',
         ...(mode !== 'control' && {
           async rankedOpen() {
-            const owner = await issue(claim);
+            if (options.cut) {
+              await q(
+                "UPDATE search.public_filter_pit_claim SET state='opening',consumer_work='initial' WHERE bootstrap=$1",
+                claim,
+              );
+              return { status: 'granted' as const, owner: { consumer: child.consumer, cut: options.cut }, fund };
+            }
+            const owner = await issue(claim, undefined, child, options.scoped);
             if (mode === 'lost_grant' || !owner) return;
             if (owner.consumer === null) return { status: 'rank_pending' as const };
             return { status: 'granted' as const, owner, fund };
@@ -430,20 +461,12 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
       VALUES ($1,1,$2,$3,'active',ARRAY['schema:Book'])`,
       prefix,
       uuid,
-      crypto.randomUUID(),
+      allocation,
     );
     await q(
       'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES (0,$1,$2)',
       physical,
       uuid,
-    );
-    await q(
-      `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
-      VALUES (0,$1,$2,$3,$4,'active')`,
-      registration.id,
-      physical,
-      consumer,
-      encode({}),
     );
     await q(
       `INSERT INTO semantic.public_filter_source(partition_no,source_id,configuration,route_digest,owner_epoch,family)
@@ -452,17 +475,48 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
       configuration,
       createHash('sha256').update(source).digest('hex'),
     );
-    await q(
-      `INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,
-      release_digest,capture_digest,capture,dependency_keys,coverage_keys)
-      VALUES(0,$1,$2,$3,$4,$5,$6,'[]','{}')`,
-      definition,
-      source,
-      configuration,
-      digest,
-      createHash('sha256').update(definition).digest('hex'),
-      encode({}),
-    );
+    for (const [child, tag] of [
+      [original, requestedTag],
+      [other, otherTag],
+    ] as const) {
+      const capture = encode({
+        representation: 'discovery-v1',
+        comparator: 'mixed-public-v1',
+        sort: 'relevance',
+        size: 5,
+        pageSize: 2,
+        text: { kind: 'term', value: 'ocean' },
+        query: { match: { search_text: { _name: 't0', operator: 'and', query: 'ocean' } } },
+        filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
+        filterDocument: {
+          and: [
+            { type: { in: ['schema:Book'] } },
+            { statement: { property: 'schema:keywords', in: [tag] } },
+            { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
+          ],
+        },
+        overflowProperties: ['schema:keywords', 'schema:wordCount'],
+      });
+      await q(
+        `INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,
+        release_digest,capture_digest,capture,dependency_keys,coverage_keys)
+        VALUES(0,$1,$2,$3,$4,$5,$6,'[]','{}')`,
+        child.definition,
+        source,
+        configuration,
+        digest,
+        createHash('sha256').update(capture).digest('hex'),
+        capture,
+      );
+      await q(
+        `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
+        VALUES (0,$1,$2,$3,$4,'active')`,
+        child.registration.id,
+        physical,
+        child.consumer,
+        encode({}),
+      );
+    }
 
     const expired = await seedClaim(Date.now() - 5_000);
     assert.equal(await issue(expired, Date.now() - 15_000), undefined);
@@ -482,6 +536,11 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.deepEqual(ready.methods, control.methods);
     assert.equal(control.result.cost.statements - ready.result.cost.statements, 1);
     assert.equal(await state(ready.claim), 'retained');
+    const quiet = await tryOpen('ready', { scoped: true });
+    assert.equal(quiet.result.status, 'retained');
+    assert.equal(quiet.result.bookRankCut, 'strict');
+    assert.equal(quiet.result.cost.inputKeys, ready.result.cost.inputKeys);
+    assert.equal(quiet.result.cost.statements, ready.result.cost.statements);
 
     await active('quarantined');
     const pending = await tryOpen('pending');
@@ -509,6 +568,101 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.ok('reason' in changed.result);
     assert.deepEqual(changed.methods, ['GET', 'POST', 'GET', 'DELETE']);
     assert.equal(await state(changed.claim), undefined);
+    await active('active');
+
+    const target = { prefix, generation: 1 };
+    const book = { route: 0, id: newId(0), kind: 'schema:Book' };
+    const take = (position: bigint, tag: string) =>
+      retainDiscoveryCopyIntent(pool, book, target, {
+        position,
+        revision: position,
+        deleted: false,
+        repair: false,
+        bookRankFilter: { keywords: [tag], wordCount: [100, 500] },
+      });
+    const settle = () =>
+      q(
+        'UPDATE search.discovery_copy SET settled=true WHERE (route,source_id,prefix,generation,kind)=(0,$1,$2,1,$3)',
+        book.id,
+        prefix,
+        book.kind,
+      );
+    assert.ok((await take(1n, otherTag))?.retained);
+    await settle();
+    assert.ok((await take(2n, otherTag))?.retained);
+    const outside = await tryOpen('ready', { scoped: true });
+    assert.equal(outside.result.status, 'retained');
+    assert.equal(outside.result.bookRankCut, 'scoped');
+    assert.equal(outside.result.cost.inputKeys - quiet.result.cost.inputKeys, 3);
+    assert.deepEqual(outside.methods, ['GET', 'POST', 'GET']);
+    assert.equal(await state(outside.claim), 'retained');
+    const use = await custody.acquire(outside.result.queried, { deadline: Date.now() + 10_000 });
+    assert.equal(use.status, 'acquired');
+    assert.equal(use.bookRankCut, 'scoped');
+    await custody.release(use.use, { deadline: Date.now() + 10_000 });
+    const matching = await tryOpen('pending', { child: other, scoped: true });
+    assert.ok('reason' in matching.result && matching.result.reason === 'identity_pending');
+    assert.deepEqual(matching.methods, []);
+    assert.equal(await state(matching.claim), 'new');
+    const cut = (
+      await q(
+        'SELECT book_rank_copy_cut AS cut FROM search.public_filter_observation WHERE observation=$1',
+        '0:' + outside.claim,
+      )
+    ).rows[0]?.cut;
+    assert.equal(cut?.scope, true);
+    const offers: { offer: BindingOffer; answer: PromiseWithResolvers<unknown> }[] = [];
+    const [correctScope, wrongScope] = await withBookBindingSteps(
+      (step, offer) => {
+        if (step !== 'retain') return;
+        const answer = Promise.withResolvers<unknown>();
+        offers.push({ offer, answer });
+        if (offers.length === 2) {
+          const settle = (async () => {
+            assert.equal(offer.cohort, offers[0]!.offer.cohort);
+            return offer.read(
+              offers.map(({ offer }) => offer.input),
+              Math.min(...offers.map(({ offer }) => offer.deadline)),
+            );
+          })();
+          void settle.then(
+            (rows) => offers.forEach(({ answer }, i) => answer.resolve(rows[i])),
+            (error) => offers.forEach(({ answer }) => answer.reject(error)),
+          );
+        }
+        return answer.promise;
+      },
+      () => Promise.all([tryOpen('ready', { scoped: true }), tryOpen('ready', { child: other, cut })]),
+    );
+    assert.equal(offers.length, 2);
+    assert.equal(correctScope.result.status, 'retained');
+    assert.equal(await state(correctScope.claim), 'retained');
+    assert.ok('reason' in wrongScope.result && wrongScope.result.reason === 'binding_mismatch');
+    assert.deepEqual(wrongScope.methods, ['GET', 'POST', 'GET', 'DELETE']);
+    assert.equal(await state(wrongScope.claim), undefined);
+    const crossing = await tryOpen('ready', {
+      scoped: true,
+      async duringOpen() {
+        await settle();
+        assert.ok((await take(3n, requestedTag))?.retained);
+        await settle();
+        assert.ok((await take(4n, otherTag))?.retained);
+        await settle();
+        assert.ok((await take(5n, otherTag))?.retained);
+        const current = (
+          await q('SELECT search.discovery_book_rank_registered_cut($1,$2,$3) AS cut', physical, uuid, consumer)
+        ).rows[0]?.cut;
+        assert.equal(current?.scope, true);
+        assert.notDeepEqual(current?.lanes, cut.lanes);
+      },
+    });
+    assert.ok('reason' in crossing.result && crossing.result.reason === 'binding_mismatch');
+    assert.deepEqual(crossing.methods, ['GET', 'POST', 'GET', 'DELETE']);
+    assert.equal(await state(crossing.claim), undefined);
+    assert.equal(
+      (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', crossing.claim)).rows[0]?.state,
+      'aborted',
+    );
   } finally {
     await custody.close();
     await pool.end();
@@ -1093,6 +1247,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
           observation,
           queried,
           target,
+          false,
         );
       assert.deepEqual((await sealStable(1)).rows, []);
       const stored = await run(

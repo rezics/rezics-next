@@ -548,10 +548,10 @@ the retained page. When neither dimension can exclude a possible match, Search u
 the existing engine check. If the generation-wide gate withholds a current cut, an
 already retained PIT can try the registered query predicate. The pending index reads at
 most three entries to prove the complete set has at most two. Both the predecessor and
-planned copy must exclude the exact child query. Missing operands, supersession that
-loses the predecessor, or a larger pending set withholds the proof. FINAL repeats that
+planned copy must exclude the exact child query. When neither dimension supplies proof for
+one of those states, or the pending set exceeds the bound, the reader withholds the cut. FINAL repeats that
 check before disclosure. The pending fallback prices its own native lookup and reserves
-capacity for the rank check in FINAL. The first PIT opening still uses the generation-wide gate.
+capacity for the rank check in FINAL.
 [Changed-copy control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
 The first PIT opener supported an optional managed-copy cut with the retained
@@ -674,8 +674,16 @@ the pinned registry and release for Book descendants before trusting its copy in
 [Ordinary projector control](../../../.temp/book-rank-filter-write/projector-replay.log)
 
 The ordinary positive Book route with a literal Book-only candidate kind now requires the
-managed cut before it dispatches a fresh PIT. The same statement that retains the PIT checks
-that the cut still holds. A changed cut refuses retention and closes the exact opened PIT.
+managed cut before it dispatches a fresh PIT. With room for the bounded pending read, the
+claim can classify unrelated writes against the exact registered child. The retention
+statement checks the same registered predicate for each scoped opener and compares the full
+lane vector, allocation and restore lineage across the engine open. A changed cut refuses
+retention and closes the exact opened PIT. A quiet read preserves the original cut shape and
+key charge. Stable page sealing and Source FINAL both recognize the retained scope.
+The native control admitted the disjoint tag query and withheld a matching query before
+any engine call. A grouped retain refused a different registration using the same receipt.
+A Book that entered and left the matching set during engine open still moved the lane
+and required retirement of the exact PIT.
 Existing signed cursors without the required original cut request a restart on this route.
 Source FINAL validates the mandatory Book predicate shape and compares the live cut against the
 original or the exact ranked delta. A possible newly eligible predecessor withholds disclosure.

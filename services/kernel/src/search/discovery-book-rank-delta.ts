@@ -61,6 +61,7 @@ export async function readDiscoveryBookRankDelta(
     capture: DiscoveryConsumerCaptureInput;
     meaning: PublicFilterProjectionMeaning;
     remainingInputs: number;
+    scoped?: boolean;
     reserve(keys: number): void;
     read(
       statement: Readonly<{ name: string; text: string }>,
@@ -78,8 +79,9 @@ export async function readDiscoveryBookRankDelta(
   )
     return { status: 'unproven' };
   if (!hasLiteralBookRankKind(input.registry, input.meaning)) return { status: 'unproven' };
-  let deltaKeys = discoveryDeltaKeys;
-  let finalKeys = DISCOVERY_BOOK_RANK_CUT_KEYS;
+  const initialScope = input.scoped ? DISCOVERY_BOOK_RANK_SCOPED_KEYS : 0;
+  let deltaKeys = discoveryDeltaKeys + initialScope;
+  let finalKeys = DISCOVERY_BOOK_RANK_CUT_KEYS + initialScope;
   let limit = Math.min(maximumChangedBooks, input.remainingInputs - deltaKeys - finalKeys - 1);
   if (limit < 0) return { status: 'unproven' };
   const coordinates = [
@@ -91,8 +93,14 @@ export async function readDiscoveryBookRankDelta(
     target.generation,
   ];
   reserve(deltaKeys);
-  let delta = (await input.read(statement, [...coordinates, limit])).rows[0];
-  if (delta?.status === 'unproven' && delta.examined === 0 && record(delta.original_cut) && delta.copy_cut === null) {
+  let delta = (await input.read(input.scoped ? scopedStatement : statement, [...coordinates, limit])).rows[0];
+  if (
+    !input.scoped &&
+    delta?.status === 'unproven' &&
+    delta.examined === 0 &&
+    record(delta.original_cut) &&
+    delta.copy_cut === null
+  ) {
     const scopedKeys = discoveryDeltaKeys + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
     deltaKeys += scopedKeys;
     finalKeys += DISCOVERY_BOOK_RANK_SCOPED_KEYS;

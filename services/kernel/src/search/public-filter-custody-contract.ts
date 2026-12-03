@@ -90,6 +90,7 @@ export type CustodyRetained = Readonly<{
   claimWork?: string;
   /** Request reference retained with a required Book rank cut. */
   rankedPageUse?: CustodyUse;
+  bookRankCut?: 'strict' | 'scoped';
   queried: PublicFilterQueriedObservation;
   cost: CustodyCost;
 }>;
@@ -308,7 +309,7 @@ export interface PublicFilterCustody {
         status: 'acquired';
         use: CustodyUse;
         consumerWork?: string | null;
-        bookRankTracked?: true;
+        bookRankCut?: 'strict' | 'scoped';
         cost: CustodyCost;
       }>
     | CustodyFailure

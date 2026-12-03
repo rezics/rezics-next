@@ -4,7 +4,11 @@ import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './pu
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS, DISCOVERY_BOOK_RANK_SCOPED_KEYS } from '../semantic/source-binding-port.ts';
+import {
+  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
+  DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+} from '../semantic/source-binding-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
@@ -1451,7 +1455,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     ownsCapture: boolean;
     predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
-    bookRankTracked?: true;
+    bookRankCut?: 'strict' | 'scoped';
     bookRankPlan?: DiscoveryConsumerCaptureInput;
     bookRankContinuation?: true;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
@@ -2601,7 +2605,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         throw new ConsumerFailure('source_pending');
       if (page.ownsCapture) {
         page.use = acquired.use;
-        if (acquired.bookRankTracked) page.bookRankTracked = true;
+        if (acquired.bookRankCut) page.bookRankCut = acquired.bookRankCut;
       }
       return q;
     } finally {
@@ -2789,7 +2793,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // The capture owns a returned token even if accounting refuses further work.
       if (page && retained.status === 'retained' && retained.rankedPageUse) {
         page.use = retained.rankedPageUse;
-        page.bookRankTracked = true;
+        page.bookRankCut = retained.bookRankCut;
       }
       m.take(retained);
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
@@ -3911,7 +3915,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (claim && !('unopened' in claim)) return m.unavailable('source_pending');
       const admitOpen = async (ranked?: true) => {
         if (!fresh) return;
-        const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined, ranked);
+        const mode =
+          ranked && m.inputLimit - m.cost.inputKeys >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS
+            ? 'scoped'
+            : ranked;
+        const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined, mode);
         if (!('unopened' in admission) || !admission.unopened) {
           m.take(admission);
           if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' as const };
@@ -4030,7 +4038,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (acquired.status !== 'acquired') return m.unavailable('observation_lost');
         use = acquired.use;
         enrolledWork = acquired.consumerWork;
-        if (page && acquired.bookRankTracked) page.bookRankTracked = true;
+        if (page && acquired.bookRankCut) page.bookRankCut = acquired.bookRankCut;
       }
       const bookCut = page?.bookCut;
       if (bookCut && !isDeepStrictEqual(q, page?.queried)) return m.unavailable('observation_lost');
@@ -4081,7 +4089,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         work.bootstrap.coveragePublication !== undefined &&
         requiresBookRank(plan)
       ) {
-        if (!page.bookRankTracked) return m.unavailable(restoringMixed ? 'observation_lost' : 'source_pending');
+        if (!page.bookRankCut) return m.unavailable(restoringMixed ? 'observation_lost' : 'source_pending');
         page.bookRankPlan = plan;
         if (restoringMixed) page.bookRankContinuation = true;
       }
@@ -5405,6 +5413,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     capture: page.bookRankPlan,
                     meaning,
                     remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
+                    scoped: page.bookRankCut === 'scoped',
                     reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
                     read: (statement, values) => page.m.sql(statement, values, true),
                     search: page.m.native,
@@ -5419,12 +5428,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const sealAndObserve = async (rank?: BookRankDelta, requireStableRank = false) => {
             // The former qualification read also charged its allocation row.
             if (bookScope) page.m.cost.rows++;
-            if (requireStableRank)
+            if (requireStableRank) {
+              const scopeKeys = page.bookRankCut === 'scoped' ? DISCOVERY_BOOK_RANK_SCOPED_KEYS + 1 : 0;
               reservePageWork(page, {
-                points: DISCOVERY_BOOK_RANK_CUT_KEYS + 2,
-                keys: DISCOVERY_BOOK_RANK_CUT_KEYS + 3,
+                points: DISCOVERY_BOOK_RANK_CUT_KEYS + 2 + scopeKeys,
+                keys: DISCOVERY_BOOK_RANK_CUT_KEYS + 3 + scopeKeys,
                 writes: 0,
               });
+            }
             const sealed = await pageControl(
               page,
               bookScope ? (requireStableRank ? 'sealStableBook' : 'sealBook') : 'seal',
@@ -5446,6 +5457,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                       page.queried!.snapshot.observation,
                       encodeNative(page.queried!),
                       page.queried!.consumer.physicalTarget,
+                      page.bookRankCut === 'scoped',
                     ]
                   : []),
               ],
@@ -5462,7 +5474,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               await checkBookDisclosure(page.m.observeClient(page.roleClient!));
             }
             const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
-            if (rank?.status === 'disjoint' && rank.cuts.current.scope === true)
+            const scopedFinal =
+              rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';
+            if (scopedFinal)
               reservePageWork(page, {
                 points: DISCOVERY_BOOK_RANK_SCOPED_KEYS,
                 keys: DISCOVERY_BOOK_RANK_SCOPED_KEYS,

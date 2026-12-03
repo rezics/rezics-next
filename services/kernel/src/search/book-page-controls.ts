@@ -235,15 +235,21 @@ export const pageControls = {
     SELECT page,false FROM qualified WHERE NOT book_bound`,
   ),
   sealStableBook: control(
-    { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text' },
+    { ...bookSealColumns, observation: 'text', queried: 'text', physical_target: 'text', scoped: 'boolean' },
     `${qualifyBookSeal}, ranked AS MATERIALIZED (
       SELECT i.*, CASE WHEN i.book_bound THEN (
-        SELECT (o.book_rank_copy_cut=search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid)) IS TRUE
+        SELECT (o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
+          i.physical_target,i.index_uuid,(
+            SELECT r.consumer FROM search.public_filter_registration r
+            WHERE (r.partition_no,r.id)=(o.partition_no,o.registration)
+              AND r.physical_target=i.physical_target AND r.state='active'
+          )) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END) IS TRUE
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
         WHERE (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
           AND p.state='open' AND p.pending IS NULL AND o.state='open' AND o.queried=i.queried
           AND o.book_rank_copy_cut IS NOT NULL
+          AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
       ) END AS rank_matches
       FROM qualified i
     ), sealed AS (${sealPage('ranked')})
@@ -259,7 +265,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'seal' || phase === 'reserve' || phase === 'sealStableBook' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v3' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),

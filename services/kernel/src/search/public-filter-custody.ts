@@ -1,5 +1,9 @@
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
-import { DISCOVERY_BOOK_RANK_CUT_KEYS } from '../semantic/source-binding-port.ts';
+import {
+  DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+  type RankedBookPitOwner,
+} from '../semantic/source-binding-port.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
 import { encode, decode, requireValue, tree, treeByteLength } from './public-filter-codec.ts';
 import { encodeGenerationPublicationQueried } from './generation-publication-pin.ts';
@@ -2047,7 +2051,7 @@ export function createPublicFilterCustody(
         let openedAt: number;
         let encoding: string;
         let consumer: PublicFilterConsumer;
-        let rankCopyCut: unknown;
+        let rankCopyCut: RankedBookPitOwner['cut'] | null | undefined;
         let opened: { pit_id: string; _shards: { failed: number } };
         try {
           if (rankedOpen) {
@@ -2141,6 +2145,7 @@ export function createPublicFilterCustody(
               reference_token: rankedPageUse?.token,
               reference_deadline: rankedPageUse ? context.deadline : undefined,
             };
+            const scopedRank = item.book_rank_copy_cut?.scope === true;
             const writesPerRow = rankedPageUse ? 4 : 3;
             const persist = (items: readonly (typeof item)[], shared: Meter) =>
               transaction(shared, async (client) => {
@@ -2149,13 +2154,17 @@ export function createPublicFilterCustody(
                 // The gate and target are shared. Each opener retains its own registration,
                 // bootstrap, claim, observation and PIT locator by their complete native keys.
                 const count = items.length;
-                const rankKeys = items.some(({ book_rank_copy_cut }) => book_rank_copy_cut != null)
-                  ? DISCOVERY_BOOK_RANK_CUT_KEYS
-                  : 0;
+                const scoped = items.filter(({ book_rank_copy_cut }) => book_rank_copy_cut?.scope === true).length;
+                const strict = items.some(
+                  ({ book_rank_copy_cut }) => book_rank_copy_cut != null && book_rank_copy_cut.scope !== true,
+                );
+                const rankKeys =
+                  (strict ? DISCOVERY_BOOK_RANK_CUT_KEYS : 0) +
+                  scoped * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS);
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v4', text: retainServing },
+                  { name: 'search_retain_serving_pit_v5', text: retainServing },
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
                   {
                     points: 2 + (rankedPageUse ? 6 : 5) * count + rankKeys,
@@ -2169,7 +2178,13 @@ export function createPublicFilterCustody(
             attemptedRetention = true;
             const group = bookRows(
               'retain',
-              JSON.stringify(['serving', consumer.physicalTarget, consumer.incarnation, Boolean(rankedPageUse)]),
+              JSON.stringify([
+                'serving',
+                consumer.physicalTarget,
+                consumer.incarnation,
+                Boolean(rankedPageUse),
+                scopedRank,
+              ]),
               item.observation,
               item,
               meter,
@@ -2184,7 +2199,10 @@ export function createPublicFilterCustody(
               status: 'retained' as const,
               queried: q,
               ...(retainedWork === undefined ? {} : { claimWork: retainedWork }),
-              ...(rankedPageUse && { rankedPageUse }),
+              ...(rankedPageUse && {
+                rankedPageUse,
+                bookRankCut: scopedRank ? ('scoped' as const) : ('strict' as const),
+              }),
               cost: meter,
             };
           }
@@ -2814,7 +2832,8 @@ export function createPublicFilterCustody(
                   shared,
                   `WITH locked AS MATERIALIZED (
               SELECT o.partition_no,i.observation,i.token,i.deadline,${workColumn} AS work,
-                o.book_rank_copy_cut IS NOT NULL AS book_rank_tracked FROM jsonb_to_recordset($1)
+                CASE WHEN o.book_rank_copy_cut->'scope'='true'::jsonb THEN 'scoped'
+                  WHEN o.book_rank_copy_cut IS NOT NULL THEN 'strict' END AS book_rank_cut FROM jsonb_to_recordset($1)
                 i(observation text,queried text,token uuid,deadline bigint)
               JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=($2,i.observation)
               JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
@@ -2825,7 +2844,7 @@ export function createPublicFilterCustody(
               ORDER BY o.observation FOR UPDATE OF o FOR SHARE OF r,t), enrolled AS (
                 INSERT INTO search.public_filter_reference SELECT partition_no,observation,token,least(deadline,$3::bigint+300000) FROM locked
                 RETURNING observation)
-              SELECT l.observation AS id,l.work,l.book_rank_tracked FROM enrolled JOIN locked l USING(observation)`,
+              SELECT l.observation AS id,l.work,l.book_rank_cut FROM enrolled JOIN locked l USING(observation)`,
                   [JSON.stringify(items), home, Date.now(), input.consumer.physicalTarget, input.consumer.incarnation],
                 );
               }),
@@ -2837,7 +2856,7 @@ export function createPublicFilterCustody(
             status: 'acquired' as const,
             use: { observation: input.snapshot.observation, token },
             consumerWork: row.work as string | null,
-            ...(row.book_rank_tracked === true && { bookRankTracked: true as const }),
+            ...(row.book_rank_cut && { bookRankCut: row.book_rank_cut as 'strict' | 'scoped' }),
             cost: meter,
           };
         }
@@ -2849,9 +2868,11 @@ export function createPublicFilterCustody(
             client,
             meter,
             {
-              name: readConsumerWork ? 'search_acquire_observation_work_v2' : 'search_acquire_observation_v2',
+              name: readConsumerWork ? 'search_acquire_observation_work_v3' : 'search_acquire_observation_v3',
               text: `WITH locked AS (
-          SELECT o.partition_no,o.observation,${workColumn} AS work,o.book_rank_copy_cut IS NOT NULL AS book_rank_tracked
+          SELECT o.partition_no,o.observation,${workColumn} AS work,
+            CASE WHEN o.book_rank_copy_cut->'scope'='true'::jsonb THEN 'scoped'
+              WHEN o.book_rank_copy_cut IS NOT NULL THEN 'strict' END AS book_rank_cut
           FROM search.public_filter_observation o
           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
           JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
@@ -2865,7 +2886,7 @@ export function createPublicFilterCustody(
                 AND (p.state='erasing' OR (p.segment_state='building' AND p.raw_exhausted=false)))
           FOR UPDATE OF o FOR SHARE OF r,t), enrolled AS (
               INSERT INTO search.public_filter_reference SELECT partition_no,observation,$5,$6 FROM locked RETURNING observation)
-          SELECT l.work,l.book_rank_tracked FROM enrolled JOIN locked l USING(observation)`,
+          SELECT l.work,l.book_rank_cut FROM enrolled JOIN locked l USING(observation)`,
             },
             [
               partition(input.snapshot.observation),
@@ -2885,7 +2906,7 @@ export function createPublicFilterCustody(
             status: 'acquired' as const,
             use: { observation: input.snapshot.observation, token },
             consumerWork: result.rows[0].work as string | null,
-            ...(result.rows[0].book_rank_tracked === true && { bookRankTracked: true as const }),
+            ...(result.rows[0].book_rank_cut && { bookRankCut: result.rows[0].book_rank_cut as 'strict' | 'scoped' }),
             cost: meter,
           };
         });

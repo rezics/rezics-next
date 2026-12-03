@@ -936,11 +936,11 @@ allocation AS MATERIALIZED (
 ), scope AS MATERIALIZED (
   SELECT search.book_rank_registered_predicate($3) AS predicate FROM width WHERE total BETWEEN 1 AND 2
 )
-SELECT jsonb_build_object('allocation',a.incarnation::text,'lineage',a.lineage,'scope',true,'lanes',(
+SELECT jsonb_build_object('allocation',a.incarnation::text,'lineage',a.lineage,'lanes',(
     SELECT jsonb_agg(coalesce(l.book_rank_tip,0)::text ORDER BY lane.number)
     FROM generate_series(0,3) lane(number)
     LEFT JOIN search.public_filter_repair_authority l ON (l.physical_target,l.lane)=($1,lane.number)
-  ))
+  )) || CASE WHEN w.total>0 THEN '{"scope":true}'::jsonb ELSE '{}'::jsonb END
 FROM allocation a CROSS JOIN width w
 WHERE w.total=0 OR EXISTS (
   SELECT FROM scope s WHERE s.predicate IS NOT NULL AND NOT EXISTS (

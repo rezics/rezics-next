@@ -16,10 +16,20 @@ target AS MATERIALIZED (
   ORDER BY r.id,i.bootstrap FOR SHARE OF r
 ), current_book_rank AS MATERIALIZED (
   SELECT search.discovery_book_rank_copy_cut(input.physical,input.incarnation) AS cut
-  FROM input WHERE EXISTS (SELECT FROM registered WHERE book_rank_copy_cut IS NOT NULL)
+  FROM input WHERE EXISTS (
+    SELECT FROM registered WHERE book_rank_copy_cut IS NOT NULL
+      AND (book_rank_copy_cut->'scope'='true'::jsonb) IS NOT TRUE
+  )
+), ranked AS MATERIALIZED (
+  SELECT r.*,CASE
+    WHEN r.book_rank_copy_cut->'scope'='true'::jsonb
+      THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer)
+    WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
+  END AS current_rank
+  FROM registered r CROSS JOIN input
 ), claimed AS (
   UPDATE search.public_filter_pit_claim c SET state='retained',consumer_work=coalesce(i.retained_work,c.consumer_work)
-  FROM input,registered i,semantic.public_filter_bootstrap b
+  FROM input,ranked i,semantic.public_filter_bootstrap b
   WHERE (c.partition_no,c.registration,c.bootstrap)=(i.partition_no,i.registration,i.bootstrap)
     AND c.state='opening' AND c.consumer_work IS NOT NULL AND c.deadline>input.now_ms
     AND ((i.previous_work IS NULL AND i.retained_work IS NULL)
@@ -29,14 +39,14 @@ target AS MATERIALIZED (
     AND b.publication_job IS NULL
     AND (i.reference_token IS NULL OR (i.require_book_rank AND i.expires>input.now_ms AND i.reference_deadline>input.now_ms))
     AND (i.require_book_rank IS NOT TRUE OR
-      (i.book_rank_copy_cut=(SELECT cut FROM current_book_rank)) IS TRUE)
+      (i.book_rank_copy_cut=i.current_rank) IS TRUE)
   RETURNING c.partition_no,c.bootstrap
 ), retained AS (
   INSERT INTO search.public_filter_observation(
     partition_no,observation,registration,queried,covered,expires_at,state,book_rank_copy_cut)
   SELECT i.partition_no,i.observation,i.registration,i.queried,i.covered,i.expires,'open',
-    CASE WHEN i.book_rank_copy_cut=(SELECT cut FROM current_book_rank) THEN i.book_rank_copy_cut END
-    FROM claimed c JOIN registered i USING(partition_no,bootstrap)
+    CASE WHEN i.book_rank_copy_cut=i.current_rank THEN i.book_rank_copy_cut END
+    FROM claimed c JOIN ranked i USING(partition_no,bootstrap)
   RETURNING partition_no,observation,book_rank_copy_cut
 ), owned AS (
   INSERT INTO search.public_filter_pit(partition_no,observation,id,locator,state)
