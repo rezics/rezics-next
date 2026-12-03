@@ -13,9 +13,9 @@ Coordinate any overlap with the standing Performance owner before changing its b
 ### CI-MOD-01 · Board signal disposition · P1
 
 Community and Moderation owns the [Content signal](../../services/kernel/src/content/publication-frequency.md) and its
-Web queue. A reviewed signal now stays pending until expiry. Full Access and the normal Board route are verified. Content
-and Web implementation are underway. Accept one authorized exact disposition, denial with read-only or revoked authority,
-idempotent replay, and usable pending/history navigation with keyboard and phone. Synchronize any schema and SDK change.
+Web queue. The review command, pending/history controls and generated contracts are on `dev` at `7717c80e2b4b`.
+Six focused Web cases passed. The native HTTP witness is being replayed after the Board visibility SQL fix. Close
+after exact disposition, current authority, idempotent replay and keyboard/phone navigation are verified.
 
 ### CI-READ-01 · Exact quotation return · P1
 
@@ -35,6 +35,17 @@ Supermanager owns the route split fix at `3fe518fae84f`. The installed compiler 
 route and passed with the blocking disclosure loader in the route module and the member view lazy. Accept the
 complete production Web build. Use that same build for the existing Hosted Book and Reader browser cases.
 
+### CI-COLL-01 · Public Collection sharing context · P1
+
+The existing 06B owner will surface the already admitted occurrence note on the exact share landing. Verify
+distinct notes for duplicate work entries and no stale details after withdrawal. Coordinate a separate bounded
+read with Library if returning to the exact entry within the Collection requires it.
+
+### CI-WEB-02 · Base UI shim resolution · verified
+
+Fix `306d0aca6974` places the React shim alias in the installed Vite top-level resolver and changes the shared
+cache identity. The client startup and cache suites passed 15 tests against the installed resolver and optimizer.
+
 ### CI-RESEARCH-01 · Moderation and Hosted Book precedents · published
 
 The independent BrowserOS research is registered and published at `9b9d274eb2cd`. Its workflows, source evidence and
@@ -47,7 +58,13 @@ The [measurement study](../research/moderation-review-measurement-codex.md) is p
 Its synthetic control shows how completed-case timing can improve while review coverage and wait worsen. The next
 moderation comparison needs an actual CI-MOD-01 candidate and paired cases that include unreviewed signals.
 
-### CI-RESEARCH-03 · Exact public Collection links · dispatched
+### CI-RESEARCH-03 · Exact public Collection links · published
 
-The research owner is comparing stable occurrence identity, sender context and withdrawal in mature open-source
-collections. The current REZICS member route and its original authority contract are the baseline.
+The [sharing study](../research/collection-occurrence-sharing-codex.md) landed at `cb5ff0ac4580`.
+PeerTube demonstrates the value and limitations of returning to a list by position. Hypothesis demonstrates a
+useful standalone landing even when the source context cannot load. CI-COLL-01 carries the relevant findings.
+
+### CI-RESEARCH-04 · Multilingual Book return · dispatched
+
+The research owner is comparing how readers identify the language and version of a chapter when returning by
+share, bookmark or Continue. Current Hosted Book language and retained-release admission are the baseline.
