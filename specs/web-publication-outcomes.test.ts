@@ -330,6 +330,46 @@ function validTime(value: string) {
   expect(Number.isFinite(Date.parse(value))).toBe(true);
 }
 
+async function readSitemapInventory() {
+  const index = await xml('/sitemap.xml');
+  expect(index).toContain('<sitemapindex');
+  const shards = xmlValues(index, 'sitemap');
+  expect(shards.length).toBeGreaterThanOrEqual(data.discovery.kinds.length);
+  const shardUrls: string[] = [];
+  const actual = new Map<string, string | null>();
+  for (const shard of shards) {
+    const locations = xmlValues(shard, 'loc');
+    expect(locations.length).toBe(1);
+    const location = locations[0]!;
+    expect(location).toMatch(/\/sitemap-[^/]+-[^/]+\.xml\.gz$/);
+    expect(new URL(location).origin).toBe(fixture.publicOrigin);
+    expect(shardUrls).not.toContain(location);
+    shardUrls.push(location);
+    const changed = xmlValues(shard, 'lastmod');
+    expect(changed.length).toBe(1);
+    validTime(changed[0]!);
+    const source = await xml(location);
+    expect(source).toContain('<urlset');
+    const entries = xmlValues(source, 'url');
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      const urls = xmlValues(entry, 'loc');
+      expect(urls.length).toBe(1);
+      const url = urls[0]!;
+      expect(actual.has(url)).toBe(false);
+      const times = xmlValues(entry, 'lastmod');
+      expect(times.length).toBeLessThanOrEqual(1);
+      if (times[0]) validTime(times[0]);
+      actual.set(url, times[0] ?? null);
+      const alternates = await elements(entry, 'xhtml\\:link');
+      expect(alternates.map((a) => a.attrs.hreflang).sort()).toEqual([...data.locales].sort());
+      expect(alternates.some((a) => a.attrs.href === url)).toBe(true);
+      expect(entry).not.toMatch(/<(?:priority|changefreq)\b/);
+    }
+  }
+  return actual;
+}
+
 describe('public-discovery-and-cache', () => {
   test('public-discovery-and-cache: robots and every sitemap shard publish exactly eligible native feed URLs', async () => {
     const robots = await driver.request('/robots.txt');
@@ -338,45 +378,11 @@ describe('public-discovery-and-cache', () => {
     expect(rules).toContain(`Sitemap: ${fixture.publicOrigin}/sitemap.xml`);
     expect(rules).toMatch(/Disallow:.*\/api/);
     expect(rules).toMatch(/Disallow:.*library/);
-    const index = await xml('/sitemap.xml');
-    expect(index).toContain('<sitemapindex');
-    const shards = xmlValues(index, 'sitemap');
-    expect(shards.length).toBeGreaterThanOrEqual(data.discovery.kinds.length);
-    const shardUrls: string[] = [];
-    const actual = new Map<string, string | null>();
-    for (const shard of shards) {
-      const locations = xmlValues(shard, 'loc');
-      expect(locations.length).toBe(1);
-      const location = locations[0]!;
-      expect(location).toMatch(/\/sitemap-[^/]+-[^/]+\.xml\.gz$/);
-      expect(new URL(location).origin).toBe(fixture.publicOrigin);
-      expect(shardUrls).not.toContain(location);
-      shardUrls.push(location);
-      const changed = xmlValues(shard, 'lastmod');
-      expect(changed.length).toBe(1);
-      validTime(changed[0]!);
-      const source = await xml(location);
-      expect(source).toContain('<urlset');
-      const entries = xmlValues(source, 'url');
-      expect(entries.length).toBeGreaterThan(0);
-      for (const entry of entries) {
-        const urls = xmlValues(entry, 'loc');
-        expect(urls.length).toBe(1);
-        const url = urls[0]!;
-        expect(actual.has(url)).toBe(false);
-        const times = xmlValues(entry, 'lastmod');
-        expect(times.length).toBeLessThanOrEqual(1);
-        if (times[0]) validTime(times[0]);
-        actual.set(url, times[0] ?? null);
-        const alternates = await elements(entry, 'xhtml\\:link');
-        expect(alternates.map((a) => a.attrs.hreflang).sort()).toEqual([...data.locales].sort());
-        expect(alternates.some((a) => a.attrs.href === url)).toBe(true);
-        expect(entry).not.toMatch(/<(?:priority|changefreq)\b/);
-      }
-    }
+    const actual = await readSitemapInventory();
     const expected = new Map<string, string | null>();
+    const sitemap = fixture.sitemap;
     for (const kind of data.discovery.kinds as SitemapKind[]) {
-      const inventory = fixture.sitemap[kind];
+      const inventory = sitemap[kind];
       const minimum = kind === 'agent' ? data.discovery.eligibleAgents : data.discovery.eligiblePerKind;
       expect(inventory.eligible.length).toBeGreaterThanOrEqual(minimum * data.locales.length);
       expect(inventory.excluded.length).toBeGreaterThanOrEqual(data.discovery.controlsPerKind[kind].length);
@@ -388,6 +394,40 @@ describe('public-discovery-and-cache', () => {
       for (const url of inventory.excluded) expect(actual.has(url)).toBe(false);
     }
     expect([...actual.keys()].sort()).toEqual([...expected.keys()].sort());
+
+    const book = fixture.sitemapBook;
+    const withdrawn = new Set(book.urls);
+    expect(withdrawn.size).toBeGreaterThan(data.locales.length);
+    for (const url of withdrawn) expect(actual.has(url)).toBe(true);
+    const localizedTitles = { en: data.subjects.book.title, 'zh-Hans': data.subjects.book.zhHansTitle };
+    for (const [locale, title] of Object.entries(localizedTitles)) {
+      const url = book.overviews[locale]!;
+      expect(withdrawn.has(url)).toBe(true);
+      const page = await document(url);
+      expect(page.visible).toContain(title);
+      expect((await elements(page.html, 'html'))[0]!.attrs.lang).toBe(locale);
+      expect((await elements(page.html, 'link[rel="canonical"]')).map(({ attrs }) => attrs.href)).toEqual([url]);
+      const xDefault = absolute(new URL(url).pathname.replace(/^\/[^/]+/, ''));
+      const alternates = await elements(page.html, 'link[rel="alternate"][hreflang]');
+      expect(alternates.map(({ attrs }) => [attrs.hreflang, attrs.href]).sort()).toEqual(
+        [...Object.entries(book.overviews), ['x-default', xDefault]].sort(),
+      );
+    }
+
+    await driver.withdrawSitemapBook();
+    for (const locale of Object.keys(localizedTitles)) {
+      const url = book.overviews[locale]!;
+      const response = await driver.request(url, 'anonymous', locale === 'en' ? { 'if-none-match': '*' } : undefined);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('cache-control')).toContain('no-store');
+      const html = decode(await response.text());
+      for (const title of Object.values(localizedTitles)) expect(html).not.toContain(title);
+      expect(html).not.toContain(data.subjects.book.description);
+    }
+
+    await driver.exportSitemap();
+    const after = await readSitemapInventory();
+    expect([...after].sort()).toEqual([...actual].filter(([url]) => !withdrawn.has(url)).sort());
   });
   test('public-discovery-and-cache: Alice warming a public page cannot leak personal facts to anonymous or Bob', async () => {
     const warmed = await document(fixture.publicPage, 'alice');
