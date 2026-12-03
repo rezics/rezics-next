@@ -59,6 +59,7 @@ import { analyzeInstalledMany } from './engine-analysis.ts';
 import type { SearchDisclosureApplication } from './disclosure-application.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
+import { createBookOwnerReadiness } from './book-owner-readiness.ts';
 import { searchObservation } from './search-context.ts';
 import type {
   PublicDiscoveryConsumerOperations,
@@ -351,6 +352,10 @@ export function createDefaultDiscoverySearch(
     if (textDisclosures.size > 4) textDisclosures.delete(textDisclosures.keys().next().value!);
     return disclosure;
   };
+  const firstBookOwners = createBookOwnerReadiness((kinds) => resolveFirstBookDiscoveryOwners(producers, kinds));
+  const retainedBookOwners = createBookOwnerReadiness((kinds) =>
+    resolveDiscoveryOwnerAdapters(producers, kinds, 'population', 'overlap'),
+  );
   let work: ReturnType<typeof createWorkClient> | undefined;
   const pending = new Set<Promise<unknown>>();
   const retained = new Set<RetainedDiscoveryRead>();
@@ -401,8 +406,27 @@ export function createDefaultDiscoverySearch(
       observe('allocation', book ? 'book-view' : enrollmentOnly ? 'no_active_generation' : 'active');
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-      const ownerAdapters =
-        book && !request.cursor && !request.kindPage?.cursor
+      const firstBook = book && !request.cursor && !request.kindPage?.cursor;
+      const ownerAdmission = actor.kind === 'anonymous' ? context.bookOwnerAdmission : undefined;
+      const sharedOpening =
+        ownerAdmission &&
+        bookSelection &&
+        book?.metadataKinds.includes('review') &&
+        producers.metadataProducers.review?.pageCapabilityWitness === 'none';
+      const ownerAdapters = sharedOpening
+        ? await (firstBook ? firstBookOwners : retainedBookOwners).observe(
+            JSON.stringify([
+              generation,
+              book.uuid,
+              book.incarnation,
+              current.digest,
+              bookSelection.head,
+              book.metadataKinds,
+            ]),
+            book.metadataKinds,
+            ownerAdmission,
+          )
+        : firstBook
           ? await resolveFirstBookDiscoveryOwners(producers, book.metadataKinds)
           : await resolveDiscoveryOwnerAdapters(
               producers,
@@ -821,6 +845,7 @@ export function createDefaultDiscoverySearch(
       closed = true;
       return (closing ??= (async () => {
         await Promise.allSettled([...pending]);
+        await Promise.all([firstBookOwners.drain(), retainedBookOwners.drain()]);
         try {
           await Promise.allSettled([...retained].map((read) => read.close()));
           await runtime.close();

@@ -9,6 +9,7 @@ import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { Access, AccessClient } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
+import { Admission } from '../../src/http/admission.ts';
 import { createDefaultDiscoverySearch } from '../../src/search/default-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
 import { discoveryKindDirectory } from '../../src/search/discovery-registry.ts';
@@ -718,6 +719,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   const releaseReview = deferred();
   let reviewState: 'ready' | 'preparing' | 'unavailable' = 'ready';
   let reviewFailure = false;
+  let readReviewSample: (() => Promise<typeof reviewState>) | undefined;
   const producers = createDiscoveryProducerEntry({
     ...config,
     tokens: keys,
@@ -731,13 +733,17 @@ test('default Book Discovery finishes current authority before closing an exhaus
         reviewStarted.resolve();
         await releaseReview.promise;
         if (reviewFailure) throw new Error('Review readiness transport failed');
-        return reviewState === 'ready'
+        const state = readReviewSample ? await readReviewSample() : reviewState;
+        return state === 'ready'
           ? { state: 'ready', partition, position: 0n, reviews: [], next: null }
-          : { state: reviewState, partition, position: 0n, reviews: [], next: null, missing: 'review-fixture' };
+          : { state, partition, position: 0n, reviews: [], next: null, missing: 'review-fixture' };
       },
     },
   });
-  const bookProducers = { ...producers, metadataProducers: { review: producers.metadataProducers.review! } };
+  const bookProducers = {
+    ...producers,
+    metadataProducers: { review: { ...producers.metadataProducers.review!, pageCapabilityWitness: 'none' as const } },
+  };
   const discovery = createDefaultDiscoverySearch(config, bookProducers);
   const request: MixedDiscoveryRequest = {
     representation: 'discovery-v1',
@@ -949,6 +955,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
         );
       }),
       spyOn(copyWork, 'prepareListPresentationFacts').mockImplementation(async (_deps, originals) => {
+        if (!originals.length) return { finish: async () => new Map() };
         expect(originals).toEqual([id]);
         calls.push('card-open');
         cardStarted.resolve();
@@ -978,6 +985,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
         };
       }),
       spyOn(figures, 'observePublicFigureViews').mockImplementation(async (_pool, ids) => {
+        if (!ids.length) return new Map();
         expect(ids).toEqual([id]);
         const opening = ++figureReads === 1;
         calls.push(opening ? 'rating-open' : 'rating-close');
@@ -1095,6 +1103,94 @@ test('default Book Discovery finishes current authority before closing an exhaus
       expect(calls).not.toContain('capability');
       expect(calls).toContain('card-native');
       expect(calls.includes('rating-native')).toBe(stale === 'rating');
+    }
+
+    scope.metadataKinds = ['review'];
+    rankedHits = [];
+    const published = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, ['review'], 'population');
+    const publishedRegistry = { ...registry(published.ownerAdapters), omittedKinds: published.omittedKinds };
+    const publishedRequest = admitDiscoveryRequest(
+      { ...request, languages: ['en'] },
+      publishedRegistry,
+      bundledRelease,
+    );
+    const publishedCursor = await encodeDiscoveryCursor(
+      keys,
+      { ...binding, request: { ...publishedRequest.bindingRequest, spaceObservation: null } },
+      { ...retained, registry: registryFingerprint(publishedRegistry) },
+      now,
+    );
+
+    for (const input of [request, { ...request, cursor: publishedCursor }]) {
+      const admission = new Admission({ permits: 2, reserved: 0, queue: 8 });
+      const parked = deferred();
+      const lateParked = deferred();
+      const probes = Array.from({ length: 3 }, () => ({ entered: deferred(), complete: deferred() }));
+      let samples = 0;
+      let followers = 0;
+      const before = queries;
+      const previousCalls = calls.length;
+      readReviewSample = async () => {
+        const index = samples++;
+        const probe = probes[index];
+        if (!probe) throw new Error('Unexpected duplicate Review observation');
+        probe.entered.resolve();
+        await probe.complete.promise;
+        return index === 2 ? 'unavailable' : 'ready';
+      };
+      const submit = (term: string) => {
+        const job = { deadline };
+        return admission.run('normal', job, (permit) =>
+          discovery.search('anonymous', input.cursor ? input : { ...input, text: term }, {
+            ...readContext,
+            bookOwnerAdmission: {
+              job,
+              admit: (work) => admission.run('normal', job, work),
+              wait: (work) => {
+                followers++;
+                if (followers === 2) parked.resolve();
+                if (followers === 3) lateParked.resolve();
+                return permit(work);
+              },
+            },
+          }),
+        );
+      };
+      const pending: Promise<unknown>[] = [];
+      try {
+        const leader = submit('book');
+        pending.push(leader);
+        await Promise.race([probes[0]!.entered.promise, leader]);
+        const one = submit('first title');
+        const two = submit('second title');
+        pending.push(one, two);
+        await Promise.race([parked.promise, probes[1]!.entered.promise, one, two]);
+        expect(samples).toBe(1);
+        expect(admission.running.normal).toBe(1);
+        expect(await admission.run('normal', { deadline }, () => 'independent')).toBe('independent');
+        probes[0]!.complete.resolve();
+        await Promise.race([probes[1]!.entered.promise, one, two]);
+        await leader;
+        expect(queries).toBe(before + 1);
+
+        const late = submit('third title');
+        pending.push(late);
+        const refused = expect(late).rejects.toMatchObject({ code: 'index_not_ready' });
+        await Promise.race([lateParked.promise, late]);
+        probes[1]!.complete.resolve();
+        await Promise.all([one, two]);
+        await probes[2]!.entered.promise;
+        expect(queries).toBe(before + 3);
+        probes[2]!.complete.resolve();
+        await refused;
+        expect(samples).toBe(3);
+        expect(queries).toBe(before + 3);
+        expect(calls.slice(previousCalls).filter((call) => call === 'native-final')).toHaveLength(3);
+        expect(calls.slice(previousCalls).filter((call) => call === 'capability')).toHaveLength(3);
+      } finally {
+        for (const probe of probes) probe.complete.resolve();
+        await Promise.allSettled(pending);
+      }
     }
   } finally {
     await discovery.close();

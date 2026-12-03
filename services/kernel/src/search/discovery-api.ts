@@ -14,6 +14,7 @@ import type { MatchEvidence, MatchEvidenceQuery } from './match-evidence.ts';
 import type { SearchRequest } from './service-contract.ts';
 import type { SearchFreshness } from './search-context.ts';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
+import type { BookOwnerAdmission } from './book-owner-readiness.ts';
 import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source.ts';
 import type { TextNode } from './text.ts';
@@ -205,6 +206,8 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{ check: BookPageDisclosureCheck; confirmed(): void }>;
+  /** Mounted Book requests can share an opening owner observation and yield while waiting. */
+  bookOwnerAdmission?: BookOwnerAdmission;
   languages?: readonly string[];
   collectionQuery?: import('../library/collection-discovery-source.ts').CollectionDiscoveryQuery;
   descriptions?: boolean;

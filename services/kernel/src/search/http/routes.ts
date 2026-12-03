@@ -597,6 +597,11 @@ export function searchRoutes<App>(
                     deadline: job.deadline,
                     ...(needsAdvanced && actor.kind === 'anonymous'
                       ? {
+                          bookOwnerAdmission: {
+                            job,
+                            wait: permit,
+                            admit: (work) => admission.run('normal', job, work),
+                          },
                           bookDisclosure: {
                             async check(client: Parameters<AccessCheck>[0]) {
                               const time = await mintReadTime(client, clock);

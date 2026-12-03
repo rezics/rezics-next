@@ -1363,6 +1363,25 @@ Installed HTTP latency and useful throughput remain open.
 [Serving owner registry](../../../services/kernel/src/search/discovery-owner-registry.ts) ·
 [Ordering and witness control](../../../services/kernel/test/search/second-scope-generations.test.ts)
 
+On a mounted anonymous Book view that publishes native Review, requests waiting
+for the same allocation and opening stage can share the next fresh owner observation.
+The idle request reads immediately. Later requests release their normal grants while
+waiting, with one normally admitted job performing the shared read. Each request
+reacquires admission before starting its own ranked page. A request arriving after
+the shared observation starts uses a subsequent observation. The full Content
+readiness check remains necessary for populated Review homes. An active root and
+dependency homes cannot prove that the candidate's anonymous Access read will finish.
+
+The mounted control ran four requests for each of the first-page and continuation
+shapes. Three owner samples replaced four independent samples. An unrelated normal
+job could enter while both followers waited, and the late request observed the
+changed Review state before ranking. The three admitted requests each ran their own
+ranked read and FINAL. A lone waiting request still needs its own subsequent
+sample. Installed permit residence, sharing frequency and the elapsed cost of
+waiting for a new sample remain open.
+[Opening admission](../../../services/kernel/src/search/book-owner-readiness.ts) ·
+[Mounted control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
+
 The historical Search-only 150/s cell refused 41.3% of originals before scored search and was
 already near its capacity bound from permit residence. Improving ranked execution alone cannot
 account for the gap in the HTTP trace or that cell. The cross-home positive-insertion control
