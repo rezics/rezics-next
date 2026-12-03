@@ -197,8 +197,7 @@ async function readSearch(
     data.deferBookFacets &&
     filteredBookRequest &&
     earlyOutcome &&
-    (earlyOutcome.bookDisclosureChecked ||
-      (queryState.cursor !== undefined && earlyOutcome.recovery.status !== 'ready')) &&
+    (earlyOutcome.bookDisclosureChecked || earlyOutcome.recovery.status !== 'ready') &&
     !definitionsSettled
   ) {
     const first = await assemblePage(assembly, undefined, earlyOutcome);

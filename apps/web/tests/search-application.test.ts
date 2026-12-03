@@ -146,9 +146,11 @@ test.each([
 );
 
 test.each([
-  { status: 409, code: 'search_restart_required', recovery: 'restart' },
-  { status: 503, code: 'semantic_not_ready', recovery: 'source-not-ready' },
-] as const)('filtered Book continuation exposes $recovery while display Definitions are held', async (reply) => {
+  { cursor: 'retained-book-page', status: 409, code: 'search_restart_required', recovery: 'restart' },
+  { cursor: 'retained-book-page', status: 503, code: 'semantic_not_ready', recovery: 'source-not-ready' },
+  { cursor: undefined, status: 503, code: 'semantic_not_ready', recovery: 'source-not-ready' },
+  { cursor: undefined, status: 403, code: 'platform_closed', recovery: 'closed' },
+] as const)('filtered Book exposes $recovery while display Definitions are held (cursor: $cursor)', async (reply) => {
   const release = Promise.withResolvers<typeof bundledRelease>();
   const response = Promise.withResolvers<void>();
   const retryAfter = new Date(Date.now() + 60_000).toUTCString();
@@ -174,7 +176,7 @@ test.each([
           $facets: {
             post(body: FacetRequest) {
               options.push(body);
-              throw new Error('A failed ranked cursor cannot request facet options.');
+              throw new Error('A failed Book search cannot request facet options.');
             },
           },
         },
@@ -189,7 +191,7 @@ test.each([
       locale: 'en',
       facetValues: { 'schema:keywords': [keyword] },
       ranges,
-      cursor: 'retained-book-page',
+      ...(reply.cursor ? { cursor: reply.cursor } : {}),
       deferBookFacets: true,
       bookFamilyRecovery: true,
     }),
@@ -204,13 +206,14 @@ test.each([
 
   expect(early).toBe(shown);
   expect(shown).toMatchObject({
-    queryState: { query: 'Atlas', cursor: 'retained-book-page', facets: { 'schema:keywords': [keyword] }, ranges },
+    queryState: { query: 'Atlas', facets: { 'schema:keywords': [keyword] }, ranges },
     recovery: {
       status: reply.recovery,
       problem: { code: reply.code },
       ...(reply.status === 503 ? { retryAt: Date.parse(retryAfter) } : {}),
     },
   });
+  expect(shown.queryState.cursor).toBe(reply.cursor);
   expect(shown.discovery).toBeUndefined();
   expect(shown.refinement).toBeUndefined();
   expect(shown.conditionMetadata).toBeUndefined();
@@ -218,8 +221,10 @@ test.each([
   expect(presentation?.conditionMetadata?.properties['schema:wordCount']).toBeDefined();
   expect(presentation?.refinement).toBeUndefined();
   expect(submitted).toHaveLength(1);
-  expect(submitted[0]).toMatchObject({ cursor: 'retained-book-page', text: 'Atlas' });
-  expect(submitted[0]).not.toHaveProperty('emptyRecovery');
+  expect(submitted[0]?.cursor).toBe(reply.cursor);
+  expect(submitted[0]).toMatchObject({ text: 'Atlas' });
+  if (reply.cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
+  else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
   expect(searches).toEqual(submitted);
   expect(options).toEqual([]);
 });
