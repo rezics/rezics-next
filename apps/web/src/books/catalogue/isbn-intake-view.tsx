@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { catalogueEntries } from '../../features/catalogue/catalogue-entry';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/load-subject';
@@ -15,7 +16,8 @@ import {
 import { bookIsbnReturn, writeBookIsbnReturn } from './isbn-intake-history';
 
 type IntakeResult = { returnEdition?: string } & (
-  | { state: 'idle' | 'pending' | 'invalid' | 'unknown' | 'unavailable' }
+  | { state: 'idle' | 'pending' | 'invalid' | 'unavailable' }
+  | { state: 'unknown'; isbn: string }
   | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[] }
 );
 
@@ -59,7 +61,8 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         });
         return;
       }
-      setResult({ ...next, ...returned });
+      const { state } = next;
+      setResult(state === 'unknown' ? { state, isbn, ...returned } : { state, ...returned });
     },
     [locale, read],
   );
@@ -117,6 +120,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
             : result.state === 'candidates'
               ? m.release_search_intro({}, options)
               : '';
+  const contribution = result.state === 'unknown' ? catalogueEntries.publication({ locale, isbn: result.isbn }) : null;
 
   return (
     <div data-slot="book-isbn-intake" className="space-y-2">
@@ -155,6 +159,14 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       <p ref={statusElement} id={statusId} role="status" tabIndex={-1} className="text-sm">
         {status}
       </p>
+      {contribution && (
+        <a
+          className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' })}
+          href={contribution.href}
+        >
+          {contribution.label}
+        </a>
+      )}
       {result.state === 'candidates' && (
         <ul ref={candidates} aria-labelledby={statusId} className="divide-y">
           {result.editions.map((edition) => {
