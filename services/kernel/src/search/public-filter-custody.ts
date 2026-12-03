@@ -57,6 +57,7 @@ import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { bookTargetBinding } from './book-page-controls.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
 import { INDEX_UUID_QUERY, createOpenSearch, OpenSearchError, type OpenSearch } from './opensearch.ts';
+import { completePhysicalShards, type PhysicalPitStats } from './physical-pit.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
 import { assertRetainedPitDeletions } from './erasure-pit.ts';
 import type { PublicFilterConsumer, PublicFilterDependencyKey } from '../semantic/index.ts';
@@ -163,8 +164,11 @@ export function publicFilterRegistrationIdentity(
   };
   return { consumer, identity };
 }
+function validText(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0');
+}
 function text(value: unknown): asserts value is string {
-  requireValue(typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0'));
+  requireValue(validText(value));
 }
 function home(value: number) {
   requireValue(Number.isInteger(value) && value >= 0 && value < 4096);
@@ -2083,7 +2087,7 @@ export function createPublicFilterCustody(
         let consumer: PublicFilterConsumer;
         let rankCopyCut: RankedBookPitOwner['cut'] | null | undefined;
         let allowRankHistory = false;
-        let opened: { pit_id: string; _shards: { failed: number } };
+        let opened: { pit_id: string; _shards?: PhysicalPitStats['_shards'] & { skipped: number; failures?: unknown } };
         try {
           if (rankedOpen) {
             const grant = await rankedOpen();
@@ -2120,6 +2124,7 @@ export function createPublicFilterCustody(
             `/${consumer.physicalTarget}/_search/point_in_time?keep_alive=${input.keepAliveMs}ms`,
             undefined,
             {
+              ...(requireBookRank && { query: { allow_partial_pit_creation: 'false' } }),
               onDispatch: () => {
                 dispatched = true;
               },
@@ -2142,7 +2147,12 @@ export function createPublicFilterCustody(
           }
           throw error;
         }
-        text(opened.pit_id);
+        if (requireBookRank) {
+          // Without an exact locator the original claim still owns the uncertain open.
+          if (!validText(opened?.pit_id)) throw new Failure('observation_lost');
+        } else {
+          text(opened.pit_id);
+        }
         const q: PublicFilterQueriedObservation = {
           consumer,
           snapshot: {
@@ -2156,7 +2166,15 @@ export function createPublicFilterCustody(
           : undefined;
         let attemptedRetention = false;
         try {
-          if (opened._shards.failed) throw new Failure('observation_lost');
+          const shards = opened._shards;
+          if (!shards || shards.failed) throw new Failure('observation_lost');
+          if (
+            requireBookRank &&
+            (!completePhysicalShards(shards) ||
+              shards.skipped !== 0 ||
+              (shards.failures !== undefined && (!Array.isArray(shards.failures) || shards.failures.length !== 0)))
+          )
+            throw new Failure('observation_lost');
           if ((await checkTarget(consumer, 'afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
           if (input.claim) {
             const retainedWork = claimWork?.retained(q);

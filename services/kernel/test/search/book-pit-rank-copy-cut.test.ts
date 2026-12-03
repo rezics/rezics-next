@@ -18,6 +18,8 @@ import type { RankedBookPitOwner } from '../../src/semantic/source-binding-port.
 import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
+const completePitShards = { total: 2, successful: 2, skipped: 0, failed: 0 };
+
 test('the admitted Book UUID replays only an exact registration and PIT opening still checks the live index', async () => {
   const pool = createPool(process.env.DATABASE_URL!);
   const custody = createPublicFilterCustody(pool);
@@ -374,22 +376,24 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     return claim;
   }
   async function tryOpen(
-    mode: 'control' | 'ready' | 'pending' | 'before' | 'lost_grant' | 'lost_post' | 'changed',
+    mode: 'control' | 'ready' | 'pending' | 'before' | 'lost_grant' | 'lost_post' | 'missing_locator' | 'changed',
     options: {
       child?: typeof original;
       scoped?: true;
       history?: true;
       duringOpen?: () => Promise<void>;
       cut?: RankedBookPitOwner['cut'];
+      pitReceipt?: { _shards?: unknown };
     } = {},
   ) {
     const child = options.child ?? original;
     const claim = await seedClaim(undefined, child);
     const methods: string[] = [];
+    let allowPartial: unknown;
     let charged = 0;
     const pit = 'ranked-' + claim;
     const search: OpenSearch = {
-      async request<T>(method: string, _path: string, body?: unknown) {
+      async request<T>(method: string, _path: string, body?: unknown, request?: Parameters<OpenSearch['request']>[3]) {
         methods.push(method);
         if (method === 'GET')
           return {
@@ -397,10 +401,12 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
             body: { [physical]: { settings: { index: { uuid: mode === 'before' ? 'different' : uuid } } } } as T,
           };
         if (method === 'POST') {
+          allowPartial = request?.query?.allow_partial_pit_creation;
           if (mode === 'lost_post') throw new Error('Unknown POST outcome');
+          if (mode === 'missing_locator') return { status: 200, body: { _shards: completePitShards } as T };
           if (mode === 'changed') await active('quarantined');
           await options.duringOpen?.();
-          return { status: 200, body: { pit_id: pit, _shards: { failed: 0 } } as T };
+          return { status: 200, body: { pit_id: pit, ...(options.pitReceipt ?? { _shards: completePitShards }) } as T };
         }
         assert.equal(method, 'DELETE');
         assert.deepEqual(body, { pit_id: [pit] });
@@ -454,7 +460,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
         }),
       },
     );
-    return { result, claim, methods, charged };
+    return { result, claim, methods, charged, allowPartial };
   }
   try {
     await q(
@@ -543,6 +549,29 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.equal(quiet.result.cost.inputKeys, ready.result.cost.inputKeys);
     assert.equal(quiet.result.cost.statements, ready.result.cost.statements);
 
+    for (const pitReceipt of [
+      { _shards: { failed: 0 } },
+      {},
+      { _shards: { ...completePitShards, total: 0, successful: 0 } },
+      { _shards: { ...completePitShards, successful: 1 } },
+      { _shards: { ...completePitShards, skipped: 1 } },
+      { _shards: { ...completePitShards, failed: 1 } },
+      { _shards: { ...completePitShards, failed: null } },
+      { _shards: { ...completePitShards, failures: [{}] } },
+    ]) {
+      const invalid = await tryOpen('ready', { pitReceipt });
+      assert.equal(invalid.result.status, 'unready', JSON.stringify(pitReceipt));
+      assert.equal('reason' in invalid.result && invalid.result.reason, 'observation_lost');
+      assert.deepEqual(invalid.methods, ['GET', 'POST', 'DELETE']);
+      assert.equal(await state(invalid.claim), undefined);
+      assert.equal(
+        (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', invalid.claim)).rows[0]
+          ?.state,
+        'aborted',
+      );
+    }
+    assert.equal(ready.allowPartial, 'false');
+
     await active('quarantined');
     const pending = await tryOpen('pending');
     assert.ok('reason' in pending.result && pending.result.reason === 'identity_pending');
@@ -565,6 +594,11 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     const lostPost = await tryOpen('lost_post');
     assert.deepEqual(lostPost.methods, ['GET', 'POST']);
     assert.equal(await state(lostPost.claim), 'opening');
+    const missingLocator = await tryOpen('missing_locator');
+    assert.equal(missingLocator.result.status, 'unready');
+    assert.equal('reason' in missingLocator.result && missingLocator.result.reason, 'observation_lost');
+    assert.deepEqual(missingLocator.methods, ['GET', 'POST']);
+    assert.equal(await state(missingLocator.claim), 'opening');
     const changed = await tryOpen('changed');
     assert.ok('reason' in changed.result);
     assert.deepEqual(changed.methods, ['GET', 'POST', 'GET', 'DELETE']);
@@ -887,7 +921,7 @@ test('the native PIT opener retains only a bracketed managed Book copy cut', asy
         assert.equal(path, '/' + physical + '/_search/point_in_time?keep_alive=30000ms');
         assert.equal(granted, true);
         await duringOpen?.();
-        return { status: 200, body: { pit_id: pit, _shards: { failed: 0 } } as T };
+        return { status: 200, body: { pit_id: pit, _shards: completePitShards } as T };
       },
     };
     const requestContext = context();
@@ -1242,7 +1276,7 @@ test('the Book seal refuses a moved publication even while its old physical gene
         method === 'GET'
           ? { [target]: { settings: { index: { uuid } } } }
           : method === 'POST'
-            ? { pit_id: 'book-seal-pit', _shards: { failed: 0 } }
+            ? { pit_id: 'book-seal-pit', _shards: completePitShards }
             : { pits: [{ pit_id: 'book-seal-pit', successful: true }] };
       return { status: 200, body: body as T };
     },

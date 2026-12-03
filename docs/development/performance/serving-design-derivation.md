@@ -1201,6 +1201,35 @@ Compare that with the ordinary independent route under mixed publication. Charge
 borrow and retirement work, and missed joins. Across-group reuse needs an engine witness tied to
 the exact external scoring reader.
 
+The ordinary mixed Discovery handler does not use the Subject catalogue's capture coordinator.
+Its retained Book requests still perform individual PIT opens. The two physical UUID checks
+around independently owned PIT opens can share read work when distinct claims overlap at a
+check. Keep those checks on separate sides of each member's own open, and preserve each
+member's grant, deadline and Source handoff. Scope the coordinator to the UUID checks. Enabling
+the catalogue's whole capture scope also changes how the population role is committed.
+[Mixed Discovery route](../../../services/kernel/src/search/http/routes.ts) ·
+[Population role and PIT capture](../../../services/kernel/src/search/public-filter-consumer.ts)
+
+The private PostgreSQL comparison freezes two already admitted claims before one scripted
+POST and lets a third claim dispatch after a scoring-corpus change while the first POST is
+pending. The third claim can finish opening first. A unique open-reader slot for the published
+scope then loses the two earlier claims at retain. With separate reader rows the earlier pair
+gets its original rank, the later borrower gets the new rank, and the old idle cursor keeps its
+own reader when the first borrower finishes. Two POSTs serve the three admitted claims. A
+refused claim does no physical work. The prototype admits borrowers in process and exercises
+the private SQL custody. A serving implementation must retain the allowed borrower set and
+the opener's disposition durably, with individual Source FINAL and recovery. The measurement
+counts scripted calls and leaves installed throughput open.
+[Cohort interleave](../../../.temp/book-ranked-open-cohort/cohort.test.ts) ·
+[PostgreSQL receipt](../../../.temp/book-ranked-open-cohort/cohort.log)
+
+A ranked Book PIT must open every shard of its selected index before Search retains the
+observation. Send `allow_partial_pit_creation=false` and check the returned shard counts.
+For a rejected result with a known locator, settle absence only after confirming exact
+deletion. If dispatch completes with an unknown locator, recovery owns the original claim.
+[Pinned OpenSearch creation flag](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/rest/action/search/RestCreatePitAction.java#L35-L44) ·
+[Pinned shard receipt](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/action/search/CreatePitResponse.java#L76-L90)
+
 Price the live-reader miss before enabling a speculative query. A straightforward separate-call
 design needs canonical index qualification, a physical cut on either side and one ranked query.
 Against the clean retained arm's six engine submissions through the first successful FINAL,
