@@ -90,6 +90,7 @@ export const RecentXpActivity: Story = {
 };
 
 export const SiteAndSpace: Story = {
+  parameters: { admitted: ['checkin_global_xp', 'checkin_space_xp'] },
   render: route(prepareCheckInFixture('site-and-space')),
   play: async ({ canvas, userEvent }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
@@ -137,6 +138,7 @@ export const Denied: Story = {
 };
 
 export const SpaceXpNotGranted: Story = {
+  parameters: { admitted: ['checkin_global_xp'] },
   render: route(prepareCheckInFixture('attendance-only'), `/check-in?space=${interfaceSpaceId}`),
   play: async ({ canvas }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
