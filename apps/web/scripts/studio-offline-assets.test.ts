@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { build } from 'vite';
 import { studioOfflineAssets } from './studio-offline-assets';
 
@@ -12,13 +13,16 @@ test('the Website keeps one client entry while Studio publishes a scoped offline
   const offline = join(root, 'src/studio');
   await mkdir(offline, { recursive: true });
   try {
+    const pickerData = resolve(import.meta.dir, '../../../packages/ui/src/components/emoji-picker-data.ts');
     const fixture = {
       'src/main.js': 'globalThis.websiteStarted = true;',
       'src/studio/device-draft-offline-app.tsx': `
         import './shell.css';
         import icon from './shell.svg';
+        import { loadPickerEmoji } from ${JSON.stringify(pickerData)};
         globalThis.offlineIcon = icon;
         globalThis.openOfflineChapter = () => import('./chapter');
+        globalThis.openEmojiPicker = loadPickerEmoji;
       `,
       'src/studio/chapter.ts': 'export const title = "Offline chapter";',
       'src/studio/shell.css': 'main { color: blue; background-image: url("./shell.svg"); }',
@@ -47,7 +51,8 @@ test('the Website keeps one client entry while Studio publishes a scoped offline
     expect(website.code).toContain('websiteStarted');
     const offlineFiles = output.filter(({ fileName }) => fileName.startsWith('studio-offline/assets/'));
     expect(offlineFiles.every((file) => file.type === 'asset')).toBe(true);
-    expect(offlineFiles.filter(({ fileName }) => fileName.endsWith('.js'))).toHaveLength(2);
+    expect(offlineFiles.filter(({ fileName }) => fileName.endsWith('.js'))).toHaveLength(4);
+    expect(offlineFiles.filter(({ fileName }) => /\/(?:data|messages)-/.test(fileName))).toHaveLength(2);
     expect(offlineFiles.filter(({ fileName }) => fileName.endsWith('.css'))).toHaveLength(1);
     expect(offlineFiles.filter(({ fileName }) => fileName.endsWith('.svg'))).toHaveLength(1);
 
@@ -74,9 +79,60 @@ test('the Website keeps one client entry while Studio publishes a scoped offline
     expect(allowed).toEqual(['/studio-offline/', ...offlineFiles.map(({ fileName }) => '/' + fileName).sort()]);
     expect(allowed).not.toContain('/' + website.fileName);
     const generation = createHash('sha256')
-      .update(JSON.stringify([document, allowed]))
+      .update(JSON.stringify([document, script.replace(/^const cacheName = .*;$/m, 'const cacheName = "";')]))
       .digest('hex');
     expect(script).toContain(`const cacheName = "rezics-studio-offline-${generation}";`);
+
+    const held = Promise.withResolvers<void>();
+    const requested: string[] = [];
+    const writes: string[] = [];
+    const deletions: string[] = [];
+    let installed: Promise<unknown> | undefined;
+    let skipped = false;
+    runInNewContext(script, {
+      self: {
+        location: { origin: 'https://studio.test' },
+        skipWaiting: () => {
+          skipped = true;
+        },
+        addEventListener: (type: string, handler: (event: { waitUntil(pending: Promise<unknown>): void }) => void) => {
+          if (type === 'install')
+            handler({
+              waitUntil: (pending) => {
+                installed = pending;
+              },
+            });
+        },
+      },
+      caches: {
+        open: async () => ({
+          put: async (path: string) => {
+            writes.push(path);
+          },
+        }),
+        delete: async (name: string) => {
+          deletions.push(name);
+        },
+      },
+      fetch: async (path: string) => {
+        requested.push(path);
+        if (path === allowed[1]) throw new Error('asset unavailable');
+        await held.promise;
+        const type = path.endsWith('/') ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : 'text/css';
+        return { ok: true, url: 'https://studio.test' + path, headers: new Headers({ 'content-type': type }) };
+      },
+      URL,
+    });
+    if (!installed) throw new Error('Missing Studio install hook');
+    const failed = expect(installed).rejects.toThrow('asset unavailable');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(requested).toEqual(allowed.slice(0, 3));
+    expect(deletions).toEqual([]);
+    held.resolve();
+    await failed;
+    expect(writes).toEqual([allowed[0], allowed[2]]);
+    expect(deletions).toEqual([`rezics-studio-offline-${generation}`]);
+    expect(skipped).toBe(false);
 
     await writeFile(join(offline, 'shell.css'), 'main { color: green; background-image: url("./shell.svg"); }');
     const changed = (await packageWebsite()).find(({ fileName }) => fileName === 'studio-offline/worker.js');

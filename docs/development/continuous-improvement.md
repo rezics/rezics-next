@@ -52,15 +52,15 @@ remains open with CI-AUTH-01.
 
 ### CI-AUTH-01 · Auth Worker startup · P0
 
-Supermanager owns the pinned Cloudflare plugin callback mismatch. All three selected journeys stopped in Auth
-setup after Web started. The resolver regression passes and actual local `/login` returns 200 after the fix.
-Use one managed production bundle for Hosted Book publication, Reader quote return and Studio offline recovery.
+All three journeys stopped in Auth setup after Web started. Fix `648e29572b5f` passed the resolver regression and
+served local `/login` with HTTP 200. Host B `mx6urq0a-21f82a7d` has the exact published revision for the shared
+Hosted Book publication, Reader quote return and Studio offline recovery proof.
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
 
-The Studio owner verified that the production service worker has 23 precache resources totaling 8.12 MB
-uncompressed. Eight locale emoji datasets account for 6.26 MB. Measure actual preparation and control transfer
-without weakening offline editing, first-time readiness, or safe asset updates.
+The production service worker precaches 23 resources totaling 8.12 MB uncompressed. Eight locale emoji datasets
+account for 6.26 MB. Studio is bounding the required transfer and connecting the completion state to worker readiness.
+Verify offline editing, initial preparation and safe update on representative slow and interrupted connections.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -83,6 +83,12 @@ Verify a repeated work on a later page, reorder, accessible return focus, and wi
 Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
 announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
 `8865a85f6064`. Verify desktop keyboard, phone and accessibility with the existing configured Board gate.
+
+### CI-QA-02 · Recover an unavailable accepted answer · P1
+
+Board and Thread owns recovery on the exact revision and Thread routes. Revalidate the captured Board and filter
+before offering a return. A current author or moderator must be able to clear a concealed selection without
+disclosing its former reply. Coordinate any additional clear capability with Content.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -130,7 +136,12 @@ Content can use the Board-local shadow comparison to measure coverage and benign
 The [profile report study](../research/public-profile-report-evidence-codex.md) landed at `c9bc5369ee72` and supplies
 stable identity, exact observation, neutral receipt and separate enforcement acceptance for CI-MOD-03.
 
-### CI-RESEARCH-07 · Recovery of an accepted answer · dispatched
+### CI-RESEARCH-07 · Recovery of an accepted answer · published
 
-The research owner is comparing how mature question sites handle edited, removed or unreadable accepted replies.
-The current specified Board, exact revision and return contract are the baseline.
+The [accepted-answer study](../research/accepted-answer-recovery-codex.md) landed at `33ac15692584`.
+CI-QA-02 carries the independently authorized return and concealed-selection recovery observations.
+
+### CI-RESEARCH-08 · Offline preparation recovery · dispatched
+
+The research owner is comparing preparation progress, retry and old-version recovery in mature offline Web tools.
+Studio retains the measured asset and runtime work in CI-STUDIO-02.

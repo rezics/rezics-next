@@ -7,6 +7,12 @@ export const deviceDraftCopy = {
   passphrase: 'Recovery passphrase',
   passphraseHelp: 'Use the same recovery passphrase to reopen this draft. Use at least 12 characters.',
   offlineLink: 'Open or bookmark the offline draft',
+  offlinePreparation: {
+    preparing: 'Preparing the offline editor…',
+    ready: 'The offline editor is ready.',
+    failed: 'The offline editor could not be prepared.',
+  },
+  offlinePreparationRetry: 'Retry offline preparation',
   opening: 'Opening the protected draft…',
   locked: 'The recovery passphrase did not unlock this draft.',
   denied: 'Draft access ended.',

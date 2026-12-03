@@ -17,7 +17,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     try {
-      for (const path of assets) {
+      const paths = [...assets];
+      async function store(path) {
         const response = await fetch(path, { credentials: 'omit', cache: 'reload', redirect: 'error' });
         const type = response.headers.get('Content-Type') || '';
         const expected = path === shell ? /text\\/html/i : path.endsWith('.js') ? /javascript/i
@@ -26,6 +27,12 @@ self.addEventListener('install', (event) => {
           || response.headers.has('Set-Cookie') || /no-store|private/i.test(response.headers.get('Cache-Control') || ''))
           throw new Error('Invalid offline Studio asset');
         await cache.put(path, response);
+      }
+      // Finish every in-flight write before retiring a failed generation.
+      for (let start = 0; start < paths.length; start += 3) {
+        const batch = await Promise.allSettled(paths.slice(start, start + 3).map(store));
+        const failure = batch.find((result) => result.status === 'rejected');
+        if (failure) throw failure.reason;
       }
     } catch (error) {
       await caches.delete(cacheName);
@@ -65,6 +72,8 @@ async function buildOfflineShell(appRoot: string) {
     publicDir: false,
     envDir: false,
     logLevel: 'warn',
+    // Offline Studio uses the shared Editor's built-in English picker.
+    resolve: { conditions: ['module', 'browser', 'development|production', 'rezics-studio-offline'] },
     plugins: [react(), tailwindcss(), clientModuleSelectorEsm()],
     build: {
       write: false,
@@ -133,7 +142,7 @@ export function studioOfflineAssets(appRoot: string): Plugin {
 </html>
 `;
         const cacheGeneration = createHash('sha256')
-          .update(JSON.stringify([document, paths]))
+          .update(JSON.stringify([document, offlineWorker('', paths)]))
           .digest('hex');
         this.emitFile({
           type: 'asset',
