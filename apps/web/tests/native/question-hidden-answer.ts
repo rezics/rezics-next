@@ -1,8 +1,10 @@
 import { fromPlainText } from '@rezics/document';
-import type { Page } from 'playwright';
+import type { Page, Response } from 'playwright';
 import { expect } from 'playwright/test';
 import { requireId, type Json } from '../../scripts/semantic-first-public-native.ts';
+import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
 import type { NativeAuthStack } from './auth-stack.ts';
+import { settledWithin } from './lifecycle.ts';
 import { nativeRouteOf, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { canonicalQuestionUrl, findAnsweredThread } from './question-answered-board.ts';
 import type { NativeWebStack } from './stack.ts';
@@ -12,6 +14,16 @@ const moderator = 'question-answer-moderator';
 const clearLabel = 'Clear accepted answer';
 const boardReturnLabel = 'Back to this board';
 const threadReturnLabel = 'Back to thread';
+const clearTimeout = 25_000;
+
+type HiddenClearObservation = {
+  nativeCapability?: { selected: boolean; answerHidden: boolean; canClear: boolean };
+  documentStatus?: number;
+  webReads?: { request: 'page' | 'selection'; viewer: 'signed-in' | 'anonymous'; status: number | null }[];
+  browserPostStatuses: number[];
+  nativePutStatuses?: (number | null)[];
+  persisted?: { selectionAdvanced: boolean; answerEmpty: boolean; capabilityConsumed: boolean };
+};
 
 const acceptedCard = (page: Page) => page.locator('[data-slot="thread-accepted-answer"]');
 const acceptedLink = (page: Page) => acceptedCard(page).getByRole('link', { name: 'Open accepted reply', exact: true });
@@ -60,6 +72,7 @@ export async function runHiddenAnswerJourney({
   const { realmId, boardId, boardTitle } = fixture;
   let stage = 'resolve ordinary fixture actors';
   const operations: { operation: string; status: number }[] = [];
+  let hiddenClear: HiddenClearObservation | undefined;
   const mark = (operation: string) => {
     stage = operation;
     console.info(`[CI-QA-02] ${stage}`);
@@ -259,16 +272,132 @@ export async function runHiddenAnswerJourney({
         await expectUnavailableRevision(coldReader, former, replacement);
         await expect(coldReader.getByRole('link', { name: boardReturnLabel, exact: true })).toHaveCount(0);
 
-        mark('author-reload-and-clear-hidden-selection');
-        await asker.reload({ waitUntil: 'domcontentloaded' });
-        await hydrated(asker);
-        await expect(acceptedCard(asker)).toHaveCount(0);
-        const clear = asker.getByRole('button', { name: clearLabel, exact: true });
-        await clear.click();
-        await expect(confirmation(asker)).toHaveText('Accepted answer cleared.');
-        await expect(clear).toHaveCount(0);
-        await expect(acceptedCard(asker)).toHaveCount(0);
-        await expect(asker.getByText(former.text, { exact: true })).toHaveCount(0);
+        const observation: HiddenClearObservation = { browserPostStatuses: [] };
+        hiddenClear = observation;
+        const selectionPath = `/v1/threads/${threadId}/accepted-answer`;
+        const readingPath = `/v1/threads/${threadId}/reading-page`;
+        const hiddenSelection = await native('author-native-hidden-selection', 200, 'GET', selectionPath, 'alice');
+        observation.nativeCapability = {
+          selected: typeof hiddenSelection.selectionId === 'string' && hiddenSelection.selectionId.length > 0,
+          answerHidden: hiddenSelection.answer === null,
+          canClear: hiddenSelection.canClear === true,
+        };
+        if (Object.values(observation.nativeCapability).some((value) => !value))
+          throw new Error('Native did not authorize the author to clear the hidden selection');
+
+        const sample = () =>
+          settledWithin(
+            stack.sampleKernelRequests().catch(() => undefined),
+            2_000,
+          );
+        mark('author-clear-reload-baseline');
+        const readOffset = (await sample())?.length;
+        if (readOffset === undefined) throw new Error('Native request observation was unavailable before reload');
+        let writeOffset: number | undefined;
+        const putStatuses = async (offset: number) =>
+          (await sample())
+            ?.slice(offset)
+            .filter((request) => !request.fixtureRequest && request.method === 'PUT' && request.url === selectionPath)
+            .map(({ responseStatus }) => responseStatus ?? null);
+
+        const authorUrl = asker.url();
+        const observeBrowserPost = (response: Response) => {
+          const url = new URL(response.url());
+          if (
+            url.origin === boardUrl.origin &&
+            url.pathname.startsWith('/_serverFn/') &&
+            response.request().method() === 'POST' &&
+            observation.browserPostStatuses.length < 4
+          )
+            observation.browserPostStatuses.push(response.status());
+        };
+        try {
+          mark('author-clear-reload-document');
+          const document = await asker.reload({ waitUntil: 'domcontentloaded' });
+          observation.documentStatus = document?.status() ?? 0;
+          if (
+            observation.documentStatus !== 200 ||
+            canonicalQuestionUrl(asker.url()) !== canonicalQuestionUrl(authorUrl)
+          )
+            throw new Error('The signed-in reload did not return to the same Thread');
+          mark('author-clear-reload-hydration');
+          await hydrated(asker);
+          mark('author-clear-reload-withheld-row');
+          await asker.getByRole('heading', { name: title, level: 1, exact: true }).waitFor({ state: 'visible' });
+          await expect(row(asker, former)).toContainText('Withheld in response to a moderation notice.', {
+            timeout: clearTimeout,
+          });
+          await expect(acceptedCard(asker)).toHaveCount(0);
+          mark('author-clear-reload-signed-in-shell');
+          await waitForSignedInAccountMenu(asker);
+
+          const clear = asker.getByRole('button', { name: clearLabel, exact: true });
+          mark('author-clear-control-visible');
+          await clear.waitFor({ state: 'visible' });
+          mark('author-clear-control-enabled');
+          await expect(clear).toBeEnabled({ timeout: clearTimeout });
+          mark('author-clear-write-baseline');
+          const firstClearWrite = (await sample())?.length;
+          if (firstClearWrite === undefined) throw new Error('Native request observation was unavailable before Clear');
+          writeOffset = firstClearWrite;
+          asker.on('response', observeBrowserPost);
+          mark('author-clear-click');
+          await clear.click();
+          mark('author-clear-native-put');
+          await expect
+            .poll(
+              async () => {
+                observation.nativePutStatuses = await putStatuses(firstClearWrite);
+                return observation.nativePutStatuses?.some((status) => status !== null);
+              },
+              { timeout: clearTimeout },
+            )
+            .toBe(true);
+          if (observation.nativePutStatuses?.length !== 1 || observation.nativePutStatuses[0] !== 204)
+            throw new Error('The mounted clear did not return one native HTTP 204');
+
+          const cleared = await native('author-native-cleared-selection', 200, 'GET', selectionPath, 'alice');
+          observation.persisted = {
+            selectionAdvanced:
+              typeof cleared.selectionId === 'string' &&
+              cleared.selectionId.length > 0 &&
+              cleared.selectionId !== hiddenSelection.selectionId,
+            answerEmpty: cleared.answer === null,
+            capabilityConsumed: !('canClear' in cleared),
+          };
+          if (Object.values(observation.persisted).some((value) => !value))
+            throw new Error('Native did not retain the cleared selection');
+
+          mark('author-clear-announcement');
+          await expect(confirmation(asker)).toHaveText('Accepted answer cleared.', { timeout: clearTimeout });
+          mark('author-clear-mounted-state');
+          await expect(clear).toHaveCount(0);
+          await expect(acceptedCard(asker)).toHaveCount(0);
+          await expect(asker.getByText(former.text, { exact: true })).toHaveCount(0);
+        } finally {
+          asker.off('response', observeBrowserPost);
+          const requests = await sample();
+          if (requests)
+            observation.webReads = requests
+              .slice(readOffset)
+              .flatMap((request) => {
+                if (request.fixtureRequest || request.method !== 'GET') return [];
+                const pathname = request.url.split('?')[0];
+                if (pathname !== readingPath && pathname !== selectionPath) return [];
+                return [
+                  {
+                    request: pathname === readingPath ? ('page' as const) : ('selection' as const),
+                    viewer: request.authorization ? ('signed-in' as const) : ('anonymous' as const),
+                    status: request.responseStatus ?? null,
+                  },
+                ];
+              })
+              .slice(0, 8);
+          if (writeOffset !== undefined) {
+            const writes = await putStatuses(writeOffset);
+            if (writes) observation.nativePutStatuses = writes.slice(0, 4);
+          }
+        }
 
         mark('author-accept-and-confirm-exact-replacement');
         await row(asker, replacement).getByRole('button', { name: 'Accept as answer', exact: true }).click();
@@ -288,6 +417,7 @@ export async function runHiddenAnswerJourney({
           former: { postId: former.id, revisionId: former.revisionId },
           replacement: { postId: replacement.id, revisionId: replacement.revisionId },
           boardReturn,
+          hiddenClear,
           operations,
         };
       } finally {
@@ -299,7 +429,7 @@ export async function runHiddenAnswerJourney({
   } catch {
     throw Object.assign(new Error('The mounted hidden-answer journey did not complete'), {
       stage,
-      observed: { realmId, boardId, operations },
+      observed: { realmId, boardId, operations, ...(hiddenClear ? { hiddenClear } : {}) },
     });
   }
 }

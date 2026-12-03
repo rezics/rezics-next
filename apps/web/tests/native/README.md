@@ -106,6 +106,11 @@ Board window. Fresh reads show a withheld Thread row and a neutral old revision.
 alone grants no Board recovery. The author clears the hidden selection and accepts the other reply
 in Web. The reader confirms the replacement points to the expected exact revision.
 
+The author receipt separates native clear capability, the signed-in Thread reload and its private
+selection read, the enabled Clear control, and the exact native PUT. After the 204, a separate native
+read verifies that the selection advanced and its clear capability was consumed before the witness
+checks the live confirmation. The receipt uses fixed operation labels, capability checks and statuses.
+
 From `apps/web`, select the case independently and return the community evidence.
 
 ```sh
