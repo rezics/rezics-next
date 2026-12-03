@@ -1,6 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
-import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
@@ -87,7 +85,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const currentTitle = selectTitleRange();
   const currentNavigation = within(await openNavigation(canvasElement));
   const currentRow = await currentNavigation.findByRole('button', { name: selected });
-  await expect(currentRow).toHaveAttribute('aria-current', 'page');
+  await expect(currentRow).toHaveAttribute('aria-current', args.profile === 'book' ? 'true' : 'page');
   await userEvent.click(currentRow);
   await selectionAccepted(canvasElement);
   await restoredTitleRange(currentTitle);
@@ -157,42 +155,14 @@ const replaceReaderAdmission = 'Replace publication / target / viewer admission'
 const unmountReader = 'Unmount reader';
 
 function MenuLifecycle() {
-  const mobile = useIsMobile();
-  const [scope, setScope] = useState<object>(() => ({}));
   const [mounted, setMounted] = useState(true);
-  if (mobile) {
-    return (
-      <>
-        <Button type="button" onClick={() => setMounted(false)}>
-          {unmountReader}
-        </Button>
-        {mounted && <Book state="nested" chapter direct="night" />}
-      </>
-    );
-  }
-  // The desktop shell uses a rail. Mount the same overlay separately to exercise its dismissal.
   return (
-    <main className="space-y-4 p-4">
-      <h1 id="menu-reader">{m.book_reader_title()}</h1>
-      {mounted && (
-        <Menu
-          title={m.shell_navigation()}
-          closeOnNavigation
-          navigationScope={scope}
-          navigationAddress="#menu-reader"
-          content={<a href="#menu-reader">{m.book_reader_contents()}</a>}
-          trigger={<Button type="button">{m.shell_open_navigation()}</Button>}
-        />
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => setScope({})}>
-          {replaceReaderAdmission}
-        </Button>
-        <Button type="button" onClick={() => setMounted(false)}>
-          {unmountReader}
-        </Button>
-      </div>
-    </main>
+    <>
+      <Button type="button" onClick={() => setMounted(false)}>
+        {unmountReader}
+      </Button>
+      {mounted && <Book state="nested" chapter direct="night" />}
+    </>
   );
 }
 
@@ -203,9 +173,24 @@ export const MenuDismissalFocus: Story = {
   render: () => <MenuLifecycle />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    if (compact(canvasElement)) {
-      await waitFor(() => expect(canvasElement.querySelector('[data-open-navigation]')).toBeEnabled());
+    if (!compact(canvasElement)) {
+      const navigation = await openNavigation(canvasElement);
+      const toggle = canvas.getByRole('button', { name: m.shell_collapse_navigation() });
+      toggle.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
+      await expect(canvas.queryByRole('navigation', navigationName())).toBeNull();
+      await expect(toggle).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      await expect(await canvas.findByRole('navigation', navigationName())).toBe(navigation);
+      await expect(toggle).toHaveFocus();
+      const destination = canvas.getByRole('button', { name: unmountReader, exact: true });
+      await userEvent.click(destination);
+      await expect(navigation).not.toBeInTheDocument();
+      await expect(destination).toHaveFocus();
+      return;
     }
+    await waitFor(() => expect(canvasElement.querySelector('[data-open-navigation]')).toBeEnabled());
     const trigger = await canvas.findByRole('button', { name: m.shell_open_navigation(), exact: true });
     const openMenu = async () => {
       await userEvent.click(trigger);
@@ -226,20 +211,12 @@ export const MenuDismissalFocus: Story = {
     await frames();
     const reopened = page().getByRole('dialog', navigationName());
     await expect(reopened).toBeVisible();
-    if (compact(canvasElement)) {
-      await expect(trigger).not.toHaveFocus();
-      const close = reopened.querySelector<HTMLButtonElement>('button[data-responsive-control-id]');
-      await expect(close).toBeVisible();
-      await userEvent.click(close!);
-      await menuClosed();
-      await waitFor(() => expect(trigger).toHaveFocus());
-    } else {
-      const link = within(reopened).getByRole('link', { name: m.book_reader_contents(), exact: true });
-      link.focus();
-      await frames();
-      await expect(link).toHaveFocus();
-      await escapeAndRestore();
-    }
+    await expect(trigger).not.toHaveFocus();
+    const close = reopened.querySelector<HTMLButtonElement>('[data-slot="drawer-close"]');
+    await expect(close).toBeVisible();
+    await userEvent.click(close!);
+    await menuClosed();
+    await waitFor(() => expect(trigger).toHaveFocus());
 
     for (const name of [replaceReaderAdmission, unmountReader]) {
       const destination = canvas.getByRole('button', { name, exact: true });

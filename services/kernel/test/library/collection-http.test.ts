@@ -622,6 +622,61 @@ test('members support duplicate subjects first after last moves notes removal an
   await problem(await request('DELETE', `${members(shelf.id)}/${unknown}`), 404, 'not_found');
 });
 
+test('shared member context keeps exact occurrences in the current bounded public order', async () => {
+  const shelf = await collection('public');
+  const occurrences: MemberView[] = [];
+  for (let index = 0; index < 11; index += 1) {
+    occurrences.push(await add(shelf.id, { note: `Occurrence ${index + 1}` }));
+  }
+  const anchor = occurrences[5]!;
+  const memberPath = (memberId: string) => `${members(shelf.id)}/${memberId}`;
+  const contextPath = (memberId: string) => `${memberPath(memberId)}/context`;
+  const read = (memberId: string, as: Persona = 'anonymous') =>
+    request('GET', contextPath(memberId), undefined, as);
+  const readContext = async (memberId: string) => {
+    const response = await read(memberId);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return json<{
+      collection: Pick<CollectionView, 'id' | 'title' | 'revision'>;
+      anchorMemberId: string;
+      members: MemberView[];
+    }>(response);
+  };
+
+  const context = await readContext(anchor.id);
+  expect(context.collection).toMatchObject({ id: shelf.id, title: shelf.title });
+  expect(context.anchorMemberId).toBe(anchor.id);
+  expect(context.members.map(({ id, subjectId, note }) => ({ id, subjectId, note }))).toEqual(
+    occurrences.slice(1, 10).map(({ id, subjectId, note }) => ({ id, subjectId, note })),
+  );
+
+  await json(await request('POST', `${memberPath(anchor.id)}:move`, { after: null }));
+  const moved = await readContext(anchor.id);
+  expect(moved.anchorMemberId).toBe(anchor.id);
+  expect(moved.members.map(({ id }) => id)).toEqual([anchor.id, ...occurrences.slice(0, 4).map(({ id }) => id)]);
+
+  const unknownMember = newId(routeOf(shelf.id)!);
+  const concealed = await problem(await read(unknownMember), 404, 'not_found');
+  let revision = moved.collection.revision;
+  for (const visibility of ['private', 'unlisted', 'public'] as const) {
+    const result = await json<{ collection: CollectionView }>(
+      await request('PATCH', path(shelf.id), { revision, visibility }),
+    );
+    revision = result.collection.revision;
+    if (visibility !== 'public') {
+      expect(await problem(await read(anchor.id), 404, 'not_found')).toEqual(concealed);
+      expect(await problem(await read(anchor.id, 'owner'), 404, 'not_found')).toEqual(concealed);
+    }
+  }
+  expect((await readContext(anchor.id)).anchorMemberId).toBe(anchor.id);
+
+  const removed = await request('DELETE', `${memberPath(anchor.id)}?revision=${revision}`);
+  expect(removed.status).toBe(204);
+  expect(await problem(await read(anchor.id), 404, 'not_found')).toEqual(concealed);
+  const repeat = occurrences[0]!;
+  expect((await readContext(repeat.id)).members[0]).toMatchObject({ id: repeat.id, note: repeat.note });
+});
+
 test('private and unknown reads have identical problems while unlisted and public reads admit other and anonymous', async () => {
   const shelves = [await collection('private'), await collection('unlisted'), await collection('public')];
   const [hidden, unlisted, visible] = shelves as [CollectionView, CollectionView, CollectionView];
