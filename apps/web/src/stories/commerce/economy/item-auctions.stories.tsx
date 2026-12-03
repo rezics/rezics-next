@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import {
-  acceptFixtureAuctionBid,
   auctionFixtureAsset,
   auctionFixtureBid,
   auctionFixtureId,
   prepareAuctionFixture,
   prepareAuctionSellerFixture,
-  releaseFixtureAuctionItem,
   sellerAuctionAsset,
   sellerAuctionId,
   sellerAuctionItem,
@@ -27,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 
 const market = '/economy/market?panel=auctions';
 const unlisted = prepareAuctionSellerFixture('unlisted');
-const cancellable = prepareAuctionSellerFixture('open');
+const firstBid = prepareAuctionSellerFixture('first-bid');
 
 export const SealedBidReceipt: Story = {
   name: 'Sealed Bid Receipt (250 bps example)',
@@ -114,7 +112,6 @@ export const SellerLifecycle: Story = {
     await expect(pending.getByText(m.economy_cancelled(), { exact: true })).toBeVisible();
     await expect(pending.getByText(sellerAuctionId)).toBeVisible();
 
-    releaseFixtureAuctionItem();
     await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
     await expect(await canvas.findByText(m.economy_auction_item_released())).toBeVisible();
     const released = within(canvas.getByRole('region', { name: m.economy_auction_detail() }));
@@ -138,14 +135,13 @@ export const SellerCancellationRejected: Story = {
     },
   },
   render: () => (
-    <PageStory visitor="Signed In" path={`${market}&auction=${sellerAuctionId}`} prepareFixture={cancellable} />
+    <PageStory visitor="Signed In" path={`${market}&auction=${sellerAuctionId}`} prepareFixture={firstBid} />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const detail = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
     const cancel = detail.getByRole('button', { name: m.economy_cancel_listing() });
     await expect(cancel).toBeEnabled();
-    acceptFixtureAuctionBid();
     await userEvent.click(cancel);
     await expect(await canvas.findByText(m.economy_command_conflict())).toBeVisible();
 
