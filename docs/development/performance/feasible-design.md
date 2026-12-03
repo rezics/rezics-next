@@ -204,11 +204,30 @@ transitions returned one temporary 503 and recovered on the next search attempt.
 These are single outcomes on one private catalogue. [Configured functional receipt](../../../.temp/book-http-focused/lean-configured-1.log)
 
 The QUERY-to-FINAL interval across the four first-page samples was 251–364 ms.
-Price candidate, card and current authority work separately inside that
-interval. On matched results and consent changes, compare the current path with
-one that removes a whole owner round trip by reusing the qualified native page
-cut. Include its current selection, related evidence, exposure and rank proof at
-disclosure. Record elapsed work through the finished HTTP response.
+A separate private run traced two consecutive equal first-page requests.
+Their stable native FINAL SQL took 159.8 and 158.9 ms. In the second interval,
+the route submitted 242 PostgreSQL statements across 50 pool checkouts. The
+small card opening read took under 1 ms. [Request trace](../../../.temp/book-http-focused/lean-foreground-ledger.log)
+
+PostgreSQL 19 planned the full stable FINAL statement in 89–124 ms on a
+missing-observation control with the production schema and JIT unavailable.
+Removing the unused settled-withdrawal SQL from the clean statement reduced
+custom planning in that control to 8.5–8.8 ms. A reused generic plan for the
+full statement planned in 0.22 ms after its 85 ms first plan. This control
+isolates planning. Current attachment, pending and epoch checks, page and
+cursor custody, and the ranked seal still run on the closing snapshot.
+[Planning control](../../../.temp/book-http-focused/foreground-final-plan-summary.txt)
+
+The configured candidate used the smaller statement on both the first page
+and cursor continuation. The same two first-page requests spent 49.6 and
+38.0 ms in FINAL, with HTTP times of 643 and 394 ms versus 870 and 493 ms
+on the traced control. The continuation's FINAL took 22.3 ms. That
+continuation still spent 124.3 ms on its earlier START and 479 ms at HTTP,
+versus 459 ms on the control. Withdrawal used the full scoped FINAL and
+returned the exact survivors after two temporary refusals. Create,
+replay, detail, match evidence and ranked pagination passed in the same
+functional test. These are individual timings with instrumentation.
+[Candidate receipt](../../../.temp/book-http-focused/lean-foreground-clean-final-1.log)
 
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver

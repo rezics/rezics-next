@@ -52,11 +52,13 @@ const discoveryWithdrawalProof = currentDiscoveryBookWithdrawalCoverage(
   'b.coverage_generation',
   'p.epoch',
 );
-const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
-      FROM semantic.public_filter_mixed_coverage(
+const mixedAttachment = `FROM semantic.public_filter_mixed_coverage(
         r.physical_target,t.incarnation,b.read_definition,b.coverage_publication,r.consumer
-      ) proof WHERE b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL
-        AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
+      ) proof WHERE b.coverage_publication IS NOT NULL`;
+const discoveryTarget = "AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'";
+const discoveryAttachment = `SELECT proof.*,NULL::integer AS tag_change_keys,NULL::boolean AS legacy_population_clock
+      ${mixedAttachment} AND b.book_withdrawals IS NULL
+        ${discoveryTarget}
       UNION ALL
       SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
         proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
@@ -111,8 +113,8 @@ function populationRoles(statement: string) {
 }
 const subjectRoles = populationRoles(statement);
 const discoveryRoles = populationRoles(discoveryPopulationStatement(discoveryAttachment));
-function discoveryRankFinal(operands: string, rankProof: string) {
-  return discoveryRoles.final
+function discoveryRankFinal(operands: string, rankProof: string, final = discoveryRoles.final) {
+  return final
     .replace('terminal_step uuid,terminal_root text)', `terminal_step uuid,terminal_root text,${operands})`)
     .replace(
       'pending_scope.keys AS pending_keys,',
@@ -141,16 +143,28 @@ export const discoveryPopulationFinal = discoveryRankFinal(
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
 );
-const stableBookPopulationFinal = discoveryRankFinal(
-  'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text',
-  `false AS book_rank_checked,
+const stableBookRankOperands = 'rank_original jsonb,rank_seal_page uuid,rank_seal_transaction text';
+const stableBookRankProof = `false AS book_rank_checked,
     (current_setting('transaction_isolation')='repeatable read'
       AND pg_current_xact_id_if_assigned()::text=i.rank_seal_transaction
       AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
       AND pg.id=i.start_id AND b.snapshot_kind='pit'
       AND o.book_rank_copy_cut=i.rank_original
-      AND semantic.discovery_book_view_capture(d.capture)) IS TRUE AS book_rank_verified,`,
+      AND semantic.discovery_book_view_capture(d.capture)) IS TRUE AS book_rank_verified,`;
+const stableBookPopulationFinal = discoveryRankFinal(stableBookRankOperands, stableBookRankProof);
+const cleanStableBookPopulationFinal = discoveryRankFinal(
+  stableBookRankOperands,
+  stableBookRankProof,
+  statement
+    .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)
+    .replace(
+      "AND b.state='adopted'",
+      "AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.state='adopted'",
+    ),
 );
+// START and FINAL share this request-local object. PostgreSQL still proves the exact
+// immutable attachment and absence of withdrawal operands on FINAL's snapshot.
+const cleanDiscoveryStarts = new WeakMap<PrivacyReductionStart, Readonly<{ pool: Pool; queried: string }>>();
 const handedOffAttachment = `SELECT proof.job,proof.bootstrap,proof.registration,proof.definition,proof.consumer,
        proof.generation,proof.covered_generation,proof.coverage_root,proof.coverage_keys,
        proof.tag_change_keys,proof.legacy_population_clock
@@ -279,6 +293,7 @@ export type PopulationBinding = {
   }[];
 };
 type Row = PopulationBinding & {
+  coverage_bootstrap?: string;
   coverage_generation: string;
   incarnation: string;
   coverage_root: string;
@@ -743,6 +758,9 @@ async function readPopulations(
     // validBindings still decodes it and demands the exact start and empty own rows.
     const discovery = /discovery-g[1-9][0-9]*$/.test(members[0]!.physical_target);
     const stableBook = discovery && members[0]!.rank_seal_transaction !== undefined;
+    const start = requests[0]!.start;
+    const opening = start && cleanDiscoveryStarts.get(start);
+    const cleanStableBook = stableBook && opening?.pool === pool && opening.queried === members[0]!.queried;
     const role = final ? 'final' : 'start';
     const sql = (
       handedOff
@@ -754,7 +772,9 @@ async function readPopulations(
           : discovery
             ? final
               ? stableBook
-                ? stableBookPopulationFinal
+                ? cleanStableBook
+                  ? cleanStableBookPopulationFinal
+                  : stableBookPopulationFinal
                 : discoveryPopulationFinal
               : discoveryRoles.start
             : subjectRoles[role]
@@ -781,7 +801,9 @@ async function readPopulations(
             : 'semantic_privacy_published_page_final_v2'
           : discovery
             ? stableBook
-              ? 'semantic_privacy_discovery_stable_book_final_v1'
+              ? cleanStableBook
+                ? 'semantic_privacy_discovery_clean_book_final_v1'
+                : 'semantic_privacy_discovery_stable_book_final_v1'
               : `semantic_privacy_discovery_${role}_v${final ? 15 : 10}`
             : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
@@ -807,7 +829,7 @@ async function readPopulations(
       throw new TypeError('Incomplete native population binding');
     const observations = result.rows.map((row, slot) => {
       const member = members[slot]!;
-      return populationResult(
+      const observed = populationResult(
         row,
         admitted[slot]!,
         costs[slot]!,
@@ -817,6 +839,17 @@ async function readPopulations(
         publication,
         !!handedOff,
       );
+      if (
+        observed.status === 'observed' &&
+        !final &&
+        discovery &&
+        member.page_id !== null &&
+        row.book_withdrawals === null &&
+        typeof row.coverage_bootstrap === 'string' &&
+        row.coverage_bootstrap !== row.bootstrap
+      )
+        cleanDiscoveryStarts.set(observed.start, { pool, queried: member.queried });
+      return observed;
     });
     requireDeadline();
     accounted = true;

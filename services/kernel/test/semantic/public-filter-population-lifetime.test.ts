@@ -234,7 +234,7 @@ test('each physical target keeps its native family predicate in the prepared pop
 });
 
 test('only the sealed Book page and exact linked transaction can omit the current rank read', async () => {
-  const fixture = populationFixture();
+  const fixture = populationFixture({ representation: 'discovery-v1', after: null });
   const original = fixture.request(Date.now() + 1000);
   const request = {
     ...original,
@@ -245,10 +245,28 @@ test('only the sealed Book page and exact linked transaction can omit the curren
     },
   };
   const seen: { backend: string; query: NativeQuery }[] = [];
+  let withWithdrawal = false;
   const backend = (label: string) =>
     client(
       async (query) => {
         seen.push({ backend: label, query });
+        if (query.text.includes('/* semantic.privacy-start */')) {
+          return {
+            rows: [
+              {
+                ...fixture.row,
+                queried: encode(request.queried),
+                consumer: encode(request.queried.consumer),
+                bootstrap_consumer: encode(request.queried.consumer),
+                coverage_bootstrap: randomUUID(),
+                coverage_keys: [...fixture.row.coverage_keys, '["domain","accounts"]'].sort(),
+                inserted_start: fixture.startId,
+                started_page: fixture.startId,
+                book_withdrawals: withWithdrawal ? [{ family: 'discovery-book' }] : null,
+              },
+            ],
+          };
+        }
         return { rows: [] };
       },
       () => {},
@@ -256,7 +274,12 @@ test('only the sealed Book page and exact linked transaction can omit the curren
   const owned = backend('owned');
   const other = backend('other');
   const samePool = pool(async () => other);
-  const binding = { ...search, coverageRoleClient: publicFilterRoleClient, bookRankStableSeal };
+  const binding = {
+    ...search,
+    coverageRoleClient: publicFilterRoleClient,
+    coverageStart: () => fixture.startId,
+    bookRankStableSeal,
+  };
   const seal = {
     page: fixture.startId,
     transaction: '42',
@@ -278,7 +301,24 @@ test('only the sealed Book page and exact linked transaction can omit the curren
     samePool,
     owned,
     async () => {
+      const clean = await read({ ...request, start: null, execution: undefined });
+      assert.equal(clean.status, 'observed');
+      withWithdrawal = true;
+      const withdrawn = await read({ ...request, start: null, execution: undefined });
+      assert.equal(withdrawn.status, 'observed');
       await usingSeal(async () => {
+        // An equivalent cursor/reconstructed start retains the full fallback. Only the
+        // successful clean START object selects the smaller, independently guarded plan.
+        await read({ ...request, start: clean.start });
+        assert.match(
+          seen.at(-1)!.query.text,
+          /b\.coverage_publication IS NOT NULL AND b\.book_withdrawals IS NULL AND b\.state='adopted'/,
+        );
+        assert.doesNotMatch(seen.at(-1)!.query.text, /\bactive_owner_epoch\b/);
+        for (const saved of [{ ...clean.start }, withdrawn.start]) {
+          await read({ ...request, start: saved });
+          assert.match(seen.at(-1)!.query.text, /\bactive_owner_epoch\b/);
+        }
         await read();
         const { backend: label, query } = seen.at(-1)!;
         assert.equal(label, 'owned');
