@@ -1185,6 +1185,18 @@ as a proof that a request arriving after a PIT opened can borrow it.
 [Lucene external reader swap](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/search/ReferenceManager.java#L152-L172) ·
 [OpenSearch refresh metrics](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/index/shard/IndexShard.java#L1752-L1759)
 
+Matching PIT and live segment inventories also leaves a gap. OpenSearch acquires the PIT's searcher
+supplier before its PIT context records the shard's segments. That inventory acquires the live
+external reader separately. A refresh between the two reads can make both inventories describe
+the new reader while the PIT still scores on the earlier one. For late borrowing, qualify the
+actual PIT reader against the external reader on the same serving shard after the borrower's
+Source admission and the normal search-active gate. A single-shard comparison can use reader
+identity while both references are held. It requires a new engine interface. The existing
+independent PIT remains the fallback, and retained cursors still use their original reader.
+[PIT opening](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/search/SearchService.java#L1139-L1161) ·
+[PIT segment capture](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/search/internal/PitReaderContext.java#L36-L47) ·
+[External segment read](https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/index/engine/Engine.java#L1069-L1084)
+
 The scripted comparison admits a positive two-term Book query through the production route
 classifier. Two equally long Books tie with opposite term frequencies. An ineligible document
 changes the relative term weights, reversing the first Book under the production comparator
