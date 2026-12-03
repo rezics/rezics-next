@@ -135,7 +135,7 @@ Host B `mx6urq0a-21f82a7d` built the production Web Worker and started the Auth 
 After both hosts received the pinned Chromium, B `mx6v86i7-d85806dd` completed real Hosted Book and Studio sign-ins.
 The Reader case completed the 303 callback and reached its saved mobile destination.
 
-### CI-BOOK-01 · Recover from a stale private Book preparation · P0
+### CI-BOOK-01 · Recover from a stale private Book preparation · verified
 
 Studio published the activation fix and mounted witness in `1f57ab29d1b25`. Host A `mx6wz43g-70adf611` passed
 three native HTTP tests with 86 assertions. The mounted run `mx6ycas5-e1300b99` used the existing Studio and
@@ -143,9 +143,21 @@ Books routes. It observed one stale POST returning 412, an absent publication, a
 reselection and deliberate publication. The anonymous reader opened the exact English and French chapters
 from the frozen contents and saw no later private edit. The mounted file ended at the Library selector before
 Bob could save and resume the book. The published witness targets the ordinary Overview's Library landmark.
-`39d3ec0e1626c` waits for Book's visible localized Planned status after the deliberate save and keeps the
-native readbacks for Bob and Alice. Bob's saved state and exact reading checkpoint still need the installed
-browser verdict.
+`39d3ec0e1626c` waits for Book's visible localized Planned status after the deliberate save. Managed A
+`mx74gel4-94b3ac5c` passed the complete installed case with 162 assertions on that exact source. The stale
+stage returned 412 and left the public pointer empty. Alice reviewed the exact chapters again and published
+the fresh stage. An anonymous reader opened the frozen English and French chapters. Bob saved that Book to
+Planned, the native reads showed Bob's entry and withheld it from Alice, and Library Continue restored the
+same frozen French chapter and reading checkpoint. Source and cleanup were verified.
+
+### STUDIO-BOOK-CATALOGUE-BIND · Find a newly linked Book through its public Subject · P0
+
+Studio and Content published conditional catalogue binding in `9d30d099fde8`. The focused Web controller
+passed 14 assertions on exact draft targets and retry identity. Qualification starts with an
+unlinked private Book and binds a public Subject from another home through Studio's ordinary Subject search.
+An anonymous Subject visit must omit the Book until activation. After the author explicitly publishes one
+selected chapter, the same anonymous Subject must lead to the exact release, occurrence and body digest.
+Studio and Content retain the stale write and post-publication rejection checks.
 
 ### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
 
@@ -166,7 +178,11 @@ returned Bob to the same pinned public R1 and verified its disclosed body. It th
 private-route visit did not show either expected refusal message. Earlier native private reads denied Bob.
 The retained accessibility snapshot showed the lifecycle missing alert and withheld the private fixture text.
 `4d9e61332845` asserts that alert at the exact private address and requires the editor and private text to be
-absent. Post-R2 export and withdrawal remain unreached.
+absent. On that source, B `mx74jjfp-7f40bfd7` verified the private denial, the exact disclosed R1 after private
+R2, both export comparisons and reuse. After withdrawal, the open reader displayed the unavailable notice and
+removed the old content and transfer controls. The old witness expected the fresh-route not-found message in
+the retained tab. `9950ab3e533d` checks the open tab's unavailable notice and removal, with no new download.
+The native export 404 and a fresh visit to the same address remain separate checks in the pending verdict.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -297,9 +313,10 @@ to the currently admitted exact review or to the region heading if that row is u
 1280 and 390 pixels restored the exact filtered review's focus. That same-document preview left the focused
 link below the fold. Installed B `mx73h9hi-bfafb33f` seeded the Book, Realm and Board, then received 403 for
 the fixture's direct Board grant before the author and reader signed in. Book Web owns the ordinary review
-admission replay. `a74b7076958d` uses ordinary Realm membership and checks the same author before and after
-Join. `645dd95fef263` records the focused link's viewport intersection in the browser witness. The installed
-viewport behavior, cited edit and later vote change remain open.
+admission replay. B `mx74jjfp-7f40bfd7` then found the active author already admitted before joining, as the
+public Realm policy allows. `b5f5f08297ae2` uses anonymous denial of the same Book destination as its control
+and checks Join as a membership transition. `645dd95fef263` records the focused link's viewport intersection.
+The installed viewport behavior, cited edit and later vote change remain open.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
