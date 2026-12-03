@@ -5,12 +5,13 @@ import identityPoints from '../../src/semantic/public-filter-identity-points.sql
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
 import { withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
-import { newId } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { prepareProjectionBuildSql } from '../../src/semantic/public-filter-projection-build-write.ts';
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { readPopulationProjection } from '../../src/search/public-filter-preparation-segment.ts';
 import { readStatementAs } from '../../src/semantic/statement-disclosure.ts';
-import { readRelease } from '../../src/semantic/definition-release-read.ts';
+import { activeRelease, readRelease } from '../../src/semantic/definition-release-read.ts';
+import { relationSource } from '../../src/semantic/search-relations.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { retainedPublicFilterProjectionDependenciesCurrent } from '../../src/semantic/public-filter-projection.ts';
 import {
@@ -23,6 +24,45 @@ import {
   snak,
   statement,
 } from './support/public-filter-source.ts';
+
+test('the first fresh Book keyword probe sees a restored selected witness', async () => {
+  const f = await fixture({ isolated: true });
+  try {
+    const property = 'schema:keywords';
+    const release = structuredClone(f.meaning.release);
+    release.catalogue.version = '2';
+    const book = release.types['schema:Book']!;
+    book.facets = [...(book.facets ?? []), property].sort();
+    const head = (await activeRelease(f.db.pool))!.head;
+    const { digest } = await f.post('/v1/definitions/releases', { release });
+    await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: head });
+
+    const value = await f.create('skos:Concept');
+    const subject = await f.create('schema:Book', { [property]: [statement(property, value)] });
+    const source = relationSource(f.db.pool, f.config.routeKey);
+    const prepare = () => source.preparePage([{ subject, property, value, proveAbsence: true }]);
+    const opening = await prepare();
+    expect(await opening.match()).toEqual([true]);
+
+    await f.post(`/v1/subjects/${value}:hide`, { reason: 'Withdraw the Book keyword target' });
+    expect(await opening.revalidate()).toBe(false);
+    expect(await (await prepare()).match()).toEqual(['not_proven']);
+    const cursor = await f.db.admin.query<{ after_slot: string }>(
+      `SELECT after_slot::text FROM semantic.search_relation_probe
+       WHERE (route,subject_id,property,value)=($1,$2,$3,$4)`,
+      [routeOf(subject), subject, property, value],
+    );
+    expect(cursor.rows).toHaveLength(1);
+    expect(cursor.rows[0]!.after_slot).not.toBe('00000000-0000-0000-0000-000000000000');
+
+    await f.post(`/v1/subjects/${value}:restore`, { reason: 'Restore the Book keyword target' });
+    const restored = await prepare();
+    expect(await restored.match()).toEqual([true]);
+    expect(await restored.revalidate()).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
 
 test('native public Subject identity batches retain the same anchors without creating projection builds', async () => {
   const { publicFilterSource } = await nativeProducer();

@@ -677,8 +677,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
                 property: cursor.property,
                 value: cursor.value,
                 revision: cursor.revision,
-                after_slot: cursor.after_slot,
-                after_candidate: cursor.after_candidate,
+                // A restored witness can be behind a retained cursor. At exact
+                // Book keyword EOF, use this page's bounded read to revisit it.
+                after_slot: cursor.book_keyword_at_end ? ZERO : cursor.after_slot,
+                after_candidate: cursor.book_keyword_at_end ? ZERO : cursor.after_candidate,
+                previous_slot: cursor.after_slot,
+                previous_candidate: cursor.after_candidate,
               },
             ];
           })
@@ -790,19 +794,20 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
               row.body.value.content === cursor.value,
           );
           const last = consumed.at(-1);
-          // A foreign restoration may occur without changing the source revision. At EOF the next
-          // sweep begins at zero; no rejected work is ever interpreted as an absence certificate.
-          if (last || cursor.after_slot !== ZERO || cursor.after_candidate !== ZERO)
+          const afterSlot = last?.slot_id ?? ZERO;
+          const afterCandidate = last?.candidate_id ?? ZERO;
+          // Retain the original cursor for CAS when this read restarted at zero.
+          if (afterSlot !== cursor.previous_slot || afterCandidate !== cursor.previous_candidate)
             progress.push({
               route: cursor.route,
               subject_id: cursor.subject_id,
               property: cursor.property,
               value: cursor.value,
               revision: cursor.revision,
-              after_slot: last?.slot_id ?? ZERO,
-              after_candidate: last?.candidate_id ?? ZERO,
-              previous_slot: cursor.after_slot,
-              previous_candidate: cursor.after_candidate,
+              after_slot: afterSlot,
+              after_candidate: afterCandidate,
+              previous_slot: cursor.previous_slot,
+              previous_candidate: cursor.previous_candidate,
             });
         }
         if (progress.length)
