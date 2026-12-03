@@ -116,6 +116,9 @@ on `86133bee9fb7` saved the owner's profile, seeded the public Collections and o
 HTTP 200 in an independent anonymous context. The witness waited for the profile name as the page heading and
 stopped before Back, cursor withdrawal or direct reopening. `f57695b3feac` now checks the named Collections
 heading and the link to the exact public profile, and retains those downstream checks for the next run.
+A replay on B `mx78w03h-1e68d9f5` again confirmed the exact URL and HTTP 200. It did not find the expected
+Collections heading. Web owns the current projection and landmark diagnosis. The cold Back and old-cursor
+checks remain open.
 A separate source review found no Profile-listing reread on persisted pageshow. Chrome history restoration via
 BFCache has a distinct witness requirement. [Browser restoration behavior](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
 
@@ -166,6 +169,14 @@ Fix `648e29572b5f` passed the resolver regression and served local `/login` with
 Host B `mx6urq0a-21f82a7d` built the production Web Worker and started the Auth app in all three fixtures.
 After both hosts received the pinned Chromium, B `mx6v86i7-d85806dd` completed real Hosted Book and Studio sign-ins.
 The Reader case completed the 303 callback and reached its saved mobile destination.
+
+### COLD-SETTINGS-RETURN · Reopen the intended Settings control after sign-in · verified
+
+Web published `24255589df88` to retain the recognized Settings fragment from a cold document visit. B
+`mx78w03h-1e68d9f5` on `6f20857da8e4` passed the named native case. A visitor opened the exact French
+Notifications address, completed ordinary Website sign-in and received a 303 to the same locale, query and
+fragment. Before admission there were zero private preference reads. The hydrated Notifications panel
+focused the Reply switch.
 
 ### CI-BOOK-01 · Recover from a stale private Book preparation · verified
 
@@ -260,7 +271,7 @@ Host B `mx6v86i7-d85806dd` proved grant, sign-in and exact saved body on the ear
 the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 
-### CI-STUDIO-03 · Verify draft authority when browser connectivity is wrong · P1
+### CI-STUDIO-03 · Verify draft authority when browser connectivity is wrong · verified
 
 Studio published `e72060caf88d8`. Its online editor asks the existing Web port for current account authority and
 the exact document head even when the browser reports offline. An isolated Chromium fixture exercised a reachable
@@ -289,6 +300,12 @@ the original block and first offline edit. The second edit exposed a witness inp
 The End key moved to the end of the clicked visual line. At 390 pixels, a focused Chromium replay of the
 revised helper used Control+End to reach the single paragraph's text end and preserved the exact body and
 block. The epoch, Bob, conflict and revocation steps need the next installed run.
+
+B `mx78w03h-1e68d9f5` on `6f20857da8e4` passed the named 390-pixel native case. The author reopened the same
+protected draft offline after closing the tab. The witness refused a newer simulated device epoch and an actual
+second account with the original epoch. An intervening native save preserved its head while Studio compared the
+exact base, unsent draft and latest saved version. Revoking the native grant removed both mounted editors and
+made the old offline bookmark unavailable. Source and process cleanup were verified.
 
 ### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
