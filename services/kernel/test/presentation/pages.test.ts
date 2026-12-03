@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { PROFILE_FORMAT, profileDigest, templateViews, type PresentationProfile } from '@rezics/composition';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
 import { pageRoutes } from '../../src/presentation/http/pages.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -33,7 +33,8 @@ afterAll(async () => {
   await admin.end();
 });
 const accounts = { editor: '019a1b2c-3d4e-7f00-8a00-ed170e000001' };
-const realAccess = await createRealAccess(admin, accounts, ['subject:create']);
+const definitionWrite = ['gate:definition_publication', 'definitions:publish', 'definitions:activate'] as const;
+const realAccess = await createRealAccess(admin, accounts, ['subject:create', ...definitionWrite]);
 const kernel = createKernel({
   receiptKeys: testReceiptKeys(),
   pool,
@@ -99,8 +100,8 @@ async function projectSetup(): Promise<void> {
   throw new Error('Semantic setup projection did not reach quiescence in 50 bounded relay rounds');
 }
 
-async function create(type: string, label: string): Promise<string> {
-  const created = await call('POST', '/v1/subjects', { type, labels: { en: label } }, true);
+async function create(type: string, label: string, statements?: Record<string, unknown>): Promise<string> {
+  const created = await call('POST', '/v1/subjects', { type, labels: { en: label }, statements }, true);
   expect(created.response.status, JSON.stringify(created.body)).toBe(201);
   const id: string = created.body.subject.id;
   setupSubjects.add(id);
@@ -191,6 +192,70 @@ test('a subject page resolves its type template and runs its reads in one round 
   expect(answer.body.reads.r1.status).toBe(links.response.status);
   expect(links.response.status).toBe(200);
   expect(withoutRequestId(answer.body.reads.r1.body)).toEqual(withoutRequestId(links.body));
+});
+
+test('an ordinary Book overview shares its current Definitions read with the referenced summaries', async () => {
+  const author = await create('schema:Person', 'Current Book author');
+  const id = await create('schema:Book', 'Current Book release', {
+    'schema:author': [{ property: { id: 'schema:author' }, value: { type: 'value', content: author } }],
+  });
+  const observe = async (request: () => ReturnType<typeof call>) => {
+    const definitionReads: string[] = [];
+    const answer = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, operands, dispatch) {
+          if (sql.includes('semantic.definition_activation')) definitionReads.push('active');
+          if (/SELECT\s+digest\s+FROM semantic\.definition_release/i.test(sql) && operands.includes(bundledDigest))
+            definitionReads.push('base');
+          return dispatch();
+        },
+      },
+      request,
+    );
+    expect(answer.response.status, JSON.stringify(answer.body)).toBe(200);
+    return { body: answer.body, definitionReads };
+  };
+  await activeRelease(pool);
+  const anonymous = await observe(() => call('GET', `/v1/subjects/${id}`));
+  expect(anonymous.body).toMatchObject({
+    subject: { id, release: bundledDigest, statements: { 'schema:author': [{ value: { content: author } }] } },
+    related: {
+      'schema:author': { labels: bundledRelease.properties['schema:author']!.labels },
+      [author]: { labels: { en: 'Current Book author' } },
+    },
+  });
+  const mounted = await observe(() => read({ subject: id }));
+  expect(mounted.body.reads.r0).toEqual({ status: 200, body: anonymous.body });
+  const signed = await observe(() => call('GET', `/v1/subjects/${id}`, undefined, true));
+  expect(signed.body.related).toEqual(anonymous.body.related);
+  expect(signed.definitionReads).toContain('base');
+  for (const { definitionReads } of [anonymous, mounted]) {
+    expect(definitionReads).toContain('active');
+    expect(definitionReads).not.toContain('base');
+  }
+
+  for (const action of definitionWrite) await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
+  const previous = (await activeRelease(pool))!;
+  const laterRelease = structuredClone(bundledRelease);
+  laterRelease.properties['schema:author']!.labels.en = 'Author in the newer release';
+  const published = await call('POST', '/v1/definitions/releases', { release: laterRelease }, true);
+  expect(published.response.status, JSON.stringify(published.body)).toBe(201);
+  const activate = (digest: string, head: number) =>
+    call('POST', `/v1/definitions/releases/${digest}:activate`, { expected_head: head }, true);
+  const activated = await activate(published.body.digest, previous.head);
+  expect(activated.response.status, JSON.stringify(activated.body)).toBe(200);
+  try {
+    await projectSetup();
+    const historical = await observe(() => call('GET', `/v1/subjects/${id}`));
+    expect(historical.body.subject.release).toBe(bundledDigest);
+    expect(historical.body.related).toEqual(anonymous.body.related);
+    expect(historical.definitionReads.filter((read) => read === 'base')).toHaveLength(2);
+  } finally {
+    const restored = await activate(previous.digest, activated.body.head);
+    expect(restored.response.status, JSON.stringify(restored.body)).toBe(200);
+    await projectSetup();
+  }
 });
 
 test('a canonical guest Book overview carries one current mounted Type frame', async () => {

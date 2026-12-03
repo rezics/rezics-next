@@ -1851,17 +1851,21 @@ async function readSubjectPage(
   if (result && 'redirect' in result) return { kind: 'redirect', from: result.redirect.from, to: result.redirect.to };
   if (!result) return { kind: 'not-found' };
 
-  const release = await ports.readRelease(pool, result.subject.release);
-  if (!release) throw new Error('Subject revision release is missing');
+  const readRevisionRelease = async () => {
+    const release = await ports.readRelease(pool, result.subject.release);
+    if (!release) throw new Error('Subject revision release is missing');
+    return release;
+  };
   const { propertyIds, subjectIds } = relatedIds(result.subject);
-  const related: SubjectReadingPageAnswer['related'] = {};
-  for (const property of propertyIds) {
-    const definition = release.properties[property];
-    if (definition) related[property] = { labels: definition.labels };
-  }
   const relatedList = [...subjectIds];
+  const readableIds = relatedList.length <= 256 ? relatedList.filter((id) => routeOf(id) !== null) : [];
+  const shareCurrentBase =
+    actor.kind === 'anonymous' &&
+    input.context === GLOBAL_SUBJECT_CONTEXT &&
+    result.subject.type === 'schema:Book' &&
+    readableIds.length > 0;
+  const revisionRelease = shareCurrentBase ? undefined : await readRevisionRelease();
   if (relatedList.length > 256) throw new TypeError('A related read accepts at most 256 ids');
-  const readableIds = relatedList.filter((id) => routeOf(id) !== null);
   let references: Awaited<ReturnType<typeof readRelatedNative>> = {};
   if (readableIds.length) {
     const decideRelated = await input.authorization.prepareSummaryBatch();
@@ -1881,6 +1885,15 @@ async function readSubjectPage(
   }
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
   const active = input.includeViewerActions || referencedIds.length ? await ports.readActiveRelease(pool) : null;
+  // A fresh activation proves the exact immutable base is still present. Historical
+  // and composed digests retain the same native revision-release lookup.
+  const release =
+    revisionRelease ?? (active?.digest === result.subject.release ? active.release : await readRevisionRelease());
+  const related: SubjectReadingPageAnswer['related'] = {};
+  for (const property of propertyIds) {
+    const definition = release.properties[property];
+    if (definition) related[property] = { labels: definition.labels };
+  }
   let currentViewerActions: SubjectReadingPageAnswer['viewerActions'];
   if (input.includeViewerActions) {
     if (!active || !Object.hasOwn(active.release.types, result.subject.type) || !input.viewerActionBindings) {
