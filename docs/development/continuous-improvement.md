@@ -506,6 +506,17 @@ list one exact item generation, and buy it with test points. Replaying the origi
 must lead both participants back to the same trade. Compare the delivered generation and one set of Wallet postings
 with the native result. A third viewer cannot read the receipt.
 
+The [managed Web case](../../apps/web/tests/native/economy-fixed-price-shared-receipt.host.test.ts) exercises that
+journey with a disposable zero-fee test book. It loses the first accepted response at the browser, drives the native
+settlement work and retries the original command. Fresh participant pages reopen the same completed trade and read
+the native Wallet postings for its debit and proceeds. An admitted third viewer receives the missing-record state.
+Managed execution is pending.
+
+```sh
+bun run --cwd apps/web test:host tests/native/economy-fixed-price-shared-receipt.host.test.ts \
+  --test-name-pattern '^buyer and seller reopen one fixed-price trade after a lost purchase response$'
+```
+
 ### CI-ECON-05 · Read a finished sealed auction from each participant's account · P1
 
 Timed Auction owns the separate installed seller, winner and losing bidder readback. Read the same closed lot
