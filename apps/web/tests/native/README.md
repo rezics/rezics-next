@@ -1,5 +1,18 @@
 # Native web acceptance
 
+## Web and Auth fixture lifetime
+
+Keep `startNativeWebStack()` and `startAuthStack()` inside the same native lifecycle. For a suite-owned
+fixture, start it in `nativeBeforeAll`, pass its lifecycle to each `nativeTest`, and finish with
+`nativeAfterAll`. A case-owned fixture can start and stop both inside its `nativeTest` body. Keep the
+existing test timeout and require cleanup through that owner.
+
+The standalone Web startup wrapper creates a lifecycle only while building the Web fixture. Once it
+returns, a raw Bun hook has no active lifecycle for a following Auth startup. Selecting a file through
+the Web host runner does not supply that scope. The W17 suite uses a shared owner and the public identity
+case uses a case-level owner. [W17 example](./first-public-personal.host.test.ts) ·
+[Public identity example](./native-agent-identity.host.test.ts) · [Lifecycle](./lifecycle.ts)
+
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
