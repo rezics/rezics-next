@@ -40,6 +40,7 @@ import {
   MAX_RELATION_FACET_PROBES,
   MAX_RELATION_FACET_VALUES,
   SUBJECT_CANDIDATE_BATCH,
+  type BookKeywordReleaseCheck,
   type CompleteWorkLinkReservation,
   type NativeWorkLinkEvidence,
   type NativeWorkLinkValue,
@@ -49,7 +50,12 @@ import {
   type RetainedBookKeywordPage,
   type RetainedRelationFacetPage,
 } from '../search/source.ts';
-import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
+import {
+  activeRelease,
+  ownsActiveRelationReleaseObserver,
+  readBaseReleases,
+  readRelease,
+} from './definition-release-read.ts';
 import { sourceTuple } from './fences.ts';
 import { readIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
@@ -893,7 +899,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     requested: readonly string[],
     deadline: number,
     provisional: boolean,
-  ): Promise<RetainedBookKeywordPage> {
+  ) {
     const ids = [...subjects];
     const keywords = [...requested];
     if (
@@ -944,7 +950,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       prepareCharacterPersonPage(
         probes,
         (partition, input) => prepareMatch(partition, input, deadline, true, opening),
-        async (cuts) => {
+        async (cuts, closingRelease) => {
           // A composed caller with its own snapshot keeps the normal nested read contract.
           if (currentReadSnapshot(pool)) {
             for (const cut of cuts) if (!(await cut.revalidate())) return false;
@@ -967,8 +973,16 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             },
             deadline,
           );
-          // The phase lease has returned. Check the live activation once for all of its cuts.
-          return current && (await runtimeIsCurrent(runtime, deadline));
+          if (!current) return false;
+          // Search will close both opening pins with a live read after all evidence groups have settled.
+          if (
+            closingRelease &&
+            closingRelease.opening.digest === runtime.digest &&
+            closingRelease.opening.head === runtime.head &&
+            ownsActiveRelationReleaseObserver(pool, closingRelease.observe, deadline)
+          )
+            return true;
+          return runtimeIsCurrent(runtime, deadline);
         },
         provisional && opening !== undefined,
       );
@@ -999,11 +1013,13 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const fallback = secondary.length ? await prepare(secondary) : undefined;
     const fallbackMatches = fallback ? await fallback.match() : [];
     for (const [index, { subject }] of secondary.entries()) results.get(subject)!.push(fallbackMatches[index]!);
+    const revalidate = async (closingRelease?: BookKeywordReleaseCheck) =>
+      (!selected || (await selected.revalidate(closingRelease))) &&
+      (!fallback || (await fallback.revalidate(closingRelease)));
     return {
       matches: ids.map((id) => anyCurrentMatch(results.get(id)!)),
-      async revalidate() {
-        return (!selected || (await selected.revalidate())) && (!fallback || (await fallback.revalidate()));
-      },
+      revalidate: () => revalidate(),
+      revalidateBeforeReleaseCheck: (check: BookKeywordReleaseCheck) => revalidate(check),
     };
   }
 
@@ -1013,13 +1029,15 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       keywords: readonly string[],
       deadline: number,
       options?: Readonly<{ provisional: true }>,
-    ) {
+    ): Promise<RetainedBookKeywordPage> {
       const provisional = options?.provisional === true;
       return withRequestDeadline(deadline, async () => {
         const page = await prepareBookKeywords(ids, keywords, deadline, provisional);
         return {
           matches: page.matches,
           revalidate: () => withRequestDeadline(deadline, () => page.revalidate()),
+          revalidateBeforeReleaseCheck: (check) =>
+            withRequestDeadline(deadline, () => page.revalidateBeforeReleaseCheck(check)),
         };
       });
     },

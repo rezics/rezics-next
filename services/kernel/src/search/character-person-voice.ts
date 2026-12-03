@@ -3,6 +3,7 @@ import { holdsCurrentStatements } from './current-leaf.ts';
 import {
   MAX_RELATION_FACET_PROBES,
   subjectPartition,
+  type BookKeywordReleaseCheck,
   type IndexedStatement,
   type RelationFacetMatch,
   type RelationFacetProbe,
@@ -225,10 +226,15 @@ export type CharacterPersonSourceCut = Readonly<{
 export async function prepareCharacterPersonPage<Cut extends CharacterPersonSourceCut>(
   input: readonly RelationFacetProbe[],
   prepareMatch: (partition: number, probes: readonly RelationFacetProbe[]) => Promise<Cut | null>,
-  revalidateBookKeywords?: (cuts: readonly Cut[]) => Promise<boolean>,
+  revalidateBookKeywords?: (cuts: readonly Cut[], closingRelease?: BookKeywordReleaseCheck) => Promise<boolean>,
   /** Only under a shared native opening snapshot, with disclosure gated by subsequent revalidation. */
   useBookKeywordOpening = false,
-): Promise<Omit<RetainedRelationFacetPage, 'bounds'> & { bounds: readonly CharacterPersonWitnessPoolBound[] }> {
+): Promise<
+  Omit<RetainedRelationFacetPage, 'bounds' | 'revalidate'> & {
+    bounds: readonly CharacterPersonWitnessPoolBound[];
+    revalidate(closingRelease?: BookKeywordReleaseCheck): Promise<boolean>;
+  }
+> {
   // Own the input: caller mutation must not enlarge an already authorized page.
   const probes = structuredClone(input);
   const groups = new Map<number, Map<string, RelationFacetProbe[]>>();
@@ -270,10 +276,10 @@ export async function prepareCharacterPersonPage<Cut extends CharacterPersonSour
   const provenBookKeywords = cuts.length > 0 && appearances.length === 0 && cuts.every((cut) => cut.bookKeywordsProven);
   let matched = false;
   let retired = false;
-  const revalidate = async () => {
+  const revalidate = async (closingRelease?: BookKeywordReleaseCheck) => {
     if (retired || authorization.retired) return false;
     if (provenBookKeywords && revalidateBookKeywords) {
-      if (!(await revalidateBookKeywords(cuts))) retired = true;
+      if (!(await revalidateBookKeywords(cuts, closingRelease))) retired = true;
       return !retired;
     }
     for (const cut of retained)

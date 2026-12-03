@@ -12,7 +12,7 @@ import bookTerms from '../../src/semantic/search-candidate-terms.sql';
 import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
-import { withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
+import { createPool, withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { relationSource } from '../../src/semantic/search-relations.ts';
 import readBookKeywordPrefix from '../../src/semantic/search-book-keyword-prefix.sql';
@@ -22,9 +22,15 @@ import { prepareProjectionBuildSql } from '../../src/semantic/public-filter-proj
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { readPopulationProjection } from '../../src/search/public-filter-preparation-segment.ts';
 import { readStatementAs } from '../../src/semantic/statement-disclosure.ts';
-import { activeRelease, readRelease } from '../../src/semantic/definition-release-read.ts';
+import {
+  activeRelease,
+  createActiveRelationReleaseObserver,
+  readRelease,
+} from '../../src/semantic/definition-release-read.ts';
+import { checkHits } from '../../src/search/disclosure/check.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
+import { subjectSource } from '../../src/semantic/search-source.ts';
 import readRelationSubjects from '../../src/semantic/search-source-subjects.sql';
 import readSelectedProbes from '../../src/semantic/search-selected-probe-batch.sql';
 import writeSelectedProgress from '../../src/semantic/search-selected-progress.sql';
@@ -199,13 +205,17 @@ test('a shared Book keyword opening removes the provisional match read and still
   try {
     const tag = await f.create('skos:Concept');
     const property = 'schema:keywords';
-    const first = await f.create('schema:Book', { [property]: [statement(property, tag)] });
+    const wordCount = [statement('schema:wordCount', { amount: '+100001', unit: '1' })];
+    const first = await f.create('schema:Book', {
+      [property]: [statement(property, tag)],
+      'schema:wordCount': wordCount,
+    });
     const firstHome = partitionOf(routeOf(first)!);
     const otherKey = Array.from({ length: 16 }, (_, index) => `positive-keyword-book-${index}`).find((key) => {
       const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, key);
       return partitionOf(route) !== firstHome;
     })!;
-    const second = await f.create('schema:Book', {}, otherKey);
+    const second = await f.create('schema:Book', { 'schema:wordCount': wordCount }, otherKey);
     expect(partitionOf(routeOf(second)!)).not.toBe(firstHome);
     const { candidate } = await f.post(`/v1/subjects/${second}/candidates`, {
       statement: {
@@ -227,7 +237,7 @@ test('a shared Book keyword opening removes the provisional match read and still
     });
 
     const source = relationSource(f.db.pool, f.config.routeKey);
-    const observe = async (run: () => Promise<unknown>) => {
+    const observe = async <T>(run: () => Promise<T>) => {
       const reads = {
         all: 0,
         checkouts: 0,
@@ -301,6 +311,65 @@ test('a shared Book keyword opening removes the provisional match read and still
       expect(compact.reads.all).toBeLessThan(control.reads.all);
     }
 
+    const searchSource = subjectSource(f.db.pool, f.config.routeKey);
+    const terms = (await searchSource.readBookFilterCandidates!([first, second]))!;
+    const hits = [first, second].map((id) => {
+      const partition = partitionOf(routeOf(id)!);
+      const row = terms.get(partition)!.subjects.find((subject) => subject.id === id)!;
+      return { id, partition, securityRevision: row.securityRevision, matched: [] };
+    });
+    const runSearch = (pool = f.db.pool, wrapObserver = false, afterEvidence?: () => Promise<void>) => {
+      const deadline = Date.now() + 15_000;
+      const observer = createActiveRelationReleaseObserver(pool, deadline);
+      const current = afterEvidence
+        ? {
+            ...searchSource,
+            async prepareBookKeywords(...input: Parameters<NonNullable<typeof searchSource.prepareBookKeywords>>) {
+              const page = await searchSource.prepareBookKeywords!(...input);
+              return {
+                ...page,
+                async revalidateBeforeReleaseCheck(
+                  ...args: Parameters<NonNullable<typeof page.revalidateBeforeReleaseCheck>>
+                ) {
+                  const current = await page.revalidateBeforeReleaseCheck!(...args);
+                  if (current) await afterEvidence();
+                  return current;
+                },
+              };
+            },
+          }
+        : searchSource;
+      return checkHits(current, hits, new Map(), {
+        filter: {
+          and: [
+            { type: { in: ['schema:Book'] } },
+            { statement: { property, in: [tag] } },
+            { statement: { property: 'schema:wordCount', range: { gte: 100000, unit: '1' } } },
+          ],
+        },
+        relationProperties: [property],
+        allowDefiniteRelationNonmatches: true,
+        candidateTermsDeadline: deadline,
+        currentTextBatch: async (subjects) => subjects.map(() => true),
+        observeRelationRelease: wrapObserver ? () => observer() : observer,
+      });
+    };
+    const independent = await observe(() => runSearch(f.db.pool, true));
+    const shared = await observe(() => runSearch());
+    expect(shared.result.passed.map(({ hit }) => hit.id)).toEqual([first, second]);
+    expect(shared.result).toEqual(independent.result);
+    expect(independent.reads.definitions - shared.reads.definitions).toBe(1);
+    expect(independent.reads.checkouts - shared.reads.checkouts).toBe(1);
+    const otherPool = createPool(f.db.pool.options.connectionString!);
+    try {
+      const foreign = await observe(() => runSearch(otherPool));
+      expect(foreign.result).toEqual(independent.result);
+      expect(foreign.reads.definitions).toBe(independent.reads.definitions);
+      expect(foreign.reads.checkouts).toBe(independent.reads.checkouts);
+    } finally {
+      await otherPool.end();
+    }
+
     const retained = await prepare([first, second], true);
     expect(retained.matches).toEqual([true, true]);
     const disclose = (current: boolean) =>
@@ -333,6 +402,15 @@ test('a shared Book keyword opening removes the provisional match read and still
     const changed = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: original.head });
     await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
     expect(await reactivated.revalidate()).toBe(false);
+    let changedAfterEvidence = false;
+    const final = await runSearch(f.db.pool, false, async () => {
+      const current = (await activeRelease(f.db.pool))!;
+      const moved = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: current.head });
+      await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: moved.head });
+      changedAfterEvidence = true;
+    });
+    expect(changedAfterEvidence).toBe(true);
+    expect(final).toMatchObject({ passed: [], relationRejected: true });
 
     const beforeHiddenTag = await prepare([first, second], true);
     expect(beforeHiddenTag.matches).toEqual([true, true]);

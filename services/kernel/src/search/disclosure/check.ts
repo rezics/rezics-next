@@ -729,7 +729,11 @@ export async function checkHits<NativeHit extends Hit>(
       recordText(candidate, match);
     }
   }
-  if (sourceChanged || (retained && !(await retained.revalidate())) || (bookPage && !(await bookPage.revalidate())))
+  const revalidateBookKeywords = () =>
+    bookPage?.revalidateBeforeReleaseCheck && observeRelease && releaseBefore
+      ? bookPage.revalidateBeforeReleaseCheck({ opening: releaseBefore, observe: observeRelease })
+      : bookPage?.revalidate();
+  if (sourceChanged || (retained && !(await retained.revalidate())) || (bookPage && !(await revalidateBookKeywords())))
     return {
       passed: [],
       dropped: hits.length,

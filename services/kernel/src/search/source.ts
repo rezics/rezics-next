@@ -26,11 +26,19 @@ export type RelationFacetProbe = {
 /** `true` and `false` are definitive; `not_proven` is bounded witness uncertainty and never `false`. */
 export type RelationFacetMatch = boolean | 'not_proven';
 
+type ReleaseActivation = Readonly<{ digest: string; head: number }>;
+export type BookKeywordReleaseCheck = Readonly<{
+  opening: ReleaseActivation;
+  observe: () => Promise<ReleaseActivation | null>;
+}>;
+
 /** One shared positive keyword set over a retained window of Book originals. */
 export type RetainedBookKeywordPage = Readonly<{
   /** Provisional openings require a successful revalidation before disclosure. */
   matches: readonly RelationFacetMatch[];
   revalidate(): Promise<boolean>;
+  /** The caller must still observe and compare its opening activation before disclosure. */
+  revalidateBeforeReleaseCheck?(check: BookKeywordReleaseCheck): Promise<boolean>;
 }>;
 
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */

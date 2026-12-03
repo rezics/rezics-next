@@ -27,7 +27,7 @@ import {
   type DiscoveryKindDirectoryHttpPage,
 } from '../discovery-http.ts';
 import { createNativeSuggestionWorkContextReader } from '../suggestion-context-native.ts';
-import { activeRelease } from '../../semantic/definitions.ts';
+import { activeRelease, createActiveRelationReleaseObserver } from '../../semantic/definitions.ts';
 import type { AccessCheck } from '../../request/access.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -580,17 +580,7 @@ export function searchRoutes<App>(
             if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
             const ownerAccess: Access | undefined = routeAccess();
             if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-            const observeRelationRelease = async () => {
-              const active = await activeRelease(pool);
-              return active
-                ? {
-                    digest: active.digest,
-                    head: active.head ?? 0,
-                    release: active.release as import('@rezics/filter').FilterRelease,
-                    definitions: active.release,
-                  }
-                : null;
-            };
+            const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
             const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
             const { bookDisclosureChecked: _reportedByOwner, ...page } = discoveryHttpPage(
               await searchHttpExecute(nativeBody, () =>

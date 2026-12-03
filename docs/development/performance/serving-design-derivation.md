@@ -1343,6 +1343,16 @@ statement and its two deadline controls before the ordinary read. Installed fall
 and the resulting HTTP and permit times need a paired measurement.
 [Book anchor owner check](../../../services/kernel/test/semantic/public-filter-projection.test.ts)
 
+An all-positive Book keyword cut used to observe Definitions activation at its native close,
+then Discovery observed the same pointer immediately after closing its relation evidence.
+The last Discovery observation can validate both openings when the Definitions owner recognizes
+the exact observer on the same pool and the opening digest and activation head agree. All
+eligible evidence groups still close before that last observation. A different pool, inherited
+snapshot, foreign observer or unmatched opening keeps its native check. An activation that
+returns to the original digest still changes the head and withholds the page. In the local
+positive two-home control the shared close removes one activation SELECT and one pool checkout.
+[Native keyword disclosure control](../../../services/kernel/test/semantic/public-filter-projection.test.ts)
+
 With a verified Definitions body already in memory, the anonymous co-located Semantic card opening
 reads the active Definitions digest and head together with the public security revisions of the
 original page IDs. This removes one SQL submission and one bounded checkout before reading the card
