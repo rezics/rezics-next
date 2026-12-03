@@ -17,11 +17,12 @@ import {
 import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_CONTINUATION } from './canonical-generation-events.ts';
 import { activeRelease, readBaseReleases, readRelease } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 import { currentTerms } from './search-source-terms.ts';
 import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import anchors from './search-candidate-anchors.sql';
+import stableBookAnchors from './search-book-stable-anchors.sql';
 import oneHeader from './search-candidate-one-header.sql';
 import oneContent from './search-candidate-one-content.sql';
 import terms from './search-candidate-terms.sql';
@@ -184,6 +185,38 @@ export function searchCandidatePage(
     const homes = [...new Set(routes.map(partitionOf))];
     if (!ids.length) return new Map<number, CandidateSnapshot>();
     const inherited = currentReadSnapshot(pool);
+    if (!inherited && !properties && bookPositions) {
+      const expected = routes.map((route) => bookPositions.get(partitionOf(route)));
+      if (expected.every((cut) => cut !== undefined)) {
+        // The home, selector, redirect and public revision come from one statement.
+        // An incomplete cut still needs the original suffix and repair path.
+        const rows = await withReadStatement(
+          pool,
+          (client) =>
+            nativeSourceQuery(client, stableBookAnchors, {
+              routes,
+              subject_ids: ids,
+              epochs: expected.map(({ epoch }) => epoch),
+              positions: expected.map(({ position }) => position.toString()),
+            }),
+          deadline,
+        );
+        if (rows.length === ids.length) {
+          const snapshots = new Map<number, CandidateSnapshot>();
+          for (const row of rows) {
+            const snapshot = snapshots.get(row.home) ?? {
+              partition: row.home,
+              position: BigInt(row.position),
+              epoch: row.epoch,
+              subjects: [],
+            };
+            snapshot.subjects.push(candidateSubject(row));
+            snapshots.set(row.home, snapshot);
+          }
+          return snapshots;
+        }
+      }
+    }
     const result = await withReadTransaction(
       pool,
       async (client) => {

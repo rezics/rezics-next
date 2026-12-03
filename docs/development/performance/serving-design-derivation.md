@@ -1330,6 +1330,19 @@ an advanced Rating revision with the same displayed number withholds the page be
 The installed paired request still needs its latency and occupied leases measured.
 [Composed Search control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
 
+The ordinary Book window needs one fresh Subject anchor cut after keyword evidence and another
+after hydration. At each cut, a keyed statement can read the live home, selection readiness,
+public Subject revision and redirect at once when every home is still active at the accepted
+epoch and position. Keep the two statements independent across the intervening work. If an
+address is missing, the selector is pending, or a home moved, use the ordinary exact read and
+its notification suffix and recovery rules. The stable case uses three submissions per cut,
+including setting and restoring the database statement deadline. The previous path used six.
+The private PostgreSQL control prices those submissions and exercises unready selectors, moved
+homes, differing epochs, harmless notifications and withdrawal. A probe that falls back adds a
+statement and its two deadline controls before the ordinary read. Installed fallback frequency
+and the resulting HTTP and permit times need a paired measurement.
+[Book anchor owner check](../../../services/kernel/test/semantic/public-filter-projection.test.ts)
+
 With a verified Definitions body already in memory, the anonymous co-located Semantic card opening
 reads the active Definitions digest and head together with the public security revisions of the
 original page IDs. This removes one SQL submission and one bounded checkout before reading the card

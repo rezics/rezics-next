@@ -42,45 +42,102 @@ import {
 } from './support/public-filter-source.ts';
 
 test('native Book card anchors ignore only complete standalone publication notifications', async () => {
-  const f = await fixture({ bookSearchFacets: true });
+  const f = await fixture({ isolated: true, bookSearchFacets: true });
   try {
     const id = await f.create('schema:Book');
+    const other = await f.create('schema:Book');
     const home = partitionOf(routeOf(id)!);
-    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {
-      throw new Error('Book selection must already be ready');
+    const repairs: string[] = [];
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async (_, pending) => {
+      repairs.push(pending.id);
     });
     const first = (await reader.readBookFilterCandidates([id]))!.get(home)!;
     const before = new Map([[home, { epoch: first.epoch!, position: first.position }]]);
     let suffixReads = 0;
-    const read = () =>
+    let commands = 0;
+    const read = (baseline = before, ids = [id]) =>
       withQueryAccounting(
         {
           connection: (dispatch) => dispatch(),
           query(sql, _values, dispatch) {
+            commands++;
             if (sql === readProjectionSuffix.sql) suffixReads++;
             return dispatch();
           },
         },
-        async () => (await reader.readAnchors([id], readContext().deadline, before)).get(home)!,
+        () => reader.readAnchors(ids, readContext().deadline, baseline),
       );
-    const stable = await read();
+    const stable = (await read()).get(home)!;
     expect(stable.position).toBe(first.position);
     expect(stable.epoch).toBe(first.epoch);
+    expect(stable.subjects).toEqual([
+      {
+        id,
+        type: 'schema:Book',
+        visibility: 'visible',
+        redirect: null,
+        securityRevision: first.subjects[0]!.securityRevision,
+      },
+    ]);
     expect(suffixReads).toBe(0);
+    expect(commands).toBe(3);
+    expect((await read(before, [id, id])).get(home)).toEqual(stable);
+    expect(commands).toBe(6);
+
+    const found = (await reader.readBookFilterCandidates([other, id]))!;
+    const expected = new Map(
+      [...found].map(([partition, { epoch, position }]) => [partition, { epoch: epoch!, position }]),
+    );
+    const paired = await read(expected, [other, id]);
+    expect(commands).toBe(9);
+    expect([...paired.values()].flatMap(({ subjects }) => subjects.map((subject) => subject.id))).toEqual([other, id]);
+
+    let missingHome = (home + 1) % 4096;
+    if (partitionOf(routeOf(other)!) === missingHome) missingHome = (home + 2) % 4096;
+    const missing = newId(missingHome * 16);
+    const empty = (await reader.readBookFilterCandidates([missing]))!.get(missingHome)!;
+    const both = new Map([...before, [missingHome, { epoch: empty.epoch!, position: empty.position }]] as const);
+    const withMissing = await read(both, [missing, id]);
+    expect(withMissing.get(home)).toEqual(stable);
+    expect(withMissing.get(missingHome)).toEqual(empty);
+    const differentEpoch = new Map([[home, { ...before.get(home)!, epoch: first.epoch! + 1 }]]);
+    const beforeDifferentEpoch = commands;
+    expect((await read(differentEpoch)).get(home)).toEqual(stable);
+    expect(commands).toBeGreaterThan(beforeDifferentEpoch + 3);
+    expect(suffixReads).toBe(0);
+
+    await f.db.admin.query('UPDATE semantic.search_selection_state SET ready=false WHERE route=$1 AND subject_id=$2', [
+      routeOf(id),
+      id,
+    ]);
+    try {
+      await expect(read()).rejects.toMatchObject({ reason: 'contention', partition: home });
+      expect(repairs).toEqual([id]);
+    } finally {
+      await f.db.admin.query('UPDATE semantic.search_selection_state SET ready=true WHERE route=$1 AND subject_id=$2', [
+        routeOf(id),
+        id,
+      ]);
+    }
     await runCommand(f.db.pool, { partition: home }, async (tx) => ({
       value: null,
       events: await canonicalGenerationAnnouncement(tx, home, false),
     }));
     const continuation = { type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } };
     await runCommand(f.db.pool, { partition: home }, async () => ({ value: null, events: [continuation] }));
-    const continued = await read();
+    const continued = (await read()).get(home)!;
     expect(continued).toEqual({ ...stable, position: first.position + 2n, bookUnchangedSince: first.position });
     expect(suffixReads).toBe(1);
     await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw the Book card' });
-    const withdrawn = await read();
+    const withdrawn = (await read()).get(home)!;
     expect(withdrawn.position).toBeGreaterThan(continued.position);
     expect(withdrawn.bookUnchangedSince).toBeUndefined();
     expect(withdrawn.subjects[0]).toMatchObject({ id, visibility: 'hidden' });
+    await f.db.admin.query(
+      "UPDATE core.partition SET write_state='moved',moved_to='test-other-node' WHERE partition_no=$1",
+      [missingHome],
+    );
+    await expect(read(both, [missing, id])).rejects.toMatchObject({ reason: 'moved', partition: missingHome });
   } finally {
     await f.close();
   }
