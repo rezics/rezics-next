@@ -2280,6 +2280,9 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   const ownedGroups = new Map<number, NativeProcessOwnership>();
   const hostEnvironment: NodeJS.ProcessEnv = {
     ...environment,
+    // Staged preview resolves the public site key after the Worker bundle has been emitted.
+    TURNSTILE_SITE_KEY:
+      options.reportVerification?.siteKey ?? environment.TURNSTILE_SITE_KEY ?? (bundledClient ? '' : undefined),
     ...(options.economy?.auction ? { NODE_ENV: 'test' } : {}),
     NATIVE_WEB_STACK_HOST: '1',
     NATIVE_WEB_BUNDLED_CLIENT: bundledClient ? '1' : undefined,
