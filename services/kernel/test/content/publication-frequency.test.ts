@@ -42,6 +42,80 @@ async function publishedEvent(db: Pool, postId: string): Promise<CloudEvent> {
   };
 }
 
+test('measure the UTC boundary gap in native Board publication frequency review', async () => {
+  const base = await createReactionRelayBase();
+  const { pool } = base.system.database;
+  const boardId = base.mainBoardId;
+  const origin = Math.ceil(Date.now() / 60_000) * 60_000 + 60_000;
+  const cohorts = [
+    { name: 'aligned', times: [5, 10, 15, 20, 25, 30], bucketCounts: [6], withinMinute: true },
+    { name: 'crossMinute', times: [167, 172, 178, 182, 187, 191], bucketCounts: [3, 3], withinMinute: true },
+    { name: 'sparse', times: [300, 301, 302, 417, 418, 419], bucketCounts: [3, 3], withinMinute: false },
+    { name: 'cutoff', times: [480, 481, 482, 538, 539, 540], bucketCounts: [5, 1], withinMinute: false },
+  ] as const;
+  const observed: string[] = [];
+  const effect = createPublicationFrequencyEffect(pool, base.system.routeKey, async (signal) => {
+    observed.push(signal.id);
+  });
+
+  try {
+    const cohortsObserved: Record<string, { distinct: number; spanMs: number; buckets: number[] }> = {};
+    let alignedEvent: CloudEvent | undefined;
+    for (const cohort of cohorts) {
+      const events: CloudEvent[] = [];
+      for (const [index, seconds] of cohort.times.entries()) {
+        const at = new Date(origin + seconds * 1000).toISOString();
+        base.system.clock.setCommandTime(at);
+        const target = await base.createThread(boardId, `Ferry reading notes ${cohort.name} ${index + 1}`);
+        const event = await publishedEvent(pool, target.postId);
+        expect(event.time).toBe(at);
+        events.push(event);
+      }
+      const distinct = new Set(events.map((event) => event.subject)).size;
+      const times = events.map((event) => Date.parse(event.time!));
+      const first = Math.min(...times);
+      const last = Math.max(...times);
+      const spanMs = last - first;
+      expect(distinct).toBe(6);
+      expect(spanMs < 60_000).toBe(cohort.withinMinute);
+
+      if (cohort.name === 'aligned') {
+        alignedEvent = events.at(-1);
+        for (const event of events) await effect.run(event);
+      } else {
+        // Alternate cells and redeliver two exact events after their original arrival.
+        for (const index of [3, 0, 4, 1, 5, 2, 5, 0]) await effect.run(events[index]!);
+      }
+      const { rows } = await pool.query<{ count: number }>(
+        `SELECT cardinality(post_ids) AS count FROM content.publication_frequency_window
+         WHERE route=$1 AND board_id=$2 AND starts_at BETWEEN $3 AND $4
+         ORDER BY starts_at`,
+        [routeOf(boardId), boardId, new Date(Math.floor(first / 60_000) * 60_000), new Date(last)],
+      );
+      const buckets = rows.map(({ count }) => count);
+      expect(buckets).toEqual(cohort.bucketCounts);
+      cohortsObserved[cohort.name] = { distinct, spanMs, buckets };
+    }
+    expect(observed).toEqual([alignedEvent?.id]);
+
+    await pool.query(
+      `INSERT INTO access.resource_grant
+       (route,resource_id,subject_id,action,valid,transaction_id)
+       VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
+      [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
+    );
+    const list = await base.call('GET', `/v1/boards/${boardId}/moderation/publicationSignals`, {
+      bearer: base.other.bearer,
+    });
+    expect(list.response.status).toBe(200);
+    expect(list.value?.items.map((signal: { id: string }) => signal.id)).toEqual(observed);
+    expect(list.text).not.toContain('Ferry reading notes');
+    console.info('Publication frequency comparison:', JSON.stringify({ cohorts: cohortsObserved, nativeSignals: 1 }));
+  } finally {
+    await base.system.close();
+  }
+}, 120_000);
+
 test('rapid first publication is idempotent and separately visible to a current board moderator', async () => {
   const base = await createReactionRelayBase();
   try {
