@@ -1,10 +1,11 @@
 import type { Release } from '@rezics/definitions';
 import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
 import type { Pool, PoolClient } from 'pg';
+import type { Static } from 'typebox';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
+import { readUnaffectingProjectionSuffixes, type Envelope, type ProjectionSuffix } from '../events/log.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -17,6 +18,7 @@ import {
   type SubjectSource,
 } from '../search/source.ts';
 import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_CONTINUATION } from './canonical-generation-events.ts';
+import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED, type SEMANTIC_EVENTS } from './events.ts';
 import {
   activeRelease,
   ownsActiveRelationReleaseObserver,
@@ -50,6 +52,112 @@ type CandidateHeader = {
   securityRevision: string;
 };
 type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
+type BookBirth = { id: string; route: number; home: number; epoch: number; position: string };
+
+function unrelatedBookBirth(
+  { partition, epoch, position, events }: Envelope,
+  protectedIds: ReadonlySet<string>,
+): BookBirth | undefined {
+  const [created, ...effects] = events;
+  if (created?.type !== 'com.rezics.subject.created.v1' || !created.subject) return;
+  const id = created.subject;
+  const route = routeOf(id);
+  if (
+    route === null ||
+    partitionOf(route) !== partition ||
+    protectedIds.has(id) ||
+    (created.data as { id: string }).id !== id
+  )
+    return;
+
+  const keywordTargets = new Set<string>();
+  for (const event of effects) {
+    if (event.subject !== id) return;
+    if (event.type === LINKS_CHANGED) {
+      const { subject, revision, security_revision, changes } = event.data as Static<
+        (typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]
+      >;
+      if (subject !== id || revision !== 1 || security_revision !== 0) return;
+      for (const change of changes) {
+        const { property, present, target, statement } = change;
+        if (
+          property !== 'schema:keywords' ||
+          !present ||
+          !target ||
+          protectedIds.has(target) ||
+          change.context_id !== undefined ||
+          change.suppressed ||
+          change.project_outbound !== true ||
+          change.relation !== true
+        )
+          return;
+        keywordTargets.add(JSON.stringify([statement, target]));
+      }
+    } else if (event.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED) {
+      const { deltas } = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof SUBJECT_PAGE_DEPENDENCIES_CHANGED]>;
+      if (
+        deltas.some(
+          ({ subject, present, component, owner }) =>
+            subject.id !== id ||
+            subject.route !== route ||
+            !present ||
+            component.kind !== 'relation' ||
+            owner.kind !== 'subject' ||
+            owner.route !== routeOf(owner.key) ||
+            !keywordTargets.has(JSON.stringify([component.key, owner.key])),
+        )
+      )
+        return;
+    } else return;
+  }
+  return { id, route, home: partition, epoch, position: position.toString() };
+}
+
+async function bookAnchorsUnaffected(
+  client: PoolClient,
+  advances: readonly ProjectionSuffix[],
+  ids: readonly string[],
+  bookHeaders: boolean,
+): Promise<boolean> {
+  const protectedIds = new Set(ids);
+  const births: BookBirth[] = [];
+  const complete = await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
+    envelopes.every((envelope) => {
+      const { partition, events } = envelope;
+      const [event] = events;
+      if (events.length === 1 && event && event.subject === undefined) {
+        if (event.type === CANONICAL_GENERATION_CONTINUATION)
+          return (event.data as { after: number }).after === partition;
+        if (event.type === CANONICAL_GENERATION_COMMITTED)
+          return (event.data as { partition: number }).partition === partition;
+      }
+      // These events can populate the result set. This proof only covers the
+      // existing candidate anchors. Native rank and Source FINAL still close the page.
+      const birth = bookHeaders ? unrelatedBookBirth(envelope, protectedIds) : undefined;
+      if (!birth) return false;
+      births.push(birth);
+      return true;
+    }),
+  );
+  if (!complete || !births.length) return complete;
+  // Bind the envelope to the original authored creation. Imported Subjects
+  // can share the same creation event but do not initialize authored grants.
+  const verified = await client.query<{ id: string }>({
+    name: 'semantic_search_book_anchor_births_v1',
+    text: `SELECT s.subject_id::text AS id
+      FROM jsonb_to_recordset($1::jsonb) AS wanted(route integer, id uuid, home integer, epoch integer, position bigint)
+      JOIN semantic.subject s ON (s.route,s.subject_id)=(wanted.route,wanted.id)
+      JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1)
+      JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(wanted.home,r.recorded_transaction_id)
+      JOIN access.resource_initialization a ON (a.route,a.resource_id)=(s.route,s.subject_id)
+      WHERE s.type='schema:Book' AND (wanted.route >> 4)=wanted.home
+        AND r.kind='create' AND r.recorded_transaction_id=s.recorded_transaction_id
+        AND b.epoch=wanted.epoch AND b.position=wanted.position AND b.principal_kind='account'
+        AND a.resource_type='semantic.subject' AND a.creator_id=b.actor_account_id`,
+    values: [JSON.stringify(births)],
+  });
+  return verified.rows.length === births.length;
+}
 
 const bookTermReleases = new WeakMap<
   ReadonlyMap<number, SubjectSnapshot>,
@@ -322,17 +430,11 @@ export function searchCandidatePage(
           // emit the inventory cursor. Erasure always emits its own event in the same envelope.
           if (
             advances.length &&
-            (await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
-              envelopes.every(({ partition, events }) => {
-                const [event] = events;
-                if (events.length !== 1 || !event || event.subject !== undefined) return false;
-                // The log has already validated each typed payload against its registered schema.
-                if (event.type === CANONICAL_GENERATION_CONTINUATION)
-                  return (event.data as { after: number }).after === partition;
-                if (event.type === CANONICAL_GENERATION_COMMITTED)
-                  return (event.data as { partition: number }).partition === partition;
-                return false;
-              }),
+            (await bookAnchorsUnaffected(
+              client,
+              advances,
+              ids,
+              headers.length === ids.length && headers.every(({ type }) => type === 'schema:Book'),
             ))
           )
             for (const { partition, after } of advances) snapshots.get(partition)!.bookUnchangedSince = after;

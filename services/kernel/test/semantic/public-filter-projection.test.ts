@@ -6,6 +6,7 @@ import { runCommand } from '../../src/command/command.ts';
 import readProjectionSuffix from '../../src/events/read-projection-suffix.sql';
 import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-generation-delivery.ts';
 import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/canonical-generation-events.ts';
+import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
@@ -150,6 +151,73 @@ test('native Book card anchors ignore only complete standalone publication notif
       [missingHome],
     );
     await expect(read(both, [missing, id])).rejects.toMatchObject({ reason: 'moved', partition: missingHome });
+  } finally {
+    await f.close();
+  }
+});
+
+test('native Book anchors stay current across another qualified birth on the same home', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const facts = {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    };
+    const id = await f.create('schema:Book', facts);
+    const home = partitionOf(routeOf(id)!);
+    const reader = searchCandidatePage(f.db.pool, f.config.routeKey, async () => {});
+    const deadline = readContext().deadline;
+    const first = (await reader.readBookFilterCandidates([id], deadline))!.get(home)!;
+    const positions = new Map([[home, { epoch: first.epoch!, position: first.position }]]);
+    const before = (await reader.readAnchors([id], deadline, positions)).get(home)!;
+    const keywords = await relationSource(f.db.pool, f.config.routeKey).prepareBookKeywords([id], [tag], deadline);
+    expect(keywords.matches).toEqual([true]);
+
+    let suffix = 0;
+    function sameHomeKey() {
+      for (let tries = 0; tries < 65_536; tries++) {
+        const key = '11111111-0000-4000-9000-' + String(++suffix).padStart(12, '0');
+        if (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route) === home) return key;
+      }
+      throw new Error('Could not allocate a same-home fixture key');
+    }
+    await f.create('schema:Book', {}, sameHomeKey());
+    const born = await f.create('schema:Book', facts, sameHomeKey());
+    expect(partitionOf(routeOf(born)!)).toBe(home);
+    expect((await reader.readAnchors([id], deadline, positions)).get(home)).toEqual({
+      ...before,
+      position: first.position + 2n,
+      bookUnchangedSince: first.position,
+    });
+    expect(await keywords.revalidate()).toBe(true);
+
+    const includesBirth = (await reader.readAnchors([id, born], deadline, positions)).get(home)!;
+    expect(includesBirth.bookUnchangedSince).toBeUndefined();
+    expect(includesBirth.subjects.map(({ id }) => id)).toEqual([id, born]);
+
+    const birthPoint = [home, String(first.position + 2n), SUBJECT_PAGE_DEPENDENCIES_CHANGED];
+    const original = await f.db.admin.query<{ data: unknown }>(
+      'SELECT data FROM core.outbox WHERE (partition_no,position,type)=($1,$2,$3)',
+      birthPoint,
+    );
+    expect(original.rows).toHaveLength(1);
+    const unmatched = await f.db.admin.query(
+      `UPDATE core.outbox SET data=jsonb_set(data,'{deltas,0,component,key}',to_jsonb($4::text))
+       WHERE (partition_no,position,type)=($1,$2,$3)`,
+      [...birthPoint, newId(0)],
+    );
+    expect(unmatched.rowCount).toBe(1);
+    try {
+      expect((await reader.readAnchors([id], deadline, positions)).get(home)?.bookUnchangedSince).toBeUndefined();
+    } finally {
+      await f.db.admin.query('UPDATE core.outbox SET data=$4 WHERE (partition_no,position,type)=($1,$2,$3)', [
+        ...birthPoint,
+        JSON.stringify(original.rows[0]!.data),
+      ]);
+    }
+    await f.create('schema:Person', {}, sameHomeKey());
+    expect((await reader.readAnchors([id], deadline, positions)).get(home)?.bookUnchangedSince).toBeUndefined();
   } finally {
     await f.close();
   }
