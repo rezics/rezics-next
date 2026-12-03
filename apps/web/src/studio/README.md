@@ -15,6 +15,11 @@ Observed denial quarantines the device copy. Another account or authorization ep
 An offline page can only act on the device copy and closes it when connectivity returns. A remote revocation first
 becomes observable when a current server check is possible.
 
+The offline shell has a standalone client build. The Website publishes its JavaScript, styles and other assets at
+`/studio-offline/assets/` without adding a client entry to the Start manifest. Its scoped worker caches only that
+build's asset graph and the public shell. The worker's cache generation binds both the HTML and asset paths.
+[Asset packaging check](../../scripts/studio-offline-assets.test.ts)
+
 [Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. The shared verifier owns native
 browser evidence for disconnect, closed-page reopen, revision conflict, account switch and grant loss.
 

@@ -226,7 +226,7 @@ test('same-session exact case return rereads the captured queue and restores its
   expect(returned.order).toBe('oldest');
 });
 
-test('workbench rows open the exact report or appeal and catalogue stays on catalogue', () => {
+test('workbench rows open the exact report or appeal within each scope', () => {
   const reports = workbenchSearch({ board: boardId, realm: 'realm-1', queue: 'reports', cursor: 'page-2' });
   expect(workbenchRowHref({ kind: 'report', id: report.id }, reports)).toContain(`/moderation/cases/${report.id}`);
   expect(workbenchRowHref({ kind: 'report', id: report.id }, reports)).toContain('cursor=page-2');
@@ -237,7 +237,7 @@ test('workbench rows open the exact report or appeal and catalogue stays on cata
   expect(appealHref).toContain('cursor=appeal-cursor');
   expect(appealHref).toContain(`board=${encodeURIComponent(boardId)}`);
   expect(workbenchRowHref({ kind: 'report', id: report.id }, workbenchSearch({ scope: 'catalogue' }))).toBe(
-    '/moderation/catalogue',
+    `/moderation/catalogue?reportId=${encodeURIComponent(report.id)}`,
   );
   expect(workbenchQueueHref({ ...appeals, case: undefined })).not.toContain('case=');
 });

@@ -1,5 +1,9 @@
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import type { Plugin } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { build, type Plugin } from 'vite';
+import { clientModuleSelectorEsm } from './client-module-esm';
 
 const shell = '/studio-offline/';
 
@@ -52,44 +56,66 @@ self.addEventListener('fetch', (event) => {
 `.trim();
 }
 
-/** Emit a public shell and cache only its build-owned static asset graph. */
+async function buildOfflineShell(appRoot: string) {
+  const result = await build({
+    root: appRoot,
+    base: shell,
+    configFile: false,
+    appType: 'custom',
+    publicDir: false,
+    envDir: false,
+    logLevel: 'warn',
+    plugins: [react(), tailwindcss(), clientModuleSelectorEsm()],
+    build: {
+      write: false,
+      assetsInlineLimit: 0,
+      modulePreload: { polyfill: false },
+      rolldownOptions: { input: resolve(appRoot, 'src/studio/device-draft-offline-app.tsx') },
+    },
+  });
+  if (!('output' in result)) throw new Error('Expected one Studio offline build output');
+
+  const files = new Set(result.output.map(({ fileName }) => fileName));
+  const styles = new Set<string>();
+  const entries: string[] = [];
+  for (const file of result.output) {
+    if (!/^assets\/(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(file.fileName))
+      throw new Error(`Invalid Studio offline output path: ${file.fileName}`);
+    if (file.type !== 'chunk') continue;
+    if (file.isEntry) entries.push(file.fileName);
+    const css = file.viteMetadata?.importedCss ?? [];
+    const assets = file.viteMetadata?.importedAssets ?? [];
+    for (const dependency of [...file.imports, ...file.dynamicImports, ...css, ...assets]) {
+      if (!files.has(dependency)) throw new Error(`Studio offline output has an unpackaged dependency: ${dependency}`);
+    }
+    for (const path of css) styles.add(path);
+  }
+  const [main] = entries;
+  if (entries.length !== 1 || main === undefined) throw new Error('Expected one Studio offline script');
+
+  return {
+    files: result.output.map((file) => ({
+      fileName: shell.slice(1) + file.fileName,
+      source: file.type === 'chunk' ? file.code : file.source,
+    })),
+    main: shell + main,
+    styles: [...styles].map((path) => shell + path),
+  };
+}
+
+/** Package the isolated shell as assets so Start sees only the Website's client entry. */
 export function studioOfflineAssets(appRoot: string): Plugin {
-  let entry: string;
   return {
     name: 'rezics-studio-offline-assets',
     apply: 'build',
     applyToEnvironment: ({ name }) => name === 'client',
-    buildStart() {
-      entry = this.emitFile({
-        type: 'chunk',
-        id: resolve(appRoot, 'src/studio/device-draft-offline-app.tsx'),
-        name: 'studio-draft-offline',
-      });
-    },
     generateBundle: {
       order: 'post',
-      handler(_options, bundle) {
-        const main = this.getFileName(entry);
-        const files = new Set<string>();
-        const styles = new Set<string>();
-        function collect(name: string) {
-          if (files.has(name)) return;
-          const unit = bundle[name];
-          if (!unit || !/^assets\/[a-zA-Z0-9._/-]+$/.test(name)) throw new Error('Invalid Studio offline output path');
-          files.add(name);
-          if (unit.type !== 'chunk') return;
-          for (const css of unit.viteMetadata?.importedCss ?? []) {
-            collect(css);
-            styles.add(css);
-          }
-          for (const asset of unit.viteMetadata?.importedAssets ?? []) collect(asset);
-          for (const dependency of [...unit.imports, ...unit.dynamicImports]) collect(dependency);
-        }
-        collect(main);
-        this.emitFile({
-          type: 'asset',
-          fileName: shell.slice(1) + 'index.html',
-          source: `<!doctype html>
+      async handler() {
+        const { files, main, styles } = await buildOfflineShell(appRoot);
+        for (const file of files) this.emitFile({ type: 'asset', ...file });
+        const paths = [shell, ...files.map(({ fileName }) => '/' + fileName).sort()];
+        const document = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -98,19 +124,26 @@ export function studioOfflineAssets(appRoot: string): Plugin {
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src data: blob:; font-src 'self'; form-action 'none'; base-uri 'none'">
   <title>Draft on this device · REZICS</title>
-  ${[...styles].map((css) => `<link rel="stylesheet" href="/${css}">`).join('\n  ')}
-  <script type="module" src="/${main}"></script>
+  ${styles.map((css) => `<link rel="stylesheet" href="${css}">`).join('\n  ')}
+  <script type="module" src="${main}"></script>
 </head>
 <body>
   <div id="studio-offline"></div>
 </body>
 </html>
-`,
+`;
+        const cacheGeneration = createHash('sha256')
+          .update(JSON.stringify([document, paths]))
+          .digest('hex');
+        this.emitFile({
+          type: 'asset',
+          fileName: shell.slice(1) + 'index.html',
+          source: document,
         });
         this.emitFile({
           type: 'asset',
           fileName: shell.slice(1) + 'worker.js',
-          source: offlineWorker('rezics-studio-offline-' + main, [shell, ...[...files].map((file) => '/' + file)]),
+          source: offlineWorker('rezics-studio-offline-' + cacheGeneration, paths),
         });
       },
     },

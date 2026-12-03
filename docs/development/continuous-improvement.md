@@ -10,12 +10,19 @@ Coordinate any overlap with the standing Performance owner before changing its b
 
 ## Active and ready increments
 
-### CI-MOD-01 · Board signal disposition · P1
+### CI-MOD-01 · Board signal disposition · verified
 
 Community and Moderation owns the [Content signal](../../services/kernel/src/content/publication-frequency.md) and its
 Web queue. The review command, pending/history controls and generated contracts are on `dev` at `7717c80e2b4b`.
-Six focused Web cases passed. The native HTTP witness is being replayed after the Board visibility SQL fix. Close
-after exact disposition, current authority, idempotent replay and keyboard/phone navigation are verified.
+Six focused Web cases passed. The mounted HTTP case passed 47 assertions for precise disposition, replay and
+revoked authority. Public Storybook at `41e3a62d8248` passed eight desktop and phone cases with no accessibility
+violations. The physical keyboard and touch journeys preserved the receipt and queue destination.
+
+### CI-MOD-02 · Open the exact Catalogue report · P1
+
+Community and Moderation published the Workbench-to-Catalogue link and exact report read in 41e3a62d8248.
+Nineteen focused Web cases passed, covering exact identity, refresh, return and hidden Subject refusal.
+Verify the ordinary Workbench route opens the selected report and returns to its captured queue.
 
 ### CI-READ-01 · Exact quotation return · P1
 
@@ -31,9 +38,9 @@ Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 
 
 ### CI-WEB-03 · Production Studio offline asset entry · P0
 
-The original Studio device-draft owner is restoring the single Start entry while preserving the offline shell's
-static asset closure. On `mx6t32em-88f9e440`, Start rejected the main and offline chunks as two entries after
-transforming 22,853 modules. Reuse one complete build for the existing Hosted Book and Reader cases.
+The original Studio device-draft owner published the isolated asset bundle in `3cc423b4f13d`. Its focused pack
+probe verified one Start entry and 22 same-origin offline assets. One managed invocation on that exact source
+combines the production build, Hosted Book publication, Reader quote return and Studio offline recovery.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -45,6 +52,12 @@ regression passed and the real production client completed module transforms. Th
 The existing 06B owner will surface the already admitted occurrence note on the exact share landing. Verify
 distinct notes for duplicate work entries and no stale details after withdrawal. Coordinate a separate bounded
 read with Library if returning to the exact entry within the Collection requires it.
+
+### CI-QA-01 · Operable question and answer previews · P1
+
+Board and Thread owns the ordinary configured-board journey. The native question states, exact answer selection
+and mounted tests exist. Add routed Storybook coverage for filter, exact reply and return as a reader, and
+selection or replacement as the author. Verify desktop keyboard and phone without widening the Board gate.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -69,7 +82,18 @@ The [sharing study](../research/collection-occurrence-sharing-codex.md) landed a
 PeerTube demonstrates the value and limitations of returning to a list by position. Hypothesis demonstrates a
 useful standalone landing even when the source context cannot load. CI-COLL-01 carries the relevant findings.
 
-### CI-RESEARCH-04 · Multilingual Book return · dispatched
+### CI-RESEARCH-04 · Multilingual Book return · published
 
-The research owner is comparing how readers identify the language and version of a chapter when returning by
-share, bookmark or Continue. Current Hosted Book language and retained-release admission are the baseline.
+The [multilingual return study](../research/hosted-book-language-version-return-codex.md) is on `dev` at
+`d9760319e379`. Existing share, bookmark and Continue preserve exact bodies. An earlier release can look current
+when its chapter is still present in the current outline.
+
+### CI-READ-02 · Identify earlier released chapters · P1
+
+Reader owns the earlier-release cue on the ready online Book route. Reproduce the gap with two releases in the
+same chapter. Verify the selected body, language, focus and withdrawal boundary in the ordinary route.
+
+### CI-RESEARCH-05 · Publication burst observation · dispatched
+
+The research owner is comparing bounded activity windows and practical controls for missed multi-Board bursts,
+delayed events and duplicate delivery. The existing Content detector and human review authority are the baseline.

@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/hosted-book-language-version-return-codex.md",
+      "topic": "hosted-book-language-version-return",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/collection-occurrence-sharing-codex.md",
       "topic": "collection-occurrence-sharing",
       "researcher": "codex",

@@ -215,7 +215,10 @@ export function workbenchReadKey(search: WorkbenchSearch): string {
 /** Stable native case reference with the exact scoped page snapshot that listed it. */
 export function workbenchCaseHref(item: { kind: 'report' | 'appeal'; id: string }, search: WorkbenchSearch): string {
   const scope = workbenchScope(search);
-  if (scope.kind === 'catalogue') return '/moderation/catalogue';
+  if (scope.kind === 'catalogue') {
+    const path = '/moderation/catalogue';
+    return item.kind === 'report' ? `${path}?reportId=${encodeURIComponent(item.id)}` : path;
+  }
   if (scope.kind === 'container' && item.kind === 'report')
     return reportCaseHref(item.id, {
       container: scope.target,

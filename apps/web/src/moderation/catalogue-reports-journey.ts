@@ -62,7 +62,12 @@ export function createCatalogueReportsJourney({
   readSubject,
   action,
 }: CatalogueReportsJourneyOptions) {
-  const owner = createPrivateReaderLifetime(cache, initial, catalogueReportsReadKey(initial.cursor ?? undefined));
+  const initialReportId = initial.reportId ?? undefined;
+  const owner = createPrivateReaderLifetime(
+    cache,
+    initial,
+    catalogueReportsReadKey(initial.cursor ?? undefined, initialReportId),
+  );
   let result = initial.result;
   let reports = initial.result.state === 'loaded' ? initial.result.reports : [];
   let next = initial.result.state === 'loaded' ? initial.result.next : null;
@@ -191,9 +196,16 @@ export function createCatalogueReportsJourney({
     pageRecoveryLoading = true;
     publish();
     try {
-      const page = await readPage(cursor ? { cursor } : {});
+      const page = await readPage(
+        initialReportId === undefined ? (cursor ? { cursor } : {}) : { reportId: initialReportId },
+      );
       if (!owner.owns(ticket) || attempt !== pageGeneration) return;
-      if (page.cursor !== (cursor ?? null) || !(await owner.accepts(page))) return owner.retire();
+      if (
+        page.cursor !== (cursor ?? null) ||
+        (page.reportId ?? undefined) !== initialReportId ||
+        !(await owner.accepts(page))
+      )
+        return owner.retire();
       if (!owner.owns(ticket) || attempt !== pageGeneration) return;
       clearPage(page.result);
     } catch {

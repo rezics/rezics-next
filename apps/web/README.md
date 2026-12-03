@@ -2216,6 +2216,8 @@ reporter's own receipt. This is the consumer of Content's Subject-report contrac
 The existing native Subject-report owner supplies `subject_report.list` and `catalogue_report.list`; the
 interface follows that delivery. Catalogue inspection requires `moderation:read_reports` on the Global Context.
 Use newest-first native keyset pages of at most 50 reports, without board traversal or browser refill.
+Opening a Workbench catalogue case passes its exact report ID to this route. The route admits a single Subject
+report through the current native moderator inspection and keeps the captured Workbench visit in browser history.
 Keep submitted evidence separate from currently readable Subject content. Reuse native dismissal and Semantic's
 existing Subject visibility/takedown operations; never offer a Content appeal for a catalogue sanction.
 An admitted pending report can be dismissed even when its Subject is unavailable to the ordinary reader.
