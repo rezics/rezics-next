@@ -56,7 +56,13 @@ import { compileText } from './text.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { bookTargetBinding } from './book-page-controls.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
-import { INDEX_UUID_QUERY, createOpenSearch, OpenSearchError, type OpenSearch } from './opensearch.ts';
+import {
+  INDEX_UUID_QUERY,
+  createOpenSearch,
+  OpenSearchError,
+  SearchUnavailableError,
+  type OpenSearch,
+} from './opensearch.ts';
 import { completePhysicalShards, type PhysicalPitStats } from './physical-pit.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
 import { assertRetainedPitDeletions } from './erasure-pit.ts';
@@ -455,7 +461,7 @@ async function native(
   target: string,
 ): Promise<string> {
   requireValue(/^[a-z0-9][a-z0-9_-]{0,254}$/.test(target));
-  const metadata = await engine<Record<string, { settings: { index: { uuid: string } } }>>(
+  const metadata = await engine<Record<string, { settings?: { index?: { uuid?: unknown } } }> | null>(
     search,
     meter,
     context,
@@ -464,9 +470,10 @@ async function native(
     undefined,
     { query: INDEX_UUID_QUERY },
   );
-  if (Object.keys(metadata).length !== 1 || !metadata[target]?.settings.index.uuid)
+  const uuid = metadata?.[target]?.settings?.index?.uuid;
+  if (!metadata || Object.keys(metadata).length !== 1 || typeof uuid !== 'string' || !uuid)
     throw new Failure('binding_mismatch');
-  return metadata[target]!.settings.index.uuid;
+  return uuid;
 }
 function validateDefinition(definition: CustodyDefinition<PublicCanonicalCaptureInput>) {
   home(definition.source.partition);
@@ -1509,6 +1516,12 @@ export function createPublicFilterCustody(
   sourceBinding?: PublicFilterRepairSourceBinding,
 ): PublicFilterCustody {
   if (sourceBinding) repairSources.set(pool, sourceBinding);
+  type PitIdentityReader = {
+    context: PublicFilterConsumerContext;
+    meter: Meter;
+    answer: PromiseWithResolvers<string>;
+  };
+  const pitIdentityReads = new WeakMap<OpenSearch, Map<string, PitIdentityReader[]>>();
   const pending = new Set<Promise<unknown>>();
   let closed = false;
   function run<T>(
@@ -1532,6 +1545,65 @@ export function createPublicFilterCustody(
     pending.add(promise);
     void promise.finally(() => pending.delete(promise)).catch(() => {});
     return promise;
+  }
+  async function readRankedPitIdentity(
+    search: OpenSearch,
+    consumer: PublicFilterConsumer,
+    step: 'beforePit' | 'afterPit',
+    context: PublicFilterConsumerContext,
+    meter: Meter,
+  ): Promise<string> {
+    check(context);
+    const target = consumer.physicalTarget;
+    const key = JSON.stringify([step, target, consumer.incarnation]);
+    const reads = pitIdentityReads.get(search) ?? new Map<string, PitIdentityReader[]>();
+    pitIdentityReads.set(search, reads);
+    const waiting = reads.get(key);
+    if (waiting?.length === 16) return native(search, meter, context, target);
+    const answer = Promise.withResolvers<string>();
+    const reader = { context, meter, answer };
+    if (waiting) waiting.push(reader);
+    else {
+      const cohort = [reader];
+      reads.set(key, cohort);
+      setImmediate(() => {
+        // Freeze membership before dispatch. An in-flight read cannot cover a later arrival.
+        reads.delete(key);
+        void flushPitIdentity(search, target, cohort);
+      });
+    }
+    return answer.promise;
+  }
+  async function flushPitIdentity(search: OpenSearch, target: string, cohort: PitIdentityReader[]) {
+    const ready = cohort.filter(({ context, answer }) => {
+      if (context.deadline > Date.now()) return true;
+      answer.reject(new Failure('deadline'));
+      return false;
+    });
+    if (!ready.length) return;
+    const first = ready.reduce((a, b) => (a.context.deadline <= b.context.deadline ? a : b));
+    if (ready.length === 1) {
+      first.answer.resolve(native(search, first.meter, first.context, target));
+      return;
+    }
+    const shared = operationCost(pool, first.context);
+    const result = await native(search, shared, first.context, target).then<{ uuid: string }, { error: unknown }>(
+      (uuid) => ({ uuid }),
+      (error: unknown) => ({ error }),
+    );
+    const retry =
+      'error' in result &&
+      first.context.deadline <= Date.now() &&
+      (result.error instanceof SearchUnavailableError ||
+        (result.error instanceof Failure && result.error.reason === 'deadline'));
+    for (const [index, { context, meter, answer }] of ready.entries()) {
+      addCost(meter, bookCostShare(shared, index, ready.length));
+      if (context.deadline <= Date.now()) answer.reject(new Failure('deadline'));
+      else if ('uuid' in result) answer.resolve(result.uuid);
+      // A peer's shorter budget cannot retire this claim's independent read.
+      else if (retry) answer.resolve(native(search, meter, context, target));
+      else answer.reject(result.error);
+    }
   }
   function bookRows<I>(
     step: BindingStep,
@@ -2074,7 +2146,10 @@ export function createPublicFilterCustody(
               }
             },
           );
-          if (!batch) return native(search, meter, context, consumer.physicalTarget);
+          if (!batch)
+            return rankedOpen
+              ? readRankedPitIdentity(search, consumer, step, context, meter)
+              : native(search, meter, context, consumer.physicalTarget);
           const result = await batch;
           for (const k of Object.keys(meter) as (keyof Meter)[]) meter[k] += result.cost[k];
           if ('reason' in result) throw new Failure(result.reason);
