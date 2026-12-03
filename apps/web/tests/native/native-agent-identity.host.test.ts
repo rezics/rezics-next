@@ -1,4 +1,4 @@
-import { afterEach, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterEach, expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { SESSION_COOKIE } from '../../src/session/cookies.ts';
 import {
@@ -7,8 +7,7 @@ import {
   submitAccountOperation,
   type NativeAgentIdentityFixture,
 } from './native-agent-identity-fixture.ts';
-
-setDefaultTimeout(660_000);
+import { nativeTest } from './lifecycle.ts';
 
 let fixture: NativeAgentIdentityFixture | undefined;
 afterEach(async () => {
@@ -335,7 +334,7 @@ async function submitOrganizationWithFreshAuth(page: Page, accountId: string, em
   return attempts;
 }
 
-test('native agent identity, publication, handle forwarding and account operations stay bound to one account', async () => {
+async function verifyNativeAgentIdentity() {
   fixture = await createNativeAgentIdentityFixture();
   const f = fixture;
 
@@ -674,4 +673,10 @@ test('native agent identity, publication, handle forwarding and account operatio
   const deletedPage = await settledPage(f.anonymous, `${f.stack.web}/en/@${deletedHandle}`);
   expect(deletedPage?.status()).toBe(404);
   expect(await f.anonymous.locator('body').innerText()).not.toContain(deletedHandle);
-});
+}
+
+nativeTest(
+  'native agent identity, publication, handle forwarding and account operations stay bound to one account',
+  660_000,
+  verifyNativeAgentIdentity,
+);
