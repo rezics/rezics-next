@@ -498,6 +498,21 @@ passed at 1280 and 390 pixels. The active listing sent one confirmation for the 
 opened its receipt. The expired listing offered no purchase action and sent no command. Twelve focused
 Economy Web tests passed. [Purchase review](https://storybook.rezics.com/?path=/story/pages-economy-private--item-purchase-review)
 
+### CI-ECON-04 · Reopen the same fixed-price trade as buyer and seller · P1
+
+Fixed-price Market owns the installed two-viewer journey. The [native sale case](../../services/kernel/test/economy/market-native.test.ts)
+already recovers escrow, delivery and lost acknowledgement. Start from the ordinary Market under test-only grants,
+list one exact item generation, and buy it with test points. Replaying the original operation after response loss
+must lead both participants back to the same trade. Compare the delivered generation and one set of Wallet postings
+with the native result. A third viewer cannot read the receipt.
+
+### CI-ECON-05 · Read a finished sealed auction from each participant's account · P1
+
+Timed Auction owns the separate installed seller, winner and losing bidder readback. Read the same closed lot
+under the zero-fee test-point policy and compare exact item delivery, winner settlement and losing hold release.
+The receipt must remain private to its admitted audience. Reuse the native no-sale and late-cancel controls
+and the existing seller Storybook evidence. Coordinate shared test setup with Fixed-price Market.
+
 ### CI-WEB-02 · Base UI shim resolution · verified
 
 Fix `306d0aca6974` places the React shim alias in the installed Vite top-level resolver and changes the shared
