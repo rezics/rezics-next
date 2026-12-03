@@ -49,6 +49,7 @@ import { deLocalizeUrl, getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
 import { requestLanguages } from '../kernel/languages.ts';
+import { readWithin } from '../kernel/read-deadline';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { PageHeading } from '../shell/page-heading';
 import { localizedLabel } from './results.tsx';
@@ -70,12 +71,7 @@ import {
 } from './search-recovery';
 
 import { useSearchRetryFocus } from './search-retry-focus';
-import {
-  discoverySearchHref,
-  realmCatalogueSearchLoaderDeps,
-  searchUrlIntake,
-  type SearchLoaderDeps,
-} from './search-params';
+import { discoverySearchHref, realmCatalogueSearchLoaderDeps, type SearchLoaderDeps } from './search-params';
 import {
   isSearchResourceScope,
   parseSearchResourceScope,
@@ -85,7 +81,8 @@ import {
 } from './advanced-scope';
 import { applySearchFacetState, requestParams } from './search-application';
 import { validateSearchInput } from './search-query-input';
-import type { SearchPageData } from './search-query-contract';
+import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
+import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
 import { searchResourceScopeChanged } from './search-scope-restart';
 import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
@@ -417,10 +414,29 @@ export function SearchPage({
   const currentView = useRef(isCurrent);
   currentView.current = isCurrent;
   const locale = localeProp ?? getLocale();
+  const [presentation, setPresentation] = useState<{ owner: SearchPageData; value?: BookSearchPresentation }>();
+  useEffect(() => {
+    const pending = sourceData?.bookPresentation;
+    if (!overlay || !sourceData || !pending || !currentView.current()) return;
+    const controller = new AbortController();
+    const receive = (value?: BookSearchPresentation) => {
+      if (controller.signal.aborted || currentData.current !== sourceData || !currentView.current()) return;
+      setPresentation({ owner: sourceData, ...(value ? { value } : {}) });
+    };
+    // The first frame can arrive even if a later frame never reaches the client.
+    void readWithin(() => pending, controller.signal, searchReadTimeout).then(receive, () => receive());
+    return () => controller.abort();
+  }, [sourceData, overlay]);
+  const currentPresentation = presentation?.owner === sourceData ? presentation : undefined;
+  const presentationPending = Boolean(sourceData?.bookPresentation && !currentPresentation);
+  const presentedData = useMemo(
+    () => (sourceData && currentPresentation?.value ? { ...sourceData, ...currentPresentation.value } : sourceData),
+    [sourceData, currentPresentation],
+  );
   const [initialOptions, setInitialOptions] = useState<{ owner: SearchPageData; state: FacetState }>();
   const [invalidation, setInvalidation] = useState<{ owner: SearchPageData; state: SearchRecoveryState }>();
   useEffect(() => {
-    const requested = sourceData?.refinement?.deferred;
+    const requested = presentedData?.refinement?.deferred;
     if (!overlay || !requested || !sourceData?.queryState || !currentView.current()) return;
     const controller = new AbortController();
     const receive = (state: FacetState) => {
@@ -435,20 +451,20 @@ export function SearchPage({
         receive({ status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' }),
     );
     return () => controller.abort();
-  }, [sourceData, overlay, locale]);
+  }, [sourceData, presentedData, overlay, locale]);
   data = useMemo(
     () =>
-      sourceData && initialOptions?.owner === sourceData
-        ? applySearchFacetState(sourceData, initialOptions.state, locale)
-        : sourceData,
-    [sourceData, initialOptions, locale],
+      presentedData && initialOptions && initialOptions.owner === sourceData
+        ? applySearchFacetState(presentedData, initialOptions.state, locale)
+        : presentedData,
+    [presentedData, sourceData, initialOptions, locale],
   );
   if (data)
     data = searchPageForRecovery(
       data,
       invalidation && invalidation.owner === sourceData ? invalidation.state : data.recovery,
     );
-  const initialOptionsPending = Boolean(data?.refinement?.deferred && !data.refinement.initial);
+  const initialOptionsPending = presentationPending || Boolean(data?.refinement?.deferred && !data.refinement.initial);
   const [hydrated, setHydrated] = useState(false);
   const [filterSurface, setFilterSurface] = useState<'desktop' | 'mobile' | undefined>();
   const router = useRouter({ warn: false });
@@ -667,7 +683,7 @@ export function SearchPage({
   if (type)
     add(
       'type',
-      `${m.search_subject_type({}, options)}: ${label(data?.typeLabels, m.search_constraint_identity_kind_unavailable({}, options))}`,
+      `${m.search_subject_type({}, options)}: ${label(data?.typeLabels, presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_kind_unavailable({}, options))}`,
       {
         ...committedState,
         type: undefined,
@@ -741,7 +757,9 @@ export function SearchPage({
               ? m.search_resource_language({}, options)
               : label(
                   data?.conditionMetadata?.properties[property]?.labels,
-                  m.search_constraint_identity_property_unavailable({}, options),
+                  presentationPending
+                    ? m.candidate_loading({}, options)
+                    : m.search_constraint_identity_property_unavailable({}, options),
                 )
         }: ${
           property === RESOURCE_LANGUAGE_PROPERTY
@@ -759,7 +777,7 @@ export function SearchPage({
   for (const [property, range] of Object.entries(data?.ranges ?? {}))
     add(
       `range:${property}`,
-      `${label(data?.conditionMetadata?.properties[property]?.labels, m.search_constraint_identity_property_unavailable({}, options))}: ${
+      `${label(data?.conditionMetadata?.properties[property]?.labels, presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_property_unavailable({}, options))}: ${
         range.gte === undefined ? '…' : `≥ ${range.gte}`
       } – ${range.lte === undefined ? '…' : `≤ ${range.lte}`}${
         data?.conditionMetadata?.properties[property]?.datatype === 'quantity'
@@ -1365,7 +1383,9 @@ export function SearchPage({
               ))
             : [],
         )}
-      {!typeRefinementAvailable && draft.type && <input type="hidden" name="type" value={draft.type} />}
+      {(!typeRefinementAvailable || presentationPending) && draft.type && (
+        <input type="hidden" name="type" value={draft.type} />
+      )}
       {(kindDirectory || typeRefinementAvailable) && (
         <section
           aria-label={m.home_kind_label({}, options)}
@@ -1402,7 +1422,7 @@ export function SearchPage({
               }}
             />
           )}
-          {typeRefinementAvailable && (
+          {typeRefinementAvailable && !presentationPending && (
             <Field>
               <FieldLabel htmlFor={`${typeControlId}-${surface}`}>{m.search_subject_type({}, options)}</FieldLabel>
               <p className="text-sm text-muted-foreground">{m.search_subject_type_help({}, options)}</p>
@@ -1531,7 +1551,7 @@ export function SearchPage({
           />
         </section>
       )}
-      {statementRefinementAvailable ? (
+      {statementRefinementAvailable && !presentationPending ? (
         <details
           ref={advancedDetails}
           open={
@@ -1576,7 +1596,7 @@ export function SearchPage({
       ) : draft.condition ? (
         <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
       ) : null}
-      {!data?.conditionMetadata && (
+      {!presentationPending && !data?.conditionMetadata && (
         <a className={linkClass} href={hrefFor(committedState)}>
           {m.search_facet_retry({}, options)}
         </a>

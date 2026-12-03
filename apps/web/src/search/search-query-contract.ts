@@ -72,7 +72,14 @@ export type SearchPageData = {
   ratingPopulation?: string;
   ratingPopulations?: readonly RealmRatingPopulationOption[];
   ratingReadiness?: RealmRatingReadiness;
+  /** A checked public Book window can render before its display metadata settles. */
+  bookPresentation?: Promise<BookSearchPresentation | undefined>;
 };
+
+export type BookSearchPresentation = Pick<
+  SearchPageData,
+  'conditionMetadata' | 'typeLabels' | 'yearProperties' | 'refinement' | 'facetsAvailable' | 'resourceLanguage'
+>;
 
 export type SearchApplicationReader = Readonly<{
   owner: string;

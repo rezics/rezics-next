@@ -66,9 +66,13 @@ test.each([false, true])('ordinary catalogue Search overlaps display definitions
   expect(searches).toEqual(submitted);
 });
 
-test.each([undefined, 'retained-book-page'])(
-  'filtered Book dispatches with unresolved display definitions, cursor = %s',
-  async (cursor) => {
+test.each([
+  [undefined, true],
+  ['retained-book-page', true],
+  [undefined, false],
+] as const)(
+  'filtered Book first result with held display Definitions, cursor = %s, checked = %s',
+  async (cursor, checked) => {
     const release = Promise.withResolvers<typeof bundledRelease>();
     const searches: Array<Parameters<KernelClient['subjects']['$search']['post']>[0]> = [];
     const app = createSearchApplication({
@@ -87,7 +91,7 @@ test.each([undefined, 'retained-book-page'])(
                     hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book'),
                     applicability: { type: 'all', statement: 'all' },
                     next: cursor ? null : 'retained-book-page',
-                    bookDisclosureChecked: true,
+                    ...(checked ? { bookDisclosureChecked: true } : {}),
                   },
                 };
               },
@@ -108,12 +112,32 @@ test.each([undefined, 'retained-book-page'])(
       }),
       { signal: new AbortController().signal },
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    const early = await Promise.race([page, new Promise<undefined>((resolve) => setImmediate(resolve))]);
     const submitted = searches.slice();
     release.resolve(bundledRelease);
-    expect(await page).toMatchObject({
+    const shown = await page;
+    expect(shown).toMatchObject({
       discovery: { status: 'ready', page: { next: cursor ? null : 'retained-book-page' } },
     });
+    if (checked) {
+      expect(early).toBe(shown);
+      expect(early?.conditionMetadata).toBeUndefined();
+      expect(early?.discovery).toMatchObject({
+        status: 'ready',
+        page: { hits: discoveryExample.hits.filter(({ key }) => key.kind === 'schema:Book') },
+      });
+      const presentation = await early?.bookPresentation;
+      expect(presentation).toMatchObject({
+        facetsAvailable: true,
+        conditionMetadata: { properties: { 'schema:wordCount': expect.anything() } },
+        refinement: { deferred: expect.arrayContaining([{ property: 'schema:keywords', size: 10 }]) },
+      });
+      expect(presentation).not.toHaveProperty('discovery');
+    } else {
+      expect(early).toBeUndefined();
+      expect(shown.conditionMetadata).toBeDefined();
+      expect(shown.bookPresentation).toBeUndefined();
+    }
     expect(submitted).toHaveLength(1);
     if (cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
     else expect(submitted[0]).toMatchObject({ emptyRecovery: false });

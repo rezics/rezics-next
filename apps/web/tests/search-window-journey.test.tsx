@@ -3,6 +3,8 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import type { SearchPageData } from '../src/search/search';
+import type { BookSearchPresentation } from '../src/search/search-query-contract';
+import type { MatchEvidence } from '../src/search/match-evidence';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../src/search/search-input/intake';
 import { parseSearch, stringifySearch } from '../src/router-search';
@@ -16,6 +18,8 @@ import type { FacetState, RequestedFacet } from '../src/search/refinement/reques
 
 let checkedBook = false;
 let emptyBook = false;
+let delayBookPresentation = false;
+const presentations: (() => void)[] = [];
 const bookTag = '01a1a000-0000-7000-8000-000000000821';
 const facetReads: {
   data: { query: string; facets: RequestedFacet[]; conditions: { facetValues: Record<string, string[]> } };
@@ -67,6 +71,21 @@ mock.module('../src/search/search-query-options', () => ({
                   data: {
                     ...discoveryExample,
                     ...(checkedBook ? { bookDisclosureChecked: true } : {}),
+                    ...(delayBookPresentation && {
+                      hits: discoveryExample.hits
+                        .filter(({ key }) => key.kind === 'schema:Book')
+                        .map((hit) => ({
+                          ...hit,
+                          matchEvidence: {
+                            state: 'current',
+                            source: { id: hit.key.id, revision: 7 },
+                            query: '1'.repeat(64),
+                            reasons: [
+                              { field: 'title', language: 'en', text: 'Mira’s Atlas', spans: [{ start: 0, end: 4 }] },
+                            ],
+                          } satisfies MatchEvidence,
+                        })),
+                    }),
                     ...(asOf === undefined ? {} : { as_of: asOf, freshness: { state: 'current' } }),
                     next: emptyBook || params.cursor ? null : 'native-next',
                     ...(emptyBook && {
@@ -84,26 +103,38 @@ mock.module('../src/search/search-query-options', () => ({
                 }),
                 signal,
               );
+              const display: BookSearchPresentation | undefined = outcome.bookDisclosureChecked
+                ? {
+                    facetsAvailable: true,
+                    yearProperties: [],
+                    refinement: {
+                      key: 'book-refinement',
+                      properties: [
+                        {
+                          property: 'schema:keywords',
+                          mode: 'values',
+                          datatype: 'wikibase-item',
+                          labels: { en: 'Tags' },
+                          units: [],
+                        },
+                      ],
+                      deferred: [{ property: 'schema:keywords', size: 10 }],
+                    },
+                  }
+                : undefined;
               resolve({
                 ...searchUnavailablePage(params),
                 ...outcome,
-                ...(outcome.bookDisclosureChecked
+                ...(display
                   ? {
-                      facetsAvailable: true,
                       refinementApplicability: { type: 'all', statement: 'all' },
-                      refinement: {
-                        key: 'book-refinement',
-                        properties: [
-                          {
-                            property: 'schema:keywords',
-                            mode: 'values',
-                            datatype: 'wikibase-item',
-                            labels: { en: 'Tags' },
-                            units: [],
-                          },
-                        ],
-                        deferred: [{ property: 'schema:keywords', size: 10 }],
-                      },
+                      ...(delayBookPresentation
+                        ? {
+                            bookPresentation: new Promise<BookSearchPresentation>((complete) =>
+                              presentations.push(() => complete(display)),
+                            ),
+                          }
+                        : display),
                     }
                   : {}),
               });
@@ -253,7 +284,41 @@ afterEach(async () => {
   host.replaceChildren();
   checkedBook = false;
   emptyBook = false;
+  delayBookPresentation = false;
+  presentations.length = 0;
   facetReads.length = 0;
+});
+
+test('the checked Book overlay links the exact hit and pages before Definitions settles', async () => {
+  checkedBook = true;
+  delayBookPresentation = true;
+  const params = new URLSearchParams({
+    q: 'Mira',
+    type: 'schema:Book',
+    'f.schema:keywords': bookTag,
+    'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
+  });
+  await show(searchOverlayHref('/en', params, true));
+  const result = host.querySelector('[data-search-results]')!;
+  const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
+  expect(result.querySelector(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)).not.toBeNull();
+  expect(result.querySelector('mark')?.textContent).toBe('Mira');
+  expect(link('next')).not.toBeNull();
+  expect(presentations).toHaveLength(1);
+  expect(facetReads).toHaveLength(0);
+
+  await click('next');
+  await finish();
+  expect(reads[1]!.params.cursor).toBe('native-next');
+  expect(link('previous')).not.toBeNull();
+  expect(presentations).toHaveLength(2);
+  await act(async () => presentations[0]!());
+  expect(facetReads).toHaveLength(0);
+  await act(async () => presentations[1]!());
+  expect(facetReads).toHaveLength(1);
+  expect(reads).toHaveLength(2);
+  await act(async () => facetReads[0]!.finish({ status: 'refused', httpStatus: 403, code: 'forbidden' }));
+  expect(host.querySelector(`[data-search-results] a[href*="${book.key.id}"]`)).toBeNull();
 });
 afterAll(() => {
   window.happyDOM.abort();

@@ -13,6 +13,7 @@ import {
   readSearchOutcome,
   searchPageForRecovery,
   searchUnavailablePage,
+  type SearchOutcome,
   type SearchRecoveryState,
 } from './search-recovery';
 import { hasResultSearchIntent } from './search-intent';
@@ -25,6 +26,7 @@ import { searchRequiresCurrentReader, searchSessionLifetime } from './scoped-sea
 import type {
   SearchApplication,
   SearchApplicationContext,
+  BookSearchPresentation,
   SearchFacetValueLabel,
   SearchPageData,
   SearchRequestParams,
@@ -137,7 +139,6 @@ async function readSearch(
 ): Promise<SearchPageData> {
   const { signal, reader } = context;
   const queryState = requestParams(data);
-  const realmCatalogue = queryState.resourceScope?.kind === 'realm';
   const requiresCurrentReader = searchRequiresCurrentReader(queryState);
   if (requiresCurrentReader && (!reader || data.reader !== reader.owner))
     return { ...searchUnavailablePage(queryState), recovery: { status: 'session' } };
@@ -177,14 +178,72 @@ async function readSearch(
         : body
       : undefined;
   const earlyRequest = bookRequest ?? filteredBookRequest;
-  const [release, earlyOutcome] = await Promise.all([
-    Promise.resolve()
-      .then(() => adapters.readRelease())
-      .catch(() => undefined),
+  let definitionsSettled = false;
+  const definitions = (async () => {
+    try {
+      return await adapters.readRelease();
+    } catch {
+      return undefined;
+    } finally {
+      definitionsSettled = true;
+    }
+  })();
+  const earlyOutcome =
     earlyRequest && hasSearch
-      ? readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
-      : undefined,
-  ]);
+      ? await readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
+      : undefined;
+  const assembly = { adapters, data, context, queryState, languages, hasSearch, body, kernel, sendSearch };
+  if (data.deferBookFacets && filteredBookRequest && earlyOutcome?.bookDisclosureChecked && !definitionsSettled) {
+    const first = await assemblePage(assembly, undefined, earlyOutcome);
+    const bookPresentation = definitions
+      .then(async (release): Promise<BookSearchPresentation | undefined> => {
+        if (!release || signal.aborted) return undefined;
+        const page = await assemblePage(assembly, release, earlyOutcome);
+        return {
+          ...(page.conditionMetadata ? { conditionMetadata: page.conditionMetadata } : {}),
+          ...(page.typeLabels ? { typeLabels: page.typeLabels } : {}),
+          ...(page.refinement ? { refinement: page.refinement } : {}),
+          ...(page.resourceLanguage ? { resourceLanguage: page.resourceLanguage } : {}),
+          yearProperties: page.yearProperties,
+          facetsAvailable: page.facetsAvailable,
+        };
+      })
+      .catch(() => undefined);
+    const typeLabels = type && first.typeChoices.find((kind) => kind.id === type)?.labels;
+    return { ...first, ...(typeLabels ? { typeLabels } : {}), bookPresentation };
+  }
+  return assemblePage(assembly, await definitions, earlyOutcome);
+}
+
+async function assemblePage(
+  {
+    adapters,
+    data,
+    context,
+    queryState,
+    languages,
+    hasSearch,
+    body,
+    kernel,
+    sendSearch,
+  }: {
+    adapters: SearchApplicationAdapters;
+    data: SearchRequestParams;
+    context: SearchApplicationContext;
+    queryState: SearchLoaderDeps;
+    languages: string[];
+    hasSearch: boolean;
+    body: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
+    kernel: () => KernelClient;
+    sendSearch: Parameters<typeof readSearchOutcome>[1];
+  },
+  release: Release | undefined,
+  earlyOutcome: SearchOutcome | undefined,
+): Promise<SearchPageData> {
+  const { signal, reader } = context;
+  const type = data.type;
+  const realmCatalogue = queryState.resourceScope?.kind === 'realm';
+  const requiresCurrentReader = searchRequiresCurrentReader(queryState);
   const knownType = release && allowedType(release, type) ? type : undefined;
   const selectedSemanticKinds =
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;

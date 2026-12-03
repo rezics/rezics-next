@@ -1560,6 +1560,12 @@ query bindings and retired releases. Installed page latency and useful throughpu
 [Web dispatch control](../../../apps/web/tests/search-application.test.ts) ·
 [Native retained cursor control](../../../services/kernel/test/search/discovery-request-ownership.test.ts)
 
+If the Kernel confirms current disclosure while display Definitions are still pending, the overlay
+receives the ranked Book window in the first response frame. The later frame supplies only display
+metadata and the existing facet inputs. The current window owns that update and the independent
+facet read. A stalled or lost metadata frame leaves the checked links and cursor usable and exposes
+the existing metadata retry. Unchecked results still follow their original admission path.
+
 First compare the two paths with a delayed options response, a session or scope revocation before
 result disclosure, a release or ranked-cursor change, and an independent facet-cursor restart. Reject
 early page release if any of the old invalidations exposes an unauthorized or unproved result under the
