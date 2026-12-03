@@ -10,13 +10,13 @@ Coordinate any overlap with the standing Performance owner before changing its b
 
 ## Active and ready increments
 
-### CI-MOD-01 · Board signal disposition · P1
+### CI-MOD-01 · Board signal disposition · verified
 
 Community and Moderation owns the [Content signal](../../services/kernel/src/content/publication-frequency.md) and its
 Web queue. The review command, pending/history controls and generated contracts are on `dev` at `7717c80e2b4b`.
 Six focused Web cases passed. The mounted HTTP case passed 47 assertions for precise disposition, replay and
-revoked authority on B. Physical desktop keyboard and phone touch passed. The landmark fix is published;
-the accessibility replay on the updated Storybook artifact remains open.
+revoked authority. Public Storybook at `41e3a62d8248` passed eight desktop and phone cases with no accessibility
+violations. The physical keyboard and touch journeys preserved the receipt and queue destination.
 
 ### CI-MOD-02 · Open the exact Catalogue report · P1
 
@@ -38,10 +38,9 @@ Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 
 
 ### CI-WEB-03 · Production Studio offline asset entry · P0
 
-The original Studio device-draft owner is restoring the single Start entry while preserving the offline shell's
-static asset closure. On `mx6t32em-88f9e440`, Start rejected the main and offline chunks as two entries after
-transforming 22,853 modules. The runner selection probe routes Hosted Book, Reader quote return and Studio offline
-reopen through one production build. Accept all three browser outcomes against that artifact.
+The original Studio device-draft owner published the isolated asset bundle in `3cc423b4f13d`. Its focused pack
+probe verified one Start entry and 22 same-origin offline assets. One managed invocation on that exact source
+combines the production build, Hosted Book publication, Reader quote return and Studio offline recovery.
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -83,7 +82,18 @@ The [sharing study](../research/collection-occurrence-sharing-codex.md) landed a
 PeerTube demonstrates the value and limitations of returning to a list by position. Hypothesis demonstrates a
 useful standalone landing even when the source context cannot load. CI-COLL-01 carries the relevant findings.
 
-### CI-RESEARCH-04 · Multilingual Book return · dispatched
+### CI-RESEARCH-04 · Multilingual Book return · published
 
-The research owner is comparing how readers identify the language and version of a chapter when returning by
-share, bookmark or Continue. Current Hosted Book language and retained-release admission are the baseline.
+The [multilingual return study](../research/hosted-book-language-version-return-codex.md) is on `dev` at
+`d9760319e379`. Existing share, bookmark and Continue preserve exact bodies. An earlier release can look current
+when its chapter is still present in the current outline.
+
+### CI-READ-02 · Identify earlier released chapters · P1
+
+Reader owns the earlier-release cue on the ready online Book route. Reproduce the gap with two releases in the
+same chapter. Verify the selected body, language, focus and withdrawal boundary in the ordinary route.
+
+### CI-RESEARCH-05 · Publication burst observation · dispatched
+
+The research owner is comparing bounded activity windows and practical controls for missed multi-Board bursts,
+delayed events and duplicate delivery. The existing Content detector and human review authority are the baseline.
