@@ -1,8 +1,29 @@
 import { isCalendarDate } from '@rezics/filter';
 import { SearchUnavailableError } from './opensearch.ts';
-import { SUBJECT_CANDIDATE_BATCH, subjectPartition, type IndexedSubject, type SubjectAnchor } from './source.ts';
+import {
+  SUBJECT_CANDIDATE_BATCH,
+  subjectPartition,
+  type BookSourcePosition,
+  type IndexedSubject,
+  type SubjectAnchor,
+  type SubjectAnchorSnapshot,
+} from './source.ts';
 
 export const REQUEST_SOURCE_KEYS = SUBJECT_CANDIDATE_BATCH;
+
+/** Compare the original home, including the exact epoch and bounded no-effect proof for a Book advance. */
+export function matchesSourceAnchorPosition(
+  after: Pick<SubjectAnchorSnapshot, 'position' | 'epoch' | 'bookUnchangedSince'>,
+  position: bigint | undefined,
+  book?: BookSourcePosition,
+): boolean {
+  if (!book) return after.position === position;
+  return (
+    book.position === position &&
+    after.epoch === book.epoch &&
+    (after.position === position || (after.position > book.position && after.bookUnchangedSince === position))
+  );
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

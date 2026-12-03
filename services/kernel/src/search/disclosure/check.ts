@@ -18,6 +18,7 @@ import {
 import { holdsCurrentStatements, holdsCurrentType } from '../current-leaf.ts';
 import { RequestSourceLifetime } from '../request-source-lifetime.ts';
 import {
+  matchesSourceAnchorPosition,
   REQUEST_SOURCE_KEYS,
   validateRequestSourceAnchors,
   validateRequestSourceSnapshot,
@@ -25,8 +26,10 @@ import {
 import {
   MAX_RELATION_FACET_PROBES,
   subjectPartition,
+  type BookSourcePositions,
   type IndexedSubject,
   type SubjectAnchor,
+  type SubjectAnchorSnapshot,
   type RelationFacetMatch,
   type RelationFacetProbe,
   type SubjectSource,
@@ -213,6 +216,7 @@ export async function checkHits<NativeHit extends Hit>(
     currentTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
     /** The caller's text and presentation use only the catalogue term projection. */
     candidateTermsDeadline?: number;
+    bookSourcePositions?: BookSourcePositions;
   },
 ): Promise<{
   passed: { hit: NativeHit; subject: IndexedSubject }[];
@@ -336,7 +340,9 @@ export async function checkHits<NativeHit extends Hit>(
   const bookMatches = new Map<string, RelationFacetMatch>();
   const relationAnchors = new Map<
     number,
-    { position: bigint; subjects: ReadonlyMap<string, SubjectAnchor & { statements?: IndexedSubject['statements'] }> }
+    Pick<SubjectAnchorSnapshot, 'position' | 'epoch' | 'bookUnchangedSince'> & {
+      subjects: ReadonlyMap<string, SubjectAnchor & { statements?: IndexedSubject['statements'] }>;
+    }
   >();
   const dispatches: (() => Promise<void>)[] = [];
   let dispatchSource = source;
@@ -609,11 +615,14 @@ export async function checkHits<NativeHit extends Hit>(
               };
             });
             if (!read.ok) return;
+            const originalBookPosition = relationAnchors.has(partition)
+              ? options?.bookSourcePositions?.get(partition)
+              : undefined;
             for (const id of chunk) {
               const before = subjects.get(id);
               const after = read.value.subjects.get(id);
               if (
-                positions.get(id) !== read.value.position ||
+                !matchesSourceAnchorPosition(read.value, positions.get(id), originalBookPosition) ||
                 after?.visibility !== before?.visibility ||
                 after?.redirect !== before?.redirect ||
                 after?.type !== before?.type ||
@@ -695,12 +704,12 @@ export async function checkHits<NativeHit extends Hit>(
     !hasInverse &&
     termIds.length <= REQUEST_SOURCE_KEYS
   ) {
-    const current = await source.readAnchors(termIds, options?.candidateTermsDeadline);
+    const current = await source.readAnchors(termIds, options?.candidateTermsDeadline, options?.bookSourcePositions);
     if (current.size !== groups.size) throw new Error('Incomplete relation candidate anchors');
     for (const [partition, group] of groups) {
       const snapshot = current.get(partition);
       const subjects = validateRequestSourceAnchors(snapshot, partition, [...group.ids]);
-      relationAnchors.set(partition, { position: snapshot!.position, subjects });
+      relationAnchors.set(partition, { ...snapshot!, subjects });
     }
   }
   for (const dispatch of dispatches) await dispatch();

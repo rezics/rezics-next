@@ -117,7 +117,8 @@ export type SubjectSnapshot = {
 
 export const SUBJECT_CANDIDATE_BATCH = 256;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
-export type BookSourcePositions = ReadonlyMap<number, Readonly<{ epoch: number; position: bigint }>>;
+export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
+export type BookSourcePositions = ReadonlyMap<number, BookSourcePosition>;
 export type SubjectAnchorSnapshot = Readonly<{
   partition: number;
   position: bigint;

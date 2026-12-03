@@ -599,18 +599,25 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   const closingBatches: string[][] = [];
   let denied: string | undefined;
   let changed: string | undefined;
+  let hydrated = false;
+  let advancedAnchor: SubjectAnchorSnapshot | undefined;
   source.prepareRelationFacets = async (probes) => ({
     bounds: [],
     match: async () => probes.map(({ property, value }) => property === 'schema:keywords' && value === tag),
     revalidate: async () => true,
   });
   source.readAnchors = async (keys, _deadline, baseline) => {
-    if (baseline) closingBatches.push([...keys]);
+    if (hydrated) closingBatches.push([...keys]);
     const entries = rows.filter((row) => keys.includes(row.id));
-    return new Map(
+    return new Map<number, SubjectAnchorSnapshot>(
       entries.map((row) => {
         const partition = subjectPartition(row.id);
-        const visible = baseline && row.id === changed ? { ...row, visibility: 'hidden' as const } : row;
+        if (baseline) expect(baseline.get(partition)).toEqual({ position: 3n, epoch: 1 });
+        if (advancedAnchor?.partition === partition) {
+          const { bookUnchangedSince, ...anchor } = advancedAnchor;
+          return [partition, baseline && bookUnchangedSince !== undefined ? { ...anchor, bookUnchangedSince } : anchor];
+        }
+        const visible = hydrated && row.id === changed ? { ...row, visibility: 'hidden' as const } : row;
         return [partition, { partition, position: 3n, epoch: 1, subjects: [visible] }];
       }),
     );
@@ -621,6 +628,7 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
       source,
       hydrate: unused,
       async hydrateCurrent(keys, context) {
+        hydrated = true;
         batches.push([...keys]);
         const summaries = await original.hydrate(keys, context);
         return new Map(keys.map((id) => [id, id === denied ? null : summaries.get(id)!]));
@@ -641,6 +649,7 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
     seen = new Set<string>(),
     window = candidates.slice(0, 2 * limit + 1),
   ) => {
+    hydrated = false;
     const windowTerms = new Map(
       window.map(({ key }) => {
         const home = subjectPartition(key.id);
@@ -689,7 +698,31 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   denied = undefined;
   changed = ids[40];
   await expect(read(20, true)).rejects.toMatchObject({ code: 'search_restart_required' });
-  expect(batches).toEqual([ids.slice(0, 21)]);
+  expect(batches.splice(0)).toEqual([ids.slice(0, 21)]);
+  changed = undefined;
+
+  const tail = rows[40]!;
+  const continued: SubjectAnchorSnapshot = {
+    partition: subjectPartition(tail.id),
+    position: 4n,
+    epoch: 1,
+    bookUnchangedSince: 3n,
+    subjects: [tail],
+  };
+  advancedAnchor = continued;
+  expect(await read(20, true)).toEqual(limited);
+  expect(batches.splice(0)).toEqual([ids.slice(0, 21)]);
+  const { bookUnchangedSince: _proof, ...unproved } = continued;
+  for (const invalid of [
+    unproved,
+    { ...continued, bookUnchangedSince: 2n },
+    { ...continued, epoch: 2 },
+    { ...continued, subjects: [{ ...tail, visibility: 'hidden' as const }] },
+  ]) {
+    advancedAnchor = invalid;
+    await expect(read(20, true)).rejects.toMatchObject({ code: 'index_not_ready' });
+  }
+  expect(batches).toEqual([]);
 });
 
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {

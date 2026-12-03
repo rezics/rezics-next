@@ -480,15 +480,18 @@ repeat the expensive path and cannot distinguish these cases.
 [Exact summary observation](../../../services/kernel/src/semantic/subject-reading-application.ts) ·
 [Exact disclosure tests](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts)
 
-The card recheck can now distinguish a canonical-generation recovery notification from a domain
-mutation. It retains the Source home epoch alongside the original Book terms. On a home advance,
+The relation and card rechecks can distinguish a canonical-generation recovery notification from a
+domain mutation. Both retain the Source home epoch alongside the original Book terms. On a home advance,
 the native reader examines one bounded, complete interval in the same snapshot as the card
 anchors. It accepts only standalone announcements of an already committed generation and scan
 continuations for that exact home. Stable homes need no outbox read. An epoch change, birth,
 revision, erasure, incomplete interval or unknown event still refuses the old card window. This
 exception covers the interval of the home check. FINAL still runs against the original PIT and
 Source coverage. That coverage checks privacy reductions and recorded population changes.
-The two original 409 receipts still do not identify their advancing command.
+The two original 409 receipts still do not identify their advancing command. The installed fixture
+had already observed the new Book on the selected physical index before starting its ranked polls.
+Those polls took about 1,342 ms of the 1,508 ms starting from durable acknowledgement and included
+two 250 ms waits after the 409 responses.
 [Bounded interval proof](../../../services/kernel/src/semantic/search-candidate-page.ts) ·
 [Pre-FINAL rendezvous](../../../services/kernel/src/search/discovery-service.ts)
 

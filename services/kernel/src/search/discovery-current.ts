@@ -26,12 +26,19 @@ import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { checkHits } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import {
+  matchesSourceAnchorPosition,
   REQUEST_SOURCE_KEYS,
   validateRequestSourceAnchors,
   validateRequestSourceSnapshot,
 } from './request-source-snapshot.ts';
 import { admitDiscoveryHit } from './discovery-http.ts';
-import type { IndexedSubject, SubjectSnapshot, SubjectSource } from './source.ts';
+import type {
+  BookSourcePosition,
+  BookSourcePositions,
+  IndexedSubject,
+  SubjectSnapshot,
+  SubjectSource,
+} from './source.ts';
 import { projectCharacterPersonContexts } from './character-person.ts';
 import { publicAliases } from './document-names.ts';
 import { chooseTexts, projectHit } from './hits.ts';
@@ -499,6 +506,9 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ? context.initialBookTerms
         : await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead);
     if (context.initialBookTerms && terms?.size !== partitioned(keys).size) unavailable();
+    const bookPositions = new Map<number, BookSourcePosition>();
+    for (const [partition, { epoch, position }] of context.initialBookTerms ?? [])
+      if (epoch !== undefined) bookPositions.set(partition, { epoch, position });
     await readCandidateHomes(
       semantic.map((candidate) => ({ id: candidate.key.id, candidate })),
       async (partition, group) => {
@@ -514,7 +524,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     const initialSource = (): SubjectSource => ({
       count: source.count.bind(source),
       ...(terms && source.readAnchors
-        ? { readAnchors: (ids: readonly string[]) => source.readAnchors!(ids, context.deadline) }
+        ? {
+            readAnchors: (ids: readonly string[], _deadline?: number, positions?: BookSourcePositions) =>
+              source.readAnchors!(ids, context.deadline, positions),
+          }
         : {}),
       ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
       ...(source.prepareBookKeywords ? { prepareBookKeywords: source.prepareBookKeywords.bind(source) } : {}),
@@ -577,6 +590,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
           allowDefiniteRelationNonmatches: true,
           candidateTermsDeadline: context.deadline,
         }),
+        ...(bookPositions.size && { bookSourcePositions: bookPositions }),
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
         ...(context.observeRelationRelease === undefined
           ? {}
@@ -686,18 +700,11 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       const keys = selectedSemantic.map(({ key }) => key);
       const anchorIds = [...new Set(keys.map(({ id }) => id))];
       const homes = partitioned(keys);
-      const bookPositions = new Map<number, { epoch: number; position: bigint }>();
-      if (context.initialBookTerms) {
-        for (const partition of homes.keys()) {
-          const before = context.initialBookTerms.get(partition);
-          if (before && before.epoch !== undefined)
-            bookPositions.set(partition, { epoch: before.epoch, position: before.position });
-        }
-      }
+      const closingBookPositions = new Map([...bookPositions].filter(([partition]) => homes.has(partition)));
       const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
       const finalAnchors = readAnchors
         ? await input.admitHomeRead(() =>
-            readAnchors(anchorIds, context.deadline, bookPositions.size ? bookPositions : undefined),
+            readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
           )
         : undefined;
       if (readAnchors && finalAnchors?.size !== homes.size) unavailable();
@@ -711,11 +718,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
             ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
             : await readSubjectHome(source, partition, ids);
           const baseline = snapshots.get(partition)!;
-          const epoch = bookPositions.get(partition)?.epoch;
-          const sameBookHome = epoch !== undefined && anchors?.epoch === epoch;
-          const continuationOnly =
-            sameBookHome && position > baseline.position && anchors?.bookUnchangedSince === baseline.position;
-          if ((epoch !== undefined && !sameBookHome) || (position !== baseline.position && !continuationOnly)) {
+          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))) {
             context.observeSubjectRefusal?.('subject_home_position_changed');
             throw new SearchOperationError('search_restart_required');
           }
