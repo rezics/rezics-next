@@ -216,12 +216,29 @@ A matched PostgreSQL control with a scripted OpenSearch refresh kept ordinary wi
 When the first reply was held, the original arm admitted nine of eighteen homes and the
 separate visibility arm admitted all eighteen. Both committed eighteen checkpoints.
 The same refresh coordinator issued three barriers in the original arm and two in the
-visibility arm. The check measures realized membership under that schedule. The installed
+visibility arm. With nine ordinary and nine visibility admissions, a frozen cohort can
+contain at most eighteen singleton homes. A 100 ms minimum between refresh starts bounds
+that path at 180 such Books/s per runner and generation even with free application,
+verification, and settlement. At a 10% Create share that is an optimistic ceiling of
+1,800 mixed arrivals/s for this singleton workload. Larger batches per home, alternate
+paths and a different worker topology require their own accounting. The check measures
+realized membership under the held schedule. The installed
 comparison still needs eligible-to-admitted delay, total admitted residence, cohort size,
 each native settlement, oldest pending age, exact public visibility and the cost to
 competing consumers. If that comparison reaches a different limit first, address the
 constrained stage using the measured work.
 [Matched visibility control](../../../.temp/book-visibility-admission/postgres.log)
+
+The ranked reader checks the transitions recorded when Discovery retains a copy
+intent and when that copy settles. Each write advances one of four
+physical-generation authority rows, so independent homes assigned to the same row
+serialize. Any wider partition needs to carry the same transition history, deletion
+floors and receiver witness in its PIT cuts. Before increasing read fanout, separate
+row wait from bulk, refresh and readback. Compare that wait with a bounded cohort of
+compatible retained effects that shares native readback and settlement while checking
+each original attempt and advancing only its own home checkpoint.
+[Book rank transition](../../../services/kernel/db/search/migrations/20261203073000_book_rank_pit_open_history.sql) ·
+[Discovery publisher](../../../services/kernel/src/search/account-discovery.ts)
 
 ### Installed comparison
 
