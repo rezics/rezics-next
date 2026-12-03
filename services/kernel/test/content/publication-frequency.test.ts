@@ -45,13 +45,11 @@ async function publishedEvent(db: Pool, postId: string): Promise<CloudEvent> {
 test('measure the UTC boundary gap in native Board publication frequency review', async () => {
   const base = await createReactionRelayBase();
   const { pool } = base.system.database;
-  const boardId = base.mainBoardId;
-  const origin = Math.ceil(Date.now() / 60_000) * 60_000 + 60_000;
   const cohorts = [
     { name: 'aligned', times: [5, 10, 15, 20, 25, 30], bucketCounts: [6], withinMinute: true },
-    { name: 'crossMinute', times: [167, 172, 178, 182, 187, 191], bucketCounts: [3, 3], withinMinute: true },
-    { name: 'sparse', times: [300, 301, 302, 417, 418, 419], bucketCounts: [3, 3], withinMinute: false },
-    { name: 'cutoff', times: [480, 481, 482, 538, 539, 540], bucketCounts: [5, 1], withinMinute: false },
+    { name: 'crossMinute', times: [47, 52, 58, 62, 67, 71], bucketCounts: [3, 3], withinMinute: true },
+    { name: 'sparse', times: [0, 1, 2, 117, 118, 119], bucketCounts: [3, 3], withinMinute: false },
+    { name: 'cutoff', times: [0, 1, 2, 58, 59, 60], bucketCounts: [5, 1], withinMinute: false },
   ] as const;
   const observed: string[] = [];
   const effect = createPublicationFrequencyEffect(pool, base.system.routeKey, async (signal) => {
@@ -59,18 +57,31 @@ test('measure the UTC boundary gap in native Board publication frequency review'
   });
 
   try {
-    const cohortsObserved: Record<string, { distinct: number; spanMs: number; buckets: number[] }> = {};
-    let alignedEvent: CloudEvent | undefined;
+    const scenarios = [];
     for (const cohort of cohorts) {
-      const events: CloudEvent[] = [];
-      for (const [index, seconds] of cohort.times.entries()) {
-        const at = new Date(origin + seconds * 1000).toISOString();
-        base.system.clock.setCommandTime(at);
-        const target = await base.createThread(boardId, `Ferry reading notes ${cohort.name} ${index + 1}`);
-        const event = await publishedEvent(pool, target.postId);
-        expect(event.time).toBe(at);
-        events.push(event);
-      }
+      const boardId =
+        cohort.name === 'aligned'
+          ? base.mainBoardId
+          : (await base.createRealmTarget(`Frequency comparison ${cohort.name}`, 'public')).boardId;
+      scenarios.push({ ...cohort, boardId, events: [] as CloudEvent[] });
+    }
+    // Interleave native writes by time to keep all scenarios inside the same Auth credential lifetime.
+    const origin = Math.ceil(Date.now() / 60_000) * 60_000;
+    const writes = scenarios
+      .flatMap((scenario) => scenario.times.map((seconds) => ({ scenario, seconds })))
+      .sort((a, b) => a.seconds - b.seconds);
+    for (const { scenario, seconds } of writes) {
+      const at = new Date(origin + seconds * 1000).toISOString();
+      await base.system.clock.setCommandTime(at);
+      const target = await base.createThread(scenario.boardId, `Ferry reading notes ${scenario.name}`);
+      const event = await publishedEvent(pool, target.postId);
+      expect(event.time).toBe(at);
+      scenario.events.push(event);
+    }
+
+    const cohortsObserved: Record<string, { distinct: number; spanMs: number; buckets: number[] }> = {};
+    for (const cohort of scenarios) {
+      const { boardId, events } = cohort;
       const distinct = new Set(events.map((event) => event.subject)).size;
       const times = events.map((event) => Date.parse(event.time!));
       const first = Math.min(...times);
@@ -79,13 +90,9 @@ test('measure the UTC boundary gap in native Board publication frequency review'
       expect(distinct).toBe(6);
       expect(spanMs < 60_000).toBe(cohort.withinMinute);
 
-      if (cohort.name === 'aligned') {
-        alignedEvent = events.at(-1);
-        for (const event of events) await effect.run(event);
-      } else {
-        // Alternate cells and redeliver two exact events after their original arrival.
-        for (const index of [3, 0, 4, 1, 5, 2, 5, 0]) await effect.run(events[index]!);
-      }
+      // The boundary cases receive out-of-order delivery and two exact replays.
+      const deliver = cohort.name === 'aligned' ? events : [3, 0, 4, 1, 5, 2, 5, 0].map((index) => events[index]!);
+      for (const event of deliver) await effect.run(event);
       const { rows } = await pool.query<{ count: number }>(
         `SELECT cardinality(post_ids) AS count FROM content.publication_frequency_window
          WHERE route=$1 AND board_id=$2 AND starts_at BETWEEN $3 AND $4
@@ -95,21 +102,22 @@ test('measure the UTC boundary gap in native Board publication frequency review'
       const buckets = rows.map(({ count }) => count);
       expect(buckets).toEqual(cohort.bucketCounts);
       cohortsObserved[cohort.name] = { distinct, spanMs, buckets };
+      await pool.query(
+        `INSERT INTO access.resource_grant
+         (route,resource_id,subject_id,action,valid,transaction_id)
+         VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
+        [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
+      );
+      const list = await base.call('GET', `/v1/boards/${boardId}/moderation/publicationSignals`, {
+        bearer: base.other.bearer,
+      });
+      expect(list.response.status).toBe(200);
+      expect(list.value?.items.map((signal: { id: string }) => signal.id)).toEqual(
+        cohort.name === 'aligned' ? [events.at(-1)!.id] : [],
+      );
+      expect(list.text).not.toContain('Ferry reading notes');
     }
-    expect(observed).toEqual([alignedEvent?.id]);
-
-    await pool.query(
-      `INSERT INTO access.resource_grant
-       (route,resource_id,subject_id,action,valid,transaction_id)
-       VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
-      [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
-    );
-    const list = await base.call('GET', `/v1/boards/${boardId}/moderation/publicationSignals`, {
-      bearer: base.other.bearer,
-    });
-    expect(list.response.status).toBe(200);
-    expect(list.value?.items.map((signal: { id: string }) => signal.id)).toEqual(observed);
-    expect(list.text).not.toContain('Ferry reading notes');
+    expect(observed).toEqual([scenarios[0]!.events.at(-1)!.id]);
     console.info('Publication frequency comparison:', JSON.stringify({ cohorts: cohortsObserved, nativeSignals: 1 }));
   } finally {
     await base.system.close();
