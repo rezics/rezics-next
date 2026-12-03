@@ -12,6 +12,7 @@ export function profilePage(
     profile?: Record<string, unknown>;
     activityStatus?: number;
     empty?: boolean;
+    accountOnly?: boolean;
   } = {},
 ): SubjectPageData {
   const source = structuredClone(options.verified ? recording : readerRecording);
@@ -41,6 +42,20 @@ export function profilePage(
           result.body.next = null;
         }
       }
+  }
+  if (options.accountOnly) {
+    // The current account page producer omits the Subject unless the account has a linked catalogue identity.
+    const document = page.document as CompositionDocument;
+    const account = page.account!;
+    const recorded = planReads(platformRegistry, document, { subject: page.subject, account });
+    const current = planReads(platformRegistry, document, { subject: null, account });
+    page.subject = null;
+    page.reads = Object.fromEntries(
+      Object.entries(current.nodes).flatMap(([id, key]) => {
+        const source = page.reads[recorded.nodes[id] ?? ''];
+        return source ? [[key, source]] : [];
+      }),
+    );
   }
   return page;
 }

@@ -23,6 +23,8 @@ const { continueAgentList } = await import('../src/features/pages/agent');
 const { threadHref } = await import('../src/threads/thread-href');
 const { isRecord } = await import('../src/features/pages/shared');
 const { m } = await import('../src/paraglide/messages.js');
+const { withPageVisitHost } = await import('./helpers/subject-render');
+const BoundPublicProfilePage = withPageVisitHost(PublicProfilePage);
 
 const accountId = '0192f3a0-6c1e-7b2a-8000-000000000001';
 const realmId = '0192f3a0-6c1e-7b2a-8000-000000000002';
@@ -308,7 +310,7 @@ function renderContributions(page: SubjectPageData, locale = 'en', admitted: str
   return renderToString(
     createElement(QueryClientProvider, {
       client: cache,
-      children: createElement(PublicProfilePage, {
+      children: createElement(BoundPublicProfilePage, {
         page,
         locale,
         base: `/${locale}/@${page.account!.handle}`,
@@ -347,6 +349,38 @@ function contributionSection(html: string, slot: string) {
 function renderedRows(html: string) {
   return [...html.matchAll(/<li\b[^>]*data-slot="list-row"[\s\S]*?<\/li>/g)].map(([row]) => row);
 }
+
+test('anonymous account-only privacy omits activity and unplanned Subject lists while a linked Subject failure offers Retry', async () => {
+  const publicViews = { posts: false, reviews: false, collections: false, realms: false };
+  const { subject, account, ...response } = profilePage({ accountOnly: true, profile: { publicViews } });
+  expect(subject).toBeNull();
+  const client = clientWith(async (request) => {
+    expect(request.headers.has('authorization')).toBe(false);
+    expect(await request.json()).toMatchObject({ target: { account: 'mira' } });
+    return Response.json({ ...response, account: account!.id });
+  });
+  const result = await loadPublicAccountJourney(client, { handle: 'mira', locale: 'en' });
+  if (result.kind !== 'page') throw new Error('Expected the ordinary public profile');
+  expect(result.publicRealms).toBe(false);
+  expect(result.tabs.map(({ view }) => view)).not.toContain('discussion');
+  const hidden = renderContributions(result.page);
+  expect(hidden).toContain('Mira Okabe');
+  for (const slot of ['account-posts', 'account-reviews', 'account-collections', 'collection-list', 'count', 'retry'])
+    expect(hidden).not.toContain(`data-slot="${slot}"`);
+  expect(hidden).not.toContain(m.subject_discussion());
+  expect(hidden).not.toContain(m.subject_section_failed());
+
+  const linked = profilePage({ verified: true, profile: { publicViews } });
+  const plan = planReads(platformRegistry, linked.document as CompositionDocument, {
+    subject: linked.subject,
+    account: linked.account!,
+  });
+  linked.reads[plan.nodes.lists!] = { status: 503, body: { code: 'dependency_unavailable' } };
+  const failed = contributionSection(renderContributions(linked), 'collection-list');
+  expect(failed).toContain(m.subject_section_failed());
+  expect(failed).toContain('data-slot="retry"');
+  expect(failed).not.toContain('data-slot="count"');
+});
 
 test('production contribution excerpts keep passive prose below the primary link and native controls independent without changing disclosure', () => {
   const page = clippedContributionPage();
