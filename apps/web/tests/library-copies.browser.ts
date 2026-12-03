@@ -1,15 +1,13 @@
-import { browserSessionToken } from './session-token';
 import { afterAll, expect } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import { slug } from '@rezics/definitions/slug';
+import type { LoanPage } from '@rezics/client';
 import { chromium, type Browser, type Page, type Request as BrowserRequest } from 'playwright';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { startDevServer } from './support/dev-server.ts';
 
 const app = join(import.meta.dir, '..');
-const timeout = 300_000;
 const clientId = 'rezics-website';
 const session = '__Host-rezics_session';
 const login = '__Host-rezics_login';
@@ -83,6 +81,8 @@ type Draft = {
 
 export const zebra: Subject = { id: edition, label: 'Zebra story', type: 'bf:Instance' };
 export const copies: StoredCopy[] = [];
+export const copyLoans: LoanPage['items'] = [];
+const loanBoundary = { calendar: 'gregorian', zone: 'UTC', today: '2030-01-01' } as const;
 let serial = 100;
 export function setSerial(value: number) {
   serial = value;
@@ -167,6 +167,7 @@ export function problem(status: number, code: string) {
 }
 export function reset() {
   calls.length = 0;
+  copyLoans.length = 0;
   refuseNextCopyWrite = false;
   seedDefault();
 }
@@ -349,12 +350,21 @@ const fake = Bun.serve({
         },
       });
     }
-    if (request.method === 'GET' && url.pathname === '/v1/copy-loans') {
+    const loanRoute = /^\/v1\/copy-loans\/([^/]+)$/.exec(url.pathname);
+    if (request.method === 'GET' && (loanRoute || url.pathname === '/v1/copy-loans')) {
+      const ownedLoans = copyLoans.filter(({ loan }) =>
+        copies.some((copy) => copy.id === loan.copyId && copy.accountId === accountId),
+      );
+      if (loanRoute) {
+        const item = ownedLoans.find(({ loan }) => loan.id === loanRoute[1]);
+        return item ? json({ item, boundary: loanBoundary }) : json(problem(404, 'not_found'), 404, true);
+      }
+      const history = url.searchParams.get('filter') === 'history';
       return json({
-        filter: url.searchParams.get('filter') === 'history' ? 'history' : 'open',
-        boundary: { calendar: 'gregorian', zone: 'UTC', today: '2030-01-01' },
+        filter: history ? 'history' : 'open',
+        boundary: loanBoundary,
         generation: 1,
-        items: [],
+        items: ownedLoans.filter(({ loan }) => (loan.state === 'returned' || loan.state === 'voided') === history),
         nextCursor: null,
       });
     }
