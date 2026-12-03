@@ -19,6 +19,10 @@ the shared Search section with its actual Realm identity, released facets and a 
 Browse and rating discovery open Search on the current Realm or Space page with the current Realm resource
 filter. The admitted home may supply the [standard search preset](../search/README.md#page-presets) alongside
 that scope. Search owns the draft, submitted fragment, conditions, facets, rating controls and recovery.
+Opening Search from a shared Catalogue fragment writes the resolved Catalogue view to the outer query before
+Search replaces the fragment. Browse links and the shared Realm search both keep that view and the existing
+outer parameters. A same-visit dismissal can recover the original anchor. A return from a Book has the same
+Catalogue view in its address and opens the list when Search closes.
 An empty scoped query opens all matching works. Native Search checks reader access when executing the
 query, including for verified anonymous readers.
 
