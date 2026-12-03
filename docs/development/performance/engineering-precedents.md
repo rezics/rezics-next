@@ -9,6 +9,24 @@ A published result is not a Rezics cost estimate. Keep the single-A workload (75
 
 ## Search: skip only candidates that cannot change the answer
 
+Open Library uses a Solr work index for ordinary catalogue search and lets callers
+project the fields they need. Its maintainers traced some large responses to
+rarely used list fields and narrowed the default projection. The index updater
+consumes change logs on a separate schedule. Its guide gives an approximately
+one-minute visibility expectation, and the public API publishes per-client limits
+of one or three requests per second. Those limits describe permitted demand.
+[Search API](https://openlibrary.org/dev/docs/api/search) ·
+[Projection change](https://blog.openlibrary.org/2025/01/16/api-search-json-performance-tuning/) ·
+[Index updater](https://docs.openlibrary.org/advanced/solr.html#expected-behavior-and-timings) ·
+[API limits](https://openlibrary.org/developers/api#rate-limits)
+
+Stanford SearchWorks publishes application page-load time and catalogue index
+response time as separate series. Use the same distinction in REZICS. Track
+time to the first usable filtered results, the next page and the readable detail
+alongside index and owner-query time. Compare throughput on REZICS with the same
+traffic, exact ranking and current-visibility contracts in both arms.
+[Stanford Libraries status](https://library-status.stanford.edu/)
+
 [Lucene block-max MAXSCORE](https://www.elastic.co/search-labs/blog/more-skipping-with-bm-maxscore) skips
 blocks that cannot beat the current threshold under the scoring function. [Meta Dragon](https://engineering.fb.com/2016/03/18/data-infrastructure/dragon-a-distributed-graph-query-engine/)
 indexes selected relationship constraints and orderings rather than loading large neighbor sets at the Web tier.
