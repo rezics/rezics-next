@@ -20,6 +20,7 @@ import {
 import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/selection.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
+import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
 import { answerQuestionAndReturn } from './question-reply-return.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -318,11 +319,19 @@ function questionInput(phone: boolean) {
   return { activate, typeText };
 }
 
-async function leaveQuestionRealm(page: Page, home: string, activate: (control: Locator) => Promise<void>) {
+async function leaveQuestionRealm(
+  page: Page,
+  home: string,
+  actor: 'alice' | 'bob',
+  activate: (control: Locator) => Promise<void>,
+) {
   await page.goto(home, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   const membership = page.getByRole('region', { name: 'Membership', exact: true });
   await activate(membership.getByRole('button', { name: 'Leave', exact: true }));
+  await waitForRealmMembership(stack, questionRealm.realmId, actor, 'none');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await membership.getByRole('button', { name: 'Join', exact: true }).waitFor({ state: 'visible' });
 }
 
@@ -354,6 +363,7 @@ async function runQuestionJourney() {
             web: origins.web,
             fixture: questionRealm,
             ...input,
+            waitForMembership: (expected) => waitForRealmMembership(stack, questionRealm.realmId, 'alice', expected),
             observeCreation: (boardId, title) => prepareThreadCreation(boardId, title, questionActors.aliceId),
             stage: mark,
           });
@@ -362,6 +372,7 @@ async function runQuestionJourney() {
             web: origins.web,
             fixture: questionRealm,
             activate: input.activate,
+            waitForMembership: (expected) => waitForRealmMembership(stack, questionRealm.realmId, 'bob', expected),
             stage: mark,
           });
           const recorded = await answerQuestionAndReturn({
@@ -378,8 +389,8 @@ async function runQuestionJourney() {
           evidence.push({ device, ...recorded, openingRevisionId: question.openingRevisionId });
           if (!phone) {
             mark('restore nonmember standing before the independent phone walk');
-            await leaveQuestionRealm(asker, home, input.activate);
-            await leaveQuestionRealm(responder, home, input.activate);
+            await leaveQuestionRealm(asker, home, 'alice', input.activate);
+            await leaveQuestionRealm(responder, home, 'bob', input.activate);
           }
         } finally {
           await responderContext.close();
