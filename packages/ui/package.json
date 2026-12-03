@@ -2,6 +2,12 @@
   "name": "@rezics/ui",
   "private": true,
   "type": "module",
+  "imports": {
+    "#emoji-picker-datasets": {
+      "rezics-studio-offline": "./src/components/emoji-picker-datasets-english.ts",
+      "default": "./src/components/emoji-picker-datasets.ts"
+    }
+  },
   "exports": {
     "./styles.css": "./src/styles.css",
     "./utils": "./src/utils.ts",

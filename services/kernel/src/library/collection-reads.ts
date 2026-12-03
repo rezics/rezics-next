@@ -58,6 +58,7 @@ import { resolveSubject } from './subject-anchor.ts';
 import { requireLibraryPresentation } from './domain-binding.ts';
 import collectionRead from './collection-reads-collection.sql';
 import { collectionDirectoryPagePlan, collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
+import memberContext from './collection-reads-member-context.sql';
 import memberPage from './collection-reads-members.sql';
 import copySelectionMembers from './collection-private-copy-selection.sql';
 import copiedFromCollection from './collection-copied-from.sql';
@@ -296,6 +297,8 @@ function actor(viewer: Actor): viewer is AccountActor {
 type ReadAccount = Pick<Account, 'route' | 'accountId' | 'kind' | 'state' | 'fenced' | 'minimumAuthnEpoch'>;
 
 const ANONYMOUS = { kind: 'anonymous' } as const;
+const MEMBER_CONTEXT_SIDE_LIMIT = 4;
+export const SHARED_MEMBER_CONTEXT_LIMIT = 2 * MEMBER_CONTEXT_SIDE_LIMIT + 1;
 
 function isPublicCuratedCopySource(row: StoredCollection): boolean {
   return row.visibility === 'public' && row.membershipKind === 'curated' && row.builtinKind === null;
@@ -373,6 +376,7 @@ export function createCollectionReads(
     listAccountCollections,
     listMembers,
     readSharedMember,
+    readSharedMemberContext,
     listMemberApplications,
     listAppliedMembers,
     readMembers,
@@ -1650,6 +1654,53 @@ export function createCollectionReads(
     );
     if (!member) throw notFound();
     return { collection: original.collection, member };
+  }
+
+  async function readSharedMemberContext(
+    collectionId: string,
+    memberId: string,
+    languages: readonly string[],
+    deadline: number,
+  ) {
+    const route = routeOf(collectionId);
+    if (route === null || routeOf(memberId) !== route) throw notFound();
+    const routeKey = dependencies.routeKey;
+    if (!routeKey) throw new ProblemError('dependency_unavailable');
+
+    const capture = async () => {
+      const source = await withReadableCollection(ANONYMOUS, collectionId, deadline, async (client, collection) => {
+        if (!isPublicCuratedCopySource(collection)) return null;
+        const rows = await memberContext.run(queryOf(client), {
+          route,
+          collection_id: collectionId,
+          member_id: memberId,
+          side_limit: MEMBER_CONTEXT_SIDE_LIMIT,
+        });
+        return rows.length
+          ? {
+              collection: { id: collection.id, title: collection.title, revision: collection.revision },
+              orderEpoch: collection.orderEpoch,
+              rows,
+            }
+          : null;
+      });
+      if (!source) throw notFound();
+      return source;
+    };
+
+    const original = await capture();
+    const members = await attachCollectionListFacts(
+      { pool, access, actor: ANONYMOUS, routeKey, deadline },
+      original.rows.map(memberView),
+      {
+        languages,
+        async revalidate() {
+          if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
+        },
+      },
+    );
+    if (!members.some((member) => member.id === memberId)) throw notFound();
+    return { collection: original.collection, anchorMemberId: memberId, members };
   }
 
   async function listMemberApplications(viewer: Actor, collectionId: string, memberId: string, deadline: number) {

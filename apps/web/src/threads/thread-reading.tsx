@@ -575,15 +575,13 @@ export function ThreadReading({
               }
             />
           ) : null}
-          {answerOwner ? (
-            <p
-              role="status"
-              data-slot="thread-answer-confirmation"
-              className={answerCommand.confirmation ? 'text-sm text-foreground' : 'sr-only'}
-            >
-              {answerCommand.confirmation}
-            </p>
-          ) : null}
+          <p
+            role="status"
+            data-slot="thread-answer-confirmation"
+            className={answerCommand.confirmation ? 'text-sm text-foreground' : 'sr-only'}
+          >
+            {answerCommand.confirmation}
+          </p>
           {answerFeedbackAtReply ? null : answerCommand.feedback}
           <ThreadActivity
             key={pageCallbackRevision}
