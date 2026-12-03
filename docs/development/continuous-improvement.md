@@ -99,9 +99,12 @@ member readback. [Discovery and existing-link acceptance](../research/collection
 The revised public Settings fixture passed the explicit save and readback at 1280 and 390 pixels.
 Source `26819a5889259` places the installed listing witness before unrelated organization checks. The
 managed run reached three browser sign-ins and exited 137 at its 8 GiB limit, with no Back verdict.
-`24ea4b44c4cb3` publishes the isolated case with the necessary owner and anonymous contexts. That case
-is ready for the ordinary Back replay. A separate source review found no Profile-listing reread on
-persisted pageshow. Chrome history restoration via BFCache remains unverified and has a distinct witness
+`24ea4b44c4cb3` publishes the isolated case with the necessary owner and anonymous contexts. B `mx77ohpq-3e02c905`
+on `86133bee9fb7` saved the owner's profile, seeded the public Collections and opened the named profile URL with
+HTTP 200 in an independent anonymous context. The expected public profile heading did not appear, so the run
+never reached Back, cursor withdrawal or direct reopening. Web owns the named-route diagnosis. A separate source
+review found no Profile-listing reread on persisted pageshow. Chrome history restoration via BFCache remains
+unverified and has a distinct witness
 requirement. [Browser restoration behavior](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
@@ -167,7 +170,7 @@ the fresh stage. An anonymous reader opened the frozen English and French chapte
 Planned, the native reads showed Bob's entry and withheld it from Alice, and Library Continue restored the
 same frozen French chapter and reading checkpoint. Source and cleanup were verified.
 
-### STUDIO-BOOK-CATALOGUE-BIND · Find a newly linked Book through its public Subject · P0
+### STUDIO-BOOK-CATALOGUE-BIND · Find a newly linked Book through its public Subject · verified
 
 Studio and Content published conditional catalogue binding in `9d30d099fde8`. The focused Web controller
 passed 14 assertions on exact draft targets and retry identity. Qualification starts with an
@@ -183,7 +186,10 @@ and save click, then timed out before the generic saved message. That invocation
 the revision receipt, anonymous read or activation. Studio owns the exact mounted write diagnosis.
 `a1abea484320` preserves an existing Text opening through the same exact revision precondition when saving
 Subjects. The focused Web adapter passed five tests and 55 assertions, including replay and body preservation.
-The cross-home installed case is ready to replay from that source.
+Managed B `mx77ohpq-3e02c905` on `86133bee9fb7` passed the named Book case. It observed the exact conditional
+Studio save with native 200, anonymous absence before activation, and the exact release, occurrence, revision,
+digest and chapter after activation. Source and teardown were verified. The independent Profile case in the same
+invocation failed before its history step.
 
 ### W38 · Reopen, share and withdraw an exact Knowledge revision · verified
 
@@ -266,6 +272,11 @@ a real cut, offline editing and a closed-page reopen. The revised installed witn
 mounted preparation and a saved bookmark before cutting transport. It requires the same address after the
 cut and checks the exact title and body after closing the authoring page.
 
+B `mx77d3dv-6b18aa9e` on `c4478cb92083` reached the standalone shell after closing the original authoring page.
+It unlocked the exact bookmark and read the same block with the saved first edit. The next suffix landed inside a
+wrapped paragraph after the witness used `End`. Studio owns the caret diagnosis. The epoch, second account,
+conflict and revocation checks were still ahead of that stop.
+
 ### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
 Studio published the focus handoff and draft names in `b2001b026ebf6` and the title/status text separator in
@@ -343,6 +354,22 @@ first reply's refresh replacing the reader while the second write was in flight.
 requests a current page read. The focused case displays both exact rows and checks session replacement. The
 next native receipt distinguishes a missing or hidden row from composer acknowledgement. Phone acceptance,
 historical revision and Answered Board return remain open.
+
+B `mx77d3dv-6b18aa9e` on `c4478cb92083` completed the desktop walk. Both replies on the phone returned native
+201, separately read back as 200, and appeared in the same reader. The asker accepted the first reply, observed
+the edited Post through the exact Unread Inbox return and found the Answered row with the correct Board window
+and anchor in its link. The touch activation then failed to show the expected Thread heading. The phone's
+historical revision and return are still open. Board and Thread own the touch activation diagnosis.
+
+### CI-KEYBOARD-01 · Keep narrow-page keyboard focus clear of the Shell · routed verified
+
+Chromium Tab and Shift+Tab on the public Question Board story at 390×844 and 320×650 produced 30 and 25 fully
+hidden content focus stops respectively. The Shell uses the live chrome bounds after a trusted Tab at phone
+width to scroll document controls clear. Source `e3f8b582e14f` is on `dev`. The public Storybook replay on
+`541e57685648` checked 121 stops per width and found the document controls clear in both directions. The
+intentional no-scroll focus check retained the document and nested scroll positions. The fixed Editor Bold
+button stayed covered in both directions. The Editor owner owns that toolbar placement in CI-KEYBOARD-02.
+[Question Board story](https://storybook.rezics.com/?path=/story/walks-community-question-board--author-accepts-and-replaces-answer)
 
 ### WEB-REALM-HOME-EMPTY · Find a discussion Board from an empty Realm feed · routed verified
 
@@ -523,8 +550,12 @@ Timed Auction owns the separate installed seller, winner and losing bidder readb
 under the zero-fee test-point policy and compare exact item delivery, winner settlement and losing hold release.
 The receipt must remain private to its admitted audience. Reuse the native no-sale and late-cancel controls
 and the existing seller Storybook evidence. Coordinate shared test setup with Fixed-price Market.
+
 The [independent managed Web case](../../apps/web/tests/native/README.md#settled-timed-auction-participant-readback)
-retains the selector and fixture boundary. The managed browser result is pending.
+is on `dev` at `541e57685648`. It uses the existing Market mount under an explicit auction grant, with an
+independently seeded test book and test-point funds. The ordinary Market reads the bid and settlement receipts
+and compares native item delivery and Wallet state. The focused Web adapter passed two tests and 24 assertions.
+The installed settlement run is pending.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
