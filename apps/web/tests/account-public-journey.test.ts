@@ -3,7 +3,14 @@ import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import {
+  planReads,
+  platformRegistry,
+  resolveView,
+  type CompositionDocument,
+  type PresentationProfile,
+} from '@rezics/composition';
+import platformProfile from '@rezics/composition/profiles/platform.json';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 
@@ -12,6 +19,7 @@ const settingsAmbient = createBrowserSettingsAmbient();
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { accountOf, viewIsPublic } = await import('../src/features/pages/account-read');
+const { accountCollectionWindowReading } = await import('../src/features/pages/account-profile-reading');
 const { loadPublicAccountJourney, pageProfile } = await import('../src/accounts/public-profile/page-read');
 const { readPublicRealms } = await import('../src/accounts/public-profile/read');
 const { PublicRealmsPage } = await import('../src/accounts/public-profile/view');
@@ -349,6 +357,96 @@ function contributionSection(html: string, slot: string) {
 function renderedRows(html: string) {
   return [...html.matchAll(/<li\b[^>]*data-slot="list-row"[\s\S]*?<\/li>/g)].map(([row]) => row);
 }
+
+test.each(['published', 'different account', 'withdrawn'] as const)(
+  'the shipped list-only Collections document uses the canonical overview when %s',
+  async (condition) => {
+    const canonicalHandle = 'canonical-reader';
+    const overview = profilePage({
+      profile: {
+        handle: canonicalHandle,
+        displayName: 'Canonical Reader',
+        publicViews: { posts: true, reviews: true, collections: condition !== 'withdrawn', realms: false },
+      },
+    });
+    const account = overview.account!;
+    const namedAccount = condition === 'different account' ? hiddenId : account.id;
+    const document = resolveView(
+      platformProfile as unknown as PresentationProfile,
+      { type: 'schema:Person' },
+      'collections',
+    )!.document;
+    expect(planReads(platformRegistry, document, { subject: overview.subject, account }).reads).toEqual({
+      r0: { kind: 'accountCollections', id: account.id, limit: 24 },
+    });
+    const cursor = 'native+opaque/=';
+    const namedRead = {
+      status: 200,
+      body: { collections: [{ id: realmId, title: 'Exact published collection' }], next: cursor },
+    };
+    const requestedViews: (string | undefined)[] = [];
+    const continuationRequests: URL[] = [];
+    const continued = { collections: [{ id: hiddenId, title: 'Exact continued collection' }], next: null };
+    const client = clientWith(async (request) => {
+      expect(request.headers.has('authorization')).toBe(false);
+      const url = new URL(request.url);
+      if (request.method === 'GET') {
+        continuationRequests.push(url);
+        return Response.json(continued);
+      }
+      expect(request.method).toBe('POST');
+      expect(url.pathname).toBe('/v1/pages:read');
+      const { target } = (await request.json()) as { target: { account: string; view?: string } };
+      expect(target.account).toBe('mira');
+      requestedViews.push(target.view);
+      return Response.json(
+        target.view === 'collections'
+          ? { ...overview, account: namedAccount, document, reads: { r0: namedRead } }
+          : { ...overview, account: account.id },
+      );
+    });
+    const result = await loadPublicAccountJourney(client, {
+      handle: 'mira',
+      locale: 'en',
+      view: 'collections',
+      ...(condition !== 'published' ? { cursor, search: `?keep=1&cursor=${encodeURIComponent(cursor)}` } : {}),
+    });
+    expect(requestedViews.sort()).toEqual(['collections', undefined]);
+    expect(continuationRequests).toHaveLength(0);
+    if (condition === 'different account') {
+      expect(result).toEqual({ kind: 'state', state: 'unavailable' });
+      return;
+    }
+    if (condition === 'withdrawn') {
+      expect(result).toEqual({ kind: 'redirect', redirectTo: '/en/@canonical-reader?keep=1' });
+      return;
+    }
+    if (result.kind !== 'page') throw new Error('Expected the admitted named Collections page');
+    expect(result.page.account).toEqual({ id: account.id, handle: canonicalHandle });
+    expect(pageProfile(result.page)).toMatchObject({
+      id: account.id,
+      handle: canonicalHandle,
+      displayName: 'Canonical Reader',
+      publicViews: { collections: true },
+    });
+    expect(result.page.reads).toEqual({ r0: namedRead });
+    expect(accountCollectionWindowReading(result.page)).toMatchObject({
+      accountId: account.id,
+      published: true,
+      admitted: true,
+      denied: false,
+    });
+    const rendered = contributionSection(renderContributions(result.page), 'account-collections');
+    expect(rendered).toContain('Exact published collection');
+    const next = await loadPublicAccountJourney(client, { handle: 'mira', locale: 'en', view: 'collections', cursor });
+    expect(continuationRequests).toHaveLength(1);
+    expect(continuationRequests[0]!.pathname).toBe(`/v1/accounts/${account.id}/collections`);
+    expect(Object.fromEntries(continuationRequests[0]!.searchParams)).toEqual({ view: 'BASIC', limit: '24', cursor });
+    if (next.kind !== 'page') throw new Error('Expected the admitted Collection continuation');
+    expect(next.page.account).toEqual(result.page.account);
+    expect(next.page.reads).toEqual({ r0: { status: 200, body: continued } });
+  },
+);
 
 test('anonymous account-only privacy omits activity and unplanned Subject lists while a linked Subject failure offers Retry', async () => {
   const publicViews = { posts: false, reviews: false, collections: false, realms: false };

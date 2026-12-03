@@ -35,7 +35,7 @@ import { subjectHref } from '../../subject/subject-href';
 import type { PageDocument } from './render';
 import { statementDocument } from './documents';
 import * as accounts from './account';
-import { accountOf } from './account-profile-reading';
+import { accountOf, type AccountProfile } from './account-profile-reading';
 import * as overview from './overview';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import { CharacterReadingBinding } from './character-reading-binding';
@@ -1108,6 +1108,7 @@ export function PageData({
   realm,
   cacheReader,
   account,
+  accountProfile,
   operator,
   base,
   document,
@@ -1157,6 +1158,7 @@ export function PageData({
   cacheReader?: string | null | undefined;
   /** The account of an agent page, and the address of its overview. */
   account?: { id: string; handle: string };
+  accountProfile?: AccountProfile | undefined;
   operator?: { id: string; handle: string | null; displayName: string | null };
   base?: string;
   document: PageDocument;
@@ -1308,9 +1310,11 @@ export function PageData({
           },
     );
   }
-  const profile = Object.entries(plan.reads).flatMap(([key, planned]) =>
-    planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
-  )[0];
+  const profile =
+    accountProfile ??
+    Object.entries(plan.reads).flatMap(([key, planned]) =>
+      planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
+    )[0];
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = primaryStatements;
   const firstSummary = nodesOfType(composition.content, 'Summary')[0];

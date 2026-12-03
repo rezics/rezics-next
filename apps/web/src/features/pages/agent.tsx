@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument, type PageRead, type View } from '@rezics/composition';
 import { requestLanguages } from '../../kernel/languages.ts';
 import { accountHref, canonicalRedirect } from '../../subject/load-subject';
-import { accountOf, pageProfile } from './account-profile-reading';
+import { accountOf, pageProfile, plannedAccountProfileSource } from './account-profile-reading';
 export { pageProfile } from './account-profile-reading';
 import { pageContext, type SubjectPageData } from './page-model';
 import { isRecord } from './shared';
@@ -71,7 +71,7 @@ export async function formerHandleRedirect(
  * it is, so the page is a subject page whichever agent it is. An unknown, reserved, deleted or invisible handle is
  * the same 404, and a handle the kernel refuses to read is the same missing page; neither echoes the handle.
  */
-export async function loadAgentPage(
+async function readAgentComposition(
   client: KernelClient,
   handle: string,
   view?: View | 'realms',
@@ -89,27 +89,41 @@ export async function loadAgentPage(
     };
     if (typeof data.account !== 'string') throw new Error('internal_error');
     const { account, subject, ...rest } = data;
-    const page = { ...rest, subject: subject ?? null, account: { id: account, handle } } as SubjectPageData;
-    const reads = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page)).reads;
-    const canonicalHandle = Object.entries(reads).flatMap(([key, read]) => {
-      if (read.kind !== 'account' || page.reads[key]?.status !== 200) return [];
-      const profile = accountOf(page.reads[key]?.body);
-      if (profile?.id !== account) return [];
-      const canonical = profile.handle;
-      return canonical ? [canonical] : [];
-    })[0];
-    if (!canonicalHandle) throw new Error('Account page has no current handle');
-    return {
-      kind: 'page',
-      page: {
-        ...page,
-        account: { id: account, handle: canonicalHandle },
-      },
-    };
+    return { kind: 'page', page: { ...rest, subject: subject ?? null, account: { id: account, handle } } };
   }
   if (result.status === 401 || result.status === 403) throw new AgentReadError('denied', 'denied');
   if (result.status === 202) throw new AgentReadError('preparing', 'preparing');
   throw problemError(result.error?.value);
+}
+
+export async function loadAgentPage(
+  client: KernelClient,
+  handle: string,
+  view?: View | 'realms',
+  locale = 'en',
+): Promise<AgentPageLoad> {
+  const result = await readAgentComposition(client, handle, view, locale);
+  if (result.kind === 'missing') return result;
+  const canonicalHandle = plannedAccountProfileSource(result.page)?.handle;
+  if (typeof canonicalHandle !== 'string' || !canonicalHandle) throw new Error('Account page has no current handle');
+  return { kind: 'page', page: { ...result.page, account: { ...result.page.account, handle: canonicalHandle } } };
+}
+
+/** Bind a named composition to the canonical identity read by the overview of the same native account. */
+export async function loadAgentPages(
+  client: KernelClient,
+  handle: string,
+  view: View | undefined,
+  locale: string,
+): Promise<[AgentPageLoad, AgentPageLoad | undefined]> {
+  const overview = loadAgentPage(client, handle, undefined, locale);
+  if (!view) return [await overview, undefined];
+  const [named, canonical] = await Promise.all([readAgentComposition(client, handle, view, locale), overview]);
+  if (named.kind === 'missing') return [named, canonical];
+  if (canonical.kind === 'missing') return [canonical, canonical];
+  if (named.page.account.id !== canonical.page.account.id)
+    throw new AgentReadError('Account view belongs to another account', 'unavailable');
+  return [{ kind: 'page', page: { ...named.page, account: canonical.page.account } }, canonical];
 }
 
 /**

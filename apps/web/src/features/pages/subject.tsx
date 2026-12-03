@@ -204,6 +204,7 @@ function pageComponents(framed: boolean) {
 }
 
 import type { SubjectPageData } from './page-model';
+import { pageProfile } from './account-profile-reading';
 export type { SubjectPageData } from './page-model';
 import { pageContext } from './page-model';
 export { pageContext } from './page-model';
@@ -1689,6 +1690,7 @@ export function SubjectPage({
                 {...(subjectLabel !== undefined ? { subjectLabel } : {})}
                 {...(read ? { subjectLabel: subjectPageTitle(page, locale) } : {})}
                 {...(page.account ? { account: page.account } : {})}
+                accountProfile={page.accountProfileSource ? pageProfile(page) : undefined}
                 {...(operator ? { operator } : {})}
                 {...(base ? { base } : {})}
                 document={page.document}
