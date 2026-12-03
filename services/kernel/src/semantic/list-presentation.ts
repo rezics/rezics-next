@@ -470,25 +470,70 @@ async function observeSubjects(
   return results;
 }
 
-async function readSelectionOwners(deps: Dependencies, ids: readonly string[], tuples: readonly SourceFenceTuple[]) {
+const selectedAccounts = `SELECT a.account_id::text AS id, a.state, a.authn_fenced AS fenced,
+    a.minimum_authn_epoch::text AS epoch
+  FROM unnest($1::integer[], $2::uuid[]) wanted(route,id)
+  JOIN LATERAL (SELECT account_id,state,authn_fenced,minimum_authn_epoch FROM access.account
+    WHERE route=wanted.route AND account_id=wanted.id LIMIT 1) a ON true`;
+
+async function readSelectionOwners(
+  deps: Dependencies,
+  ids: readonly string[],
+  tuples: readonly SourceFenceTuple[],
+  active?: { digest: string; head: number },
+) {
   const states = new Map<string, Account>();
   const fences = new Map<string, SourceFence>();
   const uniqueTuples = new Map(tuples.map((tuple) => [fenceKey(tuple), tuple]));
   const accounts = routedIds(ids);
   const sourceTuples = [...uniqueTuples.values()];
 
+  if (
+    deps.coLocatedHomes &&
+    deps.actor.kind === 'anonymous' &&
+    !sourceTuples.length &&
+    accounts.length &&
+    accounts.length <= 100
+  ) {
+    const routes = accounts.map((id) => routeOf(id)!);
+    const homes = [...new Set([...routes.map(partitionOf), ...(active ? [0] : [])])];
+    const observation = await withBoundedReadConnection(
+      deps.pool,
+      deps.deadline,
+      async (client) =>
+        (
+          await client.query<{ active_homes: boolean; release_matches: boolean | null; accounts: Account[] }>({
+            name: 'semantic_list_account_observation_v1',
+            text: `WITH homes AS (
+                SELECT count(*)=cardinality($3::integer[]) AS active
+                FROM core.partition WHERE partition_no=ANY($3) AND write_state='active'
+              ), accounts AS (${selectedAccounts})
+              SELECT active AS active_homes,
+                CASE WHEN $4::text IS NOT NULL THEN EXISTS (
+                  SELECT FROM (SELECT digest,head FROM semantic.definition_activation
+                    WHERE route=0 ORDER BY head DESC LIMIT 1) latest
+                  WHERE (latest.digest,latest.head)=($4,$5::bigint)
+                ) END AS release_matches,
+                CASE WHEN active THEN
+                  coalesce((SELECT jsonb_agg(accounts ORDER BY id) FROM accounts),'[]'::jsonb)
+                ELSE '[]'::jsonb END AS accounts
+              FROM homes`,
+            values: [routes, accounts, homes, active?.digest ?? null, active?.head ?? null],
+          })
+        ).rows[0],
+      readOptions,
+    );
+    if (!observation?.active_homes) unready();
+    for (const account of observation.accounts) states.set(account.id, account);
+    return { states, fences, releaseMatches: observation.release_matches };
+  }
+
   async function observe(accountPage: string[], tuplePage: SourceFenceTuple[]) {
     const routes = accountPage.map((id) => routeOf(id)!);
     const homes = [...routes, ...tuplePage.map((tuple) => tuple.route)].map(partitionOf);
     await snapshot(deps, homes, async (client) => {
       if (accountPage.length) {
-        const result = await client.query<Account>(
-          `SELECT a.account_id::text AS id, a.state, a.authn_fenced AS fenced, a.minimum_authn_epoch::text AS epoch
-           FROM unnest($1::integer[], $2::uuid[]) wanted(route,id)
-           JOIN LATERAL (SELECT account_id,state,authn_fenced,minimum_authn_epoch FROM access.account
-             WHERE route=wanted.route AND account_id=wanted.id LIMIT 1) a ON true ORDER BY a.account_id`,
-          [routes, accountPage],
-        );
+        const result = await client.query<Account>(`${selectedAccounts} ORDER BY a.account_id`, [routes, accountPage]);
         for (const row of result.rows) states.set(row.id, row);
       }
       for (const row of await readFencesInSnapshot(client, tuplePage)) fences.set(fenceKey(row), row);
@@ -502,7 +547,7 @@ async function readSelectionOwners(deps: Dependencies, ids: readonly string[], t
     for (const page of pages(accounts)) await observe(page, []);
   }
   if (fences.size !== uniqueTuples.size) unready();
-  return { states, fences };
+  return { states, fences, releaseMatches: null };
 }
 
 function tupleFor(deps: Dependencies, source: Source | null): SourceFenceTuple | null {
@@ -857,11 +902,15 @@ export async function prepareNativeListPresentationFacts(
           !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, { labels: true }))])
         )
           return null;
-        const current = await readSelectionOwners(deps, accountIds, sourceTuples);
+        // The account-only observation can read the active pointer on that same native cut.
+        const current = await readSelectionOwners(deps, accountIds, sourceTuples, active);
         if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
           return null;
-        const finalActive = await observeListRelease(deps);
-        if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
+        if (current.releaseMatches === false) return null;
+        if (current.releaseMatches === null) {
+          const finalActive = await observeListRelease(deps);
+          if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
+        }
         return structuredClone(result);
       });
     return { finish };
