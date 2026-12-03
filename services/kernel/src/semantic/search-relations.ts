@@ -528,7 +528,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     return result;
   };
 
-  async function prepareMatch(partition: number, probes: readonly RelationFacetProbe[], deadline: number) {
+  async function prepareMatch(
+    partition: number,
+    probes: readonly RelationFacetProbe[],
+    deadline: number,
+    bookKeywords = false,
+  ) {
     if (!Number.isInteger(partition) || partition < 0 || partition >= 4096 || !Array.isArray(probes))
       throw new TypeError('Invalid relation probe page');
     for (const probe of probes) {
@@ -574,6 +579,16 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       revision: number;
       prove_absence?: true;
     };
+    type Cursor = Omit<Request, 'prove_absence'> & { after_slot: string; after_candidate: string };
+    async function selectedRows(client: PoolClient, cursors: Cursor[]): Promise<SelectedStatement[]> {
+      if (!cursors.length) return [];
+      return readProbeBatch.run(client, {
+        partition_no: partition,
+        requests: cursors,
+        property_limit: Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / cursors.length))),
+        input_limit: 1000,
+      }) as Promise<SelectedStatement[]>;
+    }
     const unique = [...new Map(probes.map((p) => [keyOf(p), p])).values()];
     const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
@@ -698,14 +713,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         )!;
         for (const probe of candidate.probes) if (wantsAbsence(probe)) results.set(keyOf(probe), false);
       }
-      const rows = cursors.length
-        ? ((await readProbeBatch.run(client, {
-            partition_no: partition,
-            requests: cursors,
-            property_limit: Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / cursors.length))),
-            input_limit: 1000,
-          })) as SelectedStatement[])
-        : [];
+      const rows = await selectedRows(client, cursors);
       // The active pointer already proves the immutable base in this snapshot.
       const stored = rows.map(({ release }) => release).filter((digest) => digest !== runtime.digest);
       const releases = await readBaseReleases(client, stored);
@@ -719,11 +727,13 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         absences: absences.filter(({ value }) => keywordBases.get(value)),
         keywordBases,
         ownerEpoch: home.epoch,
+        activeOwner: home.writeState === 'active' && home.movedTo === null,
         pending: local.find((subject) => !subject.selection_ready),
       };
     });
     if (!snapshot) return null;
-    const { runtime, subjects, releases, cursors, rows, absences, keywordBases, ownerEpoch, pending } = snapshot;
+    const { runtime, subjects, releases, cursors, rows, absences, keywordBases, ownerEpoch, activeOwner, pending } =
+      snapshot;
     if (pending)
       await withBoundedReadConnection(
         pool,
@@ -737,23 +747,45 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const observations = new Map<string, string>();
     const statements = await disclosed(rows, releases, subjects, runtime, observations);
     const admittedProbes = [...admitted.values()].flatMap(({ probes }) => probes);
+    let bookKeywordsProven = false;
+    if (
+      bookKeywords &&
+      activeOwner &&
+      !pending &&
+      results.size === 0 &&
+      admittedProbes.length === unique.length &&
+      unique.every((probe) => wantsAbsence(probe) && subjects.get(probe.subject)?.type === 'schema:Book')
+    ) {
+      const witnesses = new Set(
+        statements.map(({ subject, statement: { property, value } }) => nativeKey({ subject, property, value })),
+      );
+      bookKeywordsProven = unique.every((probe) => witnesses.has(nativeKey(probe)));
+    }
     return {
       partition,
       input: probes,
       probes: admittedProbes,
       statements,
+      ...(bookKeywordsProven && { bookKeywordsProven: true as const }),
       async revalidate() {
         const current = await inSearchSnapshot(pool, async (client) => {
           const home = await readPartition(client, partition);
           if (!home || home.writeState === 'moved') return null;
+          if (
+            (bookKeywordsProven || absences.length) &&
+            (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch)
+          )
+            return null;
           if (absences.length) {
-            if (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch) return null;
             const current = await readCursors.run(client, { partition_no: partition, requests: absences });
             if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
               return null;
             for (const [value, basis] of keywordBases)
               if (basis !== null && (await singletonKeywordBasis(client, value)) !== basis) return null;
           }
+          // Account erasure and retention can change row disclosure independently of the Subject header.
+          if (bookKeywords && statements.length && !isDeepStrictEqual(rows, await selectedRows(client, cursors)))
+            return null;
           return readSubjects.run(client, {
             partition_no: partition,
             routes: unique.map((p) => routeOf(p.subject)!),
@@ -847,21 +879,22 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     });
     // A prefix is a shortlist only. Exact native relation disclosure still
     // authorizes each witness. Unresolved Books use the complete old probe set.
-    const prefix = ids.length
-      ? await withBoundedReadConnection(
-          pool,
-          deadline,
-          (client) =>
-            readBookKeywordPrefix.run(client, {
-              books: ids.map((subject_id) => ({ route: routeOf(subject_id)!, subject_id })),
-              prefix_limit: BOOK_KEYWORD_PREFIX_LIMIT,
-            }),
-          {
-            deadlineError: () => new AccessUnavailableError('deadline'),
-            isUncertainSettledQueryError: () => true,
-          },
-        )
-      : [];
+    const prefix =
+      ids.length && keywords.length > BOOK_KEYWORD_PREFIX_LIMIT
+        ? await withBoundedReadConnection(
+            pool,
+            deadline,
+            (client) =>
+              readBookKeywordPrefix.run(client, {
+                books: ids.map((subject_id) => ({ route: routeOf(subject_id)!, subject_id })),
+                prefix_limit: BOOK_KEYWORD_PREFIX_LIMIT,
+              }),
+            {
+              deadlineError: () => new AccessUnavailableError('deadline'),
+              isUncertainSettledQueryError: () => true,
+            },
+          )
+        : [];
     const bookIds = new Set(ids);
     const shortlisted = new Map<string, Set<string>>();
     for (const { subject, value } of prefix) {
@@ -872,7 +905,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     }
     const primary = [...shortlisted].flatMap(([subject, group]) => [...group].map((value) => witness(subject, value)));
     const prepare = (probes: RelationFacetProbe[]) =>
-      prepareCharacterPersonPage(probes, (partition, input) => prepareMatch(partition, input, deadline));
+      prepareCharacterPersonPage(probes, (partition, input) => prepareMatch(partition, input, deadline, true));
     const selected = primary.length ? await prepare(primary) : undefined;
     const results = new Map(ids.map((id) => [id, [] as RelationFacetMatch[]]));
     const selectedMatches = selected ? await selected.match() : [];

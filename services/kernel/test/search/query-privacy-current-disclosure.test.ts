@@ -538,16 +538,24 @@ test('Book keyword, positive tag and word count share a bounded Source page acro
   const mixedTerms = new Map(terms);
   const firstHome = subjectPartition(rows[0]!.id);
   mixedTerms.set(firstHome, belowRange.get(firstHome)!);
-  let narrowProbes = 0;
-  source.prepareRelationFacets = async (probes) => {
-    expect(probes.map(({ subject, value }) => [subject, value])).toEqual([[rows[1]!.id, tag]]);
-    narrowProbes += probes.length;
-    return { bounds: [], match: async () => [true], revalidate: async () => true };
+  let narrowBooks = 0;
+  let currentKeyword = true;
+  source.prepareBookKeywords = async (ids, values) => {
+    expect(ids).toEqual([rows[1]!.id]);
+    expect(values).toEqual([tag]);
+    narrowBooks += ids.length;
+    return { matches: [true], revalidate: async () => currentKeyword };
   };
   const narrowed = selectCurrentPredicatePage(candidates, await read(true, mixedTerms), { limit: 1, exhausted: true });
   expect(narrowed.hits.map(({ key }) => key.id)).toEqual([rows[1]!.id]);
   expect(narrowed.consumed).toBe(2);
-  expect(narrowProbes).toBe(1);
+  expect(narrowBooks).toBe(1);
+  await expect(
+    read(true, mixedTerms, filter, async (subjects) => {
+      currentKeyword = false;
+      return batch(subjects);
+    }),
+  ).rejects.toMatchObject({ code: 'index_not_ready' });
 
   const reanchor = source.readAnchors;
   source.readAnchors = async (ids, deadline) => {

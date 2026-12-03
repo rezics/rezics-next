@@ -23,7 +23,6 @@ import {
   validateRequestSourceSnapshot,
 } from '../request-source-snapshot.ts';
 import {
-  BOOK_KEYWORD_PREFIX_LIMIT,
   MAX_RELATION_FACET_PROBES,
   subjectPartition,
   type IndexedSubject,
@@ -267,10 +266,7 @@ export async function checkHits<NativeHit extends Hit>(
     keywordLeaf.values.every((value) => routeOf(value) !== null)
       ? keywordLeaf.values
       : undefined;
-  const bookKeywords =
-    source.prepareBookKeywords && bookKeywordValues && bookKeywordValues.length > BOOK_KEYWORD_PREFIX_LIMIT
-      ? sortedValues(bookKeywordValues)
-      : undefined;
+  const bookKeywords = source.prepareBookKeywords && bookKeywordValues ? sortedValues(bookKeywordValues) : undefined;
   let relationRejected = false;
   let sourceChanged = false;
   let textRejected = false;

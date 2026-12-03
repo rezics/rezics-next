@@ -22,8 +22,12 @@ import { prepareProjectionBuildSql } from '../../src/semantic/public-filter-proj
 import { holdsCurrentStatements } from '../../src/search/current-leaf.ts';
 import { readPopulationProjection } from '../../src/search/public-filter-preparation-segment.ts';
 import { readStatementAs } from '../../src/semantic/statement-disclosure.ts';
-import { readRelease } from '../../src/semantic/definition-release-read.ts';
+import { activeRelease, readRelease } from '../../src/semantic/definition-release-read.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import readRelationSubjects from '../../src/semantic/search-source-subjects.sql';
+import readSelectedProbes from '../../src/semantic/search-selected-probe-batch.sql';
+import writeSelectedProgress from '../../src/semantic/search-selected-progress.sql';
 import { retainedPublicFilterProjectionDependenciesCurrent } from '../../src/semantic/public-filter-projection.ts';
 import {
   capturedStep,
@@ -127,6 +131,115 @@ test('native Book keyword any-of gives the same current witness without probing 
     const unavailable = await prepare();
     expect(unavailable.matches).toEqual([anyCurrentMatch(await individual())]);
     expect(unavailable.matches).toEqual(['not_proven']);
+  } finally {
+    await f.close();
+  }
+});
+
+test('fully witnessed direct Book keywords use one match closing and recheck live row disclosure', async () => {
+  const f = await fixture({ bookSearchFacets: true });
+  try {
+    const tag = await f.create('skos:Concept');
+    const property = 'schema:keywords';
+    const first = await f.create('schema:Book', { [property]: [statement(property, tag)] });
+    const firstHome = partitionOf(routeOf(first)!);
+    const otherKey = Array.from({ length: 16 }, (_, index) => `positive-keyword-book-${index}`).find((key) => {
+      const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, key);
+      return partitionOf(route) !== firstHome;
+    })!;
+    const second = await f.create('schema:Book', {}, otherKey);
+    expect(partitionOf(routeOf(second)!)).not.toBe(firstHome);
+    const { candidate } = await f.post(`/v1/subjects/${second}/candidates`, {
+      statement: {
+        ...statement(property, tag),
+        references: [{ parts: [snak('schema:url', 'https://example.test/evidence')] }],
+      },
+    });
+    await f.post(`/v1/subjects/${second}/candidates/${candidate}:accept`, {
+      context: GLOBAL_CONTEXT,
+      expected_head: null,
+    });
+    await f.post(`/v1/subjects/${second}:adopt`, {
+      context: GLOBAL_CONTEXT,
+      property,
+      target: tag,
+      mode: 'replace',
+      selection: [{ candidate, rank: 'normal' }],
+      expected_head: null,
+    });
+
+    const source = relationSource(f.db.pool, f.config.routeKey);
+    const observe = async (run: () => Promise<unknown>) => {
+      const reads = { all: 0, subjects: 0, selected: 0, prefix: 0, progress: 0 };
+      const result = await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, _values, dispatch) {
+            reads.all++;
+            if (sql === readRelationSubjects['~standard'].query.text) reads.subjects++;
+            if (sql === readSelectedProbes['~standard'].query.text) reads.selected++;
+            if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
+            if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
+            return dispatch();
+          },
+        },
+        run,
+      );
+      return { reads, result };
+    };
+    const prepare = (subjects = [first, second]) => source.prepareBookKeywords(subjects, [tag], Date.now() + 5000);
+    for (const subjects of [[first], [first, second]]) {
+      const control = await observe(async () => {
+        const page = await source.preparePage(
+          subjects.map((subject) => ({ subject, property, value: tag, proveAbsence: true })),
+        );
+        return { matches: await page.match(), current: await page.revalidate() };
+      });
+      const compact = await observe(async () => {
+        const page = await prepare(subjects);
+        return { matches: page.matches, current: await page.revalidate() };
+      });
+      expect(control.result).toEqual({ matches: subjects.map(() => true), current: true });
+      expect(compact.result).toEqual(control.result);
+      expect(compact.reads.prefix).toBe(0);
+      expect(compact.reads.progress).toBe(0);
+      expect(compact.reads.selected).toBe(3 * subjects.length);
+      expect(compact.reads.subjects).toBeLessThan(control.reads.subjects);
+      expect(compact.reads.all).toBeLessThan(control.reads.all);
+    }
+
+    const retained = await prepare();
+    expect(retained.matches).toEqual([true, true]);
+    const disclose = (current: boolean) =>
+      f.db.admin.query(
+        `INSERT INTO semantic.statement_disclosure
+           (route, subject_id, candidate_id, target_id, property, disclosed, source_order_key, target_order_key)
+         VALUES ($1,$2,$3,$4,$5,$6,'','')
+         ON CONFLICT (route,candidate_id) DO UPDATE SET disclosed=EXCLUDED.disclosed`,
+        [routeOf(second), second, candidate, tag, property, current],
+      );
+    await disclose(false);
+    expect(await retained.revalidate()).toBe(false);
+    const withheld = await observe(async () => (await prepare()).matches);
+    expect(withheld.result).toEqual([true, 'not_proven']);
+    expect(withheld.reads.progress).toBe(1);
+    await disclose(true);
+    expect(await retained.revalidate()).toBe(false);
+    // The unresolved sweep advances and resets its exact cursor before it can revisit the restored row.
+    expect((await prepare()).matches).toEqual([true, 'not_proven']);
+    const reactivated = await prepare();
+    expect(reactivated.matches).toEqual([true, true]);
+
+    const original = (await activeRelease(f.db.pool))!;
+    const alternate = {
+      ...original.release,
+      catalogue: { id: 'https://example.test/public-filter', version: '2' },
+    };
+    const digest = releaseDigest(alternate);
+    await f.post('/v1/definitions/releases', { release: alternate });
+    const changed = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: original.head });
+    await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
+    expect(await reactivated.revalidate()).toBe(false);
   } finally {
     await f.close();
   }

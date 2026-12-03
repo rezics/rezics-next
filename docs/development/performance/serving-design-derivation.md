@@ -754,14 +754,30 @@ coverage savings alongside the independent relation work before changing the pag
 [Disclosure controls](../../../services/kernel/test/search/query-privacy-current-disclosure.test.ts) ·
 [Native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-shared-terms-pg19/identity.log)
 
-For a single positive keyword set wider than eight literals, Discovery checks the current
-scalar clauses first and submits the remaining Book IDs with one shared keyword set. The Semantic
-reader takes an eight-row selected-keyword prefix per ID in one native statement. A matching
+For a single positive keyword set, Discovery checks the current scalar clauses first and submits
+the remaining Book IDs with one shared keyword set. Sets of up to eight literals go directly to
+the exact relation reader. For wider sets the Semantic reader takes an eight-row selected-keyword
+prefix per ID in one native statement. A matching
 stored value shortlists an exact relation probe. The existing retained relation path still checks
 visibility, dispositions, fences and current relation meaning. When no shortlisted witness
 proves true, the remaining values use the exact per-literal path. Prefix misses and overflow
 cannot prove absence. Candidate anchors and retained relation evidence are checked again before
 the result can be disclosed.
+
+When every literal in the retained probe group has a disclosed Book witness, the Semantic
+owner finishes matching after one current revalidation. This path has no probe cursor write.
+The post-title revalidation remains independent. Both checks reread selected-row eligibility
+in the Subject snapshot because erasure and retention can change that eligibility independently.
+The owner also compares the active partition epoch, the foreign identity and provenance
+evidence, and the Definitions activation head. Unresolved probes retain their cursor and
+absence checks.
+
+The PostgreSQL comparison for one and two Book homes returned the same match and currentness
+results with fewer SQL submissions. The positive path skipped cursor writes. A selection
+disclosure change retired the entire retained witness, and a later restore could only be used
+by a new page. Activating a different Definitions release and returning to the original digest
+also retired the witness. The compact reader measurements cover relation work alone.
+[Native relation control](../../../services/kernel/test/semantic/public-filter-projection.test.ts)
 
 In the migrated PostgreSQL control, a Book with one live keyword and 64 requested values used
 one prefix statement and one exact literal probe. The reference proved the same result with

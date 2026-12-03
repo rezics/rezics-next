@@ -215,6 +215,8 @@ export type CharacterPersonSourceCut = Readonly<{
   input: readonly RelationFacetProbe[];
   probes: readonly RelationFacetProbe[];
   statements: readonly DisclosedStatement[];
+  /** The native Book cut has a positive witness for every input and needs no progress write. */
+  bookKeywordsProven?: true;
   revalidate(): Promise<boolean>;
   finish(witnesses: readonly RelationFacetMatch[]): Promise<RelationFacetMatch[]>;
 }>;
@@ -262,6 +264,7 @@ export async function prepareCharacterPersonPage(
   }
   const authorization = authorizeCharacterPersonPage(plan);
   const retained = [...cuts, ...appearances];
+  const provenBookKeywords = cuts.length > 0 && appearances.length === 0 && cuts.every((cut) => cut.bookKeywordsProven);
   let matched = false;
   let retired = false;
   const revalidate = async () => {
@@ -281,6 +284,8 @@ export async function prepareCharacterPersonPage(
       matched = true;
       try {
         if (!(await revalidate())) return probes.map(() => 'not_proven');
+        // The current read closes the owner-certified cut. Its only remaining work is returning the matches.
+        if (provenBookKeywords) return probes.map(() => true);
         let appearance = 0;
         const witnesses = await matchCharacterPersonWitnessPlan(plan, async (_, partition) => {
           authorization.dispatch(partition, 'appearance');
