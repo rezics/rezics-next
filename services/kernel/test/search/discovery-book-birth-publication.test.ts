@@ -1,6 +1,6 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { fixture } from '../semantic/support/public-filter-source.ts';
+import { fixture, statement } from '../semantic/support/public-filter-source.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
@@ -13,12 +13,14 @@ import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { discoveryIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
-test.each(['ordinary', 'superseded', 'changed-target'] as const)(
-  'Book birth retains its original copy proof through %s publication',
-  publish,
-);
+test.each([
+  ['ordinary', '+0'],
+  ['ordinary', '-0'],
+  ['superseded', '-0'],
+  ['changed-target', null],
+] as const)('Book birth retains its original copy proof through %s publication with word count %s', publish);
 
-async function publish(mode: 'ordinary' | 'superseded' | 'changed-target') {
+async function publish(mode: 'ordinary' | 'superseded' | 'changed-target', amount: '+0' | '-0' | null) {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
   const pool = f.db.pool;
   const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
@@ -39,8 +41,10 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target') {
     (await q('SELECT search.discovery_book_rank_copy_cut($1,$2) AS cut', index, target.uuid)).rows[0]?.cut;
   try {
     const receipt = crypto.randomUUID();
-    const id = await f.create('schema:Book', {}, receipt);
-    assert.equal(await f.create('schema:Book', {}, receipt), id);
+    const wordCount = 'schema:wordCount';
+    const statements = amount === null ? {} : { [wordCount]: [statement(wordCount, { amount, unit: '1' })] };
+    const id = await f.create('schema:Book', statements, receipt);
+    assert.equal(await f.create('schema:Book', statements, receipt), id);
     const route = routeOf(id)!;
     const home = partitionOf(route);
     const key = { owner: 'semantic', kind: 'schema:Book', route, id } as const;
@@ -70,7 +74,8 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target') {
     const copy = async () =>
       (
         await q(
-          `SELECT book_rank_previous_filter AS previous,book_rank_filter AS planned,settled,position::text
+          `SELECT book_rank_previous_filter AS previous,book_rank_filter AS planned,settled,position::text,
+            book_rank_revision::text AS "rankRevision"
          FROM search.discovery_copy WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,'schema:Book')`,
           route,
           id,
@@ -186,11 +191,18 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target') {
           .split('\n')
           .map((line) => JSON.parse(line));
         assert.equal(document.id, id);
+        if (amount !== null) {
+          assert.ok(document.statements.includes(`${wordCount}=${amount}`));
+          assert.deepEqual(
+            document.facts.filter((fact: { property: string }) => fact.property === wordCount),
+            [{ property: wordCount, amount: 0, unit: '1', qualifiers: [] }],
+          );
+        }
         const staged = await copy();
         assert.deepEqual(staged?.previous, absentBookRankFilter);
-        assert.deepEqual(staged?.planned?.wordCount, []);
+        assert.deepEqual(staged?.planned?.wordCount, amount === null ? [] : [0, 0]);
         assert.equal(staged?.settled, false);
-        assert.deepEqual(await liveCut(), before);
+        assert.deepEqual(await liveCut(), amount === null ? before : null);
         const effect = {
           _id: metadata.index._id,
           _index: index,
@@ -298,7 +310,16 @@ async function publish(mode: 'ordinary' | 'superseded' | 'changed-target') {
     const recorded = await copy();
     assert.ok(recorded?.settled);
     assert.equal(recorded?.previous, null);
-    assert.deepEqual(await liveCut(), before);
+    if (amount === null) assert.deepEqual(await liveCut(), before);
+    else {
+      assert.ok(BigInt(recorded.rankRevision) > BigInt(before.lanes[home % 4]));
+      assert.deepEqual(await liveCut(), {
+        ...before,
+        lanes: before.lanes.map((revision: string, lane: number) =>
+          lane === home % 4 ? recorded.rankRevision : revision,
+        ),
+      });
+    }
 
     const intent = {
       position: BigInt(recorded.position),
