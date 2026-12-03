@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import type { QueryClient as QueryClientType } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
+import { illustrativeLoanPage, loanStoryBoundary } from '../src/kernel/fake/loans';
 import type { CopyDetailCurrentRead } from '../src/library/copies-actions';
 import type { CopyItem } from '../src/library/copies-read';
 
@@ -51,8 +52,10 @@ const { sessionQueryKey } = await import('../src/session/browser-state');
 const { copiesAddress } = await import('../src/library/copies-query');
 const { loansAddress, loansReadQuery } = await import('../src/library/loans-query');
 const actions = await import('../src/library/copies-actions');
+const loanActions = await import('../src/library/loans-actions');
 const { CopiesPage } = await import('../src/library/copies-page');
 const { Route } = await import('../src/routes/library/copies_.$id');
+const { Route: LoanRoute } = await import('../src/routes/library/loans_.$id');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
@@ -77,6 +80,11 @@ const loanSearch = new URLSearchParams({
   loanCursor: loansReturn.cursor,
 });
 const edition = { id: id(10), type: 'Book', types: ['Book'], label: 'Shared edition', cover: null };
+const exampleItem = illustrativeLoanPage('open').items[0]!;
+const loanItem = {
+  copy: { ...exampleItem.copy, id: selected },
+  loan: { ...exampleItem.loan, id: id(30), copyId: selected },
+};
 
 function copy(copyId: string, location: string): CopyItem {
   return {
@@ -102,13 +110,24 @@ const result = (copyId: string, location: string): CopyDetailCurrentRead['result
   copy: copy(copyId, location),
 });
 
-async function mount(initialId = selected, fromInventory = false) {
+async function mount(initialId = selected, fromInventory = false, holdings: CopyItem[] = []) {
   const requests: Array<{ data: unknown; settle: (value: CopyDetailCurrentRead) => void }> = [];
   const read = spyOn(actions, 'readCopyDetailCurrent').mockImplementation(
     ({ data }) => new Promise((settle) => requests.push({ data, settle })),
   );
   const list = spyOn(actions, 'readCopiesCurrent').mockRejectedValue(new Error('Exact Copy opened the inventory'));
   const olderList = spyOn(actions, 'readCopiesPage').mockRejectedValue(new Error('Exact Copy opened the inventory'));
+  const readOpenLoan = spyOn(loanActions, 'readOpenCopyLoan').mockRejectedValue(new Error('No loan fixture'));
+  const readExactLoan = spyOn(loanActions, 'readExactLoanCurrent').mockResolvedValue({
+    id: loanItem.loan.id,
+    locale: 'en',
+    sessionSubject: 'A',
+    result: {
+      state: 'ready',
+      item: { ...loanItem, loan: { ...loanItem.loan, revision: 4, dueOn: '2026-12-01', state: 'due' } },
+      boundary: loanStoryBoundary,
+    },
+  });
   const update = spyOn(actions, 'updateCopy').mockResolvedValue({
     ok: true,
     copy: { ...copy(initialId, 'Reading room shelf'), revision: 8 },
@@ -136,16 +155,28 @@ async function mount(initialId = selected, fromInventory = false) {
     getParentRoute: () => rootRoute,
     path: '/library/copies/$id',
   } as never);
+  const loanRoute = LoanRoute.update({
+    id: '/library/loans_/$id',
+    getParentRoute: () => rootRoute,
+    path: '/library/loans/$id',
+  } as never);
   const router = createRouter({
     context: { queryClient: client },
     routeTree: rootRoute.addChildren([
       copyRoute,
+      loanRoute,
       createRoute({
         getParentRoute: () => rootRoute,
         path: '/library/copies',
         component: () => (
           <CopiesPage
-            page={{ signedIn: true, subjectId: null, copies: [], next: null, addKey: id(20) }}
+            page={{
+              signedIn: true,
+              subjectId: holdings.length ? edition.id : null,
+              copies: holdings,
+              next: null,
+              addKey: id(20),
+            }}
             originating={{
               isCurrent: () => true,
               headers: () => null,
@@ -163,7 +194,11 @@ async function mount(initialId = selected, fromInventory = false) {
       }),
     ]),
     history: createMemoryHistory({
-      initialEntries: [fromInventory ? '/library/copies' : `/library/copies/${initialId}?${loanSearch}`],
+      initialEntries: [
+        fromInventory
+          ? `/library/copies${holdings.length ? `?subjectId=${edition.id}` : ''}`
+          : `/library/copies/${initialId}?${loanSearch}`,
+      ],
     }),
   });
   const host = document.createElement('main');
@@ -193,6 +228,8 @@ async function mount(initialId = selected, fromInventory = false) {
     host,
     requests,
     update,
+    readOpenLoan,
+    readExactLoan,
     button,
     click,
     async open(copyId: string) {
@@ -219,6 +256,8 @@ async function mount(initialId = selected, fromInventory = false) {
         unsubscribe();
         client.clear();
         update.mockRestore();
+        readExactLoan.mockRestore();
+        readOpenLoan.mockRestore();
         olderList.mockRestore();
         list.mockRestore();
         read.mockRestore();
@@ -345,6 +384,44 @@ test('a Copy ID from a label opens the matching holding even when the current in
     expect(page.requests.map(({ data }) => data)).toEqual([{ id: selected }]);
     await page.settle(0, selected, 'A', result(selected, 'The labelled copy'));
     expect(page.host.textContent).toContain('The labelled copy');
+  } finally {
+    await page.close();
+  }
+});
+
+test('the Edition inventory opens the chosen holding and its current exact Loan', async () => {
+  const page = await mount(selected, true, [copy(sibling, 'Sibling location'), copy(selected, 'Selected location')]);
+  try {
+    const holdingLinks = [...page.host.querySelectorAll('li a')].filter(
+      (link) => link.textContent?.trim() === m.library_copy_open_exact(),
+    ) as HTMLAnchorElement[];
+    expect(holdingLinks.map((link) => new URL(link.href).pathname)).toEqual([
+      `/library/copies/${sibling}`,
+      `/library/copies/${selected}`,
+    ]);
+    await page.click(holdingLinks[1]);
+    expect(page.requests.map(({ data }) => data)).toEqual([{ id: selected }]);
+    await page.settle(0, selected, 'A', result(selected, 'Selected location'));
+    expect(page.host.textContent).not.toContain('Sibling location');
+    page.readOpenLoan.mockResolvedValue({
+      sessionSubject: 'A',
+      copyId: selected,
+      requestedCursor: null,
+      page: { ...illustrativeLoanPage('open'), signedIn: true, requestedCursor: null },
+      item: loanItem,
+      outcome: { kind: 'found', item: loanItem },
+    });
+    await page.click(page.button(m.library_copy_edit()));
+    expect(page.readOpenLoan.mock.calls.map(([call]) => call.data)).toEqual([{ copyId: selected }]);
+    const loanLink = [...document.querySelectorAll('a')].find(
+      (link) => link.textContent?.trim() === m.library_loan_exact_heading(),
+    );
+    expect(loanLink && new URL(loanLink.href).pathname).toBe(`/library/loans/${loanItem.loan.id}`);
+    await page.click(loanLink);
+    expect(page.readExactLoan.mock.calls.map(([call]) => call.data)).toEqual([{ id: loanItem.loan.id }]);
+    expect(page.host.textContent).toContain('2026-12-01');
+    expect(page.host.textContent).toContain(selected);
+    expect(page.host.textContent).not.toContain(sibling);
   } finally {
     await page.close();
   }

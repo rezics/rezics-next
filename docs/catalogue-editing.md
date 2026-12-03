@@ -1330,6 +1330,13 @@ remains final. Decision: independently identified publication creation eligibili
 `subject.create` viewer-action observation; a disclosed work cannot grant it, and guest is session-derived.
 Decision: a dirty independent publication visit uses the same window beforeunload protection as recipe composition; in-app leave still uses the router blocker.
 
+The Books complete-zero ISBN handoff enters `/{locale}/catalogue/publication?isbn={isbn13}`. The contributor
+chooses an existing Book explicitly. The receiver rereads that exact public Work and its current released profile.
+Only a released `bf:Instance` profile with an editable ISBN field admits the checksum-validated URL value as an
+editable initial fact. Sign-in returns to the same ISBN and retains a selected Work when present. The handoff
+supplies no reference, while independent identification, current create eligibility, review and submission still
+apply. An existing exact Edition takes its ordinary Identifier evidence path.
+
 The contributor enters multiple language rows with labels, descriptions and aliases using native initial-term
 semantics. Duplicate languages and invalid language or term input are explained before sealing. Rows keep a
 stable identity through removal and error correction; removing an entered row uses the same draft-loss treatment
