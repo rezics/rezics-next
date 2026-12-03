@@ -167,6 +167,31 @@ and recovery of the surviving page after withdrawal separately. Keep the existin
    distinct Books to converge while the oldest pending age stabilizes under ordinary writes.
    [Publisher cost and controls](indexing-and-relays.md#ordinary-publication-the-resource-budget-cannot-meet-the-target-at-observed-cost)
 
+### Cold Book publication after physical activation
+
+At Performance `21b5427c6b5ca`, a private test seeded six Books through the signed
+Kernel handler and ran the default worker and HTTP server. At 120.13 s after the
+server began waiting for publication, the active physical copy held all six Books.
+All five owner populations were certified and the six Book home checkpoints matched
+their source heads. The title, tag and word-count request still returned
+`index_not_ready` from `population-bootstrap`, and the named Book view had not
+published. The two concurrent mixed repair executions still had partial receiver
+acknowledgement prefixes during the wait, at 957 and 732 of 4,096 homes in one
+native observation. The Subject publication had acknowledged all 4,096. This
+control establishes the cold refusal and separates receiver readiness from physical
+indexing. Warm paging, detail, withdrawal and installed capacity still need evidence.
+[Functional receipt](../../../.temp/book-http-focused/lean-in-process-1.log)
+
+The mixed receiver reopens Search settlement before each bounded Source
+acknowledgement prefix. Price that repeated proof before widening the native offer
+or changing scheduling. Compare a bounded prefix backed by the same independently
+verified settlement with the current per-prefix reopen. Keep the exact source
+windows, live writer and engine fences, contiguous committed acknowledgements and
+recovery from an uncertain reply. A control should charge the cumulative owner
+checks, native requests and database work through the first exact public page.
+[Mixed receiver acknowledgement](../../../services/kernel/src/semantic/public-filter-source-binding.ts) ·
+[Search settlement custody](../../../services/kernel/src/search/public-filter-custody.ts)
+
 ### The Discovery refresh boundary
 
 At Performance `972426f2668c`, the ordinary Discovery runner counts parked homes against
