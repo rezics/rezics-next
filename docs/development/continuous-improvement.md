@@ -24,6 +24,13 @@ Community and Moderation published the Workbench-to-Catalogue link and exact rep
 Nineteen focused Web cases passed, covering exact identity, refresh, return and hidden Subject refusal.
 Verify the ordinary Workbench route opens the selected report and returns to its captured queue.
 
+### CI-MOD-03 · Report an exact public Account profile · P1
+
+Content and Moderation owns the ordinary profile report journey. Accounts and Access own the exact profile
+evidence and reviewer authority. Accept an eligible reporter's receipt, a scoped human review of the same case,
+withdrawal, and refusal without exposing private profile or suspension information. Profile contributions retain
+their individual report targets.
+
 ### CI-READ-01 · Exact quotation return · P1
 
 Reader owns the ordinary Book route. Existing 02C fixes supersede the historical failure. Phone touch and desktop keyboard
@@ -55,9 +62,9 @@ read with Library if returning to the exact entry within the Collection requires
 
 ### CI-QA-01 · Operable question and answer previews · P1
 
-Board and Thread owns the ordinary configured-board journey. The native question states, exact answer selection
-and mounted tests exist. Add routed Storybook coverage for filter, exact reply and return as a reader, and
-selection or replacement as the author. Verify desktop keyboard and phone without widening the Board gate.
+Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
+announcement after confirmed selection in `4dbf1220c59b`. Complete the launch locales and verify desktop
+keyboard, phone and accessibility with the existing configured Board gate.
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
@@ -90,8 +97,8 @@ when its chapter is still present in the current outline.
 
 ### CI-READ-02 · Identify earlier released chapters · P1
 
-Reader owns the earlier-release cue on the ready online Book route. Reproduce the gap with two releases in the
-same chapter. Verify the selected body, language, focus and withdrawal boundary in the ordinary route.
+Reader published the exact two-release French chapter fixture in `ae31af62b851`. Reproduce the earlier-release
+gap on the ordinary route, then verify the cue with the selected body, language, focus and withdrawal boundary.
 
 ### CI-RESEARCH-05 · Publication burst observation · dispatched
 
