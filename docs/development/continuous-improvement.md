@@ -144,17 +144,15 @@ The full connectivity fixture used earlier versions of the visit and save contro
 connectivity and offline update journeys still need a matched verdict.
 [Browser connectivity research](../research/studio-connectivity-admission-codex.md)
 
-### CI-STUDIO-04 · Column draft navigation focus and names · P1
+### CI-STUDIO-04 · Column draft navigation focus and names · verified
 
-Web Studio owns the product follow-up from CI-SB-01. Public Chromium replay at `848e3435efbd` showed two
-remaining gaps in the [Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench).
-
-- On a phone, tapping the already-open Column draft closes the navigation sheet and retains the draft, but
-  strands focus on the page body. Restore focus and the selection range in the existing title field after
-  dismissing the sheet. Verify this with both a clean and an edited draft, keeping the same Post and editor.
-- In the desktop navigation rail, axe flags `label-content-name-mismatch` on draft buttons that show a title
-  and status while exposing only the title as their accessible name. Include the visible status in the name,
-  retain the current-row indication, and rerun the two Column replays with the rail open.
+Studio published the focus handoff and draft names in `b2001b026ebf6` and the title/status text separator in
+`df241b63378d`. Public Storybook at `80294d1fcecc` passed four Chromium replays for clean and edited Column
+drafts. At 390 pixels, trusted touch closed the sheet and restored focus and the selected text range in the same
+title field. At 1280 pixels, keyboard activation preserved the title, editor, selection and open rail. The draft
+buttons exposed their visible title and status and retained the current-row marker. Both open-rail axe scans
+reported zero violations. The focused workspace check also observed zero draft opens or saves on reselection.
+[Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench)
 
 ### CI-WEB-01 · Public Collection member route split · verified
 
@@ -195,13 +193,20 @@ answer, acceptance and the existing reply notice. Edit the reply after acceptanc
 notice's exact Post from the selected revision. Exercise exact read and list return with keyboard and touch.
 CI-QA-02 retains authority and recovery qualification for hidden selections.
 
-### CI-SEARCH-01 · Restore the public rated Search review story · P1
+The [scoped native Web case](../../apps/web/tests/native/README.md#realm-question-and-answer-return)
+extends the CI-QA-01 entry with this mounted journey. Managed attempts stopped before browser startup:
+the first reached the Worker SSR memory ceiling, and the prebuild retry lost its host during dependency
+preparation. The keyboard and touch verdicts remain pending on an admitted managed host.
+
+### CI-SEARCH-01 · Restore the public rated Search review story · verified
 
 The `2a9992f41aa9` public story returned a legacy response for a Discovery request, so the ready result window
 displayed the unavailable state. The revised fixture returns the ordered Discovery response for the Global
-rating example. The story checks the current rating population field and independent unavailable stories check
-the current retry message. Eight focused cases passed, including the exact titles and rating fields in English
-and Simplified Chinese. Qualify the ready and unavailable pages on the exact published Storybook.
+rating example. The story checks the current rating population field and each result's displayed public average.
+Eight focused cases passed. At published `410c2c9ab89d`, ready and unavailable plays passed at 390 and 1280
+pixels in English and at 390 pixels in Simplified Chinese. The ready story showed the two rated Books in order
+and kept the unrated Book without a figure. The separate unavailable story retained the query and offered Retry.
+[Published Storybook](https://github.com/rezics/rezics-next/actions/runs/47022242775)
 
 ### W35 · Verify public links and crawler discovery on an admitted preview · P0
 

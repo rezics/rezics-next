@@ -1,6 +1,12 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { type Browser, type BrowserContext, type Page, type Response as PlaywrightResponse } from 'playwright';
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+  type Response as PlaywrightResponse,
+} from 'playwright';
 import { SESSION_COOKIE } from '../../src/session/cookies.ts';
 import type { NativeWebStack } from './stack.ts';
 import { launchPrivateBrowser, type PrivateBrowser } from './private-browser.ts';
@@ -57,6 +63,7 @@ type NativeSignInOptions = {
   openSignIn?: (page: Page) => Promise<void>;
 };
 type NativeSignup = { accountId: string; handle: string };
+type NativeBrowserInput = Pick<BrowserContextOptions, 'viewport' | 'isMobile' | 'hasTouch'>;
 type AuthPageModuleDelivery = { category: string; mime: string; delivery: string };
 
 export type NativeAuthStack = {
@@ -74,7 +81,7 @@ export type NativeAuthStack = {
   settlePageApp(options?: { requestRetirement?: boolean }): Promise<void>;
   browserMemoryObservation(): { sampledAt: number; rssBytes: number; peakRssBytes: number } | null;
   context(persona: AuthPersona): Promise<BrowserContext>;
-  newContext(persona: AuthPersona): Promise<BrowserContext>;
+  newContext(persona: AuthPersona, input?: NativeBrowserInput): Promise<BrowserContext>;
   submitSignIn(page: Page, persona: 'alice' | 'bob'): Promise<void>;
   signIn(persona: Exclude<AuthPersona, 'newcomer' | 'anonymous'>, options?: NativeSignInOptions): Promise<AuthJourney>;
   signUp(
@@ -397,13 +404,14 @@ export async function startAuthStack(
     await sampleMemory();
     // The Worker already uses this issuer; page routing needs no restart.
     console.info(`Native Auth app startup: ${Math.round(performance.now() - startupStarted)}ms`);
-    const createContext = async (): Promise<BrowserContext> => {
+    const createContext = async (input?: NativeBrowserInput): Promise<BrowserContext> => {
       const context = await browser!.newContext({
         viewport: { width: 1280, height: 860 },
         reducedMotion: 'reduce',
         locale: 'en',
         javaScriptEnabled: true,
         ignoreHTTPSErrors: nativeIssuer.hostname === 'auth.native.rezics.com',
+        ...input,
       });
       observeContext(context);
       return context;
@@ -773,10 +781,10 @@ export async function startAuthStack(
       },
       browserMemoryObservation: () => browserMemory,
       context,
-      async newContext(_persona) {
+      async newContext(_persona, input) {
         const owner = currentNativeLifecycle() ?? lifecycle;
         owner.assertOpen('create native Auth browser context');
-        const value = await createContext();
+        const value = await createContext(input);
         allContexts.add(Promise.resolve(value));
         ownContext(value, owner, 'native Auth temporary context');
         return value;
