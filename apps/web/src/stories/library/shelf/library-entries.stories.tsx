@@ -372,7 +372,11 @@ export const OwnerProgressRoundTrip: Story = {
     await expect(back).toHaveAttribute('href', indexHref);
 
     canvasElement.ownerDocument.defaultView!.history.back();
-    const browserReturn = await canvas.findByRole('link', { name: session.subject.label, exact: true });
+    const browserReturn = await waitFor(() => {
+      const row = canvasElement.querySelector<HTMLElement>(`[data-progress-session-id="${session.id}"]`);
+      if (!row) throw new Error('The exact progress row has not returned');
+      return within(row).getByRole('link', { name: session.subject.label, exact: true });
+    });
     await expect(browserReturn).toHaveAttribute('href', `${indexHref}/${session.id}`);
     await waitFor(() => expect(browserReturn.closest('[data-progress-session-id]')).toHaveFocus());
 

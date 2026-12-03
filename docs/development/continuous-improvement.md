@@ -73,6 +73,11 @@ B `mx79qw9k-ea3082d2` filled the report but timed out waiting for the payload-ma
 The timeout preceded the fixture's native request sample. Content and Moderation owns checking verification
 readiness and recording the browser action and native report acknowledgement even if the wait fails.
 
+B `mx7anhw5-2866691d` on `61e2e1f51e33` observed the exact production verification script request, an
+unexpected fixture site key, no token and a disabled Submit. There were no report requests. The bundled native
+fixture supplies a development binding overlay that the production preview does not use. Moderation owns the
+runtime binding correction and retains the exact report, decision and appeal witness.
+
 ### CI-READ-01 · Exact quotation return · verified
 
 Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
@@ -136,6 +141,12 @@ admission, the exact Collection and Next in a 24-row BASIC window. The native na
 issues. The associated Website response was 200 with an Account retry state in SSR and after hydration.
 Both BFF pages:read observations returned 200. Profile Web is tracing the named rendering boundary before
 running either Back case again.
+
+`8236b4913e9c` binds the independently read named view to the exact canonical Account. B
+`mx7atjc7-8a43ec34` passed the cold 18C case with 35 assertions. The named view opened, the original Next cursor
+was exercised, Back after the owner's change withheld that listing, and the separately public Collection still
+opened at its original URL. Its journal and cleanup were verified. Profile Web owns the separate persisted Back
+witness on the published fix.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
@@ -576,6 +587,17 @@ exact older window, and confirmed sign-out clears that selection. The mounted Ho
 1,027 assertions, including the exact older row and cursor. Physical browser Back and the separate W12
 Continue/account chronology still need their ordinary native evidence.
 
+### CI-LIBRARY-PROGRESS-BACK · Return to the selected reading record · routed verified
+
+The public Library control originally returned to the correct index but placed focus on main at 390 and 1280
+pixels. `56be1b5cf09b` keeps the exact session on the original history entry. The current reader's admission
+episode and address must match, the cursor must remain current, and the fresh window must still contain that
+session, Subject and start time. Chrome touch and keyboard returned to the fully visible completed row on the
+public build. The historical French chapter replay also restored the row on its second Back at both widths.
+The first Back from that chapter retained its exact Read chapter link and focused main. The Reader and Web
+Library owners retain that separate detail and document-return boundary.
+[Published application preview](https://github.com/rezics/rezics-next/actions/runs/47068846954)
+
 ### CI-SB-01 · Stable Storybook review links · verified
 
 The existing coverage owner reproduced the catalogue-wide story identity failures. Keep one canonical review entry
@@ -640,7 +662,7 @@ passed at 1280 and 390 pixels. The active listing sent one confirmation for the 
 opened its receipt. The expired listing offered no purchase action and sent no command. Twelve focused
 Economy Web tests passed. [Purchase review](https://storybook.rezics.com/?path=/story/pages-economy-private--item-purchase-review)
 
-### CI-ECON-04 · Reopen the same fixed-price trade as buyer and seller · P1
+### CI-ECON-04 · Reopen the same fixed-price trade as buyer and seller · verified
 
 Fixed-price Market owns the installed two-viewer journey. The [native sale case](../../services/kernel/test/economy/market-native.test.ts)
 already recovers escrow, delivery and lost acknowledgement. Start from the ordinary Market under test-only grants,
@@ -653,7 +675,11 @@ journey with a disposable zero-fee test book. It loses the first accepted respon
 settlement work and retries the original command. Fresh participant pages reopen the same completed trade and read
 the native Wallet postings for its debit and proceeds. An admitted third viewer receives the missing-record state.
 B `mx79qw9k-ea3082d2` stopped before the scenario because the fixed-price test imported Kernel SQL before
-the native stack registered Reylo. The Fixed-price Market owner is correcting that test entry.
+the native stack registered Reylo. `3993317f6a36` corrects that entry. B `mx7aiv4s-a1a83fc1` passed the
+named installed trade case on `821df573964e`. Buyer and seller reopened the same trade and exact delivery
+after the dropped response; one set of Wallet postings remained. The third viewer received the missing-record
+state. The grouped command's independent Static Zone test exceeded its five-second case deadline. The
+fixed-price case and managed cleanup settled.
 
 ```sh
 bun run --cwd apps/web test:host tests/native/economy-fixed-price-shared-receipt.host.test.ts \
