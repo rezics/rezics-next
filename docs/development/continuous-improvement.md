@@ -181,8 +181,11 @@ opening's exact revision, replay, both publication boundaries and refusal on a r
 anonymous browser journey remains open. B `mx76dgb5-669e5218` reached the exact Subject selection
 and save click, then timed out before the generic saved message. That invocation did not establish
 the revision receipt, anonymous read or activation. Studio owns the exact mounted write diagnosis.
+`a1abea484320` preserves an existing Text opening through the same exact revision precondition when saving
+Subjects. The focused Web adapter passed five tests and 55 assertions, including replay and body preservation.
+The cross-home installed case is ready to replay from that source.
 
-### W38 · Reopen, share and withdraw an exact Knowledge revision · P0
+### W38 · Reopen, share and withdraw an exact Knowledge revision · verified
 
 Knowledge Web published the reopened editor disclosure in `ff74974c5b9a` and the export witness in
 `9e6d171224a6`. Focused publication, public read and wire checks passed 17 cases with 186 assertions. The
@@ -217,6 +220,11 @@ from the rendered acknowledgement. Prior named evidence remains separate.
 `edbc7c366bfa` waits for an active lifecycle before the new document's shared head read. The earlier
 stuck state was reproduced in a controlled mount. Seven focused checks passed with 105 assertions,
 and the native case now retains the exact create, lifecycle, head and outline observations.
+Managed B `mx76tiql-ebac8d55` passed the complete W38 case at `c42a2c5ef7dc`. Both exact anonymous
+exports matched the public R1 bytes and digests, including after private R2. Reuse opened the same revision.
+After withdrawal, the open reader removed the body and transfer actions and started no download. The exact
+native export returned 404 and a fresh visit to the same address withheld the content. Source and cleanup
+were verified.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
 ### CI-STUDIO-02 · Bound offline preparation transfer · P1
@@ -362,7 +370,7 @@ Library Continue in a fresh tab restored the same publication and chapter with t
 private block ID in the address. The controller verified source and full cleanup. The sibling question
 case failed separately in the same invocation.
 
-### WEB-BOOK-NATIVE-REVIEW · Publish and return to the exact filtered Book review · P1
+### WEB-BOOK-NATIVE-REVIEW · Publish and return to the exact filtered Book review · verified
 
 Book Web published the [installed browser witness](../../apps/web/tests/native/book-review-journey.host.test.ts)
 in `20cbf320a733`. An admitted author publishes from the exact Book and an independent reader opens that same
@@ -376,13 +384,17 @@ the fixture's direct Board grant before the author and reader signed in. Book We
 admission replay. B `mx74jjfp-7f40bfd7` then found the active author already admitted before joining, as the
 public Realm policy allows. `b5f5f08297ae2` uses anonymous denial of the same Book destination as its control
 and checks Join as a membership transition. `645dd95fef263` records the focused link's viewport intersection.
-The installed viewport behavior, cited edit and later vote change remain open.
+The original viewport behavior, cited edit and later vote change had separate verification needs.
 B `mx75wuhj-c1822aa4` passed anonymous refusal, ordinary author admission and actual Book review
 publication. Its independent reader reached the filtered Reviews tab at 1280 pixels, then could not find
 the exact new review row. The receipt retains the published Thread and Post. Return focus and visibility
 remain unreached while Book Web checks native filtered disclosure and the rendered row.
 `cdd9042d79c2` adopts the fixture Book into the review Realm and observes the exact Subject index,
 authorized plain and filtered reads, composed page and row before testing return focus.
+Managed B `mx76tiql-ebac8d55` passed on `c42a2c5ef7dc`. The admitted author published through the
+ordinary Book route, the independent reader found the same exact review in the filtered Book list, and
+browser Back restored the filter and focused row. The focused link was fully within the viewport at
+1280 × 900 and 390 × 844. The separate cited edit and later private vote change remain open.
 
 ### 04B · Compare Atlas Editions and return to the same book · routed verification
 
@@ -432,11 +444,24 @@ exact older window, and confirmed sign-out clears that selection. The mounted Ho
 1,027 assertions, including the exact older row and cursor. Physical browser Back and the separate W12
 Continue/account chronology still need their ordinary native evidence.
 
-### CI-SB-01 · Stable Storybook review links · P2
+### CI-SB-01 · Stable Storybook review links · verified
 
 The existing coverage owner reproduced the catalogue-wide story identity failures. Keep one canonical review entry
 across devices and themes, preserve published links, and retain device-specific checks outside review defaults.
-The source is on `dev` in `39d974cb2e57`. Verify representative keyboard and touch paths and public aliases.
+The source is on `dev` through `39d974cb2e57`. The existing catalogue identity scanner passed six tests
+with 21,222 assertions. BrowserOS opened all five published size-specific aliases for Messaging, Book
+search and Library Progress. Each opened its canonical story and retained the expected viewport default.
+An explicit viewport override was preserved on an old phone link.
+
+### OWN-DRAFTS-A11Y · Preserve structured draft headings and recognizable regions · routed verified
+
+The public server and recovery stories reproduced the heading jump in reference metadata. The product
+labels now name their sections without adding headings after authored content. The inline story supplies
+one main landmark. The recovery preview names comparable wide tables by their draft source. Published
+Storybook `c4478cb92083` passed keyboard and touch inspection at 1280 and 390 pixels in both stories.
+Each run retained the supplied level-two heading and one main landmark, with zero axe violations.
+[Structured server](https://storybook.rezics.com/?path=/story/threads-own-drafts--structured-server) ·
+[Structured recovery](https://storybook.rezics.com/?path=/story/threads-own-drafts--structured-recovery)
 
 ### CI-ECON-01 · Follow a private timed auction as seller · verified
 
@@ -450,7 +475,7 @@ and independent keyboard and touch replays for both seller stories at 1280 and 3
 [Cancellation refusal](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-cancellation-rejected) ·
 [Retained 250 bps buyer example](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--sealed-bid-receipt)
 
-### CI-ECON-02 · Find the granted wallet from the ordinary account menu · P1
+### CI-ECON-02 · Find the granted wallet from the ordinary account menu · verified
 
 Economy and Web own the missing entry from the signed-in shell. Use the existing current-account Economy
 operations to disclose a destination without reading wallet balances or trades from the shell. Qualify desktop
@@ -458,6 +483,9 @@ and phone. An ungranted, signed-out or revoked reader gets no entry or account d
 its existing authority and the test points contract.
 Source `9bc7717b02ca` mounts the capability read only while the signed-in menu is open. Its installed witness
 checks the ordinary desktop and phone menu, current destination and grant withdrawal.
+Managed B passed the expanded Wallet statement case with 20 assertions on
+`c42a2c5ef7dc`. The admitted reader reached the exact test asset from Home at both widths. The menu read
+operations only before navigation. Anonymous, ordinary signed-in and revoked viewers had no Economy entry.
 
 ### CI-ECON-03 · Review a fixed-price listing before and after expiry · routed verified
 
