@@ -2,6 +2,7 @@ import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { slug } from '@rezics/definitions/slug';
+import { pickText, subjectOriginalLanguage, type SubjectOverviewAddressRequest } from '@rezics/composition';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
 import { demoAgentAccounts, demoAgentSubjects } from '../src/kernel/agent-fixtures.ts';
@@ -115,9 +116,27 @@ const kernel = Bun.serve({
     if (url.pathname === `/v1/definitions/releases/${encodeURIComponent(definitions.digest)}`)
       return Response.json({ digest: definitions.digest, release });
     if (request.method === 'POST' && url.pathname === '/v1/pages:read') {
-      const body = (await request.clone().json()) as { target?: { subject?: string } };
+      const body = (await request.clone().json()) as {
+        target?: { subject?: string };
+        overviewAddress?: SubjectOverviewAddressRequest;
+      };
       const subjectId = body.target?.subject;
-      if (subjectId) kernelReads.push(`/v1/subjects/${subjectId}`);
+      if (subjectId) {
+        kernelReads.push(`/v1/subjects/${subjectId}`);
+        const { overviewAddress: requested } = body;
+        const currentId = fixtures.redirects[subjectId] ?? subjectId;
+        const subject = fixtures.subjects.find((item) => item.id === currentId);
+        if (requested && subject?.type === 'schema:Book') {
+          if (currentId !== subjectId) kernelReads.push(`/v1/subjects/${currentId}`);
+          const originalLanguage = subjectOriginalLanguage(subject.statements);
+          const overviewAddress = { id: currentId, labels: subject.labels, originalLanguage };
+          const label = pickText(subject.labels, requested.locale, originalLanguage).text || requested.unlabelled;
+          if (currentId !== subjectId || slug(label) !== requested.slug) return Response.json({ overviewAddress });
+          const page = await fake(request);
+          if (page.ok) return Response.json({ ...(await page.json()), overviewAddress });
+          return page;
+        }
+      }
       return fake(request);
     }
     const subject = /^\/v1\/subjects\/([^/]+)$/.exec(url.pathname);
@@ -206,7 +225,7 @@ test(
         `${origin}${canonicalPath(locale)}`,
       );
     }
-    expect(kernelReads).toEqual([`/v1/subjects/${kokoro.id}`, `/v1/subjects/${kokoro.id}`]);
+    expect(kernelReads).toEqual([`/v1/subjects/${kokoro.id}`]);
     expect(accountLookups).toEqual([]);
 
     kernelReads.length = 0;
@@ -276,7 +295,7 @@ test(
       const missing = await response(`/en/subjects/${id}/missing`);
       expect(missing.status).toBe(404);
       expect(await missing.text()).toContain('Page not found');
-      expect(kernelReads).toEqual([`/v1/subjects/${id}`]);
+      expect(kernelReads).toEqual([`/v1/subjects/${id}`, `/v1/subjects/${id}`]);
     }
 
     // A catalogue subtype of Person redirects only after its verified-account lookup.
@@ -286,7 +305,7 @@ test(
     expect(verified.status).toBe(301);
     expect(new URL(verified.headers.get('location')!, origin).href).toBe(`${origin}/en/@ada`);
     expect(accountLookups).toEqual([subtypeId]);
-    expect(kernelReads).toEqual([`/v1/subjects/${subtypeId}`]);
+    expect(kernelReads).toEqual([`/v1/subjects/${subtypeId}`, `/v1/subjects/${subtypeId}`]);
 
     // No verified identity or an unavailable lookup leaves an agent subject page readable.
     const noAccount = await response(`/en/subjects/${emptyAgentId}/${slug('Unverified Person')}`);

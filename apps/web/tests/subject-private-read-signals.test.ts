@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { subjectReadServerFixture } from './subject-read-server-fixture';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
+import { subjectOriginalLanguage, type SubjectOverviewAddress } from '@rezics/composition';
 import * as start from '../.storybook/react-start';
 import { QUESTION } from '../src/features/pages/subject-ratings-ids';
 import { subjectHref } from '../src/subject/subject-href';
@@ -28,6 +29,9 @@ let bookOverview:
       started: ReturnType<typeof deferred<void>>;
       finish: Promise<void>;
       canonicalRequestCount?: number;
+      address?: SubjectOverviewAddress;
+      addressOnly?: boolean;
+      outcome?: number;
     }
   | undefined;
 const native = createKernelClient('https://kernel.test', {
@@ -40,9 +44,26 @@ const native = createKernelClient('https://kernel.test', {
       return Response.json(recordedSubject);
     }
     if (book && path === '/v1/pages:read') {
+      const input = JSON.parse(String(init?.body));
+      expect(input.overviewAddress).toMatchObject({ locale: 'en' });
       book.started.resolve();
       await book.finish;
-      return Response.json(recordedOverview);
+      const address = book.address ?? {
+        id: recordedSubject.subject.id,
+        labels: recordedSubject.subject.labels,
+        originalLanguage: subjectOriginalLanguage(recordedSubject.subject.statements),
+      };
+      if (book.outcome)
+        return Response.json(
+          { code: 'presentation_not_ready' },
+          {
+            status: book.outcome,
+            headers: { 'retry-after': '1' },
+          },
+        );
+      return Response.json(
+        book.addressOnly ? { overviewAddress: address } : { ...recordedOverview, overviewAddress: address },
+      );
     }
     await response; // Deliberately ignores cancellation: admission must still reject it.
     if (path.endsWith('/reaction'))
@@ -94,7 +115,7 @@ const factories = [
 ] as const;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test('the public Book overview skips reader lookup and starts the script-free rating question during composition', async () => {
+test('the public Book overview skips separate canonical reading and starts the script-free rating question during composition', async () => {
   const { Route } = await import('../src/routes/subjects/$id_.$slug');
   const load = Route.options.loader;
   if (typeof load !== 'function') throw new Error('Expected the overview route loader');
@@ -121,14 +142,96 @@ test('the public Book overview skips reader lookup and starts the script-free ra
     ]);
     await tick();
     const questionPath = `/v1/rating-questions/${QUESTION}`;
-    expect(book.canonicalRequestCount).toBe(1);
+    expect(book.canonicalRequestCount).toBe(0);
     expect(calls.filter(({ path }) => path === questionPath)).toMatchObject([{ authorization: null }]);
     finish.resolve();
     expect(await pending).toMatchObject({ reader: null, page: { subject: id } });
+    expect(calls.filter(({ path }) => path === `/v1/subjects/${id}`)).toHaveLength(0);
     expect(calls.filter(({ path }) => path === questionPath)).toHaveLength(1);
   } finally {
     finish.resolve();
     await Promise.resolve(pending).catch(() => {});
+    bookOverview = undefined;
+    client.clear();
+  }
+});
+
+test('the overview address redirects a renamed or merged Book without composing or rereading it', async () => {
+  const { Route } = await import('../src/routes/subjects/$id_.$slug');
+  const load = Route.options.loader;
+  if (typeof load !== 'function') throw new Error('Expected the overview route loader');
+  const id = recordedSubject.subject.id;
+  const oldId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
+  for (const [requestedId, requestedSlug, label, view] of [
+    [id, 'relations', 'The Little Prince', '/relations'],
+    [oldId, 'works', 'Works', ''],
+  ] as const) {
+    const client = new QueryClient();
+    const request = {
+      started: deferred<void>(),
+      finish: Promise.resolve(),
+      addressOnly: true,
+      address: {
+        id,
+        labels: { en: label },
+      },
+    };
+    bookOverview = request;
+    calls.length = 0;
+    try {
+      const outcome = await Promise.resolve(
+        load({
+          params: { id: requestedId, slug: requestedSlug },
+          deps: {},
+          location: { searchStr: '?via=search%2Fone', hash: '#reading' },
+          context: { queryClient: client },
+          abortController: new AbortController(),
+        } as never),
+      ).catch((error) => error);
+      if (!(outcome instanceof Response)) throw new Error('Expected the canonical redirect');
+      const canonical = subjectHref({ id, label }, 'en').href + view;
+      expect(outcome.status).toBe(301);
+      expect(outcome.headers.get('location')).toBe(`${canonical}?via=search%2Fone#reading`);
+      expect(outcome.headers.get('cache-control')).toBe('private, no-store');
+      expect(calls.filter(({ path }) => path === '/v1/pages:read')).toHaveLength(1);
+      expect(calls.filter(({ path }) => path.startsWith('/v1/subjects/'))).toHaveLength(0);
+    } finally {
+      bookOverview = undefined;
+      client.clear();
+    }
+  }
+});
+
+test('an unavailable overview still uses independently visible identity for the canonical redirect', async () => {
+  const { Route } = await import('../src/routes/subjects/$id_.$slug');
+  const load = Route.options.loader;
+  if (typeof load !== 'function') throw new Error('Expected the overview route loader');
+  const id = recordedSubject.subject.id;
+  const client = new QueryClient();
+  bookOverview = { started: deferred<void>(), finish: Promise.resolve(), outcome: 503 };
+  calls.length = 0;
+  const canonical = subjectHref({ id, label: recordedSubject.subject.labels.en }, 'en');
+  const read = (slug: string) =>
+    Promise.resolve(
+      load({
+        params: { id, slug },
+        deps: {},
+        location: { searchStr: '?from=search', hash: '' },
+        context: { queryClient: client },
+        abortController: new AbortController(),
+      } as never),
+    ).catch((error) => error);
+  try {
+    const redirect = await read('old-title');
+    if (!(redirect instanceof Response)) throw new Error('Expected the canonical redirect');
+    expect(redirect.headers.get('location')).toBe(`${canonical.href}?from=search`);
+    expect(await read(canonical.params.slug)).toMatchObject({
+      status: 503,
+      code: 'presentation_not_ready',
+      retryAfter: '1',
+    });
+    expect(calls.filter(({ path }) => path === `/v1/subjects/${id}`)).toHaveLength(2);
+  } finally {
     bookOverview = undefined;
     client.clear();
   }

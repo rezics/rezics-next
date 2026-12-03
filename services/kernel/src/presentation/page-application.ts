@@ -6,6 +6,9 @@ import {
   PageContinuationError,
   PageReadLimitError,
   planReads,
+  pickText,
+  subjectOriginalLanguage,
+  type SubjectOverviewAddress,
   platformRegistry,
   profileDigest,
   readCost,
@@ -24,6 +27,7 @@ import {
   validateProfileFilters,
 } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
+import { slug } from '@rezics/definitions/slug';
 import type { Pool, PoolClient } from 'pg';
 import { deadlineClient } from '../access/authenticate.ts';
 import { readPublicAccountByAgent } from '../access/public-identity.ts';
@@ -353,6 +357,16 @@ function survivor(body: unknown): { id: string; type: string } {
   const { id, type } = body.subject;
   if (typeof id !== 'string' || typeof type !== 'string') throw new Error('Subject read did not return a subject');
   return { id, type };
+}
+
+function subjectOverviewAddress(id: string, body: unknown): SubjectOverviewAddress {
+  if (!isRecord(body) || !isRecord(body.subject) || !isRecord(body.subject.labels))
+    throw new ProblemError('dependency_unavailable');
+  const labels = body.subject.labels;
+  if (Object.values(labels).some((label) => typeof label !== 'string'))
+    throw new ProblemError('dependency_unavailable');
+  const original = subjectOriginalLanguage(body.subject.statements);
+  return { id, labels: labels as Record<string, string>, ...(original && { originalLanguage: original }) };
 }
 
 function accountOf(body: unknown): {
@@ -714,6 +728,7 @@ async function answerPage(
     views: View[] | null;
     subject: string | null;
     subjectType: string | null;
+    overviewAddress?: SubjectOverviewAddress;
     account: PageAccount | null;
     probes: Map<string, PageReadResult>;
     budget: PageReadBudget;
@@ -1003,6 +1018,7 @@ async function answerPage(
     200,
     {
       ...(input.subject === null ? {} : { subject: input.subject }),
+      ...(input.overviewAddress ? { overviewAddress: input.overviewAddress } : {}),
       ...(input.account === null ? {} : { account: input.account.id }),
       ...(input.context ? { context: input.context } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
@@ -1144,6 +1160,7 @@ async function readConfiguredPage(
       deadline: execution.deadline,
       incoming,
       reads: { probe: descriptor as PageRead },
+      ...(request.overviewAddress ? { verifyOverviewAddress: true } : {}),
       session,
       budget,
       ...(languages ? { languages } : {}),
@@ -1161,9 +1178,10 @@ async function readConfiguredPage(
     if (result.status !== 200) return { failed: result } as const;
     const found = survivor(result.body);
     probes.set(canonicalize({ kind: 'subject', id: found.id, ...context })!, result);
-    return { subject: found } as const;
+    return { subject: found, body: result.body } as const;
   };
   let subject: { id: string; type: string } | null = null;
+  let overviewAddress: SubjectOverviewAddress | undefined;
   let account: PageAccount | null = null;
   let resolved: ResolvedTemplate;
   let views: View[] | null = null;
@@ -1236,6 +1254,13 @@ async function readConfiguredPage(
             redirectAccount: { handle: agent.handle, ...(target.view ? { view: target.view } : {}) },
           };
         }
+      }
+      if ('subject' in target && request.overviewAddress) {
+        const address = request.overviewAddress;
+        overviewAddress = subjectOverviewAddress(subject.id, probed.body);
+        const label = pickText(overviewAddress.labels, address.locale, overviewAddress.originalLanguage).text;
+        if (subject.id !== target.subject || slug(label || address.unlabelled) !== address.slug)
+          return wire(200, { overviewAddress }, probeSession);
       }
     }
     const type =
@@ -1339,6 +1364,7 @@ async function readConfiguredPage(
     views,
     subject: subject?.id ?? null,
     subjectType: subject?.type ?? null,
+    ...(overviewAddress ? { overviewAddress } : {}),
     account,
     probes,
     budget,

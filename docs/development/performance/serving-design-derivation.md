@@ -1079,16 +1079,20 @@ result disclosure, a release or ranked-cursor change, and an independent facet-c
 early page release if any of the old invalidations exposes an unauthorized or unproved result under the
 proposed cut. Then measure from submission to clickable results and from the click to readable Detail.
 The unscoped Detail route can omit the reader lookup because the BFF always uses the public partition.
-After the current canonical read confirms the ordinary Global Book, the script-free public rating
-question starts alongside the overview. The question has no Book operand and still needs to settle
-for the script-free form. Scoped reading, aliases and merges retain their canonical admission.
-The recorded English and Simplified Chinese Book overviews both carry the same full label
-set and original language as the standalone Detail. The native overview probe follows a merge
-and can then compose the survivor. The canonical Web route can return its redirect before that
-work. Removing the separate Web read therefore needs an address decision from the native
-probe before composing the overview, including the original view-alias rule.
+The ordinary overview reuses the currently admitted native Subject to derive the localized
+canonical address and all alternates. With a current address, Web uses one native page call and
+omits the separate Subject call. For a rename or merge, the native answer carries the verified
+address before configured composition, and Web preserves the original view-alias rule. A
+non-page outcome can still use the standalone Subject check for canonical routing and to preserve
+the native failure for a current URL. Scoped reading retains its existing canonical admission.
+The script-free public rating question can start alongside the overview because its input is
+shared by locale. It settles before the form is sent. The mounted loader observed one page
+call and zero standalone Subject calls. A PostgreSQL component comparison preserved the exact
+English and Simplified Chinese page bodies and added the verified address. Neither the rename
+nor the merge started configured composition.
 [Detail loader](../../../apps/web/src/routes/subjects/$id_.$slug.tsx#L274) ·
-[Native Subject probe](../../../services/kernel/src/presentation/page-application.ts)
+[Native Subject probe](../../../services/kernel/src/presentation/page-application.ts) ·
+[Component receipt](../../../.temp/book-overview-address/postgres.log)
 
 The unscoped anonymous Subject overview now checks the mounted Presentation authority in the
 existing native snapshot that selects the published profile and Definitions release. Denial

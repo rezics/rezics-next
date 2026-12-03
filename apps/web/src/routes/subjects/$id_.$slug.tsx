@@ -22,11 +22,14 @@ import {
   accountHref,
   keepSearch,
   subjectPageQuery,
+  readPublicSubjectOverview,
+  subjectVerification,
   subjectRatingQuery,
   subjectUrlForView,
   readSubjectDocumentLabels,
   subjectLabelUndoFromSearch,
 } from '../../features/pages/subject-queries';
+import { subjectAddressPaths } from '../../subject/load-subject';
 import { labelUndoRevisionParam } from '../../library/labels-address';
 import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import { m } from '../../paraglide/messages.js';
@@ -35,6 +38,7 @@ import { env } from 'cloudflare:workers';
 import type { SessionEnv } from '../../session/client';
 import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
+import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
 
 // Page documents type their props as unknown. The kernel already returned JSON.
@@ -94,13 +98,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
       publicBook = 'subject' in canonical.value && canonical.value.subject.type === 'schema:Book';
     }
 
-    const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
-    const verification = {
-      sitekey: config.TURNSTILE_SITE_KEY ?? '',
-      scriptUrl:
-        (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
-        'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
-    };
+    const verification = await subjectVerification();
     return {
       verification,
       paths,
@@ -283,36 +281,67 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
             subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
           )
         : null;
-    const data = await awaitSubjectRoute(signal, () =>
-      readSubject({
-        data: {
-          realm: deps.realm,
-          reader,
-          id: params.id,
-          slug: params.slug,
-          locale,
-          search: keepSearch('', location.searchStr, location.hash),
-          loadCollections: deps.slot === 'collections',
-          slotResult: deps.slotResult,
-          view: isView(params.slug) && params.slug !== 'overview' ? params.slug : undefined,
-        },
-        signal,
-      }),
-    );
+    const search = keepSearch('', location.searchStr, location.hash);
+    const canonical = () =>
+      awaitSubjectRoute(signal, () =>
+        readSubject({
+          data: {
+            realm: deps.realm,
+            reader,
+            id: params.id,
+            slug: params.slug,
+            locale,
+            search,
+            loadCollections: deps.slot === 'collections',
+            slotResult: deps.slotResult,
+            view: isView(params.slug) && params.slug !== 'overview' ? params.slug : undefined,
+          },
+          signal,
+        }),
+      );
     const view = 'overview' as const;
-    // Fetch current native proof for both the reading and its permitted share-card projection.
     const pageQuery = subjectPageQuery(params.id, locale, view, deps.realm, reader, deps.board);
     const serverRendering = typeof window === 'undefined';
-    const { page, publicQuestion } = await awaitSubjectRoute(signal, async () => {
-      const reading = context.queryClient.fetchQuery(pageQuery);
-      // The script-free form's fixed public question does not depend on the Book reading.
-      const publicQuestion =
-        serverRendering && data.publicBook && !deps.board
-          ? context.queryClient.prefetchQuery(subjectRatingQuery(params.id, locale, 'question'))
-          : undefined;
-      return { page: await reading, publicQuestion };
-    });
+    const combined =
+      !deps.realm &&
+      !deps.board &&
+      search.length <= subjectRouteSearchLimit(search) &&
+      params.slug.length <= 128 &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(params.id);
+    const readQuestion = () => context.queryClient.prefetchQuery(subjectRatingQuery(params.id, locale, 'question'));
+    // The script-free form's public question is shared by locale and has no Subject operand.
+    let publicQuestion = serverRendering && combined ? readQuestion() : undefined;
+    const cachedPage = combined ? context.queryClient.getQueryState(pageQuery.queryKey) : undefined;
+    const attempt = combined
+      ? await awaitSubjectRoute(signal, () => readPublicSubjectOverview(params.id, params.slug, locale, signal)).then(
+          (result) => ({ result }),
+          (error: unknown) => ({ error }),
+        )
+      : undefined;
     signal.throwIfAborted();
+    const observed = attempt && 'result' in attempt ? attempt.result : undefined;
+    const overviewAddress =
+      observed?.kind === 'page' || observed?.kind === 'address' ? observed.overviewAddress : undefined;
+    const current = overviewAddress ? subjectAddressPaths(overviewAddress, locale) : undefined;
+    if (current && (current.id !== params.id || current.slug !== params.slug)) {
+      const requestedView = current.slug !== params.slug && isView(params.slug) ? params.slug : undefined;
+      throw redirect(canonicalRedirect(subjectUrlForView(current, requestedView), search));
+    }
+    const data =
+      observed?.kind === 'page' && current && observed.verification
+        ? { verification: observed.verification, paths: current.paths, publicBook: false }
+        : await canonical();
+    if (attempt && 'error' in attempt) throw attempt.error;
+    if (observed?.kind === 'address') throw new PageReadError('dependency_unavailable', 503);
+    if (!publicQuestion && serverRendering && data.publicBook && !deps.board) publicQuestion = readQuestion();
+    // Retain only a full reading under the shared page key. The address probe is specific to this route visit.
+    const page = observed ?? (await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(pageQuery)));
+    signal.throwIfAborted();
+    if (observed?.kind === 'page') {
+      const currentPage = context.queryClient.getQueryState(pageQuery.queryKey);
+      if (currentPage === cachedPage && currentPage?.fetchStatus !== 'fetching')
+        context.queryClient.setQueryData(pageQuery.queryKey, observed);
+    }
     if (page.kind === 'redirect') {
       if (page.target === 'account')
         throw redirect(canonicalRedirect(accountHref(locale, page.id, view), location.searchStr, location.hash));

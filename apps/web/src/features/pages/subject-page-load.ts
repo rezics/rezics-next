@@ -5,6 +5,8 @@ import {
   type CompositionDocument,
   type PageContinuation,
   type SubjectReviewQuery,
+  type SubjectOverviewAddress,
+  type SubjectOverviewAddressRequest,
   type View,
 } from '@rezics/composition';
 import { requestLanguages } from '../../kernel/languages';
@@ -23,25 +25,42 @@ const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 export type SubjectPageLoad =
   | { kind: 'missing' }
   | { kind: 'redirect'; id: string; target?: 'account' }
-  | { kind: 'page'; page: SubjectPageData };
+  | { kind: 'page'; page: SubjectPageData; overviewAddress?: SubjectOverviewAddress };
 
-/** One `pages.read` of the overview, or of the named view. A merged subject names its survivor; an unknown one is missing. */
+type SubjectPageOptions = {
+  realm?: string | undefined;
+  board?: string | undefined;
+  reviewQuery?: SubjectReviewQuery | undefined;
+  continuation?: PageContinuation | undefined;
+  stream?: string | undefined;
+  authorization?: string | undefined;
+  signal?: SubjectPageReadLifetime | undefined;
+  includeTermsAuthority?: boolean;
+};
+type SubjectOverviewLoad = SubjectPageLoad | { kind: 'address'; overviewAddress: SubjectOverviewAddress };
+
+export function loadSubjectPage(
+  client: KernelClient,
+  id: string,
+  view: undefined,
+  locale: string,
+  options: SubjectPageOptions & { overviewAddress: SubjectOverviewAddressRequest },
+): Promise<SubjectOverviewLoad>;
+export function loadSubjectPage(
+  client: KernelClient,
+  id: string,
+  view?: View,
+  locale?: string,
+  options?: SubjectPageOptions,
+): Promise<SubjectPageLoad>;
+/** One pages.read carries the overview or the named view and optional canonical address. */
 export async function loadSubjectPage(
   client: KernelClient,
   id: string,
   view?: View,
   locale = 'en',
-  options: {
-    realm?: string | undefined;
-    board?: string | undefined;
-    reviewQuery?: SubjectReviewQuery | undefined;
-    continuation?: PageContinuation | undefined;
-    stream?: string | undefined;
-    authorization?: string | undefined;
-    signal?: SubjectPageReadLifetime | undefined;
-    includeTermsAuthority?: boolean;
-  } = {},
-): Promise<SubjectPageLoad> {
+  options: SubjectPageOptions & { overviewAddress?: SubjectOverviewAddressRequest } = {},
+): Promise<SubjectOverviewLoad> {
   assertSubjectPageReadActive(options.signal);
   if (!subjectIdPattern.test(id)) return { kind: 'missing' };
   let result: Awaited<ReturnType<typeof client.pages.$read.post>>;
@@ -57,6 +76,7 @@ export async function loadSubjectPage(
         },
         ...(options.continuation ? { continuation: options.continuation } : {}),
         ...(options.stream ? { stream: options.stream } : {}),
+        ...(options.overviewAddress ? { overviewAddress: options.overviewAddress } : {}),
         languages: requestLanguages(locale),
       },
       {
@@ -80,7 +100,28 @@ export async function loadSubjectPage(
         : { kind: 'redirect', id: body.redirect.to, target: 'account' };
   }
   if (result.status === 200 && result.data) {
+    const data: unknown = result.data;
+    let overviewAddress: SubjectOverviewAddress | undefined;
+    if (options.overviewAddress && isRecord(data) && isRecord(data.overviewAddress)) {
+      const { id: canonicalId, labels, originalLanguage } = data.overviewAddress;
+      if (
+        typeof canonicalId !== 'string' ||
+        !subjectIdPattern.test(canonicalId) ||
+        !isRecord(labels) ||
+        Object.values(labels).some((value) => typeof value !== 'string') ||
+        (originalLanguage !== undefined && typeof originalLanguage !== 'string')
+      )
+        throw new PageReadError('dependency_unavailable', 503);
+      overviewAddress = {
+        id: canonicalId,
+        labels: labels as Record<string, string>,
+        ...(originalLanguage === undefined ? {} : { originalLanguage }),
+      };
+      if (!Object.hasOwn(data, 'reads')) return { kind: 'address', overviewAddress };
+    }
     const native = result.data as NativePageBody;
+    if (overviewAddress && (native.subject !== id || overviewAddress.id !== id))
+      throw new PageReadError('dependency_unavailable', 503);
     if (typeof native.account === 'string') {
       const raw = {
         ...cataloguePageBody(native),
@@ -137,6 +178,7 @@ export async function loadSubjectPage(
     }
     return {
       kind: 'page',
+      ...(overviewAddress ? { overviewAddress } : {}),
       page: {
         ...page,
         subject: page.subject ?? null,

@@ -32,6 +32,14 @@ properties come from Semantic's public `character-public-reading-documents` prod
 Selected published A remains the read authority over a captured working draft except on
 the unpublished preview operation.
 
+An anonymous unscoped Subject overview may supply an `overviewAddress` with the requested
+slug, locale and localized unlabelled text. The mounted Subject read binds its original ID
+and any sole merge successor before supplying the address. A current address accompanies the
+full page. A renamed or merged address returns only the current ID, labels and optional
+original language, before configured composition. Verified account routing keeps its native
+redirect. The public route checks current Presentation and Subject access before returning
+either successful address result.
+
 Decision: the fewest tests pin constructed-instance Character document bindings, selected
 published-A authority over working B, and port-supplied properties. Existing native and
 browser page walks remain the hourly acceptance.

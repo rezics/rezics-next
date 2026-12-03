@@ -79,3 +79,37 @@ export function pickText(
   if (lang === undefined) return { text: '', lang: null };
   return { text: value[lang] ?? '', lang };
 }
+
+function languageRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Effective value statements for Subject address labels and original titles. */
+export function subjectTitleValues(statements: unknown, property: 'schema:name' | 'schema:inLanguage'): unknown[] {
+  const rows = languageRecord(statements) && Object.hasOwn(statements, property) ? statements[property] : undefined;
+  if (!Array.isArray(rows)) return [];
+  const ranked = rows.filter(languageRecord);
+  const preferred = ranked.filter(({ rank }) => rank === 'preferred');
+  const selected = preferred.length ? preferred : ranked.filter(({ rank }) => rank === 'normal');
+  return selected.flatMap(({ value }) => (languageRecord(value) && value.type === 'value' ? [value.content] : []));
+}
+
+const originalLanguageCode = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
+
+/** The original title's language takes precedence over the effective inLanguage values. */
+export function subjectOriginalLanguage(statements: unknown): string | undefined {
+  for (const value of subjectTitleValues(statements, 'schema:name')) {
+    if (languageRecord(value) && typeof value.language === 'string' && originalLanguageCode.test(value.language))
+      return value.language;
+  }
+  for (const value of subjectTitleValues(statements, 'schema:inLanguage')) {
+    if (typeof value === 'string' && originalLanguageCode.test(value)) return value;
+  }
+}
+
+export type SubjectOverviewAddress = {
+  id: string;
+  labels: Record<string, string>;
+  originalLanguage?: string;
+};
+export type SubjectOverviewAddressRequest = { slug: string; locale: string; unlabelled: string };
