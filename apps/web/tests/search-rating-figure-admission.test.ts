@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { GLOBAL, QUESTION, type PublicFigure } from '../src/features/pages/subject-ratings';
+import { createRecordedKernelFetch } from '../src/kernel/fake';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { parseDiscoveryPage, parseLegacySearchPage } from '../src/search/discovery';
 import { readSearchOutcome } from '../src/search/search-recovery';
@@ -83,5 +84,29 @@ test('legacy and mixed pages admit only native public rating figures without cha
     expect(reads).toBe(1);
     expect((await readSearchOutcome(request, send)).recovery).toEqual({ status: 'ready' });
     expect(reads).toBe(2);
+  }
+});
+
+test('the public rated Search story serves its ordered Discovery response', async () => {
+  const fetch = createRecordedKernelFetch({});
+  for (const [locale, titles] of [
+    ['en', ['Kokoro', 'The Little Prince', 'An Unscored Story']],
+    ['zh-Hans', ['心', '小王子', '尚无评分的故事']],
+  ] as const) {
+    const response = await fetch('http://kernel.test/v1/subjects:search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ representation: 'discovery-v1', text: 'Kokoro', sort: 'rating', languages: [locale] }),
+    });
+    expect(response.status).toBe(200);
+    const page = parseDiscoveryPage(await response.json());
+    expect(page?.hits.map((hit) => (hit.summary.kind === 'subject' ? hit.summary.value.label?.value : null))).toEqual(
+      titles,
+    );
+    expect(page?.hits.map((hit) => [hit.figure?.mean, hit.figure?.score])).toEqual([
+      [8.6, 8.5],
+      [8.1, 8],
+      [undefined, undefined],
+    ]);
   }
 });

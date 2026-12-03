@@ -193,6 +193,14 @@ answer, acceptance and the existing reply notice. Edit the reply after acceptanc
 notice's exact Post from the selected revision. Exercise exact read and list return with keyboard and touch.
 CI-QA-02 retains authority and recovery qualification for hidden selections.
 
+### CI-SEARCH-01 · Restore the public rated Search review story · P1
+
+The `2a9992f41aa9` public story returned a legacy response for a Discovery request, so the ready result window
+displayed the unavailable state. The revised fixture returns the ordered Discovery response for the Global
+rating example. The story checks the current rating population field and independent unavailable stories check
+the current retry message. Eight focused cases passed, including the exact titles and rating fields in English
+and Simplified Chinese. Qualify the ready and unavailable pages on the exact published Storybook.
+
 ### W35 · Verify public links and crawler discovery on an admitted preview · P0
 
 Web and the first-public coordinator own the existing W35 receipt. The December 3 ordinary Web probe returned
