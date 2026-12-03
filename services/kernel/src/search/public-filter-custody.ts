@@ -1,6 +1,7 @@
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
   type RankedBookPitOwner,
 } from '../semantic/source-binding-port.ts';
@@ -2052,6 +2053,7 @@ export function createPublicFilterCustody(
         let encoding: string;
         let consumer: PublicFilterConsumer;
         let rankCopyCut: RankedBookPitOwner['cut'] | null | undefined;
+        let allowRankHistory = false;
         let opened: { pit_id: string; _shards: { failed: number } };
         try {
           if (rankedOpen) {
@@ -2063,6 +2065,7 @@ export function createPublicFilterCustody(
             fund();
             encoding = grant.owner.consumer;
             rankCopyCut = grant.owner.cut;
+            allowRankHistory = grant.allowRankHistory === true;
           } else {
             const owner = await readOwner();
             encoding = owner.consumer;
@@ -2142,13 +2145,18 @@ export function createPublicFilterCustody(
               pit: opened.pit_id,
               book_rank_copy_cut: trackBookRank ? rankCopyCut : undefined,
               require_book_rank: requireBookRank,
+              allow_rank_history: allowRankHistory,
               reference_token: rankedPageUse?.token,
               reference_deadline: rankedPageUse ? context.deadline : undefined,
             };
             const scopedRank = item.book_rank_copy_cut?.scope === true;
+            const historyKeys = allowRankHistory
+              ? DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS +
+                (scopedRank ? 0 : DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS)
+              : 0;
             const writesPerRow = rankedPageUse ? 4 : 3;
-            const persist = (items: readonly (typeof item)[], shared: Meter) =>
-              transaction(shared, async (client) => {
+            const persist = async (items: readonly (typeof item)[], shared: Meter) => {
+              const saved = await transaction(shared, async (client) => {
                 // Read the gate in a fresh snapshot after acquiring the publication lock.
                 await sql(client, shared, lockPublicationAdmission, [consumer.physicalTarget]);
                 // The gate and target are shared. Each opener retains its own registration,
@@ -2160,11 +2168,12 @@ export function createPublicFilterCustody(
                 );
                 const rankKeys =
                   (strict ? DISCOVERY_BOOK_RANK_CUT_KEYS : 0) +
-                  scoped * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS);
+                  scoped * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
+                  count * historyKeys;
                 const result = await sql(
                   client,
                   shared,
-                  { name: 'search_retain_serving_pit_v5', text: retainServing },
+                  { name: 'search_retain_serving_pit_v6', text: retainServing },
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items), Date.now()],
                   {
                     points: 2 + (rankedPageUse ? 6 : 5) * count + rankKeys,
@@ -2175,6 +2184,17 @@ export function createPublicFilterCustody(
                 shared.resultWrites += writesPerRow * (result.rowCount ?? 0);
                 return result;
               });
+              // Refund only the confirmed quiet members. A refusal or an uncertain
+              // commit keeps the reserved cost of the attempted proof.
+              if (historyKeys) {
+                const unused =
+                  saved.rows.filter(({ rank_history_used }) => rank_history_used === false).length * historyKeys;
+                shared.inputKeys -= unused;
+                shared.dependencyPoints -= unused;
+                shared.rows -= unused;
+              }
+              return saved;
+            };
             attemptedRetention = true;
             const group = bookRows(
               'retain',
@@ -2184,6 +2204,7 @@ export function createPublicFilterCustody(
                 consumer.incarnation,
                 Boolean(rankedPageUse),
                 scopedRank,
+                allowRankHistory,
               ]),
               item.observation,
               item,
@@ -2201,7 +2222,7 @@ export function createPublicFilterCustody(
               ...(retainedWork === undefined ? {} : { claimWork: retainedWork }),
               ...(rankedPageUse && {
                 rankedPageUse,
-                bookRankCut: scopedRank ? ('scoped' as const) : ('strict' as const),
+                bookRankCut: saved.rank_scoped === true ? ('scoped' as const) : ('strict' as const),
               }),
               cost: meter,
             };

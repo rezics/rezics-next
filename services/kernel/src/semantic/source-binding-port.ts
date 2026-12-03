@@ -44,6 +44,10 @@ export const DISCOVERY_BOOK_RANK_CUT_KEYS = 9;
 export const DISCOVERY_BOOK_RANK_SCOPED_KEYS = 4;
 /** Native claim keys, including one strict Book cut. */
 export const DISCOVERY_BOOK_RANK_CLAIM_KEYS = 13 + DISCOVERY_BOOK_RANK_CUT_KEYS;
+/** Bounded native opening history in four authority rows and one retained definition. */
+export const DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS = 5;
+/** The exact first-page retain, including its publication lock and reference keys. */
+export const DISCOVERY_BOOK_RANK_RETENTION_KEYS = 19;
 export type RankedBookPitOwner = Readonly<{ consumer: string; cut: BookRankCopyCuts['original'] }>;
 export type PublicFilterConsumerUnavailable = Readonly<{
   status: 'unready' | 'unavailable';

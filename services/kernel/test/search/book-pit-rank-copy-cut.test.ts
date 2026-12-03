@@ -378,6 +378,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     options: {
       child?: typeof original;
       scoped?: true;
+      history?: true;
       duringOpen?: () => Promise<void>;
       cut?: RankedBookPitOwner['cut'];
     } = {},
@@ -448,7 +449,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
             const owner = await issue(claim, undefined, child, options.scoped);
             if (mode === 'lost_grant' || !owner) return;
             if (owner.consumer === null) return { status: 'rank_pending' as const };
-            return { status: 'granted' as const, owner, fund };
+            return { status: 'granted' as const, owner, fund, allowRankHistory: options.history };
           },
         }),
       },
@@ -536,7 +537,7 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.deepEqual(ready.methods, control.methods);
     assert.equal(control.result.cost.statements - ready.result.cost.statements, 1);
     assert.equal(await state(ready.claim), 'retained');
-    const quiet = await tryOpen('ready', { scoped: true });
+    const quiet = await tryOpen('ready', { scoped: true, history: true });
     assert.equal(quiet.result.status, 'retained');
     assert.equal(quiet.result.bookRankCut, 'strict');
     assert.equal(quiet.result.cost.inputKeys, ready.result.cost.inputKeys);
@@ -589,7 +590,41 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
       );
     assert.ok((await take(1n, otherTag))?.retained);
     await settle();
-    assert.ok((await take(2n, otherTag))?.retained);
+    const storedCut = async (claim: string) =>
+      (
+        await q(
+          'SELECT book_rank_copy_cut AS cut FROM search.public_filter_observation WHERE observation=$1',
+          '0:' + claim,
+        )
+      ).rows[0]?.cut;
+    const liveCut = async () =>
+      (await q('SELECT search.discovery_book_rank_registered_cut($1,$2,$3) AS cut', physical, uuid, consumer)).rows[0]
+        ?.cut;
+    const becameScoped = await tryOpen('ready', {
+      scoped: true,
+      history: true,
+      async duringOpen() {
+        await q('SELECT search.advance_public_filter_repair_authority($1,0)', physical);
+        assert.ok((await take(2n, otherTag))?.retained);
+      },
+    });
+    assert.equal(becameScoped.result.status, 'retained');
+    assert.equal(becameScoped.result.bookRankCut, 'scoped');
+    assert.equal(becameScoped.result.cost.inputKeys - quiet.result.cost.inputKeys, 18);
+    assert.deepEqual(await storedCut(becameScoped.claim), await liveCut());
+    assert.deepEqual(becameScoped.methods, ['GET', 'POST', 'GET']);
+    const becameStrict = await tryOpen('ready', {
+      scoped: true,
+      history: true,
+      async duringOpen() {
+        await settle();
+      },
+    });
+    assert.equal(becameStrict.result.status, 'retained');
+    assert.equal(becameStrict.result.bookRankCut, 'strict');
+    assert.equal(becameStrict.result.cost.inputKeys - quiet.result.cost.inputKeys, 9);
+    assert.deepEqual(await storedCut(becameStrict.claim), await liveCut());
+    assert.ok((await take(3n, otherTag))?.retained);
     for (let i = 0; i < 3; i++) {
       await q(
         `INSERT INTO search.discovery_copy
@@ -614,16 +649,11 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.ok('reason' in matching.result && matching.result.reason === 'identity_pending');
     assert.deepEqual(matching.methods, []);
     assert.equal(await state(matching.claim), 'new');
-    const cut = (
-      await q(
-        'SELECT book_rank_copy_cut AS cut FROM search.public_filter_observation WHERE observation=$1',
-        '0:' + outside.claim,
-      )
-    ).rows[0]?.cut;
+    const cut = await storedCut(outside.claim);
     assert.equal(cut?.scope, true);
-    const offers: { offer: BindingOffer; answer: PromiseWithResolvers<unknown> }[] = [];
-    const [correctScope, wrongScope] = await withBookBindingSteps(
-      (step, offer) => {
+    const retainTogether = async <T>(run: () => Promise<T>) => {
+      const offers: { offer: BindingOffer; answer: PromiseWithResolvers<unknown> }[] = [];
+      const result = await withBookBindingSteps((step, offer) => {
         if (step !== 'retain') return;
         const answer = Promise.withResolvers<unknown>();
         offers.push({ offer, answer });
@@ -641,29 +671,41 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
           );
         }
         return answer.promise;
-      },
-      () => Promise.all([tryOpen('ready', { scoped: true }), tryOpen('ready', { child: other, cut })]),
+      }, run);
+      assert.equal(offers.length, 2);
+      return result;
+    };
+    const [correctScope, wrongScope] = await retainTogether(() =>
+      Promise.all([tryOpen('ready', { scoped: true }), tryOpen('ready', { child: other, cut })]),
     );
-    assert.equal(offers.length, 2);
     assert.equal(correctScope.result.status, 'retained');
     assert.equal(await state(correctScope.claim), 'retained');
     assert.ok('reason' in wrongScope.result && wrongScope.result.reason === 'binding_mismatch');
     assert.deepEqual(wrongScope.methods, ['GET', 'POST', 'GET', 'DELETE']);
     assert.equal(await state(wrongScope.claim), undefined);
+    // An actual matching intermediate effect must fail even when the entire
+    // four-transition interval is still present and both endpoint cuts qualify.
+    await settle();
+    const beforeCrossing = await liveCut();
     const crossing = await tryOpen('ready', {
       scoped: true,
+      history: true,
       async duringOpen() {
-        await settle();
-        assert.ok((await take(3n, requestedTag))?.retained);
-        await settle();
-        assert.ok((await take(4n, otherTag))?.retained);
+        assert.ok((await take(4n, requestedTag))?.retained);
         await settle();
         assert.ok((await take(5n, otherTag))?.retained);
-        const current = (
-          await q('SELECT search.discovery_book_rank_registered_cut($1,$2,$3) AS cut', physical, uuid, consumer)
-        ).rows[0]?.cut;
+        await settle();
+        const current = await liveCut();
         assert.equal(current?.scope, true);
-        assert.notDeepEqual(current?.lanes, cut.lanes);
+        assert.notDeepEqual(current?.lanes, beforeCrossing.lanes);
+        const span = (
+          await q(
+            `SELECT cardinality(book_rank_history) AS width,(book_rank_history[4]).previous_tip::text AS oldest
+           FROM search.public_filter_repair_authority WHERE (physical_target,lane)=($1,0)`,
+            physical,
+          )
+        ).rows[0];
+        assert.deepEqual(span, { width: 4, oldest: beforeCrossing.lanes[0] });
       },
     });
     assert.ok('reason' in crossing.result && crossing.result.reason === 'binding_mismatch');
@@ -673,6 +715,58 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
       (await q('SELECT state FROM semantic.public_filter_bootstrap WHERE bootstrap=$1', crossing.claim)).rows[0]?.state,
       'aborted',
     );
+    const gap = await tryOpen('ready', {
+      scoped: true,
+      history: true,
+      async duringOpen() {
+        await q('SELECT search.advance_discovery_book_rank($1,1,true)', physical);
+        assert.ok((await take(6n, otherTag))?.retained);
+      },
+    });
+    assert.ok('reason' in gap.result && gap.result.reason === 'binding_mismatch');
+    assert.deepEqual(gap.methods, ['GET', 'POST', 'GET', 'DELETE']);
+    const overWindow = await tryOpen('ready', {
+      scoped: true,
+      history: true,
+      async duringOpen() {
+        await settle();
+        for (const version of [7n, 8n]) {
+          assert.ok((await take(version, otherTag))?.retained);
+          await settle();
+        }
+      },
+    });
+    assert.ok('reason' in overWindow.result && overWindow.result.reason === 'binding_mismatch');
+    assert.deepEqual(overWindow.methods, ['GET', 'POST', 'GET', 'DELETE']);
+
+    assert.ok((await take(9n, newId(0)))?.retained);
+    await settle();
+    const applied = Promise.withResolvers<void>();
+    let openers = 0;
+    const duringOpen = async () => {
+      if (++openers === 2) {
+        try {
+          assert.ok((await take(10n, requestedTag))?.retained);
+          await settle();
+          applied.resolve();
+        } catch (error) {
+          applied.reject(error);
+        }
+      }
+      return applied.promise;
+    };
+    const [affected, disjoint] = await retainTogether(() =>
+      Promise.all([
+        tryOpen('ready', { scoped: true, history: true, duringOpen }),
+        tryOpen('ready', { scoped: true, history: true, duringOpen, child: other }),
+      ]),
+    );
+    assert.ok('reason' in affected.result && affected.result.reason === 'binding_mismatch');
+    assert.deepEqual(affected.methods, ['GET', 'POST', 'GET', 'DELETE']);
+    assert.equal(await state(affected.claim), undefined);
+    assert.equal(disjoint.result.status, 'retained');
+    assert.deepEqual(disjoint.methods, ['GET', 'POST', 'GET']);
+    assert.equal(await state(disjoint.claim), 'retained');
   } finally {
     await custody.close();
     await pool.end();

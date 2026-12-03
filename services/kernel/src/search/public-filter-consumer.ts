@@ -7,6 +7,8 @@ import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta 
 import {
   DISCOVERY_BOOK_RANK_CLAIM_KEYS,
   DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
+  DISCOVERY_BOOK_RANK_RETENTION_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
 } from '../semantic/source-binding-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -3919,6 +3921,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ranked && m.inputLimit - m.cost.inputKeys >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS
             ? 'scoped'
             : ranked;
+        const historyHeadroom =
+          DISCOVERY_BOOK_RANK_CLAIM_KEYS +
+          DISCOVERY_BOOK_RANK_RETENTION_KEYS +
+          2 * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
+          DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
+        const allowRankHistory = mode === 'scoped' && m.inputLimit - m.cost.inputKeys >= historyHeadroom;
         const admission = await fresh.unopened(initializeAtOpen ? encoded : undefined, mode);
         if (!('unopened' in admission) || !admission.unopened) {
           m.take(admission);
@@ -3930,6 +3938,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return {
           status: 'granted' as const,
           owner: admission.rankedOwner,
+          ...(allowRankHistory && { allowRankHistory: true as const }),
           fund: () => m.take(admission),
         };
       };

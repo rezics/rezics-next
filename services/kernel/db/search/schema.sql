@@ -34,6 +34,20 @@ CREATE TYPE search.book_rank_keyword_range AS RANGE (
 
 
 --
+-- Name: book_rank_transition; Type: TYPE; Schema: search; Owner: -
+--
+
+CREATE TYPE search.book_rank_transition AS (
+	previous_tip bigint,
+	tip bigint,
+	previous_keywords search.book_rank_keyword_range,
+	previous_words numrange,
+	planned_keywords search.book_rank_keyword_range,
+	planned_words numrange
+);
+
+
+--
 -- Name: public_filter_ack_basis_v1; Type: TYPE; Schema: search; Owner: -
 --
 
@@ -926,6 +940,55 @@ $$;
 
 
 --
+-- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
+WITH comparable AS MATERIALIZED (
+  SELECT search.book_rank_registered_predicate($2) AS predicate
+  WHERE $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
+    AND jsonb_array_length($3->'lanes')=4 AND jsonb_array_length($4->'lanes')=4
+), operands AS MATERIALIZED (
+  SELECT (SELECT range_agg(search.book_rank_keyword_range(tag::uuid,tag::uuid,'[]'))
+      FROM jsonb_array_elements_text(c.predicate->'keywords') tag) AS keywords,
+    CASE WHEN (w.lo<=w.hi) IS NOT FALSE THEN numrange(w.lo,w.hi,'[]') ELSE numrange(NULL,NULL) END AS words
+  FROM comparable c CROSS JOIN LATERAL (
+    SELECT CASE WHEN jsonb_typeof(c.predicate#>'{wordCount,gte}')='number'
+      THEN (c.predicate#>>'{wordCount,gte}')::numeric END AS lo,
+      CASE WHEN jsonb_typeof(c.predicate#>'{wordCount,lte}')='number'
+      THEN (c.predicate#>>'{wordCount,lte}')::numeric END AS hi
+  ) w WHERE c.predicate IS NOT NULL
+), lanes AS MATERIALIZED (
+  SELECT lane.number,
+    CASE WHEN pg_input_is_valid($3->'lanes'->>lane.number,'bigint')
+      THEN ($3->'lanes'->>lane.number)::bigint END AS since,
+    CASE WHEN pg_input_is_valid($4->'lanes'->>lane.number,'bigint')
+      THEN ($4->'lanes'->>lane.number)::bigint END AS through
+  FROM generate_series(0,3) lane(number)
+)
+SELECT EXISTS (
+  SELECT FROM operands o WHERE o.keywords IS NOT NULL AND NOT EXISTS (
+    SELECT FROM lanes l
+    LEFT JOIN search.public_filter_repair_authority a ON (a.physical_target,a.lane)=($1,l.number)
+    WHERE (l.since=l.through OR (
+      a.book_rank_tip=l.through AND l.since>=a.book_rank_floor AND l.since<l.through
+      AND (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
+        AND bool_and((e.next_from IS NULL OR e.tip=e.next_from) AND e.previous_tip<e.tip
+          AND (NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
+          AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
+        FROM (
+          SELECT h.*,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
+          FROM unnest(a.book_rank_history) h WHERE h.tip>l.since
+        ) e) IS TRUE
+    )) IS NOT TRUE
+  )
+)
+$_$;
+
+
+--
 -- Name: discovery_book_privacy_baseline(text, uuid, text); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1591,7 +1654,8 @@ BEGIN
     AND search.book_rank_filter_excludes(NEW.book_rank_filter)) THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
   ELSIF NOT NEW.settled THEN
-    PERFORM search.advance_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
+    PERFORM search.record_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,
+      NEW.book_rank_previous_filter,NEW.book_rank_filter);
   END IF;
   RETURN NULL;
 END $$;
@@ -2333,6 +2397,28 @@ END $$;
 
 
 --
+-- Name: record_discovery_book_rank(text, integer, jsonb, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.record_discovery_book_rank(target text, home integer, previous_filter jsonb, planned_filter jsonb) RETURNS bigint
+    LANGUAGE sql
+    AS $_$
+  INSERT INTO search.public_filter_repair_authority AS a
+    (physical_target,lane,revision,book_rank_tip,book_rank_history)
+  VALUES ($1,$2%4,1,1,ARRAY[ROW(0,1,
+    search.book_rank_keyword_bounds($3),search.book_rank_word_bounds($3),
+    search.book_rank_keyword_bounds($4),search.book_rank_word_bounds($4))::search.book_rank_transition])
+  ON CONFLICT (physical_target,lane) DO UPDATE SET
+    revision=a.revision+1,book_rank_tip=a.revision+1,
+    book_rank_history=ARRAY[ROW(a.book_rank_tip,a.revision+1,
+      (excluded.book_rank_history[1]).previous_keywords,(excluded.book_rank_history[1]).previous_words,
+      (excluded.book_rank_history[1]).planned_keywords,(excluded.book_rank_history[1]).planned_words
+    )::search.book_rank_transition]||a.book_rank_history[1:3]
+  RETURNING book_rank_tip
+$_$;
+
+
+--
 -- Name: release_relevance_advance(uuid, uuid, uuid, text, text, text, text, integer, text, timestamp with time zone, timestamp with time zone, text[]); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2782,6 +2868,10 @@ BEGIN
       AND search.book_rank_filter_excludes(NEW.book_rank_filter) THEN
       PERFORM search.advance_public_filter_repair_authority(
         NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
+    ELSIF TG_OP='UPDATE' AND NOT OLD.settled AND OLD.position=NEW.position AND OLD.deleted=NEW.deleted
+      AND OLD.book_rank_filter IS NOT DISTINCT FROM NEW.book_rank_filter THEN
+      NEW.book_rank_revision := search.record_discovery_book_rank(
+        NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,OLD.book_rank_previous_filter,NEW.book_rank_filter);
     ELSE
       NEW.book_rank_revision := search.advance_discovery_book_rank(
         NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,false);
@@ -4291,7 +4381,9 @@ CREATE TABLE search.public_filter_repair_authority (
     subject_pages bytea,
     book_rank_floor bigint DEFAULT 0 NOT NULL,
     book_rank_tip bigint DEFAULT 0 NOT NULL,
+    book_rank_history search.book_rank_transition[] DEFAULT '{}'::search.book_rank_transition[] NOT NULL,
     CONSTRAINT public_filter_repair_authority_book_rank_floor_check CHECK (((book_rank_floor >= 0) AND (book_rank_floor <= revision))),
+    CONSTRAINT public_filter_repair_authority_book_rank_history_check CHECK ((cardinality(book_rank_history) <= 4)),
     CONSTRAINT public_filter_repair_authority_book_rank_tip_check CHECK (((book_rank_tip >= book_rank_floor) AND (book_rank_tip <= revision))),
     CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),

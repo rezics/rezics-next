@@ -10,7 +10,8 @@ target AS MATERIALIZED (
   JOIN search.public_filter_registration r USING(partition_no,physical_target)
   JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
     consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text,
-    book_rank_copy_cut jsonb,require_book_rank boolean,reference_token uuid,reference_deadline bigint)
+    book_rank_copy_cut jsonb,require_book_rank boolean,allow_rank_history boolean,
+    reference_token uuid,reference_deadline bigint)
     ON i.registration=r.id AND i.consumer=r.consumer
   WHERE r.state='active'
   ORDER BY r.id,i.bootstrap FOR SHARE OF r
@@ -27,9 +28,23 @@ target AS MATERIALIZED (
     WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
   END AS current_rank
   FROM registered r CROSS JOIN input
+), changed AS MATERIALIZED (
+  SELECT r.*,CASE WHEN r.allow_rank_history AND r.book_rank_copy_cut IS NOT NULL
+      AND r.book_rank_copy_cut IS DISTINCT FROM r.current_rank
+    THEN CASE WHEN r.book_rank_copy_cut->'scope'='true'::jsonb THEN r.current_rank
+      ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer) END
+  END AS terminal_rank
+  FROM ranked r CROSS JOIN input
+), qualified AS MATERIALIZED (
+  SELECT r.*,CASE WHEN r.book_rank_copy_cut=r.current_rank THEN r.current_rank
+    WHEN r.terminal_rank IS NOT NULL AND search.discovery_book_pit_open_excludes(
+      input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank
+    ) THEN r.terminal_rank
+  END AS retained_rank
+  FROM changed r CROSS JOIN input
 ), claimed AS (
   UPDATE search.public_filter_pit_claim c SET state='retained',consumer_work=coalesce(i.retained_work,c.consumer_work)
-  FROM input,ranked i,semantic.public_filter_bootstrap b
+  FROM input,qualified i,semantic.public_filter_bootstrap b
   WHERE (c.partition_no,c.registration,c.bootstrap)=(i.partition_no,i.registration,i.bootstrap)
     AND c.state='opening' AND c.consumer_work IS NOT NULL AND c.deadline>input.now_ms
     AND ((i.previous_work IS NULL AND i.retained_work IS NULL)
@@ -38,15 +53,14 @@ target AS MATERIALIZED (
     AND b.snapshot_kind='pit' AND b.queried IS NULL AND b.coverage_publication IS NOT NULL
     AND b.publication_job IS NULL
     AND (i.reference_token IS NULL OR (i.require_book_rank AND i.expires>input.now_ms AND i.reference_deadline>input.now_ms))
-    AND (i.require_book_rank IS NOT TRUE OR
-      (i.book_rank_copy_cut=i.current_rank) IS TRUE)
+    AND (i.require_book_rank IS NOT TRUE OR i.retained_rank IS NOT NULL)
   RETURNING c.partition_no,c.bootstrap
 ), retained AS (
   INSERT INTO search.public_filter_observation(
     partition_no,observation,registration,queried,covered,expires_at,state,book_rank_copy_cut)
   SELECT i.partition_no,i.observation,i.registration,i.queried,i.covered,i.expires,'open',
-    CASE WHEN i.book_rank_copy_cut=i.current_rank THEN i.book_rank_copy_cut END
-    FROM claimed c JOIN ranked i USING(partition_no,bootstrap)
+    i.retained_rank
+    FROM claimed c JOIN qualified i USING(partition_no,bootstrap)
   RETURNING partition_no,observation,book_rank_copy_cut
 ), owned AS (
   INSERT INTO search.public_filter_pit(partition_no,observation,id,locator,state)
@@ -61,4 +75,8 @@ target AS MATERIALIZED (
   WHERE i.reference_token IS NOT NULL AND r.book_rank_copy_cut IS NOT NULL
   RETURNING partition_no,observation,token
 )
-SELECT o.observation AS id,f.token AS reference_token FROM owned o LEFT JOIN referenced f USING(partition_no,observation)
+SELECT o.observation AS id,f.token AS reference_token,
+  r.book_rank_copy_cut->'scope'='true'::jsonb AS rank_scoped,
+  (q.terminal_rank IS NOT NULL AND q.current_rank IS DISTINCT FROM q.book_rank_copy_cut) AS rank_history_used
+FROM owned o JOIN retained r USING(partition_no,observation) JOIN qualified q USING(partition_no,observation)
+LEFT JOIN referenced f USING(partition_no,observation)

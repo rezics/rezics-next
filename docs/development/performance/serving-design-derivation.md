@@ -692,13 +692,32 @@ The ordinary positive Book route with a literal Book-only candidate kind now req
 managed cut before it dispatches a fresh PIT. With room for the bounded pending read, the
 claim can classify unrelated writes against the exact registered child. The retention
 statement checks the same registered predicate for each scoped opener and compares the full
-lane vector, allocation and restore lineage across the engine open. A changed cut refuses
-retention and closes the exact opened PIT. A quiet read preserves the original cut shape and
-key charge. Stable page sealing and Source FINAL both recognize the retained scope.
+lane vector, allocation and restore lineage across the engine open. With room for the native
+history proof, the opener can keep its PIT across a moved cut when every intervening Book state
+is outside its registered predicate. The current cut must qualify independently. Stable page
+sealing and Source FINAL use that terminal cut's scope. A quiet read preserves the original
+cut shape and work charge.
+
+Each authority lane retains bounds for its four most recent eligible transitions in the
+existing version row. The history links the actual previous Book tip to the next tip.
+Revisions used by unrelated non-Book activity can fall between them. A missing transition,
+lost inventory floor, or possibly matching predecessor or proposed body withholds a
+moved bracket. In that case custody retires the exact opened PIT. The bounded history is
+for opening and does not change the eviction floor of already retained rank comparisons.
+[PIT opening history](../../../services/kernel/db/search/migrations/20261203073000_book_rank_pit_open_history.sql) ·
+[Exact retention](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql)
+
 The native control admitted the disjoint tag query and withheld a matching query before
 any engine call. A grouped retain refused a different registration using the same receipt.
-A Book that entered and left the matching set during engine open still moved the lane
-and required retirement of the exact PIT.
+A grouped control exposed two independently registered PITs to the same managed transition
+while their POSTs were open. Only the registration outside that transition retained a PIT.
+A Book that entered and left the matching set during engine open required retirement even
+with all four transitions available. An opaque advance and an interval longer than the
+retained history separately withheld retention.
+In a scratch comparison the full four-transition array occupied 632 bytes. Sixty-four
+updates of one lane recorded 17,652 WAL bytes for the existing clock and 42,531 for the
+clock with history. That comparison includes the fixture's write and page effects.
+Its production contention cost and the resulting request completion rates remain open.
 Existing signed cursors without the required original cut request a restart on this route.
 Source FINAL validates the mandatory Book predicate shape and compares the live cut against the
 original or the exact ranked delta. A possible newly eligible predecessor withholds disclosure.
