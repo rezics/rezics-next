@@ -2030,7 +2030,11 @@ nativeTest(
             });
             await sealSelectedBookPreparation(page);
             const activation = preparedActivation(page);
-            await activation.getByText(newStageId, { exact: true }).waitFor({ state: 'visible' });
+            await activation
+              .getByText('Preparation stage', { exact: true })
+              .locator('xpath=following-sibling::dd[1]')
+              .filter({ hasText: new RegExp(`^${newStageId}$`, 'u') })
+              .waitFor({ state: 'visible' });
             await activation
               .getByText(currentOwner!.item.headRevisionId, { exact: true })
               .waitFor({ state: 'visible' });
