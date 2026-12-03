@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { fromPlainText, type DocumentSnapshot, serializeDocument } from '@rezics/document';
+import { partitionOf, routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { hostedOccurrenceId } from '../../src/studio/hosted-structure.ts';
 import type { NativeWebStack } from './stack.ts';
 import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
@@ -115,7 +116,7 @@ async function createJourneySubject(stack: NativeWebStack, label: string) {
 async function createPost(
   author: KernelClient,
   boardId: string,
-  subjectId: string,
+  subjectId: string | null,
   title: string,
   content: string | DocumentSnapshot,
   visibility: 'draft' | 'published' = 'draft',
@@ -128,7 +129,7 @@ async function createPost(
       title,
       body,
       licence,
-      subjectIds: [subjectId],
+      subjectIds: subjectId === null ? [] : [subjectId],
       visibility,
     },
     { headers: { 'idempotency-key': JSON.stringify(randomUUID()) } },
@@ -207,10 +208,49 @@ export async function createHostedBookJourneySeed(
   };
 }
 
+export async function createUnlinkedHostedBookJourneySeed(stack: NativeWebStack) {
+  const label = `Late Book binding ${randomUUID().slice(0, 8)}`;
+  const base = await createJourneySubject(stack, label);
+  const subjectRoute = routeOf(base.subjectId);
+  if (subjectRoute === null) throw new Error('The journey Subject has no native home');
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const opening = await createPost(
+      base.author,
+      base.board.boardId,
+      null,
+      `${label} · Opening ${attempt + 1}`,
+      'At dusk, Nia untied the boat and waited for the tide to turn.',
+    );
+    const openingRoute = routeOf(opening.postId);
+    if (openingRoute === null) throw new Error('The journey opening has no native home');
+    if (partitionOf(openingRoute) === partitionOf(subjectRoute)) continue;
+
+    const chapter = await createPost(
+      base.author,
+      base.board.boardId,
+      base.subjectId,
+      `${label} · Chapter draft`,
+      'Nia followed the channel markers until the painted boathouse came into view.',
+    );
+    return { ...base, opening, chapter };
+  }
+  throw new Error('Could not create an unlinked Book opening outside the Subject home');
+}
+
 export async function readNativePost(client: KernelClient, postId: string) {
   const result = await client.posts({ id: postId }).get();
   const data = admitted(result, 200, `Generated exact Post read ${postId}`) as {
-    post: { availability: string; id: string; revisionId: string; sha256: string; body: DocumentSnapshot };
+    post: {
+      availability: string;
+      id: string;
+      threadId: string;
+      revisionId: string;
+      sha256: string;
+      body: DocumentSnapshot;
+      subjectIds: readonly string[];
+      visibility: string;
+    };
   };
   if (data.post.id !== postId || data.post.availability !== 'available')
     throw new Error(`Generated exact Post read ${postId} did not return its available body`);
