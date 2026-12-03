@@ -142,12 +142,13 @@ async function spot(client: KernelClient, search: MarketSearch) {
 
 async function items(client: KernelClient, search: MarketSearch) {
   const market = client.economy.market;
+  const listingsReadAt = Date.now();
   const [listings, trades, selected] = await Promise.all([
     market.listings.get(page(search.listings)).then(resultData),
     market.trades.get(page(search.receipts)).then(resultData),
     search.receipt ? market.trades({ tradeId: search.receipt }).get({ fetch }).then(resultData) : null,
   ]);
-  return { listings, trades, selected };
+  return { listings, listingsReadAt, trades, selected };
 }
 
 function missingRecord(error: unknown) {

@@ -296,8 +296,9 @@ export function EconomyCurrent({
             }
             submit={submit}
             readAccepted={(receipt) => {
-              if (stillOwns())
-                window.location.assign(economyHref(locale, { kind: 'market', search: { panel: 'items', receipt } }));
+              if (!stillOwns() || !navigateMarket) return;
+              if (destination.search.receipt === receipt) refresh();
+              else navigateMarket({ panel: 'items', receipt });
             }}
           />
         </>

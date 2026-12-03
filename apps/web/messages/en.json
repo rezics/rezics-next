@@ -3238,6 +3238,7 @@
   "economy_limit_price": "Limit price",
   "economy_list_item": "List item",
   "economy_listing_asset": "Payment asset ID",
+  "economy_listing_expired": "This listing has expired and can no longer be purchased.",
   "economy_listing_id": "Listing ID",
   "economy_listing_price": "Price in minor units",
   "economy_listing_purchased": "Purchased",

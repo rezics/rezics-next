@@ -166,6 +166,8 @@ Under `market:read`, `GET /v1/economy/market/listings` lists open, unexpired pub
 and item home. Return the terms a buyer can see on the individual listing, ordered by earliest expiry with a stable
 listing-ID tie break. Bind the bounded continuation to the requesting account and market. A purchase rechecks the
 seller's current grant and the offer's revision, item and funding eligibility.
+Web uses the listing read's server clock sample and elapsed time to close expired purchase reviews and check fresh
+confirmations. An exact retained purchase can still be retried to recover its original receipt.
 Under `market:read`, `GET /v1/economy/market/trades` lists receipts for the current account as buyer or seller in
 the configured book and item home. Return the same private receipt fields as the individual trade view, with the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
