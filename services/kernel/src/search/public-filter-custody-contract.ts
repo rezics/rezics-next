@@ -169,9 +169,19 @@ export interface PublicFilterCustody {
       catalogue?: KindCataloguePin | null;
       /** UUID from the same request's canonical Book admission. Only exact read-only registration replay may reuse it. */
       bookReplayIncarnation?: string;
+      /** Selected Book view and its mounted kinds, qualified together with the exact registration. */
+      bookScope?: Readonly<{
+        prefix: string;
+        generation: number;
+        uuid: string;
+        incarnation: string;
+        kinds: readonly string[];
+      }>;
     }>,
     search: OpenSearch,
     context: PublicFilterConsumerContext,
+    /** The Book request's bounded transport owns its canonical index read. */
+    bookSearch?: OpenSearch,
   ): Promise<
     | Readonly<{
         status: 'registered';
@@ -182,7 +192,7 @@ export interface PublicFilterCustody {
         consumer: PublicFilterConsumer;
         cost: CustodyCost;
       }>
-    | CustodyFailure
+    | (CustodyFailure & { bookScopeFailure?: 'incarnation_changed' | 'dependency_unavailable' })
   >;
   openPit(
     request: Readonly<{

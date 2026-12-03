@@ -10,6 +10,8 @@ import { pageControls } from '../../src/search/book-page-controls.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { compileDiscoveryConsumerCapture } from '../../src/search/discovery-filter.ts';
+import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { activeRelease } from '../../src/semantic/definitions.ts';
 import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
@@ -133,6 +135,167 @@ test('the admitted Book UUID replays only an exact registration and PIT opening 
       [input.physicalTarget],
     );
     assert.deepEqual(stored.rows, [{ incarnation: bookReplayIncarnation, id: first.registration.id }]);
+  } finally {
+    await custody.close();
+    await pool.end();
+  }
+});
+
+test('Book registration reads the ready view and replay together and checks the index before returning or writing', async () => {
+  const pool = createPool(process.env.DATABASE_URL!);
+  const custody = createPublicFilterCustody(pool);
+  let checkouts = 0;
+  pool.on('acquire', () => checkouts++);
+  const bookScope = {
+    prefix: `book-scope-${crypto.randomUUID().slice(0, 8)}-`,
+    generation: 1,
+    uuid: 'expected-native-uuid',
+    incarnation: crypto.randomUUID(),
+    kinds: ['schema:Book'],
+  };
+  const physicalTarget = bookScope.prefix + 'discovery-g1';
+  const mappings = discoveryIndexDefinition().mappings;
+  let engineUuid = bookScope.uuid;
+  let validFormat = true;
+  const calls: string[] = [];
+  const engine: OpenSearch = {
+    async request<T>(...[method, path, _body, options]: Parameters<OpenSearch['request']>) {
+      assert.equal(method, 'GET');
+      assert.equal(path, `/${physicalTarget}`);
+      assert.ok(String(options?.query?.filter_path).includes('*.mappings,'));
+      calls.push(path);
+      return {
+        status: 200,
+        body: {
+          [physicalTarget]: {
+            settings: { index: { uuid: engineUuid } },
+            mappings: {
+              ...mappings,
+              _meta: {
+                ...mappings._meta,
+                incarnation: bookScope.incarnation,
+                comparator: validFormat ? 'mixed-public-v1' : 'unknown',
+              },
+            },
+          },
+        } as T,
+      };
+    },
+    async bulk() {
+      throw new Error('Unexpected engine bulk');
+    },
+  };
+  try {
+    let release = await activeRelease(pool);
+    if (!release) {
+      const command = crypto.randomUUID();
+      await pool.query(
+        `INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id)
+         VALUES(0,$1,$2,$3) ON CONFLICT DO NOTHING`,
+        [bundledDigest, bundledRelease, command],
+      );
+      await pool.query(
+        `INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id)
+         VALUES(0,1,$1,$2)`,
+        [bundledDigest, command],
+      );
+      release = await activeRelease(pool);
+    }
+    assert.ok(release);
+    const meaning = { digest: release.digest, release: release.release };
+    const capture: DiscoveryConsumerCaptureInput = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      filterDocument: { type: { in: ['schema:Book'] } },
+      text: undefined,
+      sort: 'id',
+      size: 2,
+      pageSize: 1,
+    };
+    const definition = {
+      source: { id: crypto.randomUUID(), partition: 0, epoch: 1, configuration: crypto.randomUUID() },
+      readDefinition: crypto.randomUUID(),
+      meaning,
+      capture,
+      dependencyKeys: compileDiscoveryConsumerCapture(capture, meaning, undefined).dependencyKeys,
+    };
+    await pool.query(
+      `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds)
+       VALUES($1,1,$2,$3,'active',$4)`,
+      [bookScope.prefix, bookScope.uuid, bookScope.incarnation, bookScope.kinds],
+    );
+    await pool.query(
+      `INSERT INTO search.discovery_book_view
+       (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
+       VALUES($1,1,$2,$3,$4,$5,'fixture',$6,$7,'fixture')`,
+      [
+        bookScope.prefix,
+        bookScope.uuid,
+        bookScope.incarnation,
+        release.head,
+        release.digest,
+        definition.readDefinition,
+        crypto.randomUUID(),
+      ],
+    );
+    const register = (scope = bookScope, readDefinition = definition.readDefinition) =>
+      custody.register(
+        {
+          definition: { ...definition, readDefinition },
+          physicalTarget,
+          consumerGeneration: 'fixture',
+          projectionGeneration: readDefinition,
+          bookScope: scope,
+        },
+        engine,
+        { deadline: Date.now() + 10_000 },
+        engine,
+      );
+
+    const cold = await register();
+    if (cold.status !== 'registered') throw new Error(JSON.stringify(cold));
+    assert.deepEqual(calls.splice(0), [`/${physicalTarget}`]);
+    const beforeWarm = checkouts;
+    const warm = await register();
+    if (warm.status !== 'registered') throw new Error(JSON.stringify(warm));
+    assert.deepEqual(warm.registration, cold.registration);
+    assert.deepEqual(warm.consumer, cold.consumer);
+    assert.equal(warm.cost.statements, 1);
+    assert.equal(checkouts - beforeWarm, 1);
+    assert.equal(warm.cost.frontierWrites, 0);
+    assert.deepEqual(calls.splice(0), [`/${physicalTarget}`]);
+
+    const kinds = await register({ ...bookScope, kinds: ['schema:Book', 'schema:Book'] });
+    assert.ok('bookScopeFailure' in kinds && kinds.bookScopeFailure === 'dependency_unavailable');
+    const missing = await register({ ...bookScope, incarnation: crypto.randomUUID() });
+    assert.ok('bookScopeFailure' in missing && missing.bookScopeFailure === 'incarnation_changed');
+    await pool.query('UPDATE search.discovery_book_view SET release_head=release_head+1 WHERE prefix=$1', [
+      bookScope.prefix,
+    ]);
+    const staleRelease = await register();
+    assert.ok('bookScopeFailure' in staleRelease && staleRelease.bookScopeFailure === 'incarnation_changed');
+    assert.deepEqual(calls, []);
+    await pool.query('UPDATE search.discovery_book_view SET release_head=$2 WHERE prefix=$1', [
+      bookScope.prefix,
+      release.head,
+    ]);
+
+    validFormat = false;
+    const malformed = await register();
+    assert.ok('bookScopeFailure' in malformed && malformed.bookScopeFailure === 'incarnation_changed');
+    assert.deepEqual(calls.splice(0), [`/${physicalTarget}`]);
+    validFormat = true;
+    engineUuid = 'replacement-native-uuid';
+    const changed = await register(bookScope, crypto.randomUUID());
+    assert.ok('bookScopeFailure' in changed && changed.bookScopeFailure === 'incarnation_changed');
+    assert.deepEqual(calls, [`/${physicalTarget}`]);
+    const stored = await pool.query(
+      `SELECT t.incarnation,r.id FROM search.public_filter_target t
+       JOIN search.public_filter_registration r USING(partition_no,physical_target)
+       WHERE t.partition_no=0 AND t.physical_target=$1`,
+      [physicalTarget],
+    );
+    assert.deepEqual(stored.rows, [{ incarnation: bookScope.uuid, id: cold.registration.id }]);
   } finally {
     await custody.close();
     await pool.end();

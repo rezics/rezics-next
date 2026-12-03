@@ -731,6 +731,7 @@ import type {
   CustodyUse,
   CustodyCost,
   CustodyExecution,
+  PublicFilterCustody,
 } from './public-filter-custody-contract.ts';
 import {
   readPopulationProjection,
@@ -1835,14 +1836,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (!kinds || !matchesDiscoveryKinds(kinds)) throw new ConsumerFailure('dependency_unavailable');
     }
   }
-  async function qualifyBookTarget(
-    scope: NonNullable<typeof config.discoveryTarget>,
-    m: Meter,
-    requireCanonical: boolean,
-  ) {
-    await readBookTargetBinding(scope, m, requireCanonical);
-    if (!(await discoveryPhysicalTargetMatches(m.native, scope, requireCanonical ? 'canonical' : 'current')))
-      throw new ConsumerFailure('incarnation_changed');
+  async function qualifyCurrentBookTarget(scope: NonNullable<typeof config.discoveryTarget>, m: Meter) {
+    await readBookTargetBinding(scope, m, false);
+    if (!(await discoveryPhysicalTargetMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
   }
   function requirePhysicalBinding(q: PublicFilterQueriedObservation) {
     if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
@@ -1873,7 +1869,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           // page seal owns its separate Book view and active release check.
           if (!(await discoveryPhysicalTargetMatches(m.native, scope, bookCheck === 'rank' ? 'canonical' : 'current')))
             throw new ConsumerFailure('incarnation_changed');
-        } else await qualifyBookTarget(scope, m, false);
+        } else await qualifyCurrentBookTarget(scope, m);
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
       return;
@@ -3542,15 +3538,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !isDeepStrictEqual(resolved.definition.meaning, meaning)
       )
         return m.unavailable('registration_missing');
-      let bookReplayIncarnation: string | undefined;
+      let bookScope: Parameters<PublicFilterCustody['register']>[0]['bookScope'];
       if ('representation' in canonical) {
         if (!config.registry) return m.unavailable('dependency_unavailable');
         const scope = config.discoveryTarget;
         if (config.discoveryBookView && scope && !config.discoveryPreparation) {
           if (target !== discoveryIndexName(scope.prefix, scope.generation))
             return m.unavailable('incarnation_changed');
-          await qualifyBookTarget(scope, m, true);
-          bookReplayIncarnation = scope.uuid;
+          const { prefix, generation, uuid, incarnation } = scope;
+          bookScope = {
+            prefix,
+            generation,
+            uuid,
+            incarnation,
+            kinds: config.registry.entries.map((entry) => entry.kind),
+          };
         } else await mixedGeneration(m);
       }
       if (mixedPage) mixedPage.captureWitness = { stage: 'registration' };
@@ -3562,13 +3564,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             consumerGeneration: publication?.consumer.consumerGeneration ?? resolved.definition.source.configuration,
             projectionGeneration: resolved.definition.readDefinition,
             catalogue: null,
-            ...(bookReplayIncarnation === undefined ? {} : { bookReplayIncarnation }),
+            ...(bookScope ? { bookScope } : {}),
           },
           config.search,
           context,
+          bookScope ? m.native : undefined,
         ),
       );
-      if (registered.status !== 'registered') return m.unavailable('registration_missing');
+      if (registered.status !== 'registered')
+        return m.unavailable(
+          registered.bookScopeFailure ??
+            (bookScope && registered.reason === 'owner_unavailable'
+              ? 'dependency_unavailable'
+              : 'registration_missing'),
+        );
       const previous = page?.predecessor;
       if (previous && !isDeepStrictEqual(previous, registered.consumer)) {
         const next = registered.consumer;

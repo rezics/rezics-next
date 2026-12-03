@@ -895,6 +895,17 @@ windows, with the same statements, order and PIT. A moved publication or physica
 the reservation charged and withheld ranked dispatch. The control scripts both backends.
 [Paired command control](../../../.temp/book-rank-lease/commands.log)
 
+The ready Book capture reads the named publication, active release and exact registration
+in the same PostgreSQL statement. It then checks the canonical OpenSearch mapping and
+physical identity before accepting a replay or writing a first registration. The warm
+component control observed one statement and one checkout for this boundary. The cold
+registration made one canonical index request, which also supplied the UUID check before
+writes. The same control refused an outdated release head, mismatched allocation and
+mounted kinds before engine work. A changed UUID or malformed mapping withheld registration.
+The physical PIT bracket, the check after rank reservation and FINAL retain their own
+observations. Installed click-to-results latency and throughput remain open.
+[Registration control](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
+
 #### Route measurement
 
 The next Performance checkpoint is a complete ordinary Book page served from the published

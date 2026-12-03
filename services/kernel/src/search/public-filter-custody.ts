@@ -49,6 +49,8 @@ import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { compileFilter } from './filter.ts';
 import { compileText } from './text.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
+import { bookTargetBinding } from './book-page-controls.ts';
+import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
 import { INDEX_UUID_QUERY, createOpenSearch, OpenSearchError, type OpenSearch } from './opensearch.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
 import { assertRetainedPitDeletions } from './erasure-pit.ts';
@@ -1689,7 +1691,7 @@ export function createPublicFilterCustody(
     return new Map(rows.rows.map((row) => [row.id as string, registrationWork(row)]));
   }
   const api: PublicFilterCustody = {
-    register(request, search, context) {
+    register(request, search, context, bookSearch) {
       // Copy before the first await, so concurrent caller mutation never changes persisted identity.
       const meaning = nativePublicFilterMeaning(request.definition.meaning);
       // Unverified releases still take the complete owned copy and digest check.
@@ -1701,12 +1703,20 @@ export function createPublicFilterCustody(
       text(input.consumerGeneration);
       text(input.projectionGeneration);
       canonicalDiscoveryCatalogue(input.catalogue ?? null);
-      if (input.bookReplayIncarnation !== undefined) {
-        text(input.bookReplayIncarnation);
+      const bookScope = input.bookScope;
+      const replayIncarnation = bookScope?.uuid ?? input.bookReplayIncarnation;
+      if (replayIncarnation !== undefined) {
+        text(replayIncarnation);
         requireValue(
           'representation' in input.definition.capture && /discovery-g[1-9][0-9]*$/.test(input.physicalTarget),
         );
       }
+      if (bookScope)
+        requireValue(
+          bookSearch &&
+            input.bookReplayIncarnation === undefined &&
+            discoveryIndexName(bookScope.prefix, bookScope.generation) === input.physicalTarget,
+        );
       return run(context, async (meter, context) => {
         const grouped =
           'bookTypeList' in input.definition.capture &&
@@ -1806,11 +1816,17 @@ export function createPublicFilterCustody(
             };
           // The scalar owner handles legacy embedded definitions and reports its exact replay error.
         }
-        const incarnation = input.bookReplayIncarnation ?? (await native(search, meter, context, input.physicalTarget));
+        const incarnation = replayIncarnation ?? (await native(search, meter, context, input.physicalTarget));
         const { consumer, identity } = publicFilterRegistrationIdentity(input, incarnation);
         const encodedConsumer = encode(consumer);
         const installedDefinition =
-          input.bookReplayIncarnation === undefined ? undefined : encodeInstalledDefinition(input.definition);
+          replayIncarnation === undefined ? undefined : encodeInstalledDefinition(input.definition);
+        const bookRefusal = (bookScopeFailure: 'incarnation_changed' | 'dependency_unavailable') => ({
+          status: 'unready' as const,
+          reason: 'binding_mismatch' as const,
+          cost: meter,
+          bookScopeFailure,
+        });
         // The warm Book lookup can replay a compact definition only if the
         // immutable release authority and exact registration exist at the same cut.
         const bookReplay =
@@ -1820,13 +1836,21 @@ export function createPublicFilterCustody(
                 await sql(
                   pool,
                   meter,
-                  `WITH authority AS (
+                  `WITH ${
+                    bookScope
+                      ? `book AS MATERIALIZED (
+                     SELECT g.kinds ${bookTargetBinding('($8,$9,$5,$10::uuid,$4)')}
+                   ), `
+                      : ''
+                  }authority AS (
                      SELECT EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=$4)
                          OR EXISTS (SELECT FROM semantic.release_composite WHERE digest=$4) AS installed
+                     ${bookScope ? 'FROM book' : ''}
                    )
                    SELECT a.installed,r.id,r.consumer_work,r.consumer_bootstrap,
                      CASE WHEN r.id IS NOT NULL THEN ${bookWithdrawalPlacementHint('$3', '$5', '$4')}
                      END AS book_withdrawal_ready_placement
+                     ${bookScope ? ', (SELECT kinds FROM book) AS book_kinds' : ''}
                    FROM authority a
                    LEFT JOIN LATERAL (
                      SELECT r.id,r.consumer_work,r.consumer_bootstrap
@@ -1843,10 +1867,18 @@ export function createPublicFilterCustody(
                     incarnation,
                     encodedConsumer,
                     installedDefinition,
+                    ...(bookScope ? [bookScope.prefix, bookScope.generation, bookScope.incarnation] : []),
                   ],
                   { points: 4, keys: 10, writes: 0 },
                 )
-              ).rows[0]!;
+              ).rows[0];
+        if (bookScope) {
+          if (!Array.isArray(bookReplay?.book_kinds)) return bookRefusal('incarnation_changed');
+          // The former Book binding read charged its returned allocation row separately.
+          meter.rows++;
+          if (!isDeepStrictEqual([...bookReplay.book_kinds].sort(), [...bookScope.kinds].sort()))
+            return bookRefusal('dependency_unavailable');
+        }
         const installed =
           bookReplay?.installed ?? (await hasReleaseAuthority(pool, meter, input.definition.meaning.digest));
         const encodedDefinition = (installed && installedDefinition) || storedDefinition(input.definition, installed);
@@ -1859,6 +1891,13 @@ export function createPublicFilterCustody(
                 { id: identity.id, consumer: encodedConsumer, definition: encodedDefinition },
               ])
             ).get(identity.id);
+        if (bookScope && bookSearch) {
+          // Cold and warm paths qualify the physical index after all read-only lookups.
+          // The same check guards a miss's target and registration writes.
+          if (!(await discoveryPhysicalTargetMatches(bookSearch, bookScope, 'canonical')))
+            return bookRefusal('incarnation_changed');
+          check(context);
+        }
         if (work !== undefined) {
           return {
             status: 'registered' as const,
@@ -1878,10 +1917,10 @@ export function createPublicFilterCustody(
             cost: meter,
           };
         }
-        // A miss may write the physical target and registration. Reobserve the actual
-        // UUID before those writes, even when the caller qualified it for replay.
+        // A UUID-only replay without a Book scope still needs a native read before writes.
         if (
-          input.bookReplayIncarnation !== undefined &&
+          !bookScope &&
+          replayIncarnation !== undefined &&
           (await native(search, meter, context, input.physicalTarget)) !== incarnation
         )
           throw new Failure('binding_mismatch');
