@@ -94,6 +94,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   listPresentations,
   comparisonDefinitions,
   currentHref,
+  memberReturnHref,
   returnSource,
   admitInitialReturn,
   onReferenceNavigate,
@@ -108,12 +109,13 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   pageReady?: boolean;
   exactOccurrence?: boolean;
   pageKey?: string;
-  positionScope?: CollectionPositionScope;
+  positionScope?: CollectionPositionScope | null;
   presentationKind?: string | null | undefined;
   typeRatios?: Readonly<Record<string, string>> | undefined;
   listPresentations?: CollectionListPresentations | undefined;
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   currentHref?: string | undefined;
+  memberReturnHref?: (member: Member) => string | undefined;
   returnSource?: object | undefined;
   admitInitialReturn?: boolean | undefined;
   onReferenceNavigate?: (() => void) | undefined;
@@ -125,7 +127,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
 }) {
   const locale = getLocale();
   const pageKey = suppliedPageKey ?? collectionReadingPageKey(currentHref, currentHref ?? '/', 0, members);
-  const positionScope = suppliedPositionScope ?? collectionPositionScopeFromAddress(currentHref);
+  const positionScope =
+    suppliedPositionScope === undefined ? collectionPositionScopeFromAddress(currentHref) : suppliedPositionScope;
   const completedPositions = completedBookPositions(pageReady ? viewerProjection : undefined, members);
   const [finishedFilter, setFinishedFilter] = useState<{
     pageKey: string;
@@ -185,6 +188,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   const items = members.map((member, index) => {
     if (hideFinished && completedPositions.has(index)) return null;
     const subject = member.subject;
+    const occurrenceHref = memberReturnHref?.(member) ?? currentHref;
     // Render-only keys never create native occurrence identity for a filtered projection.
     const key = member.id ? `occurrence:${member.id}` : `display-only:${index}`;
     const titleValue = subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined;
@@ -212,7 +216,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           )}
           <CollectionMemberOccurrenceDetails
             member={selected}
-            currentHref={currentHref}
+            currentHref={occurrenceHref}
             listPresentations={listPresentations}
             comparisonDefinitions={comparisonDefinitions}
             share={shareMembers}
@@ -231,7 +235,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         layout={layout}
         {...(subject
           ? {
-              href: collectionComparisonHref(subject.id, title, locale, currentHref, member.id),
+              href: collectionComparisonHref(subject.id, title, locale, occurrenceHref, member.id),
               cover: {
                 subject: { id: subject.id, title, types: [subject.type] },
                 cover: subject.cover,
@@ -323,7 +327,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           {m.library_collection_return_missing_occurrence()}
         </p>
       ) : null}
-      {visibleMemberCount && !exactOccurrence ? (
+      {visibleMemberCount && !exactOccurrence && positionScope ? (
         <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
           {collectionPositionScopeMessage(positionScope)}
         </p>

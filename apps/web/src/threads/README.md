@@ -123,6 +123,10 @@ sort, question filter, cursor, and row. Omit the Kernel setting to keep accepted
 [Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
 [Isolated Kernel HTTP check](../../../../services/kernel/test/content/accepted-answer-http.test.ts)
 
+When an exact answer becomes unavailable during an in-app visit, a same-entry receipt and a fresh Board point
+read under the current reader are required for the return link. The link rereads the original Board window.
+If the question has left the filter, focus moves to the results heading.
+
 The [Question Board journeys](../stories/community/threads/question-board-journey.stories.tsx) mount the ordinary
 Board, Thread and exact revision routes against a single designated fixture Board. They cover the anonymous
 keyboard round trip from a filtered continuation and the opening author's keyboard choice and replacement.

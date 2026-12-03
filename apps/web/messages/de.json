@@ -1574,6 +1574,7 @@
   "collection_reading_copy_pending": "Link wird kopiert…",
   "collection_reading_copy_reference": "Referenzlink kopieren",
   "collection_reading_copy_unavailable": "Der Link konnte nicht kopiert werden. Öffne die Referenz oder versuche es erneut.",
+  "collection_reading_find_in_collection": "Diesen Eintrag in der Sammlung finden",
   "collection_reading_inspect": "Details ansehen",
   "collection_reading_metadata": "Bereitgestellte Metadaten",
   "collection_reading_note": "Notiz der kuratierenden Person",

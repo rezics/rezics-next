@@ -1,3 +1,4 @@
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useMemo, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -6,16 +7,36 @@ import { subjectHref } from '../../subject/subject-href';
 import { CollectionReadMembers } from '../collection-reading';
 import { libraryTitleValue } from '../title';
 import { pageText } from '../../features/pages/shared';
-import type { SharedCollectionMember } from './guide-start-query';
+import type { SharedCollectionContext, SharedCollectionMember } from './guide-start-query';
 
-export function CollectionGuideStart({ page, layout }: { page: SharedCollectionMember; layout?: 'grid' | 'list' }) {
+export function CollectionGuideStart({
+  page,
+  layout,
+}: {
+  page: SharedCollectionMember | SharedCollectionContext;
+  layout?: 'grid' | 'list';
+}) {
   const locale = getLocale();
   const collectionHref = `/${locale}/collections/${encodeURIComponent(page.collection.id)}`;
   const collectionAddress = layout ? `${collectionHref}?layout=${layout}` : collectionHref;
-  const currentHref = collectionSharedMemberAddress(collectionAddress, page.member.id);
-  const members = useMemo(() => [page.member], [page.member]);
+  const point = 'member' in page ? page.member : undefined;
+  const anchorId = 'anchorMemberId' in page ? page.anchorMemberId : undefined;
+  const currentHref = point && collectionSharedMemberAddress(collectionAddress, point.id);
+  const contextHref =
+    point &&
+    `${collectionHref}/members/${encodeURIComponent(point.id)}?view=context${layout ? `&layout=${layout}` : ''}`;
+  const members = useMemo(() => ('members' in page ? page.members : [page.member]), [page]);
   const copy = (href: string) => navigator.clipboard.writeText(new URL(href, window.location.origin).href);
   const surface = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = surface.current;
+    if (!anchorId || !container) return;
+    const row = container.ownerDocument.getElementById(`collection-member-${anchorId}`);
+    if (!row || !container.contains(row)) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: 'nearest' });
+  }, [anchorId, page]);
 
   useEffect(() => {
     // A restored document must repeat public admission before it shows the occurrence again.
@@ -40,13 +61,30 @@ export function CollectionGuideStart({ page, layout }: { page: SharedCollectionM
           {page.collection.title}
         </a>
       </h1>
+      {contextHref && (
+        <a
+          href={contextHref}
+          className={buttonVariants({
+            variant: 'outline',
+            className: 'h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-left',
+          })}
+        >
+          {m.collection_reading_find_in_collection()}
+        </a>
+      )}
       <h2 className="sr-only">{m.library_collection_members()}</h2>
       <CollectionReadMembers
-        key={page.member.id}
+        key={point ? `point:${point.id}` : `context:${anchorId}`}
         members={members}
         {...(layout ? { layout } : {})}
-        exactOccurrence
+        exactOccurrence={Boolean(point)}
         currentHref={currentHref}
+        {...(anchorId
+          ? {
+              positionScope: null,
+              memberReturnHref: (member: { id: string }) => collectionSharedMemberAddress(collectionAddress, member.id),
+            }
+          : {})}
         returnSource={page}
         shareMembers={{ pageHref: collectionAddress, copy }}
         onCopy={(member) => {

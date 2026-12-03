@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { admittedBoardReturn } from '../../threads/board-navigation';
+import { acceptedAnswerBoardReturn, acceptedAnswerRecoveryEntry } from '../../threads/accepted-answer-board-return';
 import { historicalReaderSource } from '../../threads/historical-reader-provenance';
 import { parseHistoryReturnToken, resolveHistoryReturnTarget } from '../../threads/revision-return/history-return';
 import { readExactRevision } from '../../threads/exact-revision-read';
@@ -21,12 +22,29 @@ export const Route = createFileRoute('/posts/$id/revisions/$revisionId')({
   gcTime: 0,
   shouldReload: true,
   pendingMs: 0,
-  loader: ({ params, context }) => {
+  loader: ({ params, context, location, abortController }) => {
     const identity = { postId: params.id, revisionId: params.revisionId };
     const locale = getLocale();
     const credentialMode = context.credentialMode;
+    const recovery = acceptedAnswerBoardReturn(
+      context.queryClient,
+      acceptedAnswerRecoveryEntry(location.state),
+      identity,
+      locale,
+      credentialMode,
+      location.search.boardReturn,
+    );
     return readExactRevisionVisit(context.queryClient, identity, locale, credentialMode, (binding) =>
-      readExactRevision({ data: { ...identity, locale, credentialMode, binding } }),
+      readExactRevision({
+        data: {
+          ...identity,
+          locale,
+          credentialMode,
+          binding,
+          ...(recovery ? { recoveryBoardId: recovery.boardId } : {}),
+        },
+        signal: abortController.signal,
+      }),
     );
   },
   head: () => ({ meta: [{ title: m.exact_revision_heading() }, { name: 'robots', content: 'noindex, follow' }] }),
@@ -63,7 +81,9 @@ function ExactRevisionPage() {
   const { credentialMode } = Route.useRouteContext();
   const { historyReturn, boardReturn } = Route.useSearch();
   const loading = useRouterState({ select: (state) => state.isLoading });
+  const state = useRouterState({ select: (state) => state.location.state });
   const locale = getLocale();
+  const recoveryEntry = acceptedAnswerRecoveryEntry(state);
   return (
     <ExactRevisionCaller
       visit={visit}
@@ -74,6 +94,7 @@ function ExactRevisionPage() {
       onRetry={() => void router.invalidate()}
       {...(historyReturn ? { historyReturnToken: historyReturn } : {})}
       {...(boardReturn ? { boardReturn } : {})}
+      {...(recoveryEntry ? { recoveryEntry } : {})}
     />
   );
 }
