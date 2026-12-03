@@ -7,6 +7,7 @@ export const authUiPagePaths = new Set([
   '/consent',
   '/device',
   '/recovery',
+  '/privacy-contact',
   '/security',
   '/step-up',
   '/account/delete',
