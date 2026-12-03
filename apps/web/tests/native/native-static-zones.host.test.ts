@@ -209,6 +209,8 @@ test('private and missing Zones are unknown-equivalent, while their native owner
     expect(await response?.text()).not.toContain(fixture.privateSentinel);
     await page.getByRole('heading', { name: m.not_found_heading({}, { locale: 'en' }), exact: true }).waitFor();
     expect(await page.locator('[data-zone-shell]').count()).toBe(0);
+    expect(await page.locator('head link[rel="canonical"]').count()).toBe(0);
+    await page.locator('head meta[name="robots"][content="noindex"]').waitFor({ state: 'attached' });
   }
   const missingText = await unknown.page.locator('main').innerText();
   const hiddenText = await hidden.page.locator('main').innerText();
@@ -220,7 +222,8 @@ test('private and missing Zones are unknown-equivalent, while their native owner
   const ownerResponse = await ownerPage.goto(`${stack.web}/en/zones/${fixture.privateZoneId}`, {
     waitUntil: 'domcontentloaded',
   });
-  expect(ownerResponse?.status()).toBe(200);
+  expect(ownerResponse?.status()).toBe(404);
+  expect(await ownerResponse?.text()).not.toContain(fixture.privateSentinel);
   await ownerPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await ownerPage.getByText(fixture.privateSentinel, { exact: true }).waitFor();
   await expectStaticZoneControls(ownerPage, 'en', 'Private Notes');
