@@ -152,10 +152,15 @@ nativeTest(
         const guest = await anonymous.newPage();
         await guest.goto(`${stack.web}/en`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
         await guest.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-        await guest.getByRole('button', { name: 'Account', exact: true }).click();
-        const menu = guest.getByRole('dialog', { name: 'Account', exact: true });
+        const economyLinks = { name: /^(Wallet|Market)$/ };
+        await expectPage(guest.locator('[data-shell-sign-in]')).toBeVisible();
+        await expectPage(guest.locator('#account-menu-button')).toHaveCount(0);
+        await expectPage(guest.getByRole('link', economyLinks)).toHaveCount(0);
+        await guest.setViewportSize({ width: 390, height: 860 });
+        await guest.locator('#phone-account-menu-button').click();
+        const menu = guest.getByRole('dialog', { name: 'You', exact: true });
         await expectPage(menu.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
-        await expectPage(menu.getByRole('link', { name: /^(Wallet|Market)$/ })).toHaveCount(0);
+        await expectPage(menu.getByRole('link', economyLinks)).toHaveCount(0);
       } finally {
         await anonymous.close();
       }
