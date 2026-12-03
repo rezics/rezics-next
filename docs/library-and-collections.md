@@ -49,6 +49,11 @@ subject while retaining each original fact and accepted pin; it unions independe
 holdings separate. Identity and row order never supply permission. Private owner-write order and identity/source
 currentness follow the [owner-query contract](library-owner-queries.md).
 
+After an explicit state save on a Book overview, the matching receipt and current released profile name the saved
+state. While the receipt belongs to the current reader and Subject and the reader can list Library entries, the
+result links to the first Tracked entries page filtered to that state. The ordinary Library view owns the returned
+page and its continuation.
+
 Decision: Copy conflict adoption keeps the incoming server Copy as inventory readback and the clean baseline; only the dirty draft merges local edits, and its next save uses the incoming revision.
 
 Personal notes and priority remain owner-local and revisioned; import evidence does not overwrite them without

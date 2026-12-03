@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
+import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { classicBook } from '../../../kernel/fixtures/classic-books';
+import { shelfHref } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
+import { chooseSelectValue } from '../../select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { atView } from '../../support/book-showcase-story';
 
@@ -53,6 +56,38 @@ export const Home: Story = {
     await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+};
+
+export const SaveBookState: Story = {
+  name: 'Interaction · save a book and open its shelf',
+  tags: ['interaction'],
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    const state = () => canvas.findByRole('combobox', { name: m.library_subject_entry() });
+    const planned = m.library_state_planned();
+    const plannedState = recordedBookState('planned');
+    if (!plannedState) throw new Error('Expected the released Book profile to include Planned');
+
+    const trigger = await state();
+    await waitFor(() => expect(trigger).toBeEnabled());
+    await chooseSelectValue(trigger, plannedState);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_review_save() }));
+    const linkLabel = m.library_tracked_entries_state({ status: planned });
+    const link = await canvas.findByRole('link', { name: linkLabel });
+    await expect(canvas.getByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();
+    await waitFor(async () => expect(await state()).toHaveFocus());
+    await userEvent.tab();
+    await expect(link).toHaveFocus();
+    await expect(link).toHaveAttribute('href', shelfHref(getLocale(), { state: plannedState }));
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { name: linkLabel })).toBeVisible();
+
+    window.history.back();
+    await atView(context, 'overview');
+    await expect(await state()).toHaveTextContent(planned);
   },
 };
 

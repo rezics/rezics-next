@@ -8418,6 +8418,7 @@
   "library_subject_return_reader": "Retour à cette fiche",
   "library_subject_save": "Enregistrer",
   "library_subject_saved": "État de la bibliothèque enregistré.",
+  "library_subject_state_saved": "Enregistré dans l’état {state}.",
   "library_subject_start_progress": "Commencer le suivi",
   "library_subject_state_completed": "Terminé",
   "library_subject_state_dropped": "Abandonné",

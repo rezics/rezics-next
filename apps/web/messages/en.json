@@ -8695,6 +8695,7 @@
   "library_subject_return_reader": "Back to this subject",
   "library_subject_save": "Save",
   "library_subject_saved": "Library state saved.",
+  "library_subject_state_saved": "Saved as {state}.",
   "library_subject_start_progress": "Start progress",
   "library_subject_state_completed": "Completed",
   "library_subject_state_dropped": "Dropped",

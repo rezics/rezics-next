@@ -8418,6 +8418,7 @@
   "library_subject_return_reader": "この項目に戻る",
   "library_subject_save": "保存",
   "library_subject_saved": "ライブラリの状態を保存しました。",
+  "library_subject_state_saved": "{state}として保存しました。",
   "library_subject_start_progress": "進捗を開始",
   "library_subject_state_completed": "読了",
   "library_subject_state_dropped": "中断",

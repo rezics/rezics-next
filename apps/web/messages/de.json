@@ -8418,6 +8418,7 @@
   "library_subject_return_reader": "Zurück zu diesem Eintrag",
   "library_subject_save": "Speichern",
   "library_subject_saved": "Bibliotheksstatus gespeichert.",
+  "library_subject_state_saved": "Als {state} gespeichert.",
   "library_subject_start_progress": "Fortschritt beginnen",
   "library_subject_state_completed": "Abgeschlossen",
   "library_subject_state_dropped": "Aufgegeben",

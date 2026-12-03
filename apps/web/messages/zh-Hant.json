@@ -8441,6 +8441,7 @@
   "library_subject_return_reader": "返回此條目",
   "library_subject_save": "儲存",
   "library_subject_saved": "書架狀態已儲存。",
+  "library_subject_state_saved": "已儲存為「{state}」。",
   "library_subject_start_progress": "開始記錄進度",
   "library_subject_state_completed": "已完成",
   "library_subject_state_dropped": "已放棄",

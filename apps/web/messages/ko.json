@@ -8418,6 +8418,7 @@
   "library_subject_return_reader": "이 주제로 돌아가기",
   "library_subject_save": "저장",
   "library_subject_saved": "라이브러리 상태를 저장했습니다.",
+  "library_subject_state_saved": "{state}(으)로 저장했습니다.",
   "library_subject_start_progress": "진행 시작",
   "library_subject_state_completed": "완료",
   "library_subject_state_dropped": "중단",

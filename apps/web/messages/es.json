@@ -8418,6 +8418,7 @@
   "library_subject_return_reader": "Volver a esta ficha",
   "library_subject_save": "Guardar",
   "library_subject_saved": "Estado de la biblioteca guardado.",
+  "library_subject_state_saved": "Guardado como {state}.",
   "library_subject_start_progress": "Empezar el progreso",
   "library_subject_state_completed": "Completado",
   "library_subject_state_dropped": "Abandonado",
