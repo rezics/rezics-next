@@ -3,10 +3,11 @@ import { originalReaderInput } from './editor-reader-input';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { kernelClient, requestLocale } from '../../kernel/client';
+import { configuredKernelOrigin, kernelClient, requestLocale } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import {
   createLiteraryWork,
+  createLiteraryReleaseReader,
   isLiteraryType,
   readLiteraryProfile,
   type LiteraryCommand,
@@ -15,6 +16,7 @@ import {
 import type { DeferredCreateResult } from './create-subject';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const readRelease = createLiteraryReleaseReader(configuredKernelOrigin);
 export const loadLiteraryProfile = createServerFn({ method: 'GET', strict: false })
   .validator((input?: string | { id: string; type?: string; context?: string; expectedReader?: string }) => {
     if (
@@ -46,6 +48,7 @@ export const loadLiteraryProfile = createServerFn({ method: 'GET', strict: false
       kernelClient(),
       typeof data === 'object' ? data.id : data,
       authorization ?? undefined,
+      readRelease,
     );
     if (
       typeof data === 'object' &&
@@ -77,5 +80,6 @@ export const createCatalogueLiteraryWork = createServerFn({ method: 'POST', stri
       data,
       requestLocale() ?? 'en',
       authorization,
+      readRelease,
     );
   });

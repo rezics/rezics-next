@@ -1,9 +1,13 @@
 import { expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
+import { releaseDigest, type Release } from '@rezics/definitions/contract';
 import {
   literaryFields,
   literaryInitialItem,
   validateLiteraryItem,
   createLiteraryWork,
+  createLiteraryReleaseReader,
+  readLiteraryProfile,
   type LiteraryItem,
 } from '../src/features/catalogue/literary-profile';
 import { initialTerms } from '../src/features/catalogue/create-subject';
@@ -107,6 +111,150 @@ test('Literary create load reads released definitions independently of parent su
   expect(fixture.calls.every((call) => call.method === 'GET' && call.path.startsWith('/v1/definitions/'))).toBe(true);
   expect(await fixture.transport.eligibility()).toEqual(allowedCreateAuthority);
   expect(fixture.calls.every((call) => call.path.startsWith('/v1/definitions/'))).toBe(true);
+});
+
+test('Literary create reuses an exact body while each request still observes current Definitions', async () => {
+  const request = new Request('https://site.invalid/api', { method: 'POST' });
+  const work = literaryFixture().publicRead();
+  const item = literaryInitialItem(literaryRelease, terms(), [literaryWords], 'en').item;
+  const command = { item, key: crypto.randomUUID() };
+  const original = { digest: releaseDigest(literaryRelease), release: literaryRelease };
+  const withdrawn: Release = structuredClone(literaryRelease);
+  withdrawn.properties['schema:wordCount']!.labels = {};
+  const successor = { digest: releaseDigest(withdrawn), release: withdrawn };
+  let active = original;
+  let head = 1;
+  let activeStatus = 200;
+  let sendWrongDigest = false;
+  const calls: { origin: string; path: string; method: string; authorization: string | null }[] = [];
+  const connect = (origin: string) =>
+    createKernelClient(origin, {
+      fetch: (async (input, init) => {
+        const request = input instanceof Request ? input : new Request(String(input), init);
+        const url = new URL(request.url);
+        const path = decodeURIComponent(url.pathname);
+        calls.push({
+          origin: url.origin,
+          path,
+          method: request.method,
+          authorization: request.headers.get('authorization'),
+        });
+        if (path === '/v1/definitions/active')
+          return Response.json({ digest: active.digest, head }, { status: activeStatus });
+        if (path === `/v1/definitions/releases/${active.digest}`)
+          return Response.json(sendWrongDigest ? original : active);
+        if (path === '/v1/subjects' && request.method === 'POST') {
+          expect(request.headers.get('idempotency-key')).toBe(command.key);
+          expect(await request.json()).toEqual(item);
+          return Response.json(work, { status: 201, headers: { 'rezics-session-token': 'literary-write' } });
+        }
+        if (path === `/v1/subjects/${literaryWorkId}`) {
+          expect(request.headers.get('rezics-session-token')).toBe('literary-write');
+          return Response.json(work);
+        }
+        throw new Error(`Unexpected route ${path}`);
+      }) as typeof fetch,
+    });
+  let origin = 'https://kernel-a.invalid';
+  const readRelease = createLiteraryReleaseReader(() => origin);
+  const submit = (draft = command, reader?: typeof readRelease) =>
+    createLiteraryWork(connect(origin), request, {}, draft, 'en', 'Bearer contributor', reader);
+  const definitionsCalls = () => calls.filter((call) => call.path.startsWith('/v1/definitions/'));
+  const writes = () => calls.filter((call) => call.method === 'POST');
+
+  expect(await readLiteraryProfile(connect(origin))).toMatchObject({ ok: true });
+  const control = await submit();
+  if (!control.ok) throw new Error('Expected a control acknowledgement');
+  const controlReader = await control.reader;
+  expect(definitionsCalls().map((call) => call.path)).toEqual([
+    '/v1/definitions/active',
+    `/v1/definitions/releases/${original.digest}`,
+    '/v1/definitions/active',
+    `/v1/definitions/releases/${original.digest}`,
+  ]);
+  calls.length = 0;
+
+  expect(await readLiteraryProfile(connect(origin), undefined, undefined, readRelease)).toMatchObject({ ok: true });
+  const result = await submit(command, readRelease);
+  if (!result.ok) throw new Error('Expected an acknowledgement with release reuse');
+  expect(result.id).toBe(control.id);
+  expect(await result.reader).toEqual(controlReader);
+  expect(definitionsCalls().map((call) => call.path)).toEqual([
+    '/v1/definitions/active',
+    `/v1/definitions/releases/${original.digest}`,
+    '/v1/definitions/active',
+  ]);
+  expect(writes().map((call) => call.authorization)).toEqual(['Bearer contributor']);
+  expect(calls.filter((call) => call.method === 'GET').every((call) => call.authorization === null)).toBe(true);
+
+  calls.length = 0;
+  activeStatus = 404;
+  expect(await submit(command, readRelease)).toEqual({ ok: false, reason: 'unavailable' });
+  expect(calls.map((call) => call.path)).toEqual(['/v1/definitions/active']);
+  activeStatus = 200;
+
+  calls.length = 0;
+  active = successor;
+  head++;
+  sendWrongDigest = true;
+  expect(await submit(command, readRelease)).toEqual({ ok: false, reason: 'unavailable' });
+  sendWrongDigest = false;
+  const retired = await submit(command, readRelease);
+  expect(retired).toMatchObject({
+    ok: false,
+    reason: 'invalid',
+    errors: [{ pointer: '/statements/schema:wordCount', code: 'unsupported' }],
+    refreshDefinitions: true,
+  });
+  expect(definitionsCalls().map((call) => call.path)).toEqual([
+    '/v1/definitions/active',
+    `/v1/definitions/releases/${successor.digest}`,
+    '/v1/definitions/active',
+    `/v1/definitions/releases/${successor.digest}`,
+  ]);
+  expect(writes()).toHaveLength(0);
+
+  calls.length = 0;
+  origin = 'https://kernel-b.invalid';
+  expect(await submit(command, readRelease)).toEqual(retired);
+  expect(definitionsCalls()).toEqual([
+    { origin, path: '/v1/definitions/active', method: 'GET', authorization: null },
+    { origin, path: `/v1/definitions/releases/${successor.digest}`, method: 'GET', authorization: null },
+  ]);
+});
+
+test('a cold Literary metadata read can finish while another request for the same body is held', async () => {
+  const origin = 'https://kernel.invalid';
+  const bundle = { digest: releaseDigest(literaryRelease), release: literaryRelease };
+  const firstStarted = Promise.withResolvers<void>();
+  const firstMayFinish = Promise.withResolvers<void>();
+  let bodyReads = 0;
+  const connect = () =>
+    createKernelClient(origin, {
+      fetch: (async (input) => {
+        const request = input instanceof Request ? input : new Request(String(input));
+        if (new URL(request.url).pathname === '/v1/definitions/active')
+          return Response.json({ digest: bundle.digest, head: 1 });
+        if (++bodyReads === 1) {
+          firstStarted.resolve();
+          await firstMayFinish.promise;
+        }
+        return Response.json(bundle);
+      }) as typeof fetch,
+    });
+  const readRelease = createLiteraryReleaseReader(() => origin);
+  const load = () => readLiteraryProfile(connect(), undefined, undefined, readRelease);
+  const first = load();
+  try {
+    await firstStarted.promise;
+    expect(await load()).toMatchObject({ ok: true });
+    expect(bodyReads).toBe(2);
+    expect(await load()).toMatchObject({ ok: true });
+    expect(bodyReads).toBe(2);
+  } finally {
+    firstMayFinish.resolve();
+    await first;
+  }
 });
 
 test('Literary corrections retain untouched evidence and exact per-field keys while proposals remain separate from current reading', async () => {

@@ -999,6 +999,9 @@ The same private response streams the result of that anonymous read with the nat
 Kernel. The canonical reader link requires the exact returned ID and submitted Type. If the reader is unavailable
 or its response is interrupted, the form keeps the acknowledged ID and offers a separate read retry of that UUID.
 The publication entry is navigation only and its destination admits the selected work independently.
+The form load and each submission observe the active Definitions pointer independently. A Web isolate can reuse
+the last decoded immutable release body when its configured Kernel origin and the freshly observed digest match.
+A new release or a cold isolate reads the exact published body before validating the submitted item.
 
 Standalone Book and BookSeries creation reviews the exact prepared item before sealing: chosen Book versus BookSeries
 and its label language, every multilingual term and alias, and every admitted initial assertion with its qualifiers,
