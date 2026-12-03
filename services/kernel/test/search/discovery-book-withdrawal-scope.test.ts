@@ -19,6 +19,7 @@ import type { PublicFilterProjectionMeaning } from '../../src/semantic/index.ts'
 import {
   readHandedOffDiscoveryStart,
   readPublicFilterPopulation,
+  retainCleanDiscoveryResume,
 } from '../../src/semantic/public-filter-coverage-population.ts';
 import {
   handoffCleanDiscoveryBookPitForPage,
@@ -207,6 +208,16 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     const request = { kind: 'population' as const, queried, start: null, context };
     const sharedStart = (value = proof) =>
       readHandedOffDiscoveryStart(pool, routeKey, request, search, access, { client, pageId, proof: value });
+    const ordinaryStart = () =>
+      withPublicFilterRoleClient(context, pool, client, () =>
+        withPublicFilterCoverageStart(context, pageId, () =>
+          readPublicFilterPopulation(pool, routeKey, request, search, access),
+        ),
+      );
+    const resumeStart = (bootstrap: string) => {
+      retainCleanDiscoveryResume(context, { pool, queried: encode(queried), bootstrap });
+      return ordinaryStart();
+    };
     const receipt = JSON.parse(proof);
     assert.equal((await sharedStart(JSON.stringify({ ...receipt, observation }))).status, 'unready');
     assert.equal(
@@ -221,15 +232,24 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       await q('SAVEPOINT fence_clean_page_start');
       await q('UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=0');
       assert.equal((await sharedStart()).status, 'unready');
+      assert.equal((await resumeStart(lease)).status, 'unready');
       await q('ROLLBACK TO fence_clean_page_start');
     }
-    await q('SAVEPOINT compare_page_start');
-    const original = await withPublicFilterRoleClient(context, pool, client, () =>
-      withPublicFilterCoverageStart(context, pageId, () =>
-        readPublicFilterPopulation(pool, routeKey, request, search, access),
-      ),
+    // Selecting the smaller statement cannot authorize a different bootstrap or a withdrawal cut.
+    assert.equal((await resumeStart(withdrawn ? lease : uid())).status, 'unready');
+    assert.equal(
+      (await q('SELECT state FROM search.public_filter_coverage_page WHERE id=$1', pageId)).rows[0]?.state,
+      'planned',
     );
+    await q('SAVEPOINT compare_page_start');
+    const original = await ordinaryStart();
     await q('ROLLBACK TO compare_page_start');
+    if (!withdrawn) {
+      const resumed = await resumeStart(lease);
+      assert.equal(resumed.status, 'observed');
+      assert.deepEqual({ ...resumed, cost: original.cost }, original);
+      await q('ROLLBACK TO compare_page_start');
+    }
     const shared = await sharedStart();
     assert.equal(original.status, 'observed');
     assert.equal(shared.status, 'observed');

@@ -19,6 +19,7 @@ import type {
 } from './public-filter-source-contract.ts';
 import type {
   PublicFilterAccessBindingPort,
+  PublicFilterConsumerContext,
   PublicFilterSearchBindingPort,
   SourceBindingCustodyExecution as CustodyExecution,
   SourceBindingRetainedDefinition as CustodyRetainedDefinition,
@@ -152,16 +153,36 @@ const stableBookRankProof = `false AS book_rank_checked,
       AND o.book_rank_copy_cut=i.rank_original
       AND semantic.discovery_book_view_capture(d.capture)) IS TRUE AS book_rank_verified,`;
 const stableBookPopulationFinal = discoveryRankFinal(stableBookRankOperands, stableBookRankProof);
+const cleanDiscoveryPopulation = statement
+  .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)
+  .replace(
+    "AND b.state='adopted'",
+    "AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.state='adopted'",
+  );
+const cleanDiscoveryResumeStart = populationRoles(
+  cleanDiscoveryPopulation.replace(
+    "AND b.state='adopted'",
+    "AND b.bootstrap=$7::uuid AND b.snapshot_kind='pit' AND b.state='adopted'",
+  ),
+).start;
 const cleanStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
-  statement
-    .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)
-    .replace(
-      "AND b.state='adopted'",
-      "AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.state='adopted'",
-    ),
+  cleanDiscoveryPopulation,
 );
+const cleanDiscoveryResumes = new WeakMap<
+  PublicFilterConsumerContext,
+  Readonly<{ pool: Pool; queried: string; bootstrap: string }>
+>();
+
+/** The immutable Source cut selects a plan. START still reads current coverage on its own snapshot. */
+export function retainCleanDiscoveryResume(
+  context: PublicFilterConsumerContext,
+  cut: Readonly<{ pool: Pool; queried: string; bootstrap: string }>,
+): void {
+  cleanDiscoveryResumes.set(context, cut);
+}
+
 // START and FINAL share this request-local object. PostgreSQL still proves the exact
 // immutable attachment and absence of withdrawal operands on FINAL's snapshot.
 const cleanDiscoveryStarts = new WeakMap<PrivacyReductionStart, Readonly<{ pool: Pool; queried: string }>>();
@@ -756,28 +777,37 @@ async function readPopulations(
     }
     // The publication seal binds one prepared execution with no page or window.
     // validBindings still decodes it and demands the exact start and empty own rows.
-    const discovery = /discovery-g[1-9][0-9]*$/.test(members[0]!.physical_target);
-    const stableBook = discovery && members[0]!.rank_seal_transaction !== undefined;
+    const member = members[0]!;
+    const discovery = /discovery-g[1-9][0-9]*$/.test(member.physical_target);
+    const resume =
+      discovery && !final && !handedOff && !publication && joined && member.page_id !== null
+        ? cleanDiscoveryResumes.get(requests[0]!.context)
+        : undefined;
+    const cleanResume = resume?.pool === pool && resume.queried === member.queried ? resume : undefined;
+    if (cleanResume) cleanDiscoveryResumes.delete(requests[0]!.context);
+    const stableBook = discovery && member.rank_seal_transaction !== undefined;
     const start = requests[0]!.start;
     const opening = start && cleanDiscoveryStarts.get(start);
-    const cleanStableBook = stableBook && opening?.pool === pool && opening.queried === members[0]!.queried;
+    const cleanStableBook = stableBook && opening?.pool === pool && opening.queried === member.queried;
     const role = final ? 'final' : 'start';
     const sql = (
-      handedOff
-        ? handedOffDiscoveryStart
-        : publication
-          ? maintenanceStart
-            ? publicationStatement
-            : publishedPageStatement
-          : discovery
-            ? final
-              ? stableBook
-                ? cleanStableBook
-                  ? cleanStableBookPopulationFinal
-                  : stableBookPopulationFinal
-                : discoveryPopulationFinal
-              : discoveryRoles.start
-            : subjectRoles[role]
+      cleanResume
+        ? cleanDiscoveryResumeStart
+        : handedOff
+          ? handedOffDiscoveryStart
+          : publication
+            ? maintenanceStart
+              ? publicationStatement
+              : publishedPageStatement
+            : discovery
+              ? final
+                ? stableBook
+                  ? cleanStableBook
+                    ? cleanStableBookPopulationFinal
+                    : stableBookPopulationFinal
+                  : discoveryPopulationFinal
+                : discoveryRoles.start
+              : subjectRoles[role]
     ).replace('semantic.privacy-role', `semantic.privacy-${role}`);
     const values = [
       JSON.stringify(members),
@@ -786,26 +816,28 @@ async function readPopulations(
       [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
       members.length,
       MAX_PAGE_COST,
-      ...(handedOff ? [handedOff.proof] : []),
+      ...(handedOff ? [handedOff.proof] : cleanResume ? [cleanResume.bootstrap] : []),
     ];
     const shared = costs[0]!;
     shared.statements++;
     shared.bytes = Buffer.byteLength(sql) + search.encodedStateByteLength(values);
     dispatched = true;
     const query = {
-      name: handedOff
-        ? 'semantic_privacy_discovery_handed_off_start_v2'
-        : publication
-          ? maintenanceStart
-            ? 'semantic_privacy_publication_final_v3'
-            : 'semantic_privacy_published_page_final_v2'
-          : discovery
-            ? stableBook
-              ? cleanStableBook
-                ? 'semantic_privacy_discovery_clean_book_final_v1'
-                : 'semantic_privacy_discovery_stable_book_final_v1'
-              : `semantic_privacy_discovery_${role}_v${final ? 15 : 10}`
-            : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
+      name: cleanResume
+        ? 'semantic_privacy_discovery_clean_resume_start_v1'
+        : handedOff
+          ? 'semantic_privacy_discovery_handed_off_start_v2'
+          : publication
+            ? maintenanceStart
+              ? 'semantic_privacy_publication_final_v3'
+              : 'semantic_privacy_published_page_final_v2'
+            : discovery
+              ? stableBook
+                ? cleanStableBook
+                  ? 'semantic_privacy_discovery_clean_book_final_v1'
+                  : 'semantic_privacy_discovery_stable_book_final_v1'
+                : `semantic_privacy_discovery_${role}_v${final ? 15 : 10}`
+              : `semantic_privacy_subjects_${role}_v${final ? 5 : 4}`,
       text: sql,
       values,
       query_timeout: Math.max(1, deadline - Date.now()),
@@ -820,7 +852,7 @@ async function readPopulations(
     );
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {
-      if (!handedOff && !publication && discovery) chargeDiscoveryBookWithdrawalRead(shared);
+      if (!handedOff && !publication && discovery && !cleanResume) chargeDiscoveryBookWithdrawalRead(shared);
       accounted = true;
       requireDeadline();
       return unready();

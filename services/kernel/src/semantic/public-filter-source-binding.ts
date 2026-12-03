@@ -11,6 +11,7 @@ import {
   nativePopulationStartId,
   readHandedOffDiscoveryStart,
   readPublicFilterPopulation,
+  retainCleanDiscoveryResume,
 } from './public-filter-coverage-population.ts';
 import {
   readOriginalPublicFilterProjectionPage,
@@ -3298,6 +3299,19 @@ export function createNativePublicFilterSourceBinding(
         }
       }
       freeze(definition);
+      if (
+        mode === 'serve' &&
+        mixedPage &&
+        retained.execution === null &&
+        retained.queried.snapshot.kind === 'pit' &&
+        cut.row.withdrawal_digest === null
+      ) {
+        retainCleanDiscoveryResume(context, {
+          pool,
+          queried: ports.search.encodeState(retained.queried),
+          bootstrap: cut.row.bootstrap,
+        });
+      }
       return {
         status: 'joined' as const,
         ...(cut.bootstrap.bookPopulation ? { bookPopulation: cut.bootstrap.bookPopulation } : {}),

@@ -229,6 +229,21 @@ replay, detail, match evidence and ranked pagination passed in the same
 functional test. These are individual timings with instrumentation.
 [Candidate receipt](../../../.temp/book-http-focused/lean-foreground-clean-final-1.log)
 
+The resumed Book page already joins the original Source cut before its
+native START. START uses a smaller statement when that join found an
+attached PIT without a withdrawal operand. The native statement binds the
+same bootstrap and checks the current publication, receiver, lease and
+privacy state before allowing candidate dispatch. Two focused runs spent
+13.7 and 13.9 ms in that START and returned the exact continuation in 413
+and 246 ms at HTTP. The earlier control spent 124.3 ms in START and returned
+the continuation in 479 ms. A fresh alternate filter returned a temporary
+503 in the first run and succeeded in the second. In the second run, a
+new cursor after withdrawal returned the exact surviving continuation
+through the full proof. The old cursor returned a readiness refusal
+without hits or a replacement token. These are individual private
+functional samples. [Resume comparison](../../../.temp/book-http-focused/book-resume-comparison.txt) ·
+[Cursor and withdrawal receipt](../../../.temp/book-http-focused/lean-foreground-clean-resume-recovery-1.log)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each
