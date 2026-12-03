@@ -484,17 +484,22 @@ async function withPhysicalDiscoveryTarget<T>(
     }
     try {
       if (context) projectionRemaining(context);
-      const {
-        rows: [row],
-      } = await client.query<{ index_uuid: string; incarnation: string; state: string; book_retained: boolean }>(
-        `SELECT index_uuid,incarnation::text,state,
-           CASE WHEN state='retiring' AND NOT $3::boolean
-             THEN search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)
-             ELSE false END AS book_retained
-         FROM search.discovery_generation
-         WHERE partition_no=0 AND prefix=$1 AND generation=$2`,
-        [target.prefix, target.generation, purge],
-      );
+      // Both owners observe the admitted allocation under writer custody.
+      // Drain the ordinary writer's independent reads before releasing that custody.
+      const [allocation, physical] = await Promise.allSettled([
+        client.query<{ index_uuid: string; incarnation: string; state: string; book_retained: boolean }>(
+          `SELECT index_uuid,incarnation::text,state,
+             CASE WHEN state='retiring' AND NOT $3::boolean
+               THEN search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)
+               ELSE false END AS book_retained
+           FROM search.discovery_generation
+           WHERE partition_no=0 AND prefix=$1 AND generation=$2`,
+          [target.prefix, target.generation, purge],
+        ),
+        ordinaryHome === undefined ? undefined : discoveryPhysicalTargetMatches(transport, target),
+      ]);
+      if (allocation.status === 'rejected') throw allocation.reason;
+      const [row] = allocation.value.rows;
       if (
         !row ||
         row.index_uuid !== target.uuid ||
@@ -504,7 +509,9 @@ async function withPhysicalDiscoveryTarget<T>(
         (!purge && (row.state === 'quarantined' || (row.state === 'retiring' && row.book_retained !== true)))
       )
         throw new DiscoveryPhysicalTargetChangedError();
-      if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
+      if (physical.status === 'rejected') throw physical.reason;
+      if (!(physical.value ?? (await discoveryPhysicalTargetMatches(transport, target))))
+        throw new DiscoveryPhysicalTargetChangedError();
       if (context) projectionRemaining(context);
       const value = await work(client, index);
       if (!(await discoveryPhysicalTargetMatches(transport, target))) throw new DiscoveryPhysicalTargetChangedError();
@@ -767,6 +774,9 @@ export function createDiscoveryProjection(options: {
         const position = BigInt(copy.position);
         if (position > action.version) {
           if (captureKey || held) throw new Error('Discovery source version is behind its permanent copy high water');
+          // A retained Book intent is not yet a covering visible effect.
+          if (key.kind === 'schema:Book' && !copy.settled)
+            throw new SearchUnavailableError('Discovery Book has a newer unsettled copy');
           continue;
         }
         if (position === action.version) {

@@ -95,6 +95,17 @@ and settled replays. Settlement and the original engine proof remain separate. T
 large external versions and confirms that refused intents leave the repair authority revision unchanged.
 [Native intent test](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
 
+After acquiring both writer locks, the ordinary writer overlaps the PostgreSQL
+generation admission read and the OpenSearch physical identity read. Both
+must complete before it prepares an intent or releases the locks. The gating
+test holds one read while the other fails, and checks that the writer drains
+the held read before returning the connection. The historical 350-offer/s trace
+measured 23.98 ms per Book from prepared actions to bulk submission. That
+interval includes both reads and other work, so it is an upper bound on the
+time available to save here in that trace.
+[Admission control](../../../.temp/book-discovery-opening-admission/projection.log) ·
+[Retained stage timings](/home/edge/projects/rezics/rezics-next/.temp/latency-goal/index-queue-admission/all-stages.log)
+
 An isolated PostgreSQL and OpenSearch control received an exact bulk acknowledgment while refresh was disabled.
 The generation lock was available before the document became searchable. Settlement succeeded after an exact
 visible winner appeared. A competing newer version, erasure and physical recreation each refused the old
@@ -117,6 +128,13 @@ and prove visibility across serving copies before settlement.
 [Same-version counterexample](../../../.temp/book-empty-credit-cut/settlement-control.log) ·
 [Native settlement control](../../../services/kernel/test/search/discovery-copy-intent.test.ts)
 
+An older ordinary Book action now waits if its higher-version copy remains
+unsettled. A PostgreSQL replay control presents an earlier captured envelope
+after a newer copy has retained an intent. The checkpoint stays at its
+predecessor until the newer copy settles. The same earlier envelope then
+advances without dispatching an older write.
+[Older-frontier PostgreSQL control](../../../.temp/book-discovery-opening-admission/postgres.log)
+
 In OpenSearch 3.10.1, the explicit refresh response aggregates counts from
 replication actions. Skipped copies can increase the total without increasing
 the failure count. A segment-replicated replica can also acknowledge a refresh
@@ -130,6 +148,17 @@ their own barrier.
 [Replication groups](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/shard/ReplicationGroup.java) ·
 [Segment-replica engine](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/index/engine/NRTReplicationEngine.java) ·
 [Discovery index definition](../../../services/kernel/db/search/indices/discovery.json)
+
+Using two existing custody scopes for a split would add one checkout, one
+lock and unlock pair, one native generation read and two engine identity
+reads. The explicit refresh and winner proof add separate engine requests.
+When other Books write to the same shard, its full sequence checkpoint can
+change while this Book's exact winner and allocation stay current. An
+admission check based on equality of whole-shard sequence checkpoints would
+retry unrelated writes. Price checkout savings after reacquisition and
+measure refresh work and complete publication before changing the writer.
+[Existing whole-shard checkpoint](../../../services/kernel/src/search/public-filter-repair-checkpoint.ts) ·
+[Controlled winner and placement observations](../../../.temp/book-discovery-opening-admission/visibility-control.log)
 
 A prior recoverable-settlement candidate improved the 120/s sample (118.30 → 119.50 correct/s and lower backlog)
 but lost at 350/s (211.60 → 190.95), so it was not promoted. Better freshness alone did not compensate for

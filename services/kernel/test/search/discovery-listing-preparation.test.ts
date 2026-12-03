@@ -188,10 +188,82 @@ test('Discovery can prepare versioned Book withdrawals while listing counts are 
   expect(await projection.prepareRepair(id, position)).toEqual(expected);
 });
 
-test('ordinary Discovery refuses a bulk acknowledgement after losing its Book write attempt', async () => {
+test('ordinary Discovery overlaps its admission reads and drains both before releasing custody', async () => {
+  const nativeStarted = Promise.withResolvers<void>();
+  const native = Promise.withResolvers<never>();
+  const physicalStarted = Promise.withResolvers<void>();
+  const physical = Promise.withResolvers<void>();
+  const nativeFailure = new Error('Discovery generation query failed');
+  const base = engine(async () => {});
+  let unlocked = false;
+  let returned = false;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql: string) {
+          if (sql.startsWith('WITH home AS')) return { rows: [] };
+          if (sql.startsWith('SELECT index_uuid')) {
+            nativeStarted.resolve();
+            return native.promise;
+          }
+          if (sql.startsWith('SELECT pg_advisory_unlock')) {
+            unlocked = true;
+            return { rows: [{ unlocked: true }] };
+          }
+          throw new Error('Refused admission must not retain a copy intent');
+        },
+        release() {},
+      };
+    },
+  } as unknown as Pool;
+  const search: OpenSearch = {
+    ...base,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      if (args[0] !== 'GET' || args[1] !== `/${index}`) return base.request<T>(...args);
+      physicalStarted.resolve();
+      await physical.promise;
+      return { status: 404, body: {} as T };
+    },
+  };
+  const projection = createDiscoveryProjection({
+    pool,
+    search,
+    registry,
+    listing: { read: async () => new Map() },
+    target,
+  });
+  const running = projection.project(partition, [book], position);
+  void running.catch(() => {
+    returned = true;
+  });
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all([nativeStarted.promise, physicalStarted.promise]),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Discovery started only one admission read')), 1_000);
+      }),
+    ]);
+    native.reject(nativeFailure);
+    await Bun.sleep(0);
+    expect(returned).toBe(false);
+    expect(unlocked).toBe(false);
+    physical.resolve();
+    await expect(running).rejects.toBe(nativeFailure);
+    expect(unlocked).toBe(true);
+  } finally {
+    clearTimeout(timeout);
+    native.reject(nativeFailure);
+    physical.resolve();
+    await running.catch(() => {});
+  }
+});
+
+test('ordinary Discovery requires covering Book settlement evidence', async () => {
   const attempt = crypto.randomUUID();
   const actionId = discoveryDocumentId(registry, book);
   const applied: string[] = [];
+  let successor: { deleted: boolean; settled: boolean } | undefined;
   const client = {
     async query(sql: string, values: unknown[]) {
       if (sql.startsWith('WITH home AS')) return { rows: [] };
@@ -200,6 +272,8 @@ test('ordinary Discovery refuses a bulk acknowledgement after losing its Book wr
         return { rows: [{ index_uuid: target.uuid, incarnation: target.incarnation, state: 'active' }] };
       if (sql.includes('WITH intent AS')) {
         applied.push('intent');
+        if (successor)
+          return { rows: [{ retained: false, position: String(position + 1n), revision: '0', ...successor }] };
         return { rows: [{ retained: true, bookWriteAttempt: attempt }] };
       }
       if (sql.startsWith('UPDATE search.discovery_copy SET settled=true')) {
@@ -269,6 +343,16 @@ test('ordinary Discovery refuses a bulk acknowledgement after losing its Book wr
     'Discovery write intent changed before settlement',
   );
   expect(applied).toEqual(['intent', 'visible', 'settlement']);
+  for (const deleted of [false, true]) {
+    applied.length = 0;
+    successor = { deleted, settled: false };
+    await expect(projection.project(partition, [book], position)).rejects.toThrow(
+      'Discovery Book has a newer unsettled copy',
+    );
+    successor.settled = true;
+    await expect(projection.project(partition, [book], position)).resolves.toBeUndefined();
+    expect(applied).toEqual(['intent', 'intent']);
+  }
 });
 
 test('Discovery repair requalifies a Book withdrawal only after its exact delete is visible', async () => {
