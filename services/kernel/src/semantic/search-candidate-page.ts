@@ -22,6 +22,7 @@ import {
   ownsActiveRelationReleaseObserver,
   readBaseReleases,
   readRelease,
+  verifiedBaseRelease,
 } from './definition-release-read.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
@@ -168,15 +169,19 @@ async function readCandidateContent(
 export async function readBookFilterTermsOnIdentitySnapshot(
   client: PoolClient,
   headers: readonly (CandidateHeader & { sourcePosition: string; epoch: number })[],
-  meaning: string,
+  cut: { meaning: string; active: { digest: string; head: number } | null },
   routeKey: Uint8Array,
   owner: { pool: Pool; deadline: number },
 ): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
-  const release = await activeRelease(client);
+  const active = cut.active;
+  if (active?.digest !== cut.meaning) return null;
+  // The identity query observed this pointer on this exact client snapshot.
+  const definitions =
+    verifiedBaseRelease(active.digest) ?? (await readRelease(client, active.digest, { composed: false }));
+  if (!definitions) throw new Error('Active definition release is missing');
   if (
-    release?.digest !== meaning ||
-    !relationFacetProperty(release.release, 'schema:keywords') ||
-    bookFilterProperties.some((property) => relationFacetProperty(release.release, property))
+    !relationFacetProperty(definitions, 'schema:keywords') ||
+    bookFilterProperties.some((property) => relationFacetProperty(definitions, property))
   )
     return null;
   const subjects = new Map<string, IndexedSubject>();
@@ -192,6 +197,7 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     snapshots.set(partition, snapshot);
     subjects.set(subject.id, subject);
   }
+  const release = { ...active, release: definitions };
   if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, { active: release })))
     return null;
   // The opening Definitions head belongs to this exact native candidate packet.

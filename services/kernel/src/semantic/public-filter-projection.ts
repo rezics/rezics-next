@@ -791,6 +791,8 @@ type IdentityPoint = SubjectRow & {
   privacy_position: string;
   source_position: string;
   erased: boolean;
+  book_definition_digest: string | null;
+  book_definition_head: number | null;
 };
 type BookIdentityReader = (client: PoolClient, points: readonly IdentityPoint[]) => Promise<void>;
 type IdentityFloor = { id: string; visible: boolean; revision: string };
@@ -1085,7 +1087,9 @@ export async function readPublicFilterSubjectIdentityWindows(
   const readBook: BookIdentityReader | undefined =
     requests.length === 1 && requests[0]!.bookTerms
       ? async (client, points) => {
+          const first = points[0];
           if (
+            !first ||
             points.some(
               (row) =>
                 row.type !== 'schema:Book' ||
@@ -1104,7 +1108,13 @@ export async function readPublicFilterSubjectIdentityWindows(
               visibility: row.erased ? 'hidden' : row.visibility,
               sourcePosition: row.source_position,
             })),
-            meaning.digest,
+            {
+              meaning: meaning.digest,
+              active:
+                first.book_definition_digest === null || first.book_definition_head === null
+                  ? null
+                  : { digest: first.book_definition_digest, head: first.book_definition_head },
+            },
             config.routeKey,
             { pool: config.pool, deadline },
           );

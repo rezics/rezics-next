@@ -10,7 +10,7 @@ import identityPoints from '../../src/semantic/public-filter-identity-points.sql
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
 import bookTerms from '../../src/semantic/search-candidate-terms.sql';
-import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
+import { openingBookTermRelease, searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
 import releaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
@@ -570,6 +570,9 @@ test('native public Subject identity batches retain the same anchors without cre
     expect(termsRead.filter((sql) => sql === bookTerms.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === bookStatements.sql)).toHaveLength(1);
     expect(termsRead.filter((sql) => sql === releaseBodies.sql)).toHaveLength(0);
+    expect(termsRead.filter((sql) => sql.includes('FROM semantic.definition_activation'))).toEqual([
+      identityPoints.sql,
+    ]);
     const identityRead = termsRead.indexOf(identityPoints.sql);
     const statementRead = termsRead.indexOf(bookStatements.sql);
     expect(identityRead).toBeLessThan(statementRead);
@@ -695,10 +698,67 @@ test('native public Subject identity batches retain the same anchors without cre
     await expect(changedRelease.result).rejects.toMatchObject({ code: 'index_not_ready' });
     expect(restored).toBe(true);
 
+    let callbackHead: number | undefined;
+    const changeBeforeIdentity = publicFilterSource({
+      ...f.config,
+      access: {
+        ...f.config.access,
+        async prepareReadDecisions(input) {
+          const before = (await activeRelease(f.db.pool))!;
+          const moved = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
+            expected_head: before.head,
+          });
+          const current = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: moved.head });
+          callbackHead = current.head;
+          return f.config.access.prepareReadDecisions!(input);
+        },
+      },
+    });
+    const freshContext = readContext();
+    const afterPreparation = await changeBeforeIdentity.readPublicFilterSubjectIdentities!({
+      subjects: [original],
+      context: freshContext,
+      meaning: { digest, release: retained },
+      inputLimit: 1,
+      bookTerms: true,
+    });
+    expect(afterPreparation.status).toBe('observed');
+    if (afterPreparation.status !== 'observed' || !afterPreparation.bookTerms)
+      throw new Error('The current identity snapshot must own the Book terms');
+    expect(callbackHead).toBeDefined();
+    const freshObserver = createActiveRelationReleaseObserver(f.db.pool, freshContext.deadline);
+    expect(openingBookTermRelease(afterPreparation.bookTerms, freshObserver, freshContext.deadline)).toMatchObject({
+      digest,
+      head: callbackHead,
+    });
+
     const current = (await activeRelease(f.db.pool))!;
     const successor = await f.post(`/v1/definitions/releases/${alternateDigest}:activate`, {
       expected_head: current.head,
     });
+    const mismatchedReads: string[] = [];
+    const mismatched = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _values, dispatch) {
+          mismatchedReads.push(sql);
+          return dispatch();
+        },
+      },
+      () =>
+        source.readPublicFilterSubjectIdentities!({
+          subjects: [original],
+          context: readContext(),
+          meaning: { digest, release: retained },
+          inputLimit: 1,
+          bookTerms: true,
+        }),
+    );
+    expect(mismatched).toMatchObject({ status: 'observed', rows: expected.slice(0, 1), bookTerms: null });
+    expect(mismatchedReads.filter((sql) => sql.includes('FROM semantic.definition_activation'))).toEqual([
+      identityPoints.sql,
+    ]);
+    expect(mismatchedReads).not.toContain(bookStatements.sql);
     const historical = await f.create('schema:Book', {
       'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
     });
