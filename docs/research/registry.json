@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/moderation-model-validation-codex.md",
+      "topic": "moderation-model-validation",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/studio-offline-preparation-recovery-codex.md",
       "topic": "studio-offline-preparation-recovery",
       "researcher": "codex",

@@ -2,7 +2,7 @@ import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
-import { useId } from 'react';
+import { useId, type MouseEventHandler } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -22,6 +22,7 @@ export function ExactRevisionView({
   page,
   historyReturn,
   boardReturn,
+  boardRecovery,
   onRetry,
   readingIdentity,
   isReadingCurrent,
@@ -30,6 +31,7 @@ export function ExactRevisionView({
   page: ExactRevisionState;
   historyReturn?: HistoryReturnTarget;
   boardReturn?: string;
+  boardRecovery?: { href: string; onFollow: MouseEventHandler<HTMLAnchorElement> };
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
@@ -50,6 +52,7 @@ export function ExactRevisionView({
     page.state === 'ready'
       ? threadLocation(locale, page.thread, undefined, page.revision.id, undefined, origin)
       : undefined;
+  const returnHref = fallbackHref ?? boardRecovery?.href;
   return (
     <ContentItemFrame
       as="article"
@@ -64,12 +67,13 @@ export function ExactRevisionView({
             revisionId={identity.revisionId}
             className="inline-flex max-w-full items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
-        ) : fallbackHref ? (
+        ) : returnHref ? (
           <a
-            href={fallbackHref}
+            href={returnHref}
+            onClick={boardRecovery?.onFollow}
             className="inline-flex max-w-full items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {m.exact_revision_back()}
+            {fallbackHref ? m.exact_revision_back() : m.board_reading_return()}
           </a>
         ) : null}
         <PageHeading>{m.exact_revision_heading()}</PageHeading>

@@ -14,9 +14,10 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentProps,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import type { ThreadReadingPost } from '../routes/threads/$id_.$slug';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { currentPollDirectoryViewer, usePollDirectoryAdmission } from '../community/realm-community/polls-admission';
@@ -27,6 +28,7 @@ import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
 import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import { boardReturnMatches } from './board-navigation';
+import { recordAcceptedAnswerBoardReturn } from './accepted-answer-board-return';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -248,6 +250,7 @@ export function ThreadReading({
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
+  const router = useRouter();
   const { boardReturn, pollReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
@@ -531,6 +534,35 @@ export function ThreadReading({
   );
   const answerBoardReturn =
     boardReturn && boardReturnMatches(boardReturn, page.board?.id, getLocale()) ? boardReturn : undefined;
+  function openAcceptedAnswer(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      !client ||
+      !pageCurrent ||
+      !isPageCallbackCurrent() ||
+      !page.acceptedAnswer ||
+      !page.board ||
+      !answerBoardReturn
+    )
+      return;
+    const href = event.currentTarget.getAttribute('href');
+    if (!href) return;
+    const token = recordAcceptedAnswerBoardReturn(client, page.acceptedAnswer, {
+      href: answerBoardReturn,
+      boardId: page.board.id,
+      threadId: thread.id,
+      locale: getLocale(),
+      viewerId: page.viewerId ?? null,
+    });
+    if (!token) return;
+    event.preventDefault();
+    void router.navigate({ href, state: { acceptedAnswerOrigin: token } as never });
+  }
   const directoryReturn = pageCurrent
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.board?.realmId })
     : undefined;
@@ -560,6 +592,7 @@ export function ThreadReading({
               answer={page.acceptedAnswer}
               locale={getLocale()}
               {...(answerBoardReturn ? { boardReturn: answerBoardReturn } : {})}
+              onOpen={openAcceptedAnswer}
               action={
                 answerOwner?.selection.answer ? (
                   <Button
