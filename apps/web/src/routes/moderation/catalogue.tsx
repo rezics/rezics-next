@@ -9,7 +9,7 @@ export const Route = createFileRoute('/moderation/catalogue')({
 });
 
 function CatalogueReportsRoute() {
-  const { cursor } = Route.useSearch();
+  const { cursor, reportId } = Route.useSearch();
   const navigate = useNavigate({ from: '/moderation/catalogue' });
   const next = useCallback(
     (value: string) => void navigate({ search: (previous) => ({ ...previous, cursor: value }) }),
@@ -18,8 +18,9 @@ function CatalogueReportsRoute() {
   const restart = useCallback(() => void navigate({ search: () => ({}) }), [navigate]);
   return (
     <CatalogueReportsVisit
-      key={cursor ?? 'first-page'}
+      key={reportId === undefined ? `page:${cursor ?? ''}` : `report:${reportId}`}
       {...(cursor === undefined ? {} : { cursor })}
+      {...(reportId === undefined ? {} : { reportId })}
       onNext={next}
       onRestart={restart}
     />

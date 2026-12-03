@@ -20,7 +20,8 @@ import { ModerationDisclosure, ModerationReadNotice } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
-export function catalogueReportsSearch(search: Record<string, unknown>): { cursor?: string } {
+export function catalogueReportsSearch(search: Record<string, unknown>): { cursor?: string; reportId?: string } {
+  if (search.reportId !== undefined) return { reportId: typeof search.reportId === 'string' ? search.reportId : '' };
   return typeof search.cursor === 'string' ? { cursor: search.cursor } : {};
 }
 
@@ -449,10 +450,12 @@ const nativeAction: CatalogueReportCommand = async (input) => actOnCatalogueRepo
 
 export function CatalogueReportsVisit({
   cursor,
+  reportId,
   onNext,
   onRestart,
 }: {
   cursor?: string;
+  reportId?: string;
   onNext: (cursor: string) => void;
   onRestart: () => void;
 }) {
@@ -471,8 +474,9 @@ export function CatalogueReportsVisit({
         input.cursor,
         async (data) => loadCatalogueReports({ data }),
         controller.signal,
+        input.reportId,
       );
-    void pageReader(cursor ? { cursor } : {})
+    void pageReader(reportId === undefined ? (cursor ? { cursor } : {}) : { reportId })
       .then((initial) => {
         if (current) setVisit({ initial, readPage: pageReader });
       })
@@ -483,7 +487,7 @@ export function CatalogueReportsVisit({
       current = false;
       controller.abort();
     };
-  }, [cache, cursor, readAttempt]);
+  }, [cache, cursor, reportId, readAttempt]);
   if (readError)
     return (
       <CatalogueReportsView
@@ -518,7 +522,7 @@ export function CatalogueReportsVisit({
     loadCatalogueSubject({ data: { subjectId, reportId } });
   return (
     <CatalogueReportsCurrent
-      key={visit.initial.readerBinding?.id ?? catalogueReportsReadKey(cursor)}
+      key={visit.initial.readerBinding?.id ?? catalogueReportsReadKey(cursor, reportId)}
       initial={visit.initial}
       readPage={visit.readPage}
       readSubject={readSubject}
