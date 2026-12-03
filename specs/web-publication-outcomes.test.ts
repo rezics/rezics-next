@@ -288,7 +288,7 @@ describe('published-vertical-metadata', () => {
     const page = await document(fixture.canonicalBookZhHans);
     expect((await elements(page.html, 'html'))[0]!.attrs.lang).toBe('zh-Hans');
     expect(page.visible).toContain(data.subjects.book.zhHansTitle);
-    expect((await elements(page.html, 'link[rel="canonical"]'))[0]!.attrs.href).toBe(
+    expect(new URL((await elements(page.html, 'link[rel="canonical"]'))[0]!.attrs.href).href).toBe(
       absolute(fixture.canonicalBookZhHans),
     );
   });
@@ -406,10 +406,11 @@ describe('public-discovery-and-cache', () => {
       const page = await document(url);
       expect(page.visible).toContain(title);
       expect((await elements(page.html, 'html'))[0]!.attrs.lang).toBe(locale);
-      expect((await elements(page.html, 'link[rel="canonical"]')).map(({ attrs }) => attrs.href)).toEqual([url]);
+      const canonical = await elements(page.html, 'link[rel="canonical"]');
+      expect(canonical.map(({ attrs }) => new URL(attrs.href).href)).toEqual([url]);
       const xDefault = absolute(new URL(url).pathname.replace(/^\/[^/]+/, ''));
       const alternates = await elements(page.html, 'link[rel="alternate"][hreflang]');
-      expect(alternates.map(({ attrs }) => [attrs.hreflang, attrs.href]).sort()).toEqual(
+      expect(alternates.map(({ attrs }) => [attrs.hreflang, new URL(attrs.href).href]).sort()).toEqual(
         [...Object.entries(book.overviews), ['x-default', xDefault]].sort(),
       );
     }
