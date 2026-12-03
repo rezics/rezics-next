@@ -102,7 +102,7 @@ async function newBook() {
     },
     200,
   );
-  return { ...book, path, target, publicChapter, created, published };
+  return { ...book, path, target, placements, publicChapter, created, published };
 }
 
 async function selectedRelease(catalogueId: string): Promise<string | null> {
@@ -142,6 +142,17 @@ async function sealedCandidate(book: Awaited<ReturnType<typeof newBook>>) {
   expect(sealed.status).toBe(200);
   expect(sealed.value.candidateReady).toBe(true);
   return { stageId, path: stagePath(book.path, stageId), candidate: sealed.value.candidate };
+}
+
+async function bumpObservedAuthority(catalogueId: string, stageId: string) {
+  const result = await f.native.pool.query(
+    `UPDATE core.publication_authority_epoch e
+     SET epoch = e.epoch + 1
+     FROM content.hosted_publication_activation_dependency d
+     WHERE e.home_no = d.home_no AND d.route=$1 AND d.catalogue_id=$2 AND d.stage_id=$3`,
+    [routeOf(catalogueId), catalogueId, stageId],
+  );
+  expect(result.rowCount ?? 0).toBeGreaterThan(0);
 }
 
 test('ordinary Kernel activation selects, replays and keeps A after stale authority', async () => {
@@ -184,13 +195,7 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   expect(replayedAdvance.status).toBe(200);
   expect(replayedAdvance.value).toEqual(firstPage.value);
 
-  await f.native.pool.query(
-    `UPDATE core.publication_authority_epoch e
-     SET epoch = e.epoch + 1
-     FROM content.hosted_publication_activation_dependency d
-     WHERE e.home_no = d.home_no AND d.route=$1 AND d.catalogue_id=$2 AND d.stage_id=$3`,
-    [routeOf(book.catalogueId), book.catalogueId, sealed.stageId],
-  );
+  await bumpObservedAuthority(book.catalogueId, sealed.stageId);
   const stale = await activationCall('POST', `${sealed.path}:activate`, {});
   expect(stale.status).toBe(200);
   expect(stale.value).toMatchObject({
@@ -260,6 +265,40 @@ test('ordinary Kernel activation selects, replays and keeps A after stale author
   );
   expect(published.status).toBe(200);
   expect(published.value.items?.length).toBeGreaterThan(0);
+});
+
+test('a changed draft refuses activation even when observed authority also changed', async () => {
+  const book = await newBook();
+  const sealed = await sealedCandidate(book);
+  expect((await activationCall('POST', `${sealed.path}:startActivation`, {})).status).toBe(200);
+  const ready = await activationCall('POST', `${sealed.path}:advanceActivation`, {});
+  expect(ready.status).toBe(200);
+  expect(ready.value.state).toBe('ready');
+
+  const revised = await f.native.command(
+    `${book.path}:revise`,
+    {
+      expectedRevisionId: book.created.revisionId,
+      placements: [
+        ...book.placements,
+        { occurrenceId: book.newId(), kind: 'part', title: 'New draft part', parentId: null, position: 2 },
+      ],
+    },
+    200,
+  );
+  expect(revised.revisionId).not.toBe(book.created.revisionId);
+  await bumpObservedAuthority(book.catalogueId, sealed.stageId);
+
+  const refused = await activationCall('POST', `${sealed.path}:activate`, {});
+  expect(refused.status).toBe(412);
+  expect(refused.value).toMatchObject({
+    type: 'https://rezics.com/problems/precondition_failed',
+    effect_status: 'not_applied',
+  });
+  expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
+  const retained = await activationCall('POST', `${sealed.path}:startActivation`, {});
+  expect(retained.status).toBe(200);
+  expect(retained.value).toEqual(ready.value);
 });
 
 test('activation maps author denial, missing locators, extra fields and unsealed conflict', async () => {
