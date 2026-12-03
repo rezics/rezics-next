@@ -222,9 +222,10 @@ export type CharacterPersonSourceCut = Readonly<{
 }>;
 
 /** Retain every source cut, including rejected keys, before dispatching any native witness batch. */
-export async function prepareCharacterPersonPage(
+export async function prepareCharacterPersonPage<Cut extends CharacterPersonSourceCut>(
   input: readonly RelationFacetProbe[],
-  prepareMatch: (partition: number, probes: readonly RelationFacetProbe[]) => Promise<CharacterPersonSourceCut | null>,
+  prepareMatch: (partition: number, probes: readonly RelationFacetProbe[]) => Promise<Cut | null>,
+  revalidateBookKeywords?: (cuts: readonly Cut[]) => Promise<boolean>,
 ): Promise<Omit<RetainedRelationFacetPage, 'bounds'> & { bounds: readonly CharacterPersonWitnessPoolBound[] }> {
   // Own the input: caller mutation must not enlarge an already authorized page.
   const probes = structuredClone(input);
@@ -238,7 +239,7 @@ export async function prepareCharacterPersonPage(
     group.set(key, variants);
     groups.set(partition, group);
   }
-  const cuts: CharacterPersonSourceCut[] = [];
+  const cuts: Cut[] = [];
   for (const [partition, group] of [...groups].sort(([a], [b]) => a - b)) {
     const keys = [...group.values()];
     for (let offset = 0; offset < keys.length; offset += MAX_RELATION_FACET_PROBES) {
@@ -269,6 +270,10 @@ export async function prepareCharacterPersonPage(
   let retired = false;
   const revalidate = async () => {
     if (retired || authorization.retired) return false;
+    if (provenBookKeywords && revalidateBookKeywords) {
+      if (!(await revalidateBookKeywords(cuts))) retired = true;
+      return !retired;
+    }
     for (const cut of retained)
       if (!(await cut.revalidate())) {
         retired = true;

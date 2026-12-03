@@ -170,13 +170,17 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
 
     const source = relationSource(f.db.pool, f.config.routeKey);
     const observe = async (run: () => Promise<unknown>) => {
-      const reads = { all: 0, subjects: 0, selected: 0, prefix: 0, progress: 0 };
+      const reads = { all: 0, subjects: 0, tag: 0, definitions: 0, selected: 0, prefix: 0, progress: 0 };
       const result = await withQueryAccounting(
         {
           connection: (dispatch) => dispatch(),
-          query(sql, _values, dispatch) {
+          query(sql, values, dispatch) {
             reads.all++;
-            if (sql === readRelationSubjects['~standard'].query.text) reads.subjects++;
+            if (sql === readRelationSubjects['~standard'].query.text) {
+              reads.subjects++;
+              if (values.some((operand) => String(operand).includes(tag))) reads.tag++;
+            }
+            if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) reads.selected++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
             if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
@@ -204,6 +208,9 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
       expect(compact.reads.prefix).toBe(0);
       expect(compact.reads.progress).toBe(0);
       expect(compact.reads.selected).toBe(3 * subjects.length);
+      expect(compact.reads.tag).toBe(subjects.length + 2);
+      expect(compact.reads.definitions).toBe(subjects.length + 2);
+      expect(control.reads.tag).toBe(4 * subjects.length);
       expect(compact.reads.subjects).toBeLessThan(control.reads.subjects);
       expect(compact.reads.all).toBeLessThan(control.reads.all);
     }
@@ -240,6 +247,14 @@ test('fully witnessed direct Book keywords use one match closing and recheck liv
     const changed = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: original.head });
     await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
     expect(await reactivated.revalidate()).toBe(false);
+
+    const beforeHiddenTag = await prepare();
+    expect(beforeHiddenTag.matches).toEqual([true, true]);
+    await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
+    expect(await beforeHiddenTag.revalidate()).toBe(false);
+    await f.post(`/v1/subjects/${tag}:restore`, { reason: 'Restore the shared Book keyword target' });
+    expect(await beforeHiddenTag.revalidate()).toBe(false);
+    expect((await prepare()).matches).toEqual([true, true]);
   } finally {
     await f.close();
   }

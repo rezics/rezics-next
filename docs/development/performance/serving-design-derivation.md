@@ -772,11 +772,21 @@ The owner also compares the active partition epoch, the foreign identity and pro
 evidence, and the Definitions activation head. Unresolved probes retain their cursor and
 absence checks.
 
+Each of the two read-only checks for a fully witnessed group uses its own deadline-bounded
+Semantic snapshot. The source home and selected-row checks stay keyed to each Book. A tag,
+redirect step or qualifier target shared by several Books is read once in that snapshot, and
+each cut compares its own dependency observations. Provenance fences remain keyed to their
+source tuples. The read lease is released before one live Definitions head check for the
+group. Preparation, unresolved probes and their cursor work use their existing boundaries.
+
 The PostgreSQL comparison for one and two Book homes returned the same match and currentness
-results with fewer SQL submissions. The positive path skipped cursor writes. A selection
-disclosure change retired the entire retained witness, and a later restore could only be used
-by a new page. Activating a different Definitions release and returning to the original digest
-also retired the witness. The compact reader measurements cover relation work alone.
+results with fewer SQL submissions. The two-home case read the shared tag four times across
+preparation and both checks, with one tag read and one Definitions check in each read-only phase.
+It retained three selected-row reads per Book and skipped cursor writes. Withdrawing either
+the selection disclosure or the shared tag retired the entire retained witness, and a later
+restore could only be used by a new page. Activating a different Definitions release and
+returning to the original digest also retired the witness. These measurements cover relation
+work alone.
 [Native relation control](../../../services/kernel/test/semantic/public-filter-projection.test.ts)
 
 In the migrated PostgreSQL control, a Book with one live keyword and 64 requested values used

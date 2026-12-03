@@ -33,6 +33,7 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readFences } from '../content/source-fences.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
+import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import {
   BOOK_KEYWORD_PREFIX_LIMIT,
@@ -116,7 +117,14 @@ type NativeRelationSnapshot = {
   tx: CommandTransaction;
   subjects: Map<string, SourceSubject | null>;
   owners: Map<number, Partition>;
+  bookKeywords?: true;
 };
+
+async function readRelationOwner(client: CommandTransaction, partition: number, snapshot?: NativeRelationSnapshot) {
+  const owner = snapshot?.owners.get(partition) ?? (await readPartition(client, partition));
+  if (owner && owner.writeState !== 'moved') snapshot?.owners.set(partition, owner);
+  return owner;
+}
 
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export function relationSource(pool: Pool, routeKey?: Uint8Array) {
@@ -130,7 +138,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   ): Promise<Map<string, { id: string; type: string }>> {
     const roots = [...new Set(ids)];
     const states = new Map<string, { visible: boolean; redirect: string | null; type: string }>();
-    if (snapshot) {
+    if (snapshot && !snapshot.bookKeywords) {
       for (const [id, subject] of expected)
         states.set(id, { visible: subject.visibility === 'visible', redirect: subject.redirect, type: subject.type });
     }
@@ -151,25 +159,29 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       }
       pending = [];
       for (const [partition, group] of groups) {
-        reserveNative?.(4, group.length);
-        const parameters = {
-          partition_no: partition,
-          routes: group.map((x) => x.route),
-          subject_ids: group.map((x) => x.id),
-        };
-        const readSubjectsAt = async (client: CommandTransaction): Promise<SourceSubject[]> => {
-          const home = await readPartition(client, partition);
-          if (snapshot && home?.writeState !== 'active') throw new AccessUnavailableError('contention');
-          if (!home || home.writeState === 'moved') return [];
-          snapshot?.owners.set(partition, home);
-          return snapshot
-            ? ((await nativeSourceQuery(client, readSubjects, parameters)) as SourceSubject[])
-            : readSubjects.run(client, parameters);
-        };
-        const values = snapshot ? await readSubjectsAt(snapshot.tx) : await inSearchSnapshot(pool, readSubjectsAt);
+        const unread = snapshot ? group.filter(({ id }) => !snapshot.subjects.has(id)) : group;
+        let values: SourceSubject[] = [];
+        if (unread.length) {
+          reserveNative?.(4, unread.length);
+          const parameters = {
+            partition_no: partition,
+            routes: unread.map(({ route }) => route),
+            subject_ids: unread.map(({ id }) => id),
+          };
+          const readSubjectsAt = async (client: CommandTransaction): Promise<SourceSubject[]> => {
+            const home = await readRelationOwner(client, partition, snapshot);
+            if (snapshot && !snapshot.bookKeywords && home?.writeState !== 'active')
+              throw new AccessUnavailableError('contention');
+            if (!home || home.writeState === 'moved') return [];
+            return snapshot && !snapshot.bookKeywords
+              ? ((await nativeSourceQuery(client, readSubjects, parameters)) as SourceSubject[])
+              : readSubjects.run(client, parameters);
+          };
+          values = snapshot ? await readSubjectsAt(snapshot.tx) : await inSearchSnapshot(pool, readSubjectsAt);
+        }
         const found = new Map(values.map((row) => [row.id, row]));
         for (const { id } of group) {
-          const value = found.get(id);
+          const value = snapshot?.subjects.has(id) ? snapshot.subjects.get(id) : found.get(id);
           snapshot?.subjects.set(id, value ?? null);
           observations?.set(`identity:${id}`, JSON.stringify(value ?? null));
           const before = expected.get(id);
@@ -190,7 +202,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       }
       pending = [...new Set(pending)];
     }
-    if (snapshot && pending.some((id) => !states.has(id))) throw new AccessUnavailableError('contention');
+    if (snapshot && !snapshot.bookKeywords && pending.some((id) => !states.has(id)))
+      throw new AccessUnavailableError('contention');
     const allowed = new Map<string, { id: string; type: string }>();
     for (const root of roots) {
       const seen = new Set<string>();
@@ -369,8 +382,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         const page = group.slice(offset, offset + 100);
         reserveNative?.(4, page.length);
         const readFencesAt = async (client: CommandTransaction) => {
-          const home = await readPartition(client, partition);
-          if (snapshot && home?.writeState !== 'active') throw new AccessUnavailableError('contention');
+          const home = await readRelationOwner(client, partition, snapshot?.bookKeywords ? snapshot : undefined);
+          if (snapshot && !snapshot.bookKeywords && home?.writeState !== 'active')
+            throw new AccessUnavailableError('contention');
           return !home || home.writeState === 'moved' ? [] : readFences(client, page);
         };
         const fences = snapshot ? await readFencesAt(snapshot.tx) : await inSearchSnapshot(pool, readFencesAt);
@@ -395,9 +409,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       .map((item) => ({ subject: item.row.subject_id, statement: item.statement }));
   }
 
-  async function runtimeIsCurrent(runtime: Prepared['runtime']): Promise<boolean> {
+  async function runtimeIsCurrent(runtime: Prepared['runtime'], deadline?: number): Promise<boolean> {
     if (!runtime) return false;
-    const current = await activeRelease(pool);
+    const current = await activeRelease(pool, undefined, deadline);
     return current?.digest === runtime.digest && current.head === runtime.head;
   }
 
@@ -580,7 +594,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       prove_absence?: true;
     };
     type Cursor = Omit<Request, 'prove_absence'> & { after_slot: string; after_candidate: string };
-    async function selectedRows(client: PoolClient, cursors: Cursor[]): Promise<SelectedStatement[]> {
+    async function selectedRows(client: CommandTransaction, cursors: Cursor[]): Promise<SelectedStatement[]> {
       if (!cursors.length) return [];
       return readProbeBatch.run(client, {
         partition_no: partition,
@@ -593,7 +607,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
     const results = new Map<string, RelationFacetMatch>();
-    async function singletonKeywordBasis(client: PoolClient, value: string): Promise<string | null> {
+    async function singletonKeywordBasis(client: CommandTransaction, value: string): Promise<string | null> {
       const scope = await readIdentitySubjectScope(client, value);
       return scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
     }
@@ -761,45 +775,49 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       );
       bookKeywordsProven = unique.every((probe) => witnesses.has(nativeKey(probe)));
     }
+    async function revalidateEvidence(phase?: NativeRelationSnapshot): Promise<boolean> {
+      const readCurrent = async (client: CommandTransaction) => {
+        const home = await readRelationOwner(client, partition, phase);
+        if (!home || home.writeState === 'moved') return null;
+        if (
+          (bookKeywordsProven || absences.length) &&
+          (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch)
+        )
+          return null;
+        if (absences.length) {
+          const current = await readCursors.run(client, { partition_no: partition, requests: absences });
+          if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
+            return null;
+          for (const [value, basis] of keywordBases)
+            if (basis !== null && (await singletonKeywordBasis(client, value)) !== basis) return null;
+        }
+        // Account erasure and retention can change row disclosure independently of the Subject header.
+        if (bookKeywords && statements.length && !isDeepStrictEqual(rows, await selectedRows(client, cursors)))
+          return null;
+        return readSubjects.run(client, {
+          partition_no: partition,
+          routes: unique.map((p) => routeOf(p.subject)!),
+          subject_ids: unique.map((p) => p.subject),
+        });
+      };
+      const current = phase ? await readCurrent(phase.tx) : await inSearchSnapshot(pool, readCurrent);
+      if (!current || !isDeepStrictEqual(subjects, new Map(current.map((row) => [row.id, row])))) return false;
+      if (phase) for (const row of current) phase.subjects.set(row.id, row);
+      const finalObservations = new Map<string, string>();
+      const finalStatements = await disclosed(rows, releases, subjects, runtime, finalObservations, undefined, phase);
+      return isDeepStrictEqual(observations, finalObservations) && isDeepStrictEqual(statements, finalStatements);
+    }
     return {
       partition,
       input: probes,
       probes: admittedProbes,
       statements,
-      ...(bookKeywordsProven && { bookKeywordsProven: true as const }),
+      ...(bookKeywordsProven && {
+        bookKeywordsProven: true as const,
+        bookKeywordCut: { runtime, revalidateEvidence },
+      }),
       async revalidate() {
-        const current = await inSearchSnapshot(pool, async (client) => {
-          const home = await readPartition(client, partition);
-          if (!home || home.writeState === 'moved') return null;
-          if (
-            (bookKeywordsProven || absences.length) &&
-            (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch)
-          )
-            return null;
-          if (absences.length) {
-            const current = await readCursors.run(client, { partition_no: partition, requests: absences });
-            if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
-              return null;
-            for (const [value, basis] of keywordBases)
-              if (basis !== null && (await singletonKeywordBasis(client, value)) !== basis) return null;
-          }
-          // Account erasure and retention can change row disclosure independently of the Subject header.
-          if (bookKeywords && statements.length && !isDeepStrictEqual(rows, await selectedRows(client, cursors)))
-            return null;
-          return readSubjects.run(client, {
-            partition_no: partition,
-            routes: unique.map((p) => routeOf(p.subject)!),
-            subject_ids: unique.map((p) => p.subject),
-          });
-        });
-        if (!current || !isDeepStrictEqual(subjects, new Map(current.map((row) => [row.id, row])))) return false;
-        const finalObservations = new Map<string, string>();
-        const finalStatements = await disclosed(rows, releases, subjects, runtime, finalObservations);
-        return (
-          isDeepStrictEqual(observations, finalObservations) &&
-          isDeepStrictEqual(statements, finalStatements) &&
-          (await runtimeIsCurrent(runtime))
-        );
+        return (await revalidateEvidence()) && (await runtimeIsCurrent(runtime));
       },
       async finish(witnesses: readonly RelationFacetMatch[]): Promise<RelationFacetMatch[]> {
         for (const [index, probe] of admittedProbes.entries())
@@ -905,7 +923,36 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     }
     const primary = [...shortlisted].flatMap(([subject, group]) => [...group].map((value) => witness(subject, value)));
     const prepare = (probes: RelationFacetProbe[]) =>
-      prepareCharacterPersonPage(probes, (partition, input) => prepareMatch(partition, input, deadline, true));
+      prepareCharacterPersonPage(
+        probes,
+        (partition, input) => prepareMatch(partition, input, deadline, true),
+        async (cuts) => {
+          // A composed caller with its own snapshot keeps the normal nested read contract.
+          if (currentReadSnapshot(pool)) {
+            for (const cut of cuts) if (!(await cut.revalidate())) return false;
+            return true;
+          }
+          const group = cuts.flatMap((cut) => (cut.bookKeywordCut ? [cut.bookKeywordCut] : []));
+          const runtime = group[0]?.runtime;
+          if (
+            !runtime ||
+            group.length !== cuts.length ||
+            group.some((cut) => cut.runtime.digest !== runtime.digest || cut.runtime.head !== runtime.head)
+          )
+            return false;
+          const current = await withReadTransaction(
+            pool,
+            async (tx) => {
+              const phase: NativeRelationSnapshot = { tx, owners: new Map(), subjects: new Map(), bookKeywords: true };
+              for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
+              return true;
+            },
+            deadline,
+          );
+          // The phase lease has returned. Check the live activation once for all of its cuts.
+          return current && (await runtimeIsCurrent(runtime, deadline));
+        },
+      );
     const selected = primary.length ? await prepare(primary) : undefined;
     const results = new Map(ids.map((id) => [id, [] as RelationFacetMatch[]]));
     const selectedMatches = selected ? await selected.match() : [];
