@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ComponentProps } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getLocale } from '../paraglide/runtime.js';
@@ -10,12 +11,13 @@ import { searchUnavailablePage } from './search-recovery';
 import { useSearchQuery } from './use-search-query';
 import { isRealmDiscoverySearch, realmDiscoveryQueryOptions } from './realm-discovery-loader';
 import { SearchInputRecovery } from './search-input-recovery';
-import { SearchPage } from './search';
 import { correctSearchInput, removeSearchInput, searchUrlIntake, type SearchLoaderDeps } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
 import { searchOverlayHref, searchOverlayHrefForState, type SearchOverlayAddress } from './search-overlay-address';
 
-/** The installed Search presenter mounted beside the header form, inside its results surface. */
+const SearchPage = lazy(() => import('./search').then(({ SearchPage }) => ({ default: SearchPage })));
+
+/** Own the current search visit beside the header form. */
 export function SearchOverlay({ address }: { address: SearchOverlayAddress }) {
   const location = useLocation();
   const router = useRouter();
@@ -93,6 +95,21 @@ const resultHeading = (locale: string) => (
   <h2 className="text-xl font-semibold">{m.search_heading({}, { locale: locale as never })}</h2>
 );
 
+function SearchOverlayResultsView(props: ComponentProps<typeof SearchPage>) {
+  // The result view can suspend while the visit's query observer stays mounted.
+  return (
+    <Suspense
+      fallback={
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.header_search_loading()}
+        </p>
+      }
+    >
+      <SearchPage {...props} />
+    </Suspense>
+  );
+}
+
 function OverlayResults(props: ResultsProps) {
   const { request, locale, hrefForState, initiallyOpen, searchHref, isCurrent, onEditQuery } = props;
   const reader = searchSessionOwner(useSession());
@@ -100,7 +117,7 @@ function OverlayResults(props: ResultsProps) {
   return (
     <div data-search-reader={reader ?? ''}>
       {requiresReader && reader === null ? (
-        <SearchPage
+        <SearchOverlayResultsView
           query={request.query}
           data={{ ...searchUnavailablePage(request), recovery: { status: 'session' } }}
           locale={locale}
@@ -139,7 +156,7 @@ function LoadedOverlayResults({
   const { data, readerOwner, retry } = useSearchQuery(locale, request, reader, { pathname, overlay: true });
   const realms = useQuery({ ...realmDiscoveryQueryOptions(locale), enabled: isRealmDiscoverySearch(request) });
   return (
-    <SearchPage
+    <SearchOverlayResultsView
       {...presentation}
       query={request.query}
       data={data}
