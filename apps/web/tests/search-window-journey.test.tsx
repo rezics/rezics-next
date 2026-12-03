@@ -192,7 +192,7 @@ mock.module('../src/search/search', () => ({
 }));
 const { SearchOverlay } = await import('../src/search/search-overlay');
 const { sessionQuery } = await import('../src/session/query');
-const { setLocale } = await import('../src/paraglide/runtime.js');
+const { deLocalizeUrl, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 notifyManager.setScheduler((callback) => callback());
 const host = document.createElement('main');
 document.body.append(host);
@@ -216,7 +216,11 @@ async function click(action: string) {
   anchor.focus();
   await act(async () => anchor.click());
 }
-async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) {
+async function show(
+  search = '/en/search?q=Mira',
+  onWindowReplace?: () => void,
+  overview?: { pendingMinMs: number | undefined; read: (id: string) => Promise<string> },
+) {
   reads.length = 0;
   window.history.replaceState({}, '', search);
   setLocale('en', { reload: false });
@@ -249,8 +253,15 @@ async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) 
   });
   const destination = createRoute({
     getParentRoute: () => parent,
-    path: '/en/subjects/$id/$slug',
-    component: () => <p>Native subject {destination.useParams().id}</p>,
+    path: overview ? '/subjects/$id/$slug' : '/en/subjects/$id/$slug',
+    ...(overview?.pendingMinMs === undefined ? {} : { pendingMinMs: overview.pendingMinMs }),
+    ...(overview ? { pendingComponent: () => <p role="status">Loading the Book overview</p> } : {}),
+    loader: ({ params }) => overview?.read(params.id),
+    component: () => {
+      const { id } = destination.useParams();
+      const title = destination.useLoaderData();
+      return <p>{title ?? `Native subject ${id}`}</p>;
+    },
   });
   router = createRouter({
     routeTree: parent.addChildren([home, route, destination]),
@@ -258,8 +269,14 @@ async function show(search = '/en/search?q=Mira', onWindowReplace?: () => void) 
     history: createBrowserHistory({ window: window as unknown as globalThis.Window }),
     parseSearch,
     stringifySearch,
+    ...(overview && {
+      rewrite: {
+        input: ({ url }) => (url.pathname.startsWith('/en/subjects/') ? deLocalizeUrl(url) : url),
+        output: ({ url }) => (url.pathname.startsWith('/subjects/') ? localizeUrl(url) : url),
+      },
+    }),
     defaultPendingMs: 0,
-    defaultPendingMinMs: 0,
+    defaultPendingMinMs: overview ? 500 : 0,
     defaultViewTransition: false,
   });
   if (onWindowReplace)
@@ -378,6 +395,45 @@ test('Home starts one current filtered Book search while the results view is loa
   expect(host.querySelector('a[data-slot="list-row-link"]')).toBeNull();
   await finish();
   expect(host.querySelector(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)).not.toBeNull();
+});
+
+test('a ready Book overview replaces its loading state as soon as a ranked result opens', async () => {
+  const { Route: overview } = await import('../src/routes/subjects/$id_.$slug');
+  const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
+  const visibleTitle = `Readable Book ${book.key.id}`;
+  const reading = Promise.withResolvers<string>();
+  const read = mock((_id: string) => reading.promise);
+  const params = new URLSearchParams({
+    q: 'Mira',
+    type: 'schema:Book',
+    'f.schema:keywords': bookTag,
+    'r.schema:wordCount': JSON.stringify({ unit: '1', gte: 90_000 }),
+  });
+  checkedBook = true;
+  await show(searchOverlayHref('/en', params, true), undefined, { pendingMinMs: overview.options.pendingMinMs, read });
+  const detail = host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`);
+  expect(detail).not.toBeNull();
+  expect(read).not.toHaveBeenCalled();
+
+  const now = Date.now();
+  const clock = Date.now;
+  Date.now = () => now;
+  try {
+    await act(async () => detail!.click());
+    expect(read.mock.calls).toEqual([[book.key.id]]);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Loading the Book overview');
+
+    await act(async () => reading.resolve(visibleTitle));
+    expect(host.textContent).toContain(visibleTitle);
+  } finally {
+    Date.now = clock;
+    await act(async () => {
+      reading.resolve(visibleTitle);
+      await navigation;
+      navigation = undefined;
+    });
+  }
+  expect(read.mock.calls).toEqual([[book.key.id]]);
 });
 
 test('the checked Book overlay links the exact hit and pages before Definitions settles', async () => {

@@ -108,6 +108,7 @@ const readSubject = createServerFn({ method: 'GET', strict: false })
 
 export const Route = createFileRoute('/subjects/$id_/$slug')({
   staticData: { publicCache: false },
+  pendingMinMs: 0,
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
