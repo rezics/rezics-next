@@ -7,7 +7,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { isMarketId, isWalletRecipientHandle, marketSearch, walletSearch, type EconomyDestination } from './address';
 import { readCommand, type CommandOutcome } from './commands';
-import { readEconomy, runEconomyCommand, type EconomyPage } from './native';
+import { readEconomy, readEconomyMenuDestination, runEconomyCommand, type EconomyPage } from './native';
 import {
   readWalletFundingIntent,
   readWalletRecipient,
@@ -35,6 +35,22 @@ async function currentAuthorization(expectedSubject: string) {
   if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
   return sessionSubject(request) === expectedSubject ? viewerCredential(request) : null;
 }
+
+export const readEconomyMenu = createServerFn({ method: 'GET' })
+  .validator((value: unknown) => viewerInput(inputRecord(value)))
+  .handler(async ({ data }): Promise<EconomyDestination | null> => {
+    try {
+      const authorization = await currentAuthorization(data.subject);
+      if (!authorization) return null;
+      return await readEconomyMenuDestination(
+        kernelClient(data.locale, authorization),
+        data.subject,
+        getRequest().signal,
+      );
+    } catch {
+      return null;
+    }
+  });
 
 export const readEconomyPage = createServerFn({ method: 'GET' })
   .validator((value: unknown) => {

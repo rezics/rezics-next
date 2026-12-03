@@ -20,6 +20,11 @@ only the required client actions with Auth. Wallet access uses `wallet:read` and
 `spot:read`, `spot:place` and `spot:cancel`. The fixed-price market uses `market:read`, `market:list`, `market:buy`
 and `market:cancel`.
 
+The signed-in Website account menu offers Wallet when discovery returns `wallet.list` for the current account.
+Without Wallet admission, it offers Market at an admitted landing, checking Spot, Item market, then Item
+auctions. Discovery reads only current operations when the menu opens or revalidates. The destination checks
+admission again before loading balances, listings or transactions.
+
 `KERNEL_ECONOMY_BOOK_ID` selects the installed book and `KERNEL_ECONOMY_NODE` selects the local native owner. Both
 settings are required to bind the wallet and spot adapters. Fixed-price market requests also require
 `KERNEL_ECONOMY_MARKET_ITEM_HOME_ID`, `KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID`, `KERNEL_ECONOMY_MARKET_FEE_BPS`
