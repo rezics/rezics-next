@@ -54,6 +54,7 @@ import {
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
   type BookPageDisclosureCheck,
+  type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkFilter } from '@rezics/filter';
@@ -5481,10 +5482,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ],
           );
         }),
-      finish: (checkBookDisclosure?: BookPageDisclosureCheck, firstBookExhausted?: true) =>
+      finish: (
+        checkBookDisclosure?: BookPageDisclosureCheck,
+        firstBookExhausted?: true,
+        prepareBookPresentation?: BookPagePresentationClose,
+      ) =>
         run(async () => {
           if (!page.queried || !page.id || !page.start || !page.tail || page.rounds < 1)
             throw new ConsumerFailure('observation_lost');
+          if (prepareBookPresentation && !checkBookDisclosure) throw new ConsumerFailure('observation_lost');
           for (const finish of page.ownerFinals) await finish();
           // The last physical/copy check precedes the CURRENT Source role.
           // An exhausted page may fence its observation for cleanup after that proof.
@@ -5530,7 +5536,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             page.m.check();
             await checkBookDisclosure(page.m.observeClient(page.roleClient!));
           };
-          const sealAndObserve = async (rank?: BookRankDelta, requireStableRank = false) => {
+          const sealAndObserve = async (
+            rank?: BookRankDelta,
+            requireStableRank = false,
+            checkBookPresentation?: BookPageDisclosureCheck,
+          ) => {
             // The former qualification read also charged its allocation row.
             if (bookScope) page.m.cost.rows++;
             if (requireStableRank) {
@@ -5587,6 +5597,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 sealed.rank_seal_execution !== page.tail)
             )
               throw new ConsumerFailure('observation_lost');
+            // The read-only card owners share the successful closing snapshot. A moved
+            // attempt leaves them unread until the native rank interval is proven.
+            // The card and Rating readers retain their own input bounds. The Source
+            // page meter continues to price its claim, rank and disclosure evidence.
+            if (checkBookPresentation) await checkBookPresentation(page.roleClient!);
             const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
             const scopedFinal =
               rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';
@@ -5646,14 +5661,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             )
               throw new ConsumerFailure('source_pending');
             await checkPhysical();
-            const stable = await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(undefined, true));
+            const complete = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
+              const checkBookPresentation = await prepareBookPresentation?.();
+              return commitPageTransaction(page, 'REPEATABLE READ', () =>
+                sealAndObserve(rank, requireStableRank, checkBookPresentation),
+              );
+            };
+            const stable = await complete(undefined, true);
             if (stable !== 'sealed') {
               // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.
               // The seal only chooses the resolver. This read must still prove the current interval.
               const rank = await readRank(stable === 'strict-cut-unavailable');
               await checkPhysical();
-              await commitPageTransaction(page, 'REPEATABLE READ', () => sealAndObserve(rank));
+              await complete(rank, false);
             }
           } else {
             const rank = await readRank();

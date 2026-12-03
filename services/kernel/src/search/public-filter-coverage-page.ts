@@ -34,6 +34,7 @@ export type PublicFilterCaptureWitness =
     }>;
 
 export type BookPageDisclosureCheck = (client: AccessClient) => Promise<void>;
+export type BookPagePresentationClose = () => Promise<BookPageDisclosureCheck>;
 
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
@@ -52,7 +53,11 @@ export type PublicFilterCoveragePage = Readonly<{
   /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
-  finish(checkBookDisclosure?: BookPageDisclosureCheck, firstBookExhausted?: true): Promise<void>;
+  finish(
+    checkBookDisclosure?: BookPageDisclosureCheck,
+    firstBookExhausted?: true,
+    prepareBookPresentation?: BookPagePresentationClose,
+  ): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;
   /** Release this finished page's reference while closing its exhausted observation.

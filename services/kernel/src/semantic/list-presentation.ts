@@ -9,7 +9,7 @@ import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '.
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartitions } from '../partition/partition.ts';
-import { accessCheck, prepareReadDecisions, type AccessClient } from '../request/access.ts';
+import { accessCheck, prepareReadDecisions, type AccessClient, type ReadDecisions } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type {
@@ -144,39 +144,35 @@ async function snapshot<T>(
   homes: number[],
   work: (client: AccessClient, partitions: ReadonlyMap<number, ListHome>) => Promise<T>,
   readHomes: HomeReader = readPartitions,
+  existing?: AccessClient,
 ) {
-  return withBoundedReadOnlyTransaction(
-    deps.pool,
-    deps.deadline,
-    async (client) => {
-      const partitions = new Map((await readHomes(client, homes)).map((row) => [row.partitionNo, row]));
-      if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
-      const value = await work(client, partitions);
-      requireAccessDeadline(deps.deadline);
-      return value;
-    },
-    readOptions,
-  );
+  const observe = async (client: AccessClient) => {
+    const partitions = new Map((await readHomes(client, homes)).map((row) => [row.partitionNo, row]));
+    if (homes.some((home) => partitions.get(home)?.writeState !== 'active')) unready();
+    const value = await work(client, partitions);
+    requireAccessDeadline(deps.deadline);
+    return value;
+  };
+  return existing ? observe(existing) : withBoundedReadOnlyTransaction(deps.pool, deps.deadline, observe, readOptions);
+}
+
+async function readListReleasePointer(client: AccessClient) {
+  const {
+    rows: [pointer],
+  } = await client.query<{ digest: string | null; head: number | null }>({
+    name: 'semantic_list_active_home_release_v1',
+    text: `SELECT a.digest, a.head FROM core.partition p
+       LEFT JOIN LATERAL (SELECT digest, head FROM semantic.definition_activation
+         WHERE route=0 ORDER BY head DESC LIMIT 1) a ON true
+       WHERE p.partition_no=0 AND p.write_state='active'`,
+  });
+  if (!pointer) unready();
+  return pointer;
 }
 
 async function observeListRelease(deps: Dependencies) {
   if (deps.coLocatedHomes) {
-    const pointer = await withBoundedReadConnection(
-      deps.pool,
-      deps.deadline,
-      async (client) =>
-        (
-          await client.query<{ digest: string | null; head: number | null }>({
-            name: 'semantic_list_active_home_release_v1',
-            text: `SELECT a.digest, a.head FROM core.partition p
-               LEFT JOIN LATERAL (SELECT digest, head FROM semantic.definition_activation
-                 WHERE route=0 ORDER BY head DESC LIMIT 1) a ON true
-               WHERE p.partition_no=0 AND p.write_state='active'`,
-          })
-        ).rows[0],
-      readOptions,
-    );
-    if (!pointer) unready();
+    const pointer = await withBoundedReadConnection(deps.pool, deps.deadline, readListReleasePointer, readOptions);
     if (pointer.digest === null || pointer.head === null) return null;
     const release = verifiedBaseRelease(pointer.digest);
     if (release) return { digest: pointer.digest, head: pointer.head, release };
@@ -212,6 +208,33 @@ async function observeListOpening(deps: Dependencies, ids: string[]) {
   return { active: { digest: pointer.digest, head: pointer.head, release }, floors };
 }
 
+type PreparedListSubjectAccess = Readonly<{ decisions: ReadDecisions; floors: ReadonlyMap<string, string> }>;
+type NativeListClose = PreparedListSubjectAccess & Readonly<{ client: AccessClient }>;
+
+async function prepareListSubjectAccess(
+  deps: Dependencies,
+  ids: string[],
+  floors?: ReadonlyMap<string, string>,
+): Promise<PreparedListSubjectAccess> {
+  const decisions = await prepareReadDecisions(deps.access, {
+    actor: deps.actor,
+    actions: new Set(['subject:read']),
+    context: { pool: deps.pool, deadline: deps.deadline },
+  });
+  const captured =
+    floors ??
+    (await withBoundedReadConnection(
+      deps.pool,
+      deps.deadline,
+      async (client) => {
+        const rows = await nativeSourceQuery(client, readFloors, { routes: ids.map((id) => routeOf(id)!), ids });
+        return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
+      },
+      readOptions,
+    ));
+  return { decisions, floors: captured };
+}
+
 async function observeSubjects(
   deps: Dependencies,
   ids: readonly string[],
@@ -231,6 +254,7 @@ async function observeSubjects(
       partitions: ReadonlyMap<number, ListHome>,
     ) => Promise<void>;
     reuseFacts?: () => ReadonlyMap<string, SubjectObservation | null> | undefined;
+    native?: NativeListClose | undefined;
   } = {},
 ) {
   const { labels = false, workPlan } = options;
@@ -241,25 +265,14 @@ async function observeSubjects(
     const homes = routes.map(partitionOf);
     const context = { pool: deps.pool, deadline: deps.deadline };
     // A derived point adapter can impose additional resource policy.
-    const decisions =
-      deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
-        ? await prepareReadDecisions(deps.access, { actor: deps.actor, actions: new Set(['subject:read']), context })
-        : undefined;
-    let floors = options.openingFloors;
-    if (decisions && !floors) {
-      floors = await withBoundedReadConnection(
-        deps.pool,
-        deps.deadline,
-        async (client) => {
-          const rows = await nativeSourceQuery(client, readFloors, { routes, ids: list });
-          return new Map(rows.filter((row) => row.visible).map((row) => [row.id, row.revision]));
-        },
-        readOptions,
-      );
-    }
+    const prepared =
+      options.native ??
+      (deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
+        ? await prepareListSubjectAccess(deps, list, options.openingFloors)
+        : undefined);
     // Prepare actual Access evidence with no source checkout. Never retain a verdict across reads.
     const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
-    if (!decisions)
+    if (!prepared)
       for (const id of list) {
         const route = routeOf(id)!;
         checks.set(
@@ -293,12 +306,12 @@ async function observeSubjects(
           rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
         );
         const allowed =
-          decisions && floors && revisions.size
-            ? await decisions.decide(client, {
+          prepared && revisions.size
+            ? await prepared.decisions.decide(client, {
                 action: 'subject:read',
                 resourceType: 'semantic.subject',
                 ids: [...revisions.keys()],
-                eligibility: subjectRevisionEligibility(floors, revisions),
+                eligibility: subjectRevisionEligibility(prepared.floors, revisions),
               })
             : undefined;
         const found = new Map(rows.map((row) => [row.id, row]));
@@ -518,6 +531,7 @@ async function observeSubjects(
         pageHeaders = page.headers;
         return page.homes;
       } : options.readHomes,
+      options.native?.client,
     );
     for (const id of list) results.set(id, observed.get(id) ?? null);
   }
@@ -535,6 +549,7 @@ async function readSelectionOwners(
   ids: readonly string[],
   tuples: readonly SourceFenceTuple[],
   active?: { digest: string; head: number },
+  existing?: AccessClient,
 ) {
   const states = new Map<string, Account>();
   const fences = new Map<string, SourceFence>();
@@ -551,32 +566,30 @@ async function readSelectionOwners(
   ) {
     const routes = accounts.map((id) => routeOf(id)!);
     const homes = [...new Set([...routes.map(partitionOf), ...(active ? [0] : [])])];
-    const observation = await withBoundedReadConnection(
-      deps.pool,
-      deps.deadline,
-      async (client) =>
-        (
-          await client.query<{ active_homes: boolean; release_matches: boolean | null; accounts: Account[] }>({
-            name: 'semantic_list_account_observation_v1',
-            text: `WITH homes AS (
-                SELECT count(*)=cardinality($3::integer[]) AS active
-                FROM core.partition WHERE partition_no=ANY($3) AND write_state='active'
-              ), accounts AS (${selectedAccounts})
-              SELECT active AS active_homes,
-                CASE WHEN $4::text IS NOT NULL THEN EXISTS (
-                  SELECT FROM (SELECT digest,head FROM semantic.definition_activation
-                    WHERE route=0 ORDER BY head DESC LIMIT 1) latest
-                  WHERE (latest.digest,latest.head)=($4,$5::bigint)
-                ) END AS release_matches,
-                CASE WHEN active THEN
-                  coalesce((SELECT jsonb_agg(accounts ORDER BY id) FROM accounts),'[]'::jsonb)
-                ELSE '[]'::jsonb END AS accounts
-              FROM homes`,
-            values: [routes, accounts, homes, active?.digest ?? null, active?.head ?? null],
-          })
-        ).rows[0],
-      readOptions,
-    );
+    const read = async (client: AccessClient) =>
+      (
+        await client.query<{ active_homes: boolean; release_matches: boolean | null; accounts: Account[] }>({
+          name: 'semantic_list_account_observation_v1',
+          text: `WITH homes AS (
+              SELECT count(*)=cardinality($3::integer[]) AS active
+              FROM core.partition WHERE partition_no=ANY($3) AND write_state='active'
+            ), accounts AS (${selectedAccounts})
+            SELECT active AS active_homes,
+              CASE WHEN $4::text IS NOT NULL THEN EXISTS (
+                SELECT FROM (SELECT digest,head FROM semantic.definition_activation
+                  WHERE route=0 ORDER BY head DESC LIMIT 1) latest
+                WHERE (latest.digest,latest.head)=($4,$5::bigint)
+              ) END AS release_matches,
+              CASE WHEN active THEN
+                coalesce((SELECT jsonb_agg(accounts ORDER BY id) FROM accounts),'[]'::jsonb)
+              ELSE '[]'::jsonb END AS accounts
+            FROM homes`,
+          values: [routes, accounts, homes, active?.digest ?? null, active?.head ?? null],
+        })
+      ).rows[0];
+    const observation = existing
+      ? await read(existing)
+      : await withBoundedReadConnection(deps.pool, deps.deadline, read, readOptions);
     if (!observation?.active_homes) unready();
     for (const account of observation.accounts) states.set(account.id, account);
     return { states, fences, releaseMatches: observation.release_matches };
@@ -884,11 +897,11 @@ export async function prepareNativeListPresentationFacts(
       );
       result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
     }
-    const finish = () =>
+    const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
+    const onePage = nativeSnapshot && allFinalIds.length <= 100;
+    const finish = (native?: NativeListClose) =>
       withListPresentationRead(deps.deadline, async () => {
         // Each role is compared to its original observation across the complete two collections.
-        const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
-        const onePage = nativeSnapshot && allFinalIds.length <= 100;
         const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
         let unchanged = false;
         let closingLineage: string | null = null;
@@ -909,6 +922,7 @@ export async function prepareNativeListPresentationFacts(
           sharedHeaders ? new Set(terminals) : true,
           {
             workPlan,
+            native,
             ...(onePage &&
               terminalsReadAtOpen && {
                 reuseFacts: () =>
@@ -995,17 +1009,39 @@ export async function prepareNativeListPresentationFacts(
         )
           return null;
         // The account-only observation can read the active pointer on that same native cut.
-        const current = await readSelectionOwners(deps, accountIds, sourceTuples, active);
+        const current = await readSelectionOwners(deps, accountIds, sourceTuples, active, native?.client);
         if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
           return null;
         if (current.releaseMatches === false) return null;
         if (current.releaseMatches === null) {
-          const finalActive = await observeListRelease(deps);
+          const finalActive = native ? await readListReleasePointer(native.client) : await observeListRelease(deps);
           if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
         }
-        return structuredClone(result);
+        return result;
       });
-    return { finish };
+    const canShareBookClose =
+      onePage &&
+      deps.actor.kind === 'anonymous' &&
+      terminals.length > 0 &&
+      terminals.every((id) => subjects.get(id)?.header.type === 'schema:Book') &&
+      sourceTuples.length === 0 &&
+      accountIds.length <= 100;
+    return {
+      async finish() {
+        return structuredClone(await finish());
+      },
+      ...(canShareBookClose && {
+        nativeClose() {
+          return {
+            provisional: structuredClone(result),
+            async prepare() {
+              const prepared = await prepareListSubjectAccess(deps, allFinalIds);
+              return async (client: AccessClient) => (await finish({ ...prepared, client })) !== null;
+            },
+          };
+        },
+      }),
+    };
   });
 }
 

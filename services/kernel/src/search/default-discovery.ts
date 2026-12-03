@@ -22,7 +22,7 @@ import {
 } from '../library/index.ts';
 import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-http.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
-import { snapshotReadActor, type AccountActor } from '../request/access.ts';
+import { snapshotReadActor, type AccessClient, type AccountActor } from '../request/access.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { nativeDiscoveryRegistry } from './account-discovery.ts';
 import {
@@ -67,6 +67,7 @@ import type {
 import {
   installPublicFilterCoveragePage,
   openPublicFilterCoveragePage,
+  type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
@@ -114,6 +115,9 @@ export type DefaultDiscoverySearch = Readonly<{
 }>;
 
 type SemanticDiscoveryHit = Extract<DiscoveryUnionHit, { summary: { kind: 'subject' } }>;
+type DiscoveryReadWithBookPresentation = RetainedDiscoveryRead & {
+  installBookPresentation?: (prepare: BookPagePresentationClose) => void;
+};
 type EnrichedDiscoveryPage = Readonly<{
   page: DiscoveryPage;
   spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
@@ -147,6 +151,7 @@ async function enrichDiscoveryPage(
   principal: string,
   page: DiscoveryPage,
   context: DiscoveryReadContext,
+  installBookPresentation?: DiscoveryReadWithBookPresentation['installBookPresentation'],
 ): Promise<EnrichedDiscoveryPage> {
   const languages = context.languages ?? ['en'];
   const subjects = page.hits.filter((hit): hit is SemanticDiscoveryHit => hit.summary.kind === 'subject');
@@ -243,14 +248,29 @@ async function enrichDiscoveryPage(
     }
     return presentation;
   };
-  const finishFigures = async () => {
-    if (figureIds.length && !isDeepStrictEqual(figures, await observeFigures())) {
+  const finishFigures = async (client?: AccessClient) => {
+    if (!figureIds.length) return;
+    const current = client ? await readPublicFigureViews(client, figureIds) : await observeFigures();
+    if (!isDeepStrictEqual(figures, current)) {
       config.observeServing?.({ generation: null, stage: 'presentation', result: 'public_figures_changed' });
       throw new ProblemError('search_restart_required');
     }
   };
   let presentation: Awaited<ReturnType<typeof finishPresentation>>;
-  if (guestFigures !== undefined) {
+  if (guestFigures !== undefined && installBookPresentation && visit.nativeClose) {
+    const close = visit.nativeClose();
+    installBookPresentation(async () => {
+      const current = await close.prepare();
+      return async (client) => {
+        if (!(await current(client))) {
+          config.observeServing?.({ generation: null, stage: 'presentation', result: 'list_facts_changed' });
+          throw new ProblemError('search_restart_required');
+        }
+        await finishFigures(client);
+      };
+    });
+    presentation = close.provisional;
+  } else if (guestFigures !== undefined) {
     // Both openings have settled. The independent owner checks must both settle before native FINAL.
     const [cards, rating] = await Promise.allSettled([finishPresentation(), finishFigures()]);
     if (cards.status === 'rejected') throw cards.reason;
@@ -341,7 +361,7 @@ export function createDefaultDiscoverySearch(
     request: MixedDiscoveryRequest,
     context: DiscoveryReadContext,
     accountContext: true | 'verified-agent' = true,
-  ): ReturnType<RetainedDiscoverySearch> => {
+  ): Promise<DiscoveryReadWithBookPresentation> => {
     if (closed) return Promise.reject(new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } }));
     request = ownDiscoveryRequest(request);
     const languages = request.languages ?? ['en'];
@@ -363,6 +383,8 @@ export function createDefaultDiscoverySearch(
         config.observeServing?.({ generation: null, stage: 'allocation', result: 'no_active_generation' });
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       }
+      const mountedBookDisclosure = book && actor.kind === 'anonymous' ? context.bookDisclosure : undefined;
+      let bookPresentation: BookPagePresentationClose | undefined;
       const generation = activeGeneration.generation;
       const observe = (
         stage: DiscoveryServingObservation['stage'],
@@ -492,16 +514,15 @@ export function createDefaultDiscoverySearch(
             if (!page) throw new Error('Native page was not opened');
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
-            const disclosure = book && actor.kind === 'anonymous' ? context.bookDisclosure : undefined;
             try {
-              await native.finish(disclosure?.check, firstBookExhausted);
+              await native.finish(mountedBookDisclosure?.check, firstBookExhausted, bookPresentation);
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);
               throw error;
             }
             await confirmCapability();
-            disclosure?.confirmed();
+            mountedBookDisclosure?.confirmed();
             observe('final', 'finished', remaining);
           },
           get closeExhausted() {
@@ -596,11 +617,17 @@ export function createDefaultDiscoverySearch(
         access: config.access,
         descriptions: request.descriptions === true,
       });
-      const wrapped: RetainedDiscoveryRead = Object.freeze({
+      const wrapped: DiscoveryReadWithBookPresentation = Object.freeze({
         search: () => read.search(),
         currentPrimaryCandidates: (keys) => read.currentPrimaryCandidates(keys),
         currentSelectedCandidates: (keys) => read.currentSelectedCandidates(keys),
         finish: () => read.finish(),
+        ...(mountedBookDisclosure && {
+          installBookPresentation(prepare: BookPagePresentationClose) {
+            if (bookPresentation) throw new TypeError('Book presentation already belongs to this page');
+            bookPresentation = prepare;
+          },
+        }),
         async close() {
           try {
             await read.close();
@@ -707,10 +734,13 @@ export function createDefaultDiscoverySearch(
       return readAdmittedDiscoveryPage(read, async (page) => {
         try {
           const reviews = await prepareSearchReviewContexts({ ...config, tokens: config.keys }, page, context);
-          const enriched = await enrichDiscoveryPage(config, principal, page, {
-            ...context,
-            descriptions: request.descriptions === true,
-          });
+          const enriched = await enrichDiscoveryPage(
+            config,
+            principal,
+            page,
+            { ...context, descriptions: request.descriptions === true },
+            read.installBookPresentation,
+          );
           const targets = enriched.page.hits.flatMap((hit) => {
             if (hit.summary.kind !== 'collection') return [];
             const card = hit.summary.value.card;

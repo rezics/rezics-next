@@ -88,6 +88,17 @@ A missing or changed proof uses the existing exact recovery path.
 [Current Book card reader](../../../services/kernel/src/semantic/list-presentation.ts) ·
 [Retained ranked-page control](../../../services/kernel/src/search/public-filter-consumer.ts)
 
+The bounded anonymous Book page now closes local card owners and Rating on the successful
+ranked FINAL snapshot. This removes the separate card transaction and Rating pool checkout
+while keeping the opening reads and every owner comparison. Retain the separate path for
+imported selections, larger owner sets and other actors. A moved rank attempt prepares
+a fresh Access decision and security revision floor before trying the replacement cut.
+Keep the full selection and provenance checks. Account erasure can suppress an existing
+adoption and scrub its provenance without advancing the selection head. A matching head
+alone cannot authorize publication.
+[Card owner close](../../../services/kernel/src/semantic/list-presentation.ts) ·
+[Account erasure](../../../services/kernel/src/semantic/account-erasure.ts)
+
 Test an authored Book with current author and word count, and a two-window query with a tie
 at the cursor. Compare exact returned cards, match evidence, order, continuation and current
 authority. Include an unrelated write, a matching predecessor, author withdrawal, a release

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
+import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
@@ -21,6 +22,7 @@ import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-ad
 import selectJobById from '../../src/semantic/identity-epoch-store-select-job-by-id.sql';
 import { ensureAccountAgent, accountAgentId } from '../../src/semantic/index.ts';
 import { prepareListPresentationFacts, readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
+import type { CopyWorkListNativeClose } from '../../src/semantic/copy-work-reader-port.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
@@ -175,14 +177,32 @@ test('ordinary Book list facts close contributor and release evidence in one nat
       expect(closing.filter(({ statement }) => statement.includes('semantic.definition_activation'))).toHaveLength(1);
       expect(closing.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(1);
 
+      const onOwnerSnapshot = async (close: CopyWorkListNativeClose) => {
+        const current = await close.prepare();
+        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, async (client) => {
+          await client.query('SELECT 1 AS ranked_page_final');
+          return current(client);
+        });
+      };
+      const close = visit.nativeClose!();
+      expect(close.provisional).toEqual(result!);
+      const sharedStart = trace.records.length;
+      expect(await onOwnerSnapshot(close)).toBe(true);
+      const shared = trace.records.slice(sharedStart);
+      expect(shared.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(1);
+      expect(new Set(shared.map(({ connectionId }) => connectionId)).size).toBe(1);
+      expect(shared.find(({ statement }) => statement.includes('a.minimum_authn_epoch::text AS epoch'))).toBeDefined();
+
       const release = structuredClone(bundledRelease);
       release.types['schema:Book']!.labels!.en = 'Book card contributor test';
       await f.publish(release);
       await f.publish(bundledRelease);
       expect(await visit.finish()).toBeNull();
+      expect(await onOwnerSnapshot(close)).toBe(false);
       const nextVisit = await prepareListPresentationFacts(deps, [book], { languages: ['en'], workContext: true });
       await f.hide(author);
       expect(await nextVisit.finish()).toBeNull();
+      expect(await onOwnerSnapshot(nextVisit.nativeClose!())).toBe(false);
     } finally {
       await trace.close();
     }

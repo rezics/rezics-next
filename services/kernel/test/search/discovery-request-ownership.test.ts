@@ -7,7 +7,7 @@ import { afterEach, expect, spyOn, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
-import type { Access } from '../../src/request/access.ts';
+import type { Access, AccessClient } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { createDefaultDiscoverySearch } from '../../src/search/default-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
@@ -609,6 +609,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   let holdFreshness: Promise<void> | undefined;
   let rankedHits: DiscoveryEngineHit[] = [];
   let queries = 0;
+  const finalClient = { query: unused } as AccessClient;
   const closeFences: (true | undefined)[] = [];
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
@@ -642,10 +643,12 @@ test('default Book Discovery finishes current authority before closing an exhaus
         };
       },
       async consume() {},
-      async finish(checkDisclosure, firstBookExhausted) {
+      async finish(checkDisclosure, firstBookExhausted, preparePresentation) {
         expect(checkDisclosure).toBe(unused);
         closeFences.push(firstBookExhausted);
+        const checkPresentation = await preparePresentation?.();
         calls.push('native-final');
+        await checkPresentation?.(finalClient);
       },
       ...(combinedClose && {
         async closeExhausted() {
@@ -905,9 +908,29 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const bookFacts = { 'schema:wordCount': [{ kind: 'quantity' as const, amount: 120_000, unit: '1' }] };
     let figureReads = 0;
     let updateFigure = false;
+    let sharePresentation = false;
+    let changeCard = false;
     let holdCardClose: Promise<void> | undefined = finishCardClose.promise;
     let holdRatingClose: Promise<void> | undefined = finishRatingClose.promise;
     let cardClosing = deferred();
+    const figureView = (revision: string) =>
+      new Map([
+        [
+          id,
+          {
+            revision,
+            figure: {
+              questionId: id,
+              populationId: id,
+              scale: { min: 0, max: 10, displayStep: 1 },
+              count: 5,
+              state: 'ready' as const,
+              mean: 7,
+              score: 6,
+            },
+          },
+        ],
+      ]);
     spies.push(
       spyOn(currentDiscovery, 'currentDiscoveryCandidates').mockImplementation(async (_registry, candidates) => {
         currentStarted.resolve();
@@ -937,6 +960,21 @@ test('default Book Discovery finishes current authority before closing an exhaus
             await holdCardClose;
             return new Map([[id, { id, facts: bookFacts }]]);
           },
+          ...(sharePresentation && {
+            nativeClose() {
+              return {
+                provisional: new Map([[id, { id, facts: bookFacts }]]),
+                async prepare() {
+                  calls.push('card-prepare');
+                  return async (client: AccessClient) => {
+                    expect(client).toBe(finalClient);
+                    calls.push('card-native');
+                    return !changeCard;
+                  };
+                },
+              };
+            },
+          }),
         };
       }),
       spyOn(figures, 'observePublicFigureViews').mockImplementation(async (_pool, ids) => {
@@ -944,23 +982,13 @@ test('default Book Discovery finishes current authority before closing an exhaus
         const opening = ++figureReads === 1;
         calls.push(opening ? 'rating-open' : 'rating-close');
         if (!opening) await holdRatingClose;
-        return new Map([
-          [
-            id,
-            {
-              revision: updateFigure && !opening ? '2' : '1',
-              figure: {
-                questionId: id,
-                populationId: id,
-                scale: { min: 0, max: 10, displayStep: 1 },
-                count: 5,
-                state: 'ready',
-                mean: 7,
-                score: 6,
-              },
-            },
-          ],
-        ]);
+        return figureView(updateFigure && !opening ? '2' : '1');
+      }),
+      spyOn(figures, 'readPublicFigureViews').mockImplementation(async (client, ids) => {
+        expect(client).toBe(finalClient);
+        expect(ids).toEqual([id]);
+        calls.push('rating-native');
+        return figureView(updateFigure ? '2' : '1');
       }),
     );
     holdFreshness = finishFreshness.promise;
@@ -1034,6 +1062,40 @@ test('default Book Discovery finishes current authority before closing an exhaus
       'dispose',
       'close-observation',
     ]);
+
+    sharePresentation = true;
+    updateFigure = false;
+    for (const input of [request, continuations[0]!]) {
+      calls.length = 0;
+      figureReads = 0;
+      const composed = await discovery.search('anonymous', input, readContext);
+      expect(composed.hits).toEqual(result.hits);
+      expect(composed.next).toEqual(result.next);
+      expect(calls.slice(0, 8)).toEqual([
+        'freshness',
+        'card-open',
+        'rating-open',
+        'card-prepare',
+        'native-final',
+        'card-native',
+        'rating-native',
+        'capability',
+      ]);
+      expect(figureReads).toBe(1);
+    }
+
+    for (const stale of ['card', 'rating']) {
+      changeCard = stale === 'card';
+      updateFigure = stale === 'rating';
+      calls.length = 0;
+      figureReads = 0;
+      await expect(discovery.search('anonymous', continuations[0]!, readContext)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
+      expect(calls).not.toContain('capability');
+      expect(calls).toContain('card-native');
+      expect(calls.includes('rating-native')).toBe(stale === 'rating');
+    }
   } finally {
     await discovery.close();
   }
