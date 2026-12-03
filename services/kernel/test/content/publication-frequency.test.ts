@@ -96,6 +96,7 @@ test('rapid first publication is idempotent and separately visible to a current 
     expect(visible.response.status).toBe(200);
     expect(visible.response.headers.get('cache-control')).toBe('private, no-store');
     expect(visible.value).toEqual({
+      state: 'pending',
       items: [
         {
           id: last.id,
@@ -104,24 +105,108 @@ test('rapid first publication is idempotent and separately visible to a current 
           threadId: (last.data as { threadId: string }).threadId,
           revisionId: (last.data as { revisionId: string }).revisionId,
           detectedAt: expect.any(String),
+          reviewedAt: null,
           kind: 'rapid_publication',
           threshold: 6,
           windowSeconds: 60,
         },
       ],
       nextCursor: null,
+      viewer: { markReviewed: 'denied' },
     });
     expect(visible.text).not.toContain(base.author.accountId);
     expect(visible.text).not.toContain('Publication frequency control');
     expect(visible.text).not.toContain(target?.postId ?? '');
     expect((await base.call('GET', `${path}?cursor=forged`, { bearer: base.other.bearer })).response.status).toBe(400);
 
+    const reviewKey = crypto.randomUUID();
+    const readAsReviewer = async (query = '') => base.call('GET', path + query, { bearer: base.other.bearer });
+    const markPath = `${path}/${last.id}:markReviewed`;
+    const mark = async (key = reviewKey, address = markPath) =>
+      base.call('POST', address, { bearer: base.other.bearer, body: {}, key });
+    expect((await base.call('POST', markPath, { body: {}, key: reviewKey })).response.status).toBe(401);
+    expect((await mark()).response.status).toBe(403);
+    expect((await readAsReviewer('?state=reviewed')).value).toEqual({
+      state: 'reviewed',
+      items: [],
+      nextCursor: null,
+      viewer: { markReviewed: 'denied' },
+    });
+
+    const writeGrant = [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()];
+    const grantWrite = () =>
+      pool.query(
+        `INSERT INTO access.resource_grant
+         (route,resource_id,subject_id,action,valid,transaction_id)
+         VALUES ($1,$2,$3,'moderation:takedown',tstzrange(NULL,NULL),$4)`,
+        writeGrant,
+      );
+    await grantWrite();
+    expect((await readAsReviewer()).value?.viewer).toEqual({ markReviewed: 'permitted' });
+    expect((await mark(reviewKey, `${path}/${Bun.randomUUIDv7()}:markReviewed`)).response.status).toBe(404);
+    const saved = await mark();
+    expect(saved.response.status).toBe(200);
+    expect(saved.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(saved.value).toEqual({ boardId, signalId: last.id, reviewedAt: expect.any(String) });
+    expect((await mark()).value).toEqual(saved.value);
+    expect((await mark(crypto.randomUUID())).response.status).toBe(409);
+    expect((await readAsReviewer()).value?.items).toEqual([]);
+    expect((await readAsReviewer('?state=reviewed')).value?.items).toEqual([
+      { ...visible.value!.items[0], reviewedAt: saved.value!.reviewedAt },
+    ]);
+
+    const otherSignalIds = Array.from({ length: 11 }, () => Bun.randomUUIDv7());
+    await pool.query(
+      `INSERT INTO content.publication_frequency_signal
+       (route,board_id,signal_id,post_id,thread_id,revision_id,detected_at,expires_at)
+       SELECT route,board_id,other_id,post_id,thread_id,revision_id,detected_at,expires_at
+       FROM content.publication_frequency_signal CROSS JOIN unnest($4::uuid[]) AS other(other_id)
+       WHERE route=$1 AND board_id=$2 AND signal_id=$3`,
+      [routeOf(boardId), boardId, last.id, otherSignalIds],
+    );
+    expect((await mark(reviewKey, `${path}/${otherSignalIds[0]}:markReviewed`)).response.status).toBe(422);
+    const pending = await readAsReviewer('?state=pending');
+    expect(pending.value?.items).toHaveLength(10);
+    expect(pending.value?.nextCursor).toEqual(expect.any(String));
+    const cursor = encodeURIComponent(pending.value!.nextCursor);
+    expect((await readAsReviewer(`?state=reviewed&cursor=${cursor}`)).response.status).toBe(400);
+    expect((await readAsReviewer(`?state=pending&cursor=${cursor}`)).value?.items).toHaveLength(1);
+
+    await pool.query(
+      `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
+       AND action='moderation:takedown'`,
+      writeGrant.slice(0, 3),
+    );
+    expect((await mark()).response.status).toBe(403);
+    expect((await readAsReviewer('?state=reviewed')).value?.viewer).toEqual({ markReviewed: 'denied' });
+    await grantWrite();
     await pool.query(
       `DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
       AND action='moderation:read_reports'`,
       [routeOf(boardId), boardId, base.other.accountId],
     );
     expect((await base.call('GET', path, { bearer: base.other.bearer })).response.status).toBe(404);
+    expect((await mark()).response.status).toBe(404);
+
+    const audit = await pool.query(
+      `SELECT event.data, basis.actor_account_id, basis.client_id
+       FROM core.outbox event JOIN editorial.write_basis basis
+         USING (partition_no, epoch, position)
+       WHERE event.subject=$1 AND event.type='com.rezics.content.moderation.publication-signal-reviewed.v1'`,
+      [boardId],
+    );
+    expect(audit.rows).toEqual([
+      { data: { boardId, signalId: last.id }, actor_account_id: base.other.accountId, client_id: expect.any(String) },
+    ]);
+    expect((await pool.query('SELECT 1 FROM content.report WHERE target_id=$1', [last.subject])).rowCount).toBe(0);
+    expect(
+      (
+        await pool.query('SELECT visibility FROM content.post WHERE route=$1 AND post_id=$2', [
+          routeOf(last.subject!),
+          last.subject,
+        ])
+      ).rows,
+    ).toEqual([{ visibility: 'published' }]);
 
     const tomorrow = new Date(clock + 2 * 24 * 60 * 60 * 1000).toISOString();
     expect(

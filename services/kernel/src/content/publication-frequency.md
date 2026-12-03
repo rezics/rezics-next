@@ -19,9 +19,22 @@ commits. A retry can enqueue the same stable signal after an interrupted handoff
 A signal contains the Board, Post, Thread, exact first-publication revision, source event ID and time. The Board list needs
 current sign-in, ordinary Board and exact target disclosure, the Board's current `moderation:read_reports` grant, and the exact
 current Post placement. Paging uses a signed 15-minute cursor bound to viewer, client, authentication epoch, Board, scope,
-and partition epoch. At most ten candidates and one lookahead are selected. A withdrawn or concealed candidate leaves a
-sparse page and does not move the raw frontier backwards. The list returns no account identifiers, other burst members,
-reporter, or content bodies.
+requested state, and partition epoch. At most ten candidates and one lookahead are selected from the index keyed by Board,
+review state, detection time and exact signal ID. A withdrawn or concealed candidate leaves a sparse page and does not move
+the raw frontier backwards. The list returns no account identifiers, other burst members, reporter, or content bodies.
+
+The existing list defaults to `state=pending`; `state=reviewed` retrieves previously marked signals within the same
+retention window. The response names its state, each row's nullable review time and current Board write advice.
+The exact `POST /v1/boards/{id}/moderation/publicationSignals/{signalId}:markReviewed` command keeps the signal's
+ordinary Board, Post and revision disclosure and Board `moderation:read_reports` admission. It additionally requires
+current Board `moderation:takedown` authority. Read permission alone gives no disposition authority.
+
+The command changes one exact live signal from pending to reviewed under the original expiry and returns the Board,
+signal and review time. Its native command receipt binds the principal, exact operands and original key. A current
+caller may replay the identical request for the same receipt. A different key conflicts once the signal is reviewed,
+and loss of current authority or signal disclosure prevents receipt lookup. The first transition records one native
+`com.rezics.content.moderation.publication-signal-reviewed.v1` event under the Board write basis. It makes no report,
+decision, notice or enforcement change. The classifier can still append its independent assessment while the signal is live.
 
 The optional [classifier](moderation-automation.md) adds revision-bound classification and triage advice to the same Board signal.
 
