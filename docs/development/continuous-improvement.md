@@ -93,6 +93,18 @@ installs and distinguish a failed update from initial preparation. Host B `mx6v8
 sign-in and exact saved body on the earlier source, then waited for the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
 
+### CI-STUDIO-04 · Column draft navigation focus and names · P1
+
+Web Studio owns the product follow-up from CI-SB-01. Public Chromium replay at `848e3435efbd` showed two
+remaining gaps in the [Studio writing workbench](../../apps/web/src/studio/README.md#writing-workbench).
+
+- On a phone, tapping the already-open Column draft closes the navigation sheet and retains the draft, but
+  strands focus on the page body. Restore focus and the selection range in the existing title field after
+  dismissing the sheet. Verify this with both a clean and an edited draft, keeping the same Post and editor.
+- In the desktop navigation rail, axe flags `label-content-name-mismatch` on draft buttons that show a title
+  and status while exposing only the title as their accessible name. Include the visible status in the name,
+  retain the current-row indication, and rerun the two Column replays with the rail open.
+
 ### CI-WEB-01 · Public Collection member route split · verified
 
 Fix `3fe518fae84f` keeps the blocking disclosure loader in the route and the member view lazy. The compiler
