@@ -328,7 +328,7 @@ export function PublicationFacts({
       <ContentItemFrame as="div" className="min-w-0 p-4 sm:p-6">
         <FieldSet disabled={disabled} className="min-w-0 gap-3">
           <FieldLegend className="max-w-full">
-            <ContentItemHeading className="text-xl font-semibold [overflow-wrap:anywhere]">
+            <ContentItemHeading level={3} className="text-xl font-semibold [overflow-wrap:anywhere]">
               {m.publication_work_link({}, o)}
             </ContentItemHeading>
           </FieldLegend>

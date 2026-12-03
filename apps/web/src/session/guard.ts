@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect } from '@tanstack/react-router';
 import { isLocale } from '../paraglide/runtime.js';
-import { websiteSignInHref } from './return-target';
+import { settingsReturnSections, websiteSignInHref } from './return-target';
 import { normalizeSessionObservation } from './browser-state';
 import { sessionQuery } from './query';
 import { SessionUnavailableError } from './unavailable';
@@ -15,19 +15,6 @@ export type SessionAccess = {
   state: 'signed-in' | 'unavailable';
   signInHref: string;
 };
-
-const settingsReturnSections = new Set([
-  '#account',
-  '#account-tools',
-  '#display',
-  '#notifications',
-  '#privacy',
-  '#profile',
-  '#public-activity',
-  '#reading',
-  '#verification',
-  '#watches',
-]);
 
 const signedInPaths = [
   /^\/books\/[^/]+\/play(?:\/|$)/,
@@ -73,7 +60,8 @@ export function isSignedInPath(pathname: string): boolean {
 export async function requirePrivatePageAccess({ context, location }: GuardContext): Promise<SessionAccess> {
   const url = new URL(location.publicHref, 'https://site.invalid');
   // Only Settings' known section anchors are sign-in return coordinates.
-  const section = /(?:^|\/)settings\/?$/.test(url.pathname) && settingsReturnSections.has(url.hash) ? url.hash : '';
+  const section =
+    /(?:^|\/)settings\/?$/.test(url.pathname) && settingsReturnSections.includes(url.hash) ? url.hash : '';
   const signInHref = websiteSignInHref(url.pathname + url.search + section);
   try {
     await context.queryClient.ensureQueryData(sessionQuery);
