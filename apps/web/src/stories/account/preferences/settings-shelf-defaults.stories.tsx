@@ -153,7 +153,9 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     const address = () => new URL(router.state.location.publicHref, 'https://rezics.invalid');
     await canvas.findByRole('heading', { level: 1, name: m.library_heading() });
     const library = within(canvas.getByRole('main'));
-    await library.findByText(libraryEntries.libraryEntries[0]!.subject.label.value, { exact: true });
+    const shelf = within(await library.findByRole('region', { name: m.library_heading(), exact: true }));
+    const movieTitle = libraryEntries.libraryEntries[0]!.subject.label.value;
+    await expect(await shelf.findByRole('link', { name: movieTitle, exact: true })).toBeVisible();
     await expect(address().searchParams.get('type')).toBe(movie);
     await expect(address().searchParams.has('layout')).toBe(false);
     await expect(preferences.reads()).toBeGreaterThan(readsBeforeLibrary);
@@ -167,9 +169,8 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
       await expect(source).toBeVisible();
     };
     await presentation(m.library_layout_source_type());
-    if (window.matchMedia('(width < 40rem)').matches)
-      await expect(library.queryByRole('table')).not.toBeInTheDocument();
-    else await expect(library.getByRole('table')).toBeVisible();
+    if (window.matchMedia('(width < 40rem)').matches) await expect(shelf.queryByRole('table')).not.toBeInTheDocument();
+    else await expect(shelf.getByRole('table')).toBeVisible();
 
     const grid = await library.findByRole('button', { name: m.library_layout_grid(), exact: true });
     await userEvent.click(grid);
@@ -182,7 +183,7 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await canvas.findByRole('heading', { level: 1, name: m.settings_heading() });
     const reopened = within(canvas.getByRole('main'));
     const types = within(await reopened.findByRole('region', { name: m.settings_shelf_types_heading() }));
-    await userEvent.click(types.getByRole('combobox', { name: m.settings_shelf_type() }));
+    await userEvent.click(await types.findByRole('combobox', { name: m.settings_shelf_type() }));
     const popup = within(canvasElement.ownerDocument.body);
     await userEvent.click(
       await popup.findByRole('option', { name: m.settings_shelf_type_unknown({ type: movie }), exact: true }),
