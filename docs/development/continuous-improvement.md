@@ -129,12 +129,17 @@ The existing coverage owner reproduced the catalogue-wide story identity failure
 across devices and themes, preserve published links, and retain device-specific checks outside review defaults.
 The source is on `dev` in `39d974cb2e57`. Verify representative keyboard and touch paths and public aliases.
 
-### CI-ECON-01 · Follow a private timed auction as seller · P2
+### CI-ECON-01 · Follow a private timed auction as seller · verified
 
-The timed-auction owner holds the seller journey and existing market authority. Use the ordinary Market route
-to select a controlled item, list it with test points and zero fees, reopen its exact receipt and cancel before
-an accepted bid. Show custody release and the refusal when there is an accepted bid. Keep public Storybook
-links stable and verify desktop keyboard and phone touch through the native contract-shaped fixture.
+The shared Market seller journey landed in `23e3f0f0eb58f`. The contract-shaped fixture at `422ffe840c91a`
+supports manual replay of the zero-fee points pilot. The seller finds an owned item, publishes it, reopens the
+same auction, and reads the pending and released custody states after cancellation. The first-bid scenario rejects
+a stale cancellation, keeps the auction open, and keeps the bid sealed.
+[Public Storybook publication](https://github.com/rezics/rezics-next/actions/runs/47015648458) passed built-in play
+and independent keyboard and touch replays for both seller stories at 1280 and 390 pixels.
+[Seller lifecycle](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-lifecycle) ·
+[Cancellation refusal](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--seller-cancellation-rejected) ·
+[Retained 250 bps buyer example](https://storybook.rezics.com/?path=/story/pages-economy-item-auctions--sealed-bid-receipt)
 
 ### CI-WEB-02 · Base UI shim resolution · verified
 
