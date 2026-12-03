@@ -886,6 +886,15 @@ commit, returned head 2. The reservation charged its child once. A future combin
 needs a fresh observation after the lock wait and must preserve the durable charge when
 qualification fails. [Lock-wait control](../../../.temp/book-runtime-selection/rank-snapshot.log)
 
+For a Book window that needs a ranked OpenSearch query, reservation and the subsequent
+publication read now use two autocommit statements on one bounded connection. The second
+statement still sees a publication that advanced during the reservation's lock wait. The
+connection returns to the pool before either OpenSearch request. A paired source control
+observed one checkout instead of two over this boundary on both first and continued ranked
+windows, with the same statements, order and PIT. A moved publication or physical UUID kept
+the reservation charged and withheld ranked dispatch. The control scripts both backends.
+[Paired command control](../../../.temp/book-rank-lease/commands.log)
+
 #### Route measurement
 
 The next Performance checkpoint is a complete ordinary Book page served from the published
@@ -1215,6 +1224,13 @@ authority observation. The control scripts the native dependencies. Installed la
 throughput still require the same-journey comparison.
 [Serving path](../../../services/kernel/src/search/public-filter-consumer.ts) ·
 [Paired command trace](../../../.temp/book-inline-pit-handoff/commands.log)
+
+The clean first page still acquires its request reference after retaining the PIT. This uses
+a second checkout and transaction on the publication admission lock already used for retention.
+Test retaining the same bounded reference with the fresh rank cut. It must expire on the original
+deadline, keep the original claim recoverable if COMMIT acknowledgement is lost, and release before
+failed-capture retirement. A continuation must still obtain its own current reference.
+[PIT and reference custody](../../../services/kernel/src/search/public-filter-custody.ts)
 
 An ordinary Book PIT now checks the published allocation and latest release in the statement
 that seals its retained page. The same statement either seals the exact completed raw prefix

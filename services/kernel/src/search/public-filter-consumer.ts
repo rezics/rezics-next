@@ -1509,11 +1509,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     footprint: { points: number; keys: number; writes: number },
     statement: string | Readonly<{ name: string; text: string }>,
     values: () => unknown[],
+    client = page.roleClient,
   ) {
     reservePageWork(page, footprint);
     // The returned row is the same keyed control already reserved above.
     // Keep this true even at the result-side budget check and on lost receipts.
-    return page.m.sql<T>(statement, values, true, page.roleClient);
+    return page.m.sql<T>(statement, values, true, client);
   }
   function groupControl(
     page: Page,
@@ -1553,11 +1554,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     id: string,
     footprint: { points: number; keys: number; writes: number },
     values: () => unknown[],
+    client?: PoolClient,
   ) {
-    const grouped = groupControl(page, phase, observation, id, footprint, values);
+    const grouped = !client && groupControl(page, phase, observation, id, footprint, values);
     const row = grouped
       ? await grouped
-      : (await pageSql<ControlRow>(page, footprint, singlePageControls[phase], values)).rows[0];
+      : (await pageSql<ControlRow>(page, footprint, singlePageControls[phase], values, client)).rows[0];
     if (row?.id !== id) throw new ConsumerFailure('observation_lost');
     return row;
   }
@@ -1701,6 +1703,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     work: ConsumerWork,
     previous: string,
     engine: boolean,
+    client?: PoolClient,
   ) {
     work.rounds = page.rounds + 1;
     work.charged = page.charged + size;
@@ -1730,6 +1733,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         work.charged,
         engine,
       ],
+      client,
     );
     if (reserved.rounds === undefined || reserved.charged === undefined) throw new ConsumerFailure('observation_lost');
     page.rounds = reserved.rounds;
@@ -1812,45 +1816,63 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     )
       throw new ConsumerFailure('incarnation_changed');
   }
-  async function qualifyBookTarget(
+  async function readBookTargetBinding(
     scope: NonNullable<typeof config.discoveryTarget>,
     m: Meter,
     requireCanonical: boolean,
+    client?: PoolClient,
   ) {
     const bound = await m.sql<{ kinds?: string[] }>(
       `SELECT ${requireCanonical ? 'g.kinds' : '1'} ${bookTargetBinding('($1,$2,$3,$4::uuid,$5)')}`,
       [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
+      false,
+      client,
     );
     if (bound.rowCount !== 1) throw new ConsumerFailure('incarnation_changed');
     if (requireCanonical) {
       const kinds = bound.rows[0]?.kinds;
       if (!kinds || !matchesDiscoveryKinds(kinds)) throw new ConsumerFailure('dependency_unavailable');
     }
+  }
+  async function qualifyBookTarget(
+    scope: NonNullable<typeof config.discoveryTarget>,
+    m: Meter,
+    requireCanonical: boolean,
+  ) {
+    await readBookTargetBinding(scope, m, requireCanonical);
     if (!(await discoveryPhysicalTargetMatches(m.native, scope, requireCanonical ? 'canonical' : 'current')))
       throw new ConsumerFailure('incarnation_changed');
+  }
+  function requirePhysicalBinding(q: PublicFilterQueriedObservation) {
+    if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
+      throw new ConsumerFailure('incarnation_changed');
+    const scope = config.discoveryTarget;
+    if (
+      scope &&
+      (target !== discoveryIndexName(scope.prefix, scope.generation) || q.consumer.incarnation !== scope.uuid)
+    )
+      throw new ConsumerFailure('incarnation_changed');
+    return scope;
   }
   async function physical(
     q: PublicFilterQueriedObservation,
     m: Meter,
     context: PublicFilterConsumerContext,
-    bookCheck: 'current' | 'canonical' | 'seal' = 'current',
+    bookCheck: 'current' | 'rank' | 'seal' = 'current',
   ) {
-    if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
-      throw new ConsumerFailure('incarnation_changed');
-    if (config.discoveryTarget) {
-      const scope = config.discoveryTarget;
-      if (target !== discoveryIndexName(scope.prefix, scope.generation) || q.consumer.incarnation !== scope.uuid)
-        throw new ConsumerFailure('incarnation_changed');
+    const scope = requirePhysicalBinding(q);
+    if (scope) {
       if (config.discoveryPreparation === 'repair') {
         const writer = await readDiscoveryWriterPhysicalTarget(m.pool, m.native, target);
         if (writer.allocation !== scope.incarnation || writer.incarnation !== scope.uuid)
           throw new ConsumerFailure('incarnation_changed');
       } else if (config.discoveryBookView) {
-        if (bookCheck === 'seal') {
-          // The native page seal below checks the Book view and active release.
-          if (!(await discoveryPhysicalTargetMatches(m.native, scope)))
+        if (bookCheck !== 'current') {
+          // Rank reservation checks the publication after commit. The native
+          // page seal owns its separate Book view and active release check.
+          if (!(await discoveryPhysicalTargetMatches(m.native, scope, bookCheck === 'rank' ? 'canonical' : 'current')))
             throw new ConsumerFailure('incarnation_changed');
-        } else await qualifyBookTarget(scope, m, bookCheck === 'canonical');
+        } else await qualifyBookTarget(scope, m, false);
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
       return;
@@ -2429,7 +2451,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
     if ('representation' in plan) {
       if (!config.registry) throw new ConsumerFailure('dependency_unavailable');
-      if (rankedBook) await physical(q, m, context, 'canonical');
+      if (rankedBook) await physical(q, m, context, 'rank');
       else await mixedGeneration(m);
       const compiled = compileDiscoveryConsumerCapture(plan, meaning, config.registry);
       const sort =
@@ -4074,15 +4096,32 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
       // Booking the engine window precedes the combined Book index admission.
       // Windows entirely covered by retained rows still check the physical cut.
-      const rankedBook = Boolean(
-        engine && page && mixed && config.discoveryTarget && config.discoveryBookView && !config.discoveryPreparation,
-      );
+      const rankedBook =
+        engine && page && mixed && config.discoveryBookView && !config.discoveryPreparation
+          ? config.discoveryTarget
+          : undefined;
       if (!rankedBook) await physical(q, m, context);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = randomUUID();
       let encoded: string;
       if (page) {
-        encoded = await reservePage(page, use, execution, prefix, size, work, loaded.encoded, engine);
+        const reserve = (client?: PoolClient) =>
+          reservePage(page, use!, execution, prefix, size, work, loaded.encoded, engine, client);
+        encoded = rankedBook
+          ? await withBoundedCommandConnection(
+              config.pool,
+              context.deadline,
+              async (client) => {
+                const reserved = await reserve(client);
+                // Reservation can wait on a lock. Observe the Book view only
+                // after commit, in a new snapshot on the same connection.
+                requirePhysicalBinding(q);
+                await readBookTargetBinding(rankedBook, m, true, client);
+                return reserved;
+              },
+              { deadlineError: () => new ConsumerFailure('deadline'), isUncertainSettledQueryError: () => true },
+            )
+          : await reserve();
       } else {
         work.rounds++;
         work.charged += size;
@@ -4122,7 +4161,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           m,
           context,
           page !== undefined,
-          rankedBook,
+          rankedBook !== undefined,
         );
         q = result.queried;
         raw = [...reused, ...result.raw];
