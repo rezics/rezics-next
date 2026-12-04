@@ -454,8 +454,8 @@ $_$;
 
 CREATE FUNCTION search.book_rank_registered_predicate(consumer text) RETURNS jsonb
     LANGUAGE sql STABLE STRICT
-    AS $_$
-WITH RECURSIVE packed AS (
+    AS $$
+WITH packed AS (
   SELECT CASE WHEN pg_input_is_valid(consumer,'jsonb') THEN consumer::jsonb END AS value
 ), definition AS (
   SELECT CASE WHEN value->>0='object' AND jsonb_typeof(value->1)='array'
@@ -465,25 +465,12 @@ WITH RECURSIVE packed AS (
   SELECT CASE WHEN pg_input_is_valid(d.capture,'jsonb') THEN d.capture::jsonb END AS capture
   FROM definition i JOIN semantic.public_filter_read_definition d
     ON (d.partition_no,d.read_definition)=(0,CASE WHEN pg_input_is_valid(i.id,'uuid') THEN i.id::uuid END)
-), root AS MATERIALIZED (
-  SELECT semantic.public_filter_native_json(capture)->'filterDocument' AS node
-  FROM native WHERE CASE WHEN capture->>0='object' AND jsonb_typeof(capture->1)='array'
-    THEN semantic.discovery_book_view_capture(capture::text) ELSE false END
-), filters(node) AS (
-  SELECT node FROM root
-  UNION ALL
-  SELECT child FROM filters
-  CROSS JOIN LATERAL jsonb_array_elements(coalesce(node->'and','[]'::jsonb)) child
 )
-SELECT jsonb_build_object('keywords',tags.node#>'{statement,in}','wordCount',words.node#>'{statement,range}')
-FROM filters tags CROSS JOIN filters words
-WHERE tags.node#>>'{statement,property}'='schema:keywords'
-  AND words.node#>>'{statement,property}'='schema:wordCount'
-  AND NOT EXISTS (
-    SELECT FROM jsonb_array_elements_text(tags.node#>'{statement,in}') value
-    WHERE value !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-  )
-$_$;
+SELECT shape.rank_predicate
+FROM native CROSS JOIN LATERAL semantic.discovery_book_view_shape(
+  CASE WHEN capture->>0='object' AND jsonb_typeof(capture->1)='array' THEN capture::text END, true
+) shape
+$$;
 
 
 --
@@ -948,8 +935,20 @@ $$;
 CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb) RETURNS boolean
     LANGUAGE sql STABLE
     AS $_$
+SELECT search.discovery_book_pit_open_excludes($1,$2,$3,$4,NULL::text)
+$_$;
+
+
+--
+-- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb, request_capture text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $_$
 WITH comparable AS MATERIALIZED (
-  SELECT search.book_rank_registered_predicate($2) AS predicate
+  SELECT CASE WHEN $5::text IS NULL THEN search.book_rank_registered_predicate($2)
+    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape) END AS predicate
   WHERE $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
     AND jsonb_array_length($3->'lanes')=4 AND jsonb_array_length($4->'lanes')=4
 ), operands AS MATERIALIZED (
@@ -1050,6 +1049,17 @@ $_$;
 CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text) RETURNS jsonb
     LANGUAGE sql STABLE
     AS $_$
+SELECT search.discovery_book_rank_registered_cut($1,$2,$3,NULL::text)
+$_$;
+
+
+--
+-- Name: discovery_book_rank_registered_cut(text, text, text, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $_$
 WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$')),
 allocation AS MATERIALIZED (
   SELECT g.prefix,g.generation,g.incarnation,
@@ -1061,7 +1071,8 @@ allocation AS MATERIALIZED (
   WHERE g.state IN ('ready','active','retiring')
     AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
 ), scope AS MATERIALIZED (
-  SELECT a.prefix,a.generation,search.book_rank_registered_predicate($3) AS predicate
+  SELECT a.prefix,a.generation,CASE WHEN $4::text IS NULL THEN search.book_rank_registered_predicate($3)
+    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($4, true) shape) END AS predicate
   FROM allocation a WHERE EXISTS (
     SELECT FROM search.discovery_copy c WHERE (c.prefix,c.generation,c.kind)=(a.prefix,a.generation,'schema:Book')
       AND NOT c.settled AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter)

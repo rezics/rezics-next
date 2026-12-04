@@ -2939,6 +2939,17 @@ $$;
 CREATE FUNCTION semantic.discovery_book_view_domain(value text) RETURNS jsonb
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $$
+SELECT shape.domain FROM semantic.discovery_book_view_shape(value, false) shape
+$$;
+
+
+--
+-- Name: discovery_book_view_shape(text, boolean); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.discovery_book_view_shape(value text, include_rank boolean) RETURNS TABLE(domain jsonb, rank_predicate jsonb)
+    LANGUAGE sql IMMUTABLE STRICT ROWS 1 PARALLEL SAFE
+    AS $_$
 WITH capture AS MATERIALIZED (
   SELECT shape.native AS plan,shape.domain
   FROM semantic.discovery_read_shape(value) shape
@@ -2971,7 +2982,11 @@ WITH capture AS MATERIALIZED (
       AND o.plan->'query'=jsonb_build_object('bool',jsonb_build_object('must',t.matches))
     ELSE false END
 )
-SELECT o.domain
+SELECT o.domain,
+  CASE WHEN include_rank AND NOT EXISTS (
+    SELECT FROM jsonb_array_elements_text(leaves.tags) tag
+    WHERE tag !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  ) THEN jsonb_build_object('keywords',leaves.tags,'wordCount',leaves.words) END
   FROM titles o
   CROSS JOIN LATERAL (
     -- An authored condition may group the same leaves in a positive conjunction.
@@ -3002,7 +3017,9 @@ SELECT o.domain
           AND (NOT words ? 'gte' OR jsonb_typeof(words->'gte')='number')
           AND (NOT words ? 'lte' OR jsonb_typeof(words->'lte')='number')
           AND (NOT words ?& ARRAY['gte','lte'] OR words->'gte'<=words->'lte')
-        END) AS word_count
+        END) AS word_count,
+      (jsonb_agg(tag) FILTER (WHERE include_rank AND leaf#>>'{statement,property}'='schema:keywords'))->0 AS tags,
+      (jsonb_agg(words) FILTER (WHERE include_rank AND leaf#>>'{statement,property}'='schema:wordCount'))->0 AS words
     FROM conjuncts
     CROSS JOIN LATERAL (VALUES (leaf#>'{statement,in}',leaf#>'{statement,range}')) statement(tag,words)
     WHERE NOT (leaf ? 'and' AND jsonb_typeof(leaf->'and')='array' AND leaf->'and'<>'[]'::jsonb
@@ -3010,7 +3027,7 @@ SELECT o.domain
   ) leaves
   WHERE o.plan->'filterDocument'=jsonb_build_object('and',o.filter)
     AND leaves.count=3 AND leaves.book=1 AND leaves.keywords=1 AND leaves.word_count=1
-$$;
+$_$;
 
 
 --
