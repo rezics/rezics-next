@@ -2928,17 +2928,28 @@ $$;
 CREATE FUNCTION semantic.discovery_book_view_capture(value text) RETURNS boolean
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $$
+SELECT semantic.discovery_book_view_domain(value) IS NOT NULL
+$$;
+
+--
+-- Name: discovery_book_view_domain(text); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.discovery_book_view_domain(value text) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
 WITH capture AS MATERIALIZED (
-  SELECT semantic.public_filter_native_json(value::jsonb) AS plan
-  WHERE semantic.discovery_read_domain(value)->'complete'='true'::jsonb
+  SELECT shape.native AS plan,shape.domain
+  FROM semantic.discovery_read_shape(value) shape
+  WHERE shape.domain->'complete'='true'::jsonb
 ), operands AS (
-  SELECT plan,plan#>'{filterDocument,and}' AS filter,plan->'text' AS title
+  SELECT plan,domain,plan#>'{filterDocument,and}' AS filter,plan->'text' AS title
   FROM capture
   WHERE plan->>'sort'='relevance' AND plan->>'textField' IS NULL AND plan->>'creditQualifiers' IS NULL
     AND plan->'overflowProperties' IN ('["schema:keywords","schema:wordCount"]'::jsonb,
       '["schema:wordCount","schema:keywords"]'::jsonb)
 ), titles AS (
-  SELECT o.plan,o.filter
+  SELECT o.plan,o.filter,o.domain
   FROM operands o
   CROSS JOIN LATERAL (
     SELECT count(*) AS width,
@@ -2959,8 +2970,8 @@ WITH capture AS MATERIALIZED (
       AND o.plan->'query'=jsonb_build_object('bool',jsonb_build_object('must',t.matches))
     ELSE false END
 )
-SELECT EXISTS (
-  SELECT FROM titles o
+SELECT o.domain
+  FROM titles o
   CROSS JOIN LATERAL (
     -- An authored condition may group the same leaves in a positive conjunction.
     WITH RECURSIVE conjuncts(leaf) AS (
@@ -2998,7 +3009,6 @@ SELECT EXISTS (
   ) leaves
   WHERE o.plan->'filterDocument'=jsonb_build_object('and',o.filter)
     AND leaves.count=3 AND leaves.book=1 AND leaves.keywords=1 AND leaves.word_count=1
-)
 $$;
 
 
@@ -3045,6 +3055,16 @@ $_$;
 CREATE FUNCTION semantic.discovery_read_domain(value text) RETURNS jsonb
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $$
+SELECT shape.domain FROM semantic.discovery_read_shape(value) shape
+$$;
+
+--
+-- Name: discovery_read_shape(text); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.discovery_read_shape(value text) RETURNS TABLE(native jsonb, domain jsonb)
+    LANGUAGE sql IMMUTABLE STRICT ROWS 1 PARALLEL SAFE
+    AS $$
 WITH RECURSIVE shape AS MATERIALIZED (
   SELECT semantic.public_filter_native_json(value::jsonb) AS native,
     (SELECT jsonb_object_agg(m->>0,m->1) FROM jsonb_array_elements(value::jsonb->1) m) AS members
@@ -3073,7 +3093,7 @@ WITH RECURSIVE shape AS MATERIALIZED (
     AND predicate=jsonb_build_object('bool',jsonb_build_object('filter',
       jsonb_build_array(predicate#>'{bool,filter,0}',predicate#>'{bool,filter,1}'))))
 )
-SELECT jsonb_build_object('kinds',base#>'{terms,kind}','complete',
+SELECT native,jsonb_build_object('kinds',base#>'{terms,kind}','complete',
   (members ? 'textField' AND members->'textField'<>'["undefined"]'::jsonb)
   OR (members ? 'creditQualifiers' AND members->'creditQualifiers'<>'["undefined"]'::jsonb)
   OR EXISTS (SELECT FROM nodes WHERE node ? 'statement'))
