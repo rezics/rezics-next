@@ -141,30 +141,46 @@ and recovery of the surviving page after withdrawal separately. Keep the existin
 15-second scenario, healthy edit freshness and immediate current disclosure requirements.
 [Search freshness contract](../../goals/search.capabilities.md#freshness-and-recovery)
 
-1. **Remove work from serving.** Use the publisher's named ready Book view on the existing mixed
-   ranking corpus. Attach the coverage, release and physical identity in the existing native
-   admission. Use one ranked OpenSearch query after attaching the PIT in the common case, plus
-   bounded refill when needed. Reuse versioned card inputs and batch current page and rank-change
-   checks in the closing owner observation. Load independent facet options outside the ranked
-   page wait. The historical first page spent 426.22 ms before its ranked query returned and
-   255.29 ms afterward through FINAL. At 150 offered Search/s, 1,240 originals were refused
-   before ranking. Price both sides of QUERY and normal permit hold before changing the scorer.
+1. **Prepare the ordinary Book card before the request.** Use the writer's selected values under
+   the current Definitions release, including target-slotted relations. Bind the exact Book and
+   representative Edition selected for the requested languages, with explicit evidence for absent
+   cover and relation inputs. Consume the card after a batched live check of its selected version,
+   current Access, related subject and cover visibility, provenance, consent, and Rating. A missing
+   or changed proof uses the live reader on the retained request. Complex Discovery keeps its
+   exact general path. Load independent facet options outside the ranked page wait.
+
+   Compare complete cards with direct and representative Edition covers, the actual consumed
+   cursor boundary, a newly matching predecessor, author withdrawal, and a Rating state change
+   with an unchanged displayed number. The candidate must remove a complete foreground owner
+   transaction on covered pages. Charge preparation and repair to publication and count original
+   actions that take the fallback. [Card and scoring constraints](#single-host-sensitivity-at-3000-useful-requestss)
+
+2. **Amortize ranked admission.** Use the publisher's named view of the existing mixed corpus and
+   share its immutable inputs. Group compatible visitors already waiting before a fresh native
+   transaction. Keep each visitor's rank predicate, cursor, paid execution and current disclosure
+   independently bound. A pending Book that matches one visitor and is disjoint from another must
+   produce different admission decisions. A shared physical scorer requires proof of the actual
+   admitted reader. Use one ranked OpenSearch query in the common case and bounded refill where
+   needed. Price both sides of QUERY and the complete permit hold.
+
+   Compare a disjoint birth, an eligible predecessor, and withdrawal while a cursor is open.
+   A fresh request must return the surviving page after the affected work settles. Use two valid
+   filter forms to distinguish recovery by the changed home from a catalogue-wide rebuild.
+   The historical first page spent 426.22 ms before its ranked query returned and 255.29 ms
+   afterward through FINAL. At 150 offered Search/s, 1,240 originals were refused before ranking.
+   Another control had removed the withdrawn Book from the physical index while shared repair
+   remained incomplete at 30 seconds.
    [Request stages](serving-design-derivation.md#route-measurement) ·
+   [Withdrawal evidence](serving-design-derivation.md#common-family-publication) ·
    [Admission receipt](single-a-work-bounds.md#which-work-was-present-at-150-offered-searchess)
-2. **Recover from each eligible change.** Advance the named Book view from exact settled work on
-   the current physical copy. Compare a disjoint birth, an eligible predecessor, and a withdrawal
-   while a cursor is open. Require current authorization before every disclosure. On withdrawal,
-   also require a fresh request to return the surviving page after the affected change settles.
-   The historical control had already removed the Book from the physical index while the
-   shared repair remained incomplete after 30 seconds. Use two valid filter forms on the same
-   published view to distinguish recovery by the changed home from a catalogue-wide rebuild.
-   [Withdrawal evidence](serving-design-derivation.md#common-family-publication)
-3. **Bound publisher backlog.** Preserve the atomic canonical write, receipt and outbox.
-   Compare ordinary per-home publishing with a bounded batch of already-ready compatible homes
-   and separately price fenced external waits. Record enrollment age, grant residence, each
-   item's verification and both lane checkpoints. The historical 764 grant-ms/Book demand
-   exceeds even the exclusive 90 grant-ms/Book budget at the target Create rate. Require
-   distinct Books to converge while the oldest pending age stabilizes under ordinary writes.
+
+3. **Bound ordinary publication.** Acknowledge Create after committing canonical state, the
+   original receipt and the outbox. Batch already-ready publication across compatible homes.
+   Cap external refresh and readback separately from active worker grants. Advance each lane's
+   checkpoint from the verified version and settlement of its own items. Track applied versions,
+   age from Create to searchable, active grant residence, and oldest pending age under continuous
+   ordinary writes. The historical 764 grant-ms/Book demand exceeded even the exclusive
+   90 grant-ms/Book budget at the earlier target Create rate.
    [Publisher cost and controls](indexing-and-relays.md#ordinary-publication-the-resource-budget-cannot-meet-the-target-at-observed-cost)
 
 ### Cold Book publication after physical activation
