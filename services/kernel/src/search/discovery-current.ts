@@ -1,6 +1,6 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { openingBookTermRelease } from '../semantic/search-candidate-page.ts';
+import { openingBookTermKeywordPage, openingBookTermRelease } from '../semantic/search-candidate-page.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
   MAX_ACCOUNT_DISCOVERY_BATCH,
@@ -528,6 +528,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       },
       input.admitHomeRead,
     );
+    const prepareBookKeywords = source.prepareBookKeywords;
     const initialSource = (): SubjectSource => ({
       count: source.count.bind(source),
       ...(terms && source.readAnchors
@@ -537,7 +538,22 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
           }
         : {}),
       ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
-      ...(source.prepareBookKeywords ? { prepareBookKeywords: source.prepareBookKeywords.bind(source) } : {}),
+      ...(prepareBookKeywords && {
+        async prepareBookKeywords(ids, values, deadline, options) {
+          const opening =
+            options?.provisional && context.initialBookTerms && observeRelationRelease
+              ? openingBookTermKeywordPage(
+                  context.initialBookTerms,
+                  observeRelationRelease,
+                  prepareBookKeywords,
+                  ids,
+                  values,
+                  deadline,
+                )
+              : undefined;
+          return opening ?? prepareBookKeywords.call(source, ids, values, deadline, options);
+        },
+      }),
       ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
       read: createCurrentSourceReader({
         current: source.read.bind(source),

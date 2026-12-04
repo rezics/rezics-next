@@ -111,6 +111,7 @@ type SourceSubject = {
   current_revision: number | null;
   selection_ready: boolean;
 };
+type RelationObservations = Map<string, SourceSubject | string | null>;
 type Prepared = {
   partition: number;
   deadline: number;
@@ -152,9 +153,9 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, probes: readon
   if (homes.size < 2) return;
   const owners = await readPartitions(phase.tx, [...homes]);
   for (const owner of owners) phase.owners.set(owner.partitionNo, owner);
-  const admitted = subjects.filter(({ route }) => {
+  const admitted = subjects.filter(({ id, route }) => {
     const owner = phase.owners.get(partitionOf(route));
-    return owner && owner.writeState !== 'moved';
+    return owner && owner.writeState !== 'moved' && !phase.subjects.has(id);
   });
   if (!admitted.length) return;
   for (const { id } of admitted) phase.subjects.set(id, null);
@@ -166,13 +167,31 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, probes: readon
   for (const row of rows) phase.subjects.set(row.id, row);
 }
 
+const nativeBookKeywordReaders = new WeakMap<object, { pool: Pool; routeKey: Uint8Array }>();
+
+export function ownsNativeBookKeywordReader(pool: Pool, routeKey: Uint8Array, reader: object): boolean {
+  const owner = nativeBookKeywordReaders.get(reader);
+  return (
+    owner?.pool === pool &&
+    owner.routeKey.length === routeKey.length &&
+    routeKey.every((byte, index) => byte === owner.routeKey[index])
+  );
+}
+
+const bookKeywordProbe = (subject: string, value: string): RelationFacetProbe => ({
+  subject,
+  property: 'schema:keywords',
+  value,
+  proveAbsence: true,
+});
+
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
 export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   /** Independently anchored original and terminal public identities, bounded redirect traversal. */
   async function canonicalPublicSubjects(
     ids: readonly string[],
     expected: ReadonlyMap<string, SourceSubject>,
-    observations?: Map<string, string>,
+    observations?: RelationObservations,
     reserveNative?: (operations: number, keys: number) => void,
     snapshot?: NativeRelationSnapshot,
   ): Promise<Map<string, { id: string; type: string }>> {
@@ -223,7 +242,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         for (const { id } of group) {
           const value = snapshot?.subjects.has(id) ? snapshot.subjects.get(id) : found.get(id);
           snapshot?.subjects.set(id, value ?? null);
-          observations?.set(`identity:${id}`, JSON.stringify(value ?? null));
+          observations?.set(`identity:${id}`, value ?? null);
           const before = expected.get(id);
           const stable =
             !before ||
@@ -271,7 +290,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
   async function publicSubjects(
     ids: readonly string[],
     expected: ReadonlyMap<string, SourceSubject>,
-    observations?: Map<string, string>,
+    observations?: RelationObservations,
     reserveNative?: (operations: number, keys: number) => void,
     snapshot?: NativeRelationSnapshot,
   ): Promise<Set<string>> {
@@ -283,7 +302,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     releases: ReadonlyMap<string, Release | null>,
     expected: ReadonlyMap<string, SourceSubject>,
     runtime: Prepared['runtime'],
-    observations?: Map<string, string>,
+    observations?: RelationObservations,
     reserveNative?: (operations: number, keys: number) => void,
     snapshot?: NativeRelationSnapshot,
   ): Promise<{ subject: string; statement: IndexedStatement }[]> {
@@ -831,7 +850,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           isUncertainSettledQueryError: () => true,
         },
       );
-    const observations = new Map<string, string>();
+    const observations: RelationObservations = new Map();
     if (opening) for (const [id, subject] of subjects) opening.phase.subjects.set(id, subject);
     const statements = await disclosed(rows, releases, subjects, runtime, observations, undefined, opening?.phase);
     const admittedProbes = [...admitted.values()].flatMap(({ probes }) => probes);
@@ -888,7 +907,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       const current = phase ? await readCurrent(phase.tx) : await inSearchSnapshot(pool, readCurrent);
       if (!current || !isDeepStrictEqual(subjects, new Map(current.map((row) => [row.id, row])))) return false;
       if (phase) for (const row of current) phase.subjects.set(row.id, row);
-      const finalObservations = new Map<string, string>();
+      const finalObservations: RelationObservations = new Map();
       const finalStatements = await disclosed(rows, releases, subjects, runtime, finalObservations, undefined, phase);
       return isDeepStrictEqual(observations, finalObservations) && isDeepStrictEqual(statements, finalStatements);
     }
@@ -957,6 +976,90 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     };
   }
 
+  type RelationCut = NonNullable<Awaited<ReturnType<typeof prepareMatch>>>;
+
+  async function revalidateBookKeywordCuts(
+    cuts: readonly RelationCut[],
+    deadline: number,
+    sharedOpening: boolean,
+    closingRelease?: BookKeywordReleaseCheck,
+  ) {
+    // A composed caller with its own snapshot keeps the normal nested read contract.
+    if (currentReadSnapshot(pool)) {
+      for (const cut of cuts) if (!(await cut.revalidate())) return false;
+      return true;
+    }
+    const group = cuts.flatMap((cut) => (cut.bookKeywordCut ? [cut.bookKeywordCut] : []));
+    const runtime = group[0]?.runtime;
+    if (
+      !runtime ||
+      group.length !== cuts.length ||
+      group.some((cut) => cut.runtime.digest !== runtime.digest || cut.runtime.head !== runtime.head)
+    )
+      return false;
+    const current = await withReadTransaction(
+      pool,
+      async (tx) => {
+        const phase = bookKeywordPhase(tx);
+        if (sharedOpening)
+          await readBookKeywordHeaders(
+            phase,
+            cuts.flatMap(({ input }) => input),
+          );
+        for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
+        return true;
+      },
+      deadline,
+    );
+    if (!current) return false;
+    // Search will close both opening pins with a live read after all evidence groups have settled.
+    if (
+      closingRelease &&
+      closingRelease.opening.digest === runtime.digest &&
+      closingRelease.opening.head === runtime.head &&
+      ownsActiveRelationReleaseObserver(pool, closingRelease.observe, deadline)
+    )
+      return true;
+    return runtimeIsCurrent(runtime, deadline);
+  }
+
+  async function prepareBookKeywordOnIdentitySnapshot(
+    client: PoolClient,
+    headers: readonly SourceSubject[],
+    value: string,
+    runtime: NonNullable<Prepared['runtime']>,
+    deadline: number,
+  ): Promise<RetainedBookKeywordPage | undefined> {
+    if (!headers.length || headers.length > MAX_RELATION_FACET_PROBES) return;
+    const partitions = new Map<number, RelationFacetProbe[]>();
+    const opening = { phase: bookKeywordPhase(client), runtime, needsRepair: false };
+    for (const header of headers) {
+      opening.phase.subjects.set(header.id, header);
+      const partition = partitionOf(header.route);
+      const probes = partitions.get(partition) ?? [];
+      probes.push(bookKeywordProbe(header.id, value));
+      partitions.set(partition, probes);
+    }
+    await readBookKeywordHeaders(opening.phase, [...partitions.values()].flat());
+    const cuts: RelationCut[] = [];
+    const matches = new Map<string, boolean>();
+    for (const [partition, probes] of partitions) {
+      const cut = await prepareMatch(partition, probes, deadline, true, opening);
+      // Repair, progress writes, and incomplete witnesses use the usual reader
+      // after the identity transaction has returned.
+      if (!cut?.bookKeywordMatches || !cut.bookKeywordCut) return;
+      cuts.push(cut);
+      for (const [index, probe] of probes.entries()) matches.set(probe.subject, cut.bookKeywordMatches[index]!);
+    }
+    const revalidate = (check?: BookKeywordReleaseCheck) =>
+      withRequestDeadline(deadline, () => revalidateBookKeywordCuts(cuts, deadline, true, check));
+    return {
+      matches: headers.map(({ id }) => matches.get(id)!),
+      revalidate: () => revalidate(),
+      revalidateBeforeReleaseCheck: revalidate,
+    };
+  }
+
   async function prepareBookKeywords(
     subjects: readonly string[],
     requested: readonly string[],
@@ -976,12 +1079,6 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     )
       throw new TypeError('Invalid Book keyword page');
     const values = new Set(keywords);
-    const witness = (subject: string, value: string): RelationFacetProbe => ({
-      subject,
-      property: 'schema:keywords',
-      value,
-      proveAbsence: true,
-    });
     // A prefix is a shortlist only. Exact native relation disclosure still
     // authorizes each witness. Unresolved Books use the complete old probe set.
     const prefix =
@@ -1008,50 +1105,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       group.add(value);
       shortlisted.set(subject, group);
     }
-    const primary = [...shortlisted].flatMap(([subject, group]) => [...group].map((value) => witness(subject, value)));
+    const primary = [...shortlisted].flatMap(([subject, group]) =>
+      [...group].map((value) => bookKeywordProbe(subject, value)),
+    );
     const openPage = (probes: RelationFacetProbe[], opening?: BookKeywordOpening) =>
       prepareCharacterPersonPage(
         probes,
         (partition, input) => prepareMatch(partition, input, deadline, true, opening),
-        async (cuts, closingRelease) => {
-          // A composed caller with its own snapshot keeps the normal nested read contract.
-          if (currentReadSnapshot(pool)) {
-            for (const cut of cuts) if (!(await cut.revalidate())) return false;
-            return true;
-          }
-          const group = cuts.flatMap((cut) => (cut.bookKeywordCut ? [cut.bookKeywordCut] : []));
-          const runtime = group[0]?.runtime;
-          if (
-            !runtime ||
-            group.length !== cuts.length ||
-            group.some((cut) => cut.runtime.digest !== runtime.digest || cut.runtime.head !== runtime.head)
-          )
-            return false;
-          const current = await withReadTransaction(
-            pool,
-            async (tx) => {
-              const phase = bookKeywordPhase(tx);
-              if (opening)
-                await readBookKeywordHeaders(
-                  phase,
-                  cuts.flatMap(({ input }) => input),
-                );
-              for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
-              return true;
-            },
-            deadline,
-          );
-          if (!current) return false;
-          // Search will close both opening pins with a live read after all evidence groups have settled.
-          if (
-            closingRelease &&
-            closingRelease.opening.digest === runtime.digest &&
-            closingRelease.opening.head === runtime.head &&
-            ownsActiveRelationReleaseObserver(pool, closingRelease.observe, deadline)
-          )
-            return true;
-          return runtimeIsCurrent(runtime, deadline);
-        },
+        (cuts, closingRelease) => revalidateBookKeywordCuts(cuts, deadline, opening !== undefined, closingRelease),
         provisional && opening !== undefined,
       );
     async function prepare(probes: RelationFacetProbe[]) {
@@ -1077,7 +1138,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const secondary = ids.flatMap((id) =>
       results.get(id)!.includes(true)
         ? []
-        : keywords.filter((value) => !shortlisted.get(id)?.has(value)).map((value) => witness(id, value)),
+        : keywords.filter((value) => !shortlisted.get(id)?.has(value)).map((value) => bookKeywordProbe(id, value)),
     );
     const fallback = secondary.length ? await prepare(secondary) : undefined;
     const fallbackMatches = fallback ? await fallback.match() : [];
@@ -1616,5 +1677,6 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     };
   }
 
-  return { ...source, conceptBrowse };
+  if (routeKey) nativeBookKeywordReaders.set(source.prepareBookKeywords, { pool, routeKey });
+  return { ...source, conceptBrowse, prepareBookKeywordOnIdentitySnapshot };
 }

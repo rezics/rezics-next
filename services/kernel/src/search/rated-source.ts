@@ -2,6 +2,7 @@ import type {
   SubjectCanonicalNames,
   SubjectSourceKeyTraversal as SubjectSourceKeyPages,
 } from '../semantic/subject-source-key-pages.ts';
+import { ownsNativeBookKeywordReader } from '../semantic/search-relations.ts';
 import type { Pool } from 'pg';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { ConfigError } from '../commerce/config.ts';
@@ -53,6 +54,7 @@ export function createRatedSubjectSource(
       },
     );
   const rated = decorate();
+  const keywordReader = native.prepareBookKeywords;
 
   async function readForIndex(this: SubjectSource, partition: number, ids: readonly string[]) {
     const credit = this.creditSearch;
@@ -79,6 +81,9 @@ export function createRatedSubjectSource(
   return {
     source: {
       ...rated,
+      // This native closure ignores receiver and has its own Semantic owner binding.
+      ...(keywordReader &&
+        ownsNativeBookKeywordReader(pool, routeKey, keywordReader) && { prepareBookKeywords: keywordReader }),
       ...(creditSearch?.confirmEmptyBookForIndex && { readForIndex }),
       canonicalNames: native.canonicalNames,
       readSubjectKeyPage: native.readSubjectKeyPage.bind(native),

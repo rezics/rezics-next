@@ -14,7 +14,11 @@ import identityPoints from '../../src/semantic/public-filter-identity-points.sql
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
 import bookTerms from '../../src/semantic/search-candidate-terms.sql';
-import { openingBookTermRelease, searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
+import {
+  openingBookTermKeywordPage,
+  openingBookTermRelease,
+  searchCandidatePage,
+} from '../../src/semantic/search-candidate-page.ts';
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
 import releaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
@@ -562,6 +566,52 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(mixedOpening.reads.progress).toBe(0);
     expect(mixedOpening.reads.checkouts).toBeLessThan(mixedControl.reads.checkouts);
     expect(mixedOpening.reads.all).toBeLessThan(mixedControl.reads.all);
+
+    const { publicFilterSource } = await nativeProducer();
+    const identitySource = publicFilterSource(f.config);
+    const deadline = Date.now() + 30_000;
+    const observer = createActiveRelationReleaseObserver(f.db.pool, deadline);
+    const openTerms = (minimum = 100_000) =>
+      identitySource.readPublicFilterSubjectIdentities!({
+        subjects: mixed,
+        context: { deadline },
+        meaning: f.meaning,
+        inputLimit: mixed.length,
+        bookTerms: true,
+        bookKeyword: { value: tag, wordCount: { unit: '1', gte: minimum } },
+      });
+    const take = (
+      terms: Awaited<ReturnType<typeof openTerms>>,
+      ids: readonly string[],
+      closing = observer,
+      takeDeadline = deadline,
+      value = tag,
+    ) => {
+      if (terms.status !== 'observed' || !terms.bookTerms) throw new Error('Book terms were unavailable');
+      return openingBookTermKeywordPage(
+        terms.bookTerms,
+        closing,
+        source.prepareBookKeywords,
+        ids,
+        [value],
+        takeDeadline,
+      );
+    };
+    const cutoff = await observe(() => openTerms(100_002));
+    expect(cutoff.reads.selected).toBe(0);
+    expect(take(cutoff.result, mixed)).toBeUndefined();
+    const combined = await observe(() => openTerms());
+    expect(combined.reads.checkouts).toBe(cutoff.reads.checkouts);
+    expect(combined.reads.subjectBatches).toBe(0);
+    expect(combined.reads.progress).toBe(0);
+    expect(take(combined.result, [first, missing, second, alsoMissing])?.matches).toEqual([true, false, true, false]);
+    expect(take(combined.result, mixed.slice(1))).toBeUndefined();
+    expect(take(combined.result, mixed, async () => observer())).toBeUndefined();
+    expect(take(combined.result, mixed, observer, deadline + 1)).toBeUndefined();
+    expect(take(combined.result, mixed, observer, deadline, newId(routeOf(tag)!))).toBeUndefined();
+    const combinedPage = take(combined.result, mixed)!;
+    expect(await combinedPage.revalidate()).toBe(true);
+
     const missingRoute = routeOf(missing)!;
     const [missingSubject] = await readRelationSubjects.run(f.db.admin, {
       partition_no: partitionOf(missingRoute),
@@ -574,6 +624,9 @@ test('a shared Book keyword opening removes the provisional match read and still
        VALUES ($1,$2,$3,$4,$5,$6,$6)`,
       [missingRoute, missing, property, tag, missingSubject!.current_revision, staleCursor],
     );
+    const incomplete = await observe(() => openTerms());
+    expect(take(incomplete.result, mixed)).toBeUndefined();
+    expect(incomplete.reads.progress).toBe(0);
     const reset = await observe(() => prepare(mixed, true));
     expect(reset.result.matches).toEqual(mixedControl.result.matches);
     expect(reset.reads.progress).toBe(1);
@@ -581,6 +634,7 @@ test('a shared Book keyword opening removes the provisional match read and still
 
     await adoptTag(missing);
     expect(await mixedOpening.result.revalidate()).toBe(false);
+    expect(await combinedPage.revalidate()).toBe(false);
     expect((await prepare(mixed, true)).matches).toEqual([true, true, false, true]);
 
     const searchSource = subjectSource(f.db.pool, f.config.routeKey);
@@ -672,13 +726,16 @@ test('a shared Book keyword opening removes the provisional match read and still
     const original = (await activeRelease(f.db.pool))!;
     const alternate = {
       ...original.release,
-      catalogue: { id: 'https://example.test/public-filter', version: '2' },
+      catalogue: { id: 'https://example.test/public-filter', version: '3' },
     };
+    const beforeActivation = take(await openTerms(), mixed)!;
+    expect(beforeActivation.matches).toEqual([true, true, false, true]);
     const digest = releaseDigest(alternate);
     await f.post('/v1/definitions/releases', { release: alternate });
     const changed = await f.post(`/v1/definitions/releases/${digest}:activate`, { expected_head: original.head });
     await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
     expect(await reactivated.revalidate()).toBe(false);
+    expect(await beforeActivation.revalidate()).toBe(false);
     let changedAfterEvidence = false;
     const final = await runSearch(f.db.pool, false, async () => {
       const current = (await activeRelease(f.db.pool))!;
@@ -691,8 +748,11 @@ test('a shared Book keyword opening removes the provisional match read and still
 
     const beforeHiddenTag = await prepare([first, second, alsoMissing], true);
     expect(beforeHiddenTag.matches).toEqual([true, true, false]);
+    const nativeBeforeHiddenTag = take(await openTerms(), mixed)!;
+    expect(nativeBeforeHiddenTag.matches).toEqual([true, true, false, true]);
     await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
+    expect(await nativeBeforeHiddenTag.revalidate()).toBe(false);
     await f.post(`/v1/subjects/${tag}:restore`, { reason: 'Restore the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
     expect((await prepare()).matches).toEqual([true, true]);

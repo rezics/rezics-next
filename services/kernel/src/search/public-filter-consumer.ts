@@ -60,7 +60,7 @@ import {
   type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
-import { admitFilter, parseFilter, walkFilter } from '@rezics/filter';
+import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
 import { routeOf } from '../route/route.ts';
 import type {
   PublicFilterConsumer,
@@ -923,6 +923,22 @@ function isPublishedBookDiscovery(plan: DiscoveryConsumerCaptureInput): boolean 
     ...(plan.textField === undefined ? {} : { textField: plan.textField }),
     ...(plan.creditQualifiers === undefined ? {} : { creditQualifiers: plan.creditQualifiers }),
   });
+}
+
+function singlePublishedBookKeyword(filter: DiscoveryConsumerCaptureInput['filterDocument']) {
+  if (!filter) return;
+  let value: string | undefined;
+  let wordCount: NumericFilterRange | undefined;
+  // The published view has already admitted one positive tag leaf and one word-count leaf.
+  for (const node of walkDiscoveryFilter(filter)) {
+    if (!('statement' in node)) continue;
+    const { statement } = node;
+    if (statement.property === 'schema:keywords' && 'in' in statement && statement.in.length === 1)
+      value = statement.in[0];
+    if (statement.property === 'schema:wordCount' && 'range' in statement && statement.range.type !== 'time')
+      wordCount = statement.range;
+  }
+  if (value && routeOf(value) !== null && wordCount) return { value, wordCount };
 }
 
 type ConsumerWork = {
@@ -2512,6 +2528,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     mode: 'projection' | 'identity' | 'published-book' = 'projection',
+    bookKeyword?: ReturnType<typeof singlePublishedBookKeyword>,
   ) {
     const rows: CustodyExecution['ownRows'][number][] = [];
     const accepted: number[] = [];
@@ -2555,6 +2572,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             inputLimit: anchorAllowance,
             context,
             ...(mode === 'published-book' && { bookTerms: true }),
+            ...(bookKeyword && { bookKeyword }),
           })
         : null,
     ]);
@@ -4609,7 +4627,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               mode = 'identity';
             }
           }
-          checked = await ownMixedRows(raw as readonly DiscoveryEngineHit[], m, context, mode);
+          checked = await ownMixedRows(
+            raw as readonly DiscoveryEngineHit[],
+            m,
+            context,
+            mode,
+            mode === 'published-book' && 'representation' in plan
+              ? singlePublishedBookKeyword(plan.filterDocument)
+              : undefined,
+          );
           publishedBookWindow = mode === 'published-book';
         } catch (error) {
           if (error instanceof MixedOwnerPending) return preparing();

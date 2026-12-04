@@ -794,7 +794,10 @@ type IdentityPoint = SubjectRow & {
   book_definition_digest: string | null;
   book_definition_head: number | null;
 };
-type BookIdentityReader = (client: PoolClient, points: readonly IdentityPoint[]) => Promise<void>;
+type BookIdentityReader = (
+  client: PoolClient,
+  points: readonly { row: IdentityPoint; allowed: boolean }[],
+) => Promise<void>;
 type IdentityFloor = { id: string; visible: boolean; revision: string };
 
 async function startIdentityWindow(
@@ -895,11 +898,7 @@ async function readIdentityPoints(
         if (typeof allowed === 'boolean') result.set(id, { row, allowed });
       }
     }
-    if (readBook && result.size === keys.length)
-      await readBook(
-        client,
-        [...result.values()].map(({ row }) => row),
-      );
+    if (readBook && result.size === keys.length) await readBook(client, [...result.values()]);
     return result;
   };
   if (!retain) return inSnapshot(config.pool, deadline, decide, true);
@@ -1084,42 +1083,47 @@ export async function readPublicFilterSubjectIdentityWindows(
   if (identitySourceSupportRoot() || identitySourceSupportJob())
     return members.map(({ window }) => unready('identity_pending', window.cost));
   let bookTerms: ReadonlyMap<number, SubjectSnapshot> | null | undefined;
-  const readBook: BookIdentityReader | undefined =
-    requests.length === 1 && requests[0]!.bookTerms
-      ? async (client, points) => {
-          const first = points[0];
-          if (
-            !first ||
-            points.some(
-              (row) =>
-                row.type !== 'schema:Book' ||
-                row.redirect !== null ||
-                !row.selection_ready ||
-                !row.current_revision ||
-                row.currentRelease !== meaning.digest ||
-                !Number.isSafeInteger(Number(row.securityRevision)),
-            )
+  const bookRequest = requests.length === 1 && requests[0]!.bookTerms ? requests[0] : undefined;
+  const readBook: BookIdentityReader | undefined = bookRequest
+    ? async (client, points) => {
+        const first = points[0]?.row;
+        if (
+          !first ||
+          points.some(
+            ({ row }) =>
+              row.type !== 'schema:Book' ||
+              row.redirect !== null ||
+              !row.selection_ready ||
+              !row.current_revision ||
+              row.currentRelease !== meaning.digest ||
+              !Number.isSafeInteger(Number(row.securityRevision)),
           )
-            return;
-          bookTerms = await readBookFilterTermsOnIdentitySnapshot(
-            client,
-            points.map((row) => ({
-              ...row,
-              visibility: row.erased ? 'hidden' : row.visibility,
-              sourcePosition: row.source_position,
-            })),
-            {
-              meaning: meaning.digest,
-              active:
-                first.book_definition_digest === null || first.book_definition_head === null
-                  ? null
-                  : { digest: first.book_definition_digest, head: first.book_definition_head },
-            },
-            config.routeKey,
-            { pool: config.pool, deadline },
-          );
-        }
-      : undefined;
+        )
+          return;
+        bookTerms = await readBookFilterTermsOnIdentitySnapshot(
+          client,
+          points.map(({ row, allowed }) => ({
+            ...row,
+            allowed,
+            visibility: row.erased ? 'hidden' : row.visibility,
+            sourcePosition: row.source_position,
+          })),
+          {
+            meaning: meaning.digest,
+            active:
+              first.book_definition_digest === null || first.book_definition_head === null
+                ? null
+                : { digest: first.book_definition_digest, head: first.book_definition_head },
+          },
+          config.routeKey,
+          {
+            pool: config.pool,
+            deadline,
+            ...(bookRequest.bookKeyword && { keyword: bookRequest.bookKeyword }),
+          },
+        );
+      }
+    : undefined;
   try {
     if (config.access.prepareReadDecisions) {
       const ready = await readIdentityWindows(

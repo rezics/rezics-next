@@ -7,7 +7,7 @@ import type { SourceFenceTuple } from '../content/index.ts';
 import type { Partition } from '../partition/partition.ts';
 import type { Access, AccessContext } from '../access/index.ts';
 import type { KernelClock } from '../clock.ts';
-import type { FilterStatement } from '@rezics/filter';
+import type { FilterStatement, NumericFilterRange } from '@rezics/filter';
 import type { IndexedStatement, SearchPlan } from '../search/index.ts';
 import type { Statement } from './item.ts';
 import type { PublicFilterQueriedObservation } from './source-binding-port.ts';
@@ -114,12 +114,16 @@ export type PublicFilterProjectionRequest = Readonly<{
 
 export type PublicFilterProjectionRetirement = Readonly<{ build: string; generation: string; partition: number }>;
 
+export type PublicFilterBookKeyword = Readonly<{ value: string; wordCount: NumericFilterRange }>;
+
 export type PublicFilterSubjectIdentityRequest = Readonly<{
   subjects: readonly string[];
   meaning: PublicFilterProjectionMeaning;
   inputLimit: number;
   context: PublicFilterReadContext;
   bookTerms?: true;
+  /** Prepare the exact single-tag witness alongside the current terms when possible. */
+  bookKeyword?: PublicFilterBookKeyword;
 }>;
 export type PublicFilterSubjectIdentities =
   | Readonly<{

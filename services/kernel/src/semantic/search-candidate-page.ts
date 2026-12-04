@@ -9,11 +9,13 @@ import { readUnaffectingProjectionSuffixes, type Envelope, type ProjectionSuffix
 import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { holdsCurrentStatements } from '../search/current-leaf.ts';
 import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
 import {
   SUBJECT_CANDIDATE_BATCH,
   type BookSourcePositions,
   type IndexedSubject,
+  type RetainedBookKeywordPage,
   type SubjectSnapshot,
   type SubjectSource,
 } from '../search/source.ts';
@@ -33,6 +35,8 @@ import {
 } from './erasure-locator-receipt.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
+import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts';
+import { ownsNativeBookKeywordReader, relationSource } from './search-relations.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 import { currentTerms } from './search-source-terms.ts';
 import { withoutErasedStatementAgents } from './search-statement-attribution.ts';
@@ -55,6 +59,14 @@ type CandidateHeader = {
   visibility: string;
   redirect: string | null;
   securityRevision: string;
+};
+type BookIdentityHeader = CandidateHeader & {
+  currentRelease: string | null;
+  current_revision: number | null;
+  selection_ready: boolean;
+  allowed: boolean;
+  sourcePosition: string;
+  epoch: number;
 };
 type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
 type BookBirth = { id: string; route: number; home: number; epoch: number; position: string };
@@ -206,7 +218,17 @@ async function bookAnchorsUnaffected(
 
 const bookTermReleases = new WeakMap<
   ReadonlyMap<number, SubjectSnapshot>,
-  { pool: Pool; deadline: number; release: CurrentRelationRelease }
+  {
+    pool: Pool;
+    deadline: number;
+    release: CurrentRelationRelease;
+    keyword?: {
+      value: string;
+      routeKey: Uint8Array;
+      byId: ReadonlyMap<string, RetainedBookKeywordPage['matches'][number]>;
+      page: RetainedBookKeywordPage;
+    };
+  }
 >();
 
 export function openingBookTermRelease(
@@ -217,6 +239,32 @@ export function openingBookTermRelease(
   const native = bookTermReleases.get(terms);
   if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
     return native.release;
+}
+
+export function openingBookTermKeywordPage(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  observe: () => Promise<CurrentRelationRelease | null>,
+  reader: NonNullable<SubjectSource['prepareBookKeywords']>,
+  ids: readonly string[],
+  values: readonly string[],
+  deadline: number,
+): RetainedBookKeywordPage | undefined {
+  const native = bookTermReleases.get(terms);
+  const keyword = native?.keyword;
+  if (
+    !native ||
+    !keyword ||
+    native.deadline !== deadline ||
+    !ownsActiveRelationReleaseObserver(native.pool, observe, deadline) ||
+    !ownsNativeBookKeywordReader(native.pool, keyword.routeKey, reader) ||
+    values.length !== 1 ||
+    values[0] !== keyword.value ||
+    ids.length !== keyword.byId.size ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !keyword.byId.has(id))
+  )
+    return;
+  return { ...keyword.page, matches: ids.map((id) => keyword.byId.get(id)!) };
 }
 
 function candidateSubject(row: CandidateHeader): IndexedSubject {
@@ -321,10 +369,10 @@ async function readCandidateContent(
 /** Read the first Book predicate on the already admitted identity and Access snapshot. */
 export async function readBookFilterTermsOnIdentitySnapshot(
   client: PoolClient,
-  headers: readonly (CandidateHeader & { sourcePosition: string; epoch: number })[],
+  headers: readonly BookIdentityHeader[],
   cut: { meaning: string; active: { digest: string; head: number } | null },
   routeKey: Uint8Array,
-  owner: { pool: Pool; deadline: number },
+  owner: { pool: Pool; deadline: number; keyword?: PublicFilterBookKeyword },
 ): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
   const active = cut.active;
   if (active?.digest !== cut.meaning) return null;
@@ -353,9 +401,55 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   const release = { ...active, release: definitions };
   if (!(await readCandidateContent(client, headers, subjects, bookFilterProperties, routeKey, { active: release })))
     return null;
+  const requestedKeyword = owner.keyword;
+  let keyword;
+  if (requestedKeyword && routeOf(requestedKeyword.value) !== null) {
+    const { value, wordCount } = requestedKeyword;
+    const clause = { facet: 'statement', property: 'schema:wordCount', range: wordCount } as const;
+    const eligible = headers.filter(
+      (row) =>
+        row.allowed &&
+        row.visibility === 'visible' &&
+        holdsCurrentStatements(subjects.get(row.id)!.statements, clause) !== false,
+    );
+    const page = await relationSource(owner.pool, routeKey).prepareBookKeywordOnIdentitySnapshot(
+      client,
+      // Retain exactly the header shape used by the ordinary reader's closing comparison.
+      eligible.map(
+        ({
+          route,
+          id,
+          type,
+          visibility,
+          currentRelease,
+          redirect,
+          securityRevision,
+          current_revision,
+          selection_ready,
+        }) => ({
+          route,
+          id,
+          type,
+          visibility,
+          currentRelease,
+          redirect,
+          securityRevision,
+          current_revision,
+          selection_ready,
+        }),
+      ),
+      value,
+      release,
+      owner.deadline,
+    );
+    if (page)
+      keyword = { value, routeKey, byId: new Map(eligible.map(({ id }, index) => [id, page.matches[index]!])), page };
+  }
   // The opening Definitions head belongs to this exact native candidate packet.
   bookTermReleases.set(snapshots, {
-    ...owner,
+    pool: owner.pool,
+    deadline: owner.deadline,
+    ...(keyword && { keyword }),
     release: Object.freeze({
       digest: release.digest,
       head: release.head,
