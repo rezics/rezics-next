@@ -315,6 +315,31 @@ fixture and was dropped.
 [Ordinary HTTP trace](../../../.temp/book-http-focused/ranked-named-product-comparison.txt) ·
 [Attachment migration](../../../services/kernel/db/semantic/migrations/20261204104000_prefer_named_book_attachment_parent.sql)
 
+The clean handoff and resumed population roles already name the retained
+parent bootstrap. Mixed coverage now reads that bootstrap by primary key
+before deriving its consumer. The exact scope lookup checks the active
+registration and receiver. Preparation without an original bootstrap can
+still discover a compatible parent. A ready or retiring copy must qualify
+its named view. The native checks reject a missing original or a receiver
+that falls behind. They exercise a moved view on both active and ready
+copies to preserve the different custody rules.
+
+With 512 unrelated guest registrations, the actual clean handoff cost
+about 30 ms in stock planning and execution, and 7–9 ms after the keyed
+change. The compared statements moved the same claim and the ordinary
+START qualified its proof. An independent control that removed repeated
+checks from the attachment showed no consistent saving. The retained
+change avoids selecting unrelated registrations for a pinned request.
+
+The six-Book HTTP fixture passed 217 assertions covering the exact first
+page, continuation, Detail, durable Create and replay, publication and
+withdrawal. Its median clean handoff was 14.1 ms versus 12.5 ms on the
+preceding source. This small fixture leaves end-to-end latency and
+installed capacity open. Cold readiness took 147.7 s in this run.
+[Pinned parent comparison](../../../.temp/book-ordinary-settlement/book-pinned-product-native.log) ·
+[Ordinary HTTP trace](../../../.temp/book-http-focused/book-pinned-product-comparison.txt) ·
+[Pinned coverage migration](../../../services/kernel/db/semantic/migrations/20261204105000_resolve_pinned_mixed_coverage_parent.sql)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each

@@ -5508,24 +5508,35 @@ BEGIN
     SELECT d.*,semantic.discovery_read_domain(d.capture) AS domain
     FROM semantic.public_filter_read_definition d
     WHERE (d.partition_no,d.read_definition)=(0,$3) AND '["domain","accounts"]'=ANY(d.coverage_keys)
-  ), parents AS MATERIALIZED (
-    SELECT b.bootstrap,d.read_definition,r.consumer
-    FROM child c JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
+  ), candidate_parent(bootstrap,consumer) AS MATERIALIZED (
+    -- A retained observation names its original parent. Resolve that one
+    -- bootstrap first. The exact scope proof below qualifies its consumer and
+    -- receiver against the current target.
+    SELECT $4,NULL::text WHERE $4 IS NOT NULL
+    UNION ALL
+    SELECT h.baseline_bootstrap,r.consumer
+    FROM search.public_filter_registration r
     JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,r.id,0)
       AND h.acknowledged_baseline=h.baseline_bootstrap AND NOT h.behind
-    JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,h.baseline_bootstrap)
-      AND ($4 IS NULL OR b.bootstrap=$4) AND b.state='adopted' AND b.coverage_sealed
+    WHERE $4 IS NULL AND EXISTS (SELECT FROM child)
+      AND r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
+  ), parents AS MATERIALIZED (
+    SELECT b.bootstrap,d.read_definition,expected.consumer
+    FROM child c CROSS JOIN candidate_parent candidate
+    JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,candidate.bootstrap)
+      AND b.state='adopted' AND b.coverage_sealed
       AND b.coverage_publication IS NULL AND b.publication_job IS NULL
     JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
       AND (d.source_id,d.configuration,d.release_digest)=(c.source_id,c.configuration,c.release_digest)
     CROSS JOIN LATERAL (SELECT semantic.discovery_read_domain(d.capture) AS domain OFFSET 0) shape
+    CROSS JOIN LATERAL (SELECT CASE WHEN d.read_definition=$3 THEN $5
+      ELSE semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition) END AS consumer OFFSET 0) expected
     WHERE shape.domain->'kinds'=c.domain->'kinds'
       AND (shape.domain->'complete'='true'::jsonb OR c.domain->'complete'='false'::jsonb)
       AND d.coverage_keys @> c.coverage_keys AND d.dependency_keys @> c.dependency_keys
       AND NOT EXISTS (SELECT FROM jsonb_array_elements(c.dependency_keys) k WHERE NOT EXISTS (
         SELECT FROM jsonb_array_elements(d.dependency_keys) enrolled WHERE enrolled=k))
-      AND r.consumer=CASE WHEN d.read_definition=$3 THEN $5
-        ELSE semantic.public_filter_mixed_consumer_for_definition($5,$3,d.read_definition) END
+      AND (candidate.consumer IS NULL OR candidate.consumer=expected.consumer)
     ORDER BY (d.read_definition=$3) DESC,b.bootstrap
   )
   SELECT proof.* FROM parents p CROSS JOIN LATERAL

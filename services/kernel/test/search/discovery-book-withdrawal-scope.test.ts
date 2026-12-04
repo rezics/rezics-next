@@ -505,6 +505,42 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
        SET behind=false,relevant_position=acknowledged_position WHERE (partition_no,registration,source_home)=(0,$1,0)`,
       registration,
     );
+    const readMixedParent = async (bootstrap: string | null) =>
+      (
+        await q(
+          'SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5)',
+          physicalTarget,
+          target.uuid,
+          childId,
+          bootstrap,
+          clauses(childId),
+        )
+      ).rows;
+    const originalParent = await readMixedParent(parent);
+    assert.equal(originalParent.length, 1);
+    assert.equal(originalParent[0]?.bootstrap, parent);
+    assert.equal(originalParent[0]?.registration, registration);
+    assert.deepEqual(await readMixedParent(null), originalParent);
+    assert.deepEqual(await readMixedParent(uid()), []);
+
+    await q('SAVEPOINT moved_named_parent');
+    await q('UPDATE search.discovery_book_view SET bootstrap=$1 WHERE prefix=$2', uid(), target.prefix);
+    assert.deepEqual(await readMixedParent(parent), originalParent);
+    await q("UPDATE search.discovery_generation SET state='ready' WHERE prefix=$1 AND generation=2", target.prefix);
+    assert.deepEqual(await readMixedParent(parent), []);
+    await q('ROLLBACK TO moved_named_parent');
+    await q('RELEASE moved_named_parent');
+
+    await q('SAVEPOINT pinned_receiver_behind');
+    await q(
+      `UPDATE search.public_filter_coverage_home
+       SET behind=true,relevant_position=acknowledged_position+1 WHERE (partition_no,registration,source_home)=(0,$1,0)`,
+      registration,
+    );
+    assert.deepEqual(await readMixedParent(parent), []);
+    await q('ROLLBACK TO pinned_receiver_behind');
+    await q('RELEASE pinned_receiver_behind');
+
     const clean = uid();
     const cleanAttachment = (await cleanAttach(clean)).rows[0];
     assert.equal(cleanAttachment?.bootstrap, clean);
