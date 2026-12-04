@@ -39,6 +39,7 @@ import type {
   BookSourcePosition,
   BookSourcePositions,
   IndexedSubject,
+  RetainedBookKeywordPage,
   RelationFacetMatch,
   SubjectAnchorSnapshot,
   SubjectSnapshot,
@@ -544,6 +545,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       input.admitHomeRead,
     );
     const prepareBookKeywords = source.prepareBookKeywords;
+    let nativeBookKeywords: RetainedBookKeywordPage | undefined;
     const initialSource = (): SubjectSource => ({
       count: source.count.bind(source),
       ...(terms && source.readAnchors
@@ -566,7 +568,11 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
                   deadline,
                 )
               : undefined;
-          return opening ?? prepareBookKeywords.call(source, ids, values, deadline, options);
+          if (opening) {
+            nativeBookKeywords = opening;
+            return opening;
+          }
+          return prepareBookKeywords.call(source, ids, values, deadline, options);
         },
       }),
       ...(source.matchRelationFacets ? { matchRelationFacets: source.matchRelationFacets.bind(source) } : {}),
@@ -612,6 +618,13 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     }
     let deferred: { candidate: Candidate; reason: PredicateRefusal } | undefined;
     let closeKeyword: BookKeywordClose | undefined;
+    const retainBookClose = mayDeferUnproven && page.readSummaries && page.retainLookahead;
+    const canRetainAllAnchors =
+      retainBookClose &&
+      source.readAnchors &&
+      source.readBookAnchorsOnSnapshot &&
+      bookPositions.size === snapshots.size &&
+      semantic.length <= REQUEST_SOURCE_KEYS;
     const checkedSubjects = new Map<Candidate, IndexedSubject>();
     for (const { currentFilter, group } of checks) {
       const hits = group.map((candidate) => {
@@ -650,7 +663,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
         ...(observeRelationRelease && { observeRelationRelease }),
         ...(openingRelationRelease && { openingRelationRelease }),
-        ...(mayDeferUnproven && page.readSummaries && page.retainLookahead && { retainBookKeywordClose: true }),
+        ...(retainBookClose && { retainBookKeywordClose: true }),
+        ...(canRetainAllAnchors && {
+          retainBookCandidateAnchors: (keywords) => keywords === nativeBookKeywords,
+        }),
         ...(context.conceptFilter ? { conceptFilter: context.conceptFilter } : {}),
       });
       closeKeyword = checked.bookKeywordClose ?? closeKeyword;
@@ -667,6 +683,51 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     }
     const selectedSemantic = semantic.filter((candidate) => checkedSubjects.has(candidate));
     if (deferred && !selectedSemantic.length) refusePredicate(deferred.reason);
+    const retainedCandidateAnchors = closeKeyword?.originalAnchors === true;
+    const anchorKeys = (retainedCandidateAnchors ? semantic : selectedSemantic).map(({ key }) => key);
+    const anchorIds = [...new Set(anchorKeys.map(({ id }) => id))];
+    const homes = partitioned(anchorKeys);
+    const closingBookPositions = new Map([...bookPositions].filter(([partition]) => homes.has(partition)));
+    const validateClose = async (
+      finalAnchors: ReadonlyMap<number, SubjectAnchorSnapshot> | undefined,
+      batched: boolean,
+    ) => {
+      if (batched && finalAnchors?.size !== homes.size) unavailable();
+      await readCandidateHomes(
+        anchorKeys,
+        async (partition, group) => {
+          const ids = [...new Set(group.map(({ id }) => id))];
+          const anchors = finalAnchors?.get(partition);
+          if (batched && !anchors) unavailable();
+          const { position, rows: currentRows } = anchors
+            ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
+            : await readSubjectHome(source, partition, ids);
+          const baseline = snapshots.get(partition)!;
+          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))) {
+            context.observeSubjectRefusal?.('subject_home_position_changed');
+            throw new SearchOperationError('search_restart_required');
+          }
+          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
+          for (const id of ids) {
+            const previous = previousRows.get(id);
+            const current = currentRows.get(id);
+            if (
+              !previous ||
+              !current ||
+              current.visibility !== (retainedCandidateAnchors ? previous.visibility : 'visible') ||
+              current.redirect !== (retainedCandidateAnchors ? previous.redirect : null) ||
+              current.securityRevision !== previous.securityRevision ||
+              current.type !== previous.type
+            ) {
+              context.observeSubjectRefusal?.('subject_anchor_changed');
+              throw new SearchOperationError('search_restart_required');
+            }
+          }
+        },
+        input.admitHomeRead,
+      );
+    };
+    let closingOnPage = false;
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
       const hydrate = (ids: readonly string[]) =>
@@ -789,64 +850,16 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         admitDiscoveryHit(hit);
         passed.set(candidate, hit);
       }
-      // Hydration and context disclosure can cross native I/O. Retire the whole semantic window
-      // if its candidate anchors changed after the first current-source snapshot.
-      const keys = selectedSemantic.map(({ key }) => key);
-      const anchorIds = [...new Set(keys.map(({ id }) => id))];
-      const homes = partitioned(keys);
-      const closingBookPositions = new Map([...bookPositions].filter(([partition]) => homes.has(partition)));
-      const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
-      const validateClose = async (
-        finalAnchors: ReadonlyMap<number, SubjectAnchorSnapshot> | undefined,
-        batched: boolean,
-      ) => {
-        if (batched && finalAnchors?.size !== homes.size) unavailable();
-        await readCandidateHomes(
-          keys,
-          async (partition, group) => {
-            const ids = [...new Set(group.map(({ id }) => id))];
-            const anchors = finalAnchors?.get(partition);
-            if (batched && !anchors) unavailable();
-            const { position, rows: currentRows } = anchors
-              ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
-              : await readSubjectHome(source, partition, ids);
-            const baseline = snapshots.get(partition)!;
-            if (
-              !matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))
-            ) {
-              context.observeSubjectRefusal?.('subject_home_position_changed');
-              throw new SearchOperationError('search_restart_required');
-            }
-            const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
-            for (const id of ids) {
-              const previous = previousRows.get(id);
-              const current = currentRows.get(id);
-              if (
-                !previous ||
-                !current ||
-                current.visibility !== 'visible' ||
-                current.redirect !== null ||
-                current.securityRevision !== previous.securityRevision ||
-                current.type !== previous.type
-              ) {
-                context.observeSubjectRefusal?.('subject_anchor_changed');
-                throw new SearchOperationError('search_restart_required');
-              }
-            }
-          },
-          input.admitHomeRead,
-        );
-      };
       const closeBookAnchors = source.readBookAnchorsOnSnapshot?.bind(source);
       if (
         opening?.retainCandidateClose &&
         closeBookAnchors &&
         anchorIds.length <= REQUEST_SOURCE_KEYS &&
         closingBookPositions.size === homes.size &&
-        keys.every(({ kind }) => kind === 'schema:Book')
+        anchorKeys.every(({ kind }) => kind === 'schema:Book')
       ) {
-        // Keep the entire matched native window, including any undisclosed suffix.
-        // Only the selected prepared-card opening can carry this proof into FINAL.
+        // Close every original candidate when the terms and keyword witness shared the opening snapshot.
+        // This includes a rejected candidate that could otherwise move the consumed prefix.
         const keyword = closeKeyword;
         opening.retainCandidateClose(async (client) => {
           await validateClose(await closeBookAnchors(client, anchorIds, context.deadline, closingBookPositions), true);
@@ -854,14 +867,17 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
           if (keyword && !(await keyword.onSnapshot(client))) refusePredicate('relation_unproven');
         });
         closeKeyword = undefined;
-      } else {
-        const finalAnchors = readAnchors
-          ? await input.admitHomeRead(() =>
-              readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
-            )
-          : undefined;
-        await validateClose(finalAnchors, readAnchors !== undefined);
+        closingOnPage = true;
       }
+    }
+    if (!closingOnPage && anchorKeys.length) {
+      const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
+      const finalAnchors = readAnchors
+        ? await input.admitHomeRead(() =>
+            readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
+          )
+        : undefined;
+      await validateClose(finalAnchors, readAnchors !== undefined);
     }
     // Sparse/refill and stock presentation cannot hand evidence to the prepared page FINAL.
     if (closeKeyword && !(await closeKeyword.now())) refusePredicate('relation_unproven');

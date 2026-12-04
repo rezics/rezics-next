@@ -12,6 +12,7 @@ import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from '../../
 import { prepareTerminalDiscoveryWindow } from '../../src/search/terminal-discovery-window.ts';
 import { proveKindCount } from '../../src/search/kind-count-proof.ts';
 import { predicateIdentity, selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
+import { checkHits } from '../../src/search/disclosure/check.ts';
 import { compileMatchEvidence } from '../../src/search/match-evidence.ts';
 import { compileText } from '../../src/search/text.ts';
 import {
@@ -32,11 +33,109 @@ import {
 import { queryPrivacyCurrentness, queryPrivacyProofs } from '../../src/search/query-privacy.ts';
 import { discloseQueryPrivacyPage } from '../../src/search/query-privacy-page.ts';
 import { privacyHeads } from './support/query-privacy-heads.ts';
+import { createFakeSource } from './support/fake-source.ts';
 
 const unused = async (): Promise<never> => {
   throw new Error('Current disclosure must not read an unrelated producer');
 };
 const id = (n: number) => `018f0000-0000-7000-8000-00a0${String(n).padStart(8, '0')}`;
+
+test('only the original native Book keyword witness can defer the complete candidate anchor check', async () => {
+  const fake = createFakeSource();
+  const negative: IndexedSubject = {
+    id: id(1),
+    type: 'schema:Book',
+    visibility: 'visible',
+    redirect: null,
+    securityRevision: 1,
+    labels: [],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  };
+  const positive: IndexedSubject = {
+    ...negative,
+    id: id(2),
+    statements: [
+      { property: 'schema:wordCount', value: '+100000', facet: { kind: 'quantity', amount: 100_000, unit: '1' } },
+    ],
+  };
+  fake.put(negative);
+  fake.put(positive);
+  const partition = subjectPartition(positive.id);
+  const ids = [negative.id, positive.id];
+  const hits = ids.map((id) => ({ id, partition, securityRevision: 1, matched: [] }));
+  let anchorReads = 0;
+  let nowReads = 0;
+  const keyword = {
+    matches: [true],
+    async revalidate() {
+      nowReads++;
+      return true;
+    },
+    async revalidateOnSnapshot() {
+      return true;
+    },
+  };
+  let issued = keyword;
+  fake.prepareBookKeywords = async (ids) => {
+    expect(ids).toEqual([positive.id]);
+    return issued;
+  };
+  fake.readAnchors = async (requested) => {
+    anchorReads++;
+    expect(requested).toEqual(ids);
+    const snapshot = await fake.read(partition, requested);
+    return new Map([
+      [
+        partition,
+        {
+          ...snapshot,
+          subjects: snapshot.subjects.map((subject) =>
+            subject.id === negative.id ? { ...subject, securityRevision: 2 } : subject,
+          ),
+        },
+      ],
+    ]);
+  };
+  const activation = { digest: bundledDigest, head: 1, release: bundledRelease };
+  const read = () =>
+    checkHits(fake, hits, new Map(), {
+      filter: {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: 'schema:keywords', in: [id(3)] } },
+          { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+        ],
+      },
+      candidateTermsDeadline: 1,
+      relationProperties: ['schema:keywords'],
+      allowDefiniteRelationNonmatches: true,
+      openingRelationRelease: activation,
+      observeRelationRelease: async () => activation,
+      retainBookKeywordClose: true,
+      retainBookCandidateAnchors: (proof) => proof === keyword,
+    });
+  const opened = await read();
+  expect(opened.passed.map(({ hit }) => hit.id)).toEqual([positive.id]);
+  expect(opened.bookKeywordClose?.originalAnchors).toBe(true);
+  expect([anchorReads, nowReads]).toEqual([0, 0]);
+  expect(await opened.bookKeywordClose?.now()).toBe(true);
+  keyword.matches[0] = false;
+  const empty = await read();
+  expect(empty.passed).toHaveLength(0);
+  expect(empty.bookKeywordClose?.originalAnchors).toBe(true);
+  expect([anchorReads, nowReads]).toEqual([0, 1]);
+  expect(await empty.bookKeywordClose?.now()).toBe(true);
+
+  issued = { ...keyword, matches: [true] };
+  const refused = await read();
+  expect(refused.relationRejected).toBe(true);
+  expect(refused.passed).toHaveLength(0);
+  expect(refused.bookKeywordClose).toBeUndefined();
+  expect(anchorReads).toBe(1);
+});
+
 const access: Access = new Proxy({} as Access, {
   get() {
     throw new Error('Current disclosure must not consult Access for catalogue visibility');

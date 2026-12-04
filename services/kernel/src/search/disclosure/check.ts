@@ -61,6 +61,7 @@ export type CurrentRelationRelease = {
 export type BookKeywordClose = Readonly<{
   now(): Promise<boolean>;
   onSnapshot: NonNullable<RetainedBookKeywordPage['revalidateOnSnapshot']>;
+  originalAnchors?: true;
 }>;
 
 /** No release permission survives foreign disclosure I/O. Missing/replaced releases withhold the window. */
@@ -227,6 +228,8 @@ export async function checkHits<NativeHit extends Hit>(
     candidateTermsDeadline?: number;
     bookSourcePositions?: BookSourcePositions;
     retainBookKeywordClose?: true;
+    /** The page will close all original candidates on its native ranked snapshot, or before ordinary consumption. */
+    retainBookCandidateAnchors?: (keywords: RetainedBookKeywordPage) => boolean;
   },
 ): Promise<{
   passed: { hit: NativeHit; subject: IndexedSubject }[];
@@ -351,6 +354,7 @@ export async function checkHits<NativeHit extends Hit>(
   const pagePoints: Point[] = [];
   const bookSubjects = new Set<string>();
   let recheckBookAnchors = false;
+  let bookCandidateAnchorsRetained = false;
   const bookMatches = new Map<string, RelationFacetMatch>();
   const relationAnchors = new Map<
     number,
@@ -616,7 +620,7 @@ export async function checkHits<NativeHit extends Hit>(
         }
         // Reanchor identity, disclosure and facts after retained concept membership work.
         const retired = new Set<string>();
-        if (pagePoints.length || recheckBookAnchors || options?.conceptFilter) {
+        if (pagePoints.length || (recheckBookAnchors && !bookCandidateAnchorsRetained) || options?.conceptFilter) {
           for (let offset = 0; offset < ids.length; offset += REQUEST_SOURCE_KEYS) {
             const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
             const read = await lifetime.start(async () => {
@@ -716,9 +720,20 @@ export async function checkHits<NativeHit extends Hit>(
       },
     };
   }
+  bookCandidateAnchorsRetained = Boolean(
+    options?.retainBookKeywordClose &&
+    options.openingRelationRelease &&
+    recheckBookAnchors &&
+    bookPage?.revalidateOnSnapshot &&
+    !retained &&
+    !pagePoints.length &&
+    !options.conceptFilter &&
+    !hasInverse &&
+    options.retainBookCandidateAnchors?.(bookPage),
+  );
   // Compare each original home and Subject after observing relation evidence.
   if (
-    (recheckBookAnchors || retained) &&
+    ((recheckBookAnchors && !bookCandidateAnchorsRetained) || retained) &&
     source.readAnchors &&
     !options?.conceptFilter &&
     !hasInverse &&
@@ -754,15 +769,18 @@ export async function checkHits<NativeHit extends Hit>(
     const active = await observeRelease();
     return active?.digest === releaseBefore!.digest && active.head === releaseBefore!.head;
   };
-  const bookKeywordClose =
+  const bookKeywordClose: BookKeywordClose | undefined =
     options?.retainBookKeywordClose &&
     options.openingRelationRelease &&
     bookPage?.revalidateOnSnapshot &&
     !retained &&
-    !relationRejected &&
-    !textRejected &&
-    checked.some((entry) => entry !== undefined)
-      ? { now: revalidateCurrent, onSnapshot: bookPage.revalidateOnSnapshot }
+    (bookCandidateAnchorsRetained ||
+      (!relationRejected && !textRejected && checked.some((entry) => entry !== undefined)))
+      ? {
+          now: revalidateCurrent,
+          onSnapshot: bookPage.revalidateOnSnapshot,
+          ...(bookCandidateAnchorsRetained && { originalAnchors: true }),
+        }
       : undefined;
   if (
     sourceChanged ||
