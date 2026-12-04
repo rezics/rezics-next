@@ -630,12 +630,12 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(await exactScope(tag)).toBe('ready');
     expect(await exactScope(newId(routeOf(tag)!))).toBe('missing');
     const observer = createActiveRelationReleaseObserver(f.db.pool, deadline);
-    const openTerms = (minimum = 100_000) =>
+    const openTerms = (minimum = 100_000, originals = mixed) =>
       identitySource.readPublicFilterSubjectIdentities!({
-        subjects: mixed,
+        subjects: originals,
         context: { deadline },
         meaning: f.meaning,
-        inputLimit: mixed.length,
+        inputLimit: originals.length,
         bookTerms: true,
         bookKeyword: { value: tag, wordCount: { unit: '1', gte: minimum } },
       });
@@ -692,6 +692,67 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(sameSnapshot.reads.cursorBatches).toBe(1);
     expect(sameSnapshot.reads.keywordMappingPage).toBe(1);
     expect(sameSnapshot.reads.mappingSources).toBe(0);
+
+    const filtered = await f.create('schema:Book', {
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+99999', unit: '1' })],
+    });
+    const raw = [...mixed, filtered];
+    const rawOpening = await openTerms(100_000, raw);
+    const rawPage = take(rawOpening, mixed)!;
+    expect(rawPage.matches).toEqual([true, false, false, true]);
+    if (rawOpening.status !== 'observed' || !rawOpening.bookTerms) throw new Error('Book terms were unavailable');
+    const positions = new Map(
+      [...rawOpening.bookTerms].map(([partition, snapshot]) => [
+        partition,
+        {
+          position: snapshot.position,
+          epoch: snapshot.epoch!,
+        },
+      ]),
+    );
+    const anchorsOnSnapshot = subjectSource(f.db.pool, f.config.routeKey).readBookAnchorsOnSnapshot!;
+    const sharedAnchors = await observe(() =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+        const expected = await anchorsOnSnapshot(client, raw, deadline, positions);
+        let verified = false;
+        const current = await rawPage.revalidateOnSnapshot!(client, {
+          originals: raw,
+          positions,
+          async verify(current) {
+            expect(current).toEqual(expected);
+            expect(current?.get(partitionOf(routeOf(filtered)!))?.subjects.some(({ id }) => id === filtered)).toBe(
+              true,
+            );
+            verified = true;
+          },
+        });
+        expect(verified).toBe(true);
+        return current;
+      }),
+    );
+    expect(sharedAnchors.result).toBe(true);
+    expect(sharedAnchors.reads.closingHeaders).toBe(1);
+
+    const filteredHome = partitionOf(routeOf(filtered)!);
+    const stalePositions = new Map(positions);
+    stalePositions.set(filteredHome, {
+      ...positions.get(filteredHome)!,
+      epoch: positions.get(filteredHome)!.epoch + 1,
+    });
+    await withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+      let fellBack = false;
+      expect(
+        await rawPage.revalidateOnSnapshot!(client, {
+          originals: raw,
+          positions: stalePositions,
+          async verify(current) {
+            expect(current).toBeUndefined();
+            fellBack = true;
+          },
+        }),
+      ).toBe(true);
+      expect(fellBack).toBe(true);
+    });
 
     const missingRoute = routeOf(missing)!;
     const [missingSubject] = await readRelationSubjects.run(f.db.admin, {

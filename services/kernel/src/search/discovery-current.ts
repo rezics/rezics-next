@@ -1,4 +1,5 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
+import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
   openingBookTermContentClose,
@@ -749,19 +750,36 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
     let anchorsOnPage = false;
     let contentOnPage = false;
     const readCloseAnchors = source.readBookAnchorsOnSnapshot?.bind(source);
-    const closeAnchors: BookPageDisclosureCheck | undefined =
+    const closeAnchors =
       readCloseAnchors &&
       anchorIds.length <= REQUEST_SOURCE_KEYS &&
       closingBookPositions.size === homes.size &&
       anchorKeys.every(({ kind }) => kind === 'schema:Book')
-        ? async (client) =>
-            validateClose(await readCloseAnchors(client, anchorIds, context.deadline, closingBookPositions), true)
+        ? async (client: AccessClient, current?: ReadonlyMap<number, SubjectAnchorSnapshot>) =>
+            validateClose(
+              current ?? (await readCloseAnchors(client, anchorIds, context.deadline, closingBookPositions)),
+              true,
+            )
         : undefined;
     function retainCandidateClose(install: (check: BookPageDisclosureCheck) => void) {
       const keyword = closeKeyword;
       install(async (client) => {
-        await closeAnchors?.(client);
-        if (keyword && !(await keyword.onSnapshot(client))) refusePredicate('relation_unproven');
+        let anchorsClosed = false;
+        const anchors =
+          closeAnchors && keyword?.originalAnchors
+            ? {
+                originals: anchorIds,
+                positions: closingBookPositions,
+                async verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>) {
+                  await closeAnchors(client, current);
+                  anchorsClosed = true;
+                },
+              }
+            : undefined;
+        if (!anchors) await closeAnchors?.(client);
+        const keywordCurrent = await keyword?.onSnapshot(client, anchors);
+        if (anchors && !anchorsClosed) await anchors.verify();
+        if (keyword && keywordCurrent !== true) refusePredicate('relation_unproven');
         if (closeContent) requireCurrentContent(await closeContent.onSnapshot(client));
       });
       closeKeyword = undefined;

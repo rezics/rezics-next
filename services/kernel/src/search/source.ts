@@ -32,6 +32,12 @@ export type BookKeywordReleaseCheck = Readonly<{
   opening: ReleaseActivation;
   observe: () => Promise<ReleaseActivation | null>;
 }>;
+export type BookKeywordAnchorClose = Readonly<{
+  originals: readonly string[];
+  positions: BookSourcePositions;
+  /** A missing shared observation invokes the ordinary anchor close on the same snapshot. */
+  verify(current?: ReadonlyMap<number, SubjectAnchorSnapshot>): Promise<void>;
+}>;
 
 /** One shared positive keyword set over a retained window of Book originals. */
 export type RetainedBookKeywordPage = Readonly<{
@@ -41,7 +47,7 @@ export type RetainedBookKeywordPage = Readonly<{
   /** The caller must still observe and compare its opening activation before disclosure. */
   revalidateBeforeReleaseCheck?(check: BookKeywordReleaseCheck): Promise<boolean>;
   /** The exact native opening can recheck its full cut and activation on the caller's FINAL snapshot. */
-  revalidateOnSnapshot?(client: AccessClient): Promise<boolean>;
+  revalidateOnSnapshot?(client: AccessClient, anchors?: BookKeywordAnchorClose): Promise<boolean>;
 }>;
 
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */

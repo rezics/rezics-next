@@ -40,6 +40,7 @@ import {
   MAX_RELATION_FACET_PROBES,
   MAX_RELATION_FACET_VALUES,
   SUBJECT_CANDIDATE_BATCH,
+  type BookKeywordAnchorClose,
   type BookKeywordReleaseCheck,
   type CompleteWorkLinkReservation,
   type NativeWorkLinkEvidence,
@@ -49,6 +50,8 @@ import {
   type RelationFacetProbe,
   type RetainedBookKeywordPage,
   type RetainedRelationFacetPage,
+  type SubjectAnchor,
+  type SubjectAnchorSnapshot,
 } from '../search/source.ts';
 import {
   activeRelease,
@@ -299,6 +302,36 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
     subject_ids: admitted.map(({ id }) => id),
   });
   for (const row of rows) phase.subjects.set(row.id, row);
+}
+
+/** Reuse only the exact stable cut. Moved, advanced or unready homes need the Source fallback. */
+function stableBookKeywordAnchors(phase: BookKeywordSnapshot, anchors: BookKeywordAnchorClose) {
+  const current = new Map<number, SubjectAnchorSnapshot & { subjects: SubjectAnchor[] }>();
+  for (const id of anchors.originals) {
+    const row = phase.subjects.get(id);
+    const route = routeOf(id);
+    if (!row || route === null || row.route !== route || row.type !== 'schema:Book' || !row.selection_ready) return;
+    const partition = partitionOf(route);
+    const home = phase.owners.get(partition);
+    const expected = anchors.positions.get(partition);
+    if (
+      !expected ||
+      home?.writeState !== 'active' ||
+      home.epoch !== expected.epoch ||
+      home.position !== expected.position
+    )
+      return;
+    const snapshot = current.get(partition) ?? { partition, position: home.position, epoch: home.epoch, subjects: [] };
+    snapshot.subjects.push({
+      id,
+      type: row.type,
+      visibility: row.redirect ? 'hidden' : (row.visibility as SubjectAnchor['visibility']),
+      redirect: row.redirect,
+      securityRevision: Number(row.securityRevision),
+    });
+    current.set(partition, snapshot);
+  }
+  return current;
 }
 
 async function readBookKeywordOpeningRows(
@@ -1173,6 +1206,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     sharedOpening: boolean,
     closingRelease?: BookKeywordReleaseCheck,
     finalClient?: CommandTransaction,
+    anchors?: BookKeywordAnchorClose,
   ) {
     // A composed caller with its own snapshot keeps the normal nested read contract.
     if (!finalClient && currentReadSnapshot(pool)) {
@@ -1185,8 +1219,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       !runtime ||
       group.length !== cuts.length ||
       group.some((cut) => cut.runtime.digest !== runtime.digest || cut.runtime.head !== runtime.head)
-    )
+    ) {
+      await anchors?.verify();
       return false;
+    }
     const verify = async (tx: CommandTransaction) => {
       const phase = bookKeywordPhase(tx);
       if (sharedOpening) {
@@ -1199,7 +1235,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             }
             if (subjects.size >= BOOK_KEYWORD_HEADER_PREFETCH) break;
           }
-        await readBookKeywordHeaders(phase, [...subjects], finalClient !== undefined);
+        const combined = anchors && new Set([...subjects, ...anchors.originals]);
+        const share = combined && combined.size <= BOOK_KEYWORD_HEADER_PREFETCH;
+        await readBookKeywordHeaders(phase, [...(share ? combined : subjects)], finalClient !== undefined);
+        if (anchors) await anchors.verify(share ? stableBookKeywordAnchors(phase, anchors) : undefined);
         if (
           group.length > 1 &&
           new Set(group.map(({ partition }) => partition)).size === group.length &&
@@ -1279,8 +1318,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       matches: headers.map(({ id }) => matches.get(id)!),
       revalidate: () => revalidate(),
       revalidateBeforeReleaseCheck: revalidate,
-      revalidateOnSnapshot: (client) =>
-        withRequestDeadline(deadline, () => revalidateBookKeywordCuts(cuts, deadline, true, undefined, client)),
+      revalidateOnSnapshot: (client, anchors) =>
+        withRequestDeadline(deadline, () =>
+          revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors),
+        ),
     };
   }
 
