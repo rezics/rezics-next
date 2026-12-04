@@ -6297,10 +6297,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               publicFilterSourceOrigin(config.source)?.pool !== config.pool
             )
               throw new ConsumerFailure('source_pending');
-            await checkPhysical();
             let recoveredPresentation = false;
-            const attempt = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
-              const checkBookPresentation = await prepareBookPresentation?.();
+            const preparePresentation = async () => prepareBookPresentation?.();
+            const prepareFinal = async (checkTarget?: typeof checkPhysical) => {
+              if (!checkTarget) return preparePresentation();
+              // Both reads must settle before recovery or disposal, with physical failure taking precedence.
+              const [physical, presentation] = await Promise.allSettled([checkTarget(), preparePresentation()]);
+              if (physical.status === 'rejected') throw physical.reason;
+              if (presentation.status === 'rejected') throw presentation.reason;
+              return presentation.value;
+            };
+            const attempt = async (
+              rank: BookRankDelta | undefined,
+              requireStableRank: boolean,
+              checkTarget?: typeof checkPhysical,
+            ) => {
+              const checkBookPresentation = await prepareFinal(checkTarget);
               try {
                 return await commitPageTransaction(page, 'REPEATABLE READ', () =>
                   sealAndObserve(rank, requireStableRank, checkBookPresentation),
@@ -6310,9 +6322,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 throw error;
               }
             };
-            const complete = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
+            const complete = async (
+              rank: BookRankDelta | undefined,
+              requireStableRank: boolean,
+              checkTarget?: typeof checkPhysical,
+            ) => {
               try {
-                return await attempt(rank, requireStableRank);
+                return await attempt(rank, requireStableRank, checkTarget);
               } catch (error) {
                 if (
                   !(error instanceof RolledBackBookPresentation) ||
@@ -6322,12 +6338,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   throw error;
                 recoveredPresentation = true;
                 await prepareBookPresentation.recover();
-                await checkPhysical();
-                return attempt(rank, requireStableRank);
+                return attempt(rank, requireStableRank, checkPhysical);
               }
             };
-            if (!page.finalPrefix) await completeDeferredBookWindow(page);
-            let stable = await complete(undefined, true);
+            const hasFinalPrefix = page.finalPrefix !== undefined;
+            if (!hasFinalPrefix) {
+              await checkPhysical();
+              await completeDeferredBookWindow(page);
+            }
+            let stable = await complete(undefined, true, hasFinalPrefix ? checkPhysical : undefined);
             if (stable === 'first-window-unsealed') {
               await completeDeferredBookWindow(page);
               stable = await complete(undefined, true);
@@ -6339,8 +6358,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               // bounded interval outside the transaction before trying FINAL again.
               // The seal only chooses the resolver. This read must still prove the current interval.
               const rank = await readRank(stable === 'strict-cut-unavailable');
-              await checkPhysical();
-              await complete(rank, false);
+              await complete(rank, false, checkPhysical);
             }
           } else {
             await completeDeferredBookWindow(page);

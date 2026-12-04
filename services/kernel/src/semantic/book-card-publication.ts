@@ -313,8 +313,10 @@ export function openPublishedBookCards(
     summaries,
     facts: list.provisional,
     async prepare(lookahead?: BookCardLookahead) {
-      const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards, lookahead), list.prepare()]);
-      return async (client: AccessClient) => (await summary(client)) && (await facts(client));
+      const [summary, facts] = await Promise.allSettled([prepareSummaryClose(deps, cards, lookahead), list.prepare()]);
+      if (summary.status === 'rejected') throw summary.reason;
+      if (facts.status === 'rejected') throw facts.reason;
+      return async (client: AccessClient) => (await summary.value(client)) && (await facts.value(client));
     },
   };
 }

@@ -34,6 +34,7 @@ export type PublicFilterCaptureWitness =
     }>;
 
 export type BookPageDisclosureCheck = (client: AccessClient) => Promise<void>;
+/** Prepare read-only inputs independently of the physical check. The result runs on native FINAL. */
 export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>) & {
   /** Reassemble the same members after the candidate's FINAL was rolled back. */
   recover?: () => Promise<void>;

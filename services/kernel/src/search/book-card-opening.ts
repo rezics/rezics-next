@@ -152,8 +152,10 @@ export async function openPreparedBookCardPage(input: {
           summaries: selection.summaries,
           facts: native.provisional,
           async prepare() {
-            const [summary, list] = await Promise.all([prepareSummary(), native.prepare()]);
-            return async (client) => (await summary(client)) && (await list(client));
+            const [summary, list] = await Promise.allSettled([prepareSummary(), native.prepare()]);
+            if (summary.status === 'rejected') throw summary.reason;
+            if (list.status === 'rejected') throw list.reason;
+            return async (client) => (await summary.value(client)) && (await list.value(client));
           },
         };
         recovered = true;
