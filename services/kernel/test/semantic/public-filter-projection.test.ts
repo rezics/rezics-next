@@ -421,24 +421,28 @@ test('a shared Book keyword opening removes the provisional match read and still
     })!;
     const second = await f.create('schema:Book', { 'schema:wordCount': wordCount }, otherKey);
     expect(partitionOf(routeOf(second)!)).not.toBe(firstHome);
-    const { candidate } = await f.post(`/v1/subjects/${second}/candidates`, {
-      statement: {
-        ...statement(property, tag),
-        references: [{ parts: [snak('schema:url', 'https://example.test/evidence')] }],
-      },
-    });
-    await f.post(`/v1/subjects/${second}/candidates/${candidate}:accept`, {
-      context: GLOBAL_CONTEXT,
-      expected_head: null,
-    });
-    await f.post(`/v1/subjects/${second}:adopt`, {
-      context: GLOBAL_CONTEXT,
-      property,
-      target: tag,
-      mode: 'replace',
-      selection: [{ candidate, rank: 'normal' }],
-      expected_head: null,
-    });
+    const adoptTag = async (subject: string) => {
+      const { candidate } = await f.post(`/v1/subjects/${subject}/candidates`, {
+        statement: {
+          ...statement(property, tag),
+          references: [{ parts: [snak('schema:url', 'https://example.test/evidence')] }],
+        },
+      });
+      await f.post(`/v1/subjects/${subject}/candidates/${candidate}:accept`, {
+        context: GLOBAL_CONTEXT,
+        expected_head: null,
+      });
+      await f.post(`/v1/subjects/${subject}:adopt`, {
+        context: GLOBAL_CONTEXT,
+        property,
+        target: tag,
+        mode: 'replace',
+        selection: [{ candidate, rank: 'normal' }],
+        expected_head: null,
+      });
+      return candidate;
+    };
+    const candidate = await adoptTag(second);
 
     const source = relationSource(f.db.pool, f.config.routeKey);
     const observe = async <T>(run: () => Promise<T>) => {
@@ -514,6 +518,52 @@ test('a shared Book keyword opening removes the provisional match read and still
       expect(compact.reads.subjects).toBeLessThan(control.reads.subjects);
       expect(compact.reads.all).toBeLessThan(control.reads.all);
     }
+
+    const homes = new Set([firstHome, partitionOf(routeOf(second)!)]);
+    const missingKey = Array.from({ length: 16 }, (_, index) => `absent-keyword-book-${index}`).find((key) => {
+      const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, key);
+      return !homes.has(partitionOf(route));
+    })!;
+    const missing = await f.create('schema:Book', { 'schema:wordCount': wordCount }, missingKey);
+    expect(homes.has(partitionOf(routeOf(missing)!))).toBe(false);
+    const mixed = [second, missing, first];
+    const mixedControl = await observe(async () => {
+      const page = await source.preparePage(
+        mixed.map((subject) => ({ subject, property, value: tag, proveAbsence: true })),
+      );
+      return { matches: await page.match(), current: await page.revalidate() };
+    });
+    const mixedOpening = await observe(async () => {
+      const page = await prepare(mixed, true);
+      expect(await page.revalidate()).toBe(true);
+      return page;
+    });
+    expect(mixedControl.result).toEqual({ matches: [true, false, true], current: true });
+    expect(mixedOpening.result.matches).toEqual(mixedControl.result.matches);
+    expect(mixedOpening.reads.definitions).toBe(2);
+    expect(mixedOpening.reads.progress).toBe(0);
+    expect(mixedOpening.reads.checkouts).toBeLessThan(mixedControl.reads.checkouts);
+    expect(mixedOpening.reads.all).toBeLessThan(mixedControl.reads.all);
+    const missingRoute = routeOf(missing)!;
+    const [missingSubject] = await readRelationSubjects.run(f.db.admin, {
+      partition_no: partitionOf(missingRoute),
+      routes: [missingRoute],
+      subject_ids: [missing],
+    });
+    const staleCursor = newId(missingRoute);
+    await f.db.admin.query(
+      `INSERT INTO semantic.search_relation_probe (route,subject_id,property,value,revision,after_slot,after_candidate)
+       VALUES ($1,$2,$3,$4,$5,$6,$6)`,
+      [missingRoute, missing, property, tag, missingSubject!.current_revision, staleCursor],
+    );
+    const reset = await observe(() => prepare(mixed, true));
+    expect(reset.result.matches).toEqual(mixedControl.result.matches);
+    expect(reset.reads.progress).toBe(1);
+    expect(await reset.result.revalidate()).toBe(true);
+
+    await adoptTag(missing);
+    expect(await mixedOpening.result.revalidate()).toBe(false);
+    expect((await prepare(mixed, true)).matches).toEqual([true, true, true]);
 
     const searchSource = subjectSource(f.db.pool, f.config.routeKey);
     const terms = (await searchSource.readBookFilterCandidates!([first, second]))!;

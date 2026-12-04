@@ -268,6 +268,29 @@ first usable browser page still need measurement.
 [HTTP receipt](../../../.temp/book-http-focused/native-book-withdrawal-ordinary.log) ·
 [Trace comparison](../../../.temp/book-http-focused/native-book-withdrawal-ordinary-comparison.txt)
 
+A normal ranked window can contain a covered Book that definitely lacks the
+requested tag. Requiring every keyword probe to be positive sent the entire
+window through repeated home reads and Definitions observations. The shared
+opening now supplies ordered positive and negative outcomes when the native
+reads prove every probe. A negative requires an active owner, an absent
+selected key, and a singleton target identity. A retained probe cursor
+that needs advancing or resetting uses the ordinary write and recheck.
+The current closing snapshot still checks the original evidence. In the
+native three-home fixture, the grouped read preserved two positives and an
+absence, and refused the retained absence when the missing tag was adopted.
+[Mixed native fixture](../../../.temp/book-ordinary-settlement/book-keyword-mixed-progress.log)
+
+The same ordinary six-Book HTTP fixture passed all 217 assertions. Its two
+initial pages took 558 and 305 ms, versus 652 and 362 ms in the previous run.
+On the second request for the first page, the interval from engine response through the
+final privacy query took 123 ms versus 170 ms. SQL submissions decreased
+from 253 to 107 and checkouts from 52 to 20 in that interval. Create replay,
+current Detail, ranked continuation and refusal of the withdrawn cursor all
+passed. Cold named-view readiness still took 123.8 s. These individual
+observations leave installed mixed-load throughput and browser latency open.
+[Default-server fixture](../../../.temp/book-http-focused/book-keyword-mixed-ordinary.log) ·
+[Matched route traces](../../../.temp/book-http-focused/book-keyword-mixed-comparison.txt)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each

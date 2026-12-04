@@ -216,8 +216,8 @@ export type CharacterPersonSourceCut = Readonly<{
   input: readonly RelationFacetProbe[];
   probes: readonly RelationFacetProbe[];
   statements: readonly DisclosedStatement[];
-  /** The native Book cut has a positive witness for every input and needs no progress write. */
-  bookKeywordsProven?: true;
+  /** Exact native Book keyword outcomes in input order, with no progress writes due. */
+  bookKeywordMatches?: readonly boolean[];
   revalidate(): Promise<boolean>;
   finish(witnesses: readonly RelationFacetMatch[]): Promise<RelationFacetMatch[]>;
 }>;
@@ -273,7 +273,7 @@ export async function prepareCharacterPersonPage<Cut extends CharacterPersonSour
   }
   const authorization = authorizeCharacterPersonPage(plan);
   const retained = [...cuts, ...appearances];
-  const provenBookKeywords = cuts.length > 0 && appearances.length === 0 && cuts.every((cut) => cut.bookKeywordsProven);
+  const provenBookKeywords = cuts.length > 0 && appearances.length === 0 && cuts.every((cut) => cut.bookKeywordMatches);
   let matched = false;
   let retired = false;
   const revalidate = async (closingRelease?: BookKeywordReleaseCheck) => {
@@ -299,8 +299,14 @@ export async function prepareCharacterPersonPage<Cut extends CharacterPersonSour
         if (retired || authorization.retired) return probes.map(() => 'not_proven');
         if (!(provenBookKeywords && useBookKeywordOpening) && !(await revalidate()))
           return probes.map(() => 'not_proven');
-        // An owner-certified positive cut only needs to return its aligned matches.
-        if (provenBookKeywords) return probes.map(() => true);
+        const keyOf = (probe: RelationFacetProbe) => JSON.stringify(probe);
+        if (provenBookKeywords) {
+          const results = new Map<string, boolean>();
+          for (const cut of cuts)
+            for (const [index, probe] of cut.input.entries())
+              results.set(keyOf(probe), cut.bookKeywordMatches![index]!);
+          return probes.map((probe) => results.get(keyOf(probe)) ?? 'not_proven');
+        }
         let appearance = 0;
         const witnesses = await matchCharacterPersonWitnessPlan(plan, async (_, partition) => {
           authorization.dispatch(partition, 'appearance');
@@ -312,7 +318,6 @@ export async function prepareCharacterPersonPage<Cut extends CharacterPersonSour
             }),
           );
         });
-        const keyOf = (probe: RelationFacetProbe) => JSON.stringify(probe);
         const evidence = new Map(probes.map((probe, index) => [keyOf(probe), witnesses[index]!]));
         const results = new Map<string, RelationFacetMatch>();
         for (const cut of cuts) {

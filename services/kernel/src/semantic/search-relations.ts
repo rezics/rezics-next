@@ -793,26 +793,41 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     if (opening) for (const [id, subject] of subjects) opening.phase.subjects.set(id, subject);
     const statements = await disclosed(rows, releases, subjects, runtime, observations, undefined, opening?.phase);
     const admittedProbes = [...admitted.values()].flatMap(({ probes }) => probes);
-    let bookKeywordsProven = false;
+    let bookKeywordMatches: boolean[] | undefined;
     if (
       bookKeywords &&
       activeOwner &&
       !pending &&
-      results.size === 0 &&
       admittedProbes.length === unique.length &&
       unique.every((probe) => wantsAbsence(probe) && subjects.get(probe.subject)?.type === 'schema:Book')
     ) {
       const witnesses = new Set(
         statements.map(({ subject, statement: { property, value } }) => nativeKey({ subject, property, value })),
       );
-      bookKeywordsProven = unique.every((probe) => witnesses.has(nativeKey(probe)));
+      // A certified absence still needs the ordinary path if it must reset
+      // retained probe progress. The shared opening keeps all other absences
+      // on the same snapshot as the positive witnesses.
+      const absent = new Set(
+        opening
+          ? absences.map(({ subject_id: subject, property, value }) => nativeKey({ subject, property, value }))
+          : [],
+      );
+      for (const { subject_id: subject, property, value, previous_slot, previous_candidate } of cursors)
+        if (previous_slot !== ZERO || previous_candidate !== ZERO)
+          absent.delete(nativeKey({ subject, property, value }));
+      const matches = probes.map((probe) => {
+        const key = nativeKey(probe);
+        if (witnesses.has(key)) return true;
+        if (absent.has(key)) return false;
+      });
+      if (matches.every((match) => match !== undefined)) bookKeywordMatches = matches;
     }
     async function revalidateEvidence(phase?: NativeRelationSnapshot): Promise<boolean> {
       const readCurrent = async (client: CommandTransaction) => {
         const home = await readRelationOwner(client, partition, phase);
         if (!home || home.writeState === 'moved') return null;
         if (
-          (bookKeywordsProven || absences.length) &&
+          (bookKeywordMatches || absences.length) &&
           (home.writeState !== 'active' || home.movedTo !== null || home.epoch !== ownerEpoch)
         )
           return null;
@@ -844,8 +859,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       input: probes,
       probes: admittedProbes,
       statements,
-      ...(bookKeywordsProven && {
-        bookKeywordsProven: true as const,
+      ...(bookKeywordMatches && {
+        bookKeywordMatches,
         bookKeywordCut: { runtime, revalidateEvidence },
       }),
       async revalidate() {
