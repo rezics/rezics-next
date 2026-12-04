@@ -158,6 +158,7 @@ type BookKeywordOpening = {
   runtime: Prepared['runtime'];
   needsRepair: boolean;
 };
+const BOOK_KEYWORD_HEADER_PREFETCH = 2 * MAX_RELATION_FACET_PROBES;
 
 function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
   return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
@@ -232,9 +233,14 @@ async function readRelationOwner(client: CommandTransaction, partition: number, 
   return owner;
 }
 
-async function readBookKeywordHeaders(phase: BookKeywordSnapshot, probes: readonly RelationFacetProbe[]) {
-  // The opening and closing phases each load their own owner and Subject cuts.
-  const subjects = [...new Set(probes.map(({ subject }) => subject))].map((id) => ({ id, route: routeOf(id)! }));
+async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly string[]) {
+  // Keep every cached row tied to the current transaction. Foreign identities
+  // that were encountered during the opening can join the same bounded read.
+  const subjects = [...new Set(ids)].flatMap((id) => {
+    const route = routeOf(id);
+    return route === null ? [] : [{ id, route }];
+  });
+  if (subjects.length > BOOK_KEYWORD_HEADER_PREFETCH) return;
   const homes = new Set(subjects.map(({ route }) => partitionOf(route)));
   if (homes.size < 2) return;
   const owners = await readPartitions(phase.tx, [...homes]);
@@ -1027,6 +1033,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         bookKeywordCut: {
           partition,
           runtime,
+          identities: [...observations.keys()].flatMap((key) =>
+            key.startsWith('identity:') ? [key.slice('identity:'.length)] : [],
+          ),
           revalidateEvidence,
           ownerEpoch,
           absences,
@@ -1135,10 +1144,16 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const verify = async (tx: CommandTransaction) => {
       const phase = bookKeywordPhase(tx);
       if (sharedOpening) {
-        await readBookKeywordHeaders(
-          phase,
-          cuts.flatMap(({ input }) => input),
-        );
+        const subjects = new Set(cuts.flatMap(({ input }) => input.map(({ subject }) => subject)));
+        if (finalClient)
+          for (const { identities } of group) {
+            for (const id of identities) {
+              if (subjects.size >= BOOK_KEYWORD_HEADER_PREFETCH) break;
+              subjects.add(id);
+            }
+            if (subjects.size >= BOOK_KEYWORD_HEADER_PREFETCH) break;
+          }
+        await readBookKeywordHeaders(phase, [...subjects]);
         if (
           group.length > 1 &&
           new Set(group.map(({ partition }) => partition)).size === group.length &&
@@ -1187,7 +1202,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       probes.push(bookKeywordProbe(header.id, value));
       partitions.set(partition, probes);
     }
-    await readBookKeywordHeaders(opening.phase, [...partitions.values()].flat());
+    await readBookKeywordHeaders(
+      opening.phase,
+      headers.map(({ id }) => id),
+    );
     const property = 'schema:keywords';
     if (
       partitions.size > 1 &&
@@ -1282,7 +1300,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         pool,
         async (tx) => {
           const opening = { phase: bookKeywordPhase(tx), runtime: await activeRelease(tx), needsRepair: false };
-          if (opening.runtime) await readBookKeywordHeaders(opening.phase, probes);
+          if (opening.runtime)
+            await readBookKeywordHeaders(
+              opening.phase,
+              probes.map(({ subject }) => subject),
+            );
           const page = await openPage(probes, opening);
           return { page, needsRepair: opening.needsRepair };
         },

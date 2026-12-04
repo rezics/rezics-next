@@ -471,6 +471,7 @@ test('a shared Book keyword opening removes the provisional match read and still
         subjectBatches: 0,
         ownerBatches: 0,
         tag: 0,
+        routedTag: 0,
         definitions: 0,
         selected: 0,
         selectedInputs: 0,
@@ -493,7 +494,10 @@ test('a shared Book keyword opening removes the provisional match read and still
             if (sql === readRelationSubjects['~standard'].query.text) {
               reads.subjects++;
               if (values[0] === null) reads.subjectBatches++;
-              if (values.some((operand) => String(operand).includes(tag))) reads.tag++;
+              if (values.some((operand) => String(operand).includes(tag))) {
+                reads.tag++;
+                if (values[0] === null) reads.routedTag++;
+              }
             }
             if (/FROM core\.partition\s+WHERE partition_no = ANY/.test(sql)) reads.ownerBatches++;
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
@@ -654,6 +658,9 @@ test('a shared Book keyword opening removes the provisional match read and still
       withBoundedReadOnlyTransaction(f.db.pool, deadline, (client) => page.revalidateOnSnapshot!(client));
     const sameSnapshot = await observe(() => verifyOnSnapshot(combinedPage));
     expect(sameSnapshot.result).toBe(true);
+    expect(sameSnapshot.reads.tag).toBe(1);
+    expect(sameSnapshot.reads.routedTag).toBe(1);
+    expect(sameSnapshot.reads.subjects).toBe(1);
     expect(sameSnapshot.reads.selectedBatches).toBe(1);
     expect(sameSnapshot.reads.cursorBatches).toBe(1);
 
