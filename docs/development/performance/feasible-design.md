@@ -291,6 +291,30 @@ observations leave installed mixed-load throughput and browser latency open.
 [Default-server fixture](../../../.temp/book-http-focused/book-keyword-mixed-ordinary.log) ·
 [Matched route traces](../../../.temp/book-http-focused/book-keyword-mixed-comparison.txt)
 
+The ranked attachment on an active copy first looks up the original parent
+named by the published Book view. The native proof qualifies the child
+capture and checks the current allocation, release head, registration,
+effective homes and pending privacy keys before admitting that parent. If
+the named proof cannot admit the active request, mixed coverage still
+resolves it. The Source budgets for both attempts. Ready and retiring copies
+still require the named view.
+
+In the PostgreSQL control with 512 unrelated guest registrations on the
+same active target, the two repeated attachment and rank grants took
+36.6 and 36.9 ms with generic enumeration, and 10.1 and 10.2 ms after the
+keyed Book lookup. Both paths retained the exact physical observation and
+initial reference. The ordinary six-Book HTTP fixture passed all 214
+assertions, including ranked continuation, current Detail, Create/replay
+and withdrawal. Its clean attachment median was 29.9 ms versus 23.0 ms in
+the previous small fixture. The native comparison establishes the cost of
+unrelated registrations. The HTTP sample leaves ordinary first-page
+latency and installed throughput unqualified. A separate planner-only
+candidate did not reproduce its small native reuse savings in that HTTP
+fixture and was dropped.
+[Active attachment control](../../../.temp/book-ordinary-settlement/ranked-named-product-native.log) ·
+[Ordinary HTTP trace](../../../.temp/book-http-focused/ranked-named-product-comparison.txt) ·
+[Attachment migration](../../../services/kernel/db/semantic/migrations/20261204104000_prefer_named_book_attachment_parent.sql)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each

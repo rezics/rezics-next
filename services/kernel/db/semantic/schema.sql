@@ -483,7 +483,7 @@ BEGIN
   WITH guest AS MATERIALIZED (
     SELECT 1 WHERE semantic.discovery_book_capture_registration_bound($10,$1,$2,$12,$13)
   ), parent AS MATERIALIZED (
-    SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12)
+    SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$12,true)
     WHERE EXISTS (SELECT FROM guest)
   ), attached AS (
     INSERT INTO semantic.public_filter_bootstrap
@@ -5434,20 +5434,35 @@ $$;
 --
 
 CREATE FUNCTION semantic.public_filter_mixed_coverage(physical_target text, incarnation text, child_definition uuid, parent_bootstrap uuid, encoded_consumer text) RETURNS TABLE(job uuid, bootstrap uuid, registration text, definition uuid, consumer text, generation bigint, covered_generation bigint, coverage_root text, coverage_keys text[])
+    LANGUAGE sql STABLE ROWS 1
+    AS $_$
+  SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5,false)
+$_$;
+
+
+--
+-- Name: public_filter_mixed_coverage(text, text, uuid, uuid, text, boolean); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.public_filter_mixed_coverage(physical_target text, incarnation text, child_definition uuid, parent_bootstrap uuid, encoded_consumer text, prefer_book_view boolean) RETURNS TABLE(job uuid, bootstrap uuid, registration text, definition uuid, consumer text, generation bigint, covered_generation bigint, coverage_root text, coverage_keys text[])
     LANGUAGE plpgsql STABLE ROWS 1
     AS $_$
 #variable_conflict use_column
+DECLARE
+  physical_state text;
+  physical_incarnation uuid;
+  named_only boolean;
 BEGIN
-  -- A copy outside global serving can satisfy only this compound Book capture.
-  -- The child may vary title, keyword and range operands. Reopen the exact
-  -- installed parent rather than scanning other preparations on this copy.
-  IF EXISTS (
-    SELECT FROM search.discovery_generation g
+  SELECT g.state,g.incarnation INTO physical_state,physical_incarnation
+    FROM search.discovery_generation g
     WHERE (g.partition_no,g.prefix,g.generation)=(0,
       regexp_replace($1,'discovery-g[1-9][0-9]*$',''),substring($1 FROM 'discovery-g([1-9][0-9]{0,17})$')::bigint)
-      AND g.index_uuid=$2
-      AND g.state IN ('ready','retiring')
-  ) THEN
+      AND g.index_uuid=$2 AND g.state IN ('active','ready','retiring');
+  named_only := physical_state IN ('ready','retiring');
+  -- Ready and retiring copies require their published Book view. A serving
+  -- Book attachment on an active copy can use the same keyed proof when the
+  -- view still identifies the current release and physical allocation.
+  IF named_only OR ($6 AND physical_state='active') THEN
     RETURN QUERY WITH child AS MATERIALIZED (
       SELECT d.*,semantic.discovery_read_domain(d.capture) AS domain
       FROM semantic.public_filter_read_definition d
@@ -5460,6 +5475,8 @@ BEGIN
         AND v.prefix=regexp_replace($1,'discovery-g[1-9][0-9]*$','')
         AND v.prefix||'discovery-g'||v.generation::text=$1 AND v.index_uuid=$2
         AND v.release_digest=c.release_digest AND ($4 IS NULL OR v.bootstrap=$4)
+        AND (named_only OR (v.incarnation=physical_incarnation AND (v.release_head,v.release_digest)=(
+          SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1)))
       JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,v.registration)
         AND r.physical_target=$1 AND r.consumer=CASE WHEN v.definition=$3 THEN $5
           ELSE semantic.public_filter_mixed_consumer_for_definition($5,$3,v.definition) END
@@ -5477,7 +5494,7 @@ BEGIN
       AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(proof.coverage_keys))
       AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(proof.registration,proof.generation))
     LIMIT 1;
-    RETURN;
+    IF FOUND OR named_only THEN RETURN; END IF;
   END IF;
   -- A pinned same-definition call already names the original. This also terminates
   -- the recursive lookups made by older native coverage implementations.

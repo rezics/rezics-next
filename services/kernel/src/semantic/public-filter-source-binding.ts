@@ -776,8 +776,9 @@ export type FreshPitTransfer = (
 const bookRankClaimPoints = 6 + DISCOVERY_BOOK_RANK_CUT_KEYS;
 const scopedBookRankClaimPoints = bookRankClaimPoints + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
 const scopedBookRankClaimKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-const bookAttachPoints = 25;
-const bookAttachKeys = 35;
+// An active Book attachment can spend the named proof before trying mixed coverage.
+const bookAttachPoints = 50;
+const bookAttachKeys = 70;
 function rankedBookPitClaim(scoped: boolean) {
   return {
     name: scoped ? 'semantic_open_scoped_book_pit_claim_v3' : 'semantic_open_ranked_book_pit_claim_v2',
@@ -4197,9 +4198,9 @@ export function createNativePublicFilterSourceBinding(
               : undefined;
           const statement = {
             name: workParts
-              ? 'semantic_attach_ranked_discovery_book_pit_v1'
+              ? 'semantic_attach_ranked_discovery_book_pit_v2'
               : discoveryBook
-                ? 'semantic_attach_discovery_book_request_pit_v3'
+                ? 'semantic_attach_discovery_book_request_pit_v4'
                 : independent
                   ? mixed
                     ? 'semantic_attach_mixed_request_pit_v1'
