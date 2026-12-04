@@ -3167,6 +3167,7 @@ export function createNativePublicFilterSourceBinding(
         covered: retained.covered,
         execution: retained.execution,
         cut,
+        custodyReceipt: retained,
         cost,
       };
     });
@@ -3178,7 +3179,7 @@ export function createNativePublicFilterSourceBinding(
   ): ReturnType<PublicFilterSourceBinding['join']> {
     const joined = await joinNativeCut(request, context, mode);
     if (joined.status !== 'joined') return joined;
-    const { cut: _cut, ...result } = joined;
+    const { cut: _cut, custodyReceipt: _custodyReceipt, ...result } = joined;
     return result;
   }
   function ownsSource(source: PublicFilterSource) {
@@ -4153,8 +4154,9 @@ export function createNativePublicFilterSourceBinding(
   ) {
     const input = structuredClone(request),
       deadline = context.deadline;
-    const joined = await joinNative({ queried: input.queried, execution: input.execution }, { deadline }, 'repair');
-    if (joined.status !== 'joined') return joined;
+    const exact = await joinNativeCut({ queried: input.queried, execution: input.execution }, { deadline }, 'repair');
+    if (exact.status !== 'joined') return exact;
+    const { cut: _cut, custodyReceipt, ...joined } = exact;
     let ackAttempted = false;
     const result = await run({ deadline }, async (cost, db) => {
       addCost(cost, joined.cost);
@@ -4377,6 +4379,7 @@ export function createNativePublicFilterSourceBinding(
                 bootstrap: input.bootstrap,
                 step: originalTerminal.step,
                 predecessor: originalTerminal.predecessor,
+                initialCustody: custodyReceipt,
                 confirm: (client: Pick<Pool, 'query'>) =>
                   confirmPublicFilterRepairTerminal(client, chain, originalTerminal, {
                     ...cut.row,

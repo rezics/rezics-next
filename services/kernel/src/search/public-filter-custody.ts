@@ -745,8 +745,19 @@ export async function readPublicFilterRepairSettlement(
         throw new TypeError('Settlement reader never dispatches writes');
       },
     };
-    // Resolve wide immutable release authority without holding Search's retained checkout.
-    const initial = await read(pool, input, context, meter);
+    const joinedCustody = retainedSourceTerminal?.initialCustody;
+    const sourceInitial =
+      allowance?.maintenance &&
+      !input.commitReceiverManifest &&
+      joinedCustody?.execution?.id === input.execution &&
+      joinedCustody.covered.observation === retainedSourceTerminal?.bootstrap &&
+      'representation' in joinedCustody.definition.capture &&
+      isDeepStrictEqual(joinedCustody.queried, input.queried)
+        ? joinedCustody
+        : undefined;
+    // The same invocation already opened Search for Source's exact native join.
+    // Reopen that receipt under the retained execution lock before using it.
+    const initial = sourceInitial ?? (await read(pool, input, context, meter));
     admit();
     const subjectPublication =
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
@@ -812,9 +823,14 @@ export async function readPublicFilterRepairSettlement(
         state.bootstrap !== retained.covered.observation ||
         stateRow.consumer_bootstrap !== state.bootstrap ||
         !isDeepStrictEqual(retained.definition, initial.definition) ||
-        !isDeepStrictEqual(retained.execution, initial.execution)
+        !isDeepStrictEqual(retained.execution, initial.execution) ||
+        (sourceInitial &&
+          (!isDeepStrictEqual(retained.queried, sourceInitial.queried) ||
+            !isDeepStrictEqual(retained.covered, sourceInitial.covered)))
       )
         throw new Failure('binding_mismatch');
+      if (sourceInitial && isReleaseReference(retained.definition.meaning.release))
+        await requireReleaseAuthority(raw, meter, retained.definition.meaning.digest);
       const work = decode<{
         bootstrap: { id: string; covered: unknown };
         execution: string;
