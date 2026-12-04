@@ -650,6 +650,12 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(combinedClose.reads.selected).toBe(1);
     expect(combinedClose.reads.selectedBatches).toBe(1);
     expect(combinedClose.reads.cursorBatches).toBe(1);
+    const verifyOnSnapshot = (page: typeof combinedPage) =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, (client) => page.revalidateOnSnapshot!(client));
+    const sameSnapshot = await observe(() => verifyOnSnapshot(combinedPage));
+    expect(sameSnapshot.result).toBe(true);
+    expect(sameSnapshot.reads.selectedBatches).toBe(1);
+    expect(sameSnapshot.reads.cursorBatches).toBe(1);
 
     const missingRoute = routeOf(missing)!;
     const [missingSubject] = await readRelationSubjects.run(f.db.admin, {
@@ -674,6 +680,7 @@ test('a shared Book keyword opening removes the provisional match read and still
     await adoptTag(missing);
     expect(await mixedOpening.result.revalidate()).toBe(false);
     expect(await combinedPage.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(combinedPage)).toBe(false);
     expect((await prepare(mixed, true)).matches).toEqual([true, true, false, true]);
 
     const searchSource = subjectSource(f.db.pool, f.config.routeKey);
@@ -775,6 +782,7 @@ test('a shared Book keyword opening removes the provisional match read and still
     await f.post(`/v1/definitions/releases/${original.digest}:activate`, { expected_head: changed.head });
     expect(await reactivated.revalidate()).toBe(false);
     expect(await beforeActivation.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(beforeActivation)).toBe(false);
     let changedAfterEvidence = false;
     const final = await runSearch(f.db.pool, false, async () => {
       const current = (await activeRelease(f.db.pool))!;
@@ -792,6 +800,7 @@ test('a shared Book keyword opening removes the provisional match read and still
     await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
     expect(await nativeBeforeHiddenTag.revalidate()).toBe(false);
+    expect(await verifyOnSnapshot(nativeBeforeHiddenTag)).toBe(false);
     await f.post(`/v1/subjects/${tag}:restore`, { reason: 'Restore the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
     expect((await prepare()).matches).toEqual([true, true]);

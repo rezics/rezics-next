@@ -25,7 +25,7 @@ import { discloseOwnerHits, type SearchDisclosureApplication } from './disclosur
 import { currentRelationProperties } from './current-filter-plan.ts';
 import { currentDiscoveryFilter } from './discovery-filter.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
-import { checkHits } from './disclosure/check.ts';
+import { checkHits, type BookKeywordClose } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
@@ -611,6 +611,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       throw new SearchOperationError('index_not_ready');
     }
     let deferred: { candidate: Candidate; reason: PredicateRefusal } | undefined;
+    let closeKeyword: BookKeywordClose | undefined;
     const checkedSubjects = new Map<Candidate, IndexedSubject>();
     for (const { currentFilter, group } of checks) {
       const hits = group.map((candidate) => {
@@ -649,8 +650,10 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ...(context.spoilerThreshold === undefined ? {} : { spoilerThreshold: context.spoilerThreshold }),
         ...(observeRelationRelease && { observeRelationRelease }),
         ...(openingRelationRelease && { openingRelationRelease }),
+        ...(mayDeferUnproven && page.readSummaries && page.retainLookahead && { retainBookKeywordClose: true }),
         ...(context.conceptFilter ? { conceptFilter: context.conceptFilter } : {}),
       });
+      closeKeyword = checked.bookKeywordClose ?? closeKeyword;
       // A changed credit cut retires this window; unavailable proof removes its candidate, never a positive match.
       if (creditChanged) throw new SearchOperationError('search_restart_required');
       if (checked.relationRejected || checked.textRejected) {
@@ -844,9 +847,13 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       ) {
         // Keep the entire matched native window, including any undisclosed suffix.
         // Only the selected prepared-card opening can carry this proof into FINAL.
-        opening.retainCandidateClose(async (client) =>
-          validateClose(await closeBookAnchors(client, anchorIds, context.deadline, closingBookPositions), true),
-        );
+        const keyword = closeKeyword;
+        opening.retainCandidateClose(async (client) => {
+          await validateClose(await closeBookAnchors(client, anchorIds, context.deadline, closingBookPositions), true);
+          // The keyword packet also binds nonmatches that can change the consumed prefix.
+          if (keyword && !(await keyword.onSnapshot(client))) refusePredicate('relation_unproven');
+        });
+        closeKeyword = undefined;
       } else {
         const finalAnchors = readAnchors
           ? await input.admitHomeRead(() =>
@@ -856,6 +863,8 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         await validateClose(finalAnchors, readAnchors !== undefined);
       }
     }
+    // Sparse/refill and stock presentation cannot hand evidence to the prepared page FINAL.
+    if (closeKeyword && !(await closeKeyword.now())) refusePredicate('relation_unproven');
   }
 }
 

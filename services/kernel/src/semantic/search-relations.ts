@@ -1117,9 +1117,10 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     deadline: number,
     sharedOpening: boolean,
     closingRelease?: BookKeywordReleaseCheck,
+    finalClient?: CommandTransaction,
   ) {
     // A composed caller with its own snapshot keeps the normal nested read contract.
-    if (currentReadSnapshot(pool)) {
+    if (!finalClient && currentReadSnapshot(pool)) {
       for (const cut of cuts) if (!(await cut.revalidate())) return false;
       return true;
     }
@@ -1131,30 +1132,32 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       group.some((cut) => cut.runtime.digest !== runtime.digest || cut.runtime.head !== runtime.head)
     )
       return false;
-    const current = await withReadTransaction(
-      pool,
-      async (tx) => {
-        const phase = bookKeywordPhase(tx);
-        if (sharedOpening) {
-          await readBookKeywordHeaders(
-            phase,
-            cuts.flatMap(({ input }) => input),
-          );
-          if (
-            group.length > 1 &&
-            new Set(group.map(({ partition }) => partition)).size === group.length &&
-            group.every(({ partition, ownerEpoch }) => {
-              const home = phase.owners.get(partition);
-              return home?.writeState === 'active' && home.movedTo === null && home.epoch === ownerEpoch;
-            })
-          )
-            await readBookKeywordClosingRows(phase, group);
-        }
-        for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
-        return true;
-      },
-      deadline,
-    );
+    const verify = async (tx: CommandTransaction) => {
+      const phase = bookKeywordPhase(tx);
+      if (sharedOpening) {
+        await readBookKeywordHeaders(
+          phase,
+          cuts.flatMap(({ input }) => input),
+        );
+        if (
+          group.length > 1 &&
+          new Set(group.map(({ partition }) => partition)).size === group.length &&
+          group.every(({ partition, ownerEpoch }) => {
+            const home = phase.owners.get(partition);
+            return home?.writeState === 'active' && home.movedTo === null && home.epoch === ownerEpoch;
+          })
+        )
+          await readBookKeywordClosingRows(phase, group);
+      }
+      for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
+      return true;
+    };
+    if (finalClient) {
+      if (!(await verify(finalClient))) return false;
+      const active = await activeRelease(finalClient);
+      return active?.digest === runtime.digest && active.head === runtime.head;
+    }
+    const current = await withReadTransaction(pool, verify, deadline);
     if (!current) return false;
     // Search will close both opening pins with a live read after all evidence groups have settled.
     if (
@@ -1212,6 +1215,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       matches: headers.map(({ id }) => matches.get(id)!),
       revalidate: () => revalidate(),
       revalidateBeforeReleaseCheck: revalidate,
+      revalidateOnSnapshot: (client) =>
+        withRequestDeadline(deadline, () => revalidateBookKeywordCuts(cuts, deadline, true, undefined, client)),
     };
   }
 

@@ -40,6 +40,8 @@ export type RetainedBookKeywordPage = Readonly<{
   revalidate(): Promise<boolean>;
   /** The caller must still observe and compare its opening activation before disclosure. */
   revalidateBeforeReleaseCheck?(check: BookKeywordReleaseCheck): Promise<boolean>;
+  /** The exact native opening can recheck its full cut and activation on the caller's FINAL snapshot. */
+  revalidateOnSnapshot?(client: AccessClient): Promise<boolean>;
 }>;
 
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */

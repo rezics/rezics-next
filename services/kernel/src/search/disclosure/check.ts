@@ -33,6 +33,7 @@ import {
   type RelationFacetMatch,
   type RelationFacetProbe,
   type SubjectSource,
+  type RetainedBookKeywordPage,
   type RetainedRelationFacetPage,
 } from '../source.ts';
 import { SearchOperationError } from '../operation-outcomes.ts';
@@ -56,6 +57,11 @@ export type CurrentRelationRelease = {
   release: FilterRelease;
   definitions?: Release;
 };
+
+export type BookKeywordClose = Readonly<{
+  now(): Promise<boolean>;
+  onSnapshot: NonNullable<RetainedBookKeywordPage['revalidateOnSnapshot']>;
+}>;
 
 /** No release permission survives foreign disclosure I/O. Missing/replaced releases withhold the window. */
 export async function withCurrentRelationRelease<T>(
@@ -220,6 +226,7 @@ export async function checkHits<NativeHit extends Hit>(
     /** The caller's text and presentation use only the catalogue term projection. */
     candidateTermsDeadline?: number;
     bookSourcePositions?: BookSourcePositions;
+    retainBookKeywordClose?: true;
   },
 ): Promise<{
   passed: { hit: NativeHit; subject: IndexedSubject }[];
@@ -230,6 +237,7 @@ export async function checkHits<NativeHit extends Hit>(
   relationRejected?: true;
   /** An eligible candidate has undecidable text; it cannot certify counts or a consumed continuation. */
   textRejected?: true;
+  bookKeywordClose?: BookKeywordClose;
 }> {
   const requestedConcurrency = options?.concurrency ?? 8;
   if (!Number.isSafeInteger(requestedConcurrency) || requestedConcurrency < 1)
@@ -740,23 +748,33 @@ export async function checkHits<NativeHit extends Hit>(
     bookPage?.revalidateBeforeReleaseCheck && observeRelease && releaseBefore
       ? bookPage.revalidateBeforeReleaseCheck({ opening: releaseBefore, observe: observeRelease })
       : bookPage?.revalidate();
-  if (sourceChanged || (retained && !(await retained.revalidate())) || (bookPage && !(await revalidateBookKeywords())))
+  const revalidateCurrent = async () => {
+    if (bookPage && !(await revalidateBookKeywords())) return false;
+    if (!observeRelease) return true;
+    const active = await observeRelease();
+    return active?.digest === releaseBefore!.digest && active.head === releaseBefore!.head;
+  };
+  const bookKeywordClose =
+    options?.retainBookKeywordClose &&
+    options.openingRelationRelease &&
+    bookPage?.revalidateOnSnapshot &&
+    !retained &&
+    !relationRejected &&
+    !textRejected &&
+    checked.some((entry) => entry !== undefined)
+      ? { now: revalidateCurrent, onSnapshot: bookPage.revalidateOnSnapshot }
+      : undefined;
+  if (
+    sourceChanged ||
+    (retained && !(await retained.revalidate())) ||
+    (!bookKeywordClose && !(await revalidateCurrent()))
+  )
     return {
       passed: [],
       dropped: hits.length,
       ...(outcomes ? { outcomes: hits.map(() => 'not_proven' as const) } : {}),
       relationRejected: true,
     };
-  if (observeRelease) {
-    const releaseAfter = await observeRelease();
-    if (releaseAfter?.digest !== releaseBefore!.digest || releaseAfter?.head !== releaseBefore!.head)
-      return {
-        passed: [],
-        dropped: hits.length,
-        ...(outcomes ? { outcomes: hits.map(() => 'not_proven' as const) } : {}),
-        relationRejected: true,
-      };
-  }
   const passed = checked.filter((entry) => entry !== undefined);
   return {
     passed,
@@ -765,5 +783,6 @@ export async function checkHits<NativeHit extends Hit>(
     ...(unprovenCandidates?.size ? { unprovenCandidates } : {}),
     ...(relationRejected ? { relationRejected: true } : {}),
     ...(textRejected ? { textRejected: true } : {}),
+    ...(bookKeywordClose ? { bookKeywordClose } : {}),
   };
 }
