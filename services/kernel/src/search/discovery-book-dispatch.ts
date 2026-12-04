@@ -1,13 +1,15 @@
 import type { PoolClient } from 'pg';
 import { DISCOVERY_BOOK_REFRESH_SPACING_MS } from './discovery-book-visibility.ts';
+import type { BookBirthIntent } from './discovery-copy-intent.ts';
 import type { AnyDiscoveryIndexAction } from './discovery-documents.ts';
 
 export type BookBirthWrite = {
   home: number;
   action: AnyDiscoveryIndexAction;
   body: string;
+  intent: BookBirthIntent;
   /** Retain this original's attempt under the physical session. False means its copy already covers it. */
-  retain(client: PoolClient, index: string): Promise<boolean>;
+  retain(client: PoolClient, index: string, freshAttempt?: string): Promise<boolean>;
 };
 export type BookBirthDisposition = 'ordinary' | 'covered' | 'refresh';
 type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;

@@ -5,6 +5,7 @@ import {
 } from './discovery-physical-admission.ts';
 import {
   retainDiscoveryCopyIntent,
+  retainFreshDiscoveryBookBirths,
   settleDiscoveryBookCopyGroups,
   settleDiscoveryBookCopyIntents,
   settleDiscoveryBookWithdrawal,
@@ -22,7 +23,7 @@ import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
-import { isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
+import { isPostgresServerError, isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
 import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credit-index.ts';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -733,10 +734,26 @@ export function createDiscoveryProjection(options: {
           if (!oneServingCopy) return ordinary;
           const results: PromiseSettledResult<BookBirthDisposition>[] = [];
           const pending: { write: BookBirthWrite; offset: number }[] = [];
-          // The session owns all selected homes. Each native intent is durable before the one external send.
+          let freshAttempts: ReadonlyMap<string, string> | undefined;
+          try {
+            freshAttempts = await retainFreshDiscoveryBookBirths(
+              client,
+              target,
+              writes.map(({ intent }) => intent),
+            );
+          } catch (error) {
+            // These errors prove the single statement aborted before any external write.
+            // A lost reply may have retained intents, so leave every original for native replay.
+            if (
+              !isPostgresTransactionAbort(error) &&
+              !(isPostgresServerError(error) && (error.code === '55P03' || error.code === '23514'))
+            )
+              throw error;
+          }
           for (const [offset, write] of writes.entries()) {
             try {
-              if (await write.retain(client, index)) pending.push({ write, offset });
+              if (await write.retain(client, index, freshAttempts?.get(write.intent.key.id)))
+                pending.push({ write, offset });
               else results[offset] = { status: 'fulfilled', value: 'covered' };
             } catch (reason) {
               results[offset] = { status: 'rejected', reason };
@@ -1077,16 +1094,32 @@ export function createDiscoveryProjection(options: {
     else {
       let deferred: { pending: Pending[]; needsRefresh: boolean } | void = undefined;
       const action = actions.length === 1 ? actions[0] : undefined;
-      if (birthOnly && action && custody.admission?.grouped()) {
+      if (
+        birthOnly &&
+        !repair &&
+        captureKey === null &&
+        action?.op === 'index' &&
+        action.document.owner === 'semantic' &&
+        custody.admission?.grouped()
+      ) {
         const index = discoveryIndexName(target.prefix, target.generation);
+        const key = parseDiscoveryDocumentKey(registry, action.id);
         const body = discoveryBulkBody(registry, index, [action], { writeAlias: `${index}-write` });
-        if (Buffer.byteLength(body) <= MAX_BOOK_BIRTH_ITEM_BYTES) {
+        if (
+          key.owner === 'semantic' &&
+          key.kind === 'schema:Book' &&
+          key.id === action.document.id &&
+          Buffer.byteLength(body) <= MAX_BOOK_BIRTH_ITEM_BYTES
+        ) {
           let retained: Pending[] = [];
           const result = await custody.admission.dispatch({
             action,
             body,
-            async retain(client, index) {
-              retained = (await prepare(client, index, true)).pending;
+            intent: { key, position: action.version, rankFilter: discoveryBookRankFilter(action.document) },
+            async retain(client, index, freshAttempt) {
+              retained = freshAttempt
+                ? [{ action, key, bookWriteAttempt: freshAttempt }]
+                : (await prepare(client, index, true)).pending;
               return retained.length > 0;
             },
           });

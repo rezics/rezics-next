@@ -13,6 +13,11 @@ function write(home: number): BookBirthWrite {
       document: { id: 'book-' + home },
     } as BookBirthWrite['action'],
     body: 'wire-' + home,
+    intent: {
+      key: { route: home * 16, id: 'book-' + home },
+      position: 2n,
+      rankFilter: { keywords: [], wordCount: [] },
+    },
     retain: async () => true,
   };
 }

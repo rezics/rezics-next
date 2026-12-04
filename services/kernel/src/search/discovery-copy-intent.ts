@@ -40,6 +40,17 @@ type DiscoveryCopy = {
   bookWriteAttempt: string | null;
 };
 
+const originalBookHadNoPreviousFilter = `EXISTS (
+  SELECT FROM semantic.subject s CROSS JOIN dbos.workflow_writer_fence_domain restore
+  WHERE (s.route,s.subject_id,s.type)=(b.route,b.source_id,'schema:Book') AND restore.singleton
+    AND s.book_birth_lineage=core.subject_retention_store_v1()||'/'||restore.restore_generation::text
+) AND NOT EXISTS (
+  SELECT FROM search.public_filter_repair_authority a
+  WHERE (a.physical_target,a.lane)=(b.physical_target,(b.route/16)%4) AND a.book_rank_floor>0
+) AND NOT EXISTS (
+  SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=b.physical_target
+)`;
+
 /** Take the copy high water under the physical writer's existing custody. A refusal
  * returns the original row in the same statement so callers can grade replay exactly. */
 export async function retainDiscoveryCopyIntent(
@@ -74,17 +85,11 @@ export async function retainDiscoveryCopyIntent(
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,
          CASE WHEN $5='schema:Book' AND NOT $8 THEN gen_random_uuid() END, $10::jsonb,
          CASE WHEN $12::boolean THEN (
-           SELECT $11::jsonb FROM semantic.subject s CROSS JOIN dbos.workflow_writer_fence_domain restore
-           WHERE (s.route,s.subject_id,s.type)=($1,$2,'schema:Book') AND restore.singleton
-             AND s.book_birth_lineage=core.subject_retention_store_v1()||'/'||restore.restore_generation::text
-             AND NOT EXISTS (
+           SELECT $11::jsonb FROM (VALUES ($1::integer,$2::uuid,$3||'discovery-g'||$4::bigint))
+             b(route,source_id,physical_target)
+           WHERE ${originalBookHadNoPreviousFilter} AND NOT EXISTS (
                SELECT FROM search.discovery_copy prior
                WHERE (prior.route,prior.source_id,prior.prefix,prior.generation,prior.kind)=($1,$2,$3,$4,$5))
-             AND NOT EXISTS (
-               SELECT FROM search.public_filter_repair_authority a
-               WHERE (a.physical_target,a.lane)=($3||'discovery-g'||$4::bigint,($1::integer/16)%4) AND a.book_rank_floor>0)
-             AND NOT EXISTS (
-               SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$3||'discovery-g'||$4::bigint)
          ) END)
        ON CONFLICT(route,source_id,prefix,generation,kind) DO UPDATE
        SET position=EXCLUDED.position,revision=GREATEST(copy.revision,EXCLUDED.revision),
@@ -125,6 +130,79 @@ export async function retainDiscoveryCopyIntent(
     ],
   );
   return rows[0];
+}
+
+export type BookBirthIntent = {
+  key: Pick<CopyKey, 'route' | 'id'>;
+  position: bigint;
+  rankFilter: BookRankFilter;
+};
+
+/** Insert first intents under the existing physical and home custody. Prior copies
+ * need the ordinary high-water and exact replay checks, with zero group mutations. */
+export async function retainFreshDiscoveryBookBirths(
+  client: Pick<PoolClient, 'query'>,
+  { prefix, generation }: CopyTarget,
+  births: readonly BookBirthIntent[],
+): Promise<ReadonlyMap<string, string> | undefined> {
+  const input = births.map(({ key, position, rankFilter }) => ({
+    route: key.route,
+    source_id: key.id,
+    position: String(position),
+    rank_filter: rankFilter,
+  }));
+  const { rows } = await client.query<{
+    admitted: boolean;
+    attempts: { id: string; attempt: string; position: string }[];
+  }>({
+    name: 'search_retain_fresh_discovery_book_births_v1',
+    text: `WITH requested AS MATERIALIZED (
+      SELECT i.*,$1||'discovery-g'||$2::bigint AS physical_target
+      FROM jsonb_to_recordset($3::jsonb) i(route integer,source_id uuid,position bigint,rank_filter jsonb)
+    ), fresh AS MATERIALIZED (
+      SELECT b.* FROM requested b WHERE NOT EXISTS (
+        SELECT FROM search.discovery_copy p
+        WHERE (p.route,p.source_id,p.prefix,p.generation,p.kind)=(b.route,b.source_id,$1,$2,'schema:Book')
+      )
+    ), lanes AS (
+      SELECT DISTINCT (route/16)%4 AS lane FROM fresh
+      WHERE (SELECT count(*) FROM fresh)=(SELECT count(*) FROM requested)
+    ), authority AS MATERIALIZED (
+      SELECT a.lane,a.book_rank_floor FROM search.public_filter_repair_authority a JOIN lanes USING (lane)
+      WHERE a.physical_target=$1||'discovery-g'||$2::bigint
+      ORDER BY a.lane FOR NO KEY UPDATE OF a NOWAIT
+    ), admission AS (
+      SELECT (SELECT count(*) FROM lanes)>0
+        AND ((SELECT count(*) FROM lanes)=1 OR (SELECT count(*) FROM lanes)=(SELECT count(*) FROM authority))
+        AS admitted
+    ), retained AS (
+      INSERT INTO search.discovery_copy
+        (route,source_id,prefix,generation,kind,position,book_write_attempt,book_rank_filter,book_rank_previous_filter)
+      SELECT b.route,b.source_id,$1,$2,'schema:Book',b.position,gen_random_uuid(),b.rank_filter,
+        CASE WHEN COALESCE(a.book_rank_floor,0)=0 AND ${originalBookHadNoPreviousFilter} THEN $4::jsonb END
+      FROM fresh b LEFT JOIN authority a ON a.lane=(b.route/16)%4
+      WHERE (SELECT admitted FROM admission)
+      ORDER BY (b.route/16)%4,b.route,b.source_id
+      ON CONFLICT (route,source_id,prefix,generation,kind) DO NOTHING
+      RETURNING source_id::text AS id,book_write_attempt::text AS attempt,position::text AS position
+    )
+    SELECT admitted,COALESCE((SELECT jsonb_agg(to_jsonb(r)) FROM retained r),'[]'::jsonb) AS attempts
+    FROM admission`,
+    values: [prefix, generation, JSON.stringify(input), JSON.stringify(absentBookRankFilter)],
+  });
+  const receipt = rows[0];
+  if (receipt?.admitted === false && receipt.attempts.length === 0) return undefined;
+  if (receipt?.admitted !== true || receipt.attempts.length !== births.length)
+    throw new Error('Discovery Book birth intent receipt is incomplete');
+  const attempts = new Map(receipt.attempts.map((entry) => [entry.id, entry]));
+  return new Map(
+    input.map(({ source_id, position }) => {
+      const entry = attempts.get(source_id);
+      if (entry?.position !== position || !entry.attempt)
+        throw new Error('Discovery Book birth intent receipt changed');
+      return [source_id, entry.attempt];
+    }),
+  );
 }
 
 /** The caller holds physical writer custody and has qualified the visible effect.
