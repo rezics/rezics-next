@@ -4,6 +4,7 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
+import { prepareBookCardPublication, type BookCardPublication } from '../../src/semantic/book-card-publication.ts';
 import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
 import openingFloors from '../../src/semantic/list-presentation-opening-floors.sql';
@@ -15,6 +16,7 @@ import selectedCandidates from '../../src/semantic/slots-read-global-candidates.
 import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
 import provenance from '../../src/semantic/list-presentation-provenance.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts, relationSlotForApi } from '../../src/semantic/item.ts';
 import { writeFacts } from '../../src/semantic/subject.ts';
@@ -29,6 +31,7 @@ import {
 } from '../../src/semantic/copy-work-application.ts';
 import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import { openPublishedBookList } from '../../src/semantic/list-presentation.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
@@ -332,6 +335,51 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(sharedReads.some(({ statement }) => statement === openingFloors.sql)).toBe(false);
       expect(shared.nativeClose!().provisional).toEqual(stock.nativeClose!().provisional);
       expect(await shared.finish()).toEqual(await stock.finish());
+      const originals = [book, lookahead];
+      const evidence = createSemanticCopyWorkEvidencePort();
+      const ordinaryList = await prepareListPresentationFacts(deps, originals, options);
+      await f.pool.query(
+        'CREATE TEMP TABLE prepared_book_card_fixture (original uuid PRIMARY KEY, payload text NOT NULL)',
+      );
+      for (const original of originals) {
+        const card = await prepareBookCardPublication(deps, original, options, evidence);
+        expect(card).toBeDefined();
+        await f.pool.query('INSERT INTO prepared_book_card_fixture VALUES ($1,$2)', [original, JSON.stringify(card)]);
+      }
+      const { rows: stored } = await f.pool.query<{ original: string; payload: string }>(
+        'SELECT original, payload FROM prepared_book_card_fixture WHERE original=ANY($1::uuid[])',
+        [originals],
+      );
+      const storedByOriginal = new Map(
+        stored.map(({ original, payload }) => [original, JSON.parse(payload) as BookCardPublication]),
+      );
+      const beforeOpenPublication = trace.records.length;
+      const publications = originals.map((original, index) => {
+        const card = storedByOriginal.get(original)!;
+        expect(card.original).toBe(original);
+        expect(card.coverState).toBe('available');
+        expect(card.summary).toEqual(stockSummaries.get(original));
+        expect(openPublishedBookList(deps, [originals[1 - index]!], options, evidence, card.list)).toBeUndefined();
+        expect(
+          openPublishedBookList(deps, [original], { ...options, languages: ['fr'] }, evidence, card.list),
+        ).toBeUndefined();
+        const publication = openPublishedBookList(deps, [original], options, evidence, card.list);
+        expect(publication).toBeDefined();
+        return publication!;
+      });
+      expect(trace.records).toHaveLength(beforeOpenPublication);
+      const validatePublications = async () => {
+        const checks = await Promise.all(publications.map((publication) => publication.prepare()));
+        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, async (client) => {
+          const results: boolean[] = [];
+          for (const check of checks) results.push(await check(client));
+          return results;
+        });
+      };
+      expect(await validatePublications()).toEqual([true, true]);
+      expect(new Map(publications.flatMap((publication) => [...publication.provisional]))).toEqual(
+        await ordinaryList.finish(),
+      );
       const stockPrefixStart = trace.records.length;
       await readSubjectSummaries(deps, [lookahead, book], options);
       const leanStart = trace.records.length;
@@ -352,11 +400,13 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect((await fenceEditor(true)).rowCount).toBe(1);
       expect(await shared.finish()).toBeNull();
       expect(await stock.finish()).toBeNull();
+      expect((await validatePublications())[0]).toBe(false);
       await fenceEditor(false);
       expect(await shared.finish()).toEqual(await stock.finish());
       await f.hide(author);
       expect(await shared.finish()).toBeNull();
       expect(await stock.finish()).toBeNull();
+      expect((await validatePublications())[0]).toBe(false);
       await f.hide(lookahead);
       const promoted = await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 });
       expect(promoted.lookahead).toBeUndefined();

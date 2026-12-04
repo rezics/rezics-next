@@ -15,6 +15,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import type {
   CopyWorkIndexedStatement,
   CopyWorkListFact,
+  CopyWorkListNativeClose,
   CopyWorkListOpening,
   CopyWorkListPresentationDependencies,
   CopyWorkListPresentationOptions,
@@ -756,6 +757,339 @@ type AccountOpening = {
   observation: Awaited<ReturnType<typeof readSelectionOwners>>;
 };
 
+async function observeListMappings(deps: Dependencies, ids: readonly string[]) {
+  return deps.coLocatedHomes
+    ? observeIdentityMappingsForRecheck(deps.pool, ids)
+    : { basis: null, mappings: await readIdentityMappings(deps.pool, ids) };
+}
+
+type ListMappingObservation = Awaited<ReturnType<typeof observeListMappings>>;
+
+async function observeListRelatedMappings(deps: Dependencies, ids: string[]) {
+  const observations: ListMappingObservation[] = [];
+  for (const group of pages(ids)) observations.push(await observeListMappings(deps, group));
+  return observations;
+}
+
+type ListCloseObservation = {
+  valid: string[];
+  admitted: string[];
+  terminals: string[];
+  relatedIds: string[];
+  itemIds: string[];
+  allFinalIds: string[];
+  admittedTerminals: Set<string>;
+  guard: MappingGuard | undefined;
+  openingLineage: string | null;
+  sharedHeaders: boolean;
+  onePage: boolean;
+  originalMapping: ListMappingObservation;
+  itemObservations: ListMappingObservation[];
+  sources: Map<string, SubjectObservation | null>;
+  subjects: Map<string, SubjectObservation | null>;
+  related: Map<string, SubjectObservation | null>;
+  accountIds: string[];
+  authorStates: Map<string, Account>;
+  sourceTuples: SourceFenceTuple[];
+  fences: Map<string, SourceFence>;
+  result: CopyWorkListPresentationResult;
+};
+
+function visitListPresentation(
+  deps: Dependencies,
+  active: { digest: string; head: number; release: Release },
+  workPlan: ReturnType<typeof createListWorkPlanner> | undefined,
+  observed: ListCloseObservation,
+  canShareBookClose: boolean,
+  published = false,
+): CopyWorkListPresentationVisit {
+  const {
+    valid,
+    admitted,
+    terminals,
+    relatedIds,
+    itemIds,
+    allFinalIds,
+    admittedTerminals,
+    guard,
+    openingLineage,
+    sharedHeaders,
+    onePage,
+    originalMapping,
+    itemObservations,
+    sources,
+    subjects,
+    related,
+    accountIds,
+    authorStates,
+    sourceTuples,
+    fences,
+    result,
+  } = observed;
+  const finish = (native?: NativeListClose) =>
+    withListPresentationRead(deps.deadline, async () => {
+      // Each role is compared to its original observation across the complete two collections.
+      const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
+      let unchanged = false;
+      let closingLineage: string | null = null;
+      const coveredHomes = new Set(closingGuard?.homes.map(({ home }) => home));
+      const terminalsReadAtOpen = terminals.every(
+        (id) => admittedTerminals.has(id) && coveredHomes.has(partitionOf(routeOf(id)!)),
+      );
+      const changedMapping = Symbol('changed list identity mapping');
+      if (!onePage && !equal(originalMapping, await observeListMappings(deps, admitted))) return null;
+      // An original that is also a terminal has one native header and one subject:read
+      // decision on this snapshot. Recheck it with its facts, including visibility and
+      // security revision. Derived Access adapters retain their independent callbacks.
+      const finalOriginals = sharedHeaders ? undefined : await observeSubjects(deps, valid, active.release, false);
+      const finalSubjects = await observeSubjects(
+        deps,
+        onePage ? allFinalIds : sharedHeaders ? [...new Set([...valid, ...terminals])] : terminals,
+        active.release,
+        sharedHeaders ? new Set(terminals) : true,
+        {
+          workPlan,
+          native,
+          ...(!published &&
+            onePage &&
+            terminalsReadAtOpen && {
+              reuseFacts: () =>
+                unchanged && openingLineage !== null && openingLineage === closingLineage ? subjects : undefined,
+            }),
+          ...(onePage
+            ? {
+                ...(closingGuard
+                  ? {
+                      ...(itemIds.length === 0
+                        ? {
+                            readInput: async (
+                              client: AccessClient,
+                              homes: number[],
+                              routes: number[],
+                              ids: string[],
+                            ) => {
+                              const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
+                              unchanged = page.same;
+                              closingLineage = page.lineage;
+                              return page;
+                            },
+                          }
+                        : {
+                            readHomes: async (client: AccessClient, homes: number[]) => {
+                              const checked = await readGuardedListHomes(client, homes, closingGuard);
+                              unchanged = checked.same;
+                              closingLineage = checked.lineage;
+                              return checked.rows;
+                            },
+                          }),
+                    }
+                  : {}),
+                labels: new Set(relatedIds),
+                beforeHeaders: async (client) => {
+                  if (published && openingLineage !== closingLineage) throw changedMapping;
+                  // Uncovered or changed source evidence and related item identities are read on this closing snapshot.
+                  if (
+                    !unchanged &&
+                    !equal(originalMapping, await observeListIdentityMappingsInSnapshot(client, admitted))
+                  )
+                    throw changedMapping;
+                  if (
+                    itemIds.length &&
+                    !equal(itemObservations[0], await observeListIdentityMappingsInSnapshot(client, itemIds))
+                  )
+                    throw changedMapping;
+                },
+              }
+            : {}),
+        },
+      ).catch((error: unknown) => {
+        if (error === changedMapping) return null;
+        throw error;
+      });
+      if (!finalSubjects) return null;
+      for (const [id, subject] of subjects) {
+        const observed = finalSubjects.get(id);
+        if (subject && observed?.basis === subject.basis) {
+          // Headers and slot inputs already matched on the closing snapshot.
+          // Compare the freshly read provenance without serializing the reused bodies.
+          if (
+            subject.selected.length !== observed.selected.length ||
+            subject.selected.some(({ origin }, index) => !equal(origin, observed.selected[index]!.origin))
+          )
+            return null;
+        } else if (!observed || observed.labels === undefined) {
+          if (!equal(subject, observed)) return null;
+        } else {
+          const { labels: _labels, ...facts } = observed;
+          if (!equal(subject, facts)) return null;
+        }
+      }
+      for (const [id, source] of sources)
+        if (!equal(source?.header ?? null, (finalOriginals ?? finalSubjects).get(id)?.header ?? null)) return null;
+      if (onePage) {
+        for (const [id, initial] of related) {
+          const current = finalSubjects.get(id);
+          if (!equal(initial?.header ?? null, current?.header ?? null) || !equal(initial?.labels, current?.labels))
+            return null;
+        }
+      } else if (
+        !equal(itemObservations, await observeListRelatedMappings(deps, itemIds)) ||
+        !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, { labels: true }))])
+      )
+        return null;
+      // The account-only observation can read the active pointer on that same native cut.
+      const current = await readSelectionOwners(deps, accountIds, sourceTuples, active, native?.client);
+      if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
+        return null;
+      if (current.releaseMatches === false) return null;
+      if (current.releaseMatches === null) {
+        const finalActive = native ? await readListReleasePointer(native.client) : await observeListRelease(deps);
+        if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
+      }
+      return result;
+    });
+  return {
+    async finish() {
+      return structuredClone(await finish());
+    },
+    ...(canShareBookClose && {
+      nativeClose() {
+        return {
+          provisional: structuredClone(result),
+          async prepare() {
+            const prepared = await prepareListSubjectAccess(deps, allFinalIds);
+            return async (client: AccessClient) => (await finish({ ...prepared, client })) !== null;
+          },
+        };
+      },
+    }),
+  };
+}
+
+type BookListPublication = {
+  format: 1;
+  digest: string;
+  head: number;
+  languages: readonly string[];
+  workContext: boolean;
+  observation: Omit<
+    ListCloseObservation,
+    'admittedTerminals' | 'sources' | 'subjects' | 'related' | 'authorStates' | 'sourceTuples' | 'fences' | 'result'
+  > & {
+    admittedTerminals: string[];
+    sources: [string, SubjectObservation | null][];
+    subjects: [string, SubjectObservation | null][];
+    related: [string, SubjectObservation | null][];
+    authorStates: [string, Account][];
+    result: Parameters<CopyWorkListPresentationResult['set']>[];
+  };
+};
+
+const bookListPublicationBytes = 256 * 1024;
+
+/** Prepare the full List result and its closing inputs for trusted Book publication storage. */
+export async function prepareBookListPublication(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+): Promise<string | undefined> {
+  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
+  let publication: BookListPublication | undefined;
+  const visit = await prepareListPresentation(
+    deps,
+    originals,
+    options,
+    evidence,
+    undefined,
+    undefined,
+    ({ digest, head }, languages, workContext, observation) => {
+      const { admittedTerminals, sources, subjects, related, authorStates, sourceTuples, fences, result, ...rest } =
+        observation;
+      if (sourceTuples.length || fences.size) return;
+      publication = {
+        format: 1,
+        digest,
+        head,
+        languages,
+        workContext,
+        observation: {
+          ...rest,
+          admittedTerminals: [...admittedTerminals],
+          sources: [...sources],
+          subjects: [...subjects],
+          related: [...related],
+          authorStates: [...authorStates],
+          result: [...result],
+        },
+      };
+    },
+  );
+  if (!publication || !(await visit.finish())) return;
+  const payload = json(publication);
+  if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+}
+
+/** Open the exact original-keyed publication. Its payload remains provisional until native close. */
+export function openPublishedBookList(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+  payload: string,
+): CopyWorkListNativeClose | undefined {
+  if (
+    deps.actor.kind !== 'anonymous' ||
+    !deps.coLocatedHomes ||
+    !deps.access?.prepareReadDecisions ||
+    accessRoot(deps.access) !== deps.access ||
+    Buffer.byteLength(payload) > bookListPublicationBytes
+  )
+    return;
+  let record: BookListPublication;
+  try {
+    record = JSON.parse(payload) as BookListPublication;
+  } catch {
+    return;
+  }
+  const { languages } = evidence.validateHitOptions(options);
+  if (
+    record?.format !== 1 ||
+    !Number.isSafeInteger(record.head) ||
+    !equal(record.observation?.valid, originals) ||
+    !record.observation.onePage ||
+    !record.observation.sharedHeaders ||
+    !record.observation.guard ||
+    !record.observation.openingLineage ||
+    !equal(record.languages, languages ?? []) ||
+    record.workContext !== (options.workContext === true)
+  )
+    return;
+  const release = verifiedBaseRelease(record.digest);
+  if (!release) return;
+  const { admittedTerminals, sources, subjects, related, authorStates, result, ...rest } = record.observation;
+  const active = { release, digest: record.digest, head: record.head };
+  const workPlan = record.workContext ? createListWorkPlanner(release, active.digest, evidence) : undefined;
+  return visitListPresentation(
+    deps,
+    active,
+    workPlan,
+    {
+      ...rest,
+      admittedTerminals: new Set(admittedTerminals),
+      sources: new Map(sources),
+      subjects: new Map(subjects),
+      related: new Map(related),
+      authorStates: new Map(authorStates),
+      sourceTuples: [],
+      fences: new Map(),
+      result: new Map(result),
+    },
+    true,
+    true,
+  ).nativeClose!();
+}
+
 /** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */
 async function prepareListPresentation(
   deps: Dependencies,
@@ -764,6 +1098,12 @@ async function prepareListPresentation(
   evidence: CopyWorkSearchEvidencePort,
   preparedOpening?: Awaited<ReturnType<typeof readListOpening>>,
   accountOpening?: AccountOpening,
+  retain?: (
+    active: { digest: string; head: number },
+    languages: readonly string[],
+    workContext: boolean,
+    observation: ListCloseObservation,
+  ) => void,
 ): Promise<CopyWorkListPresentationVisit> {
   if (!Array.isArray(originals) || originals.length > 100 || originals.some((id) => typeof id !== 'string'))
     throw new RangeError('List presentation accepts at most 100 raw original IDs');
@@ -796,11 +1136,7 @@ async function prepareListPresentation(
       sources,
     } = preparedOpening ?? (await readListOpening(deps, valid, workContextRequested, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
-    const mapSubjects = async (ids: readonly string[]) =>
-      deps.coLocatedHomes
-        ? observeIdentityMappingsForRecheck(deps.pool, ids)
-        : { basis: null, mappings: await readIdentityMappings(deps.pool, ids) };
-    const originalMapping = observedMapping ?? (await mapSubjects(admitted));
+    const originalMapping = observedMapping ?? (await observeListMappings(deps, admitted));
     const mapping = originalMapping.mappings;
     if (mapping.some((value) => value.state === 'pending' || value.state === 'unavailable')) unready();
     const terminals = [...new Set(mapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : [])))];
@@ -878,12 +1214,7 @@ async function prepareListPresentation(
       ),
     );
     const itemIds = [...new Set([...[...workDrafts.values()].flatMap(listWorkTargets), ...genericItemIds])];
-    const collectItemMappings = async () => {
-      const observations: Awaited<ReturnType<typeof mapSubjects>>[] = [];
-      for (const group of pages(itemIds)) observations.push(await mapSubjects(group));
-      return observations;
-    };
-    const itemObservations = await collectItemMappings();
+    const itemObservations = await observeListRelatedMappings(deps, itemIds);
     const itemMapping = itemObservations.flatMap((page) => page.mappings);
     if (
       itemMapping.some(
@@ -969,126 +1300,6 @@ async function prepareListPresentation(
     }
     const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
     const onePage = nativeSnapshot && allFinalIds.length <= 100;
-    const finish = (native?: NativeListClose) =>
-      withListPresentationRead(deps.deadline, async () => {
-        // Each role is compared to its original observation across the complete two collections.
-        const closingGuard = guard && !identitySourceSupportJob() ? guard : undefined;
-        let unchanged = false;
-        let closingLineage: string | null = null;
-        const coveredHomes = new Set(closingGuard?.homes.map(({ home }) => home));
-        const terminalsReadAtOpen = terminals.every(
-          (id) => admittedTerminals.has(id) && coveredHomes.has(partitionOf(routeOf(id)!)),
-        );
-        const changedMapping = Symbol('changed list identity mapping');
-        if (!onePage && !equal(originalMapping, await mapSubjects(admitted))) return null;
-        // An original that is also a terminal has one native header and one subject:read
-        // decision on this snapshot. Recheck it with its facts, including visibility and
-        // security revision. Derived Access adapters retain their independent callbacks.
-        const finalOriginals = sharedHeaders ? undefined : await observeSubjects(deps, valid, active.release, false);
-        const finalSubjects = await observeSubjects(
-          deps,
-          onePage ? allFinalIds : sharedHeaders ? [...new Set([...valid, ...terminals])] : terminals,
-          active.release,
-          sharedHeaders ? new Set(terminals) : true,
-          {
-            workPlan,
-            native,
-            ...(onePage &&
-              terminalsReadAtOpen && {
-                reuseFacts: () =>
-                  unchanged && openingLineage !== null && openingLineage === closingLineage ? subjects : undefined,
-              }),
-            ...(onePage
-              ? {
-                  ...(closingGuard
-                    ? {
-                        ...(itemIds.length === 0
-                          ? {
-                              readInput: async (
-                                client: AccessClient,
-                                homes: number[],
-                                routes: number[],
-                                ids: string[],
-                              ) => {
-                                const page = await readGuardedListInput(client, homes, routes, ids, closingGuard);
-                                unchanged = page.same;
-                                closingLineage = page.lineage;
-                                return page;
-                              },
-                            }
-                          : {
-                              readHomes: async (client: AccessClient, homes: number[]) => {
-                                const checked = await readGuardedListHomes(client, homes, closingGuard);
-                                unchanged = checked.same;
-                                closingLineage = checked.lineage;
-                                return checked.rows;
-                              },
-                            }),
-                      }
-                    : {}),
-                  labels: new Set(relatedIds),
-                  beforeHeaders: async (client) => {
-                    // Uncovered or changed source evidence and related item identities are read on this closing snapshot.
-                    if (
-                      !unchanged &&
-                      !equal(originalMapping, await observeListIdentityMappingsInSnapshot(client, admitted))
-                    )
-                      throw changedMapping;
-                    if (
-                      itemIds.length &&
-                      !equal(itemObservations[0], await observeListIdentityMappingsInSnapshot(client, itemIds))
-                    )
-                      throw changedMapping;
-                  },
-                }
-              : {}),
-          },
-        ).catch((error: unknown) => {
-          if (error === changedMapping) return null;
-          throw error;
-        });
-        if (!finalSubjects) return null;
-        for (const [id, subject] of subjects) {
-          const observed = finalSubjects.get(id);
-          if (subject && observed?.basis === subject.basis) {
-            // Headers and slot inputs already matched on the closing snapshot.
-            // Compare the freshly read provenance without serializing the reused bodies.
-            if (
-              subject.selected.length !== observed.selected.length ||
-              subject.selected.some(({ origin }, index) => !equal(origin, observed.selected[index]!.origin))
-            )
-              return null;
-          } else if (!observed || observed.labels === undefined) {
-            if (!equal(subject, observed)) return null;
-          } else {
-            const { labels: _labels, ...facts } = observed;
-            if (!equal(subject, facts)) return null;
-          }
-        }
-        for (const [id, source] of sources)
-          if (!equal(source?.header ?? null, (finalOriginals ?? finalSubjects).get(id)?.header ?? null)) return null;
-        if (onePage) {
-          for (const [id, initial] of related) {
-            const current = finalSubjects.get(id);
-            if (!equal(initial?.header ?? null, current?.header ?? null) || !equal(initial?.labels, current?.labels))
-              return null;
-          }
-        } else if (
-          !equal(itemObservations, await collectItemMappings()) ||
-          !equal([...related], [...(await observeSubjects(deps, relatedIds, active.release, false, { labels: true }))])
-        )
-          return null;
-        // The account-only observation can read the active pointer on that same native cut.
-        const current = await readSelectionOwners(deps, accountIds, sourceTuples, active, native?.client);
-        if (!equal(entries(authorStates), entries(current.states)) || !equal([...fences], [...current.fences]))
-          return null;
-        if (current.releaseMatches === false) return null;
-        if (current.releaseMatches === null) {
-          const finalActive = native ? await readListReleasePointer(native.client) : await observeListRelease(deps);
-          if (finalActive?.digest !== active.digest || finalActive.head !== active.head) return null;
-        }
-        return result;
-      });
     const canShareBookClose =
       onePage &&
       deps.actor.kind === 'anonymous' &&
@@ -1096,22 +1307,38 @@ async function prepareListPresentation(
       terminals.every((id) => subjects.get(id)?.header.type === 'schema:Book') &&
       sourceTuples.length === 0 &&
       accountIds.length <= 100;
-    return {
-      async finish() {
-        return structuredClone(await finish());
-      },
-      ...(canShareBookClose && {
-        nativeClose() {
-          return {
-            provisional: structuredClone(result),
-            async prepare() {
-              const prepared = await prepareListSubjectAccess(deps, allFinalIds);
-              return async (client: AccessClient) => (await finish({ ...prepared, client })) !== null;
-            },
-          };
-        },
-      }),
+    const observation: ListCloseObservation = {
+      valid,
+      admitted,
+      terminals,
+      relatedIds,
+      itemIds,
+      allFinalIds,
+      admittedTerminals,
+      guard,
+      openingLineage,
+      sharedHeaders,
+      onePage,
+      originalMapping,
+      itemObservations,
+      sources,
+      subjects,
+      related,
+      accountIds,
+      authorStates,
+      sourceTuples,
+      fences,
+      result,
     };
+    if (
+      retain &&
+      canShareBookClose &&
+      guard &&
+      openingLineage !== null &&
+      input.every((id) => result.get(id)?.id === id)
+    )
+      retain(active, languages ?? [], workContextRequested, observation);
+    return visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
   });
 }
 
