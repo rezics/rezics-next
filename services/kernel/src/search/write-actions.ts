@@ -285,6 +285,63 @@ async function verifyDiscoveryBookWinners(
   }
 }
 
+/** Validate the entire positional reply before releasing any home to its refresh.
+ * A valid conflict still needs the same exact winner proof as a successful index. */
+export async function writeDiscoveryBookBirthItems(
+  search: OpenSearch,
+  index: string,
+  uuid: string,
+  entries: readonly { action: AnyDiscoveryIndexAction; body: string }[],
+): Promise<(IndexWriteError | undefined)[]> {
+  if (!search.bulkRaw) throw new TypeError('Discovery requires the native exact-version transport');
+  const response = await search.bulkRaw<unknown>(entries.map(({ body }) => body).join(''), {
+    query: { refresh: 'false', require_alias: true, wait_for_active_shards: 'all' },
+  });
+  if (!isRecord(response) || typeof response.errors !== 'boolean' || !Array.isArray(response.items))
+    return writeError([response]);
+  const items: unknown[] = response.items;
+  if (items.length !== entries.length) return writeError(items);
+  let hasErrors = false;
+  const failures = entries.map(({ action }, i) => {
+    const item = items[i];
+    if (!isRecord(item) || Object.keys(item).length !== 1 || !isRecord(item.index)) return writeError(items);
+    const result = item.index;
+    if (action.op !== 'index' || result._id !== action.id || result._index !== index) return writeError(items);
+    if (result.error === undefined) {
+      validateBulkResponse({ errors: false, items: [item] }, index, [action], true);
+      return;
+    }
+    hasErrors = true;
+    if (
+      !isRecord(result.error) ||
+      (result.error.index !== undefined && result.error.index !== index) ||
+      (result.error.index_uuid !== undefined && result.error.index_uuid !== uuid)
+    )
+      return writeError(items);
+    if (result.status === 409) {
+      validateBulkResponse({ errors: true, items: [item] }, index, [action], true);
+      return;
+    }
+    // A native item failure carries its status and exception, without any success receipt.
+    if (
+      !safeInteger(result.status, 400) ||
+      result.status > 599 ||
+      typeof result.error.type !== 'string' ||
+      !result.error.type ||
+      result.error.type === 'version_conflict_engine_exception' ||
+      typeof result.error.reason !== 'string' ||
+      !result.error.reason ||
+      ['_version', 'result', '_shards', '_seq_no', '_primary_term', 'forced_refresh'].some((k) =>
+        Object.hasOwn(result, k),
+      )
+    )
+      return writeError(items);
+    return new IndexWriteError([item]);
+  });
+  if (response.errors !== hasErrors) return writeError(items);
+  return failures;
+}
+
 /** Native mixed writer. Only the original Book birth relay can defer the visibility proof. */
 export async function writeDiscoveryActions(
   search: OpenSearch,

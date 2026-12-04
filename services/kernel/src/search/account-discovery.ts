@@ -11,6 +11,13 @@ import {
   settleDiscoveryCopyIntent,
   type BookCopySettlement,
 } from './discovery-copy-intent.ts';
+import {
+  createBookBirthAdmission,
+  MAX_BOOK_BIRTH_ITEM_BYTES,
+  type BookBirthAdmission,
+  type BookBirthDisposition,
+  type BookBirthWrite,
+} from './discovery-book-dispatch.ts';
 import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
@@ -33,6 +40,7 @@ import type { SubjectListingSource } from './source.ts';
 import { SearchUnavailableError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import { createNativeDiscoveryRegistry } from './discovery-hydration.ts';
 import {
+  discoveryBulkBody,
   discoveryDocumentActions,
   discoveryDocumentId,
   hasDiscoveryDocumentFormat,
@@ -52,6 +60,7 @@ import {
 import { createDiscoveryBookRefresh } from './discovery-book-visibility.ts';
 import {
   writeDiscoveryActions,
+  writeDiscoveryBookBirthItems,
   validateRefreshResponse,
   validateDiscoveryWriteReceipt,
   verifyDiscoveryBookBirthGroups,
@@ -712,6 +721,53 @@ export function createDiscoveryProjection(options: {
       throw error;
     }
   }
+  async function dispatchBookBirths(writes: BookBirthWrite[]): Promise<PromiseSettledResult<BookBirthDisposition>[]> {
+    const ordinary = writes.map(() => ({ status: 'fulfilled', value: 'ordinary' }) as const);
+    if (new Set(writes.map(({ action }) => action.id)).size !== writes.length) return ordinary;
+    try {
+      return await withPhysicalDiscoveryTarget(
+        pool,
+        search,
+        target,
+        async (client, index, oneServingCopy) => {
+          if (!oneServingCopy) return ordinary;
+          const results: PromiseSettledResult<BookBirthDisposition>[] = [];
+          const pending: { write: BookBirthWrite; offset: number }[] = [];
+          // The session owns all selected homes. Each native intent is durable before the one external send.
+          for (const [offset, write] of writes.entries()) {
+            try {
+              if (await write.retain(client, index)) pending.push({ write, offset });
+              else results[offset] = { status: 'fulfilled', value: 'covered' };
+            } catch (reason) {
+              results[offset] = { status: 'rejected', reason };
+            }
+          }
+          if (pending.length) {
+            const failed = await writeDiscoveryBookBirthItems(
+              search,
+              index,
+              target.uuid,
+              pending.map(({ write }) => write),
+            );
+            for (const [i, { offset }] of pending.entries()) {
+              const reason = failed[i];
+              results[offset] = reason ? { status: 'rejected', reason } : { status: 'fulfilled', value: 'refresh' };
+            }
+          }
+          return results;
+        },
+        false,
+        undefined,
+        writes.map(({ home }) => home),
+        true,
+      );
+    } catch (error) {
+      // The try-lock refuses before any intent or physical send. Each home can use ordinary admission.
+      if (error instanceof DiscoveryBookHomesBusy) return ordinary;
+      throw error;
+    }
+  }
+
   const metadataProducers = options.metadataProducers ?? {};
   let metadataPopulationOwners: Promise<ReadonlySet<string>> | undefined;
   let documentMapping: Promise<void> | undefined;
@@ -827,7 +883,12 @@ export function createDiscoveryProjection(options: {
     actions: readonly Action[],
     repair: boolean,
     captureKey: ((id: string) => Key) | null,
-    custody: { held?: HeldDiscoveryTarget; ordinaryHome?: number; births?: ReadonlySet<string> } = {},
+    custody: {
+      held?: HeldDiscoveryTarget;
+      ordinaryHome?: number;
+      births?: ReadonlySet<string>;
+      admission?: BookBirthAdmission;
+    } = {},
   ) {
     const { held, ordinaryHome, births } = custody;
     const context = held?.context;
@@ -855,7 +916,7 @@ export function createDiscoveryProjection(options: {
       if (!(await settleDiscoveryBookCopyIntents(client, target, entries)))
         throw new SearchUnavailableError('Discovery write intent changed before settlement');
     };
-    const apply = async (client: PoolClient, index: string, oneServingCopy = false) => {
+    const prepare = async (client: PoolClient, index: string, oneServingCopy: boolean) => {
       const pending: Pending[] = [];
       const withdrawals = new Map<Action, DiscoveryDocumentKey>();
       for (const action of actions) {
@@ -926,6 +987,10 @@ export function createDiscoveryProjection(options: {
         }
         throw new SearchUnavailableError('Discovery copy intent was not retained');
       }
+      return { pending, withdrawals };
+    };
+    const apply = async (client: PoolClient, index: string, oneServingCopy = false) => {
+      const { pending, withdrawals } = await prepare(client, index, oneServingCopy);
       live();
       // Intent is durable before dispatch; an ambiguous or expired response never enters settlement below.
       const receipt = await writeDiscoveryActions(
@@ -1005,7 +1070,27 @@ export function createDiscoveryProjection(options: {
     };
     if (held) await apply(held.client, held.index);
     else {
-      const deferred = await withPhysicalDiscoveryTarget(
+      let deferred: { pending: Pending[]; needsRefresh: boolean } | void = undefined;
+      const action = actions.length === 1 ? actions[0] : undefined;
+      if (birthOnly && action && custody.admission?.grouped()) {
+        const index = discoveryIndexName(target.prefix, target.generation);
+        const body = discoveryBulkBody(registry, index, [action], { writeAlias: `${index}-write` });
+        if (Buffer.byteLength(body) <= MAX_BOOK_BIRTH_ITEM_BYTES) {
+          let retained: Pending[] = [];
+          const result = await custody.admission.dispatch({
+            action,
+            body,
+            async retain(client, index) {
+              retained = (await prepare(client, index, true)).pending;
+              return retained.length > 0;
+            },
+          });
+          if (result === 'covered') return effects;
+          if (result === 'refresh') deferred = { pending: retained, needsRefresh: true };
+        }
+      }
+      custody.admission?.skip();
+      deferred ??= await withPhysicalDiscoveryTarget(
         pool,
         search,
         target,
@@ -1070,6 +1155,7 @@ export function createDiscoveryProjection(options: {
     atLeast = 0n,
     repair = false,
     births?: ReadonlySet<string>,
+    admission?: BookBirthAdmission,
   ) {
     const unique = new Map(
       input.map((input) => {
@@ -1079,11 +1165,16 @@ export function createDiscoveryProjection(options: {
       }),
     );
     const keys = [...unique.values()];
+    if (keys.length !== 1 || keys[0]?.owner !== 'semantic' || keys[0].kind !== 'schema:Book') {
+      admission?.skip();
+      admission = undefined;
+    }
     for (const owner of ['semantic', 'accounts'] as const) {
       const owned = keys.filter((key) => key.owner === owner);
       const limit = owner === 'accounts' ? 100 : 256;
       for (let offset = 0; offset < owned.length; offset += limit) {
         const actions = await prepareChunk(partition, owner, owned.slice(offset, offset + limit), atLeast);
+        if (!actions.length) admission?.skip();
         if (
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)
         )
@@ -1092,7 +1183,9 @@ export function createDiscoveryProjection(options: {
           actions,
           repair,
           null,
-          !repair && actions.length > 0 ? { ordinaryHome: partition, ...(births && { births }) } : {},
+          !repair && actions.length > 0
+            ? { ordinaryHome: partition, ...(births && { births }), ...(admission && { admission }) }
+            : {},
         );
       }
     }
@@ -1418,6 +1511,7 @@ export function createDiscoveryProjection(options: {
   }
   return {
     project,
+    createBookBirthAdmission: () => createBookBirthAdmission(dispatchBookBirths),
     creditDependents,
     prepareRepair,
     applyRepair,

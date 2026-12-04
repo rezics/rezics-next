@@ -3,7 +3,7 @@ import { validateRefreshResponse } from './write-actions.ts';
 
 // The installed Discovery index refreshes every 100 ms. Avoid a new explicit
 // refresh per Book while still letting an idle publisher make immediate progress.
-const refreshSpacingMs = 100;
+export const DISCOVERY_BOOK_REFRESH_SPACING_MS = 100;
 
 export function createDiscoveryBookRefresh(search: OpenSearch, index: string) {
   let next: PromiseWithResolvers<void> | undefined;
@@ -21,7 +21,7 @@ export function createDiscoveryBookRefresh(search: OpenSearch, index: string) {
   function dispatch() {
     const current = next!;
     next = undefined;
-    nextStart = performance.now() + refreshSpacingMs;
+    nextStart = performance.now() + DISCOVERY_BOOK_REFRESH_SPACING_MS;
     const refresh = async () => {
       const { status, body } = await search.request<{ _shards?: { total?: number } }>('POST', `/${index}/_refresh`);
       validateRefreshResponse(status, body);

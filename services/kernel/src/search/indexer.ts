@@ -9,6 +9,8 @@ import { lookupEventType } from '../events/catalogue.ts';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { Relay } from '../events/relays.ts';
+import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
+import type { BookBirthAdmission } from './discovery-book-dispatch.ts';
 import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
@@ -182,9 +184,11 @@ async function readDiscoverySubjectKeys(
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   const intake = createProjectionIntake(pool, consumer);
+  let admitBirth: ReturnType<DiscoveryProjection['createBookBirthAdmission']> | undefined;
   return {
     consumer,
     run(partition, trace) {
+      let admission: BookBirthAdmission | undefined;
       return projectBatch(pool, {
         consumer,
         partition,
@@ -262,6 +266,16 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             id,
             route: routeOf(id)!,
           }));
+          if (
+            isScheduledRelay(pool) &&
+            subjects.size === 1 &&
+            births.size === 1 &&
+            !accounts.size &&
+            !collections.size &&
+            !spaces.size &&
+            !envelopes.some(({ events }) => events.some(({ type }) => type === 'com.rezics.definitions.activated.v1'))
+          )
+            admission = (admitBirth ??= projection.createBookBirthAdmission())(partition);
           let dependents: readonly DiscoveryKey[] = [];
           if (subjects.size) {
             const ids = [...subjects];
@@ -273,8 +287,8 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             const [local] = await Promise.allSettled([
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),
             ]);
-            // Drain either failure before releasing the admitted home. Only a pending transport
-            // can yield the grant, after the native lookup has finished with its connection.
+            // A pending reverse lookup can yield after the native lookup releases its connection.
+            // A home still parked at its group's preparation cutoff continues on its ordinary path.
             const remote = completedReverse ?? (await awaitRelayTransport(pool, () => reverse));
             if (local.status === 'rejected') throw local.reason;
             if (remote.status === 'rejected') throw remote.reason;
@@ -292,6 +306,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             }
           }
           collect(dependents);
+          if (dependents.length) {
+            admission?.skip();
+            admission = undefined;
+          }
           // An activated release can change every credited name's release stamp. Only its own partition's relay
           // sees the event, so each stale work is refreshed once for the whole family.
           for (const envelope of envelopes)
@@ -307,7 +325,8 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
           // Only the event's own home inherits its captured outbox position.
           for (const [home, group] of byHome) {
             const through = home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n;
-            if (home === partition && births.size) await projection.project(home, group, through, false, births);
+            if (home === partition && births.size)
+              await projection.project(home, group, through, false, births, admission);
             else await projection.project(home, group, through);
           }
           if (collections.size > 0 && projection.metadataProducers?.collection)
@@ -315,7 +334,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
           if (spaces.size > 0 && projection.metadataProducers?.space)
             await projection.projectOwner('space', partition, [...spaces]);
         },
-      });
+      }).finally(() => admission?.skip());
     },
   };
 }
