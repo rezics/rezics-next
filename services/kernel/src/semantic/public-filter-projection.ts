@@ -1119,6 +1119,7 @@ export async function readPublicFilterSubjectIdentityWindows(
           {
             pool: config.pool,
             deadline,
+            access: config.access,
             ...(bookRequest.bookKeyword && { keyword: bookRequest.bookKeyword }),
           },
         );

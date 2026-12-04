@@ -677,7 +677,7 @@ export function createDefaultDiscoverySearch(
         currentBookTextMatches: (target, subjects, query) => textDisclosure(target).matchesTexts(subjects, query),
         ...(mountedBookDisclosure &&
           observeBookListOpening && {
-            async readBookPageSummaries(ids, { limit, exhausted }, summaryContext) {
+            async readBookPageSummaries(ids, { limit, exhausted, openingTerms }, summaryContext) {
               observeBookListOpening(undefined);
               const deps = {
                 pool: config.pool,
@@ -697,6 +697,7 @@ export function createDefaultDiscoverySearch(
                   originals: ids,
                   limit,
                   languages,
+                  ...(openingTerms !== undefined && { openingTerms }),
                   read: config.bookCardPublications,
                   async readStock() {
                     observe('presentation', 'book_cards_recovering');

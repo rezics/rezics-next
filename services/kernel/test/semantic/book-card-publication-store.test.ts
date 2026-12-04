@@ -3,6 +3,7 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import { activeRelease, createActiveRelationReleaseObserver } from '../../src/semantic/definition-release-read.ts';
 import {
   openingBookTermContentClose,
+  openingBookTermMembership,
   readBookFilterTermsOnIdentitySnapshot,
 } from '../../src/semantic/search-candidate-page.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
@@ -206,19 +207,25 @@ test('native Book candidate content rechecks a discarded scalar even when the op
         [routeOf(original), original, active],
       );
     const anchored = await headers();
+    const initialHeaders = anchored.map((row) => ({ ...row, allowed: row.id === original }));
     expect((await selected(false)).rowCount).toBe(1);
     const open = () =>
       clientRead(async (client) =>
         readBookFilterTermsOnIdentitySnapshot(
           client,
-          anchored,
+          initialHeaders,
           { meaning: bundledDigest, active: await activeRelease(client) },
           deps.routeKey,
-          { pool: fixture.pool, deadline: deps.deadline },
+          { pool: fixture.pool, deadline: deps.deadline, access: deps.access },
         ),
       );
     const initial = await open();
     expect(initial).toBeTruthy();
+    expect(openingBookTermMembership(initial!, deps, [original])).toBe(true);
+    expect(openingBookTermMembership(initial!, deps, [original, sibling])).toBe(false);
+    expect(openingBookTermMembership(new Map(initial!), deps, [original])).toBe(false);
+    expect(openingBookTermMembership(initial!, { ...deps, deadline: deps.deadline + 1 }, [original])).toBe(false);
+    expect(openingBookTermMembership(initial!, { ...deps, access: { ...deps.access } }, [original])).toBe(false);
     const originalInputs = [...initial!.values()].flatMap(({ subjects }) => subjects).find(({ id }) => id === original);
     expect(originalInputs?.statements).toEqual([]);
     const close = openingBookTermContentClose(initial!, observer, deps.deadline);

@@ -410,7 +410,11 @@ export type DiscoverySubjectRefusal =
  */
 export type BookPageSummaryReader = (
   ids: readonly string[],
-  selection: Readonly<{ limit: number; exhausted: boolean }>,
+  selection: Readonly<{
+    limit: number;
+    exhausted: boolean;
+    openingTerms?: NonNullable<DiscoveryEngineResult['bookTerms']>;
+  }>,
   context: DiscoveryReadContext,
 ) => Promise<BookPageSummaries & { retainCandidateClose?(check: BookPageDisclosureCheck): void }>;
 
@@ -791,7 +795,17 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         !deferred &&
         first.length <= 100 &&
         (exhausted || first.length === throughLookahead)
-          ? await readSummaries(first, { limit: page.remaining, exhausted }, context)
+          ? await readSummaries(
+              first,
+              {
+                limit: page.remaining,
+                exhausted,
+                ...(closeAnchors &&
+                  closeContent &&
+                  context.initialBookTerms && { openingTerms: context.initialBookTerms }),
+              },
+              context,
+            )
           : undefined;
       let summaries = await completeSummaries(
         first,

@@ -9,6 +9,7 @@ import type {
   CopyWorkListPresentationResult,
   CopyWorkListPresentationVisit,
 } from '../semantic/copy-work-reader-port.ts';
+import { openingBookTermMembership } from '../semantic/search-candidate-page.ts';
 import type { BookPageSummaries, SubjectSummary } from '../semantic/summaries.ts';
 import { createSemanticCopyWorkEvidencePort } from './composition.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from './discovery.ts';
@@ -18,6 +19,7 @@ import {
   type BookPageDisclosureCheck,
   type BookPagePresentationClose,
 } from './public-filter-coverage-page.ts';
+import type { SubjectSnapshot } from './source.ts';
 import { boundWorkContexts } from './work-context.ts';
 
 export type BookCardPublicationReader = ((
@@ -59,23 +61,31 @@ export async function openPreparedBookCardPage(input: {
   originals: readonly string[];
   limit: number;
   languages: readonly string[];
+  openingTerms?: ReadonlyMap<number, SubjectSnapshot>;
   read: BookCardPublicationReader;
   readStock(): Promise<{
     selection: BookPageSummaries;
     list(ids: readonly string[]): Promise<CopyWorkListPresentationVisit>;
   }>;
 }): Promise<PreparedBookCardOpening | undefined> {
-  const { deps, originals, languages, read } = input;
-  if (!originals.length || originals.length > input.limit + 1 || read.supportsLanguages?.(languages) === false) return;
-  const checkOpening = await prepareBookCardMembership(deps, originals);
-  if (!checkOpening) return;
+  const { deps, originals, languages, openingTerms, read } = input;
+  if (
+    !originals.length ||
+    originals.length > Math.min(input.limit + 1, 100) ||
+    new Set(originals).size !== originals.length ||
+    read.supportsLanguages?.(languages) === false
+  )
+    return;
+  const alreadyAdmitted = openingTerms && openingBookTermMembership(openingTerms, deps, originals);
+  const checkOpening = alreadyAdmitted ? undefined : await prepareBookCardMembership(deps, originals);
+  if (!alreadyAdmitted && !checkOpening) return;
   const ids = originals.slice(0, input.limit);
   const lookahead = originals[input.limit];
   const evidence = createSemanticCopyWorkEvidencePort();
   const prepared = await withBoundedReadConnection(deps.pool, deps.deadline, async (client) => {
     const publications = await read(client, ids, languages);
     const opening = openPublishedBookCards(deps, ids, { languages, workContext: true }, evidence, publications);
-    if (opening && (await checkOpening(client))) return { opening, publications };
+    if (opening && (!checkOpening || (await checkOpening(client)))) return { opening, publications };
   });
   if (!prepared) return;
   const summaries = new Map<string, SubjectSummary | null>(prepared.opening.summaries);
@@ -112,6 +122,7 @@ export async function openPreparedBookCardPage(input: {
             ? await prepared.opening.prepare({ id: lookahead, changed: restart })
             : await current.prepare();
         return async (client) => {
+          if (alreadyAdmitted && !candidateClose) return restart();
           await candidateClose?.(client);
           if (!(await check(client))) {
             if (recovered) return restart();

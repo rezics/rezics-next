@@ -8,7 +8,7 @@ import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readUnaffectingProjectionSuffixes, type Envelope, type ProjectionSuffix } from '../events/log.ts';
 import { readPartitions } from '../partition/partition.ts';
-import type { AccessClient } from '../request/access.ts';
+import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { holdsCurrentStatements } from '../search/current-leaf.ts';
@@ -226,6 +226,7 @@ const bookTermReleases = new WeakMap<
     deadline: number;
     release: CurrentRelationRelease;
     content: BookTermContentClose;
+    membership?: { access: Access; allowed: ReadonlySet<string> };
     keyword?: {
       value: string;
       routeKey: Uint8Array;
@@ -234,6 +235,24 @@ const bookTermReleases = new WeakMap<
     };
   }
 >();
+
+/** Admit only provisional presentation. The page must independently close live membership and Access. */
+export function openingBookTermMembership(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  { pool, deadline, access, actor }: { pool: Pool; deadline: number; access: Access; actor: Actor },
+  originals: readonly string[],
+): boolean {
+  const native = bookTermReleases.get(terms);
+  const membership = native?.membership;
+  return (
+    native?.pool === pool &&
+    native.deadline === deadline &&
+    membership?.access === access &&
+    actor.kind === 'anonymous' &&
+    originals.length > 0 &&
+    originals.every((id) => membership.allowed.has(id))
+  );
+}
 
 export function openingBookTermRelease(
   terms: ReadonlyMap<number, SubjectSnapshot>,
@@ -397,7 +416,7 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   headers: readonly BookIdentityHeader[],
   cut: { meaning: string; active: { digest: string; head: number } | null },
   routeKey: Uint8Array,
-  owner: { pool: Pool; deadline: number; keyword?: PublicFilterBookKeyword },
+  owner: { pool: Pool; deadline: number; access?: Access; keyword?: PublicFilterBookKeyword },
 ): Promise<ReadonlyMap<number, SubjectSnapshot> | null> {
   const active = cut.active;
   if (active?.digest !== cut.meaning) return null;
@@ -486,6 +505,19 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   bookTermReleases.set(snapshots, {
     pool: owner.pool,
     deadline: owner.deadline,
+    ...(owner.access && {
+      membership: {
+        access: owner.access,
+        allowed: new Set(
+          openedHeaders
+            .filter(
+              ({ allowed, visibility, redirect, type }) =>
+                allowed && visibility === 'visible' && redirect === null && type === 'schema:Book',
+            )
+            .map(({ id }) => id),
+        ),
+      },
+    }),
     ...(keyword && { keyword }),
     content: {
       onSnapshot,
