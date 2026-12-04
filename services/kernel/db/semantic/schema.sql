@@ -8118,7 +8118,7 @@ CREATE TABLE semantic.book_card_publication (
     source_position bigint NOT NULL,
     published jsonb,
     incarnation uuid DEFAULT gen_random_uuid() NOT NULL,
-    publication_release text GENERATED ALWAYS AS ((((published #>> '{summaryInputs,basis,release,head}'::text[]) || '/'::text) || (published #>> '{summaryInputs,basis,release,digest}'::text[]))) STORED,
+    publication_release text GENERATED ALWAYS AS ((((published #>> '{release,head}'::text[]) || '/'::text) || (published #>> '{release,digest}'::text[]))) STORED,
     CONSTRAINT book_card_publication_published_check CHECK (((published IS NULL) OR (octet_length((published)::text) <= 524288))),
     CONSTRAINT book_card_publication_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT book_card_publication_source_position_check CHECK ((source_position > 0))

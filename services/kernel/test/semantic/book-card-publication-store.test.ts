@@ -4,6 +4,8 @@ import { routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
 import { openPublishedBookCards } from '../../src/semantic/book-card-publication.ts';
+import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
+import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import {
   createBookCardPublicationEffect,
   readPublishedBookCards,
@@ -15,9 +17,13 @@ import { createListPresentationFixture } from './support/list-presentation-fixtu
 test('native Book creation delivery publishes one ordered card and erasure removes its owned bytes', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
   try {
-    const author = await fixture.create('schema:Person', {}, { en: 'Native author' });
+    const author = await fixture.create('schema:Person', {}, { en: 'Native author', 'zh-Hant': '繁體作者' });
     const book = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Initial native Book' });
-    const retained = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Retained native Book' });
+    const retained = await fixture.create(
+      'schema:Book',
+      { 'schema:author': author },
+      { en: 'Retained native Book', 'zh-Hans': '简体书名' },
+    );
     const historical = [retained];
     for (let index = 0; index < 4; index++) {
       historical.push(
@@ -63,6 +69,19 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     const current = await ordered!.prepare();
     expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
     expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
+    const localizedOriginals = [retained, book];
+    for (const languages of [['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']]) {
+      const options = { languages, workContext: true };
+      const packets = await readPublishedBookCards(fixture.pool, localizedOriginals, languages);
+      expect(packets.size).toBe(2);
+      const expectedTitle = languages.length === 1 ? 'Retained native Book' : '简体书名';
+      expect(packets.get(retained)?.summary.label?.value).toBe(expectedTitle);
+      const localized = openPublishedBookCards(deps, localizedOriginals, options, evidence, packets);
+      expect(localized?.summaries).toEqual(await readSubjectSummaries(deps, localizedOriginals, options));
+      expect(localized?.facts).toEqual(await readListPresentationFacts(deps, localizedOriginals, options));
+      const close = await localized!.prepare();
+      expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, close)).toBe(true);
+    }
 
     const publicationVersion = async (id: string) =>
       (

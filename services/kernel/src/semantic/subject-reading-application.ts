@@ -330,7 +330,16 @@ type ObserveSummaries = (
   client: Pick<PoolClient, 'query'>,
   onlyOriginals: boolean,
 ) => Promise<void>;
-type ObserveBookPublication = (inputs: BookSummaryPublicationInputs, coverState: SummaryCoverState) => void;
+type BookSummaryProjection = {
+  languages: readonly string[];
+  summary: SubjectSummary;
+  inputs: BookSummaryPublicationInputs;
+  coverState: SummaryCoverState;
+};
+type ObserveBookPublication = {
+  profiles: readonly (readonly string[])[];
+  retain(projections: BookSummaryProjection[]): void;
+};
 
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 const preparations = new WeakMap<SummaryAuthorize, (batches: Batches) => Promise<SummaryAuthorize>>();
@@ -469,10 +478,10 @@ async function readSummaryInputRows(
 /** The caller has already checked Access, Definitions and representative slots on this snapshot. */
 export async function sameBookSummarySelections(
   client: AccessClient,
-  languages: readonly string[],
   slots: RepresentativeSlots,
   books: readonly {
     original: string;
+    languages: readonly string[];
     label: SubjectSummary['label'];
     inputs: BookSummaryPublicationInputs;
   }[],
@@ -480,8 +489,10 @@ export async function sameBookSummarySelections(
 ) {
   const keys = summaryKeys([...books.map(({ original }) => original), ...editions.map(({ id }) => id)]);
   if (!keys.length) return true;
+  const common = books[0]?.languages ?? [];
+  const languages = books.every((book) => isDeepStrictEqual(book.languages, common)) ? common : [];
   const rows = await readSummaryInputRows(client, keys, slots, { languages });
-  for (const { original, label, inputs } of books) {
+  for (const { original, languages, label, inputs } of books) {
     const row = rows.get(original);
     if (row?.type !== 'schema:Book') return false;
     const current = chooseLabel(row.labels, languages, row.original);
@@ -553,31 +564,34 @@ async function readBookPageSummaries(
   return { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
 }
 
-async function readBookSummaryPublication(
+async function readBookSummaryPublications(
   ports: SubjectReadingPorts,
   deps: SummaryReaderDependencies,
   original: string,
-  languages: readonly string[],
+  profiles: readonly (readonly string[])[],
 ) {
-  if (deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps) || deps.maySeeCover) return;
-  let publication: { inputs: BookSummaryPublicationInputs; coverState: SummaryCoverState } | undefined;
-  const summaries = await readSummaryBatch(
+  if (deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps) || deps.maySeeCover || !profiles.length)
+    return [];
+  let publications: BookSummaryProjection[] = [];
+  await readSummaryBatch(
     ports,
     deps,
     [original],
-    languages,
+    profiles[0]!,
     undefined,
     undefined,
     false,
     undefined,
     undefined,
     undefined,
-    (inputs, coverState) => {
-      publication = { inputs, coverState };
+    {
+      profiles,
+      retain(projections) {
+        publications = projections;
+      },
     },
   );
-  const summary = summaries.get(original);
-  if (summary?.type === 'schema:Book' && publication) return { summary, ...publication };
+  return publications;
 }
 
 /** Read the ordinary projection and retain its actual source homes for a
@@ -896,7 +910,8 @@ async function projectSummaries(
     const slots = await readSummaryRepresentativeSlots(deps.client, subjects);
     if (representativeInputs) for (const [id, selected] of slots) representativeInputs.set(id, selected);
     const byId = await readSummaryInputRows(deps.client, subjects, slots, {
-      languages,
+      // A match for one profile cannot prove that the others skip the original language.
+      languages: observeBookPublication && observeBookPublication.profiles.length > 1 ? [] : languages,
       labelLanguages,
       displayFallback,
       dateTypes,
@@ -922,19 +937,30 @@ async function projectSummaries(
       : undefined;
   const covers = new Map<string, string>();
   const representatives = new Map<string, string>();
+  const alternatives = new Map<string, { languages: readonly string[]; summary: SubjectSummary }>();
   for (const row of displayed) {
     const types = [...new Set([row.type, ...(deps.release.types[row.type]?.bases ?? [])])];
     const label = chooseLabel(row.labels, languages, row.original);
     const creativeWork = types.includes('schema:CreativeWork');
-    results.set(row.id, { id: row.id, type: row.type, types, label, creativeWork, cover: null });
+    const summary = { id: row.id, type: row.type, types, label, creativeWork, cover: null };
+    results.set(row.id, summary);
     const own = image(row);
-    if (own) {
-      covers.set(row.id, own);
-      continue;
+    const selectCover = (key: string, label: SubjectSummary['label']) => {
+      if (own) covers.set(key, own);
+      else if (creativeWork) {
+        const edition = representativeEdition(row, label);
+        if (edition) representatives.set(key, edition);
+      }
+    };
+    selectCover(row.id, label);
+    if (observeBookPublication && row.type === 'schema:Book') {
+      for (const [index, profile] of observeBookPublication.profiles.slice(1).entries()) {
+        const key = `${row.id}/${index}`;
+        const label = chooseLabel(row.labels, profile, row.original);
+        alternatives.set(key, { languages: profile, summary: { ...summary, label } });
+        selectCover(key, label);
+      }
     }
-    if (!creativeWork) continue;
-    const edition = representativeEdition(row, label);
-    if (edition) representatives.set(row.id, edition);
   }
   // The first attempt may be a bounded planning read. Release it before
   // preparing the newly addressed edition keys; re-read and compare the exact
@@ -1025,10 +1051,11 @@ async function projectSummaries(
   const coverStates = new Map<string, SummaryCoverState>(
     ids.map((id) => [id, subjects.has(id) ? 'absent' : 'concealed']),
   );
+  for (const key of alternatives.keys()) coverStates.set(key, 'absent');
   for (const [id, mediaId] of covers) {
     if (deps.maySeeCover?.(mediaId, id) === false) continue;
     const reference = media.get(mediaId);
-    const summary = results.get(id);
+    const summary = results.get(id) ?? alternatives.get(id)?.summary;
     if (
       !summary ||
       !reference?.width ||
@@ -1055,34 +1082,54 @@ async function projectSummaries(
       focalPoint: reference.focalPoint ?? null,
       credit: reference.credit,
     };
-    if (results.has(id)) coverStates.set(id, 'available');
+    coverStates.set(id, 'available');
   }
-  for (const id of ids) if (covers.has(id) && coverStates.get(id) !== 'available') coverStates.set(id, 'concealed');
+  for (const id of coverStates.keys())
+    if (covers.has(id) && coverStates.get(id) !== 'available') coverStates.set(id, 'concealed');
   if (observeBookPublication && ids.length === 1) {
     const original = ids[0]!;
     const row = subjects.get(original);
-    const edition = representatives.get(original) ?? null;
-    if (row?.type === 'schema:Book' && (!edition || subjects.has(edition) || editions.has(edition))) {
-      const mediaId = covers.get(original) ?? null;
-      const reference = mediaId ? media.get(mediaId) ?? null : null;
-      const source = reference?.source;
-      const tuple = source && {
-        ...source,
-        route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
-      };
+    const summary = results.get(original);
+    if (row?.type === 'schema:Book' && summary) {
       const basis = await readBookSummaryPublicationBasis(deps.client, [...partitions, ...homes.keys()]);
       if (basis) {
-        observeBookPublication(
-          {
-            basis,
-            edition,
-            representatives: image(row) ? null : representativeInputs!.get(original) ?? [],
-            media: mediaId,
-            reference,
-            sourceAllowed: Boolean(tuple && unfenced.has(fenceKey(tuple))),
-          },
-          coverStates.get(original)!,
-        );
+        const selected = new Map([[original, { languages, summary }], ...alternatives]);
+        const projections: BookSummaryProjection[] = [];
+        const slots = image(row) ? null : (representativeInputs!.get(original) ?? []);
+        for (const [key, { languages, summary }] of selected) {
+          const edition = representatives.get(key) ?? null;
+          if (edition && !subjects.has(edition) && !editions.has(edition)) continue;
+          const mediaId = covers.get(key) ?? null;
+          const reference = mediaId ? (media.get(mediaId) ?? null) : null;
+          const source = reference?.source;
+          const tuple = source && {
+            ...source,
+            route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
+          };
+          const usedHomes = new Set(
+            summaryKeys([original, ...(edition ? [edition] : []), ...(mediaId ? [mediaId] : [])]).map(
+              ({ partition_no }) => partition_no,
+            ),
+          );
+          if (tuple) usedHomes.add(partitionOf(tuple.route));
+          projections.push({
+            languages,
+            summary,
+            coverState: coverStates.get(key)!,
+            inputs: {
+              basis: {
+                ...basis,
+                homes: basis.homes.filter(({ partition }) => partition === 0 || usedHomes.has(partition)),
+              },
+              edition,
+              representatives: slots,
+              media: mediaId,
+              reference,
+              sourceAllowed: Boolean(tuple && unfenced.has(fenceKey(tuple))),
+            },
+          });
+        }
+        observeBookPublication.retain(projections);
       }
     }
   }
@@ -1951,11 +1998,11 @@ export type SubjectReadingApplication = Readonly<{
     ids: readonly string[],
     options: BookPageSummaryOptions,
   ): Promise<BookPageSummaries>;
-  readBookSummaryPublication(
+  readBookSummaryPublications(
     deps: SummaryReaderDependencies,
     original: string,
-    languages: readonly string[],
-  ): ReturnType<typeof readBookSummaryPublication>;
+    profiles: readonly (readonly string[])[],
+  ): ReturnType<typeof readBookSummaryPublications>;
   readSubjectSummaryObservation: (
     deps: SummaryReaderDependencies,
     ids: readonly string[],
@@ -1984,8 +2031,8 @@ export function createSubjectReadingApplication(ports: SubjectReadingPorts): Sub
       ),
     readSubjectSummaries: (deps, ids, options = {}) => readSubjectSummaries(ports, deps, ids, options),
     readBookPageSummaries: (deps, ids, options) => readBookPageSummaries(ports, deps, ids, options),
-    readBookSummaryPublication: (deps, original, languages) =>
-      readBookSummaryPublication(ports, deps, original, languages),
+    readBookSummaryPublications: (deps, original, profiles) =>
+      readBookSummaryPublications(ports, deps, original, profiles),
     readSubjectSummaryObservation: (deps, ids, options = {}) =>
       readSubjectSummaryObservation(ports, deps, ids, options),
     readSubjectCorrectionActions: readSubjectCorrectionActionsNative,

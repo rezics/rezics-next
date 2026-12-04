@@ -5,8 +5,10 @@ import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import {
+  bookCardPublicationVariant,
   openPublishedBookCards,
   prepareBookCardPublication,
+  prepareBookCardPublicationBundle,
   type BookCardPublication,
 } from '../../src/semantic/book-card-publication.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
@@ -53,7 +55,7 @@ import {
   observeListIdentityMappingGroupsInSnapshot,
   observeListIdentityMappingsInSnapshot,
 } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
-import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { citedValue, createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
 const date = { time: '+2024-01-01T00:00:00Z', precision: 11, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' };
@@ -315,6 +317,22 @@ test('a Book list opens on the successful summary snapshot and independently clo
     }
     const editionCover = await seedCover(edition, 'bf:Instance');
     const directCover = await seedCover(lookahead, 'schema:Book');
+    const frenchEdition = await f.create('bf:Instance');
+    const frenchCover = await seedCover(frenchEdition, 'bf:Instance');
+    const localized = await f.create(
+      'schema:Book',
+      { 'schema:author': author, 'schema:inLanguage': 'fr' },
+      { en: 'English Book', fr: 'Livre français', 'zh-Hans': '简体书名' },
+      {
+        'rezics:representativeEdition': [
+          citedValue('rezics:representativeEdition', edition),
+          {
+            ...citedValue('rezics:representativeEdition', frenchEdition),
+            qualifiers: [{ property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'fr' } }],
+          },
+        ],
+      },
+    );
     const deps = { ...(await f.deps()), coLocatedHomes: true as const };
     const options = { languages: ['en'], workContext: true };
     const trace = observeSql(f.pool);
@@ -410,6 +428,27 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(statements.filter((statement) => statement.includes('AS release_matches'))).toHaveLength(1);
       expect(statements).not.toContain(fullSummaries['~standard'].query.text);
       expect(statements).not.toContain(requestedLanguageSummaries['~standard'].query.text);
+      const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']];
+      const bundle = await prepareBookCardPublicationBundle(deps, localized, profiles, evidence);
+      expect(bundle).toBeDefined();
+      const validateBundle = await bundle!.prepare();
+      const localizedCloseStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(true);
+      const localizedClose = trace.records.slice(localizedCloseStart).map(({ statement }) => statement);
+      expect(localizedClose.filter((statement) => statement === summaryBasis.sql)).toHaveLength(1);
+      expect(localizedClose.filter((statement) => statement === listInput.sql)).toHaveLength(1);
+      for (const [index, languages] of profiles.entries()) {
+        const card = bookCardPublicationVariant(
+          localized,
+          bundle!.listBasis,
+          bundle!.bundle.variants[languages.join(',')]!,
+        );
+        const options = { languages, workContext: true };
+        const expected = (await readSubjectSummaries(deps, [localized], options)).get(localized);
+        expect(card.summary).toEqual(expected);
+        expect(card.summary.label?.language).toBe(['en', 'fr', 'zh-Hans'][index]);
+        expect(card.summary.cover?.media).toBe([editionCover, frenchCover, editionCover][index]);
+      }
       await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
       const recheckStart = trace.records.length;
       expect(await validateCards()).toBe(true);

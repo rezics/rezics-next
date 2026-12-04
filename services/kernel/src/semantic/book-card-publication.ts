@@ -16,7 +16,16 @@ import type {
   CopyWorkSearchEvidencePort,
 } from './copy-work-reader-port.ts';
 import { fenceKey } from './fences.ts';
-import { openPublishedBookListPage, prepareBookListPublication } from './list-presentation.ts';
+import {
+  bookListPublicationView,
+  openPublishedBookListPage,
+  prepareBookListPublication,
+  prepareBookListPublications,
+  serializedBookListBasis,
+  type BookListPublication,
+  type BookListPublicationBasis,
+  type BookListPublicationResult,
+} from './list-presentation.ts';
 import { withReadTransaction } from './read.ts';
 import {
   canBatchSummaryDecisions,
@@ -32,8 +41,27 @@ export type BookCardPublication = Readonly<{
   summary: SubjectSummary;
   coverState: SummaryCoverState;
   summaryInputs: BookSummaryPublicationInputs;
-  list: string;
+  list: string | BookListPublication;
 }>;
+
+export type BookCardVariant = Omit<BookCardPublication, 'format' | 'original' | 'list'> & {
+  result: BookListPublicationResult;
+};
+export type BookCardPublicationBundle = Readonly<{
+  format: 2;
+  release: BookSummaryPublicationInputs['basis']['release'];
+  list: string;
+  variants: Record<string, BookCardVariant>;
+}>;
+
+export function bookCardPublicationVariant(
+  original: string,
+  basis: BookListPublicationBasis,
+  variant: BookCardVariant,
+): BookCardPublication {
+  const { result, ...display } = variant;
+  return { ...display, format: 1, original, list: bookListPublicationView(basis, display.languages, result) };
+}
 
 /** Check ordered Book membership without hydrating its display or related facts. */
 export async function prepareBookCardMembership(
@@ -96,10 +124,9 @@ async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, c
     const current = await readBookSummaryPublicationBasis(client, partitions);
     if (!current) return false;
     const homes = new Map(current.homes.map((home) => [home.partition, home]));
-    const changedBooks: { original: string; label: SubjectSummary['label']; inputs: BookSummaryPublicationInputs }[] =
-      [];
+    const changedBooks: Parameters<typeof sameBookSummarySelections>[2][number][] = [];
     const changedEditions: { id: string; media: string | null }[] = [];
-    for (const { original, summary, summaryInputs } of cards) {
+    for (const { original, languages, summary, summaryInputs } of cards) {
       const { basis, edition } = summaryInputs;
       if (current.lineage !== basis.lineage || !isDeepStrictEqual(current.release, basis.release)) return false;
       if (basis.homes.some((old) => homes.get(old.partition)?.epoch !== old.epoch)) return false;
@@ -110,7 +137,7 @@ async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, c
       };
       // A home clock observes unrelated subjects too. Reprove only a card's
       // actual selections on this same closing snapshot when its home changes.
-      if (advanced(original)) changedBooks.push({ original, label: summary.label, inputs: summaryInputs });
+      if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
     const selected = await readSummaryRepresentativeSlots(client, representatives);
@@ -123,8 +150,7 @@ async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, c
       )
     )
       return false;
-    if (!(await sameBookSummarySelections(client, cards[0]!.languages, selected, changedBooks, changedEditions)))
-      return false;
+    if (!(await sameBookSummarySelections(client, selected, changedBooks, changedEditions))) return false;
     const references = await cover.checkCovers(client, media);
     if (
       cards.some(
@@ -149,15 +175,15 @@ export async function prepareBookCardPublication(
   original: string,
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
-): Promise<BookCardPublication | undefined> {
+): Promise<(BookCardPublication & { list: string }) | undefined> {
   if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
   const { languages = [] } = evidence.validateHitOptions(options);
-  const display = await nativeSubjectReadingApplication().readBookSummaryPublication(deps, original, languages);
+  const [display] = await nativeSubjectReadingApplication().readBookSummaryPublications(deps, original, [languages]);
   if (!display) return;
   const list = await prepareBookListPublication(deps, [original], options, evidence);
   if (!list) return;
-  const card: BookCardPublication = {
-    format: 1,
+  const card = {
+    format: 1 as const,
     original,
     languages,
     summary: display.summary,
@@ -167,6 +193,60 @@ export async function prepareBookCardPublication(
   };
   const check = await prepareSummaryClose(deps, [card]);
   if (await withReadTransaction(deps.pool, check, deps.deadline)) return card;
+}
+
+/** Native input and its closing authority are shared by every locally supported profile. */
+export async function prepareBookCardPublicationBundle(
+  deps: CopyWorkListPresentationDependencies,
+  original: string,
+  profiles: readonly (readonly string[])[],
+  evidence: CopyWorkSearchEvidencePort,
+) {
+  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
+  const displays = await nativeSubjectReadingApplication().readBookSummaryPublications(deps, original, profiles);
+  if (!displays.length) return;
+  const languages = displays[0]!.languages;
+  const options = { languages, workContext: true } as const;
+  const list = await prepareBookListPublications(
+    deps,
+    [original],
+    options,
+    evidence,
+    displays.slice(1).map(({ languages }) => languages),
+  );
+  if (!list) return;
+  const { basis, variants: facts } = list;
+  const release = { digest: basis.digest, head: basis.head };
+  const variants: BookCardPublicationBundle['variants'] = {};
+  const cards: BookCardPublication[] = [];
+  for (const [index, display] of displays.entries()) {
+    if (
+      !isDeepStrictEqual(display.inputs.basis.release, release) ||
+      display.inputs.basis.lineage !== basis.observation.openingLineage
+    )
+      return;
+    const { languages, summary, inputs: summaryInputs, coverState } = display;
+    const variant = { languages, summary, summaryInputs, coverState, result: facts[index]!.result };
+    variants[languages.join(',')] = variant;
+    cards.push(bookCardPublicationVariant(original, basis, variant));
+  }
+  const listCheck = openPublishedBookListPage(
+    deps,
+    [{ originals: [original], payload: cards[0]!.list }],
+    options,
+    evidence,
+  );
+  const shared = serializedBookListBasis(basis);
+  if (!listCheck || !shared) return;
+  const bundle: BookCardPublicationBundle = { format: 2, release, list: shared, variants };
+  return {
+    bundle,
+    listBasis: basis,
+    async prepare() {
+      const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards), listCheck.prepare()]);
+      return async (client: AccessClient) => (await summary(client)) && (await facts(client));
+    },
+  };
 }
 
 /** Open trusted local publications in rank order. Provisional values belong to the supplied FINAL transaction. */

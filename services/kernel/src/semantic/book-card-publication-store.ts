@@ -6,36 +6,42 @@ import { deadlineFor } from '../request/deadline.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
-  openPublishedBookCards,
-  prepareBookCardPublication,
+  bookCardPublicationVariant,
+  prepareBookCardPublicationBundle,
   type BookCardPublication,
+  type BookCardPublicationBundle,
+  type BookCardVariant,
 } from './book-card-publication.ts';
 import type { CopyWorkListPresentationDependencies, CopyWorkSearchEvidencePort } from './copy-work-reader-port.ts';
 import { SUBJECT_MERGED, SUBJECT_REVISED } from './events.ts';
-import { bookListPublicationOwners } from './list-presentation.ts';
+import {
+  bookListPublicationOwners,
+  readBookListPublicationBasis,
+  type BookListPublicationBasis,
+} from './list-presentation.ts';
 import { summaryKeys } from './book-summary-publication-inputs.ts';
 
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
-const options = { languages: ['en'], workContext: true } as const;
+const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
+const profileKeys = new Set<string>(profiles.map((languages) => languages.join(',')));
 const restoreLineage = `(SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
   FROM dbos.workflow_writer_fence_domain WHERE singleton)`;
 const activeRelease = `(SELECT head::text||'/'||digest FROM semantic.definition_activation
   WHERE route=0 ORDER BY head DESC LIMIT 1)`;
 
-type StoredBookCard = {
+type StoredBookCardVersion = {
   route: number;
   id: string;
   lineage: string;
   epoch: number;
   position: string;
   incarnation: string;
-  published: BookCardPublication;
 };
-const readVersions = new WeakMap<BookCardPublication, Omit<StoredBookCard, 'published'>>();
-const supportsLanguages = (languages: readonly string[]) => languages.length === 1 && languages[0] === 'en';
+const readVersions = new WeakMap<BookCardPublication, StoredBookCardVersion>();
+const supportsLanguages = (languages: readonly string[]) => profileKeys.has(languages.join(','));
 
-/** The ordinary default language uses a sparse, owner-held cache. */
+/** Load one exact language profile from each private Book packet. */
 async function loadPublishedBookCards(
   client: AccessClient,
   originals: readonly string[],
@@ -44,23 +50,27 @@ async function loadPublishedBookCards(
   if (!supportsLanguages(languages) || !originals.length || originals.length > 100) return new Map();
   const keys = summaryKeys(originals);
   if (keys.length !== originals.length) return new Map();
-  const { rows } = await client.query<StoredBookCard>({
-    name: 'semantic_book_card_publications_v2',
+  const { rows } = await client.query<StoredBookCardVersion & { list: string; variant: BookCardVariant }>({
+    name: 'semantic_book_card_publications_v3',
     text: `SELECT c.route,c.subject_id::text AS id,c.lineage,c.source_epoch AS epoch,
-                  c.source_position::text AS position,c.incarnation::text,c.published
+                  c.source_position::text AS position,c.incarnation::text,
+                  c.published->>'list' AS list,c.published->'variants'->$3::text AS variant
       FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
       JOIN semantic.book_card_publication c ON (c.route,c.subject_id)=(requested.route,requested.id)
       JOIN core.partition p ON (p.partition_no,p.epoch)=(c.route/16,c.source_epoch)
       WHERE c.published IS NOT NULL AND p.write_state='active' AND c.lineage=${restoreLineage}
-        AND c.publication_release=${activeRelease}`,
-    values: [keys.map(({ route }) => route), originals],
+        AND c.publication_release=${activeRelease} AND c.published->'variants' ? $3::text`,
+    values: [keys.map(({ route }) => route), originals, languages.join(',')],
   });
-  return new Map(
-    rows.map(({ published, ...version }) => {
-      readVersions.set(published, version);
-      return [version.id, published];
-    }),
-  );
+  const publications = new Map<string, BookCardPublication>();
+  for (const { list, variant, ...version } of rows) {
+    const basis = readBookListPublicationBasis(list);
+    if (!basis) continue;
+    const card = bookCardPublicationVariant(version.id, basis, variant);
+    readVersions.set(card, version);
+    publications.set(version.id, card);
+  }
+  return publications;
 }
 
 /** A late refusal can evict only the exact versions loaded for that attempt. */
@@ -131,13 +141,18 @@ async function currentWake(client: AccessClient, wake: Wake, mode: PublicationMo
 }
 
 /** Include the current owners of the copied labels and media as well as the selected List provenance. */
-async function publicationAccounts(client: AccessClient, publication: BookCardPublication) {
-  const { subjects, accounts, revisions } = bookListPublicationOwners(publication.list);
-  const { edition, reference } = publication.summaryInputs;
-  const keys = summaryKeys([...subjects, ...(edition ? [edition] : [])]);
-  if (keys.length > 101 || revisions.length > 256) return;
+async function publicationAccounts(
+  client: AccessClient,
+  publication: BookCardPublicationBundle,
+  basis: BookListPublicationBasis,
+) {
+  const { subjects, accounts, revisions } = bookListPublicationOwners(basis);
+  const displays = Object.values(publication.variants).map(({ summaryInputs }) => summaryInputs);
+  const keys = summaryKeys([...subjects, ...displays.flatMap(({ edition }) => (edition ? [edition] : []))]);
+  const media = summaryKeys(displays.flatMap(({ reference }) => (reference ? [reference.id] : [])));
+  if (keys.length > 100 + profiles.length || revisions.length > 256) return;
   const { rows } = await client.query<{ account: string | null; actor: string | null; overflow: boolean }>({
-    name: 'semantic_book_card_owners_v2',
+    name: 'semantic_book_card_owners_v3',
     text: `WITH requested AS MATERIALIZED (
       SELECT * FROM unnest($1::int[],$2::uuid[]) key(route,id)
     ), label_origins AS MATERIALIZED (
@@ -168,14 +183,15 @@ async function publicationAccounts(client: AccessClient, publication: BookCardPu
     SELECT a.account_id::text,NULL,false FROM requested k
     JOIN semantic.account_agent_subject a ON (a.route,a.subject_id)=(k.route,k.id)
     UNION
-    SELECT uploader_id::text,NULL,false FROM content.media WHERE (route,media_id)=($3,$4)
+    SELECT m.uploader_id::text,NULL,false FROM unnest($3::int[],$4::uuid[]) key(route,id)
+    JOIN content.media m ON (m.route,m.media_id)=(key.route,key.id)
     UNION ALL
     SELECT NULL,NULL,true FROM label_budget WHERE overflow`,
     values: [
       keys.map(({ route }) => route),
       keys.map(({ id }) => id),
-      reference ? routeOf(reference.id) : null,
-      reference?.id ?? null,
+      media.map(({ route }) => route),
+      media.map(({ id }) => id),
       JSON.stringify(revisions.map(({ id, revision }) => ({ route: routeOf(id), id, revision }))),
     ],
   });
@@ -266,24 +282,25 @@ async function publishAtWake(
   const deps = { ...runtime, deadline, actor: { kind: 'anonymous' as const }, coLocatedHomes: true as const };
   const observed = await withBoundedReadConnection(pool, deadline, (client) => currentWake(client, wake, mode));
   if (!observed || observed.settled || (mode === 'sweep' && !observed.visible)) return;
-  const card = observed.visible ? await prepareBookCardPublication(deps, wake.original, options, evidence) : undefined;
-  const payload = card ? JSON.stringify(card) : null;
-  const candidate =
-    card && payload && Buffer.byteLength(payload) <= 512_000
-      ? openPublishedBookCards(deps, [wake.original], options, evidence, new Map([[wake.original, card]]))
-      : undefined;
-  if (observed.visible && !candidate) return;
+  const candidate = observed.visible
+    ? await prepareBookCardPublicationBundle(deps, wake.original, profiles, evidence)
+    : undefined;
+  const payload = candidate ? JSON.stringify(candidate.bundle) : null;
+  if (observed.visible && (!payload || Buffer.byteLength(payload) > 512_000)) return;
   const check = await candidate?.prepare();
   await withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await client.query('SELECT restore_generation FROM dbos.workflow_writer_fence_domain WHERE singleton FOR SHARE');
     const current = await currentWake(client, wake, mode, true);
     if (current && !current.settled && current.lineage === observed.lineage) {
-      if (current.visible !== observed.visible || (card && current.lineage !== card.summaryInputs.basis.lineage))
+      if (
+        current.visible !== observed.visible ||
+        (candidate && current.lineage !== candidate.listBasis.observation.openingLineage)
+      )
         throw new BookCardInputsChanged('Book card source changed during publication');
-      if (card && check && !(await check(client)))
+      if (check && !(await check(client)))
         throw new BookCardInputsChanged('Book card inputs changed during publication');
-      const accounts = card && check ? await publicationAccounts(client, card) : [];
+      const accounts = candidate ? await publicationAccounts(client, candidate.bundle, candidate.listBasis) : [];
       const confirmedAccounts = accounts && (await lockActivePublicationAccounts(client, accounts)) ? accounts : null;
       if (mode === 'event' || (confirmedAccounts && check))
         await persist(

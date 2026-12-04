@@ -250,8 +250,12 @@ async function observeSubjects(
     openingFloors?: ReadonlyMap<string, string> | undefined;
     workPlan?: ReturnType<typeof createListWorkPlanner> | undefined;
     readHomes?: HomeReader;
-    readInput?: (client: AccessClient, homes: number[], routes: number[], ids: string[]) =>
-      Promise<{ homes: readonly ListHome[]; headers: Header[] | undefined }>;
+    readInput?: (
+      client: AccessClient,
+      homes: number[],
+      routes: number[],
+      ids: string[],
+    ) => Promise<{ homes: readonly ListHome[]; headers: Header[] | undefined }>;
     beforeHeaders?: (client: AccessClient) => Promise<void>;
     afterAdmission?: (
       client: AccessClient,
@@ -304,11 +308,15 @@ async function observeSubjects(
       homes,
       async (client, partitions) => {
         if (options.beforeHeaders) await options.beforeHeaders(client);
-        const rows = pageHeaders ?? (await client.query<Header>({
-          name: 'semantic_list_presentation_subjects_v1',
-          text: subjectsSQL.sql,
-          values: [routes, list],
-        })).rows;
+        const rows =
+          pageHeaders ??
+          (
+            await client.query<Header>({
+              name: 'semantic_list_presentation_subjects_v1',
+              text: subjectsSQL.sql,
+              values: [routes, list],
+            })
+          ).rows;
         const revisions = new Map(
           rows.filter((row) => row.visibility === 'visible').map((row) => [row.id, row.security]),
         );
@@ -365,14 +373,17 @@ async function observeSubjects(
         if (relations.length) {
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
-          const scalarSlots = requested.filter(row => !isRelationProperty(release, row.property))
-            .map(row => ({ subject: row.id, property: row.property }));
-          const packet = await readListPagePacket<ListRelationCheckpointHolder>(client, relationCheckpointHoldersSQL.sql, [
-            relationHomes,
-            'semantic_links',
-            [...holders.values()],
-            [...holders.keys()],
-          ], scalarSlots, relations, workPlan ? 4 : 3);
+          const scalarSlots = requested
+            .filter((row) => !isRelationProperty(release, row.property))
+            .map((row) => ({ subject: row.id, property: row.property }));
+          const packet = await readListPagePacket<ListRelationCheckpointHolder>(
+            client,
+            relationCheckpointHoldersSQL.sql,
+            [relationHomes, 'semantic_links', [...holders.values()], [...holders.keys()]],
+            scalarSlots,
+            relations,
+            workPlan ? 4 : 3,
+          );
           const byHome = new Map<number, ListRelationCheckpoint>();
           const seen = new Set<string>();
           const absent = new Set<string>();
@@ -981,7 +992,7 @@ function visitListPresentation(
   };
 }
 
-type BookListPublication = {
+export type BookListPublication = {
   format: 2;
   digest: string;
   head: number;
@@ -1007,12 +1018,15 @@ type BookListPublication = {
     result: Parameters<CopyWorkListPresentationResult['set']>[];
   };
 };
+export type BookListPublicationBasis = Omit<BookListPublication, 'languages' | 'observation'> & {
+  observation: Omit<BookListPublication['observation'], 'result'>;
+};
+export type BookListPublicationResult = BookListPublication['observation']['result'];
 
 const bookListPublicationBytes = 256 * 1024;
 
 /** Native subjects and account roles retained in an owned, trusted publication. */
-export function bookListPublicationOwners(payload: string) {
-  const { observation } = JSON.parse(payload) as BookListPublication;
+export function bookListPublicationOwners({ observation }: BookListPublicationBasis) {
   return { subjects: observation.allFinalIds, accounts: observation.accountIds, revisions: observation.revisions };
 }
 
@@ -1038,8 +1052,46 @@ export async function prepareBookListPublication(
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
 ): Promise<string | undefined> {
+  const prepared = await prepareBookListPublications(deps, originals, options, evidence, []);
+  if (!prepared) return;
+  const { languages, result } = prepared.variants[0]!;
+  const payload = json(bookListPublicationView(prepared.basis, languages, result));
+  if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+}
+
+export function bookListPublicationView(
+  basis: BookListPublicationBasis,
+  languages: readonly string[],
+  result: BookListPublicationResult,
+): BookListPublication {
+  return { ...basis, languages, observation: { ...basis.observation, result } };
+}
+
+export function serializedBookListBasis(basis: BookListPublicationBasis) {
+  // Keep native mapping evidence in its observed field order through PostgreSQL JSONB.
+  const payload = json(basis);
+  if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+}
+
+export function readBookListPublicationBasis(payload: string): BookListPublicationBasis | undefined {
+  if (Buffer.byteLength(payload) > bookListPublicationBytes) return;
+  try {
+    const value = JSON.parse(payload) as BookListPublicationBasis;
+    if (value?.format === 2 && value.observation?.onePage) return value;
+  } catch {}
+}
+
+/** Capture authority and related labels once, then render the requested profiles from it. */
+export async function prepareBookListPublications(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+  additionalProfiles: readonly (readonly string[])[],
+) {
   if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
-  let publication: BookListPublication | undefined;
+  let basis: BookListPublicationBasis | undefined;
+  const variants: { languages: readonly string[]; result: BookListPublicationResult }[] = [];
   const visit = await prepareListPresentation(
     deps,
     originals,
@@ -1047,7 +1099,7 @@ export async function prepareBookListPublication(
     evidence,
     undefined,
     undefined,
-    ({ digest, head }, languages, workContext, observation) => {
+    ({ digest, head }, languages, workContext, observation, render) => {
       const {
         admittedTerminals: _admittedTerminals,
         guard: _guard,
@@ -1066,11 +1118,10 @@ export async function prepareBookListPublication(
         for (const { fact } of value?.selected ?? [])
           if (fact.fact_revision != null)
             revisions.set(`${id}/${fact.fact_revision}`, { id, revision: fact.fact_revision });
-      publication = {
+      basis = {
         format: 2,
         digest,
         head,
-        languages,
         workContext,
         observation: {
           ...rest,
@@ -1079,30 +1130,32 @@ export async function prepareBookListPublication(
           related: [...related].map(([id, value]) => [id, publicationRelated(value)]),
           authorStates: [...authorStates].map(([id, value]) => [id, publicationFingerprint(value)]),
           revisions: [...revisions.values()],
-          result: [...result],
         },
       };
+      variants.push({ languages, result: [...result] });
+      for (const languages of additionalProfiles) variants.push({ languages, result: [...render(languages)] });
     },
   );
-  if (!publication || !(await visit.finish())) return;
-  const payload = json(publication);
-  if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+  if (basis && variants.length && (await visit.finish())) return { basis, variants };
 }
 
 function decodePublishedBookList(
   originals: readonly string[],
   languages: readonly string[],
   workContext: boolean,
-  payload: string,
+  payload: string | BookListPublication,
 ) {
-  if (Buffer.byteLength(payload) > bookListPublicationBytes) return;
-  let record: BookListPublication;
-  try {
-    record = JSON.parse(payload) as BookListPublication;
-  } catch {
-    return;
+  let record = payload;
+  if (typeof payload === 'string') {
+    if (Buffer.byteLength(payload) > bookListPublicationBytes) return;
+    try {
+      record = JSON.parse(payload) as BookListPublication;
+    } catch {
+      return;
+    }
   }
   if (
+    typeof record !== 'string' &&
     record?.format === 2 &&
     Number.isSafeInteger(record.head) &&
     equal(record.observation?.valid, originals) &&
@@ -1118,7 +1171,7 @@ function decodePublishedBookList(
 /** The caller retains the ordered originals and owns their final native snapshot. */
 export function openPublishedBookListPage(
   deps: Dependencies,
-  publications: readonly Readonly<{ originals: readonly string[]; payload: string }>[],
+  publications: readonly Readonly<{ originals: readonly string[]; payload: string | BookListPublication }>[],
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
 ): CopyWorkListNativeClose | undefined {
@@ -1225,7 +1278,7 @@ export function openPublishedBookList(
   originals: readonly string[],
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
-  payload: string,
+  payload: string | BookListPublication,
 ): CopyWorkListNativeClose | undefined {
   return openPublishedBookListPage(deps, [{ originals, payload }], options, evidence);
 }
@@ -1243,6 +1296,7 @@ async function prepareListPresentation(
     languages: readonly string[],
     workContext: boolean,
     observation: ListCloseObservation,
+    render: (languages: readonly string[]) => CopyWorkListPresentationResult,
   ) => void,
 ): Promise<CopyWorkListPresentationVisit> {
   if (!Array.isArray(originals) || originals.length > 100 || originals.some((id) => typeof id !== 'string'))
@@ -1251,13 +1305,13 @@ async function prepareListPresentation(
     throw new TypeError('List presentation requires the trusted route key and finite request deadline');
   const { languages } = evidence.validateHitOptions(options);
   const input = [...new Set(originals)];
-  const result: CopyWorkListPresentationResult = new Map(input.map((id) => [id, null]));
+  const emptyResult: CopyWorkListPresentationResult = new Map(input.map((id) => [id, null]));
   requireAccessDeadline(deps.deadline);
   const workContextRequested = options.workContext === true;
   const empty = {
     async finish() {
       requireAccessDeadline(deps.deadline);
-      return new Map(result);
+      return new Map(emptyResult);
     },
   };
   if (!input.length) return empty;
@@ -1298,6 +1352,7 @@ async function prepareListPresentation(
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
+    const workInputs = new Map<string, { allowed: FactRow[]; withheld: Set<string>; type: string }>();
     const projected = new Map(
       [...subjects].flatMap(([id, subject]) => {
         if (!subject) return [];
@@ -1320,7 +1375,8 @@ async function prepareListPresentation(
           const value = representable(fact, active.release);
           return value ? [value] : [];
         });
-        if (workPlan)
+        if (workPlan) {
+          if (retain) workInputs.set(id, { allowed, withheld, type: subject.header.type });
           workDrafts.set(
             id,
             prepareListWorkContext(
@@ -1334,6 +1390,7 @@ async function prepareListPresentation(
               workPlan,
             ),
           );
+        }
         return [
           [
             id,
@@ -1396,48 +1453,67 @@ async function prepareListPresentation(
         unready();
       relatedTargets.set(id, { id: identity.terminal, type: terminal.header.type, labels: terminal.labels ?? {} });
     }
-    for (const [index, original] of admitted.entries()) {
-      const identity = mapping[index]!;
-      if (identity.state !== 'mapped') continue;
-      const source = sources.get(original),
-        subject = subjects.get(identity.terminal);
-      if (!source || !subject || !liveAccount(source.header.account) || !liveAccount(subject.header.account)) continue;
-      if (
-        source.header.redirect !== (original === identity.terminal ? null : identity.terminal) ||
-        subject.header.redirect
-      )
-        unready();
-      const facts: Record<string, CopyWorkListFact[]> = {};
-      for (const [property, values] of projected.get(identity.terminal)!) {
-        const disclosed = values.flatMap((value): CopyWorkListFact[] => {
-          if (value.kind !== 'item') return [value];
-          const target = relatedTargets.get(value.id);
-          if (!target) return [];
-          if ('state' in target) return unready();
-          return [
-            {
-              kind: 'item',
-              id: target.id,
-              labels: evidence.chooseTexts(
-                Object.entries(target.labels).map(([language, value]) => ({ language, value })),
-                languages,
-                undefined,
-              ),
-            },
-          ];
-        });
-        if (disclosed.length) facts[property] = disclosed;
+    const render = (profile: readonly string[] | undefined) => {
+      const result = new Map(emptyResult);
+      for (const [index, original] of admitted.entries()) {
+        const identity = mapping[index]!;
+        if (identity.state !== 'mapped') continue;
+        const source = sources.get(original),
+          subject = subjects.get(identity.terminal);
+        if (!source || !subject || !liveAccount(source.header.account) || !liveAccount(subject.header.account))
+          continue;
+        if (
+          source.header.redirect !== (original === identity.terminal ? null : identity.terminal) ||
+          subject.header.redirect
+        )
+          unready();
+        const facts: Record<string, CopyWorkListFact[]> = {};
+        for (const [property, values] of projected.get(identity.terminal)!) {
+          const disclosed = values.flatMap((value): CopyWorkListFact[] => {
+            if (value.kind !== 'item') return [value];
+            const target = relatedTargets.get(value.id);
+            if (!target) return [];
+            if ('state' in target) return unready();
+            return [
+              {
+                kind: 'item',
+                id: target.id,
+                labels: evidence.chooseTexts(
+                  Object.entries(target.labels).map(([language, value]) => ({ language, value })),
+                  profile,
+                  undefined,
+                ),
+              },
+            ];
+          });
+          if (disclosed.length) facts[property] = disclosed;
+        }
+        const input = profile === languages ? undefined : workInputs.get(identity.terminal);
+        const draft = input
+          ? prepareListWorkContext(
+              identity.terminal,
+              input.type,
+              active.release,
+              input.allowed,
+              input.withheld,
+              evidence,
+              profile,
+              workPlan,
+            )
+          : workDrafts.get(identity.terminal);
+        const workContext = finishListWorkContext(
+          identity.terminal,
+          draft,
+          relatedTargets,
+          active.release,
+          evidence,
+          profile,
+        );
+        result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
       }
-      const workContext = finishListWorkContext(
-        identity.terminal,
-        workDrafts.get(identity.terminal),
-        relatedTargets,
-        active.release,
-        evidence,
-        languages,
-      );
-      result.set(original, { id: identity.terminal, facts, ...(workContext ? { workContext } : {}) });
-    }
+      return result;
+    };
+    const result = render(languages);
     const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
     const onePage = nativeSnapshot && allFinalIds.length <= 100;
     const canShareBookClose =
@@ -1477,7 +1553,7 @@ async function prepareListPresentation(
       openingLineage !== null &&
       input.every((id) => result.get(id)?.id === id)
     )
-      retain(active, languages ?? [], workContextRequested, observation);
+      retain(active, languages ?? [], workContextRequested, observation, render);
     return visitListPresentation(deps, active, workPlan, observation, canShareBookClose);
   });
 }
