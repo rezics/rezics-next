@@ -5484,10 +5484,9 @@ BEGIN
   -- view still identifies the current release and physical allocation.
   IF named_only OR ($6 AND physical_state='active') THEN
     RETURN QUERY WITH child AS MATERIALIZED (
-      SELECT d.*,semantic.discovery_read_domain(d.capture) AS domain
+      SELECT d.*,semantic.discovery_book_view_domain(d.capture) AS domain
       FROM semantic.public_filter_read_definition d
       WHERE (d.partition_no,d.read_definition)=(0,$3) AND '["domain","accounts"]'=ANY(d.coverage_keys)
-        AND semantic.discovery_book_view_capture(d.capture)
     ), parent AS MATERIALIZED (
       SELECT v.bootstrap,v.definition,r.id,r.consumer
       FROM child c
@@ -5502,7 +5501,7 @@ BEGIN
           ELSE semantic.public_filter_mixed_consumer_for_definition($5,$3,v.definition) END
       JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,v.definition)
         AND (d.source_id,d.configuration,d.release_digest)=(c.source_id,c.configuration,c.release_digest)
-      WHERE semantic.discovery_read_domain(d.capture)=c.domain AND d.coverage_keys @> c.coverage_keys
+      WHERE c.domain IS NOT NULL AND semantic.discovery_read_domain(d.capture)=c.domain AND d.coverage_keys @> c.coverage_keys
         AND d.dependency_keys @> c.dependency_keys
         AND NOT EXISTS (SELECT FROM jsonb_array_elements(c.dependency_keys) k WHERE NOT EXISTS (
           SELECT FROM jsonb_array_elements(d.dependency_keys) enrolled WHERE enrolled=k))
