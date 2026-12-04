@@ -1635,20 +1635,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (row?.id !== id) throw new ConsumerFailure('observation_lost');
     return row;
   }
+  function canCommitPopulationRole(page: Page) {
+    return (
+      !page.bookPopulation &&
+      !page.bookBinding &&
+      !hasBookBindingSteps() &&
+      publicFilterSourceOrigin(config.source)?.pool === config.pool
+    );
+  }
   async function commitPopulationRole(page: Page, run: () => Promise<void>) {
-    if (
-      page.bookPopulation ||
-      page.bookBinding ||
-      hasBookBindingSteps() ||
-      publicFilterSourceOrigin(config.source)?.pool !== config.pool
-    )
-      return run();
-    return commitPageTransaction(page, 'READ COMMITTED', run);
+    return canCommitPopulationRole(page) ? commitPageTransaction(page, 'READ COMMITTED', run) : run();
   }
   async function commitPageTransaction<T>(
     page: Page,
     isolation: 'READ COMMITTED' | 'REPEATABLE READ',
     run: () => Promise<T>,
+    afterCommit?: (client: PoolClient) => Promise<void>,
   ): Promise<T> {
     return withBoundedCommandConnection(
       config.pool,
@@ -1659,16 +1661,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // rolls back or discards the session on loss of the native result.
         page.m.fundSql('COMMIT', []);
         page.roleClient = client;
+        let value: T;
         try {
-          const value = await withPublicFilterRoleClient(page.context, config.pool, client, run, isolation);
+          value = await withPublicFilterRoleClient(page.context, config.pool, client, run, isolation);
           const result = await client.query('COMMIT');
           if (result.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
           page.m.cost.bytes += treeByteLength(result.rows, 'value');
           page.m.check();
-          return value;
         } finally {
           delete page.roleClient;
         }
+        if (afterCommit) await afterCommit(client);
+        return value;
       },
       { isUncertainSettledQueryError: () => true },
     );
@@ -1703,6 +1707,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     previous: string | null,
     ceiling: number,
     restoredCursor: boolean,
+    firstWindow?: Readonly<{
+      reserve: (client: PoolClient) => Promise<string>;
+      confirm: (client: PoolClient) => Promise<void>;
+    }>,
   ) {
     if (
       page.queried &&
@@ -1716,7 +1724,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return;
     }
     const id = randomUUID();
-    await commitPopulationRole(page, async () => {
+    const start = async () => {
       await planPage(page, id, use, ceiling, prefix, previous);
       page.id = id;
       page.queried = q;
@@ -1724,7 +1732,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const observed = await observe(q, null, undefined, page.m, page.context, page, restoredCursor);
       if (!observationIsDisclosableFromUnknown(observed)) throw new ConsumerFailure('source_pending');
       page.start = observed.start;
-    });
+    };
+    if (!firstWindow) return commitPopulationRole(page, start);
+    if (!canCommitPopulationRole(page)) throw new ConsumerFailure('observation_lost');
+    return commitPageTransaction(
+      page,
+      'READ COMMITTED',
+      async () => {
+        await start();
+        return firstWindow.reserve(page.roleClient!);
+      },
+      firstWindow.confirm,
+    );
   }
   async function startHandedOffPage(
     page: Page,
@@ -1926,6 +1945,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   async function qualifyCurrentBookTarget(scope: NonNullable<typeof config.discoveryTarget>, m: Meter) {
     await readBookTargetBinding(scope, m, false);
     if (!(await discoveryPhysicalTargetMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
+  }
+  async function confirmBookFirstWindow(
+    scope: NonNullable<typeof config.discoveryTarget>,
+    page: Page,
+    q: PublicFilterQueriedObservation,
+    use: CustodyUse,
+    execution: string,
+    client?: PoolClient,
+  ) {
+    requirePhysicalBinding(q);
+    // Reservation can wait on a lock. Recheck the exact attempt and its live lease after commit.
+    const dispatch = await pageSql<{ kinds: string[]; reserved: boolean }>(
+      page,
+      { points: 5, keys: 7, writes: 0 },
+      bookReservedWindowDispatch,
+      () => [
+        scope.prefix,
+        scope.generation,
+        scope.uuid,
+        scope.incarnation,
+        meaning.digest,
+        page.id,
+        q.snapshot.observation,
+        use.token,
+        execution,
+        encodeNative(q),
+      ],
+      client,
+    );
+    const permitted = dispatch.rows[0];
+    if (!permitted) throw new ConsumerFailure('incarnation_changed');
+    if (!permitted.reserved) throw new ConsumerFailure('observation_lost');
+    if (!matchesDiscoveryKinds(permitted.kinds)) throw new ConsumerFailure('dependency_unavailable');
   }
   function requirePhysicalBinding(q: PublicFilterQueriedObservation) {
     if (q.consumer.physicalTarget !== target || q.consumer.meaningDigest !== meaning.digest)
@@ -4266,12 +4318,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         after = prefix.consumed === 0 ? previous.before : previous.raw[prefix.consumed - 1]!.sort;
       }
       if ((page?.rounds ?? work.rounds) >= 3 || size > allowance - (page?.charged ?? work.charged)) return preparing();
-      if (page && !firstBookHandoff) {
-        await beginPage(page, q, use, prefix, previousEncoded, allowance, restoring);
-      }
-      const observed = page ? undefined : await observe(q, null, undefined, m, context);
-      if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
-      if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
       const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
       // Booking the engine window precedes the combined Book index admission.
       // Windows entirely covered by retained rows still check the physical cut.
@@ -4279,6 +4325,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         engine && page && mixed && config.discoveryBookView && !config.discoveryPreparation
           ? config.discoveryTarget
           : undefined;
+      const reserveAtStart =
+        rankedBook && page && restoringMixed && page.bookRankContinuation && canCommitPopulationRole(page);
+      if (page && !firstBookHandoff && !reserveAtStart) {
+        await beginPage(page, q, use, prefix, previousEncoded, allowance, restoring);
+      }
+      const observed = page ? undefined : await observe(q, null, undefined, m, context);
+      if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
+      if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
       if (!rankedBook) await physical(q, m, context);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = randomUUID();
@@ -4299,31 +4353,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             { execution, size, work },
           );
           if (!reserved) return m.unavailable('observation_lost');
-          requirePhysicalBinding(q);
-          // Take a fresh view after commit, including the exact paid lease and attempt.
-          const dispatch = await pageSql<{ kinds: string[]; reserved: boolean }>(
-            page,
-            { points: 5, keys: 7, writes: 0 },
-            bookReservedWindowDispatch,
-            () => [
-              rankedBook.prefix,
-              rankedBook.generation,
-              rankedBook.uuid,
-              rankedBook.incarnation,
-              meaning.digest,
-              page.id,
-              q.snapshot.observation,
-              use!.token,
-              execution,
-              encodeNative(q),
-            ],
-          );
-          const permitted = dispatch.rows[0];
-          if (!permitted) return m.unavailable('incarnation_changed');
-          if (!permitted.reserved) return m.unavailable('observation_lost');
-          if (!matchesDiscoveryKinds(permitted.kinds)) return m.unavailable('dependency_unavailable');
+          await confirmBookFirstWindow(rankedBook, page, q, use!, execution);
           encoded = reserved;
           delete page.firstBookHandoff;
+        } else if (rankedBook && reserveAtStart) {
+          const reserved = await beginPage(page, q, use, prefix, previousEncoded, allowance, true, {
+            reserve,
+            confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, use!, execution, client),
+          });
+          if (!reserved) return m.unavailable('observation_lost');
+          encoded = reserved;
         } else
           encoded = rankedBook
             ? await withBoundedCommandConnection(
