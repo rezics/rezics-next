@@ -51,6 +51,8 @@ export type PublicFilterCoveragePage = Readonly<{
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,
   ): Promise<DiscoveryConsumerQuery>;
+  /** Private mounted Book selection. Finish or refill must settle this first window before publication. */
+  queryBookFirstWindow?(queried: PublicFilterQueriedObservation): Promise<DiscoveryConsumerQuery>;
   /** Persist each prefix before refill. The final window can seal its exact prefix in the same revision. */
   consume(execution: string, consumed: number, finalWindow?: boolean): Promise<void>;
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */

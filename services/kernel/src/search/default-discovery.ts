@@ -64,6 +64,7 @@ import { searchObservation } from './search-context.ts';
 import type {
   PublicDiscoveryConsumerOperations,
   PublicFilterConsumerUnavailable,
+  PublicFilterQueriedObservation,
 } from './public-filter-consumer-contract.ts';
 import {
   installPublicFilterCoveragePage,
@@ -533,6 +534,14 @@ export function createDefaultDiscoverySearch(
             observe('query', 'reason' in result ? result.reason : result.status);
             return result;
           },
+          ...(mountedBookDisclosure && {
+            async queryBookFirstWindow(queried: PublicFilterQueriedObservation) {
+              const native = await open(queried);
+              const result = await (native.queryBookFirstWindow?.(queried) ?? native.queryDiscovery(queried));
+              observe('query', 'reason' in result ? result.reason : result.status);
+              return result;
+            },
+          }),
           consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
           async finish(_checkBookDisclosure, bookDisposition) {
             if (!page) throw new Error('Native page was not opened');

@@ -791,7 +791,13 @@ function executeDiscoverySearch(
         scan: while (!terminal) {
           const scanBound = taggedWorkRawBound(preparedTraversal, taggedWork, admitted.limit);
           for (let round = 0; !admitted.collectionDirectory && round < 3; round++) {
-            const batch = await coverage.queryDiscovery(queried, refill);
+            const batch = await (bookView &&
+            !refill &&
+            !preparedTraversal &&
+            round === 0 &&
+            coverage.queryBookFirstWindow
+              ? coverage.queryBookFirstWindow(queried)
+              : coverage.queryDiscovery(queried, refill));
             if (batch.status !== 'queried') {
               retained = batch.status === 'preparing';
               if (retained && repair) await config.prepare?.(repair);

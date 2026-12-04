@@ -1244,6 +1244,8 @@ $$;
 CREATE FUNCTION search.guard_public_filter_coverage_page() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  completed_first boolean;
 BEGIN
   IF TG_OP='INSERT' THEN
     IF NEW.state<>'planned' OR NEW.revision<>1 OR NEW.rounds<>0 OR NEW.charged<>0
@@ -1264,6 +1266,16 @@ BEGIN
     THEN RAISE EXCEPTION 'Native page obligations have not drained' USING ERRCODE='23514'; END IF;
     RETURN OLD;
   END IF;
+  completed_first := OLD.state='open' AND NEW.state='sealed'
+    AND OLD.rounds=1 AND NEW.rounds=1 AND OLD.boundary IS NULL AND OLD.boundary_consumed=0
+    AND OLD.tail IS NULL AND OLD.tail_consumed IS NULL AND OLD.pending IS NOT NULL
+    AND NEW.pending IS NULL AND NEW.tail=OLD.pending
+    AND EXISTS (SELECT FROM search.public_filter_execution e
+      WHERE (e.partition_no,e.observation,e.id,e.page_id)=(OLD.partition_no,OLD.observation,OLD.pending,OLD.id)
+        AND e.page_ordinal=1 AND e.page_parent IS NULL AND e.page_consumed=0
+        AND e.page_engine_started AND e.page_status='complete' AND e.consumer_window IS NOT NULL
+        AND e.page_size=OLD.charged AND NEW.tail_consumed BETWEEN 0 AND e.page_raw
+        AND NEW.charged=OLD.charged-e.page_size+e.page_raw);
   IF NEW.work IS DISTINCT FROM OLD.work
     AND NOT search.public_filter_coverage_work_advances(OLD.work,NEW.work) THEN
     RAISE EXCEPTION 'Native page work cannot refund reservations' USING ERRCODE='23514';
@@ -1276,7 +1288,7 @@ BEGIN
     OR NOT ((OLD.state='planned' AND NEW.state IN ('open','failed'))
       OR (OLD.state='open' AND NEW.state IN ('open','sealed','failed'))
       OR (OLD.state='sealed' AND NEW.state IN ('finished','failed')))
-    OR ((OLD.state<>'open' OR NEW.state<>'open') AND
+    OR ((OLD.state<>'open' OR NEW.state<>'open') AND NOT (completed_first IS TRUE) AND
       ((NEW.rounds,NEW.charged,NEW.tail,NEW.pending)
         IS DISTINCT FROM (OLD.rounds,OLD.charged,OLD.tail,OLD.pending)
        OR (NEW.tail_consumed IS DISTINCT FROM OLD.tail_consumed AND NOT (

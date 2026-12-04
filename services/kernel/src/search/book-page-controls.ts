@@ -49,6 +49,34 @@ const completeExecution = `, locked AS MATERIALIZED (
 const advanceTail = `UPDATE search.public_filter_coverage_page p SET tail=c.id,tail_consumed=NULL,pending=NULL,charged=p.charged-c.unused,
       revision=p.revision+1,work=c.work FROM completed c
     WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)`;
+const completeFirstColumns = {
+  ...completeColumns,
+  registration: 'text',
+  bootstrap: 'text',
+  previous: 'text',
+  next_work: 'text',
+  now: 'bigint',
+};
+const saveFirstWindow = `, owned AS MATERIALIZED (
+      SELECT f.id,c.partition_no,c.bootstrap,c.registration,c.deadline FROM finished f JOIN completed e
+        ON (e.partition_no,e.page_id)=(f.partition_no,f.id) AND e.ready JOIN input i
+        ON (i.home,i.page,i.bootstrap)=(f.partition_no,f.id,f.observation)
+      CROSS JOIN LATERAL (
+        SELECT c.partition_no,c.registration,c.bootstrap,c.state,c.deadline FROM search.public_filter_pit_claim c
+        WHERE (c.partition_no,c.bootstrap)=(f.partition_no,substring(f.observation from 3)::uuid)
+        LIMIT 1 FOR UPDATE
+      ) c WHERE c.registration=i.registration AND c.state='handed' AND c.deadline>i.now
+    ), saved AS (
+      UPDATE search.public_filter_observation o SET consumer_work=i.next_work
+      FROM owned c JOIN input i ON (i.home,i.page)=(c.partition_no,c.id)
+      WHERE (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,i.bootstrap)
+        AND o.consumer_work=i.previous AND o.consumer_bootstrap=i.bootstrap AND o.state='open'
+        AND c.deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+      RETURNING c.partition_no,c.bootstrap,c.id
+    ), released AS (
+      DELETE FROM search.public_filter_pit_claim c USING saved s
+      WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING s.id
+    )`;
 const sealColumns = {
   home: 'integer',
   page: 'uuid',
@@ -219,29 +247,10 @@ export const pageControls = {
   ),
   complete: control(completeColumns, `${completeExecution}) ${advanceTail} RETURNING p.id`),
   completeFirstWindow: control(
-    { ...completeColumns, registration: 'text', bootstrap: 'text', previous: 'text', next_work: 'text', now: 'bigint' },
+    completeFirstColumns,
     `${completeExecution},e.consumer_window IS NOT NULL AND e.page_status='complete' AS ready), finished AS (
       ${advanceTail} RETURNING p.partition_no,p.id,p.observation
-    ), owned AS MATERIALIZED (
-      SELECT f.id,c.partition_no,c.bootstrap,c.registration,c.deadline FROM finished f JOIN completed e
-        ON (e.partition_no,e.page_id)=(f.partition_no,f.id) AND e.ready JOIN input i
-        ON (i.home,i.page,i.bootstrap)=(f.partition_no,f.id,f.observation)
-      CROSS JOIN LATERAL (
-        SELECT c.partition_no,c.registration,c.bootstrap,c.state,c.deadline FROM search.public_filter_pit_claim c
-        WHERE (c.partition_no,c.bootstrap)=(f.partition_no,substring(f.observation from 3)::uuid)
-        LIMIT 1 FOR UPDATE
-      ) c WHERE c.registration=i.registration AND c.state='handed' AND c.deadline>i.now
-    ), saved AS (
-      UPDATE search.public_filter_observation o SET consumer_work=i.next_work
-      FROM owned c JOIN input i ON (i.home,i.page)=(c.partition_no,c.id)
-      WHERE (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,i.bootstrap)
-        AND o.consumer_work=i.previous AND o.consumer_bootstrap=i.bootstrap AND o.state='open'
-        AND c.deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
-      RETURNING c.partition_no,c.bootstrap,c.id
-    ), released AS (
-      DELETE FROM search.public_filter_pit_claim c USING saved s
-      WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING s.id
-    ) SELECT f.id,r.id IS NOT NULL AS saved FROM finished f LEFT JOIN released r USING(id)`,
+    )${saveFirstWindow} SELECT f.id,r.id IS NOT NULL AS saved FROM finished f LEFT JOIN released r USING(id)`,
   ),
   consume: control(
     { home: 'integer', page: 'uuid', execution: 'text', consumed: 'integer', work: 'text' },
@@ -297,6 +306,83 @@ export const pageControls = {
     SELECT page,book_bound,book_replaced,rank_matches IS FALSE,strict_unavailable,NULL,NULL,NULL FROM ranked
       WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
+};
+
+export const completeStableBookFirstWindow = {
+  name: 'search_page_completeStableBookFirstWindow_1_v1',
+  text: control(
+    {
+      ...completeFirstColumns,
+      deadline: 'bigint',
+      consumed: 'integer',
+      prefix: 'text',
+      generation: 'bigint',
+      index_uuid: 'text',
+      allocation: 'uuid',
+      digest: 'text',
+      queried: 'text',
+      physical_target: 'text',
+      scoped: 'boolean',
+    },
+    `${qualifyBookSeal}, locked AS MATERIALIZED (
+      SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut
+      FROM qualified i
+      JOIN LATERAL (
+        SELECT p.partition_no,p.registration,p.observation,p.reference_token FROM search.public_filter_coverage_page p
+        WHERE (p.partition_no,p.id,p.registration,p.observation,p.pending,p.deadline)=
+          (i.home,i.page,i.registration,i.bootstrap,i.execution,i.deadline)
+          AND i.book_bound AND p.state='open' AND p.rounds=1 AND p.boundary IS NULL AND p.tail IS NULL
+          AND p.deadline>i.now AND i.consumed BETWEEN 0 AND i.raw AND i.unused>=0
+        LIMIT 1 FOR UPDATE OF p
+      ) p ON true
+      JOIN LATERAL (
+        SELECT o.book_rank_copy_cut FROM search.public_filter_observation o
+        WHERE (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
+          AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
+          AND o.consumer_work=i.previous AND o.consumer_bootstrap=p.observation
+        LIMIT 1
+      ) o ON true
+      JOIN LATERAL (
+        SELECT r.consumer FROM search.public_filter_registration r
+        WHERE (r.partition_no,r.id,r.physical_target)=(p.partition_no,p.registration,i.physical_target) AND r.state='active'
+        LIMIT 1
+      ) r ON true
+      JOIN LATERAL (
+        SELECT c.partition_no,c.bootstrap FROM search.public_filter_pit_claim c
+        WHERE (c.partition_no,c.registration,c.bootstrap)=(p.partition_no,p.registration,substr(p.observation,3)::uuid)
+          AND c.state='handed' AND c.deadline>i.now
+        LIMIT 1
+      ) c ON true
+      JOIN LATERAL (
+        SELECT request.read_definition,request.coverage_publication,request.book_request_capture
+        FROM semantic.public_filter_bootstrap request WHERE (request.partition_no,request.bootstrap)=(c.partition_no,c.bootstrap)
+          AND request.book_request_capture IS NOT NULL
+        LIMIT 1
+      ) request ON true
+      WHERE EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation,f.token)=
+        (p.partition_no,p.observation,p.reference_token) AND f.expires_at>i.now)
+        AND semantic.discovery_book_request_parent_current(
+          i.physical_target,i.index_uuid,p.registration,request.read_definition,request.coverage_publication)
+        AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
+        AND o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
+          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture)
+          ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END
+    ), completed AS (
+      UPDATE search.public_filter_execution e SET execution=i.payload,consumer_window=i.raw_window,page_status='complete',page_raw=i.raw
+      FROM locked i WHERE (e.partition_no,e.observation,e.id,e.page_id)=(i.home,i.observation,i.execution,i.page)
+        AND e.page_status='dispatched' AND e.consumer_window IS NULL AND e.page_engine_started
+        AND e.page_size=i.raw+i.unused
+      RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,true AS ready
+    ), finished AS (
+      UPDATE search.public_filter_coverage_page p SET state='sealed',tail=c.id,tail_consumed=c.consumed,pending=NULL,
+        charged=p.charged-c.unused,revision=p.revision+1,work=c.work FROM completed c
+      WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)
+      RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut
+    )${saveFirstWindow}
+    SELECT f.id,r.id IS NOT NULL AS saved,true AS book_bound,f.tail AS rank_seal_execution,
+      pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut
+    FROM finished f LEFT JOIN released r USING(id)`,
+  )(1),
 };
 
 export type ControlPhase = keyof typeof pageControls;

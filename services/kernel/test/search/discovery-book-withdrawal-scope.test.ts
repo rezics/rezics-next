@@ -7,6 +7,7 @@ import { decode, encode } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import {
   bookReservedWindowDispatch,
+  completeStableBookFirstWindow,
   singlePageControls,
   type ControlRow,
 } from '../../src/search/book-page-controls.ts';
@@ -125,6 +126,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     generation: string | number,
     epoch: number,
     withdrawn: boolean,
+    registrationId = child,
   ) => {
     // The ordinary and shared roles must start the same page from the same
     // retained PIT, with an exact live reference and the native adopted cut.
@@ -150,7 +152,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       pageId = uid();
     await q('SAVEPOINT before_page_handoff');
     await q('UPDATE semantic.public_filter_source SET route_digest=$1 WHERE source_id=$2', routeDigest, source);
-    await q('UPDATE search.public_filter_registration SET definition=$1 WHERE id=$2', registered, child);
+    await q('UPDATE search.public_filter_registration SET definition=$1 WHERE id=$2', registered, registrationId);
     await q(
       "UPDATE search.public_filter_pit_claim SET state='retained',consumer_work='previous' WHERE bootstrap=$1",
       lease,
@@ -158,7 +160,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     await q(
       "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state) VALUES(0,$1,$2,$3,$4,$5,'open')",
       obs,
-      child,
+      registrationId,
       encode(queried),
       covered,
       context.deadline,
@@ -167,7 +169,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     const moved = await q(
       withdrawn ? handoffDiscoveryBookPitForPage : handoffCleanDiscoveryBookPitForPage,
       lease,
-      child,
+      registrationId,
       obs,
       now,
       'previous',
@@ -225,7 +227,11 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     const receipt = JSON.parse(proof);
     assert.equal((await sharedStart(JSON.stringify({ ...receipt, observation }))).status, 'unready');
     assert.equal(
-      (await sharedStart(JSON.stringify({ ...receipt, child_consumer: clauses(namedId) }))).status,
+      (
+        await sharedStart(
+          JSON.stringify({ ...receipt, child_consumer: clauses(child === namedId ? childId : namedId) }),
+        )
+      ).status,
       'unready',
     );
     await q('SAVEPOINT missing_page_reference');
@@ -597,7 +603,138 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       );
     assert.deepEqual((await openShared()).rows, [{ consumer: null, cut: null }]);
     await q('ROLLBACK TO before_visitor_pending_copy');
-    assert.equal((await openShared()).rows[0]?.consumer, clauses(namedId));
+    await q(
+      `INSERT INTO search.discovery_copy
+        (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+       VALUES (0,$1,$2,$3,'schema:Book',1,1,false,false,$4,$5)`,
+      newId(0),
+      target.prefix,
+      target.generation,
+      { keywords: [tagged], wordCount: [150, 150] },
+      { keywords: [] },
+    );
+    const opened = (await openShared()).rows[0];
+    assert.equal(opened?.consumer, clauses(namedId));
+    assert.equal(opened.cut.scope, true);
+    const page = await startPage(namedId, requestAttempt, define('book', false), 3, epoch, false, registration);
+    await q(
+      'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE observation=$1',
+      page.obs,
+      opened.cut,
+    );
+    const execution = uid();
+    const payload = encode({ id: execution, start: page.shared.start, ownRows: [] });
+    assert.equal(
+      (
+        await q(
+          singlePageControls.reserve.text,
+          0,
+          page.pageId,
+          page.obs,
+          page.ref,
+          page.now,
+          execution,
+          null,
+          0,
+          3,
+          payload,
+          'fixture',
+          'adopted',
+          'reserved',
+          page.obs,
+          1,
+          3,
+          true,
+        )
+      ).rows[0]?.id,
+      page.pageId,
+    );
+    const finish = (consumed: number) =>
+      q(
+        completeStableBookFirstWindow.text,
+        0,
+        page.pageId,
+        execution,
+        payload,
+        encode({ raw: [], parent: null, consumed: 0, rounds: 1, charged: 0, exhausted: true }),
+        3,
+        'fixture',
+        0,
+        registration,
+        page.obs,
+        'reserved',
+        'completed',
+        page.now,
+        page.context.deadline,
+        consumed,
+        target.prefix,
+        target.generation,
+        target.uuid,
+        target.incarnation,
+        release,
+        encode(page.queried),
+        physicalTarget,
+        true,
+      );
+    const state = async () =>
+      (
+        await q(
+          'SELECT state,pending,charged,revision FROM search.public_filter_coverage_page WHERE id=$1',
+          page.pageId,
+        )
+      ).rows[0];
+    const reservedFirstWindow = await state();
+    assert.equal((await finish(1)).rowCount, 0);
+    await q('SAVEPOINT moved_pending_rank');
+    await q(
+      `UPDATE search.public_filter_observation SET book_rank_copy_cut=jsonb_set(book_rank_copy_cut,'{lanes,0}','"999"')
+      WHERE observation=$1`,
+      page.obs,
+    );
+    assert.equal((await finish(0)).rowCount, 0);
+    assert.deepEqual(await state(), reservedFirstWindow);
+    await q('ROLLBACK TO moved_pending_rank');
+    await q('SAVEPOINT before_fused_window');
+    const sealed = (await finish(0)).rows[0];
+    assert.equal(sealed?.saved, true);
+    assert.equal(sealed.rank_seal_execution, execution);
+    assert.deepEqual(await state(), {
+      state: 'sealed',
+      pending: null,
+      charged: 0,
+      revision: (BigInt(reservedFirstWindow.revision) + 1n).toString(),
+    });
+    assert.equal((await finish(0)).rowCount, 0);
+    const observed = await withPublicFilterRoleClient(
+      page.context,
+      pool,
+      client,
+      () =>
+        withBookRankStableSeal(
+          page.context,
+          pool,
+          client,
+          page.queried,
+          execution,
+          {
+            page: page.pageId,
+            transaction: sealed.rank_seal_transaction,
+            cut: sealed.rank_seal_cut,
+          },
+          () =>
+            readPublicFilterPopulation(
+              pool,
+              routeKey,
+              { ...page.request, start: page.shared.start, execution },
+              page.search,
+              page.access,
+            ),
+        ),
+      'REPEATABLE READ',
+    );
+    assert.equal(observed.status, 'observed');
+    await q('ROLLBACK TO before_fused_window');
+    assert.deepEqual(await state(), reservedFirstWindow);
     await q('ROLLBACK TO shared_book_request');
 
     await q('SAVEPOINT moved_named_parent');

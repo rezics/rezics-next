@@ -412,6 +412,29 @@ request cancellation and process-loss checks.
 [Cursor terminal receipt](../../../.temp/book-ordinary-settlement/fused-ready-first-window-cursor.log) ·
 [Commit and reply receipt](../../../.temp/book-ordinary-settlement/fused-ready-first-window-commit-complete.log)
 
+The mounted Book reader uses the combined transition for a stable page that fits
+its first window under the ready named publication. It still commits the engine
+dispatch reservation before ranking. The private selector hands either the final
+prefix to the combined transaction or a fully retained first window to refill.
+The closing transaction proves current Access, presentation, rank and Source
+coverage. A known abandoned window drains under its exact original reservation.
+
+The first mounted draft spent 30–41 ms in the combined statement. On the same
+armed native input, join planning took 23–28 ms. Keyed lateral reads reduced that
+to 2–3 ms with the same result and 3–4 ms of execution. The scoped control also
+refuses moved rank and excessive consumption, and rollback restores the armed
+reservation and its claim.
+The bounded mounted route passed 282 assertions. After first use, successful
+ordinary first pages spent 3.5–5.4 ms in the combined SQL. Sparse refill completed
+its first window before dispatch. Abandoning a known result closed its original PIT.
+After simulating a lost reply to a successful terminal commit, the request exposed
+no cursor, closed the original observation, and an independent visit returned the
+same exact first result. Create, replay, publication and withdrawal also passed.
+The timings describe the terminal statement. The complete page still needs a
+paired residence and mixed-throughput measurement.
+[Same-window planning control](../../../.temp/book-ordinary-settlement/mounted-fused-terminal-plan.log) ·
+[Bounded mounted HTTP receipt](../../../.temp/book-http-focused/mounted-bounded-fused-first-window-ack-1.log#L200)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each

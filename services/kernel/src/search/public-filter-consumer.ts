@@ -36,6 +36,7 @@ import {
   bookTargetBinding,
   pageControls,
   singlePageControls,
+  completeStableBookFirstWindow,
   type ControlPhase,
   type ControlRow,
 } from './book-page-controls.ts';
@@ -1513,6 +1514,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (released.status !== 'released')
       throw new ConsumerFailure(released.reason === 'deadline' ? 'deadline' : 'source_pending');
   }
+  type WindowCompletion = Readonly<{
+    execution: string;
+    payload: string;
+    window: string;
+    raw: number;
+    unused: number;
+  }>;
+  type FirstWindowClaim = Readonly<{ registration: string; bootstrap: string; previous: string; encoded: string }>;
+  type DeferredBookWindow = Readonly<{ completion: WindowCompletion; claim: FirstWindowClaim }>;
   type Page = {
     context: PublicFilterConsumerContext;
     ownsCapture: boolean;
@@ -1528,6 +1538,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       adoptedWork?: string;
     };
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
+    deferredBookWindow?: DeferredBookWindow;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
     bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'>;
@@ -1850,39 +1861,74 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page.charged = reserved.charged;
     return encoded;
   }
-  async function completePage(
-    page: Page,
-    execution: string,
-    rows: CustodyExecution['ownRows'],
-    encodedWindow: string,
-    rawLength: number,
-    reserved: number,
-    firstWindow?: { registration: string; bootstrap: string; previous: string; encoded: string },
-  ) {
+  function completionValues(page: Page, completion: WindowCompletion, work: string, claim?: FirstWindowClaim) {
+    return [
+      locatorHome(page.queried!.snapshot.observation),
+      page.id,
+      completion.execution,
+      completion.payload,
+      completion.window,
+      completion.unused,
+      work,
+      completion.raw,
+      ...(claim ? [claim.registration, claim.bootstrap, claim.previous, claim.encoded, Date.now()] : []),
+    ];
+  }
+  function completedPage(page: Page, completion: WindowCompletion) {
+    page.tail = completion.execution;
+    page.charged -= completion.unused;
+    delete page.deferredBookWindow;
+  }
+  async function completePage(page: Page, completion: WindowCompletion, firstWindow?: FirstWindowClaim) {
     const completed = await pageControl(
       page,
       firstWindow ? 'completeFirstWindow' : 'complete',
       page.queried!.snapshot.observation,
       page.id!,
       firstWindow ? { points: 7, keys: 15, writes: 4 } : { points: 4, keys: 8, writes: 2 },
-      () => [
-        locatorHome(page.queried!.snapshot.observation),
-        page.id,
-        execution,
-        encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
-        encodedWindow,
-        reserved - rawLength,
-        encodePageWork(page.m.cost),
-        rawLength,
-        ...(firstWindow
-          ? [firstWindow.registration, firstWindow.bootstrap, firstWindow.previous, firstWindow.encoded, Date.now()]
-          : []),
-      ],
+      () => completionValues(page, completion, encodePageWork(page.m.cost), firstWindow),
     );
-    page.tail = execution;
-    page.charged -= reserved - rawLength;
+    completedPage(page, completion);
     // A missing claim or stale work cannot undo the completed, paid execution or grant a continuation.
     if (firstWindow && !completed.saved) throw new ConsumerFailure('source_pending');
+  }
+  async function completeDeferredBookWindow(page: Page) {
+    const window = page.deferredBookWindow;
+    if (window) await completePage(page, window.completion, window.claim);
+  }
+  async function abandonDeferredBookWindow(page: Page, window: DeferredBookWindow) {
+    const q = page.queried!;
+    const context = { deadline: Date.now() + 2000 };
+    const cleanup = { m: meter(context, true) };
+    const work = () => {
+      const cost = { ...page.m.cost };
+      for (const key of Object.keys(cost) as (keyof ConsumerMeter)[]) cost[key] += cleanup.m.cost[key];
+      return encodePageWork(cost);
+    };
+    // The known engine result may drain after the serving deadline. The exact pending
+    // child is still the CAS, and a completion receipt cannot authorize a response here.
+    try {
+      await pageSql(cleanup, { points: 7, keys: 15, writes: 4 }, singlePageControls.completeFirstWindow, () =>
+        completionValues(page, window.completion, work(), window.claim),
+      );
+      await pageSql(
+        cleanup,
+        { points: 1, keys: 2, writes: 1 },
+        `UPDATE search.public_filter_coverage_page SET state='failed',revision=revision+1,work=$3
+         WHERE (partition_no,id)=($1,$2) AND state IN ('open','sealed') RETURNING id`,
+        () => [locatorHome(q.snapshot.observation), page.id, work()],
+      );
+      await closeExact(q, context, true, page.use ?? undefined, cleanup.m, true);
+      page.use = null;
+    } finally {
+      if (page.use) {
+        try {
+          await releaseUse(page.use, context, cleanup.m);
+        } finally {
+          page.use = null;
+        }
+      }
+    }
   }
   function matchesDiscoveryKinds(kinds: readonly string[]) {
     return (
@@ -4273,6 +4319,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     refill: PublicFilterConsumerRefill | undefined,
     mixed: boolean,
     page?: Page,
+    deferBookFirstWindow = false,
   ): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> {
     let q = structuredClone(input);
     let enrolledWork: string | null | undefined;
@@ -4606,6 +4653,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       let completedWork: string | undefined;
       if (page) {
         page.queried = q;
+        const completion: WindowCompletion = {
+          execution,
+          payload: encodeRetainedWindow({ id: execution, start, ownRows: rows }),
+          window: encodedWindow,
+          raw: raw.length,
+          unused: size - raw.length,
+        };
         if (
           work.independentPit &&
           work.bootstrap.id === q.snapshot.observation &&
@@ -4617,12 +4671,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const fundedBefore = m.fundedStatements;
           try {
             const nextWork = boundedWork(work);
-            await completePage(page, execution, rows, encodedWindow, raw.length, size, {
+            const claim = {
               registration: work.registration.id,
               bootstrap: work.bootstrap.id,
               previous: encoded,
               encoded: nextWork,
-            });
+            };
+            if (
+              deferBookFirstWindow &&
+              publishedBookWindow &&
+              cut.bookRequest &&
+              !prefix &&
+              engine &&
+              page.rounds === 1
+            )
+              page.deferredBookWindow = { completion, claim };
+            else await completePage(page, completion, claim);
             completedWork = nextWork;
           } catch (error) {
             // Keep the engine result if only the claim write failed. Even after a lost
@@ -4631,12 +4695,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               // Funding can refuse the larger statement before any checkout. Charge the
               // original completion against its prior budget only in that case.
               if (m.fundedStatements === fundedBefore) Object.assign(m.cost, before);
-              await completePage(page, execution, rows, encodedWindow, raw.length, size).catch(() => {});
+              await completePage(page, completion).catch(() => {});
             }
             throw error;
           }
         } else {
-          await completePage(page, execution, rows, encodedWindow, raw.length, size);
+          await completePage(page, completion);
         }
       } else {
         const appended = m.take(
@@ -5651,10 +5715,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       q: PublicFilterQueriedObservation,
       refill: PublicFilterConsumerRefill | undefined,
       mixed: boolean,
+      deferBookFirstWindow = false,
     ) {
       return run(async () => {
-        if (page.finalPrefix) throw new ConsumerFailure('observation_lost');
-        const result = await queryPlan(q, context, refill, mixed, page);
+        if (page.finalPrefix || page.deferredBookWindow) throw new ConsumerFailure('observation_lost');
+        const result = await queryPlan(q, context, refill, mixed, page, deferBookFirstWindow);
         if (result.status !== 'queried') page.failed = true;
         return result;
       });
@@ -5674,22 +5739,26 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, true) as Promise<DiscoveryConsumerQuery>,
+      queryBookFirstWindow: (q: PublicFilterQueriedObservation) =>
+        query(q, undefined, true, true) as Promise<DiscoveryConsumerQuery>,
       consume: (execution: string, consumed: number, finalWindow = false) =>
         run(async () => {
+          const deferred = page.deferredBookWindow?.completion;
           if (
             !page.id ||
             !page.queried ||
-            page.tail !== execution ||
+            (deferred?.execution ?? page.tail) !== execution ||
             page.finalPrefix ||
             !Number.isSafeInteger(consumed) ||
             consumed < 0 ||
-            consumed > 200
+            consumed > (deferred?.raw ?? 200)
           )
             throw new ConsumerFailure('observation_lost');
           if (finalWindow && !page.bookPopulation) {
             page.finalPrefix = { execution, consumed };
             return;
           }
+          await completeDeferredBookWindow(page);
           await pageControl(
             page,
             'consume',
@@ -5711,7 +5780,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         prepareBookPresentation?: BookPagePresentationClose,
       ) =>
         run(async () => {
-          if (!page.queried || !page.id || !page.start || !page.tail || page.rounds < 1)
+          const execution = page.deferredBookWindow?.completion.execution ?? page.tail;
+          if (!page.queried || !page.id || !page.start || !execution || page.rounds < 1)
             throw new ConsumerFailure('observation_lost');
           if (prepareBookPresentation && !checkBookDisclosure) throw new ConsumerFailure('observation_lost');
           for (const finish of page.ownerFinals) await finish();
@@ -5787,33 +5857,57 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 writes: 0,
               });
             }
-            const sealed = await pageControl(
-              page,
-              bookScope ? (requireStableRank ? 'sealStableBook' : 'sealBook') : 'seal',
-              page.queried!.snapshot.observation,
-              page.id!,
-              page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
-              () => [
-                locatorHome(page.queried!.snapshot.observation),
-                page.id!,
-                page.finalPrefix?.execution ?? page.tail,
-                context.deadline,
-                encodePageWork(page.m.cost),
-                page.finalPrefix?.consumed ?? null,
-                ...(bookScope
-                  ? [bookScope.prefix, bookScope.generation, bookScope.uuid, bookScope.incarnation, meaning.digest]
-                  : []),
-                ...(requireStableRank
-                  ? [
-                      page.queried!.snapshot.observation,
+            const firstWindow = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
+            const sealed = firstWindow
+              ? (
+                  await pageSql<ControlRow>(
+                    page,
+                    { points: 10, keys: 21, writes: 4 },
+                    completeStableBookFirstWindow,
+                    () => [
+                      ...completionValues(page, firstWindow.completion, encodePageWork(page.m.cost), firstWindow.claim),
+                      context.deadline,
+                      page.finalPrefix!.consumed,
+                      bookScope!.prefix,
+                      bookScope!.generation,
+                      bookScope!.uuid,
+                      bookScope!.incarnation,
+                      meaning.digest,
                       encodeNative(page.queried!),
                       page.queried!.consumer.physicalTarget,
                       page.bookRankCut === 'scoped',
-                    ]
-                  : []),
-              ],
-              page.roleClient,
-            );
+                    ],
+                  )
+                ).rows[0]
+              : await pageControl(
+                  page,
+                  bookScope ? (requireStableRank ? 'sealStableBook' : 'sealBook') : 'seal',
+                  page.queried!.snapshot.observation,
+                  page.id!,
+                  page.finalPrefix ? { points: 3, keys: 6, writes: 1 } : { points: 1, keys: 2, writes: 1 },
+                  () => [
+                    locatorHome(page.queried!.snapshot.observation),
+                    page.id!,
+                    page.finalPrefix?.execution ?? execution,
+                    context.deadline,
+                    encodePageWork(page.m.cost),
+                    page.finalPrefix?.consumed ?? null,
+                    ...(bookScope
+                      ? [bookScope.prefix, bookScope.generation, bookScope.uuid, bookScope.incarnation, meaning.digest]
+                      : []),
+                    ...(requireStableRank
+                      ? [
+                          page.queried!.snapshot.observation,
+                          encodeNative(page.queried!),
+                          page.queried!.consumer.physicalTarget,
+                          page.bookRankCut === 'scoped',
+                        ]
+                      : []),
+                  ],
+                  page.roleClient,
+                );
+            if (!sealed) return 'first-window-unsealed';
+            if (firstWindow && (!sealed.saved || sealed.id !== page.id)) throw new ConsumerFailure('observation_lost');
             if (bookScope && sealed.book_bound !== true) {
               if (page.bookRankContinuation && sealed.book_replaced === true)
                 throw new ProblemError('search_restart_required');
@@ -5827,7 +5921,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               (!page.roleClient ||
                 !sealed.rank_seal_transaction ||
                 !sealed.rank_seal_cut ||
-                sealed.rank_seal_execution !== page.tail)
+                sealed.rank_seal_execution !== execution)
             )
               throw new ConsumerFailure('observation_lost');
             // The read-only card owners share the successful closing snapshot. A moved
@@ -5835,7 +5929,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             // The card and Rating readers retain their own input bounds. The Source
             // page meter continues to price its claim, rank and disclosure evidence.
             if (checkBookPresentation) await checkBookPresentation(page.roleClient!);
-            const readFinal = () => observe(page.queried!, page.start, page.tail!, page.m, context, page);
+            const readFinal = () => observe(page.queried!, page.start, execution, page.m, context, page);
             const scopedFinal =
               rank?.status === 'disjoint' ? rank.cuts.current.scope === true : page.bookRankCut === 'scoped';
             if (scopedFinal && !requireStableRank)
@@ -5850,7 +5944,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   config.pool,
                   page.roleClient!,
                   page.queried!,
-                  page.tail!,
+                  execution,
                   {
                     page: sealed.id,
                     transaction: sealed.rank_seal_transaction!,
@@ -5859,7 +5953,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   readFinal,
                 )
               : rank?.status === 'disjoint'
-                ? await withBookRankFinalCuts(context, page.queried!, page.tail!, rank.cuts, readFinal)
+                ? await withBookRankFinalCuts(context, page.queried!, execution, rank.cuts, readFinal)
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
@@ -5904,7 +5998,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 sealAndObserve(rank, requireStableRank, checkBookPresentation),
               );
             };
-            const stable = await complete(undefined, true);
+            if (!page.finalPrefix) await completeDeferredBookWindow(page);
+            let stable = await complete(undefined, true);
+            if (stable === 'first-window-unsealed') {
+              await completeDeferredBookWindow(page);
+              stable = await complete(undefined, true);
+            } else if (stable === 'sealed' && page.deferredBookWindow) {
+              completedPage(page, page.deferredBookWindow.completion);
+            }
             if (stable !== 'sealed') {
               // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.
@@ -5914,6 +6015,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               await complete(rank, false);
             }
           } else {
+            await completeDeferredBookWindow(page);
             const rank = await readRank();
             await checkPhysical();
             await commitPopulationRole(page, async () => {
@@ -5986,6 +6088,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (disposal) return disposal;
         page.disposed = true;
         return (disposal = (async () => {
+          if (page.deferredBookWindow) {
+            await abandonDeferredBookWindow(page, page.deferredBookWindow);
+            return;
+          }
           try {
             if (!page.finished && page.id) {
               // A lost result retains pending and every attempted child. Cleanup
