@@ -1214,6 +1214,25 @@ export const readRetainedWriterCopySql = `SELECT g.incarnation AS gate_incarnati
 const insertWriterGateSql = `INSERT INTO search.identity_writer_gate (partition_no,physical_target,consumer,incarnation,owner_epoch,write_alias)
        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (partition_no,physical_target) DO NOTHING
        RETURNING enrollment_generation,fence_generation,closed_token`;
+const enrollBornSubjectSql = `/* search:subject:enroll-born */
+WITH admitted AS (
+  INSERT INTO search.identity_writer_gate AS g
+    (partition_no,physical_target,consumer,incarnation,owner_epoch,write_alias,enrollment_generation)
+  VALUES ($1,$2,$3,$4,$5,$6,1)
+  ON CONFLICT (partition_no,physical_target) DO UPDATE
+  SET enrollment_generation=g.enrollment_generation+1
+  WHERE (g.consumer,g.incarnation,g.owner_epoch,g.write_alias) =
+        (EXCLUDED.consumer,EXCLUDED.incarnation,EXCLUDED.owner_epoch,EXCLUDED.write_alias)
+    AND g.closed_token IS NULL
+  RETURNING partition_no
+), enrolled AS (
+  INSERT INTO search.identity_writer
+    (partition_no,physical_target,original_id,incarnation,owner_epoch,writer_token,writer_transaction_id,writer_position)
+  SELECT partition_no,$2,$7,$4,$5,$8,$9,$10 FROM admitted
+  ON CONFLICT (partition_no,physical_target,original_id) DO NOTHING
+  RETURNING original_id
+)
+SELECT EXISTS(SELECT FROM admitted) AS admitted, EXISTS(SELECT FROM enrolled) AS enrolled`;
 const lockOriginalWriterSql = `SELECT incarnation,owner_epoch,closed_transaction_id::text
  FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3 FOR UPDATE`;
 
@@ -1949,6 +1968,19 @@ export function createSearchWriterGuard(options: {
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
   const admitBookIndexSource = createBookIndexSourceAdmission(options.source);
+  const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
+  let birthAllocation: ReturnType<typeof readAllocation> | undefined;
+  const readBirthAllocation = () => {
+    // Concurrent births can observe the same in-flight read. A failed shared lookup
+    // lets each waiting peer make its own observation under its ordinary transport.
+    if (birthAllocation) return birthAllocation.catch(readAllocation);
+    const reading = (birthAllocation = readAllocation());
+    const clear = () => {
+      birthAllocation = undefined;
+    };
+    void reading.then(clear, clear);
+    return reading;
+  };
   const prepareActions = async (
     partition: number,
     actionIds: readonly string[],
@@ -3305,10 +3337,10 @@ export function createSearchWriterGuard(options: {
         throw new TypeError('Search writer requires a native nonnegative obligation');
       const ids = keys(partition, input);
       const relay = options.recoverRelayEnrollment === true && !renewal;
-      const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
+      const born = bookSource !== undefined && relay && ids.length === 1;
       // No writer is enrolled and no PostgreSQL session is held during this physical lookup.
       const { incarnation, writeAlias } = await (relay
-        ? awaitRelayTransport(options.pool, readAllocation)
+        ? awaitRelayTransport(options.pool, born ? readBirthAllocation : readAllocation)
         : readAllocation());
       const token = crypto.randomUUID();
       const commandOptions = { partition, ...(renewal && { deadline: renewal.context.deadline }) };
@@ -3318,8 +3350,31 @@ export function createSearchWriterGuard(options: {
         runCommand(options.pool, commandOptions, async (tx, context) => {
           const receipt = await native(tx, context.transactionId);
           await publicationAdmission(tx, publicationFenced);
-          const target = await gate(tx, receipt, incarnation, writeAlias, !renewal);
-          if (target.closed_token) throw generationClosed;
+          const first = born
+            ? (
+                await tx.query<{ admitted: boolean; enrolled: boolean }>({
+                  name: 'search_enroll_born_subject_v1',
+                  text: enrollBornSubjectSql,
+                  values: [
+                    partition,
+                    options.index,
+                    options.consumer,
+                    incarnation,
+                    receipt.epoch,
+                    writeAlias,
+                    ids[0],
+                    token,
+                    receipt.transactionId,
+                    String(receipt.position),
+                  ],
+                })
+              ).rows[0]
+            : undefined;
+          if (first?.enrolled) return { value: receipt, events: changed() };
+          if (!first?.admitted) {
+            const target = await gate(tx, receipt, incarnation, writeAlias, !renewal);
+            if (target.closed_token) throw generationClosed;
+          }
           if (renewal) {
             const { receipt: original, writer } = renewal.input;
             // Re-read the same locked row projection that raised the original settlement challenge.
@@ -3336,11 +3391,12 @@ export function createSearchWriterGuard(options: {
             )
               throw unavailable('Superseding Search writer changed before repair enrollment');
           }
-          await tx.query(
-            `UPDATE search.identity_writer_gate SET enrollment_generation=enrollment_generation+1
-          WHERE partition_no=$1 AND physical_target=$2`,
-            [partition, options.index],
-          );
+          if (!first?.admitted)
+            await tx.query(
+              `UPDATE search.identity_writer_gate SET enrollment_generation=enrollment_generation+1
+              WHERE partition_no=$1 AND physical_target=$2`,
+              [partition, options.index],
+            );
           const result = await tx.query(enroll.sql, [
             partition,
             options.index,

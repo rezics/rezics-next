@@ -5,6 +5,7 @@ import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
+import { startRelays } from '../../src/events/relays.ts';
 import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -2448,6 +2449,148 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
   }
   expect(await checkpoint(t)).toBeGreaterThan(previous);
 }, 60_000);
+
+test.each(['available', 'one lookup fails'] as const)(
+  'scheduled Subject births share allocation before independent enrollment when %s',
+  async (mode) => {
+    const prefix = f.fresh();
+    const index = subjectIndexName(prefix, 1);
+    const consumer = subjectConsumer(prefix, 1);
+    await createSubjectIndex(f.search, prefix, 1);
+    const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(f.search, index);
+    await f.admin.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,$1,CASE WHEN position=0 THEN NULL ELSE epoch END,position FROM core.partition`,
+      [consumer],
+    );
+    const births = new Map<number, string>();
+    while (births.size < 2) {
+      const key = crypto.randomUUID();
+      const { route } = subjectTarget(f.routeKey, f.accountId, key);
+      const home = route >>> 4;
+      if (births.has(home)) continue;
+      const result = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: 'Scheduled new Book' } }, key);
+      births.set(home, result.subject.id);
+      expect(subjectPartition(result.subject.id)).toBe(home);
+    }
+    const warm = births.keys().next().value!;
+    await f.admin.query(
+      `INSERT INTO search.identity_writer_gate(partition_no,physical_target,consumer,incarnation,write_alias,owner_epoch)
+       SELECT partition_no,$2,$3,$4,$5,epoch FROM core.partition WHERE partition_no=$1`,
+      [warm, index, consumer, incarnation, writeAlias],
+    );
+    const parked = new Set<number>();
+    const ready = Promise.withResolvers<void>();
+    const terminal = Promise.withResolvers<void>();
+    const outcomes = new Map<number, string>();
+    const enrollers = new Set<number>();
+    let opened = false;
+    let openingReads = 0;
+    const transport: typeof f.search = {
+      ...f.search,
+      async request<T>(...args: Parameters<typeof f.search.request>) {
+        if (!opened && args[0] === 'GET' && args[1] === `/${index}`) {
+          openingReads++;
+          await ready.promise;
+          opened = true;
+          if (mode === 'one lookup fails') throw new Error('Injected initial Subject allocation lookup failure');
+        }
+        return f.search.request<T>(...args);
+      },
+    };
+    const config = {
+      ...f.options(prefix, transport),
+      index,
+      consumer,
+      source: createRatedSubjectSource(f.pool, f.routeKey, createKernelCreditSearchSource(f.pool, f.routeKey)).source,
+    };
+    const relay = createSubjectIndexer({
+      ...config,
+      writer: createSearchWriterGuard({ ...config, recoverRelayEnrollment: true }),
+    });
+    const controller = startRelays(
+      f.pool,
+      [
+        {
+          ...relay,
+          run(home, trace) {
+            return withQueryAccounting(
+              {
+                query(sql, _args, dispatch) {
+                  if (sql.startsWith('/* search:subject:enroll-born */')) enrollers.add(home);
+                  return dispatch();
+                },
+                connection: (dispatch) => dispatch(),
+              },
+              () => relay.run(home, trace),
+            );
+          },
+        },
+      ],
+      {
+        intervalMs: 60_000,
+        concurrency: 2,
+        maxTransportHomes: 2,
+        observeSchedule(edge) {
+          if (edge.kind !== 'release' || !births.has(edge.partition)) return;
+          if (edge.outcome === 'parked') {
+            parked.add(edge.partition);
+            if (parked.size === births.size) ready.resolve();
+          } else {
+            outcomes.set(edge.partition, edge.outcome);
+            if (outcomes.size === births.size) terminal.resolve();
+          }
+        },
+      },
+    );
+    const timeout = setTimeout(() => {
+      ready.resolve();
+      terminal.reject(new Error('The two scheduled Subject births did not complete'));
+    }, 15_000);
+    try {
+      await terminal.promise;
+    } finally {
+      clearTimeout(timeout);
+      await controller.stop();
+    }
+    expect(openingReads).toBe(1);
+    expect([...outcomes.values()].sort()).toEqual(mode === 'available' ? ['read', 'read'] : ['failed', 'read']);
+    expect([...enrollers].sort()).toEqual(
+      [...outcomes]
+        .filter(([, result]) => result === 'read')
+        .map(([id]) => id)
+        .sort(),
+    );
+    const writerTransactions = new Set<string>();
+    for (const [home, id] of births) {
+      const {
+        rows: [row],
+      } = await f.admin.query(
+        `SELECT g.enrollment_generation::text,w.writer_transaction_id::text,w.writer_position::text,
+                w.dispatch_state,e.type,e.epoch,c.position::text AS checkpoint
+         FROM core.consumer_checkpoint c
+         LEFT JOIN search.identity_writer_gate g ON (g.partition_no,g.physical_target)=($1,$2)
+         LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=($1,$2,$3)
+         LEFT JOIN core.outbox e ON (e.partition_no,e.position,e.event_seq)=(w.partition_no,w.writer_position,0)
+         WHERE (c.partition_no,c.consumer)=($1,$4)`,
+        [home, index, id, consumer],
+      );
+      if (outcomes.get(home) === 'failed') {
+        expect(row.writer_position).toBeNull();
+        continue;
+      }
+      expect(row).toMatchObject({
+        enrollment_generation: '1',
+        dispatch_state: 'settled',
+        type: 'com.rezics.search.identity_writer.changed.v1',
+      });
+      expect(BigInt(row.checkpoint)).toBeGreaterThan(BigInt(row.writer_position));
+      writerTransactions.add(row.writer_transaction_id);
+    }
+    expect(writerTransactions.size).toBe(enrollers.size);
+  },
+  60_000,
+);
 
 test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', 'commit reply lost'] as const)(
   'scheduled Book terminal custody with %s',
