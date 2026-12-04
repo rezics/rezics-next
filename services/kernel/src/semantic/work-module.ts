@@ -109,13 +109,10 @@ export function createSemanticWorkModule(
       // Establish the writer cut before DBOS can resume an old bootstrap delivery.
       if (!context.drainOriginals) await installIdentityEpochBootstrap(context.pool);
       const config = readMembershipWorkConfig(context.env);
-      const names = new Set(Object.values(roles.roles).flat());
-      const actions = new Map(
-        [...names].map((action) => [
-          action,
-          { anonymous: action === 'subject:read' || action === 'definitions:read' || action === 'presentation:read' },
-        ]),
-      );
+      const publicReads = new Set(['subject:read', 'definitions:read', 'presentation:read']);
+      // Public reads need declarations even when no resource role grants them.
+      const names = new Set([...publicReads, ...Object.values(roles.roles).flat()]);
+      const actions = new Map([...names].map((action) => [action, { anonymous: publicReads.has(action) }]));
       const access = createAccess({ actions, auth: config.auth, clock: context.clock });
       const binding = { pool: context.pool, access, clock: context.clock, routeKey: config.routeKey };
       const bookCardEvidence = createSemanticCopyWorkEvidencePort();
