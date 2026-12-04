@@ -233,7 +233,19 @@ async function readRelationOwner(client: CommandTransaction, partition: number, 
   return owner;
 }
 
-async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly string[]) {
+const bookKeywordHeadersOnSnapshot = (partitionParameter: number) => `/* semantic:book-keyword:closing-headers */
+WITH owners AS MATERIALIZED (
+  SELECT partition_no AS "partitionNo",node,write_state AS "writeState",moved_to AS "movedTo",epoch,
+         position::text AS position
+  FROM core.partition WHERE partition_no=ANY($${partitionParameter}::integer[])
+), headers AS (
+  ${readSubjects.sql.trim().replace(/;$/, '')}
+)
+SELECT coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM owners o),'[]'::jsonb) AS owners,
+       coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM headers h JOIN owners o
+         ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'),'[]'::jsonb) AS subjects`;
+
+async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly string[], closing = false) {
   // Keep every cached row tied to the current transaction. Foreign identities
   // that were encountered during the opening can join the same bounded read.
   const subjects = [...new Set(ids)].flatMap((id) => {
@@ -243,6 +255,36 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
   if (subjects.length > BOOK_KEYWORD_HEADER_PREFETCH) return;
   const homes = new Set(subjects.map(({ route }) => partitionOf(route)));
   if (homes.size < 2) return;
+  if (closing && phase.subjects.size === 0) {
+    // This phase owns the caller's closing snapshot. Read the native headers
+    // and their home gates together while retaining exact missing identities.
+    const operands = [
+      ...readSubjects['~standard'].query.encode({
+        partition_no: null,
+        routes: subjects.map(({ route }) => route),
+        subject_ids: subjects.map(({ id }) => id),
+      }),
+    ];
+    const {
+      rows: [observed],
+    } = await phase.tx.query<{
+      owners: (Omit<Partition, 'position'> & { position: string })[];
+      subjects: SourceSubject[];
+    }>({
+      name: 'semantic_search_book_keyword_closing_headers_v1',
+      text: bookKeywordHeadersOnSnapshot(operands.length + 1),
+      values: [...operands, [...homes]],
+    });
+    if (!observed) return;
+    for (const owner of observed.owners)
+      phase.owners.set(owner.partitionNo, { ...owner, position: BigInt(owner.position) });
+    for (const { id, route } of subjects) {
+      const owner = phase.owners.get(partitionOf(route));
+      if (owner && owner.writeState !== 'moved') phase.subjects.set(id, null);
+    }
+    for (const header of observed.subjects) phase.subjects.set(header.id, header);
+    return;
+  }
   const owners = await readPartitions(phase.tx, [...homes]);
   for (const owner of owners) phase.owners.set(owner.partitionNo, owner);
   const admitted = subjects.filter(({ id, route }) => {
@@ -1153,7 +1195,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             }
             if (subjects.size >= BOOK_KEYWORD_HEADER_PREFETCH) break;
           }
-        await readBookKeywordHeaders(phase, [...subjects]);
+        await readBookKeywordHeaders(phase, [...subjects], finalClient !== undefined);
         if (
           group.length > 1 &&
           new Set(group.map(({ partition }) => partition)).size === group.length &&

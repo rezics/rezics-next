@@ -470,6 +470,7 @@ test('a shared Book keyword opening removes the provisional match read and still
         subjects: 0,
         subjectBatches: 0,
         ownerBatches: 0,
+        closingHeaders: 0,
         tag: 0,
         routedTag: 0,
         definitions: 0,
@@ -500,6 +501,13 @@ test('a shared Book keyword opening removes the provisional match read and still
               }
             }
             if (/FROM core\.partition\s+WHERE partition_no = ANY/.test(sql)) reads.ownerBatches++;
+            if (sql.startsWith('/* semantic:book-keyword:closing-headers */')) {
+              reads.closingHeaders++;
+              if (values.some((operand) => String(operand).includes(tag))) {
+                reads.tag++;
+                reads.routedTag++;
+              }
+            }
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) {
               reads.selected++;
@@ -660,7 +668,9 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(sameSnapshot.result).toBe(true);
     expect(sameSnapshot.reads.tag).toBe(1);
     expect(sameSnapshot.reads.routedTag).toBe(1);
-    expect(sameSnapshot.reads.subjects).toBe(1);
+    expect(sameSnapshot.reads.closingHeaders).toBe(1);
+    expect(sameSnapshot.reads.subjects).toBe(0);
+    expect(sameSnapshot.reads.ownerBatches).toBe(0);
     expect(sameSnapshot.reads.selectedBatches).toBe(1);
     expect(sameSnapshot.reads.cursorBatches).toBe(1);
 
