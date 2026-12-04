@@ -8117,6 +8117,8 @@ CREATE TABLE semantic.book_card_publication (
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
     published jsonb,
+    incarnation uuid DEFAULT gen_random_uuid() NOT NULL,
+    publication_release text GENERATED ALWAYS AS ((((published #>> '{summaryInputs,basis,release,head}'::text[]) || '/'::text) || (published #>> '{summaryInputs,basis,release,digest}'::text[]))) STORED,
     CONSTRAINT book_card_publication_published_check CHECK (((published IS NULL) OR (octet_length((published)::text) <= 524288))),
     CONSTRAINT book_card_publication_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT book_card_publication_source_position_check CHECK ((source_position > 0))
@@ -8131,6 +8133,20 @@ CREATE TABLE semantic.book_card_publication_account (
     route integer NOT NULL,
     subject_id uuid NOT NULL,
     account_id uuid NOT NULL
+);
+
+
+--
+-- Name: book_card_publication_sweep; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.book_card_publication_sweep (
+    singleton boolean DEFAULT true NOT NULL,
+    revision bigint DEFAULT 0 NOT NULL,
+    after_route integer DEFAULT '-1'::integer NOT NULL,
+    after_subject uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    CONSTRAINT book_card_publication_sweep_revision_check CHECK ((revision >= 0)),
+    CONSTRAINT book_card_publication_sweep_singleton_check CHECK (singleton)
 );
 
 
@@ -13116,6 +13132,14 @@ ALTER TABLE ONLY semantic.book_card_publication_account
 
 ALTER TABLE ONLY semantic.book_card_publication
     ADD CONSTRAINT book_card_publication_pkey PRIMARY KEY (route, subject_id);
+
+
+--
+-- Name: book_card_publication_sweep book_card_publication_sweep_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.book_card_publication_sweep
+    ADD CONSTRAINT book_card_publication_sweep_pkey PRIMARY KEY (singleton);
 
 
 --

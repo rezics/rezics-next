@@ -7,6 +7,7 @@ import { openPublishedBookCards } from '../../src/semantic/book-card-publication
 import {
   createBookCardPublicationEffect,
   readPublishedBookCards,
+  warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
@@ -17,9 +18,16 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     const author = await fixture.create('schema:Person', {}, { en: 'Native author' });
     const book = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Initial native Book' });
     const retained = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Retained native Book' });
+    const historical = [retained];
+    for (let index = 0; index < 4; index++) {
+      historical.push(
+        await fixture.create('schema:Book', { 'schema:author': author }, { en: `Historical Book ${index}` }),
+      );
+    }
     const evidence = createSemanticCopyWorkEvidencePort();
     const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
     const effect = createBookCardPublicationEffect(deps, evidence);
+    const warm = () => warmBookCardPublicationPage(deps, evidence);
     const languages = ['en'];
     const read = (ids: string[]) => readPublishedBookCards(fixture.pool, ids, languages);
     const event = async (subject: string, type: string) => {
@@ -41,7 +49,11 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     const original = await event(book, created);
     expect((await read([book, retained])).size).toBe(0);
     await effect.run(original);
-    await effect.run(await event(retained, created));
+    expect((await read(historical)).size).toBe(0);
+    await warm();
+    expect((await read(historical)).size).toBe(4);
+    await warm();
+    expect((await read(historical)).size).toBe(5);
     const loaded = await read([retained, book]);
     expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');
     expect(loaded.get(retained)?.summary.label?.value).toBe('Retained native Book');
@@ -51,6 +63,27 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     const current = await ordered!.prepare();
     expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
     expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
+
+    const publicationVersion = async (id: string) =>
+      (
+        await fixture.db.admin.query<{ position: string; incarnation: string }>(
+          `SELECT source_position::text AS position,incarnation::text
+           FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)`,
+          [routeOf(id), id],
+        )
+      ).rows[0];
+    const first = await publicationVersion(retained);
+    const old = new Map([[retained, loaded.get(retained)!]]);
+    await readPublishedBookCards.discard(fixture.pool, old);
+    await effect.run(await event(retained, created));
+    expect((await read([retained])).size).toBe(0);
+    await warm(); // Reach the end of the native key range.
+    await warm(); // Revisit the evicted Book at the same source position.
+    const rebuilt = await publicationVersion(retained);
+    expect(rebuilt?.position).toBe(first?.position);
+    expect(rebuilt?.incarnation).not.toBe(first?.incarnation);
+    await readPublishedBookCards.discard(fixture.pool, old);
+    expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
 
     const edited = await fixture.call(
       'PATCH',
@@ -75,6 +108,8 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     await fixture.hide(book);
     await effect.run(await event(book, 'com.rezics.subject.visibility_changed.v1'));
     await effect.run(original);
+    await warm();
+    await warm();
     const stored = (
       await fixture.db.admin.query(
         'SELECT published FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)',
@@ -97,9 +132,9 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     expect(await stepSemanticErasure(fixture.pool, account, 'workflow')).toMatchObject({
       changed: true,
       localComplete: false,
-      rawKeys: 1,
+      rawKeys: 5,
     });
-    expect((await read([retained])).size).toBe(0);
+    expect((await read(historical)).size).toBe(0);
     expect(
       (
         await fixture.db.admin.query('SELECT 1 FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)', [

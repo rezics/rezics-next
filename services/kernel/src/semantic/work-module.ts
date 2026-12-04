@@ -31,6 +31,7 @@ import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
 import { createSubjectPagePublicationRelay } from './subject-page-publication-relay.ts';
 import { createBookCardPublicationEffect } from './book-card-publication-store.ts';
+import { registerBookCardPublicationWork } from './book-card-publication-work.ts';
 import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
 import { linkProjection, LINKS_CONSUMER } from './links.ts';
@@ -117,12 +118,14 @@ export function createSemanticWorkModule(
       );
       const access = createAccess({ actions, auth: config.auth, clock: context.clock });
       const binding = { pool: context.pool, access, clock: context.clock, routeKey: config.routeKey };
+      const bookCardEvidence = createSemanticCopyWorkEvidencePort();
       const publication = createSubjectPagePublication(binding);
       const relay = createSubjectPagePublicationRelay(binding);
       registerSubjectPagePublicationWork(context, publication);
       registerDefinitionCatalogueWork(context);
       const scheduleErasure = registerSemanticErasureWork(context);
       await registerRecordRetentionWork(context);
+      await registerBookCardPublicationWork(context, binding, bookCardEvidence);
       await registerIdentityScopedObservationWork(context);
       registerProviderReviewWork(context);
       const { participants, domain } = installedDomain(composeParticipants(context, searchNativePorts));
@@ -131,7 +134,7 @@ export function createSemanticWorkModule(
       registerIdentityEpochCoordinator(context, participants, domain?.ports.searchCurrentness.prepareCanonicalWriter);
       await registerContextDirectoryWork(context);
       context.addEffects([
-        createBookCardPublicationEffect(binding, createSemanticCopyWorkEvidencePort()),
+        createBookCardPublicationEffect(binding, bookCardEvidence),
         createCanonicalGenerationWakeEffect(context.pool),
         contextDirectoryEffect(context.pool, context.clock),
         createSemanticErasureEffect(context.pool),
