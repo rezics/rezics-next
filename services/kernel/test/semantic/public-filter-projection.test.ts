@@ -450,6 +450,8 @@ test('a shared Book keyword opening removes the provisional match read and still
         all: 0,
         checkouts: 0,
         subjects: 0,
+        subjectBatches: 0,
+        ownerBatches: 0,
         tag: 0,
         definitions: 0,
         selected: 0,
@@ -468,8 +470,10 @@ test('a shared Book keyword opening removes the provisional match read and still
             reads.all++;
             if (sql === readRelationSubjects['~standard'].query.text) {
               reads.subjects++;
+              if (values[0] === null) reads.subjectBatches++;
               if (values.some((operand) => String(operand).includes(tag))) reads.tag++;
             }
+            if (/FROM core\.partition\s+WHERE partition_no = ANY/.test(sql)) reads.ownerBatches++;
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) reads.selected++;
             if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text'))
@@ -512,6 +516,8 @@ test('a shared Book keyword opening removes the provisional match read and still
       expect(compact.reads.definitions).toBe(3);
       expect(opened.reads.selected).toBe(2 * subjects.length);
       expect(opened.reads.tag).toBe(2);
+      expect(opened.reads.subjectBatches).toBe(subjects.length === 1 ? 0 : 2);
+      expect(opened.reads.ownerBatches).toBe(opened.reads.subjectBatches);
       expect(opened.reads.definitions).toBe(2);
       expect(opened.reads.checkouts).toBeLessThan(compact.reads.checkouts);
       expect(opened.reads.all).toBeLessThan(compact.reads.all);
@@ -551,6 +557,8 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(mixedOpening.result.matches).toEqual(mixedControl.result.matches);
     expect(mixedOpening.reads.definitions).toBe(2);
     expect(mixedOpening.reads.keywordBases).toBe(2);
+    expect(mixedOpening.reads.subjectBatches).toBe(2);
+    expect(mixedOpening.reads.ownerBatches).toBe(2);
     expect(mixedOpening.reads.progress).toBe(0);
     expect(mixedOpening.reads.checkouts).toBeLessThan(mixedControl.reads.checkouts);
     expect(mixedOpening.reads.all).toBeLessThan(mixedControl.reads.all);

@@ -28,7 +28,7 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS, type CommandTransaction } from '../command/command.ts';
-import { readPartition, type Partition } from '../partition/partition.ts';
+import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readFences } from '../content/source-fences.ts';
@@ -143,6 +143,27 @@ async function readRelationOwner(client: CommandTransaction, partition: number, 
   const owner = snapshot?.owners.get(partition) ?? (await readPartition(client, partition));
   if (owner && owner.writeState !== 'moved') snapshot?.owners.set(partition, owner);
   return owner;
+}
+
+async function readBookKeywordHeaders(phase: BookKeywordSnapshot, probes: readonly RelationFacetProbe[]) {
+  // The opening and closing phases each load their own owner and Subject cuts.
+  const subjects = [...new Set(probes.map(({ subject }) => subject))].map((id) => ({ id, route: routeOf(id)! }));
+  const homes = new Set(subjects.map(({ route }) => partitionOf(route)));
+  if (homes.size < 2) return;
+  const owners = await readPartitions(phase.tx, [...homes]);
+  for (const owner of owners) phase.owners.set(owner.partitionNo, owner);
+  const admitted = subjects.filter(({ route }) => {
+    const owner = phase.owners.get(partitionOf(route));
+    return owner && owner.writeState !== 'moved';
+  });
+  if (!admitted.length) return;
+  for (const { id } of admitted) phase.subjects.set(id, null);
+  const rows = await readSubjects.run(phase.tx, {
+    partition_no: null,
+    routes: admitted.map(({ route }) => route),
+    subject_ids: admitted.map(({ id }) => id),
+  });
+  for (const row of rows) phase.subjects.set(row.id, row);
 }
 
 /** A raw key budget bounds rejects as well as published rows. No permission survives a call. */
@@ -629,6 +650,19 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       }) as Promise<SelectedStatement[]>;
     }
     const unique = [...new Map(probes.map((p) => [keyOf(p), p])).values()];
+    const subjectIds = unique.map(({ subject }) => subject);
+    async function probeSubjects(client: CommandTransaction, phase?: BookKeywordSnapshot): Promise<SourceSubject[]> {
+      if (phase && subjectIds.every((id) => phase.subjects.has(id)))
+        return subjectIds.flatMap((id) => {
+          const row = phase.subjects.get(id);
+          return row ? [row] : [];
+        });
+      return readSubjects.run(client, {
+        partition_no: partition,
+        routes: subjectIds.map((id) => routeOf(id)!),
+        subject_ids: subjectIds,
+      });
+    }
     const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
     const results = new Map<string, RelationFacetMatch>();
@@ -649,11 +683,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       if (!home || home.writeState === 'moved') return null;
       const runtime = opening ? opening.runtime : await activeRelease(client);
       if (!runtime) return null;
-      const local = await readSubjects.run(client, {
-        partition_no: partition,
-        routes: unique.map((p) => routeOf(p.subject)!),
-        subject_ids: unique.map((p) => p.subject),
-      });
+      const local = await probeSubjects(client, opening?.phase);
       const pending = local.find((subject) => !subject.selection_ready);
       if (pending && opening) {
         opening.needsRepair = true;
@@ -853,11 +883,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         // Account erasure and retention can change row disclosure independently of the Subject header.
         if (bookKeywords && statements.length && !isDeepStrictEqual(rows, await selectedRows(client, cursors)))
           return null;
-        return readSubjects.run(client, {
-          partition_no: partition,
-          routes: unique.map((p) => routeOf(p.subject)!),
-          subject_ids: unique.map((p) => p.subject),
-        });
+        return probeSubjects(client, phase);
       };
       const current = phase ? await readCurrent(phase.tx) : await inSearchSnapshot(pool, readCurrent);
       if (!current || !isDeepStrictEqual(subjects, new Map(current.map((row) => [row.id, row])))) return false;
@@ -1005,6 +1031,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
             pool,
             async (tx) => {
               const phase = bookKeywordPhase(tx);
+              if (opening)
+                await readBookKeywordHeaders(
+                  phase,
+                  cuts.flatMap(({ input }) => input),
+                );
               for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
               return true;
             },
@@ -1030,6 +1061,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         pool,
         async (tx) => {
           const opening = { phase: bookKeywordPhase(tx), runtime: await activeRelease(tx), needsRepair: false };
+          if (opening.runtime) await readBookKeywordHeaders(opening.phase, probes);
           const page = await openPage(probes, opening);
           return { page, needsRepair: opening.needsRepair };
         },
