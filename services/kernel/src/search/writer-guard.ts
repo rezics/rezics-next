@@ -25,6 +25,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   currentCommand,
   currentCommandResources,
+  isUnconfirmedCommandCommit,
   noEffect,
   runCommand,
   type CommandTransaction,
@@ -2012,7 +2013,13 @@ export function createSearchWriterGuard(options: {
         transport = options.search,
         retryAction = null,
         initialIntents,
-      }: { transport?: OpenSearch; retryAction?: string | null; initialIntents?: readonly string[] } = {},
+        settleBook = false,
+      }: {
+        transport?: OpenSearch;
+        retryAction?: string | null;
+        initialIntents?: readonly string[];
+        settleBook?: boolean;
+      } = {},
     ) {
       const send = () =>
         submitSubjectRelay(transport, options.index, writeAlias, actions, {
@@ -2023,12 +2030,10 @@ export function createSearchWriterGuard(options: {
         item === null ? [] : [{ id: actions[offset]!.id, item, intent: initialIntents?.[offset] ?? null }],
       );
       if (retained.length) {
-        const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
-          const hold = await native(tx, context.transactionId);
+        const save = async (tx: CommandTransaction, hold: IdentityNativeReceipt) => {
           if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
-          await gate(tx, hold, incarnation, writeAlias, false);
           // A positive initial ACK can settle the exact dispatch after a replay claims it.
-          const saved = await tx.query(
+          return tx.query(
             `UPDATE search.identity_writer AS w SET
                relay_receipt=CASE WHEN NOT $10::boolean THEN input.receipt END,
                relay_rejected_action=CASE WHEN $10 THEN input.receipt END
@@ -2057,18 +2062,71 @@ export function createSearchWriterGuard(options: {
               retained.map(({ intent }) => intent),
             ],
           );
-          const complete = saved.rowCount === retained.length;
-          if (!complete && outcomes.kind === 'not_sent')
-            throw unavailable('Search writer lost its original bulk dispatch');
-          if (!saved.rowCount) return noEffect(false);
-          // A concurrent visibility proof can already have settled a sibling.
-          // Keep the positive receipts for rows that still have this dispatch.
-          return { value: complete, events: changed() };
-        });
-        if (!retention.value) throw unavailable('Search writer lost its original bulk dispatch');
+        };
+        const retain = async () => {
+          const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
+            const hold = await native(tx, context.transactionId);
+            if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
+            await gate(tx, hold, incarnation, writeAlias, false);
+            const saved = await save(tx, hold);
+            const complete = saved.rowCount === retained.length;
+            if (!complete && outcomes.kind === 'not_sent')
+              throw unavailable('Search writer lost its original bulk dispatch');
+            if (!saved.rowCount) return noEffect(false);
+            // A concurrent visibility proof can already have settled a sibling.
+            // Keep the positive receipts for rows that still have this dispatch.
+            return { value: complete, events: changed() };
+          });
+          if (!retention.value) throw unavailable('Search writer lost its original bulk dispatch');
+        };
+        if (settleBook && outcomes.kind === 'response' && !outcomes.failure) {
+          let attempted: IdentityNativeReceipt | undefined;
+          try {
+            await settleRelay(token, 'all', actions, async (tx, completion) => {
+              attempted = completion;
+              // Retain the native ACK before settling the same row. The two existing
+              // transitions must still run their triggers in this order.
+              if ((await save(tx, completion)).rowCount !== retained.length)
+                throw unavailable('Search writer lost its original bulk dispatch');
+            });
+            return true;
+          } catch (error) {
+            if (attempted && isUnconfirmedCommandCommit(error)) {
+              const [book] = actions;
+              const confirmed = await options.pool.query(
+                `SELECT 1 FROM search.identity_writer w JOIN core.partition p USING (partition_no)
+                 WHERE (w.partition_no,w.physical_target,w.original_id,w.owner_epoch,w.incarnation)=($1,$2,$3,$4,$5)
+                   AND (w.writer_transaction_id,w.writer_position)=($6,$7)
+                   AND (w.settled_transaction_id,w.settled_position,w.visible_transaction_id,w.visible_position)=($8,$9,$8,$9)
+                   AND w.source_position=$10 AND w.dispatch_state='settled' AND w.writer_token IS NULL
+                   AND p.epoch=w.owner_epoch AND p.write_state='active' AND p.moved_to IS NULL`,
+                [
+                  partition,
+                  options.index,
+                  book!.id,
+                  receipt.epoch,
+                  incarnation,
+                  receipt.transactionId,
+                  String(receipt.position),
+                  attempted.transactionId,
+                  String(attempted.position),
+                  String(book!.version),
+                ],
+              );
+              if (confirmed.rowCount === 1) return true;
+            }
+            // If physical qualification or settlement failed, keep the exact bulk
+            // ACK with its original token for recovery. The CAS cannot replace a
+            // newer dispatch or recreate a settlement whose COMMIT reply was lost.
+            await retain();
+            throw error;
+          }
+        }
+        await retain();
       }
 
       if (outcomes.failure) throw outcomes.failure;
+      return false;
     }
 
     async function resolveReady(row: ReadyRelayDispatch, obligation: bigint) {
@@ -2453,6 +2511,7 @@ export function createSearchWriterGuard(options: {
       ownToken: string | null,
       evidence: RecoveryEvidence = 'all',
       submitted: readonly IndexAction[] = [],
+      retain?: (tx: CommandTransaction, completion: IdentityNativeReceipt) => Promise<void>,
     ) => {
       const ownActions = new Map(submitted.map((action) => [action.id, action]));
       const { proven, missingIds, unconfirmedDeleteIds, directReceipts, proofFailure } = ownToken
@@ -2491,6 +2550,7 @@ export function createSearchWriterGuard(options: {
           if (ownToken) throw unavailable('Search relay lost its native writer gate');
           return noEffect(false);
         }
+        await retain?.(tx, completion);
         const { rows } = await tx.query<RelayDispatch & { relay_receipt: string | null }>(
           `SELECT original_id::text,owner_epoch,writer_token::text,writer_transaction_id::text,
                   writer_position::text,relay_intent,source_position::text,relay_receipt,relay_rejected_action
@@ -3434,8 +3494,17 @@ export function createSearchWriterGuard(options: {
               }
             : options.search;
         if (intents) {
-          await submit(token, receipt, actions, { transport, initialIntents: intents });
-          await settleRelay(token, 'all', actions);
+          const settled = await submit(token, receipt, actions, {
+            transport,
+            initialIntents: intents,
+            settleBook:
+              !ready &&
+              bookSource !== undefined &&
+              actions.length === 1 &&
+              singleton?.op === 'index' &&
+              singleton.document.type === 'schema:Book',
+          });
+          if (!settled) await settleRelay(token, 'all', actions);
           return;
         }
         await writeIndexActions(transport, options.index, actions, { rejectConflicts: true, writeAlias });
