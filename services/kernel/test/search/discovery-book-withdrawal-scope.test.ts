@@ -743,34 +743,57 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       revision: (BigInt(reservedFirstWindow.revision) + 1n).toString(),
     });
     assert.equal((await finish(0)).rowCount, 0);
-    const observed = await withPublicFilterRoleClient(
-      page.context,
-      pool,
-      client,
-      () =>
-        withBookRankStableSeal(
-          page.context,
-          pool,
-          client,
-          page.queried,
-          execution,
-          {
-            page: page.pageId,
-            transaction: sealed.rank_seal_transaction,
-            cut: sealed.rank_seal_cut,
-          },
-          () =>
-            readPublicFilterPopulation(
-              pool,
-              routeKey,
-              { ...page.request, start: page.shared.start, execution },
-              page.search,
-              page.access,
-            ),
-        ),
-      'REPEATABLE READ',
+    const finishSealedPage = (start = page.shared.start) =>
+      withPublicFilterRoleClient(
+        page.context,
+        pool,
+        client,
+        () =>
+          withBookRankStableSeal(
+            page.context,
+            pool,
+            client,
+            page.queried,
+            execution,
+            {
+              page: page.pageId,
+              transaction: sealed.rank_seal_transaction,
+              cut: sealed.rank_seal_cut,
+            },
+            () =>
+              readPublicFilterPopulation(
+                pool,
+                routeKey,
+                { ...page.request, start, execution },
+                page.search,
+                page.access,
+              ),
+          ),
+        'REPEATABLE READ',
+      );
+    const sealedState = await state();
+    await q('SAVEPOINT named_final_authority');
+    // The same native start locator without its request-local plan hint uses the ordinary role.
+    const ordinaryFinal = await finishSealedPage({ ...page.shared.start });
+    assert.equal(ordinaryFinal.status, 'observed');
+    const finishedState = await state();
+    await q('ROLLBACK TO named_final_authority');
+    await q(
+      'UPDATE search.public_filter_execution SET repair_settlement=NULL WHERE partition_no=0 AND observation=$1',
+      observation,
     );
+    assert.equal((await finishSealedPage()).status, 'unready');
+    assert.deepEqual(await state(), sealedState);
+    await q('ROLLBACK TO named_final_authority');
+    await q('UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=0');
+    assert.equal((await finishSealedPage()).status, 'unready');
+    assert.deepEqual(await state(), sealedState);
+    await q('ROLLBACK TO named_final_authority');
+    await q('RELEASE named_final_authority');
+    const observed = await finishSealedPage();
     assert.equal(observed.status, 'observed');
+    assert.deepEqual({ ...observed, cost: ordinaryFinal.cost }, ordinaryFinal);
+    assert.deepEqual(await state(), finishedState);
     await q('ROLLBACK TO before_fused_window');
     assert.deepEqual(await state(), reservedFirstWindow);
     await q('ROLLBACK TO shared_book_request');
