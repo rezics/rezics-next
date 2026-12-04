@@ -3777,6 +3777,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !publication &&
         config.discoveryPreparation === undefined;
       const bookRegistrationReplay = discoveryBookPit ? registered.bookRegistrationReplay : undefined;
+      const rankedOpening =
+        discoveryBookPit && !m.enrollmentOnly && requiresBookRank(canonical)
+          ? (claim: string) => rankedBookWorkParts(registration, registered.consumer, claim)
+          : undefined;
       const availablePreparationInputs = () =>
         Math.max(0, m.inputLimit - m.cost.inputKeys - PUBLIC_FILTER_PREPARATION_INPUT_RESERVE);
       if (page && snapshot === 'pit' && !publication && 'bookTypeList' in canonical && canonical.bookTypeList)
@@ -3802,6 +3806,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 inputLimit: availablePreparationInputs(),
                 usePublishedCoverage: 'discovery-book-attach-only',
                 ...(bookRegistrationReplay && { bookRegistrationReplay }),
+                ...(rankedOpening && { rankedBookWorkParts: rankedOpening }),
               },
               context,
             )
@@ -3952,11 +3957,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ...preparation,
             definition: resolved.definition,
             ...(bookRegistrationReplay && { bookRegistrationReplay }),
-            ...(discoveryBookPit &&
-              !m.enrollmentOnly &&
-              requiresBookRank(canonical) && {
-                rankedBookWorkParts: (claim: string) => rankedBookWorkParts(registration, registered.consumer, claim),
-              }),
+            ...(rankedOpening && { rankedBookWorkParts: rankedOpening }),
             ...(!publication &&
             ('representation' in canonical
               ? Boolean(config.discoveryTarget)
