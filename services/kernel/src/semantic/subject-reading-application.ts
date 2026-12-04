@@ -41,7 +41,12 @@ import { chooseLabel } from './language.ts';
 import readSummaries from './summaries-read.sql';
 import readRequestedLanguageSummaries from './summaries-requested-language.sql';
 import { summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
-import readRepresentativeEditions from './summaries-representative-editions.sql';
+import {
+  readBookSummaryPublicationBasis,
+  readSummaryRepresentativeSlots,
+  summaryKeys,
+  type BookSummaryPublicationInputs,
+} from './book-summary-publication-inputs.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { withBookSummaryListOpening } from './book-summary-list-opening.ts';
 import {
@@ -325,6 +330,7 @@ type ObserveSummaries = (
   client: Pick<PoolClient, 'query'>,
   onlyOriginals: boolean,
 ) => Promise<void>;
+type ObserveBookPublication = (inputs: BookSummaryPublicationInputs, coverState: SummaryCoverState) => void;
 
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 const preparations = new WeakMap<SummaryAuthorize, (batches: Batches) => Promise<SummaryAuthorize>>();
@@ -450,6 +456,33 @@ async function readBookPageSummaries(
     page,
   );
   return { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
+}
+
+async function readBookSummaryPublication(
+  ports: SubjectReadingPorts,
+  deps: SummaryReaderDependencies,
+  original: string,
+  languages: readonly string[],
+) {
+  if (deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps) || deps.maySeeCover) return;
+  let publication: { inputs: BookSummaryPublicationInputs; coverState: SummaryCoverState } | undefined;
+  const summaries = await readSummaryBatch(
+    ports,
+    deps,
+    [original],
+    languages,
+    undefined,
+    undefined,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    (inputs, coverState) => {
+      publication = { inputs, coverState };
+    },
+  );
+  const summary = summaries.get(original);
+  if (summary?.type === 'schema:Book' && publication) return { summary, ...publication };
 }
 
 /** Read the ordinary projection and retain its actual source homes for a
@@ -606,6 +639,7 @@ async function readSummaryBatch(
   publicationDateFor?: ReadonlySet<string>,
   observeBookSummaries?: SummaryReadOptions['observeBookSummaries'],
   bookPage?: BookPageSelection,
+  observeBookPublication?: ObserveBookPublication,
 ): Promise<Map<string, DisplaySummary | null>> {
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
@@ -684,6 +718,7 @@ async function readSummaryBatch(
             displayFallback,
             publicationDateFor,
             bookOpening ? bookPage : undefined,
+            observeBookPublication,
           );
           if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
@@ -737,6 +772,7 @@ async function projectSummaries(
   displayFallback = false,
   publicationDateFor?: ReadonlySet<string>,
   bookPage?: BookPageSelection,
+  observeBookPublication?: ObserveBookPublication,
 ): Promise<Map<string, DisplaySummary | null>> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
@@ -755,32 +791,16 @@ async function projectSummaries(
             : [],
         )
       : [];
+  const representativeInputs = observeBookPublication
+    ? new Map<string, NonNullable<BookSummaryPublicationInputs['representatives']>>()
+    : undefined;
   async function read(batch: readonly string[]): Promise<Map<string, Row>> {
-    const subjects = [];
-    for (const id of new Set(batch)) {
-      const route = routeOf(id);
-      if (route === null) continue;
-      const partition_no = partitionOf(route);
-      partitions.add(partition_no);
-      subjects.push({ route, partition_no, id });
-    }
+    const subjects = summaryKeys(batch);
+    for (const key of subjects) partitions.add(key.partition_no);
     const rows = new Map<string, Row>();
     if (!subjects.length) return rows;
-    const slots = new Map<string, { slot_id: string; ordinal: number }[]>();
-    const editionsClient =
-      subjects.length === 1
-        ? preparedStatementClient(
-            deps.client,
-            readRepresentativeEditions['~standard'].query.text,
-            'semantic_single_editions_v1',
-          )
-        : deps.client;
-    for (const { id, slot_id, ordinal } of await readRepresentativeEditions.run(editionsClient, { subjects })) {
-      if (id === null) continue;
-      const selected = slots.get(id) ?? [];
-      selected.push({ slot_id, ordinal: Number(ordinal) });
-      slots.set(id, selected);
-    }
+    const slots = await readSummaryRepresentativeSlots(deps.client, subjects);
+    if (representativeInputs) for (const [id, selected] of slots) representativeInputs.set(id, selected);
     const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
     const name = summaryStatementName(subjects.length, proofKeys.length > 0, slots.size > 0, dateTypes.length > 0);
     const transport = name ? preparedStatementClient(deps.client, query['~standard'].query.text, name) : deps.client;
@@ -976,6 +996,34 @@ async function projectSummaries(
     if (results.has(id)) coverStates.set(id, 'available');
   }
   for (const id of ids) if (covers.has(id) && coverStates.get(id) !== 'available') coverStates.set(id, 'concealed');
+  if (observeBookPublication && ids.length === 1) {
+    const original = ids[0]!;
+    const row = subjects.get(original);
+    const edition = representatives.get(original) ?? null;
+    if (row?.type === 'schema:Book' && (!edition || subjects.has(edition) || editions.has(edition))) {
+      const mediaId = covers.get(original) ?? null;
+      const reference = mediaId ? media.get(mediaId) ?? null : null;
+      const source = reference?.source;
+      const tuple = source && {
+        ...source,
+        route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
+      };
+      const basis = await readBookSummaryPublicationBasis(deps.client, [...partitions, ...homes.keys()]);
+      if (basis) {
+        observeBookPublication(
+          {
+            basis,
+            edition,
+            representatives: image(row) ? null : representativeInputs!.get(original) ?? [],
+            media: mediaId,
+            reference,
+            sourceAllowed: Boolean(tuple && unfenced.has(fenceKey(tuple))),
+          },
+          coverStates.get(original)!,
+        );
+      }
+    }
+  }
   if (observe) {
     const sourceHomes = [...new Set([...partitions, ...homes.keys()])];
     await observe(
@@ -1841,6 +1889,11 @@ export type SubjectReadingApplication = Readonly<{
     ids: readonly string[],
     options: BookPageSummaryOptions,
   ): Promise<BookPageSummaries>;
+  readBookSummaryPublication(
+    deps: SummaryReaderDependencies,
+    original: string,
+    languages: readonly string[],
+  ): ReturnType<typeof readBookSummaryPublication>;
   readSubjectSummaryObservation: (
     deps: SummaryReaderDependencies,
     ids: readonly string[],
@@ -1869,6 +1922,8 @@ export function createSubjectReadingApplication(ports: SubjectReadingPorts): Sub
       ),
     readSubjectSummaries: (deps, ids, options = {}) => readSubjectSummaries(ports, deps, ids, options),
     readBookPageSummaries: (deps, ids, options) => readBookPageSummaries(ports, deps, ids, options),
+    readBookSummaryPublication: (deps, original, languages) =>
+      readBookSummaryPublication(ports, deps, original, languages),
     readSubjectSummaryObservation: (deps, ids, options = {}) =>
       readSubjectSummaryObservation(ports, deps, ids, options),
     readSubjectCorrectionActions: readSubjectCorrectionActionsNative,

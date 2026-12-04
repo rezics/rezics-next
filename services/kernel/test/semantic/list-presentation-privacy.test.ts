@@ -4,7 +4,12 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
-import { prepareBookCardPublication, type BookCardPublication } from '../../src/semantic/book-card-publication.ts';
+import {
+  openPublishedBookCards,
+  prepareBookCardPublication,
+  type BookCardPublication,
+} from '../../src/semantic/book-card-publication.ts';
+import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
 import openingFloors from '../../src/semantic/list-presentation-opening-floors.sql';
@@ -31,6 +36,9 @@ import {
 } from '../../src/semantic/copy-work-application.ts';
 import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import summaryBasis from '../../src/semantic/book-summary-publication-basis.sql';
+import fullSummaries from '../../src/semantic/summaries-read.sql';
+import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import { openPublishedBookList } from '../../src/semantic/list-presentation.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
@@ -354,7 +362,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
         stored.map(({ original, payload }) => [original, JSON.parse(payload) as BookCardPublication]),
       );
       const beforeOpenPublication = trace.records.length;
-      const publications = originals.map((original, index) => {
+      for (const [index, original] of originals.entries()) {
         const card = storedByOriginal.get(original)!;
         expect(card.original).toBe(original);
         expect(card.coverState).toBe('available');
@@ -363,23 +371,62 @@ test('a Book list opens on the successful summary snapshot and independently clo
         expect(
           openPublishedBookList(deps, [original], { ...options, languages: ['fr'] }, evidence, card.list),
         ).toBeUndefined();
-        const publication = openPublishedBookList(deps, [original], options, evidence, card.list);
-        expect(publication).toBeDefined();
-        return publication!;
-      });
+      }
+      const publication = openPublishedBookCards(deps, [lookahead, book], options, evidence, storedByOriginal);
+      expect(publication).toBeDefined();
       expect(trace.records).toHaveLength(beforeOpenPublication);
-      const validatePublications = async () => {
-        const checks = await Promise.all(publications.map((publication) => publication.prepare()));
-        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, async (client) => {
-          const results: boolean[] = [];
-          for (const check of checks) results.push(await check(client));
-          return results;
-        });
+      expect([...publication!.summaries.keys()]).toEqual([lookahead, book]);
+      expect(publication!.summaries).toEqual(stockSummaries);
+      expect(publication!.facts).toEqual(await ordinaryList.finish());
+      const validateCards = async () => {
+        const check = await publication!.prepare();
+        return withBoundedReadOnlyTransaction(f.pool, deps.deadline, check);
       };
-      expect(await validatePublications()).toEqual([true, true]);
-      expect(new Map(publications.flatMap((publication) => [...publication.provisional]))).toEqual(
-        await ordinaryList.finish(),
+      const closeStart = trace.records.length;
+      expect(await validateCards()).toBe(true);
+      const statements = trace.records.slice(closeStart).map(({ statement }) => statement);
+      expect(statements.filter((statement) => statement === summaryBasis.sql)).toHaveLength(1);
+      expect(statements).not.toContain(fullSummaries['~standard'].query.text);
+      expect(statements).not.toContain(requestedLanguageSummaries['~standard'].query.text);
+
+      const representative = (present: boolean) =>
+        f.db.admin.query(
+          `UPDATE semantic.outbound_link SET present=$4
+         WHERE route=$1 AND subject_id=$2 AND target_subject_id=$3 AND property='rezics:representativeEdition'`,
+          [routeOf(book), book, edition, present],
+        );
+      expect((await representative(false)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(false);
+      expect((await readSubjectSummaries(deps, [book], options)).get(book)?.cover).toBeNull();
+      expect((await representative(true)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(true);
+
+      const variantSize = (width: number, height: number) =>
+        f.db.admin.query(
+          "UPDATE content.media_variant SET width=$3,height=$4,key=$5 WHERE (route,media_id)=($1,$2) AND format='webp'",
+          [routeOf(directCover), directCover, width, height, `m/${directCover}/webp-${width}`],
+        );
+      expect((await variantSize(640, 960)).rowCount).toBe(1);
+      expect(await validateCards()).toBe(false);
+      expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover?.variants).toEqual([
+        { format: 'webp', width: 640 },
+      ]);
+      expect((await variantSize(320, 480)).rowCount).toBe(1);
+
+      const fence = [tupleRoute(deps.routeKey, 'catalogue', lookahead), lookahead];
+      await f.db.admin.query(
+        `INSERT INTO content.source_fences(route,source,external_id,field_group,taken_down,security_revision,taken_down_at,takedown_id)
+         VALUES($1,'catalogue',$2,'cover',true,1,now(),gen_random_uuid())`,
+        fence,
       );
+      expect(await validateCards()).toBe(false);
+      expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover).toBeNull();
+      await f.db.admin.query(
+        `UPDATE content.source_fences SET taken_down=false,security_revision=2,taken_down_at=NULL,takedown_id=NULL
+         WHERE route=$1 AND source='catalogue' AND external_id=$2 AND field_group='cover'`,
+        fence,
+      );
+      expect(await validateCards()).toBe(true);
       const stockPrefixStart = trace.records.length;
       await readSubjectSummaries(deps, [lookahead, book], options);
       const leanStart = trace.records.length;
@@ -400,13 +447,13 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect((await fenceEditor(true)).rowCount).toBe(1);
       expect(await shared.finish()).toBeNull();
       expect(await stock.finish()).toBeNull();
-      expect((await validatePublications())[0]).toBe(false);
+      expect(await validateCards()).toBe(false);
       await fenceEditor(false);
       expect(await shared.finish()).toEqual(await stock.finish());
       await f.hide(author);
       expect(await shared.finish()).toBeNull();
       expect(await stock.finish()).toBeNull();
-      expect((await validatePublications())[0]).toBe(false);
+      expect(await validateCards()).toBe(false);
       await f.hide(lookahead);
       const promoted = await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 });
       expect(promoted.lookahead).toBeUndefined();
