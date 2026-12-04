@@ -4,7 +4,7 @@ import { SPACE_DISCOVERY_NATIVE_EVENTS, spaceDiscoveryInvalidation } from './nat
 import type { DiscoveryKey } from './discovery.ts';
 import type { DiscoveryProjection } from './account-discovery.ts';
 import type { Pool } from 'pg';
-import { projectBatch, type Envelope } from '../events/log.ts';
+import { createProjectionIntake, projectBatch, type Envelope } from '../events/log.ts';
 import { lookupEventType } from '../events/catalogue.ts';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
@@ -107,6 +107,8 @@ export function createSubjectIndexer(options: {
   writer?: SearchWriterGuard;
   envelopes?: number;
 }): Relay {
+  const intake =
+    options.writer && !options.aroundApply ? createProjectionIntake(options.pool, options.consumer) : undefined;
   return {
     consumer: options.consumer,
     run(partition, trace) {
@@ -114,6 +116,7 @@ export function createSubjectIndexer(options: {
       return projectBatch(options.pool, {
         consumer: options.consumer,
         partition,
+        ...(intake && { intake }),
         ...(trace ? { trace } : {}),
         ...(options.envelopes === undefined ? {} : { envelopes: options.envelopes }),
         ...(options.writer && !options.aroundApply && { checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED }),
@@ -178,12 +181,14 @@ async function readDiscoverySubjectKeys(
 
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
+  const intake = createProjectionIntake(pool, consumer);
   return {
     consumer,
     run(partition, trace) {
       return projectBatch(pool, {
         consumer,
         partition,
+        intake,
         ...(trace ? { trace } : {}),
         noEffects: (envelopes) =>
           envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
