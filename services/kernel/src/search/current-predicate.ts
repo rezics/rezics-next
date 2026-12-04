@@ -50,6 +50,8 @@ export function collectCurrentPredicateHits<Candidate, Hit extends CurrentPredic
     identity?: (candidate: Candidate, hit: Hit | undefined) => string | undefined;
     /** When set, stop before the next useful identity after this many hits. */
     limit?: number;
+    /** A current candidate that is eligible only as the unconsumed page boundary. */
+    lookahead?: Candidate;
   }> = {},
 ): Pick<CurrentPredicateSelection<Hit>, 'hits' | 'dropped' | 'witnesses' | 'consumed'> {
   if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1))
@@ -63,6 +65,10 @@ export function collectCurrentPredicateHits<Candidate, Hit extends CurrentPredic
     options.identity ??
     ((candidate: Candidate, hit: Hit | undefined) => (hit ? predicateIdentity(hit.key) : undefined));
   for (const candidate of examined) {
+    if (options.lookahead !== undefined && candidate === options.lookahead) {
+      if (hits.length !== options.limit) throw new TypeError('Lookahead requires a full current page');
+      break;
+    }
     const hit = disclosed.get(candidate);
     const identity = identityOf(candidate, hit);
     if (!hit || identity === undefined) {
@@ -93,6 +99,7 @@ export function selectCurrentPredicatePage<Candidate, Hit extends CurrentPredica
     limit: number;
     exhausted: boolean;
     seen?: Set<string>;
+    lookahead?: Candidate;
     identity?: (candidate: Candidate, hit: Hit | undefined) => string | undefined;
   }>,
 ): CurrentPredicateSelection<Hit> {
@@ -101,6 +108,7 @@ export function selectCurrentPredicatePage<Candidate, Hit extends CurrentPredica
   const selected = collectCurrentPredicateHits(examined, disclosed, {
     limit: options.limit,
     ...(options.seen ? { seen: options.seen } : {}),
+    ...(options.lookahead !== undefined ? { lookahead: options.lookahead } : {}),
     ...(options.identity ? { identity: options.identity } : {}),
   });
   return {

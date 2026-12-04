@@ -13,7 +13,7 @@ import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { openBookListPresentationOnSummary, prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
 import type { CopyWorkListOpening } from '../semantic/copy-work-reader-port.ts';
-import { readSubjectSummaries } from './native-bindings.ts';
+import { readBookPageSummaries } from './native-bindings.ts';
 import {
   prepareViewerFactsForRecheck,
   readViewerFacts,
@@ -645,11 +645,12 @@ export function createDefaultDiscoverySearch(
                 actor: summaryContext.actor,
                 deadline,
               };
-              return readSubjectSummaries(deps, ids, {
+              return readBookPageSummaries(deps, ids, {
+                limit,
                 languages,
-                async observeBookSummaries(summaries) {
+                async observeBookSummaries(summaries, lookahead) {
                   const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
-                  if (!visible.length || (!exhausted && visible.length <= limit)) return;
+                  if (!visible.length || (!exhausted && lookahead === undefined && visible.length <= limit)) return;
                   const originals = visible.slice(0, limit);
                   const open = await openBookListPresentationOnSummary({ ...deps, coLocatedHomes: true }, originals, {
                     languages,

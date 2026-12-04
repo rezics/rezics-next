@@ -28,7 +28,7 @@ import {
   readListPresentationFacts,
 } from '../../src/semantic/copy-work-application.ts';
 import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
-import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
@@ -320,9 +320,25 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(sharedReads.some(({ statement }) => statement === openingFloors.sql)).toBe(false);
       expect(shared.nativeClose!().provisional).toEqual(stock.nativeClose!().provisional);
       expect(await shared.finish()).toEqual(await stock.finish());
+      const stockPrefixStart = trace.records.length;
+      await readSubjectSummaries(deps, [lookahead, book], options);
+      const leanStart = trace.records.length;
+      const prefix = await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 });
+      expect(prefix.lookahead).toBe(book);
+      expect(prefix.summaries.get(lookahead)).toEqual(stockSummaries.get(lookahead));
+      expect(prefix.summaries.get(book)).toBeNull();
+      expect(trace.records.slice(leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(
+        trace.records.slice(stockPrefixStart, leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))
+          .length - 1,
+      );
       await f.hide(author);
       expect(await shared.finish()).toBeNull();
       expect(await stock.finish()).toBeNull();
+      await f.hide(lookahead);
+      const promoted = await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 });
+      expect(promoted.lookahead).toBeUndefined();
+      expect(promoted.summaries.get(lookahead)).toBeNull();
+      expect(promoted.summaries.get(book)?.cover?.media).toBe(editionCover);
     } finally {
       await trace.close();
     }

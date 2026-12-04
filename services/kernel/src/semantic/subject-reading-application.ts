@@ -230,8 +230,18 @@ export type SummaryReadOptions = {
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
   /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
-  observeBookSummaries?: (summaries: ReadonlyMap<string, DisplaySummary | null>) => Promise<void>;
+  observeBookSummaries?: (summaries: ReadonlyMap<string, DisplaySummary | null>, lookahead?: string) => Promise<void>;
 };
+export type BookPageSummaryOptions = Pick<SummaryReadOptions, 'languages' | 'observeBookSummaries'> & {
+  limit: number;
+};
+export type BookPageSummaries = {
+  /** One entry per input. The membership-only position has no display summary. */
+  summaries: ReadonlyMap<string, DisplaySummary | null>;
+  /** A native allowed Book at which to stop before consuming its raw position. */
+  lookahead?: string;
+};
+type BookPageSelection = { limit: number; lookahead?: string };
 /** A merged original keeps its id; its summary is the survivor's and `redirect` names that survivor. */
 export type RelatedSubjectSummary = SubjectSummary & { redirect?: string };
 export type SummaryDependencies = {
@@ -415,6 +425,29 @@ async function readSubjectSummaries(
   );
 }
 
+async function readBookPageSummaries(
+  ports: SubjectReadingPorts,
+  deps: SummaryReaderDependencies,
+  ids: readonly string[],
+  { limit, languages = [], observeBookSummaries }: BookPageSummaryOptions,
+): Promise<BookPageSummaries> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Book summary page size');
+  const page: BookPageSelection = { limit };
+  const summaries = await readSummaryBatch(
+    ports,
+    deps,
+    ids,
+    languages,
+    undefined,
+    undefined,
+    false,
+    undefined,
+    observeBookSummaries,
+    page,
+  );
+  return { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
+}
+
 /** Read the ordinary projection and retain its actual source homes for a
  * composing native reader. No owner connection survives the returned promise.
  */
@@ -568,6 +601,7 @@ async function readSummaryBatch(
   displayFallback = false,
   publicationDateFor?: ReadonlySet<string>,
   observeBookSummaries?: SummaryReadOptions['observeBookSummaries'],
+  bookPage?: BookPageSelection,
 ): Promise<Map<string, DisplaySummary | null>> {
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
@@ -618,6 +652,13 @@ async function readSummaryBatch(
             return results;
           }
           const release = 'access' in deps ? active!.release : deps.release;
+          const bookOpening =
+            (bookPage || observeBookSummaries) &&
+            active &&
+            !owned &&
+            'access' in deps &&
+            deps.actor.kind === 'anonymous' &&
+            canBatchSummaryDecisions(deps);
           const summaries = await projectSummaries(
             ports,
             {
@@ -638,22 +679,16 @@ async function readSummaryBatch(
             labelLanguages,
             displayFallback,
             publicationDateFor,
+            bookOpening ? bookPage : undefined,
           );
-          if (
-            observeBookSummaries &&
-            active &&
-            !owned &&
-            'access' in deps &&
-            deps.actor.kind === 'anonymous' &&
-            canBatchSummaryDecisions(deps)
-          ) {
+          if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
               [...summaries].flatMap(([id, summary]) => (summary?.type === 'schema:Book' ? [id] : [])),
             );
             if (allowed.size)
               await withBookSummaryListOpening(
                 { pool: deps.pool, access: deps.access, actor: deps.actor, deadline, client, active, allowed },
-                () => observeBookSummaries(summaries),
+                () => observeBookSummaries(summaries, bookPage?.lookahead),
               );
           }
           return summaries;
@@ -697,6 +732,7 @@ async function projectSummaries(
   labelLanguages?: readonly string[],
   displayFallback = false,
   publicationDateFor?: ReadonlySet<string>,
+  bookPage?: BookPageSelection,
 ): Promise<Map<string, DisplaySummary | null>> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
@@ -755,14 +791,16 @@ async function projectSummaries(
       })),
       publication_date_types: dateTypes,
     };
-    const found = (proofKeys.length
-      ? await readRequestedLanguageSummaries.run(transport, { ...input, requested_language_keys: proofKeys })
-      : await readSummaries.run(transport, {
-          ...input,
-          bounded_labels: labelLanguages !== undefined,
-          label_languages: [...(labelLanguages ?? [])],
-          display_fallback: displayFallback,
-        })) as Row[];
+    const found = (
+      proofKeys.length
+        ? await readRequestedLanguageSummaries.run(transport, { ...input, requested_language_keys: proofKeys })
+        : await readSummaries.run(transport, {
+            ...input,
+            bounded_labels: labelLanguages !== undefined,
+            label_languages: [...(labelLanguages ?? [])],
+            display_fallback: displayFallback,
+          })
+    ) as Row[];
     const byId = new Map(found.map((row) => [row.id, row]));
     for (const { id } of subjects) {
       const row = byId.get(id);
@@ -771,9 +809,20 @@ async function projectSummaries(
     return rows;
   }
   const subjects = await read([...results.keys()]);
+  // All originals already passed the native Summary admission and Access on
+  // this snapshot. Keep the last admitted Book as membership after a full
+  // prefix; an earlier denial can promote it into a card, so keep that path.
+  const displayed = [...subjects.values()];
+  const lookahead =
+    bookPage &&
+    ids.length === bookPage.limit + 1 &&
+    displayed.length === ids.length &&
+    displayed.every((row) => row.type === 'schema:Book')
+      ? displayed.pop()!.id
+      : undefined;
   const covers = new Map<string, string>();
   const representatives = new Map<string, string>();
-  for (const row of subjects.values()) {
+  for (const row of displayed) {
     const types = [...new Set([row.type, ...(deps.release.types[row.type]?.bases ?? [])])];
     const label = chooseLabel(row.labels, languages, row.original);
     const creativeWork = types.includes('schema:CreativeWork');
@@ -811,7 +860,7 @@ async function projectSummaries(
     await partitionReadClients(deps.client, [...partitions]);
     throw new SummaryPlanChanged(representatives);
   }
-  const dated = [...subjects.values()].flatMap((row) => {
+  const dated = displayed.flatMap((row) => {
     const choices = row.choices.filter(({ property }) => property === PUBLICATION_DATE);
     if (choices.length !== 1) return [];
     const { id, statement } = choices[0]!;
@@ -938,6 +987,7 @@ async function projectSummaries(
       representatives.size === 0 && covers.size === 0,
     );
   }
+  if (bookPage && lookahead !== undefined) bookPage.lookahead = lookahead;
   return results;
 }
 
@@ -1782,6 +1832,11 @@ export type SubjectReadingApplication = Readonly<{
     options?: SubjectReadOptions,
   ): Promise<SubjectReadResult | null>;
   readSubjectSummaries: SubjectSummaryReader;
+  readBookPageSummaries(
+    deps: SummaryReaderDependencies,
+    ids: readonly string[],
+    options: BookPageSummaryOptions,
+  ): Promise<BookPageSummaries>;
   readSubjectSummaryObservation: (
     deps: SummaryReaderDependencies,
     ids: readonly string[],
@@ -1809,6 +1864,7 @@ export function createSubjectReadingApplication(ports: SubjectReadingPorts): Sub
         options,
       ),
     readSubjectSummaries: (deps, ids, options = {}) => readSubjectSummaries(ports, deps, ids, options),
+    readBookPageSummaries: (deps, ids, options) => readBookPageSummaries(ports, deps, ids, options),
     readSubjectSummaryObservation: (deps, ids, options = {}) =>
       readSubjectSummaryObservation(ports, deps, ids, options),
     readSubjectCorrectionActions: readSubjectCorrectionActionsNative,

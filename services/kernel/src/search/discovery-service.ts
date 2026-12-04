@@ -667,6 +667,7 @@ function executeDiscoverySearch(
         bookTerms?: DiscoveryEngineResult['bookTerms'],
         remaining?: number,
         observedExhausted?: boolean,
+        retainLookahead?: (key: DiscoveryKey) => void,
       ) =>
         currentDiscoveryCandidates(
           registry,
@@ -687,9 +688,11 @@ function executeDiscoverySearch(
                       seen,
                       ...(bookTerms &&
                         hits.length === 0 &&
-                        config.readBookPageSummaries && {
+                        config.readBookPageSummaries &&
+                        retainLookahead && {
                           readSummaries: config.readBookPageSummaries,
                           exhausted: observedExhausted === true,
+                          retainLookahead,
                         }),
                     },
                   }),
@@ -710,11 +713,16 @@ function executeDiscoverySearch(
         bookTerms?: DiscoveryEngineResult['bookTerms'],
       ) => {
         const remaining = admitted.limit - hits.length;
-        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted);
+        let lookahead: DiscoveryEngineHit | undefined;
+        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted, (key) => {
+          lookahead = candidates.find((candidate) => candidate.key === key);
+          if (!lookahead) throw ready();
+        });
         const selected = selectCurrentPredicatePage(candidates, current, {
           limit: remaining,
           exhausted: observedExhausted,
           seen,
+          ...(lookahead !== undefined && { lookahead }),
         });
         hits.push(...selected.hits);
         const selectedHits = new Set(selected.hits);

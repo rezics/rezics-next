@@ -16,7 +16,10 @@ type SemanticSearchSourceApi = Pick<
   typeof import('../semantic/search-source.ts'),
   'readIdentitySourceProjection' | 'prepareRetainedIdentitySourceProjections' | 'subjectSource'
 >;
-type SemanticDefinitionReadApi = Pick<typeof import('../semantic/definitions.ts'), 'activeRelease' | 'boundedActiveRelease' | 'readRelease'>;
+type SemanticDefinitionReadApi = Pick<
+  typeof import('../semantic/definitions.ts'),
+  'activeRelease' | 'boundedActiveRelease' | 'readRelease'
+>;
 type SemanticDefinitionDigestApi = Pick<
   typeof import('../semantic/definition-release-read.ts'),
   'hasVerifiedReleaseDigest'
@@ -54,7 +57,10 @@ type SemanticErasureProofApi = Pick<
   'readSubjectErasureSourceProof' | 'verifySubjectErasureSourceProof'
 >;
 type SemanticLeafEvidenceApi = Pick<typeof import('../semantic/scope-leaf-evidence.ts'), 'readScopeLeafEvidence'>;
-type SemanticSummaryApi = Pick<typeof import('../semantic/summaries.ts'), 'readSubjectSummaries'>;
+type SemanticSummaryApi = Pick<
+  typeof import('../semantic/summaries.ts'),
+  'readBookPageSummaries' | 'readSubjectSummaries'
+>;
 
 /** Search declares the Semantic capabilities required by its native publication, discovery and scope consumers. */
 export type SearchSemanticSourcePort = Readonly<

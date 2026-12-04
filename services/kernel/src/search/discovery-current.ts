@@ -1,7 +1,7 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { openingBookTermKeywordPage, openingBookTermRelease } from '../semantic/search-candidate-page.ts';
-import type { SubjectSummary } from '../semantic/contract/summaries.ts';
+import type { BookPageSummaries } from '../semantic/summaries.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
   MAX_ACCOUNT_DISCOVERY_BATCH,
@@ -404,7 +404,7 @@ export type BookPageSummaryReader = (
   ids: readonly string[],
   selection: Readonly<{ limit: number; exhausted: boolean }>,
   context: DiscoveryReadContext,
-) => Promise<ReadonlyMap<string, SubjectSummary | null>>;
+) => Promise<BookPageSummaries>;
 
 type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
@@ -416,6 +416,7 @@ type CurrentCandidateContext = DiscoveryReadContext & {
     seen: ReadonlySet<string>;
     exhausted?: boolean;
     readSummaries?: BookPageSummaryReader;
+    retainLookahead?: (key: DiscoveryKey) => void;
   }>;
   currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
   observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
@@ -683,13 +684,36 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       const exhausted = page?.exhausted === true && first.length === ids.length;
       const readSummaries = page?.readSummaries;
       const opening =
-        readSummaries && !deferred && first.length <= 100 && (exhausted || first.length === throughLookahead)
-          ? (keys: readonly string[]) => readSummaries(keys, { limit: page.remaining, exhausted }, context)
-          : hydrate;
-      let summaries = await completeSummaries(first, opening, hasNativeNegatives);
+        readSummaries &&
+        page.retainLookahead &&
+        !deferred &&
+        first.length <= 100 &&
+        (exhausted || first.length === throughLookahead)
+          ? await readSummaries(first, { limit: page.remaining, exhausted }, context)
+          : undefined;
+      let summaries = await completeSummaries(
+        first,
+        opening ? async () => opening.summaries : hydrate,
+        hasNativeNegatives,
+      );
+      const lookahead = opening?.lookahead;
+      if (lookahead !== undefined) {
+        const candidate = cardCandidates.find(({ key }) => key.id === lookahead);
+        if (
+          !page?.retainLookahead ||
+          !candidate ||
+          candidate.key.owner !== 'semantic' ||
+          candidate.key.kind !== 'schema:Book' ||
+          lookahead !== first[page.remaining] ||
+          summaries.has(lookahead) ||
+          summaries.size !== page.remaining
+        )
+          unavailable();
+        page.retainLookahead(candidate.key);
+      }
       // A native negative can move the first usable lookahead into the suffix.
       // Read the eligible prefix together so its summaries share the ordinary owner observation.
-      if (ids.length > throughLookahead && summaries.size < throughLookahead)
+      if (lookahead === undefined && ids.length > throughLookahead && summaries.size < throughLookahead)
         summaries = await completeSummaries(ids, hydrate, hasNativeNegatives);
       if (deferred && summaries.size < throughLookahead) refusePredicate(deferred.reason);
       for (const candidate of cardCandidates) {

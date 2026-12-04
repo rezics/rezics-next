@@ -789,6 +789,7 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   let revokeAtFinal = true;
   const consumed: number[] = [];
   const reopened: number[] = [];
+  const boundaryBooks: string[] = [];
   installPublicFilterCoveragePage(operations, () => ({
     async capture() {
       return { status: 'captured', queried, repair: { consumer: queried.consumer, job: 'job' }, cost };
@@ -825,6 +826,17 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
     now: Date.now,
     currentTextProjection: 'terms',
     currentTextMatches: async () => true,
+    async readBookPageSummaries(keys, { limit }, context) {
+      hydrated = true;
+      const summaries = await original.hydrate(keys, context);
+      const lookahead = keys[limit];
+      if (lookahead === undefined) return { summaries };
+      boundaryBooks.push(lookahead);
+      return {
+        summaries: new Map(keys.map((key) => [key, key === lookahead ? null : summaries.get(key)!])),
+        lookahead,
+      };
+    },
     asOf: async () => '2026-11-02T00:00:00.000Z',
   });
   const serve = (cursor?: string) =>
@@ -839,10 +851,10 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   unprovenKeyword = ids[2];
   await expect(serve()).rejects.toMatchObject({ code: 'index_not_ready' });
   revokeAtFinal = false;
+  unprovenKeyword = undefined;
   const firstPage = await serve();
   expect(firstPage.hits.map(({ key }) => key.id)).toEqual(ids.slice(0, 1));
   expect(firstPage.next).toEqual(expect.any(String));
-  unprovenKeyword = undefined;
   const secondPage = await serve(firstPage.next!);
   expect(secondPage.hits.map(({ key }) => key.id)).toEqual(ids.slice(1, 2));
   expect(secondPage.next).toEqual(expect.any(String));
@@ -851,6 +863,7 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   expect(thirdPage.next).toBeNull();
   expect(reopened).toEqual([0, 0, 1, 2]);
   expect(consumed).toEqual([1, 1, 1, 1]);
+  expect(boundaryBooks).toEqual(ids.slice(1, 3));
 });
 
 test('ordinary Discovery text rechecks current values and the accepted Subject after hydration', async () => {

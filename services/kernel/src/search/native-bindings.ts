@@ -63,6 +63,7 @@ export let readReviewDiscoveryChanges: SearchNativePorts['readReviewDiscoveryCha
 export let readReviewDiscoveryJournalHeads: SearchNativePorts['readReviewDiscoveryJournalHeads'];
 export let readScopeLeafEvidence: SearchNativePorts['readScopeLeafEvidence'];
 export let readSubjectErasureSourceProof: SearchNativePorts['readSubjectErasureSourceProof'];
+export let readBookPageSummaries: SearchNativePorts['readBookPageSummaries'];
 export let readSubjectSummaries: SearchNativePorts['readSubjectSummaries'];
 export let recordIdentityEpochNativeCommit: SearchNativePorts['recordIdentityEpochNativeCommit'];
 export let recordLateErasureItem: SearchNativePorts['recordLateErasureItem'];
@@ -139,6 +140,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   readReviewDiscoveryJournalHeads = port.readReviewDiscoveryJournalHeads;
   readScopeLeafEvidence = port.readScopeLeafEvidence;
   readSubjectErasureSourceProof = port.readSubjectErasureSourceProof;
+  readBookPageSummaries = port.readBookPageSummaries;
   readSubjectSummaries = port.readSubjectSummaries;
   recordIdentityEpochNativeCommit = port.recordIdentityEpochNativeCommit;
   recordLateErasureItem = port.recordLateErasureItem;
