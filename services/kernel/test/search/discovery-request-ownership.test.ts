@@ -611,7 +611,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
   let rankedHits: DiscoveryEngineHit[] = [];
   let queries = 0;
   const finalClient = { query: unused } as AccessClient;
-  const closeFences: (true | undefined)[] = [];
+  const finalDispositions: ('close-exhausted' | 'keep-cursor' | undefined)[] = [];
   const operations: PublicDiscoveryConsumerOperations = {
     capture: unused,
     captureDiscovery: unused,
@@ -644,9 +644,9 @@ test('default Book Discovery finishes current authority before closing an exhaus
         };
       },
       async consume() {},
-      async finish(checkDisclosure, firstBookExhausted, preparePresentation) {
+      async finish(checkDisclosure, bookDisposition, preparePresentation) {
         expect(checkDisclosure).toBe(unused);
-        closeFences.push(firstBookExhausted);
+        finalDispositions.push(bookDisposition);
         const checkPresentation = await preparePresentation?.();
         calls.push('native-final');
         await checkPresentation?.(finalClient);
@@ -794,7 +794,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     await read.finish();
     await read.close();
     expect(calls).toEqual(['freshness', 'native-final', 'capability', 'close-exhausted']);
-    expect(closeFences).toEqual([true]);
+    expect(finalDispositions).toEqual(['close-exhausted']);
 
     const legacy = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
     expect(first.kinds.omitted).toEqual(legacy.omittedKinds);
@@ -830,7 +830,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       await continuation.finish();
       await continuation.close();
     }
-    expect(closeFences).toEqual([true, undefined, undefined]);
+    expect(finalDispositions).toEqual(['close-exhausted', undefined, undefined]);
 
     const formerCardProperties = ['schema:author', 'schema:genre', 'schema:datePublished'];
     const previous = { ...binding, request: { ...binding.request, properties: formerCardProperties } };

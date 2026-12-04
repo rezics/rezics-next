@@ -35,6 +35,7 @@ export type PublicFilterCaptureWitness =
 
 export type BookPageDisclosureCheck = (client: AccessClient) => Promise<void>;
 export type BookPagePresentationClose = () => Promise<BookPageDisclosureCheck>;
+export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
 
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
@@ -55,7 +56,7 @@ export type PublicFilterCoveragePage = Readonly<{
   /** After all dependent reads, metadata and cursor construction, including empty exhaustion. */
   finish(
     checkBookDisclosure?: BookPageDisclosureCheck,
-    firstBookExhausted?: true,
+    bookDisposition?: BookPageDisposition,
     prepareBookPresentation?: BookPagePresentationClose,
   ): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */

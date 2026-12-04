@@ -85,6 +85,70 @@ async function seed(hasClaim = false) {
   return { context, first, prefix, registration, reference, state };
 }
 
+test('retiring a Book request reference on FINAL leaves its cursor and sibling reference live', async () => {
+  const f = await seed();
+  const use = await f.reference(f.first);
+  const sibling = await f.reference(f.first);
+  const references = async () =>
+    (
+      await pool.query<{ token: string }>(
+        'SELECT token::text FROM search.public_filter_reference WHERE (partition_no,observation)=(0,$1) ORDER BY token',
+        [use.observation],
+      )
+    ).rows.map(({ token }) => token);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    expect(await custody.releaseBookReference(use, client, f.context)).toMatchObject({ status: 'released' });
+    expect(await references()).toEqual([sibling.token, use.token].sort());
+    await client.query('ROLLBACK');
+    expect(await references()).toEqual([sibling.token, use.token].sort());
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    const released = await custody.releaseBookReference(use, client, f.context);
+    if (released.status !== 'released') throw new Error(released.reason);
+    await client.query('COMMIT');
+    expect(await released.notifyAfterCommit()).toMatchObject({ status: 'released', cost: { statements: 0 } });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  expect(await references()).toEqual([sibling.token]);
+  expect(await custody.release(use, f.context)).toMatchObject({ status: 'released' });
+  expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+  const resumed = await f.reference(f.first);
+  expect(await references()).toEqual([resumed.token, sibling.token].sort());
+  expect(await custody.release(resumed, f.context)).toMatchObject({ status: 'released' });
+  const deleted = Promise.withResolvers<void>();
+  const engine = {
+    async request<T>() {
+      deleted.resolve();
+      return { status: 200, body: { pits: [{ pit_id: 'pit0', successful: true }] } as T };
+    },
+  } as OpenSearch;
+  const closing = custody.closeObservation(f.first, engine, f.context);
+  for (let attempt = 0; attempt < 200 && (await f.state()).search === 'open'; attempt++) await Bun.sleep(5);
+  expect((await f.state()).search).toBe('closing');
+  const retiring = await pool.connect();
+  try {
+    await retiring.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    const released = await custody.releaseBookReference(sibling, retiring, f.context);
+    if (released.status !== 'released') throw new Error(released.reason);
+    expect((await references()).length).toBe(1);
+    await retiring.query('COMMIT');
+    expect(await released.notifyAfterCommit()).toMatchObject({ status: 'released' });
+  } catch (error) {
+    await retiring.query('ROLLBACK');
+    throw error;
+  } finally {
+    retiring.release();
+  }
+  const woke = await Promise.race([deleted.promise.then(() => true), Bun.sleep(2000).then(() => false)]);
+  expect(woke).toBe(true);
+  expect(await closing).toMatchObject({ status: 'closed' });
+}, 30_000);
+
 test('an exhausted independent Book PIT closes all rotations and the exact Source cut together', async () => {
   const f = await seed();
   const firstUse = await f.reference(f.first);

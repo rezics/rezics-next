@@ -534,12 +534,12 @@ export function createDefaultDiscoverySearch(
             return result;
           },
           consume: async (execution, consumed, finalWindow) => (await open()).consume(execution, consumed, finalWindow),
-          async finish(_checkBookDisclosure, firstBookExhausted) {
+          async finish(_checkBookDisclosure, bookDisposition) {
             if (!page) throw new Error('Native page was not opened');
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             try {
-              await native.finish(mountedBookDisclosure?.check, firstBookExhausted, bookPresentation);
+              await native.finish(mountedBookDisclosure?.check, bookDisposition, bookPresentation);
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);

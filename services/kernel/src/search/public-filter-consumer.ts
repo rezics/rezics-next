@@ -55,6 +55,7 @@ import {
   withPublicFilterCoverageStart,
   withPublicFilterRoleClient,
   type BookPageDisclosureCheck,
+  type BookPageDisposition,
   type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
@@ -5597,7 +5598,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }),
       finish: (
         checkBookDisclosure?: BookPageDisclosureCheck,
-        firstBookExhausted?: true,
+        bookDisposition?: BookPageDisposition,
         prepareBookPresentation?: BookPagePresentationClose,
       ) =>
         run(async () => {
@@ -5612,9 +5613,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ? config.discoveryTarget
               : undefined;
           const fenceUse =
-            firstBookExhausted && checkBookDisclosure && bookScope && page.finalPrefix && !page.bookRankContinuation
+            bookDisposition === 'close-exhausted' &&
+            checkBookDisclosure &&
+            bookScope &&
+            page.finalPrefix &&
+            !page.bookRankContinuation
               ? page.use
               : null;
+          const cursorUse =
+            bookDisposition === 'keep-cursor' && checkBookDisclosure && bookScope && page.finalPrefix ? page.use : null;
+          let cursorRelease:
+            | Extract<Awaited<ReturnType<typeof custody.releaseBookReference>>, { status: 'released' }>
+            | undefined;
           let closeFenceCost: CustodyCost | undefined;
           let closeLease: Page['bookCloseLease'];
           let closeLeaseCost: CustodyCost | undefined;
@@ -5743,7 +5753,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 : await readFinal();
             if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
             page.m.check();
-            if (fenceUse && page.roleClient) {
+            if (cursorUse && page.roleClient) {
+              const released = await custody.releaseBookReference(cursorUse, page.roleClient, context);
+              if (released.status !== 'released') throw new ConsumerFailure('observation_lost');
+              cursorRelease = released;
+            } else if (fenceUse && page.roleClient) {
               // The application proved exhaustion and exposed no hit cursor.
               // Keep native deletion behind commit and the outer capability check.
               const fenced = await custody.fenceExhaustedBook(page.queried!, fenceUse, page.roleClient, context);
@@ -5795,6 +5809,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             await commitPopulationRole(page, async () => {
               await sealAndObserve(rank);
             });
+          }
+          if (cursorRelease) {
+            // A lost commit acknowledgement keeps the request reference in local custody for disposal.
+            page.use = null;
+            page.m.add(cursorRelease.cost);
+            const notified = page.m.take(await cursorRelease.notifyAfterCommit());
+            if (notified.status !== 'released')
+              throw new ConsumerFailure(notified.reason === 'deadline' ? 'deadline' : 'source_pending');
           }
           if (closeFenceCost && fenceUse) {
             page.m.add(closeFenceCost);

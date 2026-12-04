@@ -1593,6 +1593,24 @@ export function createPublicFilterCustody(
     void promise.finally(() => pending.delete(promise)).catch(() => {});
     return promise;
   }
+  function deleteReference(client: Queryable, meter: Meter, use: CustodyUse) {
+    return sql(
+      client,
+      meter,
+      'DELETE FROM search.public_filter_reference WHERE (partition_no,observation,token)=($1,$2,$3)',
+      [partition(use.observation), use.observation, use.token],
+    );
+  }
+  async function wakeDrainedReference(observation: string, meter: Meter) {
+    if (!drainWaiters.has(observation)) return;
+    const active = await sql(
+      pool,
+      meter,
+      'SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2) AND expires_at>$3 ORDER BY expires_at DESC LIMIT 1',
+      [partition(observation), observation, Date.now()],
+    );
+    if (!active.rowCount) for (const wake of drainWaiters.get(observation) ?? []) wake();
+  }
   async function readRankedPitIdentity(
     search: OpenSearch,
     consumer: PublicFilterConsumer,
@@ -3188,24 +3206,31 @@ export function createPublicFilterCustody(
             if (await batch) for (const wake of drainWaiters.get(use.observation) ?? []) wake();
             return { status: 'released' as const, cost: meter };
           }
-          await sql(
-            pool,
-            meter,
-            'DELETE FROM search.public_filter_reference WHERE (partition_no,observation,token)=($1,$2,$3)',
-            [partition(use.observation), use.observation, use.token],
-          );
-          if (!drainWaiters.has(use.observation)) return { status: 'released' as const, cost: meter };
-          const active = await sql(
-            pool,
-            meter,
-            'SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2) AND expires_at>$3 ORDER BY expires_at DESC LIMIT 1',
-            [partition(use.observation), use.observation, Date.now()],
-          );
-          if (!active.rowCount) for (const wake of drainWaiters.get(use.observation) ?? []) wake();
+          await deleteReference(pool, meter, use);
+          await wakeDrainedReference(use.observation, meter);
           return { status: 'released' as const, cost: meter };
         },
         true,
       );
+    },
+    releaseBookReference(use, client, context) {
+      const observation = use.observation;
+      return run(context, async (meter) => {
+        if ((await deleteReference(client, meter, use)).rowCount !== 1) throw new Failure('observation_lost');
+        return {
+          status: 'released' as const,
+          cost: meter,
+          notifyAfterCommit: () =>
+            run(
+              context,
+              async (signal) => {
+                await wakeDrainedReference(observation, signal);
+                return { status: 'released' as const, cost: signal };
+              },
+              true,
+            ),
+        };
+      });
     },
     retainPit(request, context) {
       const input = decode<typeof request>(encode(request));

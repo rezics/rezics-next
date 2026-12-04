@@ -32,7 +32,7 @@ const cost = {
 
 function fixture(withCandidate = false, bookPit = false) {
   const calls: string[] = [];
-  const finalExhaustions: (true | undefined)[] = [];
+  const finalDispositions: ('close-exhausted' | 'keep-cursor' | undefined)[] = [];
   const readActors: Array<DiscoveryReadContext['actor']> = [];
   const consumer = {
     physicalTarget: 'discovery-unit',
@@ -91,8 +91,8 @@ function fixture(withCandidate = false, bookPit = false) {
       async consume() {
         calls.push('consume');
       },
-      async finish(_check, firstBookExhausted) {
-        finalExhaustions.push(firstBookExhausted);
+      async finish(_check, bookDisposition) {
+        finalDispositions.push(bookDisposition);
         calls.push('final');
         if (refuseFinal) throw new Error('Changed original cut');
       },
@@ -203,7 +203,7 @@ function fixture(withCandidate = false, bookPit = false) {
     : { representation: 'discovery-v1', sort: 'id', limit: 1 };
   return {
     calls,
-    finalExhaustions,
+    finalDispositions,
     readActors,
     context,
     config,
@@ -333,14 +333,14 @@ test('completed public search composes the retained native operation', async () 
   const f = fixture();
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
   expect(f.calls).toEqual(['open', 'capture', 'query', 'consume', 'as-of', 'final', 'dispose', 'close-observation']);
-  expect(f.finalExhaustions).toEqual([undefined]);
+  expect(f.finalDispositions).toEqual([undefined]);
 });
 
 test('an exhausted Book releases its page reference while it closes the exact PIT', async () => {
   const f = fixture(false, true);
   expect((await createDiscoverySearch(f.config)('anonymous', f.request, f.context)).next).toBeNull();
   expect(f.calls).toEqual(['open', 'capture', 'query', 'as-of', 'consume', 'final', 'close-exhausted']);
-  expect(f.finalExhaustions).toEqual([true]);
+  expect(f.finalDispositions).toEqual(['close-exhausted']);
 });
 
 test('an early Book freshness failure withholds the page and drains the original observation', async () => {
@@ -354,7 +354,7 @@ test('an early Book freshness failure withholds the page and drains the original
   });
   await expect(search('anonymous', f.request, f.context)).rejects.toMatchObject({ code: 'index_not_ready' });
   expect(f.calls).toEqual(['open', 'capture', 'query', 'as-of', 'consume', 'dispose', 'close-observation']);
-  expect(f.finalExhaustions).toEqual([]);
+  expect(f.finalDispositions).toEqual([]);
 });
 
 test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {
