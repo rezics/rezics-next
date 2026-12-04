@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { deriveAccess } from '../../src/access/derived-access.ts';
+import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
@@ -558,6 +559,15 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(trace.records.slice(openStart).filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(0);
       const stage = mounted!.stage(ranked);
       expect(() => stage.afterFinish(ranked)).toThrow(expect.objectContaining({ code: 'search_restart_required' }));
+      const currentCard = await stage.close();
+      const currentCardCloseStart = trace.records.length;
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, currentCard);
+      expect(
+        trace.records
+          .slice(currentCardCloseStart)
+          .filter(({ statement }) => statement === anonymousPermission['~standard'].query.text),
+      ).toHaveLength(2);
+      expect(stage.afterFinish(ranked).next).toBe(ranked.next);
       expect((await variantSize(640, 960)).rowCount).toBe(1);
       expect(await validateCards()).toBe(false);
       const rejected = await stage.close();
@@ -706,6 +716,11 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const currentCover = await retained!.prepare();
       expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, currentCover)).toBe(false);
       expect((await readSubjectSummaries(deps, [book], options)).get(book)?.cover?.media).toBe(replacement);
+      const withdrawnLookahead = await mounted!.stage(ranked).close();
+      await f.hide(book);
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, withdrawnLookahead)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
     } finally {
       await trace.close();
     }

@@ -107,13 +107,12 @@ export async function openPreparedBookCardPage(input: {
       const close: BookPagePresentationClose = async () => {
         figures = undefined;
         // The rebuilt Summary checks the complete prefix and lookahead on FINAL.
-        const checkLookahead = lookahead !== undefined && !recovered;
-        const membership = checkLookahead ? await prepareBookCardMembership(deps, [lookahead]) : undefined;
-        if (checkLookahead && !membership) return restart();
-        const check = await current.prepare();
+        const check =
+          lookahead !== undefined && !recovered
+            ? await prepared.opening.prepare({ id: lookahead, changed: restart })
+            : await current.prepare();
         return async (client) => {
           await candidateClose?.(client);
-          if (membership && !(await membership(client))) return restart();
           if (!(await check(client))) {
             if (recovered) return restart();
             throw new BookCardPresentationStale();

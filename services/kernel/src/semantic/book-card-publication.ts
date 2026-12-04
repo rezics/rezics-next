@@ -63,6 +63,20 @@ export function bookCardPublicationVariant(
   return { ...display, format: 1, original, list: bookListPublicationView(basis, display.languages, result) };
 }
 
+async function readBookMembership(client: AccessClient, keys: ReturnType<typeof summaryKeys>): Promise<boolean> {
+  const { rows } = await client.query<{ id: string }>({
+    name: 'semantic_book_card_membership_v1',
+    text: `SELECT s.subject_id::text AS id
+        FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
+        JOIN LATERAL (SELECT subject_id FROM semantic.subject
+          WHERE route=requested.route AND subject_id=requested.id
+            AND type='schema:Book' AND visibility='visible' LIMIT 1) s ON true
+        JOIN core.partition p ON p.partition_no=requested.route/16 AND p.write_state='active'`,
+    values: [keys.map(({ route }) => route), keys.map(({ id }) => id)],
+  });
+  return rows.length === keys.length;
+}
+
 /** Check ordered Book membership without hydrating its display or related facts. */
 export async function prepareBookCardMembership(
   deps: CopyWorkListPresentationDependencies,
@@ -72,27 +86,22 @@ export async function prepareBookCardMembership(
   const keys = summaryKeys(originals);
   if (!keys.length || keys.length !== originals.length || keys.length > 100) return;
   const decide = await prepareSummaryDecisions(deps);
-  const routes = keys.map(({ route }) => route);
   const ids = keys.map(({ id }) => id);
   return async (client: AccessClient) => {
-    const { rows } = await client.query<{ id: string }>({
-      name: 'semantic_book_card_membership_v1',
-      text: `SELECT s.subject_id::text AS id
-        FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
-        JOIN LATERAL (SELECT subject_id FROM semantic.subject
-          WHERE route=requested.route AND subject_id=requested.id
-            AND type='schema:Book' AND visibility='visible' LIMIT 1) s ON true
-        JOIN core.partition p ON p.partition_no=requested.route/16 AND p.write_state='active'`,
-      values: [routes, ids],
-    });
-    if (rows.length !== ids.length) return false;
+    if (!(await readBookMembership(client, keys))) return false;
     const allowed = await decide(client, ids);
     requireAccessDeadline(deps.deadline);
     return ids.every((id) => allowed.get(id) === true);
   };
 }
 
-async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, cards: readonly BookCardPublication[]) {
+type BookCardLookahead = Readonly<{ id: string; changed(): never }>;
+
+async function prepareSummaryClose(
+  deps: CopyWorkListPresentationDependencies,
+  cards: readonly BookCardPublication[],
+  lookahead?: BookCardLookahead,
+) {
   const cover = nativeContentLifecycle();
   const ids = [
     ...new Set(
@@ -119,8 +128,19 @@ async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, c
     ...new Set(cards.flatMap(({ summaryInputs }) => summaryInputs.basis.homes.map(({ partition }) => partition))),
   ];
   const decide = await prepareSummaryDecisions(deps);
+  const lookaheadKey = lookahead && summaryKeys([lookahead.id]);
+  const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
   return async (client: AccessClient) => {
     requireAccessDeadline(deps.deadline);
+    // Summary and lookahead use the same related-read formula on this snapshot.
+    // Keep membership loss distinct from a stale display that can be rebuilt.
+    let allowed: ReadonlyMap<string, boolean> | undefined;
+    if (lookahead) {
+      if (!lookaheadKey?.length || !(await readBookMembership(client, lookaheadKey))) lookahead.changed();
+      allowed = await decide(client, readIds);
+      requireAccessDeadline(deps.deadline);
+      if (allowed.get(lookahead.id) !== true) lookahead.changed();
+    }
     const current = await readBookSummaryPublicationBasis(client, partitions);
     if (!current) return false;
     const homes = new Map(current.homes.map((home) => [home.partition, home]));
@@ -141,7 +161,7 @@ async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, c
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
     const selected = await readSummaryRepresentativeSlots(client, representatives);
-    const allowed = await decide(client, ids);
+    allowed ??= await decide(client, readIds);
     if (ids.some((id) => allowed.get(id) !== true)) return false;
     if (
       cards.some(
@@ -292,8 +312,8 @@ export function openPublishedBookCards(
   return {
     summaries,
     facts: list.provisional,
-    async prepare() {
-      const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards), list.prepare()]);
+    async prepare(lookahead?: BookCardLookahead) {
+      const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards, lookahead), list.prepare()]);
       return async (client: AccessClient) => (await summary(client)) && (await facts(client));
     },
   };
