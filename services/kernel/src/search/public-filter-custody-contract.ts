@@ -319,6 +319,8 @@ export interface PublicFilterCustody {
     context: PublicFilterConsumerContext,
     readConsumerWork?: boolean,
     previousExecution?: string,
+    /** A named Book resume can enroll its exact reference inside the native START role. */
+    continuation?: Readonly<{ client: PoolClient; use: CustodyUse }>,
   ): Promise<
     | Readonly<{
         status: 'acquired';

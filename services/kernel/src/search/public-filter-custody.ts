@@ -56,6 +56,7 @@ import { compileFilter } from './filter.ts';
 import { compileText } from './text.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { bookTargetBinding } from './book-page-controls.ts';
+import { publicFilterRoleClient } from './public-filter-coverage-page.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
 import {
   INDEX_UUID_QUERY,
@@ -3076,16 +3077,26 @@ export function createPublicFilterCustody(
         }),
       );
     },
-    acquire(q, context, readConsumerWork = false, previousExecution) {
+    acquire(q, context, readConsumerWork = false, previousExecution, continuation) {
       const input = decode<typeof q>(encode(q));
       queried(input);
       if (previousExecution !== undefined) text(previousExecution);
+      if (continuation)
+        requireValue(
+          readConsumerWork &&
+            previousExecution !== undefined &&
+            input.snapshot.kind === 'pit' &&
+            repairBootstrap(input) === null &&
+            continuation.use.observation === input.snapshot.observation &&
+            publicFilterRoleClient(context, pool, 'READ COMMITTED') === continuation.client,
+        );
       return run(context, async (meter, context) => {
-        const token = randomUUID();
+        const token = continuation?.use.token ?? randomUUID();
         const workColumn = readConsumerWork ? 'o.consumer_work' : 'NULL::text';
         const home = partition(input.snapshot.observation);
         const bootstrap = repairBootstrap(input);
         const batch =
+          !continuation &&
           input.snapshot.kind === 'pit' &&
           bootstrap === null &&
           bookRows(
@@ -3130,10 +3141,9 @@ export function createPublicFilterCustody(
             cost: meter,
           };
         }
-        return transaction(meter, async (client) => {
+        const enroll = async (client: PoolClient) => {
           // Serialize reader enrollment with the ordinary publication admission fence.
           await sql(client, meter, lockPublicationAdmission, [input.consumer.physicalTarget]);
-          const token = randomUUID();
           const withWindow =
             previousExecution !== undefined && readConsumerWork && input.snapshot.kind === 'pit' && bootstrap === null;
           const windowColumn = withWindow
@@ -3194,13 +3204,14 @@ export function createPublicFilterCustody(
           if (withWindow) meter.rows++;
           return {
             status: 'acquired' as const,
-            use: { observation: input.snapshot.observation, token },
+            use: continuation?.use ?? { observation: input.snapshot.observation, token },
             consumerWork: result.rows[0].work as string | null,
             ...(withWindow && { previousWindow: result.rows[0].previous_window as string | null }),
             ...(result.rows[0].book_rank_cut && { bookRankCut: result.rows[0].book_rank_cut as 'strict' | 'scoped' }),
             cost: meter,
           };
-        });
+        };
+        return continuation ? enroll(continuation.client) : transaction(meter, enroll);
       });
     },
     appendExecution(request, context) {

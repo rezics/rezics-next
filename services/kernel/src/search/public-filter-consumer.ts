@@ -1553,6 +1553,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     bookRankPlan?: DiscoveryConsumerCaptureInput;
     bookRankRequestCapture?: string;
     bookRankContinuation?: true;
+    /** Known private reference to reconcile if resumed START's commit reply is lost. */
+    unconfirmedContinuation?: CustodyUse;
     firstBookHandoff?: Readonly<{ transfer: FreshPitTransfer; previous: string }>;
     firstBookReservation?: FirstBookReservation;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'> & {
@@ -1752,7 +1754,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     restoredCursor: boolean,
     firstWindow?: Readonly<{
       reserve: (client: PoolClient) => Promise<string>;
-      confirm: (client: PoolClient) => Promise<void>;
+      confirm?: (client: PoolClient) => Promise<void>;
     }>,
   ) {
     if (
@@ -1778,6 +1780,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     };
     if (!firstWindow) return commitPopulationRole(page, start);
     if (!canCommitPopulationRole(page)) throw new ConsumerFailure('observation_lost');
+    if (page.roleClient) {
+      await start();
+      return firstWindow.reserve(page.roleClient);
+    }
     return commitPageTransaction(
       page,
       'READ COMMITTED',
@@ -4465,14 +4471,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const m = page?.m ?? meter(context);
     const preparing = () => ({ status: 'preparing' as const, queried: q, cost: m.cost });
     let use: CustodyUse | undefined;
-    const run = async (): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> => {
-      m.check();
-      if (prefix && (typeof prefix.execution !== 'string' || !Number.isInteger(prefix.consumed) || prefix.consumed < 0))
-        throw new TypeError('Invalid retained consumed prefix');
-      // This installed factory is the finite registry family. A retained
-      // catalogue consumer needs its actual root-bound native resolver; it
-      // cannot borrow this request's finite selected Type registrations.
-      if (publicFilterCatalogue(q.consumer, mixed) !== null) throw new ConsumerFailure('registration_missing');
+    const planWindow = async (restored?: Awaited<ReturnType<typeof join>>, client?: PoolClient) => {
       if (page?.use) {
         if (page.use.observation !== q.snapshot.observation) return m.unavailable('observation_lost');
         use = page.use;
@@ -4481,7 +4480,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           page?.id === null && mixed && config.discoveryBookView && q.snapshot.kind === 'pit'
             ? prefix?.execution
             : undefined;
-        const acquired = await custody.acquire(q, context, true, previousExecution);
+        let continuation: { client: PoolClient; use: CustodyUse } | undefined;
+        if (client && page && previousExecution !== undefined) {
+          // Keep the exact token even when the first INSERT or COMMIT response is lost.
+          use = { observation: q.snapshot.observation, token: randomUUID() };
+          page.unconfirmedContinuation = page.use = use;
+          continuation = { client, use };
+        }
+        const acquired = await custody.acquire(q, context, true, previousExecution, continuation);
         if (acquired.status !== 'acquired') {
           m.take(acquired);
           return m.unavailable('observation_lost');
@@ -4514,7 +4520,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         completed && retainedCut && page?.tail === completed.execution && prefix?.execution === completed.execution
           ? completed
           : undefined;
-      const cut = bookCut ?? retainedCut ?? (await join(q, undefined, m, context, restorePage));
+      const cut = bookCut ?? retainedCut ?? restored ?? (await join(q, undefined, m, context, restorePage));
       const plan = cut.bookRequest?.capture ?? cut.definition.capture;
       if (
         page &&
@@ -4624,38 +4630,162 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           : undefined;
       const reserveAtStart =
         rankedBook && page && restoringMixed && page.bookRankContinuation && canCommitPopulationRole(page);
+      return {
+        cut,
+        use,
+        plan,
+        previous,
+        previousEncoded,
+        after,
+        reused,
+        size,
+        allowance,
+        work,
+        loaded,
+        restoring,
+        restoringMixed,
+        rankedBook,
+        engine,
+        reserveAtStart,
+        firstBookHandoff,
+        firstBookReservation,
+        preparedMixed,
+      };
+    };
+    const run = async (): Promise<PublicFilterConsumerQuery | DiscoveryConsumerQuery> => {
+      m.check();
+      if (prefix && (typeof prefix.execution !== 'string' || !Number.isInteger(prefix.consumed) || prefix.consumed < 0))
+        throw new TypeError('Invalid retained consumed prefix');
+      // This installed factory is the finite registry family. A retained
+      // catalogue consumer needs its actual root-bound native resolver; it
+      // cannot borrow this request's finite selected Type registrations.
+      if (publicFilterCatalogue(q.consumer, mixed) !== null) throw new ConsumerFailure('registration_missing');
+      // This is an immutable owner read. A refused speculative join still takes the
+      // ordinary acquire path, which owns the expired/missing cursor outcome.
+      const resumePage =
+        page?.id === null &&
+        page.use === null &&
+        prefix &&
+        mixed &&
+        q.snapshot.kind === 'pit' &&
+        config.discoveryBookView &&
+        config.discoveryTarget &&
+        canCommitPopulationRole(page)
+          ? page
+          : undefined;
+      let restored: Awaited<ReturnType<typeof join>> | undefined;
+      if (resumePage) {
+        try {
+          restored = await join(q, undefined, m, context, 'mixed');
+        } catch (error) {
+          if (!(error instanceof ConsumerFailure) || error.reason === 'deadline') throw error;
+        }
+      }
+
+      let resumed:
+        | { execution: string; encoded: string; scope: NonNullable<typeof config.discoveryTarget>; use: CustodyUse }
+        | undefined;
+      const planned =
+        resumePage &&
+        restored?.bookRequest &&
+        !restored.bookPopulation &&
+        requiresBookRank(restored.bookRequest.capture)
+          ? await commitPageTransaction(
+              resumePage,
+              'READ COMMITTED',
+              async () => {
+                const current = await planWindow(restored, resumePage.roleClient);
+                if ('status' in current || !current.reserveAtStart || !current.rankedBook) return current;
+                const execution = randomUUID();
+                const encoded = await beginPage(
+                  resumePage,
+                  q,
+                  current.use,
+                  prefix,
+                  current.previousEncoded,
+                  current.allowance,
+                  true,
+                  {
+                    reserve: (client) =>
+                      reservePage(
+                        resumePage,
+                        current.use,
+                        execution,
+                        prefix,
+                        current.size,
+                        current.work,
+                        current.loaded.encoded,
+                        current.engine,
+                        client,
+                      ),
+                  },
+                );
+                if (!encoded) throw new ConsumerFailure('observation_lost');
+                resumed = { execution, encoded, scope: current.rankedBook, use: current.use };
+                return current;
+              },
+              async (client) => {
+                delete resumePage.unconfirmedContinuation;
+                if (resumed)
+                  await confirmBookFirstWindow(resumed.scope, resumePage, q, resumed.use, resumed.execution, client);
+              },
+            )
+          : await planWindow(restored);
+      if ('status' in planned) return planned;
+      const {
+        cut,
+        use: activeUse,
+        plan,
+        previous,
+        previousEncoded,
+        after,
+        reused,
+        size,
+        allowance,
+        work,
+        loaded,
+        restoring,
+        restoringMixed,
+        rankedBook,
+        engine,
+        reserveAtStart,
+        firstBookHandoff,
+        firstBookReservation,
+        preparedMixed,
+      } = planned;
       if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart) {
-        await beginPage(page, q, use, prefix, previousEncoded, allowance, restoring);
+        await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, restoring);
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
       if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
       if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
       if (!rankedBook) await physical(q, m, context);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
-      const execution = firstBookReservation?.execution ?? randomUUID();
+      const execution = resumed?.execution ?? firstBookReservation?.execution ?? randomUUID();
       let encoded: string;
       if (page) {
         const reserve = (client?: PoolClient) =>
-          reservePage(page, use!, execution, prefix, size, work, loaded.encoded, engine, client);
-        if (firstBookReservation) {
+          reservePage(page, activeUse, execution, prefix, size, work, loaded.encoded, engine, client);
+        if (resumed) encoded = resumed.encoded;
+        else if (firstBookReservation) {
           if (!rankedBook) return m.unavailable('observation_lost');
-          await confirmBookFirstWindow(rankedBook, page, q, use!, execution);
+          await confirmBookFirstWindow(rankedBook, page, q, activeUse, execution);
           encoded = firstBookReservation.encoded;
         } else if (firstBookHandoff) {
           if (!rankedBook) return m.unavailable('observation_lost');
-          const reserved = await startHandedOffPage(page, use!, q, allowance, firstBookHandoff, loaded.encoded, {
+          const reserved = await startHandedOffPage(page, activeUse, q, allowance, firstBookHandoff, loaded.encoded, {
             execution,
             size,
             work,
           });
           if (!reserved) return m.unavailable('observation_lost');
-          await confirmBookFirstWindow(rankedBook, page, q, use!, execution);
+          await confirmBookFirstWindow(rankedBook, page, q, activeUse, execution);
           encoded = reserved;
           delete page.firstBookHandoff;
         } else if (rankedBook && reserveAtStart) {
-          const reserved = await beginPage(page, q, use, prefix, previousEncoded, allowance, true, {
+          const reserved = await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, true, {
             reserve,
-            confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, use!, execution, client),
+            confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, client),
           });
           if (!reserved) return m.unavailable('observation_lost');
           encoded = reserved;
@@ -4699,7 +4829,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           if (!mixed) total = { value: work.prepared.length, relation: 'exact' };
         } else {
           const window = m.take(
-            await custody.readPreparedWindow({ queried: q, use: use!, afterOutputOrdinal: offset, size }, context),
+            await custody.readPreparedWindow({ queried: q, use: activeUse, afterOutputOrdinal: offset, size }, context),
           );
           if (window.status === 'preparing') return preparing();
           if (window.status !== 'ready') return m.unavailable('observation_lost');
@@ -4717,7 +4847,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           plan,
           size - reused.length,
           tail,
-          use,
+          activeUse,
           m,
           context,
           page !== undefined,
@@ -4862,7 +4992,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
       } else {
         const appended = m.take(
-          await custody.appendExecution({ use, execution: { id: execution, start, ownRows: rows } }, context),
+          await custody.appendExecution(
+            { use: activeUse, execution: { id: execution, start, ownRows: rows } },
+            context,
+          ),
         );
         if (appended.status !== 'appended') return m.unavailable('observation_lost');
         await m.sql(
@@ -6282,6 +6415,36 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (disposal) return disposal;
         page.disposed = true;
         return (disposal = (async () => {
+          if (page.unconfirmedContinuation) {
+            const reference = page.unconfirmedContinuation;
+            const cleanup = { deadline: Date.now() + 5_000 };
+            const measured = meter(cleanup, true);
+            try {
+              await withRequestDeadline(cleanup.deadline, async () => {
+                // Wait for an in-flight START commit on the existing owner row.
+                // A later statement can then see either both new rows or neither.
+                await measured.sql(
+                  {
+                    name: 'search_wait_book_resume_owner_v1',
+                    text: 'SELECT 1 FROM search.public_filter_observation WHERE (partition_no,observation)=($1,$2) FOR UPDATE',
+                  },
+                  [locatorHome(reference.observation), reference.observation],
+                );
+                try {
+                  await failPage(measured);
+                } finally {
+                  await releaseUse(reference, cleanup, measured);
+                }
+              });
+            } catch {
+              // An undrained paid child and the expiring reference remain native recovery inputs.
+            } finally {
+              page.m.add(measured.cost);
+              page.use = null;
+              delete page.unconfirmedContinuation;
+            }
+            return;
+          }
           if (page.firstBookReservation && page.queried) {
             const original = {
               registration: page.firstBookReservation.registration,
