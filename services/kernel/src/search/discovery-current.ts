@@ -1,6 +1,7 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { openingBookTermKeywordPage, openingBookTermRelease } from '../semantic/search-candidate-page.ts';
+import type { SubjectSummary } from '../semantic/contract/summaries.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
   MAX_ACCOUNT_DISCOVERY_BATCH,
@@ -399,12 +400,23 @@ export type DiscoverySubjectRefusal =
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
  */
+export type BookPageSummaryReader = (
+  ids: readonly string[],
+  selection: Readonly<{ limit: number; exhausted: boolean }>,
+  context: DiscoveryReadContext,
+) => Promise<ReadonlyMap<string, SubjectSummary | null>>;
+
 type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
   allowDefiniteRelationNonmatches?: true;
   initialBookTerms?: DiscoveryEngineResult['bookTerms'];
   /** The retained Book page needs its next usable hit to set the consumed raw boundary. */
-  bookPage?: { readonly remaining: number; readonly seen: ReadonlySet<string> };
+  bookPage?: Readonly<{
+    remaining: number;
+    seen: ReadonlySet<string>;
+    exhausted?: boolean;
+    readSummaries?: BookPageSummaryReader;
+  }>;
   currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
   observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
 };
@@ -667,7 +679,14 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         : cardCandidates.map(({ key }) => key.id);
       const throughLookahead = page ? page.remaining + 1 : ids.length;
       if (deferred && ids.length < throughLookahead) refusePredicate(deferred.reason);
-      let summaries = await completeSummaries(ids.slice(0, throughLookahead), hydrate, hasNativeNegatives);
+      const first = ids.slice(0, throughLookahead);
+      const exhausted = page?.exhausted === true && first.length === ids.length;
+      const readSummaries = page?.readSummaries;
+      const opening =
+        readSummaries && !deferred && first.length <= 100 && (exhausted || first.length === throughLookahead)
+          ? (keys: readonly string[]) => readSummaries(keys, { limit: page.remaining, exhausted }, context)
+          : hydrate;
+      let summaries = await completeSummaries(first, opening, hasNativeNegatives);
       // A native negative can move the first usable lookahead into the suffix.
       // Read the eligible prefix together so its summaries share the ordinary owner observation.
       if (ids.length > throughLookahead && summaries.size < throughLookahead)

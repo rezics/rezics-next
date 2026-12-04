@@ -15,6 +15,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import type {
   CopyWorkIndexedStatement,
   CopyWorkListFact,
+  CopyWorkListOpening,
   CopyWorkListPresentationDependencies,
   CopyWorkListPresentationOptions,
   CopyWorkListPresentationResult,
@@ -50,6 +51,7 @@ import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads }
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readLabels } from './subject.ts';
 import { currentReadSnapshot } from './read.ts';
+import { currentBookSummaryListOpening } from './book-summary-list-opening.ts';
 import readFloors from './public-filter-identity-floors.sql';
 import { readOpeningListInput, readGuardedListInput, type ListInputHeader as Header } from './list-input-page.ts';
 import openingFloorsSQL from './list-presentation-opening-floors.sql';
@@ -255,6 +257,7 @@ async function observeSubjects(
     ) => Promise<void>;
     reuseFacts?: () => ReadonlyMap<string, SubjectObservation | null> | undefined;
     native?: NativeListClose | undefined;
+    summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>;
   } = {},
 ) {
   const { labels = false, workPlan } = options;
@@ -265,14 +268,15 @@ async function observeSubjects(
     const homes = routes.map(partitionOf);
     const context = { pool: deps.pool, deadline: deps.deadline };
     // A derived point adapter can impose additional resource policy.
-    const prepared =
-      options.native ??
-      (deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
-        ? await prepareListSubjectAccess(deps, list, options.openingFloors)
-        : undefined);
+    const prepared = options.summaryOpening
+      ? undefined
+      : (options.native ??
+        (deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access
+          ? await prepareListSubjectAccess(deps, list, options.openingFloors)
+          : undefined));
     // Prepare actual Access evidence with no source checkout. Never retain a verdict across reads.
     const checks = new Map<string, Awaited<ReturnType<typeof accessCheck>>>();
-    if (!prepared)
+    if (!prepared && !options.summaryOpening)
       for (const id of list) {
         const route = routeOf(id)!;
         checks.set(
@@ -319,8 +323,13 @@ async function observeSubjects(
         for (const id of list) {
           const row = found.get(id);
           if (!row && needsFacts(id)) unready();
-          if (row?.visibility !== 'visible' || !(allowed ? allowed[id]?.allowed : await checks.get(id)!(client)))
-            continue;
+          if (row?.visibility !== 'visible') continue;
+          const readable = options.summaryOpening
+            ? options.summaryOpening.allowed.has(id)
+            : allowed
+              ? allowed[id]?.allowed
+              : await checks.get(id)!(client);
+          if (!readable) continue;
           if (row.revision === null || row.release === null) unready();
           visible.set(id, { header: row, slotInputs: [], selected: [], basis: [], withheld: [] });
         }
@@ -526,12 +535,14 @@ async function observeSubjects(
         }
         return visible;
       },
-      readInput ? async (client, needed) => {
-        const page = await readInput(client, needed, routes, list);
-        pageHeaders = page.headers;
-        return page.homes;
-      } : options.readHomes,
-      options.native?.client,
+      readInput
+        ? async (client, needed) => {
+            const page = await readInput(client, needed, routes, list);
+            pageHeaders = page.headers;
+            return page.homes;
+          }
+        : options.readHomes,
+      options.summaryOpening?.client ?? options.native?.client,
     );
     for (const id of list) results.set(id, observed.get(id) ?? null);
   }
@@ -650,12 +661,80 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
   return facet ? { ...statement, facet } : statement;
 }
 
+async function readListOpening(
+  deps: Dependencies,
+  valid: string[],
+  workContextRequested: boolean,
+  evidence: CopyWorkSearchEvidencePort,
+  summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
+) {
+  const pointer = summaryOpening && (await readListReleasePointer(summaryOpening.client));
+  const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
+  const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
+  const { active, floors } = summaryOpening
+    ? {
+        active:
+          pointer && pointer.digest === summaryOpening.active.digest && pointer.head !== null
+            ? { ...summaryOpening.active, head: pointer.head }
+            : null,
+        floors: undefined,
+      }
+    : nativeSnapshot && deps.actor.kind === 'anonymous' && !currentReadSnapshot(deps.pool)
+      ? await observeListOpening(deps, valid)
+      : { active: await observeListRelease(deps), floors: undefined };
+  if (!active) unready();
+  const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
+  let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
+  let guard: MappingGuard | undefined;
+  let openingLineage: string | null = null;
+  const admittedTerminals = new Set<string>();
+  // An admitted original can also be a terminal on this same physical snapshot. The
+  // genuine released mapping determines which of these rows may supply terminal facts.
+  const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
+    openingFloors: floors,
+    ...(summaryOpening && { summaryOpening }),
+    workPlan,
+    ...(nativeSnapshot
+      ? {
+          readInput: async (client, homes, routes, ids) => {
+            const page = await readOpeningListInput(client, homes, routes, ids);
+            openingLineage = page.lineage;
+            return page;
+          },
+          afterAdmission: async (client, keys, partitions) => {
+            observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
+              guard = makeMappingGuard(evidence, partitions);
+            });
+            if (observedMapping.mappings.some((value) => value.state !== 'mapped')) guard = undefined;
+            const visible = new Set(keys);
+            for (const value of observedMapping.mappings) {
+              if (value.state === 'pending' || value.state === 'unavailable') unready();
+              if (value.state === 'mapped' && visible.has(value.terminal)) admittedTerminals.add(value.terminal);
+            }
+          },
+        }
+      : {}),
+  });
+  return {
+    sharedHeaders,
+    nativeSnapshot,
+    active,
+    workPlan,
+    observedMapping,
+    guard,
+    openingLineage,
+    admittedTerminals,
+    sources,
+  };
+}
+
 /** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */
-export async function prepareNativeListPresentationFacts(
+async function prepareListPresentation(
   deps: Dependencies,
   originals: readonly string[],
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
+  preparedOpening?: Awaited<ReturnType<typeof readListOpening>>,
 ): Promise<CopyWorkListPresentationVisit> {
   if (!Array.isArray(originals) || originals.length > 100 || originals.some((id) => typeof id !== 'string'))
     throw new RangeError('List presentation accepts at most 100 raw original IDs');
@@ -676,44 +755,17 @@ export async function prepareNativeListPresentationFacts(
   return withListPresentationRead(deps.deadline, async () => {
     const valid = input.filter((id) => routeOf(id) !== null);
     if (!valid.length) return empty;
-    const sharedHeaders = Boolean(deps.access?.prepareReadDecisions && accessRoot(deps.access) === deps.access);
-    const nativeSnapshot = Boolean(deps.coLocatedHomes && sharedHeaders);
-    const { active, floors } =
-      nativeSnapshot && deps.actor.kind === 'anonymous' && !currentReadSnapshot(deps.pool)
-        ? await observeListOpening(deps, valid)
-        : { active: await observeListRelease(deps), floors: undefined };
-    if (!active) unready();
-    const workPlan = workContextRequested ? createListWorkPlanner(active.release, active.digest, evidence) : undefined;
-    let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
-    let guard: MappingGuard | undefined;
-    let openingLineage: string | null = null;
-    const admittedTerminals = new Set<string>();
-    // An admitted original can also be a terminal on this same physical snapshot. The
-    // genuine released mapping determines which of these rows may supply terminal facts.
-    const sources = await observeSubjects(deps, valid, active.release, nativeSnapshot ? admittedTerminals : false, {
-      openingFloors: floors,
+    const {
+      sharedHeaders,
+      nativeSnapshot,
+      active,
       workPlan,
-      ...(nativeSnapshot
-        ? {
-            readInput: async (client, homes, routes, ids) => {
-              const page = await readOpeningListInput(client, homes, routes, ids);
-              openingLineage = page.lineage;
-              return page;
-            },
-            afterAdmission: async (client, keys, partitions) => {
-              observedMapping = await observeListIdentityMappingsInSnapshot(client, keys, (evidence) => {
-                guard = makeMappingGuard(evidence, partitions);
-              });
-              if (observedMapping.mappings.some((value) => value.state !== 'mapped')) guard = undefined;
-              const visible = new Set(keys);
-              for (const value of observedMapping.mappings) {
-                if (value.state === 'pending' || value.state === 'unavailable') unready();
-                if (value.state === 'mapped' && visible.has(value.terminal)) admittedTerminals.add(value.terminal);
-              }
-            },
-          }
-        : {}),
-    });
+      observedMapping,
+      guard,
+      openingLineage,
+      admittedTerminals,
+      sources,
+    } = preparedOpening ?? (await readListOpening(deps, valid, workContextRequested, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
     const mapSubjects = async (ids: readonly string[]) =>
       deps.coLocatedHomes
@@ -1044,6 +1096,50 @@ export async function prepareNativeListPresentationFacts(
     };
   });
 }
+
+/** Retain the first list observation and release the summary checkout before resolving other owners. */
+export async function openBookListPresentationOnSummary(
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+): Promise<CopyWorkListOpening | undefined> {
+  const summary = currentBookSummaryListOpening(deps);
+  if (
+    !summary ||
+    !deps.coLocatedHomes ||
+    deps.actor.kind !== 'anonymous' ||
+    !originals.length ||
+    originals.length > 100 ||
+    new Set(originals).size !== originals.length ||
+    originals.some((id) => !summary.allowed.has(id))
+  )
+    return;
+  const ids = [...originals];
+  const captured = structuredClone(options);
+  try {
+    const opened = await withListPresentationRead(deps.deadline, () =>
+      readListOpening(deps, ids, captured.workContext === true, evidence, summary),
+    );
+    if (
+      ids.some((id) => {
+        const header = opened.sources.get(id)?.header;
+        return header?.type !== 'schema:Book' || header.redirect !== null;
+      })
+    )
+      return;
+    return () => prepareListPresentation(deps, ids, captured, evidence, opened);
+  } catch (error) {
+    if (!(error instanceof ProblemError && error.code === 'semantic_not_ready')) throw error;
+  }
+}
+
+export const prepareNativeListPresentationFacts = (
+  deps: Dependencies,
+  originals: readonly string[],
+  options: CopyWorkListPresentationOptions,
+  evidence: CopyWorkSearchEvidencePort,
+) => prepareListPresentation(deps, originals, options, evidence);
 
 export async function readNativeListPresentationFacts(
   ...args: Parameters<typeof prepareNativeListPresentationFacts>

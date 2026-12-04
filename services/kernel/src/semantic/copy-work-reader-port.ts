@@ -266,6 +266,7 @@ export type CopyWorkListReader = (
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
 ) => Promise<CopyWorkListPresentationResult>;
+export type CopyWorkListOpening = () => Promise<CopyWorkListPresentationVisit>;
 
 /** Effectful native operations installed by the process composition root. */
 export type CopyWorkReaderPort = Readonly<{
@@ -275,4 +276,5 @@ export type CopyWorkReaderPort = Readonly<{
   createFacetPopulationSource: FacetPopulationSourceFactory;
   readListPresentationFacts: CopyWorkListReader;
   prepareListPresentationFacts(...args: Parameters<CopyWorkListReader>): Promise<CopyWorkListPresentationVisit>;
+  openBookListPresentationOnSummary?(...args: Parameters<CopyWorkListReader>): Promise<CopyWorkListOpening | undefined>;
 }>;

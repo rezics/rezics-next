@@ -25,6 +25,7 @@ import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encod
 import {
   currentDiscoveryCandidates,
   currentDiscoveryPrimaryCandidates,
+  type BookPageSummaryReader,
   type DiscoverySubjectRefusal,
 } from './discovery-current.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
@@ -194,6 +195,7 @@ type DiscoveryConfiguration = {
     subjects: readonly IndexedSubject[],
     query: TextNode,
   ) => Promise<readonly RelationFacetMatch[]>;
+  readBookPageSummaries?: BookPageSummaryReader;
   prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };
 
@@ -651,6 +653,7 @@ function executeDiscoverySearch(
         candidates: readonly DiscoveryEngineHit[],
         bookTerms?: DiscoveryEngineResult['bookTerms'],
         remaining?: number,
+        observedExhausted?: boolean,
       ) =>
         currentDiscoveryCandidates(
           registry,
@@ -664,7 +667,19 @@ function executeDiscoverySearch(
             ...(bookTerms !== undefined &&
               currentContext.currentTextProjection === 'terms' && {
                 initialBookTerms: bookTerms,
-                ...(bookView && remaining !== undefined && { bookPage: { remaining, seen } }),
+                ...(bookView &&
+                  remaining !== undefined && {
+                    bookPage: {
+                      remaining,
+                      seen,
+                      ...(bookTerms &&
+                        hits.length === 0 &&
+                        config.readBookPageSummaries && {
+                          readSummaries: config.readBookPageSummaries,
+                          exhausted: observedExhausted === true,
+                        }),
+                    },
+                  }),
                 ...(bookView &&
                   admitted.text &&
                   config.currentBookTextMatches && {
@@ -682,7 +697,7 @@ function executeDiscoverySearch(
         bookTerms?: DiscoveryEngineResult['bookTerms'],
       ) => {
         const remaining = admitted.limit - hits.length;
-        const current = await currentRows(candidates, bookTerms, remaining);
+        const current = await currentRows(candidates, bookTerms, remaining, observedExhausted);
         const selected = selectCurrentPredicatePage(candidates, current, {
           limit: remaining,
           exhausted: observedExhausted,

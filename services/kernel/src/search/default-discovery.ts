@@ -11,7 +11,9 @@ import { activeRelease } from '../semantic/definitions.ts';
 import { searchSourcePublicationApplication } from './source-publication-application.ts';
 import { createWorkClient } from '../work/client.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
+import { openBookListPresentationOnSummary, prepareListPresentationFacts } from '../semantic/copy-work-application.ts';
+import type { CopyWorkListOpening } from '../semantic/copy-work-reader-port.ts';
+import { readSubjectSummaries } from './native-bindings.ts';
 import {
   prepareViewerFactsForRecheck,
   readViewerFacts,
@@ -125,6 +127,7 @@ type EnrichedDiscoveryPage = Readonly<{
   spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
 }>;
+type BookListOpening = Readonly<{ ids: readonly string[]; open: CopyWorkListOpening }>;
 
 function viewerRowKey(hit: SemanticDiscoveryHit) {
   return JSON.stringify([hit.key.owner, hit.key.kind, hit.key.route, hit.key.id]);
@@ -154,24 +157,29 @@ async function enrichDiscoveryPage(
   page: DiscoveryPage,
   context: DiscoveryReadContext,
   installBookPresentation?: DiscoveryReadWithBookPresentation['installBookPresentation'],
+  bookListOpening?: BookListOpening,
 ): Promise<EnrichedDiscoveryPage> {
   const languages = context.languages ?? ['en'];
   const subjects = page.hits.filter((hit): hit is SemanticDiscoveryHit => hit.summary.kind === 'subject');
   const originals = subjects.map(({ key }) => key.id);
   const figureIds = [...new Set(subjects.filter(({ summary }) => summary.value.creativeWork).map(({ key }) => key.id))];
-  const preparePresentation = () =>
-    prepareListPresentationFacts(
-      {
-        pool: config.pool,
-        coLocatedHomes: true,
-        access: config.access,
-        actor: context.actor,
-        routeKey: config.routeKey,
-        deadline: context.deadline,
-      },
-      originals,
-      { languages, workContext: true },
-    );
+  const preparePresentation =
+    (subjects.length === page.hits.length && bookListOpening && isDeepStrictEqual(bookListOpening.ids, originals)
+      ? bookListOpening.open
+      : undefined) ??
+    (() =>
+      prepareListPresentationFacts(
+        {
+          pool: config.pool,
+          coLocatedHomes: true,
+          access: config.access,
+          actor: context.actor,
+          routeKey: config.routeKey,
+          deadline: context.deadline,
+        },
+        originals,
+        { languages, workContext: true },
+      ));
   const observeFigures = () => observePublicFigureViews(config.pool, figureIds, context.deadline);
   let guestFigures: Awaited<ReturnType<typeof observeFigures>> | undefined;
   let visit: Awaited<ReturnType<typeof preparePresentation>>;
@@ -367,6 +375,7 @@ export function createDefaultDiscoverySearch(
     request: MixedDiscoveryRequest,
     context: DiscoveryReadContext,
     accountContext: true | 'verified-agent' = true,
+    observeBookListOpening?: (value: BookListOpening | undefined) => void,
   ): Promise<DiscoveryReadWithBookPresentation> => {
     if (closed) return Promise.reject(new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } }));
     request = ownDiscoveryRequest(request);
@@ -616,6 +625,32 @@ export function createDefaultDiscoverySearch(
         }),
         currentTextMatches: (target, subject, query) => textDisclosure(target).matchesText(subject, query),
         currentBookTextMatches: (target, subjects, query) => textDisclosure(target).matchesTexts(subjects, query),
+        ...(mountedBookDisclosure &&
+          observeBookListOpening && {
+            readBookPageSummaries(ids, { limit, exhausted }, summaryContext) {
+              observeBookListOpening(undefined);
+              const deps = {
+                pool: config.pool,
+                routeKey: config.routeKey,
+                access: summaryContext.access,
+                actor: summaryContext.actor,
+                deadline,
+              };
+              return readSubjectSummaries(deps, ids, {
+                languages,
+                async observeBookSummaries(summaries) {
+                  const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
+                  if (!visible.length || (!exhausted && visible.length <= limit)) return;
+                  const originals = visible.slice(0, limit);
+                  const open = await openBookListPresentationOnSummary({ ...deps, coLocatedHomes: true }, originals, {
+                    languages,
+                    workContext: true,
+                  });
+                  if (open) observeBookListOpening({ ids: originals, open });
+                },
+              });
+            },
+          }),
         currentTextProjection: 'terms',
         ...(book && config.observeServing && { observeSubjectRefusal: (reason) => observe('current', reason) }),
         async prepare(job) {
@@ -763,7 +798,10 @@ export function createDefaultDiscoverySearch(
     const request = { ...ownedRequest, languages };
     const context = { ...inputContext, languages };
     const operation = (async () => {
-      const read = await open(principal, request, context);
+      let bookListOpening: BookListOpening | undefined;
+      const read = await open(principal, request, context, true, (value) => {
+        bookListOpening = value;
+      });
       return readAdmittedDiscoveryPage(read, async (page) => {
         try {
           const reviews = await prepareSearchReviewContexts({ ...config, tokens: config.keys }, page, context);
@@ -773,6 +811,7 @@ export function createDefaultDiscoverySearch(
             page,
             { ...context, descriptions: request.descriptions === true },
             read.installBookPresentation,
+            bookListOpening,
           );
           const targets = enriched.page.hits.flatMap((hit) => {
             if (hit.summary.kind !== 'collection') return [];

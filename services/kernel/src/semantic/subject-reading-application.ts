@@ -43,6 +43,7 @@ import readRequestedLanguageSummaries from './summaries-requested-language.sql';
 import { summaryLanguageProofKeys, summaryStatementName } from './summary-language-proof.ts';
 import readRepresentativeEditions from './summaries-representative-editions.sql';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { withBookSummaryListOpening } from './book-summary-list-opening.ts';
 import {
   SubjectProjectionPreparingError,
   SubjectRedirectError,
@@ -228,6 +229,8 @@ export type DisplaySummary = SubjectSummary & { date?: string };
 export type SummaryReadOptions = {
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
+  /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
+  observeBookSummaries?: (summaries: ReadonlyMap<string, DisplaySummary | null>) => Promise<void>;
 };
 /** A merged original keeps its id; its summary is the survivor's and `redirect` names that survivor. */
 export type RelatedSubjectSummary = SubjectSummary & { redirect?: string };
@@ -397,9 +400,19 @@ async function readSubjectSummaries(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  { languages = [], publicationDateFor }: SummaryReadOptions = {},
+  { languages = [], publicationDateFor, observeBookSummaries }: SummaryReadOptions = {},
 ): Promise<Map<string, DisplaySummary | null>> {
-  return readSummaryBatch(ports, deps, ids, languages, undefined, undefined, false, publicationDateFor);
+  return readSummaryBatch(
+    ports,
+    deps,
+    ids,
+    languages,
+    undefined,
+    undefined,
+    false,
+    publicationDateFor,
+    observeBookSummaries,
+  );
 }
 
 /** Read the ordinary projection and retain its actual source homes for a
@@ -554,6 +567,7 @@ async function readSummaryBatch(
   labelLanguages?: readonly string[],
   displayFallback = false,
   publicationDateFor?: ReadonlySet<string>,
+  observeBookSummaries?: SummaryReadOptions['observeBookSummaries'],
 ): Promise<Map<string, DisplaySummary | null>> {
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
@@ -604,7 +618,7 @@ async function readSummaryBatch(
             return results;
           }
           const release = 'access' in deps ? active!.release : deps.release;
-          return projectSummaries(
+          const summaries = await projectSummaries(
             ports,
             {
               pool: deps.pool,
@@ -625,6 +639,24 @@ async function readSummaryBatch(
             displayFallback,
             publicationDateFor,
           );
+          if (
+            observeBookSummaries &&
+            active &&
+            !owned &&
+            'access' in deps &&
+            deps.actor.kind === 'anonymous' &&
+            canBatchSummaryDecisions(deps)
+          ) {
+            const allowed = new Set(
+              [...summaries].flatMap(([id, summary]) => (summary?.type === 'schema:Book' ? [id] : [])),
+            );
+            if (allowed.size)
+              await withBookSummaryListOpening(
+                { pool: deps.pool, access: deps.access, actor: deps.actor, deadline, client, active, allowed },
+                () => observeBookSummaries(summaries),
+              );
+          }
+          return summaries;
         },
         deadline,
       );

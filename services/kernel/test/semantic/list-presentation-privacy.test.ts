@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { classifyUnavailability } from '../../src/access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
@@ -16,13 +16,19 @@ import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
 import provenance from '../../src/semantic/list-presentation-provenance.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { relationSlotForApi } from '../../src/semantic/item.ts';
+import { itemFacts, relationSlotForApi } from '../../src/semantic/item.ts';
+import { writeFacts } from '../../src/semantic/subject.ts';
 import { latestAdoption } from '../../src/semantic/slots.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import selectJobById from '../../src/semantic/identity-epoch-store-select-job-by-id.sql';
 import { ensureAccountAgent, accountAgentId } from '../../src/semantic/index.ts';
-import { prepareListPresentationFacts, readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
-import type { CopyWorkListNativeClose } from '../../src/semantic/copy-work-reader-port.ts';
+import {
+  openBookListPresentationOnSummary,
+  prepareListPresentationFacts,
+  readListPresentationFacts,
+} from '../../src/semantic/copy-work-application.ts';
+import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
+import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
 const quantity = (amount: string) => ({ amount, unit: '1' });
@@ -203,6 +209,120 @@ test('ordinary Book list facts close contributor and release evidence in one nat
       await f.hide(author);
       expect(await nextVisit.finish()).toBeNull();
       expect(await onOwnerSnapshot(nextVisit.nativeClose!())).toBe(false);
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
+test('a Book list opens on the successful summary snapshot and independently closes author visibility', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await f.create('schema:Person', {}, { en: 'Public author' });
+    const edition = await f.create('bf:Instance');
+    const book = await f.create('schema:Book', {
+      'schema:author': author,
+      'schema:wordCount': quantity('+123'),
+      'rezics:representativeEdition': edition,
+    });
+    const lookahead = await f.create('schema:Book');
+    async function seedCover(subject: string, type: string) {
+      const route = routeOf(subject)!;
+      const media = newId(route);
+      const url = 'https://images.example.test/book-cover';
+      const credit = {
+        rightsHolder: 'Cover Artist',
+        via: { name: 'Catalogue', url },
+        license: 'LicenseRef-unknown',
+        obligations: [],
+      };
+      const source = {
+        source: 'catalogue',
+        external_id: subject,
+        record_revision: '1',
+        digest: 'b'.repeat(64),
+        converter_revision: '1',
+        field_group: 'cover',
+        references: [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: url } }] }],
+      };
+      await f.db.admin.query(
+        `INSERT INTO content.media
+           (route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,byte_count,
+            actual_byte_count,sha256,state,key,transaction_id,source_url,credit,provenance,width,height,thumbhash,average_color)
+         VALUES ($1,$2,$3,$4,$2::uuid::text,'cover','image/jpeg',256,256,$5,'available',
+                 'm/'||$2::uuid::text||'/original',$6,$7,$8,$9,1200,1800,decode('AQID','base64'),'#5a4632')`,
+        [route, media, subject, f.accounts.editor, 'a'.repeat(64), newId(route), url, credit, source],
+      );
+      await f.db.admin.query(
+        `INSERT INTO content.media_variant
+           (route,media_id,format,width,height,media_type,byte_count,sha256,key,transaction_id)
+         VALUES ($1,$2,'webp',320,480,'image/webp',1,$3,$4,$5)`,
+        [route, media, 'c'.repeat(64), `m/${media}/webp-320`, newId(route)],
+      );
+      const { rows } = await f.db.admin.query(
+        'SELECT recorded_transaction_id FROM semantic.revision WHERE (route,subject_id,revision)=($1,$2,1)',
+        [route, subject],
+      );
+      const facts = itemFacts(
+        subject,
+        {
+          statements: {
+            'schema:image': [
+              { property: { id: 'schema:image' }, value: { type: 'value', content: media }, rank: 'normal' },
+            ],
+          },
+        },
+        type,
+        bundledRelease,
+      ).filter((fact) => fact.kind === 'statement');
+      await writeFacts(f.db.admin, {
+        route,
+        subject_id: subject,
+        transaction_id: rows[0].recorded_transaction_id,
+        facts: facts.map((fact) => ({ ...fact, release: bundledDigest })),
+      });
+      return media;
+    }
+    const editionCover = await seedCover(edition, 'bf:Instance');
+    const directCover = await seedCover(lookahead, 'schema:Book');
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const options = { languages: ['en'], workContext: true };
+    const trace = observeSql(f.pool);
+    try {
+      const stockSummaries = await readSubjectSummaries(deps, [book, lookahead], options);
+      expect(stockSummaries.get(book)?.cover?.media).toBe(editionCover);
+      expect(stockSummaries.get(lookahead)?.cover?.media).toBe(directCover);
+      const stock = await prepareListPresentationFacts(deps, [book], options);
+      const stockReads = trace.records.length;
+      const captured: { opening?: CopyWorkListOpening; observations: number } = { observations: 0 };
+      const summaries = await readSubjectSummaries(deps, [book, lookahead], {
+        ...options,
+        async observeBookSummaries() {
+          captured.observations++;
+          expect(
+            await openBookListPresentationOnSummary({ ...deps, deadline: deps.deadline + 1 }, [book], options),
+          ).toBeUndefined();
+          const opening = await openBookListPresentationOnSummary(deps, [book], options);
+          if (opening) captured.opening = opening;
+        },
+      });
+      expect(summaries).toEqual(stockSummaries);
+      expect(captured.observations).toBe(1);
+      expect(await openBookListPresentationOnSummary(deps, [book], options)).toBeUndefined();
+      expect(captured.opening).toBeDefined();
+      const shared = await captured.opening!();
+      const sharedReads = trace.records.slice(stockReads);
+      expect(sharedReads.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(
+        trace.records.slice(0, stockReads).filter(({ statement }) => statement === 'COMMIT').length - 1,
+      );
+      expect(sharedReads.some(({ statement }) => statement === openingFloors.sql)).toBe(false);
+      expect(shared.nativeClose!().provisional).toEqual(stock.nativeClose!().provisional);
+      expect(await shared.finish()).toEqual(await stock.finish());
+      await f.hide(author);
+      expect(await shared.finish()).toBeNull();
+      expect(await stock.finish()).toBeNull();
     } finally {
       await trace.close();
     }
