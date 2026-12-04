@@ -459,7 +459,9 @@ test('a shared Book keyword opening removes the provisional match read and still
         tag: 0,
         definitions: 0,
         selected: 0,
+        selectedInputs: 0,
         selectedBatches: 0,
+        cursors: 0,
         cursorBatches: 0,
         keywordBases: 0,
         prefix: 0,
@@ -483,9 +485,13 @@ test('a shared Book keyword opening removes the provisional match read and still
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) {
               reads.selected++;
+              reads.selectedInputs += (JSON.parse(String(values[1])) as unknown[]).length;
               if (values[0] === null) reads.selectedBatches++;
             }
-            if (sql === readRelationCursors['~standard'].query.text && values[0] === null) reads.cursorBatches++;
+            if (sql === readRelationCursors['~standard'].query.text) {
+              reads.cursors++;
+              if (values[0] === null) reads.cursorBatches++;
+            }
             if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text'))
               reads.keywordBases++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
@@ -614,6 +620,11 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(combined.reads.checkouts).toBe(cutoff.reads.checkouts);
     expect(combined.reads.subjectBatches).toBe(0);
     expect(combined.reads.progress).toBe(0);
+    expect(combined.reads.cursors).toBe(1);
+    expect(combined.reads.cursorBatches).toBe(1);
+    expect(combined.reads.selected).toBe(1);
+    expect(combined.reads.selectedBatches).toBe(1);
+    expect(combined.reads.selectedInputs).toBe(2);
     expect(take(combined.result, [first, missing, second, alsoMissing])?.matches).toEqual([true, false, true, false]);
     expect(take(combined.result, mixed.slice(1))).toBeUndefined();
     expect(take(combined.result, mixed, async () => observer())).toBeUndefined();
