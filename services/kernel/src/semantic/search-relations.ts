@@ -856,7 +856,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     ): Promise<string | null> {
       const cached = phase?.keywordBases.get(value);
       if (cached !== undefined) return cached;
-      const scope = await readIdentitySubjectScope(client, value);
+      const scope = await readIdentitySubjectScope(
+        client,
+        value,
+        phase?.tx === client ? { coLocatedHomes: true } : undefined,
+      );
       const basis = scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
       phase?.keywordBases.set(value, basis);
       return basis;

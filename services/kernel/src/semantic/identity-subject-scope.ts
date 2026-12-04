@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { routeOf } from '../route/route.ts';
-import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
+import {
+  readReleasedIdentityMappingPointInSnapshot,
+  readReleasedIdentityMappingsInSnapshot,
+  type IdentityMappingReadOptions,
+} from './identity-adapters/identity-epoch-read.ts';
 import { comparableIdentityEvidence } from './identity-core/index.ts';
 
 const PAGE_ORIGINALS = 16;
@@ -55,8 +59,16 @@ async function subjectStates(client: Client, ids: readonly string[]) {
  * The caller supplies an owned repeatable-read snapshot and applies current
  * Access decisions before reading members of the resolved terminal.
  */
-export async function readIdentitySubjectScope(client: Client, requested: string): Promise<ScopeResult> {
-  const selected = await readReleasedIdentityMappingsInSnapshot(client, [requested]);
+export async function readIdentitySubjectScope(
+  client: Client,
+  requested: string,
+  options?: IdentityMappingReadOptions,
+): Promise<ScopeResult> {
+  const readMapping = (original: string) =>
+    options?.coLocatedHomes
+      ? readReleasedIdentityMappingPointInSnapshot(client, original)
+      : readReleasedIdentityMappingsInSnapshot(client, [original]);
+  const selected = await readMapping(requested);
   const original = selected.mappings[0];
   if (original?.state === 'absent') return { state: 'missing' };
   if (original?.state !== 'mapped') return { state: 'unavailable' };
@@ -65,8 +77,7 @@ export async function readIdentitySubjectScope(client: Client, requested: string
   // A split can keep a restored terminal's group in the prior group's control home.
   const home = selected.evidence.sourceRows[0]?.control_partition;
   if (home == null || routeOf(terminal) === null) return { state: 'unavailable' };
-  const canonical =
-    terminal === requested ? selected : await readReleasedIdentityMappingsInSnapshot(client, [terminal]);
+  const canonical = terminal === requested ? selected : await readMapping(terminal);
   const target = canonical.mappings[0];
   if (
     target?.state !== 'mapped' ||

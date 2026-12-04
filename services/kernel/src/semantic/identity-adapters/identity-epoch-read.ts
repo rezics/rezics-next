@@ -683,6 +683,12 @@ export async function readReleasedIdentityMappingsInSnapshot(
   return readIdentityMappingsInSnapshot(client, originals, undefined, observedOwners);
 }
 
+/** The caller owns one snapshot of the physical pool that serves the source and control homes. */
+export async function readReleasedIdentityMappingPointInSnapshot(client: Pick<PoolClient, 'query'>, original: string) {
+  const routes = mappingRoutes([original]);
+  return readReleasedMappingPage(client, [original], routes, new Set(routes.map(partitionOf)));
+}
+
 /** Recheck the exact admitted job on the caller's same-Pool support snapshot. */
 export async function readIdentitySupportMappingsInSnapshot(
   client: Queryable,

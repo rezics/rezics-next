@@ -10,6 +10,9 @@ import { canonicalGenerationAnnouncement } from '../../src/semantic/canonical-ge
 import { CANONICAL_GENERATION_CONTINUATION } from '../../src/semantic/canonical-generation-events.ts';
 import { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/erasure-locator-receipt.ts';
 import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
+import identityMappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
+import identityMappingSources from '../../src/semantic/identity-epoch-read-sources.sql';
+import { readIdentitySubjectScope } from '../../src/semantic/identity-subject-scope.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';
@@ -480,6 +483,8 @@ test('a shared Book keyword opening removes the provisional match read and still
         cursors: 0,
         cursorBatches: 0,
         keywordBases: 0,
+        keywordMappingPage: 0,
+        mappingSources: 0,
         prefix: 0,
         progress: 0,
         rebuild: 0,
@@ -520,6 +525,8 @@ test('a shared Book keyword opening removes the provisional match read and still
             }
             if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text'))
               reads.keywordBases++;
+            if (sql === identityMappingPage.sql) reads.keywordMappingPage++;
+            if (sql === identityMappingSources.sql) reads.mappingSources++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
             if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
             if (sql === rebuildSelection['~standard'].query.text) reads.rebuild++;
@@ -601,6 +608,8 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(mixedOpening.result.matches).toEqual(mixedControl.result.matches);
     expect(mixedOpening.reads.definitions).toBe(2);
     expect(mixedOpening.reads.keywordBases).toBe(2);
+    expect(mixedOpening.reads.keywordMappingPage).toBe(2);
+    expect(mixedOpening.reads.mappingSources).toBe(0);
     expect(mixedOpening.reads.subjectBatches).toBe(2);
     expect(mixedOpening.reads.ownerBatches).toBe(2);
     expect(mixedOpening.reads.selectedBatches).toBe(1);
@@ -612,6 +621,14 @@ test('a shared Book keyword opening removes the provisional match read and still
     const { publicFilterSource } = await nativeProducer();
     const identitySource = publicFilterSource(f.config);
     const deadline = Date.now() + 30_000;
+    const exactScope = (id: string) =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+        const ordinary = await readIdentitySubjectScope(client, id);
+        expect(await readIdentitySubjectScope(client, id, { coLocatedHomes: true })).toEqual(ordinary);
+        return ordinary.state;
+      });
+    expect(await exactScope(tag)).toBe('ready');
+    expect(await exactScope(newId(routeOf(tag)!))).toBe('missing');
     const observer = createActiveRelationReleaseObserver(f.db.pool, deadline);
     const openTerms = (minimum = 100_000) =>
       identitySource.readPublicFilterSubjectIdentities!({
@@ -673,6 +690,8 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(sameSnapshot.reads.ownerBatches).toBe(0);
     expect(sameSnapshot.reads.selectedBatches).toBe(1);
     expect(sameSnapshot.reads.cursorBatches).toBe(1);
+    expect(sameSnapshot.reads.keywordMappingPage).toBe(1);
+    expect(sameSnapshot.reads.mappingSources).toBe(0);
 
     const missingRoute = routeOf(missing)!;
     const [missingSubject] = await readRelationSubjects.run(f.db.admin, {
@@ -815,6 +834,7 @@ test('a shared Book keyword opening removes the provisional match read and still
     const nativeBeforeHiddenTag = take(await openTerms(), mixed)!;
     expect(nativeBeforeHiddenTag.matches).toEqual([true, true, false, true]);
     await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
+    expect(await exactScope(tag)).toBe('missing');
     expect(await beforeHiddenTag.revalidate()).toBe(false);
     expect(await nativeBeforeHiddenTag.revalidate()).toBe(false);
     expect(await verifyOnSnapshot(nativeBeforeHiddenTag)).toBe(false);
