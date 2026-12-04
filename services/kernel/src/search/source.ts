@@ -128,6 +128,7 @@ export type SubjectSnapshot = {
 };
 
 export const SUBJECT_CANDIDATE_BATCH = 256;
+export const BOOK_INDEX_COHORT_WIDTH = 4;
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
 export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
 export type BookSourcePositions = ReadonlyMap<number, BookSourcePosition>;
@@ -183,6 +184,8 @@ export interface SubjectSource {
   readBookCandidateNames?(ids: readonly string[]): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
   /** Index-only complete input. Ordinary reader observations must not pay for creator projection. */
   readForIndex?(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
+  /** Optional ordinary writer source for distinct homes. Omitted members still use the stock reader. */
+  readBookIndexCohort?(ids: readonly string[]): Promise<ReadonlyMap<string, SubjectSnapshot>>;
   /** Exact current native support for one bounded credited-name projection. */
   creditSearch?: CreditSearchSource;
   /** Visible, non-redirected subjects of the partition and its position, in one snapshot. */

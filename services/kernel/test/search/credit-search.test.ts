@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import subjectsMapping from '../../db/search/indices/subjects.json';
+import { createBookIndexSourceAdmission } from '../../src/search/credit-index.ts';
+import type { SubjectSnapshot, SubjectSource } from '../../src/search/source.ts';
 import {
   CREDIT_SEARCH_LIMITS,
   currentCreditSearchMatch,
@@ -113,4 +115,39 @@ describe('bounded credited-name projection consumer', () => {
     delete mapped.mappings._meta.credit_search_format;
     expect(mapped as Record<string, unknown>).toEqual(base);
   });
+});
+
+test('an unprepared Book uses its own source without waiting and each writer keeps its floor', async () => {
+  const dispatched = Promise.withResolvers<readonly string[]>();
+  const complete = Promise.withResolvers<ReadonlyMap<string, SubjectSnapshot>>();
+  const stock: number[] = [];
+  const source: Pick<SubjectSource, 'read' | 'count' | 'readBookIndexCohort'> = {
+    async read(partition) {
+      stock.push(partition);
+      return { partition, position: 99n, subjects: [] };
+    },
+    async count() {
+      throw new Error('Unexpected Subject count');
+    },
+    async readBookIndexCohort(ids) {
+      dispatched.resolve(ids);
+      return complete.promise;
+    },
+  };
+  const admit = createBookIndexSourceAdmission(source);
+  const first = admit(1, 'one').read(8n);
+  const second = admit(2, 'two').read(5n);
+  const slow = admit(3, 'three');
+  expect(await dispatched.promise).toEqual(['one', 'two']);
+  expect(await slow.read(4n)).toMatchObject({ partition: 3, position: 99n });
+  expect(stock).toEqual([3]);
+  complete.resolve(
+    new Map([
+      ['one', { partition: 1, position: 7n, subjects: [] }],
+      ['two', { partition: 2, position: 5n, subjects: [] }],
+    ]),
+  );
+  expect(await first).toMatchObject({ partition: 1, position: 99n });
+  expect(await second).toMatchObject({ partition: 2, position: 5n });
+  expect(stock).toEqual([3, 1]);
 });

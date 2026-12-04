@@ -27,6 +27,7 @@ import {
   receiveCreditSearchMatch,
 } from '../../src/semantic/credit-search.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
 import * as identityMappings from '../../src/semantic/identity-adapters/read.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -452,6 +453,73 @@ test.each([
     }
   },
 );
+
+test('native Book index cohort keeps a rated sibling when a credit changes after opening', async () => {
+  const tag = (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Cohort tag' } }, 201)).subject.id;
+  const book = {
+    type: 'schema:Book',
+    labels: { en: 'A filtered publication original' },
+    statements: {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    },
+  };
+  const first: string = (await ok('/v1/subjects', book, 201)).subject.id;
+  let nativeKey: string;
+  do nativeKey = randomUUID();
+  while (subjectTarget(routeKey, accounts.editor, nativeKey).route >> 4 === subjectPartition(first));
+  const second: string = (await ok('/v1/subjects', book, 201, { 'idempotency-key': `"${nativeKey}"` })).subject.id;
+  const route = routeOf(first)!;
+  const siblingHome = subjectPartition(second);
+  expect(siblingHome).not.toBe(subjectPartition(first));
+
+  await admin.query(
+    `INSERT INTO rating.public_figure
+       (route, question_id, population_id, subject_id, count, mean, revision, as_of, position)
+     SELECT $1, $2, $3, $4, 5, 6.5, 1, '2026-10-28T10:00:00Z', position
+       FROM core.partition WHERE partition_no=$5`,
+    [routeOf(second), STANDARD_QUESTION_ID, GLOBAL_CONTEXT, second, siblingHome],
+  );
+  const { source } = createRatedSubjectSource(pool, routeKey, adapter, composeSearchNativePorts());
+  const stock = await readCreditIndexSnapshot(source, siblingHome, [second]);
+  expect(stock.subjects[0]?.publicRating).toMatchObject({ mean: 6.5 });
+
+  const slot = randomUUID();
+  let checkouts = 0;
+  try {
+    const current = await withQueryAccounting(
+      {
+        query: (_text, _parameters, dispatch) => dispatch(),
+        async connection(dispatch) {
+          const opening = ++checkouts === 1;
+          const result = await dispatch();
+          if (opening) {
+            const changed = await withoutQueryAccounting(() =>
+              admin.query(
+                `INSERT INTO semantic.search_selected
+                 (route,subject_id,slot_id,candidate_id,property,rank,ordinal,body,release,
+                   revision,source,relation,compact,active,log_seq)
+             SELECT route,subject_id,$3,$4,'schema:author','normal',0,'{}',current_release,
+                     1,NULL,true,true,true,0 FROM semantic.subject WHERE (route,subject_id)=($1,$2)`,
+                [route, first, slot, randomUUID()],
+              ),
+            );
+            expect(changed.rowCount).toBe(1);
+          }
+          return result;
+        },
+      },
+      () => source.readBookIndexCohort!([first, second]),
+    );
+    expect(current).toEqual(new Map([[second, stock]]));
+  } finally {
+    await admin.query('DELETE FROM semantic.search_selected WHERE (route,subject_id,slot_id)=($1,$2,$3)', [
+      route,
+      first,
+      slot,
+    ]);
+  }
+});
 
 test('native rated Source shares the Semantic position and keeps figures on the same snapshot', async () => {
   const { id } = (await ok('/v1/subjects', { type: 'schema:Book', labels: { en: 'Rated snapshot' } }, 201)).subject;

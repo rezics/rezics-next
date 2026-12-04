@@ -24,7 +24,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
 import { awaitRelayTransport } from '../events/relay-transport.ts';
-import { readCreditIndexSnapshot } from './credit-index.ts';
+import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credit-index.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { Release } from '@rezics/definitions';
@@ -774,6 +774,7 @@ export function createDiscoveryProjection(options: {
   const accounts = registry.get('account');
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
+  const bookIndexSource = subject?.owner === 'semantic' ? createBookIndexSourceAdmission(subject.source) : undefined;
 
   function checkDocumentMapping() {
     // A transient mapping error must leave this installed projection retryable.
@@ -791,6 +792,7 @@ export function createDiscoveryProjection(options: {
     owner: DiscoveryKey['owner'],
     chunk: readonly DiscoveryKey[],
     atLeast: bigint,
+    ordinaryBookBirth = false,
   ): Promise<DiscoveryIndexAction[]> {
     await checkDocumentMapping();
     const index = discoveryIndexName(target.prefix, target.generation);
@@ -831,7 +833,10 @@ export function createDiscoveryProjection(options: {
       }
     } else {
       if (!subject || subject.owner !== 'semantic') throw new Error('Subject source is required');
-      const snapshot = await readCreditIndexSnapshot(subject.source, partition, ids);
+      const snapshot =
+        ordinaryBookBirth && ids.length === 1 && bookIndexSource
+          ? await bookIndexSource(partition, ids[0]!).read(atLeast)
+          : await readCreditIndexSnapshot(subject.source, partition, ids);
       validateObservation(snapshot, partition, ids, atLeast, true);
       const kinds = new Map<string, Set<string>>();
       for (const key of chunk) {
@@ -1173,7 +1178,7 @@ export function createDiscoveryProjection(options: {
       const owned = keys.filter((key) => key.owner === owner);
       const limit = owner === 'accounts' ? 100 : 256;
       for (let offset = 0; offset < owned.length; offset += limit) {
-        const actions = await prepareChunk(partition, owner, owned.slice(offset, offset + limit), atLeast);
+        const actions = await prepareChunk(partition, owner, owned.slice(offset, offset + limit), atLeast, !!admission);
         if (!actions.length) admission?.skip();
         if (
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)

@@ -137,46 +137,55 @@ export async function emptyCreditObservations(pool: Pool, partition: number, ids
       subject_ids: subjectIds,
     })) as WorkHeader[];
     const cuts = rows
-      .map((work) => ({
-        work,
-        epoch: home.epoch,
-        ready: work.selection_ready && work.current_revision !== null,
-      }))
+      .map((work) => ({ work, epoch: home.epoch, ready: work.selection_ready && work.current_revision !== null }))
       .filter(publicWorkCut);
     const releases = await loadReleases(
       client,
       cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
     );
-    const plans = new Map<Release, Map<string, string[]>>();
-    const requests = [];
-    for (const cut of cuts) {
-      const { work } = cut;
-      const release = work.currentRelease && releases.get(work.currentRelease);
-      if (!release) continue;
-      let types = plans.get(release);
-      if (!types) plans.set(release, (types = new Map()));
-      let properties = types.get(work.type);
-      if (!properties) {
-        properties = [...creditSearchProperties(release, work.type, work.currentRelease)];
-        types.set(work.type, properties);
-      }
-      if (!properties.length) continue;
-      requests.push({ route: work.route, subject_id: work.id, properties });
-      empty.set(work.id, emptySelectionObservationOf(cut));
-    }
-    // Both this snapshot's witness and the property-specific seek require an active selection.
-    if (requests.length && !(singleton && home.no_active_statements === true)) {
-      const nonempty = await readNonemptyCreditKeys.run(client, {
-        partition_no: partition,
-        requests,
-      });
-      for (const { id } of nonempty) {
-        if (id === null) return new Map<string, string>();
-        empty.delete(id);
-      }
-    }
-    return empty;
+    return emptyCreditSelections(client, partition, cuts, releases, singleton && home.no_active_statements === true);
   });
+}
+
+/** Raw selected keys and header stamps come from the same owner snapshot. */
+export async function emptyCreditSelections(
+  client: PoolClient,
+  partition: number | null,
+  candidates: readonly Pick<WorkCut, 'work' | 'epoch' | 'ready'>[],
+  releases: ReadonlyMap<string, Release>,
+  noActiveStatements = false,
+) {
+  const empty = new Map<string, string>();
+  const cuts = candidates.filter(publicWorkCut);
+  const plans = new Map<Release, Map<string, string[]>>();
+  const requests = [];
+  for (const cut of cuts) {
+    const { work } = cut;
+    const release = work.currentRelease && releases.get(work.currentRelease);
+    if (!release) continue;
+    let types = plans.get(release);
+    if (!types) plans.set(release, (types = new Map()));
+    let properties = types.get(work.type);
+    if (!properties) {
+      properties = [...creditSearchProperties(release, work.type, work.currentRelease)];
+      types.set(work.type, properties);
+    }
+    if (!properties.length) continue;
+    requests.push({ route: work.route, subject_id: work.id, properties });
+    empty.set(work.id, emptySelectionObservationOf(cut));
+  }
+  // Both this snapshot's witness and the property-specific seek require an active selection.
+  if (requests.length && !noActiveStatements) {
+    const nonempty = await readNonemptyCreditKeys.run(client, {
+      partition_no: partition,
+      requests,
+    });
+    for (const { id } of nonempty) {
+      if (id === null) return new Map<string, string>();
+      empty.delete(id);
+    }
+  }
+  return empty;
 }
 
 export async function resumeSelection(pool: Pool, work: WorkHeader): Promise<void> {

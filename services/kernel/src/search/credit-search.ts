@@ -57,6 +57,11 @@ export interface CreditSearchSource {
     partition: number,
     workIds: readonly string[],
   ): Promise<ReadonlyMap<string, CreditSearchIndexProjection>>;
+  /** Recheck each admitted work independently on one fresh native owner snapshot. */
+  confirmEmptyBookIndexCohort?(
+    pool: Pool,
+    openings: ReadonlyMap<string, string>,
+  ): Promise<ReadonlySet<string> | undefined>;
   /** Confirm the native Source's singleton Book opening. An unbound producer declines reuse. */
   confirmEmptyBookForIndex?(
     pool: Pool,

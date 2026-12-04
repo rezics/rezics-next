@@ -59,6 +59,10 @@ function subjectChanged(event: Envelope['events'][number]): boolean {
   );
 }
 
+function subjectBirth(event: Envelope['events'][number]): boolean {
+  return event.type === 'com.rezics.subject.created.v1' && record(event.data) && event.data.id === event.subject;
+}
+
 function subjectIndexKeys(partition: number, envelopes: readonly Envelope[]): string[] {
   const ids: string[] = [];
   const seen = new Set<string>();
@@ -138,6 +142,16 @@ export function createSubjectIndexer(options: {
 
             // Every chunk must cover the entire captured batch that this apply will acknowledge.
             const obligation = envelopes.at(-1)!.position;
+            const [id] = ids;
+            if (
+              !options.aroundApply &&
+              options.writer?.writeBornSubject &&
+              ids.length === 1 &&
+              id &&
+              isScheduledRelay(options.pool) &&
+              envelopes.some(({ events }) => events.some((event) => event.subject === id && subjectBirth(event)))
+            )
+              return options.writer.writeBornSubject(partition, id, obligation);
             for (let offset = 0; offset < ids.length; offset += 1000)
               await applySubjectKeys(options, partition, ids.slice(offset, offset + 1000), obligation);
           };
@@ -232,13 +246,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 continue;
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
               if (changedSubject) subjects.add(event.subject);
-              if (
-                envelope.partition === partition &&
-                event.type === 'com.rezics.subject.created.v1' &&
-                record(event.data) &&
-                event.data.id === event.subject
-              )
-                births.add(event.subject);
+              if (envelope.partition === partition && subjectBirth(event)) births.add(event.subject);
               if (event.type === 'com.rezics.rating.public_figure.changed.v1') {
                 const data = event.data;
                 if (

@@ -113,7 +113,7 @@ type SourceSubject = {
 };
 type RelationObservations = Map<string, SourceSubject | string | null>;
 type Prepared = {
-  partition: number;
+  complete: boolean;
   deadline: number;
   runtime: Awaited<ReturnType<typeof activeRelease>>;
   rows: SelectedStatement[];
@@ -1375,12 +1375,19 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       client: PoolClient,
       subjects: readonly SourceSubject[],
       releases: ReadonlyMap<string, Release>,
-      partition: number,
+      partition: number | null,
       noActiveStatements: boolean,
     ): Promise<Prepared> {
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
       const runtime = await activeRelease(client);
-      const prepared: Prepared = { partition, deadline, runtime, rows: [], releases: new Map(releases), subjects: [] };
+      const prepared: Prepared = {
+        complete: true,
+        deadline,
+        runtime,
+        rows: [],
+        releases: new Map(releases),
+        subjects: [],
+      };
       const requests: { route: number; subject_id: string; property: string }[] = [];
       for (const subject of subjects) {
         const release = runtime?.release;
@@ -1396,19 +1403,23 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           subject.redirect
         )
           continue;
+        // Combining homes must preserve each ordinary home's complete admitted window.
+        if (partition === null && properties.length * MAX_RELATION_FACET_VALUES > 1000)
+          return { ...prepared, complete: false };
         for (const property of properties)
-          if (requests.length < 1000) requests.push({ route: subject.route, subject_id: subject.id, property });
+          if (partition === null || requests.length < 1000)
+            requests.push({ route: subject.route, subject_id: subject.id, property });
       }
       if (requests.length) {
         prepared.rows = (await readBatch.run(
-          subjects.length === 1
+          partition !== null && subjects.length === 1
             ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v1')
             : client,
           {
             partition_no: partition,
             requests,
             property_limit: MAX_RELATION_FACET_VALUES,
-            input_limit: 1000,
+            input_limit: partition === null ? subjects.length * 1000 : 1000,
           },
         )) as SelectedStatement[];
         for (const row of prepared.rows)

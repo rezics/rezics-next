@@ -100,7 +100,11 @@ import { parseDiscoveryDocumentId } from './discovery-documents.ts';
 import { validateDiscoveryWriteReceipt } from './write-actions.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { type HistoryBarrier } from '../history/contract/index.ts';
-import { readCreditIndexSnapshot } from './credit-index.ts';
+import {
+  createBookIndexSourceAdmission,
+  readCreditIndexSnapshot,
+  type BookIndexSourceAdmission,
+} from './credit-index.ts';
 import type { SearchNativePublicationCompletionReader, SearchPublicFilterCost } from './semantic-source-port.ts';
 import type { GenerationPublicationPin } from './generation-publication-pin.ts';
 
@@ -999,6 +1003,7 @@ export type SearchRetainedCopy = Readonly<{
 }>;
 export type SearchWriterGuard = Readonly<{
   write(partition: number, ids: readonly string[], obligation: bigint): Promise<void>;
+  writeBornSubject?(partition: number, id: string, obligation: bigint): Promise<void>;
 }>;
 export type SearchIdentityWriterAdmission = Readonly<{
   incarnation: string;
@@ -1942,13 +1947,17 @@ export function createSearchWriterGuard(options: {
   }
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
+  const admitBookIndexSource = createBookIndexSourceAdmission(options.source);
   const prepareActions = async (
     partition: number,
     actionIds: readonly string[],
     floor: bigint,
     ordinaryRelay = false,
+    bookSource?: BookIndexSourceAdmission,
   ) => {
-    const { snapshot } = await indexObservation(partition, actionIds);
+    const snapshot = bookSource
+      ? await bookSource.read(floor)
+      : (await indexObservation(partition, actionIds)).snapshot;
     const subjects = validateIndexObservation(snapshot, partition, actionIds, floor);
     const visible = actionIds.filter((id) => {
       const subject = subjects.get(id);
@@ -2639,6 +2648,7 @@ export function createSearchWriterGuard(options: {
         input: readonly string[],
         obligation: bigint,
         renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
+        bookSource?: BookIndexSourceAdmission,
       ): Promise<void>;
     } = {
     ...publication,
@@ -3214,11 +3224,22 @@ export function createSearchWriterGuard(options: {
       if (!inspected || !('superseded' in inspected)) throw unavailable('Search publication writer is not superseded');
       await guard.write(receipt.partition, [receipt.subject], BigInt(writer.settled_position!), { input, context });
     },
+    async writeBornSubject(partition, id, obligation) {
+      if (!options.recoverRelayEnrollment || !options.source.readBookIndexCohort)
+        return guard.write(partition, [id], obligation);
+      const source = admitBookIndexSource(partition, id);
+      try {
+        await guard.write(partition, [id], obligation, undefined, source);
+      } finally {
+        source.skip();
+      }
+    },
     async write(
       partition,
       input,
       obligation,
       renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
+      bookSource?: BookIndexSourceAdmission,
     ) {
       if (typeof obligation !== 'bigint' || obligation < 0n)
         throw new TypeError('Search writer requires a native nonnegative obligation');
@@ -3349,7 +3370,7 @@ export function createSearchWriterGuard(options: {
       };
       try {
         const floor = receipt.position > obligation ? receipt.position : obligation;
-        const { actions, position } = await prepareActions(partition, ids, floor, relay);
+        const { actions, position } = await prepareActions(partition, ids, floor, relay, bookSource);
         const intents = relay ? actions.map(subjectRelayIntent) : null;
         const singleton = actions[0];
         const ready =

@@ -10,7 +10,7 @@ import type {
   PublicRatingSnapshot,
   PublicRatingSource,
 } from '../search/rating-source.ts';
-import { readPublicFigures } from './public-figure.ts';
+import { readPublicFigures, readRoutedPublicFigures } from './public-figure.ts';
 import readPublicRatingEpochSql from './public-rating-source-epoch.sql';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
@@ -63,17 +63,25 @@ function toPublicFigure(figure: Awaited<ReturnType<typeof readPublicFigures>>[nu
 }
 
 export async function readNativeSearchPublicRating(client: Pick<Pool, 'query'>, partition: number, subject: string) {
-  const [figure] = await readPublicFigures(
-    client,
-    {
-      partition,
-      questionId: STANDARD_QUESTION_ID,
-      populationId: GLOBAL_CONTEXT.id,
-      subjectIds: [subject],
-    },
-    'native',
-  );
+  const [figure] = await readPublicFigures(client, {
+    partition,
+    questionId: STANDARD_QUESTION_ID,
+    populationId: GLOBAL_CONTEXT.id,
+    subjectIds: [subject],
+  });
   return figure?.count ? toPublicFigure(figure) : undefined;
+}
+
+/** Resolve the same released figures with one keyset in the co-located owner snapshot. */
+export async function readBookIndexCohortPublicRatings(client: Pick<Pool, 'query'>, subjectIds: readonly string[]) {
+  const figures = await readRoutedPublicFigures(client, {
+    questionId: STANDARD_QUESTION_ID,
+    populationId: GLOBAL_CONTEXT.id,
+    subjectIds,
+  });
+  return new Map(
+    figures.filter(({ count }) => count !== 0).map((figure) => [figure.subjectId, toPublicFigure(figure)]),
+  );
 }
 
 async function readPartitionPosition(client: Pick<Pool, 'query'>, partition: number): Promise<bigint> {

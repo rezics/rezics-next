@@ -1,11 +1,11 @@
 WITH input AS NOT MATERIALIZED (
-  SELECT :partition_no::integer AS partition_no
+  SELECT :partition_no::nullable(integer) AS partition_no
 ),
 requested AS MATERIALIZED (
   SELECT ids.route, ids.subject_id
   FROM unnest(:routes::integer[], :subject_ids::uuid[]) AS ids(route, subject_id)
   CROSS JOIN input
-  WHERE ids.route / 16 = input.partition_no
+  WHERE input.partition_no IS NULL OR ids.route / 16 = input.partition_no
 )
 SELECT 'compact'::text AS entry_kind,
        selected.route,
@@ -26,7 +26,7 @@ CROSS JOIN LATERAL (
   FROM semantic.search_selected s
   CROSS JOIN input
   WHERE s.route = requested.route AND s.subject_id = requested.subject_id
-    AND s.route >= input.partition_no * 16 AND s.route < (input.partition_no + 1) * 16
+    AND s.route >= coalesce(input.partition_no, requested.route / 16) * 16 AND s.route < (coalesce(input.partition_no, requested.route / 16) + 1) * 16
     AND s.active AND s.relation IS FALSE
   ORDER BY s.property COLLATE "C", s.slot_id, s.candidate_id
   LIMIT :subject_limit::integer
