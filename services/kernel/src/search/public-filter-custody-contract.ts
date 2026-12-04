@@ -15,7 +15,7 @@ import type {
   SourceBindingBookRegistrationReplay,
 } from '../semantic/index.ts';
 import type { OpenSearch } from './opensearch.ts';
-import type { RankedBookPitOwner } from '../semantic/source-binding-port.ts';
+import type { BookPitAdoptionBinding, RankedBookPitOwner } from '../semantic/source-binding-port.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { PublicFilterSourceBinding, NativeSourceRepairLocator, PublicSourceRepair } from '../semantic/index.ts';
 import type {
@@ -221,14 +221,18 @@ export interface PublicFilterCustody {
       bookRequestCapture?: string;
       retained(queried: PublicFilterQueriedObservation): string;
       rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
-      /** Run the selected first-window role before acknowledging this original PIT's retention. */
-      reserveFirstWindow?(
-        client: PoolClient,
-        queried: PublicFilterQueriedObservation,
-        use: CustodyUse,
-        retainedWork: string,
-        costThroughCommit: CustodyCost,
-      ): Promise<void>;
+      /** Adopt the named original and reserve its first window before acknowledging retention. */
+      firstWindow?: Readonly<{
+        adoption: BookPitAdoptionBinding;
+        adopted(queried: PublicFilterQueriedObservation): string;
+        reserve(
+          client: PoolClient,
+          queried: PublicFilterQueriedObservation,
+          use: CustodyUse,
+          adoptedWork: string,
+          costThroughCommit: CustodyCost,
+        ): Promise<void>;
+      }>;
     }>,
   ): Promise<CustodyRetained | CustodyFailure>;
   /** Immutable SQL prepared input owned by this observation, not a mutable cache or population proof. */

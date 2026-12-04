@@ -2160,8 +2160,8 @@ export function createPublicFilterCustody(
       if (rankedOpen) requireValue(requireBookRank && !admitPhysicalOpen);
       if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.retainRankedPageUse) requireValue(requireBookRank);
-      const reserveFirstWindow = claimWork?.reserveFirstWindow;
-      if (reserveFirstWindow) requireValue(input.retainRankedPageUse && rankedOpen && claimWork?.bookRequestCapture);
+      const firstWindow = claimWork?.firstWindow;
+      if (firstWindow) requireValue(input.retainRankedPageUse && rankedOpen && claimWork?.bookRequestCapture);
       if (input.claim !== undefined) {
         requireValue(
           input.registration.partition === 0 &&
@@ -2320,7 +2320,8 @@ export function createPublicFilterCustody(
             throw new Failure('observation_lost');
           if ((await checkTarget(consumer, 'afterPit')) !== consumer.incarnation) throw new Failure('binding_mismatch');
           if (input.claim) {
-            const retainedWork = claimWork?.retained(q);
+            const adoptedWork = firstWindow?.adopted(q);
+            const retainedWork = firstWindow ? undefined : claimWork?.retained(q);
             const item = {
               previous_work: claimWork?.previous,
               retained_work: retainedWork,
@@ -2339,13 +2340,14 @@ export function createPublicFilterCustody(
               reference_token: rankedPageUse?.token,
               reference_deadline: rankedPageUse ? context.deadline : undefined,
               request_capture: claimWork?.bookRequestCapture,
+              ...(firstWindow && { adoption: { ...firstWindow.adoption, work: adoptedWork } }),
             };
             const scopedRank = item.book_rank_copy_cut?.scope === true;
             const historyKeys = allowRankHistory
               ? DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS +
                 (scopedRank ? 0 : DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS)
               : 0;
-            const writesPerRow = rankedPageUse ? 4 : 3;
+            const writesPerRow = firstWindow ? 5 : rankedPageUse ? 4 : 3;
             const persist = async (items: readonly (typeof item)[], shared: Meter) => {
               // The publication gate and target are shared. Every opener still
               // retains its own registration, claim, observation and PIT locator.
@@ -2365,8 +2367,8 @@ export function createPublicFilterCustody(
                   retainServing,
                   [consumer.physicalTarget, consumer.incarnation, JSON.stringify(items)],
                   {
-                    points: 2 + (rankedPageUse ? 6 : 5) * count + rankKeys,
-                    keys: 5 + (rankedPageUse ? 14 : 12) * count + rankKeys,
+                    points: 2 + (rankedPageUse ? 6 : 5) * count + rankKeys + (firstWindow ? 6 : 0),
+                    keys: 5 + (rankedPageUse ? 14 : 12) * count + rankKeys + (firstWindow ? 12 : 0),
                     writes: 0,
                   },
                 );
@@ -2375,7 +2377,7 @@ export function createPublicFilterCustody(
                 return result;
               };
               const writeReadCommitted = () => transaction(shared, write, 'BEGIN ISOLATION LEVEL READ COMMITTED');
-              const saved = reserveFirstWindow
+              const saved = firstWindow
                 ? await transaction(
                     shared,
                     async (client) => {
@@ -2383,16 +2385,17 @@ export function createPublicFilterCustody(
                       const retained = result.rows[0];
                       if (
                         !rankedPageUse ||
-                        !retainedWork ||
+                        !adoptedWork ||
                         result.rowCount !== 1 ||
                         retained?.id !== q.snapshot.observation ||
                         retained.reference_token !== rankedPageUse.token
                       )
                         throw new Failure('binding_mismatch');
                       const quiet = retained.rank_history_used === false ? historyKeys : 0;
-                      // Charge the work already done and fund the successful
-                      // COMMIT before the continuation persists the page work.
-                      await reserveFirstWindow(client, q, rankedPageUse, retainedWork, {
+                      // With adoption supplied, only the adopted Source and its
+                      // exact retained reference can produce this native receipt.
+                      // Charge the work through COMMIT before persisting the page.
+                      await firstWindow.reserve(client, q, rankedPageUse, adoptedWork, {
                         ...shared,
                         inputKeys: shared.inputKeys - quiet,
                         dependencyPoints: shared.dependencyPoints - quiet,
@@ -2425,7 +2428,7 @@ export function createPublicFilterCustody(
             };
             attemptedRetention = true;
             const group =
-              !reserveFirstWindow &&
+              !firstWindow &&
               bookRows(
                 'retain',
                 JSON.stringify([
@@ -2449,7 +2452,8 @@ export function createPublicFilterCustody(
             return {
               status: 'retained' as const,
               queried: q,
-              ...(retainedWork === undefined ? {} : { claimWork: retainedWork }),
+              ...(adoptedWork !== undefined && { claimWork: adoptedWork }),
+              ...(retainedWork !== undefined && { claimWork: retainedWork }),
               ...(rankedPageUse && {
                 rankedPageUse,
                 bookRankCut: saved.rank_scoped === true ? ('scoped' as const) : ('strict' as const),
@@ -2515,7 +2519,7 @@ export function createPublicFilterCustody(
                 if (rankedPageUse && attemptedRetention) {
                   const outcome = await inspectFailedRankedOpen(retirement, input.registration.id, q);
                   if (outcome === 'retained') {
-                    if (reserveFirstWindow) {
+                    if (firstWindow) {
                       addCost(retirement, (await api.release(rankedPageUse, cleanup)).cost);
                       addCost(
                         retirement,

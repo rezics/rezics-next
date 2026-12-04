@@ -45,7 +45,7 @@ import {
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
 
-test('attaches an exact settled Book withdrawal to distinct guest definitions on the named parent', async () => {
+async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ COMMITTED') {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
   const pool = new pg.Pool({ connectionString: url, max: 1 });
@@ -342,7 +342,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     ).rows;
   };
   try {
-    await q('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    await q(`BEGIN ISOLATION LEVEL ${isolation}`);
     const epoch = (await q('SELECT epoch FROM core.partition WHERE partition_no=0')).rows[0].epoch;
     await q(
       'INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id) VALUES(0,$1,$2,$3)',
@@ -670,6 +670,118 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     const opened = (await openShared()).rows[0];
     assert.equal(opened?.consumer, clauses(namedId));
     assert.equal(opened.cut.scope, true);
+    if (isolation === 'READ COMMITTED') {
+      const requestedObservation = '0:' + requestAttempt;
+      const reference = uid();
+      const pit = 'direct-named-pit';
+      const queried = encode({
+        consumer: consumer(namedId),
+        snapshot: { kind: 'pit', observation: requestedObservation, pit },
+      });
+      const {
+        rows: [authority],
+      } = await q(
+        `SELECT d.capture,d.dependency_keys,r.definition AS registered_definition
+         FROM semantic.public_filter_read_definition d
+         JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(d.partition_no,$2)
+         WHERE (d.partition_no,d.read_definition)=(0,$1)`,
+        namedId,
+        registration,
+      );
+      const adoption = {
+        ...authority,
+        work: 'adopted-work',
+        source_consumer: clauses(namedId),
+        read_definition: namedId,
+        publication: parent,
+        generation: '3',
+        release_digest: release,
+        route_digest: 'fixture',
+        source_id: source,
+        configuration,
+      };
+      const item = {
+        registration,
+        bootstrap: requestAttempt,
+        observation: requestedObservation,
+        consumer: clauses(namedId),
+        queried,
+        covered: 'fixture',
+        expires: requestDeadline,
+        hash: createHash('sha256').update(pit).digest('hex'),
+        pit,
+        previous_work: 'opening-shared',
+        book_rank_copy_cut: opened.cut,
+        require_book_rank: true,
+        reference_token: reference,
+        reference_deadline: requestDeadline,
+        request_capture: visitorCapture,
+        adoption,
+      };
+      const retain = (request: typeof item) =>
+        q(
+          'SELECT * FROM search.retain_serving_filter_pits($1,$2,$3)',
+          physicalTarget,
+          target.uuid,
+          JSON.stringify([request]),
+        );
+      const state = async () =>
+        (
+          await q(
+            `SELECT c.state AS claim,c.consumer_work AS claim_work,b.state AS source,b.queried AS source_observation,
+            o.consumer_bootstrap,o.consumer_work,p.locator,f.token
+           FROM search.public_filter_pit_claim c JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
+           LEFT JOIN search.public_filter_observation o
+             ON (o.partition_no,o.observation)=(c.partition_no,'0:'||c.bootstrap::text)
+           LEFT JOIN search.public_filter_pit p ON (p.partition_no,p.observation)=(o.partition_no,o.observation)
+           LEFT JOIN search.public_filter_reference f ON (f.partition_no,f.observation)=(o.partition_no,o.observation)
+           WHERE (c.partition_no,c.bootstrap)=(0,$1)`,
+            requestAttempt,
+          )
+        ).rows[0];
+      const opening = {
+        claim: 'opening',
+        claim_work: 'opening-shared',
+        source: 'begun',
+        source_observation: null,
+        consumer_bootstrap: null,
+        consumer_work: null,
+        locator: null,
+        token: null,
+      };
+      await q('SAVEPOINT before_direct_adoption');
+      assert.deepEqual((await retain({ ...item, previous_work: 'different' })).rows, []);
+      assert.deepEqual((await retain({ ...item, request_capture: define('a different visitor', true) })).rows, []);
+      assert.deepEqual((await retain({ ...item, adoption: { ...adoption, publication: uid() } })).rows, []);
+      assert.deepEqual(await state(), opening);
+      const laneRevision = async () =>
+        (
+          await q(
+            'SELECT coalesce(sum(revision),0)::int AS revision FROM search.retained_copy_lane WHERE physical_target=$1',
+            physicalTarget,
+          )
+        ).rows[0].revision;
+      const before = await laneRevision();
+      assert.deepEqual((await retain(item)).rows, [
+        { id: requestedObservation, reference_token: reference, rank_scoped: true, rank_history_used: false },
+      ]);
+      assert.equal(await laneRevision(), before + 1);
+      assert.deepEqual(await state(), {
+        claim: 'handed',
+        claim_work: null,
+        source: 'adopted',
+        source_observation: requestedObservation,
+        consumer_bootstrap: requestedObservation,
+        consumer_work: adoption.work,
+        locator: pit,
+        token: reference,
+      });
+      assert.deepEqual((await retain(item)).rows, []);
+      await q('ROLLBACK TO before_direct_adoption');
+      assert.deepEqual(await state(), opening);
+      assert.equal(await laneRevision(), before);
+      return;
+    }
     const page = await startPage(namedId, requestAttempt, define('book', false), 3, epoch, false, registration);
     await q(
       'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE observation=$1',
@@ -1675,4 +1787,16 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     client.release();
     await pool.end();
   }
-}, 15_000);
+}
+
+test(
+  'attaches an exact settled Book withdrawal to distinct guest definitions on the named parent',
+  () => exerciseNamedBookCoverage('REPEATABLE READ'),
+  15_000,
+);
+
+test(
+  'retains only the exact named Book opening directly in adopted custody',
+  () => exerciseNamedBookCoverage('READ COMMITTED'),
+  15_000,
+);

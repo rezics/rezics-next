@@ -16,6 +16,7 @@ import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './publi
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
 import type {
+  FreshPitBookAdoption,
   FreshPitTransfer,
   NativePublicFilterPublication,
   NativePublicFilterPublicationCompletion,
@@ -1781,29 +1782,36 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     use: CustodyUse,
     q: PublicFilterQueriedObservation,
     ceiling: number,
-    transfer: FreshPitTransfer,
-    previous: string,
+    handoff:
+      | NonNullable<Page['firstBookHandoff']>
+      | Readonly<{ client: PoolClient; start: FreshPitBookAdoption['start'] }>,
     adopted: string,
     firstWindow?: Readonly<{ execution: string; size: number; work: ConsumerWork }>,
-    retainingClient?: PoolClient,
   ) {
     const id = randomUUID();
+    const plan = () => planPage(page, id, use, ceiling);
+    const sourceStart = async () => {
+      if ('client' in handoff) {
+        await plan();
+        return handoff.start(q, page.context);
+      }
+      const moved = await handoff.transfer(q, handoff.previous, adopted, {
+        context: page.context,
+        async plan(cost) {
+          page.m.takePreparation({ cost });
+          page.m.cost.frontierWrites += 2;
+          await plan();
+        },
+      });
+      if (!('transferred' in moved) || !moved.transferred || !moved.started) {
+        page.m.takePreparation(moved);
+        throw new ConsumerFailure('source_pending');
+      }
+      return moved.started;
+    };
     const start = () =>
       withPublicFilterCoverageStart(page.context, id, async () => {
-        const moved = await transfer(q, previous, adopted, {
-          context: page.context,
-          ...(retainingClient && { freshStart: true as const }),
-          async plan(cost) {
-            page.m.takePreparation({ cost });
-            page.m.cost.frontierWrites += 2;
-            await planPage(page, id, use, ceiling);
-          },
-        });
-        if (!('transferred' in moved) || !moved.transferred || !moved.started) {
-          page.m.takePreparation(moved);
-          throw new ConsumerFailure('source_pending');
-        }
-        const observed = page.m.take(moved.started);
+        const observed = page.m.take(await sourceStart());
         if (
           observed.status !== 'observed' ||
           observed.coverage !== 'all_native_homes' ||
@@ -1830,10 +1838,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return { start: observed.start, reserved };
       });
     let started: Awaited<ReturnType<typeof start>>;
-    if (retainingClient) {
-      page.roleClient = retainingClient;
+    if ('client' in handoff) {
+      page.roleClient = handoff.client;
       try {
-        started = await withPublicFilterRoleClient(page.context, config.pool, retainingClient, start);
+        started = await withPublicFilterRoleClient(page.context, config.pool, handoff.client, start, 'READ COMMITTED');
       } finally {
         delete page.roleClient;
       }
@@ -2876,10 +2884,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     bookPage?: boolean,
     freshPit?: Pick<
       NonNullable<Extract<NativePublicFilterPreparation, { status: 'begun' }>['freshPit']>,
-      'adopt' | 'transfer' | 'withdrawnDiscoveryBooks'
+      'adopt' | 'transfer' | 'bookAdoption' | 'withdrawnDiscoveryBooks'
     > & {
       bootstrap: PublicSourceBootstrap;
-      reserveFirstBookWindow?: true;
       admitPhysicalOpen?: () => Promise<(() => void) | undefined>;
       admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
     },
@@ -3013,45 +3020,47 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page?.ownsCapture && rankRequired && freshPit?.transfer && freshPit.withdrawnDiscoveryBooks === undefined;
       const rankedOpen = rankRequired && work.independentPit ? freshPit?.admitRankedOpen : undefined;
       const request = recovery.bootstrap.bookRequest;
-      const transfer = freshPit?.transfer;
+      const bookAdoption = freshPit?.bookAdoption;
       let reservation: FirstBookReservation | undefined;
       let custodyCharge: CustodyCost | undefined;
-      const reserveFirstWindow =
-        page && freshPit?.reserveFirstBookWindow && retainRankedPageUse && rankedOpen && request && transfer
-          ? async (
-              client: PoolClient,
-              queried: PublicFilterQueriedObservation,
-              use: CustodyUse,
-              retainedWork: string,
-              costThroughCommit: CustodyCost,
-            ) => {
-              custodyCharge = costThroughCommit;
-              m.take({ cost: costThroughCommit });
-              const plan = request.capture;
-              const pageSize = plan.pageSize ?? plan.size;
-              if (
-                plan.after ||
-                !Number.isInteger(plan.size) ||
-                plan.size < 1 ||
-                plan.size > Math.min(200, 2 * pageSize + 1)
-              )
-                throw new ConsumerFailure('observation_lost');
-              const size = Math.min(101, plan.size);
-              const execution = randomUUID();
-              const adopted = { ...work, queried, adopted: true };
-              const encoded = await startHandedOffPage(
-                page,
-                use,
-                queried,
-                Math.min(600, 6 * pageSize + 3),
-                transfer,
-                retainedWork,
-                boundedWork(adopted),
-                { execution, size, work: adopted },
-                client,
-              );
-              if (!encoded) throw new ConsumerFailure('observation_lost');
-              reservation = { execution, size, encoded, registration: work.registration.id };
+      const firstWindow =
+        page && bookAdoption && retainRankedPageUse && rankedOpen && request
+          ? {
+              adoption: bookAdoption.binding,
+              adopted: (queried: PublicFilterQueriedObservation) => boundedWork({ ...work, queried, adopted: true }),
+              async reserve(
+                client: PoolClient,
+                queried: PublicFilterQueriedObservation,
+                use: CustodyUse,
+                adoptedWork: string,
+                costThroughCommit: CustodyCost,
+              ) {
+                custodyCharge = costThroughCommit;
+                m.take({ cost: costThroughCommit });
+                const plan = request.capture;
+                const pageSize = plan.pageSize ?? plan.size;
+                if (
+                  plan.after ||
+                  !Number.isInteger(plan.size) ||
+                  plan.size < 1 ||
+                  plan.size > Math.min(200, 2 * pageSize + 1)
+                )
+                  throw new ConsumerFailure('observation_lost');
+                const size = Math.min(101, plan.size);
+                const execution = randomUUID();
+                const adopted = { ...work, queried, adopted: true };
+                const encoded = await startHandedOffPage(
+                  page,
+                  use,
+                  queried,
+                  Math.min(600, 6 * pageSize + 3),
+                  { client, start: bookAdoption.start },
+                  adoptedWork,
+                  { execution, size, work: adopted },
+                );
+                if (!encoded) throw new ConsumerFailure('observation_lost');
+                reservation = { execution, size, encoded, registration: work.registration.id };
+              },
             }
           : undefined;
       const retained = await custody.openPit(
@@ -3072,7 +3081,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               retained: (queried) => boundedWork({ ...work, queried }),
               ...(recovery.bootstrap.bookRequest && { bookRequestCapture: recovery.bootstrap.bookRequest.encoded }),
               ...(rankedOpen && { rankedOpen }),
-              ...(reserveFirstWindow && { reserveFirstWindow }),
+              ...(firstWindow && { firstWindow }),
             }
           : undefined,
       );
@@ -3532,8 +3541,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               page.use,
               q,
               Math.min(600, 6 * (plan.pageSize ?? plan.size) + 3),
-              freshTransfer,
-              encoded,
+              { transfer: freshTransfer, previous: encoded },
               adoptedWork,
             );
         } else {
@@ -3917,7 +3925,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ...(selectBookFirstWindow &&
               config.discoveryBookView &&
               !config.discoveryPreparation &&
-              canCommitPopulationRole(mixedPage) && { reserveFirstBookWindow: true as const }),
+              canCommitPopulationRole(mixedPage) && { bookAdoption: fresh.bookAdoption }),
             admitRankedOpen: async () => {
               if (!undispatchedRank) return;
               undispatchedRank = undefined;
@@ -4624,16 +4632,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           encoded = firstBookReservation.encoded;
         } else if (firstBookHandoff) {
           if (!rankedBook) return m.unavailable('observation_lost');
-          const reserved = await startHandedOffPage(
-            page,
-            use!,
-            q,
-            allowance,
-            firstBookHandoff.transfer,
-            firstBookHandoff.previous,
-            loaded.encoded,
-            { execution, size, work },
-          );
+          const reserved = await startHandedOffPage(page, use!, q, allowance, firstBookHandoff, loaded.encoded, {
+            execution,
+            size,
+            work,
+          });
           if (!reserved) return m.unavailable('observation_lost');
           await confirmBookFirstWindow(rankedBook, page, q, use!, execution);
           encoded = reserved;

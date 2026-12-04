@@ -71,6 +71,20 @@ export const DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS = 5;
 /** The exact first-page retain, including its publication lock and reference keys. */
 export const DISCOVERY_BOOK_RANK_RETENTION_KEYS = 19;
 export type RankedBookPitOwner = Readonly<{ consumer: string; cut: BookRankCopyCuts['original'] }>;
+/** Exact Source and Search bindings for adopting the original during PIT retention. */
+export type BookPitAdoptionBinding = Readonly<{
+  source_consumer: string;
+  read_definition: string;
+  publication: string;
+  generation: string;
+  release_digest: string;
+  capture: string;
+  dependency_keys: readonly PublicFilterDependencyKey[];
+  route_digest: string;
+  source_id: string;
+  configuration: string;
+  registered_definition: string;
+}>;
 export type PublicFilterConsumerUnavailable = Readonly<{
   status: 'unready' | 'unavailable';
   reason:
