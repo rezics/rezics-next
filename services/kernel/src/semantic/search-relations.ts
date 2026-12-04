@@ -125,14 +125,18 @@ type NativeRelationSnapshot = {
   owners: Map<number, Partition>;
   bookKeywords?: true;
 };
+type BookKeywordSnapshot = NativeRelationSnapshot & {
+  // Every home checks its own selection. The requested tag identity is shared within this snapshot.
+  keywordBases: Map<string, string | null>;
+};
 type BookKeywordOpening = {
-  phase: NativeRelationSnapshot;
+  phase: BookKeywordSnapshot;
   runtime: Prepared['runtime'];
   needsRepair: boolean;
 };
 
-function bookKeywordPhase(tx: CommandTransaction): NativeRelationSnapshot {
-  return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true };
+function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
+  return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
 }
 
 async function readRelationOwner(client: CommandTransaction, partition: number, snapshot?: NativeRelationSnapshot) {
@@ -628,9 +632,17 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
     const results = new Map<string, RelationFacetMatch>();
-    async function singletonKeywordBasis(client: CommandTransaction, value: string): Promise<string | null> {
+    async function singletonKeywordBasis(
+      client: CommandTransaction,
+      value: string,
+      phase?: BookKeywordSnapshot,
+    ): Promise<string | null> {
+      const cached = phase?.keywordBases.get(value);
+      if (cached !== undefined) return cached;
       const scope = await readIdentitySubjectScope(client, value);
-      return scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
+      const basis = scope.state === 'ready' && scope.terminal === value && scope.count === 1 ? scope.basis : null;
+      phase?.keywordBases.set(value, basis);
+      return basis;
     }
     const readCut = async (client: CommandTransaction) => {
       const home = await readRelationOwner(client, partition, opening?.phase);
@@ -750,7 +762,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       // The public facet value is a terminal ID. Another stored ID could still resolve to it.
       for (const request of absences) {
         if (!keywordBases.has(request.value))
-          keywordBases.set(request.value, await singletonKeywordBasis(client, request.value));
+          keywordBases.set(request.value, await singletonKeywordBasis(client, request.value, opening?.phase));
         if (!keywordBases.get(request.value)) continue;
         const candidate = admitted.get(
           nativeKey({ subject: request.subject_id, property: request.property, value: request.value }),
@@ -822,7 +834,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       });
       if (matches.every((match) => match !== undefined)) bookKeywordMatches = matches;
     }
-    async function revalidateEvidence(phase?: NativeRelationSnapshot): Promise<boolean> {
+    async function revalidateEvidence(phase?: BookKeywordSnapshot): Promise<boolean> {
       const readCurrent = async (client: CommandTransaction) => {
         const home = await readRelationOwner(client, partition, phase);
         if (!home || home.writeState === 'moved') return null;
@@ -836,7 +848,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
             return null;
           for (const [value, basis] of keywordBases)
-            if (basis !== null && (await singletonKeywordBasis(client, value)) !== basis) return null;
+            if (basis !== null && (await singletonKeywordBasis(client, value, phase)) !== basis) return null;
         }
         // Account erasure and retention can change row disclosure independently of the Subject header.
         if (bookKeywords && statements.length && !isDeepStrictEqual(rows, await selectedRows(client, cursors)))

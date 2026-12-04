@@ -453,6 +453,7 @@ test('a shared Book keyword opening removes the provisional match read and still
         tag: 0,
         definitions: 0,
         selected: 0,
+        keywordBases: 0,
         prefix: 0,
         progress: 0,
         rebuild: 0,
@@ -471,6 +472,8 @@ test('a shared Book keyword opening removes the provisional match read and still
             }
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
             if (sql === readSelectedProbes['~standard'].query.text) reads.selected++;
+            if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text'))
+              reads.keywordBases++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
             if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
             if (sql === rebuildSelection['~standard'].query.text) reads.rebuild++;
@@ -520,13 +523,19 @@ test('a shared Book keyword opening removes the provisional match read and still
     }
 
     const homes = new Set([firstHome, partitionOf(routeOf(second)!)]);
-    const missingKey = Array.from({ length: 16 }, (_, index) => `absent-keyword-book-${index}`).find((key) => {
-      const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, key);
-      return !homes.has(partitionOf(route));
-    })!;
-    const missing = await f.create('schema:Book', { 'schema:wordCount': wordCount }, missingKey);
-    expect(homes.has(partitionOf(routeOf(missing)!))).toBe(false);
-    const mixed = [second, missing, first];
+    const createWithoutTag = async () => {
+      const key = Array.from({ length: 16 }, (_, index) => `absent-keyword-book-${index}`).find((candidate) => {
+        const { route } = subjectTarget(f.config.routeKey, f.accounts.editor, candidate);
+        return !homes.has(partitionOf(route));
+      })!;
+      const book = await f.create('schema:Book', { 'schema:wordCount': wordCount }, key);
+      homes.add(partitionOf(routeOf(book)!));
+      return book;
+    };
+    const missing = await createWithoutTag();
+    const alsoMissing = await createWithoutTag();
+    expect(homes.size).toBe(4);
+    const mixed = [second, missing, alsoMissing, first];
     const mixedControl = await observe(async () => {
       const page = await source.preparePage(
         mixed.map((subject) => ({ subject, property, value: tag, proveAbsence: true })),
@@ -538,9 +547,10 @@ test('a shared Book keyword opening removes the provisional match read and still
       expect(await page.revalidate()).toBe(true);
       return page;
     });
-    expect(mixedControl.result).toEqual({ matches: [true, false, true], current: true });
+    expect(mixedControl.result).toEqual({ matches: [true, false, false, true], current: true });
     expect(mixedOpening.result.matches).toEqual(mixedControl.result.matches);
     expect(mixedOpening.reads.definitions).toBe(2);
+    expect(mixedOpening.reads.keywordBases).toBe(2);
     expect(mixedOpening.reads.progress).toBe(0);
     expect(mixedOpening.reads.checkouts).toBeLessThan(mixedControl.reads.checkouts);
     expect(mixedOpening.reads.all).toBeLessThan(mixedControl.reads.all);
@@ -563,7 +573,7 @@ test('a shared Book keyword opening removes the provisional match read and still
 
     await adoptTag(missing);
     expect(await mixedOpening.result.revalidate()).toBe(false);
-    expect((await prepare(mixed, true)).matches).toEqual([true, true, true]);
+    expect((await prepare(mixed, true)).matches).toEqual([true, true, false, true]);
 
     const searchSource = subjectSource(f.db.pool, f.config.routeKey);
     const terms = (await searchSource.readBookFilterCandidates!([first, second]))!;
@@ -671,8 +681,8 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(changedAfterEvidence).toBe(true);
     expect(final).toMatchObject({ passed: [], relationRejected: true });
 
-    const beforeHiddenTag = await prepare([first, second], true);
-    expect(beforeHiddenTag.matches).toEqual([true, true]);
+    const beforeHiddenTag = await prepare([first, second, alsoMissing], true);
+    expect(beforeHiddenTag.matches).toEqual([true, true, false]);
     await f.post(`/v1/subjects/${tag}:hide`, { reason: 'Withdraw the shared Book keyword target' });
     expect(await beforeHiddenTag.revalidate()).toBe(false);
     await f.post(`/v1/subjects/${tag}:restore`, { reason: 'Restore the shared Book keyword target' });
