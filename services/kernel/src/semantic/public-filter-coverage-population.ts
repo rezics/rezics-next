@@ -166,7 +166,14 @@ const cleanDiscoveryResumeStart = populationRoles(
   ),
 ).start;
 const cleanDiscoveryOpeningStart = cleanDiscoveryResumeStart
-  .replace('b.coverage_publication,r.consumer\n      ) proof', 'b.coverage_publication,r.consumer,true\n      ) proof')
+  // The named request retained its exact published original. After reopening its
+  // settlement, this START's own pending, fence and receiver checks run once.
+  .replace(
+    mixedAttachment,
+    `FROM semantic.discovery_book_original_settlement(
+        r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication
+      ) proof WHERE b.book_request_capture IS NOT NULL`,
+  )
   .replace(
     'AND c.after_home=4096 AND c.population_protocol=1',
     'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',

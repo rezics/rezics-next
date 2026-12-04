@@ -221,7 +221,12 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
         ),
       );
     const resumeStart = (bootstrap: string) => {
-      retainCleanDiscoveryResume(context, { pool, queried: encode(queried), bootstrap });
+      retainCleanDiscoveryResume(context, {
+        pool,
+        queried: encode(queried),
+        bootstrap,
+        ...(child === namedId && { namedOpening: true as const }),
+      });
       return ordinaryStart();
     };
     const receipt = JSON.parse(proof);
@@ -532,6 +537,39 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.equal(originalParent[0]?.registration, registration);
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
+    const readNamedOriginal = async () =>
+      (
+        await q(
+          'SELECT * FROM semantic.discovery_book_original_settlement($1,$2,$3,$4,$5)',
+          physicalTarget,
+          target.uuid,
+          registration,
+          namedId,
+          parent,
+        )
+      ).rows;
+    assert.deepEqual(await readNamedOriginal(), originalParent);
+    await q('SAVEPOINT named_original_closed');
+    await q(
+      "UPDATE search.public_filter_observation SET state='closed' WHERE partition_no=0 AND observation=$1",
+      observation,
+    );
+    assert.deepEqual(await readNamedOriginal(), []);
+    await q('ROLLBACK TO named_original_closed');
+    await q('RELEASE named_original_closed');
+    await q('SAVEPOINT named_settlement_missing');
+    await q(
+      'UPDATE search.public_filter_execution SET repair_settlement=NULL WHERE partition_no=0 AND observation=$1',
+      observation,
+    );
+    assert.deepEqual(await readNamedOriginal(), []);
+    await q('ROLLBACK TO named_settlement_missing');
+    await q('RELEASE named_settlement_missing');
+    await q('SAVEPOINT original_on_ready_copy');
+    await q("UPDATE search.discovery_generation SET state='ready' WHERE prefix=$1 AND generation=2", target.prefix);
+    assert.deepEqual(await readNamedOriginal(), originalParent);
+    await q('ROLLBACK TO original_on_ready_copy');
+    await q('RELEASE original_on_ready_copy');
     await q('SAVEPOINT shared_book_request');
     const requestAttempt = uid();
     const visitorCapture = define('shore atlas', true, 1, [unrelatedTag]);
@@ -740,6 +778,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     await q('SAVEPOINT moved_named_parent');
     await q('UPDATE search.discovery_book_view SET bootstrap=$1 WHERE prefix=$2', uid(), target.prefix);
     assert.deepEqual(await readMixedParent(parent), originalParent);
+    assert.deepEqual(await readNamedOriginal(), []);
     await q("UPDATE search.discovery_generation SET state='ready' WHERE prefix=$1 AND generation=2", target.prefix);
     assert.deepEqual(await readMixedParent(parent), []);
     await q('ROLLBACK TO moved_named_parent');
@@ -752,6 +791,7 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       registration,
     );
     assert.deepEqual(await readMixedParent(parent), []);
+    assert.deepEqual(await readNamedOriginal(), []);
     await q('ROLLBACK TO pinned_receiver_behind');
     await q('RELEASE pinned_receiver_behind');
 
