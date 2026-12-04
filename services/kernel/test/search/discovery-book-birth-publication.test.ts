@@ -26,13 +26,21 @@ test.each([
   ['ordinary', '-0'],
   ['credit-partial', '+0'],
   ['superseded', '-0'],
+  ['readback-lost', '+0'],
   ['changed-target', null],
   ['mixed-target', '+0'],
   ['multi-copy-target', '+0'],
 ] as const)('Book birth retains its original copy proof through %s publication with word count %s', publish);
 
 async function publish(
-  mode: 'ordinary' | 'credit-partial' | 'superseded' | 'changed-target' | 'mixed-target' | 'multi-copy-target',
+  mode:
+    | 'ordinary'
+    | 'credit-partial'
+    | 'superseded'
+    | 'readback-lost'
+    | 'changed-target'
+    | 'mixed-target'
+    | 'multi-copy-target',
   amount: '+0' | '-0' | null,
 ) {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
@@ -226,10 +234,12 @@ async function publish(
             assert.ok(applied);
             assert.deepEqual(ids.values, [applied._id]);
             assert.equal(refreshes, writes);
-            assert.equal(parked, false);
-            assert.deepEqual(await writersAvailable(), { home: false, generation: false });
+            const freshReadback = writes === 1 && !waitForBulk;
+            assert.equal(parked, freshReadback);
+            assert.deepEqual(await writersAvailable(), { home: freshReadback, generation: freshReadback });
             assert.equal((await copy())?.settled, false);
             assert.equal(await checkpoint(), String(through - 1n));
+            if (mode === 'readback-lost' && freshReadback) throw new Error('Lost Discovery Book readback reply');
             if (mode === 'changed-target' && writes === 1) replaceAtFinalCheck = true;
           } else if (reverseCredit) {
             assert.deepEqual(query.bool?.filter.at(-1), {
@@ -408,7 +418,9 @@ async function publish(
         run(),
         mode === 'superseded'
           ? /Discovery write intent changed before settlement/
-          : /Discovery physical incarnation is no longer writable/,
+          : mode === 'readback-lost'
+            ? /Lost Discovery Book readback reply/
+            : /Discovery physical incarnation is no longer writable/,
       );
       assert.equal(await checkpoint(), String(through - 1n));
       assert.equal((await copy())?.settled, false);

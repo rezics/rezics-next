@@ -29,6 +29,9 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
   const mapping = { ...canonical, _meta: { ...canonical._meta, incarnation: target.incarnation } };
   const parked = Promise.withResolvers<void>();
   const refresh = Promise.withResolvers<void>();
+  const readingBack = Promise.withResolvers<void>();
+  const finishReadback = Promise.withResolvers<void>();
+  const parkedHomes = new Set<number>();
   const noRead = async (): Promise<never> => assert.fail('Unexpected owner read');
   const running: Promise<unknown>[] = [];
   try {
@@ -109,8 +112,10 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
         }
         if (method === 'POST' && path === '/' + index + '/_search') {
           const ids = (body as { query: { ids?: { values: string[] } } }).query.ids?.values;
+          const hits = (ids ?? []).toReversed().map((id) => stored.get(id)!);
           if (ids) {
             readbacks.push(ids);
+            assert.equal(parkedHomes.size, books.length);
             const homeLocks = await q(
               'SELECT home,pg_try_advisory_xact_lock(hashtext($1),home) AS clear FROM unnest($2::integer[]) h(home) ORDER BY home',
               index,
@@ -118,10 +123,13 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
             );
             assert.deepEqual(
               homeLocks.rows.map(({ clear }) => clear),
-              [false, false, false],
+              [true, true, true],
             );
+            const generation = await q('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS clear', index);
+            assert.equal(generation.rows[0]?.clear, true);
+            readingBack.resolve();
+            await finishReadback.promise;
           }
-          const hits = (ids ?? []).toReversed().map((id) => stored.get(id)!);
           return {
             status: 200,
             body: {
@@ -186,7 +194,6 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
       },
     });
     const relay = createDiscoveryIndexer(pool, projection, consumer);
-    let waits = 0;
     let copySettlements = 0;
     for (const book of books) {
       running.push(
@@ -201,10 +208,16 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
           () =>
             withRelayTransportParking(
               pool,
-              (send, phase) => {
+              async (send, phase) => {
                 if (phase !== 'visibility') return send();
-                if (++waits === books.length) parked.resolve();
-                return parked.promise.then(send);
+                parkedHomes.add(book.home);
+                if (parkedHomes.size === books.length) parked.resolve();
+                try {
+                  await parked.promise;
+                  return await send();
+                } finally {
+                  parkedHomes.delete(book.home);
+                }
               },
               () => relay.run(book.home),
             ),
@@ -217,6 +230,8 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
     const copies = () =>
       q('SELECT source_id::text,settled,book_write_attempt FROM search.discovery_copy WHERE prefix=$1', target.prefix);
     assert.equal((await copies()).rows.filter((copy) => !copy.settled && copy.book_write_attempt).length, 3);
+    refresh.resolve();
+    await Promise.race([readingBack.promise, settled.then((value) => assert.fail(JSON.stringify(value)))]);
     const rotated = books[0]!;
     const updated = await q(
       'UPDATE search.discovery_copy SET book_write_attempt=gen_random_uuid() WHERE prefix=$1 AND source_id=$2',
@@ -224,7 +239,15 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
       rotated.id,
     );
     assert.equal(updated.rowCount, 1);
-    refresh.resolve();
+    const waiting = await q(
+      'SELECT partition_no,position::text FROM core.consumer_checkpoint WHERE consumer=$1 ORDER BY partition_no',
+      consumer,
+    );
+    assert.deepEqual(
+      new Map(waiting.rows.map(({ partition_no, position }) => [partition_no, position])),
+      new Map(books.map(({ home, before }) => [home, before])),
+    );
+    finishReadback.resolve();
     const outcomes = await settled;
     assert.deepEqual(
       outcomes.map(({ status }) => status),
@@ -256,6 +279,7 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
   } finally {
     parked.resolve();
     refresh.resolve();
+    finishReadback.resolve();
     await Promise.allSettled(running);
     await f.close();
   }

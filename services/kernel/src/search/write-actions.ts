@@ -214,7 +214,7 @@ export async function verifyDiscoveryBookBirthVisibility(
   await verifyDiscoveryBookWinners(search, index, actions, winners);
 }
 
-/** Share the physical read while each caller continues to hold its own writer custody. */
+/** Share an exact physical read. Each home still needs native settlement of its own attempt. */
 export function verifyDiscoveryBookBirthGroups(
   search: OpenSearch,
   index: string,

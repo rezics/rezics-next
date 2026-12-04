@@ -498,14 +498,16 @@ check scheduling and checkpoint order. The installed path still needs elapsed fr
 and competing-work measurements.
 [Scheduler control](../../../.temp/book-relay-parked-width/postgres.log)
 
-The ordinary Discovery runner now gives the deferred Book refresh a separate wait budget
+The ordinary Discovery runner gives deferred Book visibility a separate wait budget
 equal to one ordinary cohort. The home can transfer its admission to that budget only after
 the original write attempt and closing physical check, when it holds no database session.
 With ten worker connections, up to nine homes can wait outside the ordinary width of nine.
-A returned refresh needs ordinary admission and a shared grant before exact readback and
-settlement. A generic transport resumption already holds ordinary admission and can finish
-ahead of a visibility resumption that is waiting for one. A full visibility budget uses the
-ordinary parking path. The original relay keeps its exact home through checkpoint, including
+The same bounded wait covers the refresh and exact physical readback. Native settlement
+reacquires ordinary admission, a shared grant, and writer custody. It verifies the current
+physical allocation and single serving copy, then settles only complete homes whose original
+write attempts and versions are still current. A generic transport resumption already holds
+ordinary admission and can finish ahead of a visibility resumption that is waiting for one.
+A full visibility budget uses ordinary parking. The original relay keeps its exact home through checkpoint, including
 any remaining effects. Process loss still replays the original native outbox.
 [Visibility handoff](../../../services/kernel/src/search/account-discovery.ts) ·
 [Ordinary resumption](../../../services/kernel/src/events/relays.ts)

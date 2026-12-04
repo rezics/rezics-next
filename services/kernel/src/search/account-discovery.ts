@@ -652,33 +652,43 @@ export function createDiscoveryProjection(options: {
   };
   type RefreshGroup = {
     members: RefreshMember[];
+    readback?: Promise<PromiseSettledResult<void>[] | undefined>;
     settlement?: Promise<PromiseSettledResult<void>[] | undefined>;
   };
   const bookRefreshGroups = new WeakMap<Promise<void>, RefreshGroup>();
 
-  async function settleBookRefreshGroup(members: readonly RefreshMember[]) {
+  async function readBookRefreshGroup(members: readonly RefreshMember[]) {
     const homes = members.map(({ home }) => home);
     const ids = members.flatMap(({ actions }) => actions.map(({ id }) => id));
-    if (homes.length < 2 || ids.length > 32 || new Set(homes).size !== homes.length || new Set(ids).size !== ids.length)
-      return undefined;
+    if (ids.length > 32 || new Set(homes).size !== homes.length || new Set(ids).size !== ids.length) return undefined;
+    const physical = await matchDiscoveryPhysicalTarget(search, target, 'current', true);
+    if (!physical?.oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
+    return Promise.allSettled(
+      verifyDiscoveryBookBirthGroups(
+        search,
+        discoveryIndexName(target.prefix, target.generation),
+        members.map(({ actions }) => actions),
+      ),
+    );
+  }
+
+  async function settleBookRefreshGroup(
+    members: readonly RefreshMember[],
+    readback: readonly PromiseSettledResult<void>[] | undefined,
+  ) {
+    if (!readback) return undefined;
     try {
       return await withPhysicalDiscoveryTarget(
         pool,
         search,
         target,
-        async (_client, index, oneServingCopy) => {
+        async (_client, _index, oneServingCopy) => {
           if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
-          return Promise.allSettled(
-            verifyDiscoveryBookBirthGroups(
-              search,
-              index,
-              members.map(({ actions }) => actions),
-            ),
-          );
+          return [...readback];
         },
         false,
         undefined,
-        homes,
+        members.map(({ home }) => home),
         true,
         async (client, results) => {
           // Each original home needs all of its own attempts before advancing its checkpoint.
@@ -1017,7 +1027,7 @@ export function createDiscoveryProjection(options: {
           actions: deferred.pending.map(({ action }) => action),
           copies: bookCopies(deferred.pending),
         };
-        const group = await awaitRelayTransport(
+        const { group, readback } = await awaitRelayTransport(
           pool,
           async () => {
             const refreshed = awaitBookRefresh();
@@ -1025,12 +1035,14 @@ export function createDiscoveryProjection(options: {
             if (!cohort) bookRefreshGroups.set(refreshed, (cohort = { members: [] }));
             cohort.members.push(member);
             await refreshed;
-            return cohort;
+            // Read the frozen physical winners while every home is still parked.
+            const readback = await (cohort.readback ??= readBookRefreshGroup(cohort.members));
+            return { group: cohort, readback };
           },
           'visibility',
         );
-        // Start with the first actual resumption. Other homes need no grant or connection to join this close.
-        const results = await (group.settlement ??= settleBookRefreshGroup(group.members));
+        // The first resumption binds the readback to independently unchanged native attempts.
+        const results = await (group.settlement ??= settleBookRefreshGroup(group.members, readback));
         const result = results?.[group.members.indexOf(member)];
         if (result?.status === 'rejected') throw result.reason;
         if (result?.status === 'fulfilled') return effects;
