@@ -1097,8 +1097,7 @@ export async function prepareBookListPublication(
   const prepared = await prepareBookListPublications(deps, originals, options, evidence, []);
   if (!prepared) return;
   const { languages, result } = prepared.variants[0]!;
-  const payload = json(bookListPublicationView(prepared.basis, languages, result));
-  if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+  return serializeBookListPacket(bookListPublicationView(prepared.basis, languages, result), true);
 }
 
 export function bookListPublicationView(
@@ -1109,10 +1108,20 @@ export function bookListPublicationView(
   return { ...basis, languages, observation: { ...basis.observation, result } };
 }
 
-export function serializedBookListBasis(basis: BookListPublicationBasis) {
+function serializeBookListPacket(packet: BookListPublicationBasis | BookListPublication, includeFactProof: boolean) {
   // Keep native mapping evidence in its observed field order through PostgreSQL JSONB.
-  const payload = json(basis);
+  if (includeFactProof || !packet.observation.factProof) {
+    const payload = json(packet);
+    if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+  }
+  const { factProof, ...observation } = packet.observation;
+  if (!factProof) return;
+  const payload = json({ ...packet, observation });
   if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+}
+
+export function serializedBookListBasis(basis: BookListPublicationBasis, includeFactProof = true) {
+  return serializeBookListPacket(basis, includeFactProof);
 }
 
 export function readBookListPublicationBasis(payload: string): BookListPublicationBasis | undefined {

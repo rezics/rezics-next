@@ -17,6 +17,7 @@ import { SUBJECT_MERGED, SUBJECT_REVISED } from './events.ts';
 import {
   bookListPublicationOwners,
   readBookListPublicationBasis,
+  serializedBookListBasis,
   type BookListPublicationBasis,
 } from './list-presentation.ts';
 import { summaryKeys } from './book-summary-publication-inputs.ts';
@@ -24,6 +25,7 @@ import { summaryKeys } from './book-summary-publication-inputs.ts';
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
 const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
+const maxPublicationBytes = 512_000;
 const profileKeys = new Set<string>(profiles.map((languages) => languages.join(',')));
 const restoreLineage = `(SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
   FROM dbos.workflow_writer_fence_domain WHERE singleton)`;
@@ -285,8 +287,17 @@ async function publishAtWake(
   const candidate = observed.visible
     ? await prepareBookCardPublicationBundle(deps, wake.original, profiles, evidence)
     : undefined;
-  const payload = candidate ? JSON.stringify(candidate.bundle) : null;
-  if (observed.visible && (!payload || Buffer.byteLength(payload) > 512_000)) return;
+  let payload = candidate ? JSON.stringify(candidate.bundle) : null;
+  if (
+    candidate &&
+    payload &&
+    Buffer.byteLength(payload) > maxPublicationBytes &&
+    candidate.listBasis.observation.factProof
+  ) {
+    const list = serializedBookListBasis(candidate.listBasis, false);
+    if (list) payload = JSON.stringify({ ...candidate.bundle, list });
+  }
+  if (observed.visible && (!payload || Buffer.byteLength(payload) > maxPublicationBytes)) return;
   const check = await candidate?.prepare();
   await withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
