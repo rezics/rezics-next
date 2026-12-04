@@ -309,14 +309,23 @@ test('only the sealed Book page and exact linked transaction can omit the curren
       await usingSeal(async () => {
         // An equivalent cursor/reconstructed start retains the full fallback. Only the
         // successful clean START object selects the smaller, independently guarded plan.
+        const cleanOffset = seen.length;
         await read({ ...request, start: clean.start });
+        const cleanQueries = seen.slice(cleanOffset);
+        assert.deepEqual(
+          cleanQueries.map(({ backend }) => backend),
+          ['owned', 'owned'],
+        );
+        assert.equal(cleanQueries[0]!.query.text, "SET LOCAL plan_cache_mode = 'force_generic_plan'");
         assert.match(
           seen.at(-1)!.query.text,
           /b\.coverage_publication IS NOT NULL AND b\.book_withdrawals IS NULL AND b\.state='adopted'/,
         );
         assert.doesNotMatch(seen.at(-1)!.query.text, /semantic\.discovery_book_current_withdrawal_coverage\(/);
         for (const saved of [{ ...clean.start }, withdrawn.start]) {
+          const offset = seen.length;
           await read({ ...request, start: saved });
+          assert.equal(seen.length, offset + 1);
           assert.match(
             seen.at(-1)!.query.text,
             /semantic\.discovery_book_current_withdrawal_coverage\(\s*[^)]*b\.book_withdrawals,b\.coverage_generation,p\.epoch\s*\)/,
@@ -326,7 +335,10 @@ test('only the sealed Book page and exact linked transaction can omit the curren
         const { backend: label, query } = seen.at(-1)!;
         assert.equal(label, 'owned');
         assert.match(query.text, /pg_current_xact_id_if_assigned\(\)/);
-        assert.match(query.text, /semantic\.discovery_book_view_capture\(d\.capture\)/);
+        assert.match(
+          query.text,
+          /semantic\.discovery_book_view_capture\(coalesce\(b\.book_request_capture,d\.capture\)\)/,
+        );
         assert.doesNotMatch(query.text, /search\.discovery_book_rank_(copy_cut|registered_cut)\(/);
         assert.equal(JSON.parse(String(query.values[0]))[0]?.rank_seal_transaction, '42');
         await expectRankRead(() => read({ ...request, execution: 'other-execution' }));

@@ -349,15 +349,43 @@ the new attachment's elapsed time from 20.5–48.4 ms to 2.4–3.3 ms. The ordin
 fixture passed 235 assertions, including continuation, Create replay, publication
 and withdrawal recovery. The full fixture crossed the live change to planner settings.
 
-In four warm first-page observations from that fixture, engine reply to FINAL alone
-took 89–117 ms and submitted 103–104 SQL commands per page. The part after ranking
-already exceeds the modeled 30–36 ms of foreground residence for a complete Search.
-Compare a single page-sized read of ready result-card and keyword data with the
-existing owner fan-out. Keep the current disclosure, selection and prefix-rank checks
-at FINAL and charge the publisher for building and updating that data.
+In four warm first-page observations from that fixture, engine reply to FINAL took
+89–117 ms and submitted 103–104 SQL commands per page. The ranked engine round trip,
+first-window completion, rank seal, FINAL privacy role and terminal commit were
+serial and alone consumed **38.2–52.8 ms**. This is a lower bound on residence in
+these observations and already consumes the modeled 30–36 ms for a complete Search.
+
+Compare on two boundaries. At Semantic's existing identity and Access snapshot,
+prepare one page of versioned result-card inputs and exact keyword witnesses.
+Keep live currentness for the selected facts, related identity, account and source
+disclosure, and Rating. A keyword target can be hidden or merged on another home
+without changing the Book revision. A keyword absence must cover all requested
+alternatives and any retained probe progress. Charge the maintenance for any work
+moved to publication. At the Search boundary compare one terminal native transition
+for a stable completed window with the current window completion and FINAL chain.
+The public query contract already returns a retained execution. A private provisional
+Book window can defer completion until selection determines the exact consumed prefix.
+Preserve the pre-dispatch durable charge and settle a known complete result through the
+existing path when it needs a refill or the provisional page is abandoned. Keep the
+failed-dispatch custody for an unknown engine reply. Exercise lost acknowledgement
+and refill alongside success. The ready page still needs the live allocation, current
+Access and exact prefix-rank proof, including entrants outside the returned cards.
 [Planner comparison](../../../.temp/book-shared-route/attach-query-control.log) ·
 [HTTP receipt](../../../.temp/book-http-focused/book-named-request-route-v2-1.log) ·
 [Shared registration migration](../../../services/kernel/db/semantic/migrations/20261204110500_bind_ranked_book_request_capture.sql)
+
+Four ordinary HTTP pages compared the clean FINAL statement under several planner
+settings on their exact sealed transactions. All settings returned the same admitted
+rows. The second custom-plan call took 15.5–22.0 ms. The second generic-plan call
+took 5.2–5.6 ms with existing join settings. A backend's first generic plan still
+needed 14.9–17.1 ms in three fresh-plan samples. The clean linked FINAL now asks
+PostgreSQL to reuse a generic plan for that transaction. The withdrawal and unlinked
+roles retain their own planning and proof. The mounted route passed 238 assertions,
+including the setting before FINAL, exact ranked continuation, Create replay,
+publication and withdrawal recovery. Three warmed first-page samples spent 6.4–7.4 ms
+in the FINAL SQL. First-use role timings still exceeded 20 ms on some connections.
+[Paired SQL rows and timings](../../../.temp/book-http-focused/clean-final-role-paired-1.log#L98) ·
+[Mounted HTTP receipt](../../../.temp/book-http-focused/clean-final-plan-route-1.log#L180)
 
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver

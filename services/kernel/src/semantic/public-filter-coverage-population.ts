@@ -849,13 +849,25 @@ async function readPopulations(
       query_timeout: Math.max(1, deadline - Date.now()),
     };
     // A linked role stays on its native transaction. Other roles read current owner state.
-    const result = await withRequestDeadline(deadline, () =>
-      joined
-        ? joined.query<Row>(query)
-        : withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
-            isUncertainSettledQueryError: () => true,
-          }),
-    );
+    const result = await withRequestDeadline(deadline, async () => {
+      if (!joined)
+        return withBoundedReadConnection(pool, deadline, (client) => client.query<Row>(query), {
+          isUncertainSettledQueryError: () => true,
+        });
+      if (cleanStableBook) {
+        // A clean Book role has the same keyed proof for each retained window.
+        // Reuse the named statement's generic plan within the closing transaction.
+        const settings = {
+          text: "SET LOCAL plan_cache_mode = 'force_generic_plan'",
+          query_timeout: Math.max(1, deadline - Date.now()),
+        };
+        shared.statements++;
+        shared.bytes += Buffer.byteLength(settings.text);
+        await joined.query(settings);
+        query.query_timeout = Math.max(1, deadline - Date.now());
+      }
+      return joined.query<Row>(query);
+    });
     shared.bytes += search.encodedStateByteLength(result.rows);
     if (!result.rows.length) {
       if (!handedOff && !publication && discovery && !cleanResume) chargeDiscoveryBookWithdrawalRead(shared);
