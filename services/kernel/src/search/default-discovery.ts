@@ -127,7 +127,12 @@ type EnrichedDiscoveryPage = Readonly<{
   spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
 }>;
-type BookListOpening = Readonly<{ ids: readonly string[]; open: CopyWorkListOpening }>;
+type BookListOpening = Readonly<{
+  ids: readonly string[];
+  open: CopyWorkListOpening;
+  figureIds: readonly string[];
+  figures: Awaited<ReturnType<typeof readPublicFigureViews>>;
+}>;
 
 function viewerRowKey(hit: SemanticDiscoveryHit) {
   return JSON.stringify([hit.key.owner, hit.key.kind, hit.key.route, hit.key.id]);
@@ -163,10 +168,14 @@ async function enrichDiscoveryPage(
   const subjects = page.hits.filter((hit): hit is SemanticDiscoveryHit => hit.summary.kind === 'subject');
   const originals = subjects.map(({ key }) => key.id);
   const figureIds = [...new Set(subjects.filter(({ summary }) => summary.value.creativeWork).map(({ key }) => key.id))];
+  const bookPage =
+    context.actor.kind === 'anonymous' &&
+    subjects.length === page.hits.length &&
+    subjects.every(({ key }) => key.kind === 'schema:Book');
+  const sharedOpening =
+    bookPage && bookListOpening && isDeepStrictEqual(bookListOpening.ids, originals) ? bookListOpening : undefined;
   const preparePresentation =
-    (subjects.length === page.hits.length && bookListOpening && isDeepStrictEqual(bookListOpening.ids, originals)
-      ? bookListOpening.open
-      : undefined) ??
+    sharedOpening?.open ??
     (() =>
       prepareListPresentationFacts(
         {
@@ -183,14 +192,13 @@ async function enrichDiscoveryPage(
   const observeFigures = () => observePublicFigureViews(config.pool, figureIds, context.deadline);
   let guestFigures: Awaited<ReturnType<typeof observeFigures>> | undefined;
   let visit: Awaited<ReturnType<typeof preparePresentation>>;
-  if (
-    context.actor.kind === 'anonymous' &&
-    figureIds.length > 0 &&
-    subjects.length === page.hits.length &&
-    subjects.every(({ key }) => key.kind === 'schema:Book')
-  ) {
+  if (bookPage && figureIds.length > 0) {
     // Both openings use the selected Book IDs. Drain both before any closing observation or refusal.
-    const [presentation, rating] = await Promise.allSettled([preparePresentation(), observeFigures()]);
+    const readOpeningFigures = () =>
+      sharedOpening && isDeepStrictEqual(sharedOpening.figureIds, figureIds)
+        ? Promise.resolve(sharedOpening.figures)
+        : observeFigures();
+    const [presentation, rating] = await Promise.allSettled([preparePresentation(), readOpeningFigures()]);
     if (presentation.status === 'rejected') throw presentation.reason;
     if (rating.status === 'rejected') throw rating.reason;
     visit = presentation.value;
@@ -648,7 +656,7 @@ export function createDefaultDiscoverySearch(
               return readBookPageSummaries(deps, ids, {
                 limit,
                 languages,
-                async observeBookSummaries(summaries, lookahead) {
+                async observeBookSummaries(summaries, lookahead, client) {
                   const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
                   if (!visible.length || (!exhausted && lookahead === undefined && visible.length <= limit)) return;
                   const originals = visible.slice(0, limit);
@@ -656,7 +664,11 @@ export function createDefaultDiscoverySearch(
                     languages,
                     workContext: true,
                   });
-                  if (open) observeBookListOpening({ ids: originals, open });
+                  if (open) {
+                    const figureIds = originals.filter((id) => summaries.get(id)?.creativeWork);
+                    const figures = await readPublicFigureViews(client, figureIds);
+                    observeBookListOpening({ ids: originals, open, figureIds, figures });
+                  }
                 },
               });
             },

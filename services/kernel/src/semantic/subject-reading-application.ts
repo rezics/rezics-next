@@ -230,7 +230,11 @@ export type SummaryReadOptions = {
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
   /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
-  observeBookSummaries?: (summaries: ReadonlyMap<string, DisplaySummary | null>, lookahead?: string) => Promise<void>;
+  observeBookSummaries?: (
+    summaries: ReadonlyMap<string, DisplaySummary | null>,
+    lookahead: string | undefined,
+    client: AccessClient,
+  ) => Promise<void>;
 };
 export type BookPageSummaryOptions = Pick<SummaryReadOptions, 'languages' | 'observeBookSummaries'> & {
   limit: number;
@@ -688,7 +692,7 @@ async function readSummaryBatch(
             if (allowed.size)
               await withBookSummaryListOpening(
                 { pool: deps.pool, access: deps.access, actor: deps.actor, deadline, client, active, allowed },
-                () => observeBookSummaries(summaries, bookPage?.lookahead),
+                () => observeBookSummaries(summaries, bookPage?.lookahead, client),
               );
           }
           return summaries;

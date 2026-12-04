@@ -728,6 +728,34 @@ async function readListOpening(
   };
 }
 
+function selectionOwnerKeys(
+  deps: Dependencies,
+  sources: ReadonlyMap<string, SubjectObservation | null>,
+  subjects: ReadonlyMap<string, SubjectObservation | null>,
+) {
+  const allSelected = [...subjects.values()].flatMap((value) => value?.selected ?? []);
+  const sourceTuples = allSelected.flatMap(({ origin }) => {
+    const tuple = tupleFor(deps, origin.source);
+    return tuple ? [tuple] : [];
+  });
+  const accountIds = [
+    ...new Set([
+      ...[...sources.values(), ...subjects.values()].flatMap((value) =>
+        value?.header.account ? [value.header.account] : [],
+      ),
+      ...allSelected.flatMap(({ origin }) =>
+        [origin.author, origin.consent_account].filter((id): id is string => id !== null),
+      ),
+    ]),
+  ];
+  return { sourceTuples, accountIds };
+}
+
+type AccountOpening = {
+  ids: readonly string[];
+  observation: Awaited<ReturnType<typeof readSelectionOwners>>;
+};
+
 /** One current original-keyed public batch. No Source snapshot, index document or permission verdict is authority. */
 async function prepareListPresentation(
   deps: Dependencies,
@@ -735,6 +763,7 @@ async function prepareListPresentation(
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
   preparedOpening?: Awaited<ReturnType<typeof readListOpening>>,
+  accountOpening?: AccountOpening,
 ): Promise<CopyWorkListPresentationVisit> {
   if (!Array.isArray(originals) || originals.length > 100 || originals.some((id) => typeof id !== 'string'))
     throw new RangeError('List presentation accepts at most 100 raw original IDs');
@@ -785,22 +814,11 @@ async function prepareListPresentation(
     const subjects = new Map(
       terminals.map((id) => [id, (admittedTerminals.has(id) ? sources : otherTerminals).get(id)!]),
     );
-    const allSelected = [...subjects.values()].flatMap((value) => value?.selected ?? []);
-    const sourceTuples = allSelected.flatMap(({ origin }) => {
-      const tuple = tupleFor(deps, origin.source);
-      return tuple ? [tuple] : [];
-    });
-    const accountIds = [
-      ...new Set([
-        ...[...sources.values(), ...subjects.values()].flatMap((value) =>
-          value?.header.account ? [value.header.account] : [],
-        ),
-        ...allSelected.flatMap(({ origin }) =>
-          [origin.author, origin.consent_account].filter((id): id is string => id !== null),
-        ),
-      ]),
-    ];
-    const { states: authorStates, fences } = await readSelectionOwners(deps, accountIds, sourceTuples);
+    const { sourceTuples, accountIds } = selectionOwnerKeys(deps, sources, subjects);
+    const { states: authorStates, fences } =
+      accountOpening && !sourceTuples.length && equal(accountOpening.ids, accountIds)
+        ? accountOpening.observation
+        : await readSelectionOwners(deps, accountIds, sourceTuples);
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
@@ -1128,7 +1146,34 @@ export async function openBookListPresentationOnSummary(
       })
     )
       return;
-    return () => prepareListPresentation(deps, ids, captured, evidence, opened);
+    let accountOpening: AccountOpening | undefined;
+    const mappings = opened.observedMapping?.mappings;
+    if (
+      mappings?.length === ids.length &&
+      mappings.every(
+        (mapping, index) =>
+          mapping.state === 'mapped' &&
+          mapping.terminal === ids[index] &&
+          opened.admittedTerminals.has(mapping.terminal),
+      )
+    ) {
+      const { accountIds, sourceTuples } = selectionOwnerKeys(deps, opened.sources, opened.sources);
+      // Only the colocated account statement can use the Summary lease.
+      if (
+        !sourceTuples.length &&
+        accountIds.length &&
+        accountIds.length <= 100 &&
+        routedIds(accountIds).length === accountIds.length
+      ) {
+        accountOpening = {
+          ids: accountIds,
+          observation: await withListPresentationRead(deps.deadline, () =>
+            readSelectionOwners(deps, accountIds, sourceTuples, undefined, summary.client),
+          ),
+        };
+      }
+    }
+    return () => prepareListPresentation(deps, ids, captured, evidence, opened, accountOpening);
   } catch (error) {
     if (!(error instanceof ProblemError && error.code === 'semantic_not_ready')) throw error;
   }

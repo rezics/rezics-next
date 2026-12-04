@@ -312,8 +312,20 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(captured.observations).toBe(1);
       expect(await openBookListPresentationOnSummary(deps, [book], options)).toBeUndefined();
       expect(captured.opening).toBeDefined();
+      const summaryEnd = trace.records.length;
       const shared = await captured.opening!();
       const sharedReads = trace.records.slice(stockReads);
+      const accountOpening = sharedReads.filter(({ statement }) => statement.includes('AS release_matches'));
+      expect(accountOpening).toHaveLength(1);
+      expect(accountOpening[0]?.parameters[1]).toEqual([f.accounts.editor]);
+      expect(trace.records.indexOf(accountOpening[0]!)).toBeLessThan(summaryEnd);
+      expect(
+        trace.records
+          .slice(trace.records.indexOf(accountOpening[0]!) + 1, summaryEnd)
+          .some(
+            ({ statement, connectionId }) => statement === 'COMMIT' && connectionId === accountOpening[0]!.connectionId,
+          ),
+      ).toBe(true);
       expect(sharedReads.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(
         trace.records.slice(0, stockReads).filter(({ statement }) => statement === 'COMMIT').length - 1,
       );
@@ -331,6 +343,17 @@ test('a Book list opens on the successful summary snapshot and independently clo
         trace.records.slice(stockPrefixStart, leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))
           .length - 1,
       );
+      const editor = [routeOf(f.accounts.editor)!, f.accounts.editor];
+      const fenceEditor = (fenced: boolean) =>
+        f.db.admin.query('UPDATE access.account SET authn_fenced=$3 WHERE (route,account_id)=($1,$2)', [
+          ...editor,
+          fenced,
+        ]);
+      expect((await fenceEditor(true)).rowCount).toBe(1);
+      expect(await shared.finish()).toBeNull();
+      expect(await stock.finish()).toBeNull();
+      await fenceEditor(false);
+      expect(await shared.finish()).toEqual(await stock.finish());
       await f.hide(author);
       expect(await shared.finish()).toBeNull();
       expect(await stock.finish()).toBeNull();
