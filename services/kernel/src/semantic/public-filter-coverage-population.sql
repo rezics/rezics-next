@@ -71,6 +71,7 @@ binding AS MATERIALIZED (
       || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
          THEN i.catalogue_text_keys ELSE '{}'::text[] END AS keys
   ) pending_scope
+  /* semantic.population-original */
   JOIN LATERAL (
     /* semantic.coverage-preparation */
     SELECT c.partition_no,c.registration,c.bootstrap,c.root,c.generation,c.definition,c.consumer,
@@ -86,6 +87,7 @@ binding AS MATERIALIZED (
     SELECT original.root FROM search.public_filter_original_home(c.partition_no,c.registration,c.bootstrap,4095) original
     WHERE original.root=c.root LIMIT 1
   ) last_home ON true
+  /* semantic.end-population-original */
   LEFT JOIN LATERAL (
     SELECT e.* FROM search.public_filter_execution e
     WHERE (e.partition_no,e.observation,e.id)=(o.partition_no,o.observation,i.execution_id) LIMIT 1
@@ -108,6 +110,7 @@ binding AS MATERIALIZED (
     AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
     AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
     AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=p.epoch AND b.coverage_generation IS NOT NULL
+    /* semantic.population-preparation-binding */
     AND (b.book_request_capture IS NULL OR (o.observation='0:'||b.bootstrap::text
       AND semantic.discovery_book_request_parent_current(
         r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication)))
@@ -124,6 +127,7 @@ binding AS MATERIALIZED (
           AND c.root=attached.coverage_root AND c.generation=attached.covered_generation
           AND c.definition=attached.definition AND c.consumer=attached.consumer)
     )
+    /* semantic.end-population-preparation-binding */
     AND s.route_digest=i.route_digest AND d.coverage_keys IS NOT NULL
     AND (EXISTS (SELECT 1 FROM semantic.definition_release WHERE route=0 AND digest=d.release_digest)
       OR EXISTS (SELECT 1 FROM semantic.release_composite WHERE digest=d.release_digest))

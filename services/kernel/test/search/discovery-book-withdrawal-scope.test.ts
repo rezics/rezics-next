@@ -250,6 +250,22 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       assert.equal((await resumeStart(lease)).status, 'unready');
       await q('ROLLBACK TO fence_clean_page_start');
     }
+    if (child === namedId && !withdrawn) {
+      await q('SAVEPOINT missing_named_start_tail');
+      assert.equal(
+        (
+          await q(
+            'DELETE FROM search.public_filter_coverage_baseline WHERE (partition_no,registration,bootstrap,source_home)=(0,$1,$2,4095)',
+            registrationId,
+            parent,
+          )
+        ).rowCount,
+        1,
+      );
+      assert.equal((await ordinaryStart()).status, 'unready');
+      assert.equal((await resumeStart(lease)).status, 'unready');
+      await q('ROLLBACK TO missing_named_start_tail');
+    }
     // Selecting the smaller statement cannot authorize a different bootstrap or a withdrawal cut.
     assert.equal((await resumeStart(withdrawn ? lease : uid())).status, 'unready');
     assert.equal(

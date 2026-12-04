@@ -180,7 +180,24 @@ const cleanDiscoveryStart = (population: string) =>
     ),
   ).start;
 const cleanDiscoveryResumeStart = cleanDiscoveryStart(cleanDiscoveryPopulation);
-const cleanDiscoveryOpeningStart = cleanDiscoveryStart(namedDiscoveryPopulation);
+const cleanDiscoveryOpeningStart = cleanDiscoveryStart(
+  namedDiscoveryPopulation
+    // START has no retained rows to resolve. Its named settlement already
+    // qualified the preparation, physical tail and current view in this statement.
+    .replace('c.legacy_population_clock,', '')
+    .replace(/\/\* semantic\.population-original \*\/[\s\S]*?\/\* semantic\.end-population-original \*\//, '')
+    .replace(
+      /\/\* semantic\.population-preparation-binding \*\/[\s\S]*?\/\* semantic\.end-population-preparation-binding \*\//,
+      `AND b.book_request_capture IS NOT NULL AND o.observation='0:'||b.bootstrap::text
+    AND attached.job=b.coverage_publication AND attached.generation>=b.coverage_generation
+    AND b.coverage_generation>=attached.covered_generation
+    -- A Subject subscription can change which source owns the original tail.
+    AND CASE WHEN EXISTS (SELECT FROM core.subject_subscription_v1 WHERE bootstrap=attached.bootstrap)
+      THEN EXISTS (SELECT FROM search.public_filter_original_home(o.partition_no,attached.registration,attached.bootstrap,4095)
+        WHERE root=attached.coverage_root)
+      ELSE true END`,
+    ),
+);
 const cleanStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
@@ -860,7 +877,7 @@ async function readPopulations(
     const query = {
       name: cleanResume
         ? cleanResume.namedOpening
-          ? 'semantic_privacy_discovery_named_opening_start_v1'
+          ? 'semantic_privacy_discovery_named_opening_start_v2'
           : 'semantic_privacy_discovery_clean_resume_start_v1'
         : handedOff
           ? 'semantic_privacy_discovery_handed_off_start_v2'
