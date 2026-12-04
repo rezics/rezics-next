@@ -126,9 +126,28 @@ type NativeRelationSnapshot = {
   owners: Map<number, Partition>;
   bookKeywords?: true;
 };
+type RelationRequest = {
+  route: number;
+  subject_id: string;
+  property: string;
+  value: string;
+  revision: number;
+  prove_absence?: true;
+};
+type RelationCursor = Omit<RelationRequest, 'prove_absence'> & {
+  after_slot: string;
+  after_candidate: string;
+  previous_slot: string;
+  previous_candidate: string;
+};
+type RelationCursorRow = Awaited<ReturnType<typeof readCursors.run>>[number];
 type BookKeywordSnapshot = NativeRelationSnapshot & {
   // Every home checks its own selection. The requested tag identity is shared within this snapshot.
   keywordBases: Map<string, string | null>;
+  closingRows?: {
+    cursors: Map<RelationRequest[], RelationCursorRow[]>;
+    selections: Map<RelationCursor[], SelectedStatement[]>;
+  };
 };
 type BookKeywordOpening = {
   phase: BookKeywordSnapshot;
@@ -138,6 +157,20 @@ type BookKeywordOpening = {
 
 function bookKeywordPhase(tx: CommandTransaction): BookKeywordSnapshot {
   return { tx, owners: new Map(), subjects: new Map(), bookKeywords: true, keywordBases: new Map() };
+}
+
+const selectionLimit = (count: number) => Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / count)));
+
+function rowsByHome<T extends { route: number | null }>(rows: T[]) {
+  const homes = new Map<number, T[]>();
+  for (const row of rows) {
+    if (row.route === null) continue;
+    const partition = partitionOf(row.route);
+    const page = homes.get(partition) ?? [];
+    page.push(row);
+    homes.set(partition, page);
+  }
+  return homes;
 }
 
 async function readRelationOwner(client: CommandTransaction, partition: number, snapshot?: NativeRelationSnapshot) {
@@ -645,26 +678,12 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       p.qualifiers === undefined &&
       p.spoilerThreshold === undefined &&
       routeOf(p.value) !== null;
-    type Request = {
-      route: number;
-      subject_id: string;
-      property: string;
-      value: string;
-      revision: number;
-      prove_absence?: true;
-    };
-    type Cursor = Omit<Request, 'prove_absence'> & {
-      after_slot: string;
-      after_candidate: string;
-      previous_slot: string;
-      previous_candidate: string;
-    };
-    async function selectedRows(client: CommandTransaction, cursors: Cursor[]): Promise<SelectedStatement[]> {
+    async function selectedRows(client: CommandTransaction, cursors: RelationCursor[]): Promise<SelectedStatement[]> {
       if (!cursors.length) return [];
       return readProbeBatch.run(client, {
         partition_no: partition,
         requests: cursors,
-        property_limit: Math.min(MAX_RELATION_FACET_VALUES, Math.max(1, Math.floor(1000 / cursors.length))),
+        property_limit: selectionLimit(cursors.length),
         input_limit: 1000,
       }) as Promise<SelectedStatement[]>;
     }
@@ -682,7 +701,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         subject_ids: subjectIds,
       });
     }
-    const admitted = new Map<string, { probes: RelationFacetProbe[]; request: Request }>();
+    const admitted = new Map<string, { probes: RelationFacetProbe[]; request: RelationRequest }>();
     const constructions = new Map<Release, ReturnType<typeof createFilterConstruction>>();
     const results = new Map<string, RelationFacetMatch>();
     async function singletonKeywordBasis(
@@ -773,7 +792,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           candidate.request.prove_absence = true;
       }
       const requests = [...admitted.values()].map(({ request }) => request);
-      const absences: Request[] = [];
+      const absences: RelationRequest[] = [];
       const keywordBases = new Map<string, string | null>();
       const cursors = requests.length
         ? (await readCursors.run(client, { partition_no: partition, requests })).flatMap((cursor) => {
@@ -893,14 +912,20 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         )
           return null;
         if (absences.length) {
-          const current = await readCursors.run(client, { partition_no: partition, requests: absences });
+          const current =
+            phase?.closingRows?.cursors.get(absences) ??
+            (await readCursors.run(client, { partition_no: partition, requests: absences }));
           if (current.length !== absences.length || current.some(({ book_keyword_absent }) => !book_keyword_absent))
             return null;
           for (const [value, basis] of keywordBases)
             if (basis !== null && (await singletonKeywordBasis(client, value, phase)) !== basis) return null;
         }
         // Account erasure and retention can change row disclosure independently of the Subject header.
-        if (bookKeywords && statements.length && !isDeepStrictEqual(rows, await selectedRows(client, cursors)))
+        if (
+          bookKeywords &&
+          statements.length &&
+          !isDeepStrictEqual(rows, phase?.closingRows?.selections.get(cursors) ?? (await selectedRows(client, cursors)))
+        )
           return null;
         return probeSubjects(client, phase);
       };
@@ -918,7 +943,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       statements,
       ...(bookKeywordMatches && {
         bookKeywordMatches,
-        bookKeywordCut: { runtime, revalidateEvidence },
+        bookKeywordCut: {
+          partition,
+          runtime,
+          revalidateEvidence,
+          ownerEpoch,
+          absences,
+          cursors: statements.length ? cursors : [],
+        },
       }),
       async revalidate() {
         return (await revalidateEvidence()) && (await runtimeIsCurrent(runtime));
@@ -978,6 +1010,42 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
 
   type RelationCut = NonNullable<Awaited<ReturnType<typeof prepareMatch>>>;
 
+  async function readBookKeywordClosingRows(
+    phase: BookKeywordSnapshot,
+    cuts: readonly NonNullable<RelationCut['bookKeywordCut']>[],
+  ) {
+    const closingRows: NonNullable<BookKeywordSnapshot['closingRows']> = { cursors: new Map(), selections: new Map() };
+    const absencePages = cuts.filter(({ absences }) => absences.length);
+    if (absencePages.length > 1) {
+      const rows = rowsByHome(
+        await readCursors.run(phase.tx, {
+          partition_no: null,
+          requests: absencePages.flatMap(({ absences }) => absences),
+        }),
+      );
+      for (const { partition, absences } of absencePages) closingRows.cursors.set(absences, rows.get(partition) ?? []);
+    }
+    // Keep the existing per-probe limit. Only homes with the same limit can share a statement.
+    const byLimit = Map.groupBy(
+      cuts.filter(({ cursors }) => cursors.length),
+      ({ cursors }) => selectionLimit(cursors.length),
+    );
+    for (const [propertyLimit, pages] of byLimit) {
+      const inputLimit = pages.reduce((count, cut) => count + cut.cursors.length * propertyLimit, 0);
+      if (pages.length < 2 || inputLimit > 4096) continue;
+      const rows = rowsByHome(
+        (await readProbeBatch.run(phase.tx, {
+          partition_no: null,
+          requests: pages.flatMap(({ cursors }) => cursors),
+          property_limit: propertyLimit,
+          input_limit: inputLimit,
+        })) as SelectedStatement[],
+      );
+      for (const { partition, cursors } of pages) closingRows.selections.set(cursors, rows.get(partition) ?? []);
+    }
+    phase.closingRows = closingRows;
+  }
+
   async function revalidateBookKeywordCuts(
     cuts: readonly RelationCut[],
     deadline: number,
@@ -1001,11 +1069,21 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       pool,
       async (tx) => {
         const phase = bookKeywordPhase(tx);
-        if (sharedOpening)
+        if (sharedOpening) {
           await readBookKeywordHeaders(
             phase,
             cuts.flatMap(({ input }) => input),
           );
+          if (
+            group.length > 1 &&
+            new Set(group.map(({ partition }) => partition)).size === group.length &&
+            group.every(({ partition, ownerEpoch }) => {
+              const home = phase.owners.get(partition);
+              return home?.writeState === 'active' && home.movedTo === null && home.epoch === ownerEpoch;
+            })
+          )
+            await readBookKeywordClosingRows(phase, group);
+        }
         for (const cut of group) if (!(await cut.revalidateEvidence(phase))) return false;
         return true;
       },

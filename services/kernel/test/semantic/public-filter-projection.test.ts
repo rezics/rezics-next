@@ -459,6 +459,8 @@ test('a shared Book keyword opening removes the provisional match read and still
         tag: 0,
         definitions: 0,
         selected: 0,
+        selectedBatches: 0,
+        cursorBatches: 0,
         keywordBases: 0,
         prefix: 0,
         progress: 0,
@@ -479,7 +481,11 @@ test('a shared Book keyword opening removes the provisional match read and still
             }
             if (/FROM core\.partition\s+WHERE partition_no = ANY/.test(sql)) reads.ownerBatches++;
             if (sql.includes('FROM semantic.definition_activation')) reads.definitions++;
-            if (sql === readSelectedProbes['~standard'].query.text) reads.selected++;
+            if (sql === readSelectedProbes['~standard'].query.text) {
+              reads.selected++;
+              if (values[0] === null) reads.selectedBatches++;
+            }
+            if (sql === readRelationCursors['~standard'].query.text && values[0] === null) reads.cursorBatches++;
             if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text'))
               reads.keywordBases++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
@@ -515,10 +521,12 @@ test('a shared Book keyword opening removes the provisional match read and still
       expect(compact.reads.prefix).toBe(0);
       expect(compact.reads.progress).toBe(0);
       expect(compact.reads.rebuild).toBe(0);
-      expect(compact.reads.selected).toBe(3 * subjects.length);
+      expect(compact.reads.selected).toBe(subjects.length + 2);
+      expect(compact.reads.selectedBatches).toBe(subjects.length === 1 ? 0 : 2);
       expect(compact.reads.tag).toBe(3);
       expect(compact.reads.definitions).toBe(3);
-      expect(opened.reads.selected).toBe(2 * subjects.length);
+      expect(opened.reads.selected).toBe(subjects.length + 1);
+      expect(opened.reads.selectedBatches).toBe(subjects.length === 1 ? 0 : 1);
       expect(opened.reads.tag).toBe(2);
       expect(opened.reads.subjectBatches).toBe(subjects.length === 1 ? 0 : 2);
       expect(opened.reads.ownerBatches).toBe(opened.reads.subjectBatches);
@@ -563,6 +571,8 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(mixedOpening.reads.keywordBases).toBe(2);
     expect(mixedOpening.reads.subjectBatches).toBe(2);
     expect(mixedOpening.reads.ownerBatches).toBe(2);
+    expect(mixedOpening.reads.selectedBatches).toBe(1);
+    expect(mixedOpening.reads.cursorBatches).toBe(1);
     expect(mixedOpening.reads.progress).toBe(0);
     expect(mixedOpening.reads.checkouts).toBeLessThan(mixedControl.reads.checkouts);
     expect(mixedOpening.reads.all).toBeLessThan(mixedControl.reads.all);
@@ -610,7 +620,11 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(take(combined.result, mixed, observer, deadline + 1)).toBeUndefined();
     expect(take(combined.result, mixed, observer, deadline, newId(routeOf(tag)!))).toBeUndefined();
     const combinedPage = take(combined.result, mixed)!;
-    expect(await combinedPage.revalidate()).toBe(true);
+    const combinedClose = await observe(() => combinedPage.revalidate());
+    expect(combinedClose.result).toBe(true);
+    expect(combinedClose.reads.selected).toBe(1);
+    expect(combinedClose.reads.selectedBatches).toBe(1);
+    expect(combinedClose.reads.cursorBatches).toBe(1);
 
     const missingRoute = routeOf(missing)!;
     const [missingSubject] = await readRelationSubjects.run(f.db.admin, {
