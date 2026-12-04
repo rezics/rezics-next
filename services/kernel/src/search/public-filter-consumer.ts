@@ -3582,7 +3582,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const joined = await join(q, undefined, m, context, undefined, mixedPage);
       if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
       if (page && (preparedBook || mixedPage))
-        page.capturedCut = { definition: joined.definition, covered: joined.covered, queried: structuredClone(q) };
+        page.capturedCut = {
+          definition: joined.definition,
+          covered: joined.covered,
+          ...(joined.bookRequest && { bookRequest: joined.bookRequest }),
+          queried: structuredClone(q),
+        };
       // An enclosing page starts once, after its complete native plan and cursor
       // boundary are closed. Baseline preparation cannot manufacture that start.
       if (!page) {
@@ -4673,7 +4678,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // The next reserve still compares these exact work bytes with the live
         // observation before dispatch. FINAL reopens every durable child.
         page.completedBookWindow = { execution, window: encodedWindow, work: completedWork };
-        page.capturedCut = { definition: cut.definition, covered: cut.covered, queried: structuredClone(q) };
+        page.capturedCut = {
+          definition: cut.definition,
+          covered: cut.covered,
+          ...(cut.bookRequest && { bookRequest: cut.bookRequest }),
+          queried: structuredClone(q),
+        };
       }
       if (mixed)
         return {

@@ -374,6 +374,15 @@ Access and exact prefix-rank proof, including entrants outside the returned card
 [HTTP receipt](../../../.temp/book-http-focused/book-named-request-route-v2-1.log) ·
 [Shared registration migration](../../../services/kernel/db/semantic/migrations/20261204110500_bind_ranked_book_request_capture.sql)
 
+A sparse first page retains the exact visitor capture when it advances to another
+ranked window under the same publication. The private HTTP fixture used OpenSearch
+to nominate three earlier Books with a wrong tag, a low word count or a missing
+word count. Native current disclosure rejected all three. The refill submitted the
+same visitor predicate and the original last raw sort key, produced the usual first
+result, and its signed continuation returned the remaining matching Book. The
+ordinary Create, publication and withdrawal checks passed in the same fixture.
+[Sparse HTTP receipt](../../../.temp/book-http-focused/named-request-sparse-refill-1.log#L111)
+
 Four ordinary HTTP pages compared the clean FINAL statement under several planner
 settings on their exact sealed transactions. All settings returned the same admitted
 rows. The second custom-plan call took 15.5–22.0 ms. The second generic-plan call
@@ -386,6 +395,22 @@ publication and withdrawal recovery. Three warmed first-page samples spent 6.4�
 in the FINAL SQL. First-use role timings still exceeded 20 ms on some connections.
 [Paired SQL rows and timings](../../../.temp/book-http-focused/clean-final-role-paired-1.log#L98) ·
 [Mounted HTTP receipt](../../../.temp/book-http-focused/clean-final-plan-route-1.log#L180)
+
+On a disposable PostgreSQL replay, a first-window transition completed the same armed
+child, sealed the exact prefix and retired its handed PIT claim in one page revision.
+The split operations used two revisions. Both reached the same live Source FINAL on
+the original observation. Rollback restored the exact charge and handed claim, and a
+moved rank cut withheld completion. One control exhausted an empty window. The other
+consumed one of two ranked originals, released the original request reference and
+retained the observation for a cursor. Both used one outer transaction. Their timing
+prices SQL. A separate check crossed real PostgreSQL transaction boundaries with
+the cursor case. Rollback left the original reservation retryable. After commit and
+a simulated lost reply, the finished original remained readable and neither completion
+operation could claim it twice. The mounted provisional path still needs its own
+request cancellation and process-loss checks.
+[Exhausted terminal receipt](../../../.temp/book-ordinary-settlement/fused-ready-first-window.log) ·
+[Cursor terminal receipt](../../../.temp/book-ordinary-settlement/fused-ready-first-window-cursor.log) ·
+[Commit and reply receipt](../../../.temp/book-ordinary-settlement/fused-ready-first-window-commit-complete.log)
 
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
