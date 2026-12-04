@@ -95,7 +95,7 @@ import { admitHitPayload } from './query-payload.ts';
 import { validateScopeOrderedHit } from './scope-ordered.ts';
 import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
-import { subjectPartition } from './source.ts';
+import { BookAnchorSelectionPending, subjectPartition } from './source.ts';
 import { writeIndexActions } from './write-actions.ts';
 import { createPreparedDiscoveryOutputSegment } from './prepared-discovery-output.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
@@ -6305,9 +6305,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             let recoveredPresentation = false;
             const attempt = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
               const checkBookPresentation = await prepareBookPresentation?.();
-              return commitPageTransaction(page, 'REPEATABLE READ', () =>
-                sealAndObserve(rank, requireStableRank, checkBookPresentation),
-              );
+              try {
+                return await commitPageTransaction(page, 'REPEATABLE READ', () =>
+                  sealAndObserve(rank, requireStableRank, checkBookPresentation),
+                );
+              } catch (error) {
+                if (error instanceof BookAnchorSelectionPending) return error.repair();
+                throw error;
+              }
             };
             const complete = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
               try {

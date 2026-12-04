@@ -13,7 +13,11 @@ import type { BookPageSummaries, SubjectSummary } from '../semantic/summaries.ts
 import { createSemanticCopyWorkEvidencePort } from './composition.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from './discovery.ts';
 import { openPublishedBookCards, prepareBookCardMembership } from './native-bindings.ts';
-import { BookCardPresentationStale, type BookPagePresentationClose } from './public-filter-coverage-page.ts';
+import {
+  BookCardPresentationStale,
+  type BookPageDisclosureCheck,
+  type BookPagePresentationClose,
+} from './public-filter-coverage-page.ts';
 import { boundWorkContexts } from './work-context.ts';
 
 export type BookCardPublicationReader = ((
@@ -34,7 +38,7 @@ type StagedCardPage = Readonly<{
 export type PreparedBookCardOpening = Readonly<{
   kind: 'prepared';
   ids: readonly string[];
-  selection: BookPageSummaries;
+  selection: BookPageSummaries & { retainCandidateClose(check: BookPageDisclosureCheck): void };
   stage(page: DiscoveryPage): {
     close: BookPagePresentationClose;
     afterFinish(page: DiscoveryPage): DiscoveryPage;
@@ -76,10 +80,18 @@ export async function openPreparedBookCardPage(input: {
   if (!prepared) return;
   const summaries = new Map<string, SubjectSummary | null>(prepared.opening.summaries);
   if (lookahead) summaries.set(lookahead, null);
+  let candidateClose: BookPageDisclosureCheck | undefined;
   return {
     kind: 'prepared',
     ids,
-    selection: { summaries, ...(lookahead ? { lookahead } : {}) },
+    selection: {
+      summaries,
+      ...(lookahead ? { lookahead } : {}),
+      retainCandidateClose(check) {
+        if (candidateClose) throw new TypeError('Book candidate close already belongs to this window');
+        candidateClose = check;
+      },
+    },
     stage(page) {
       if (
         !page.hits.every(isBookHit) ||
@@ -100,6 +112,7 @@ export async function openPreparedBookCardPage(input: {
         if (checkLookahead && !membership) return restart();
         const check = await current.prepare();
         return async (client) => {
+          await candidateClose?.(client);
           if (membership && !(await membership(client))) return restart();
           if (!(await check(client))) {
             if (recovered) return restart();

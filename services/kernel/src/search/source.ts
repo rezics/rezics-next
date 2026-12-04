@@ -1,6 +1,7 @@
 import type { FilterQualifier, SpoilerThreshold } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CalendarDate } from '@rezics/filter';
+import type { AccessClient } from '../request/access.ts';
 import type { PublicRatingFigure } from './rating-source.ts';
 import type { CreditSearchIndexProjection, CreditSearchSource } from './credit-search.ts';
 import type { DocumentTextProjection } from './document-text.ts';
@@ -137,6 +138,13 @@ export type SubjectAnchorSnapshot = Readonly<{
   subjects: readonly SubjectAnchor[];
 }>;
 
+/** Run the ordinary selection repair after the caller has released its closing snapshot. */
+export class BookAnchorSelectionPending extends Error {
+  constructor(readonly repair: () => Promise<never>) {
+    super('Book candidate selection is pending');
+  }
+}
+
 /** A page retains its source cuts and complete per-pool authorization until disclosure finishes. */
 export type RetainedRelationFacetPage = Readonly<{
   bounds: readonly Readonly<{ partition: number; probeBatchBound: number }>[];
@@ -152,6 +160,13 @@ export interface SubjectSource {
     ids: readonly string[],
     deadline?: number,
     bookPositions?: BookSourcePositions,
+  ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+  /** Close the retained Book candidates on the caller's native FINAL snapshot. */
+  readBookAnchorsOnSnapshot?(
+    client: AccessClient,
+    ids: readonly string[],
+    deadline: number,
+    bookPositions: BookSourcePositions,
   ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
   /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
   readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;

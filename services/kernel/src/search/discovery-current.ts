@@ -27,6 +27,7 @@ import { currentDiscoveryFilter } from './discovery-filter.ts';
 import type { ConceptFilterExecution } from './concept-browse-statements.ts';
 import { checkHits } from './disclosure/check.ts';
 import { SearchUnavailableError } from './opensearch.ts';
+import type { BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
   matchesSourceAnchorPosition,
   REQUEST_SOURCE_KEYS,
@@ -39,6 +40,7 @@ import type {
   BookSourcePositions,
   IndexedSubject,
   RelationFacetMatch,
+  SubjectAnchorSnapshot,
   SubjectSnapshot,
   SubjectSource,
 } from './source.ts';
@@ -404,7 +406,7 @@ export type BookPageSummaryReader = (
   ids: readonly string[],
   selection: Readonly<{ limit: number; exhausted: boolean }>,
   context: DiscoveryReadContext,
-) => Promise<BookPageSummaries>;
+) => Promise<BookPageSummaries & { retainCandidateClose?(check: BookPageDisclosureCheck): void }>;
 
 type CurrentCandidateContext = DiscoveryReadContext & {
   conceptFilter?: ConceptFilterExecution;
@@ -791,45 +793,68 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       const homes = partitioned(keys);
       const closingBookPositions = new Map([...bookPositions].filter(([partition]) => homes.has(partition)));
       const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
-      const finalAnchors = readAnchors
-        ? await input.admitHomeRead(() =>
-            readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
-          )
-        : undefined;
-      if (readAnchors && finalAnchors?.size !== homes.size) unavailable();
-      await readCandidateHomes(
-        keys,
-        async (partition, group) => {
-          const ids = [...new Set(group.map(({ id }) => id))];
-          const anchors = finalAnchors?.get(partition);
-          if (finalAnchors && !anchors) unavailable();
-          const { position, rows: currentRows } = anchors
-            ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
-            : await readSubjectHome(source, partition, ids);
-          const baseline = snapshots.get(partition)!;
-          if (!matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))) {
-            context.observeSubjectRefusal?.('subject_home_position_changed');
-            throw new SearchOperationError('search_restart_required');
-          }
-          const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
-          for (const id of ids) {
-            const previous = previousRows.get(id);
-            const current = currentRows.get(id);
+      const validateClose = async (
+        finalAnchors: ReadonlyMap<number, SubjectAnchorSnapshot> | undefined,
+        batched: boolean,
+      ) => {
+        if (batched && finalAnchors?.size !== homes.size) unavailable();
+        await readCandidateHomes(
+          keys,
+          async (partition, group) => {
+            const ids = [...new Set(group.map(({ id }) => id))];
+            const anchors = finalAnchors?.get(partition);
+            if (batched && !anchors) unavailable();
+            const { position, rows: currentRows } = anchors
+              ? { position: anchors.position, rows: validateRequestSourceAnchors(anchors, partition, ids) }
+              : await readSubjectHome(source, partition, ids);
+            const baseline = snapshots.get(partition)!;
             if (
-              !previous ||
-              !current ||
-              current.visibility !== 'visible' ||
-              current.redirect !== null ||
-              current.securityRevision !== previous.securityRevision ||
-              current.type !== previous.type
+              !matchesSourceAnchorPosition(anchors ?? { position }, baseline.position, bookPositions.get(partition))
             ) {
-              context.observeSubjectRefusal?.('subject_anchor_changed');
+              context.observeSubjectRefusal?.('subject_home_position_changed');
               throw new SearchOperationError('search_restart_required');
             }
-          }
-        },
-        input.admitHomeRead,
-      );
+            const previousRows = new Map(baseline.subjects.map((subject) => [subject.id, subject]));
+            for (const id of ids) {
+              const previous = previousRows.get(id);
+              const current = currentRows.get(id);
+              if (
+                !previous ||
+                !current ||
+                current.visibility !== 'visible' ||
+                current.redirect !== null ||
+                current.securityRevision !== previous.securityRevision ||
+                current.type !== previous.type
+              ) {
+                context.observeSubjectRefusal?.('subject_anchor_changed');
+                throw new SearchOperationError('search_restart_required');
+              }
+            }
+          },
+          input.admitHomeRead,
+        );
+      };
+      const closeBookAnchors = source.readBookAnchorsOnSnapshot?.bind(source);
+      if (
+        opening?.retainCandidateClose &&
+        closeBookAnchors &&
+        anchorIds.length <= REQUEST_SOURCE_KEYS &&
+        closingBookPositions.size === homes.size &&
+        keys.every(({ kind }) => kind === 'schema:Book')
+      ) {
+        // Keep the entire matched native window, including any undisclosed suffix.
+        // Only the selected prepared-card opening can carry this proof into FINAL.
+        opening.retainCandidateClose(async (client) =>
+          validateClose(await closeBookAnchors(client, anchorIds, context.deadline, closingBookPositions), true),
+        );
+      } else {
+        const finalAnchors = readAnchors
+          ? await input.admitHomeRead(() =>
+              readAnchors(anchorIds, context.deadline, closingBookPositions.size ? closingBookPositions : undefined),
+            )
+          : undefined;
+        await validateClose(finalAnchors, readAnchors !== undefined);
+      }
     }
   }
 }

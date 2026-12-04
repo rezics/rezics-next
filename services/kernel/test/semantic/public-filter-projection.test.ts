@@ -22,7 +22,13 @@ import {
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
 import releaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import installedFloors from '../../src/semantic/public-filter-installed-identity-floors.sql';
-import { createPool, withConnection, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
+import {
+  createPool,
+  withBoundedReadOnlyTransaction,
+  withConnection,
+  withoutQueryAccounting,
+  withQueryAccounting,
+} from '../../src/database/pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { relationSource } from '../../src/semantic/search-relations.ts';
 import readBookKeywordPrefix from '../../src/semantic/search-book-keyword-prefix.sql';
@@ -178,6 +184,11 @@ test('native Book anchors stay current across another qualified birth on the sam
     const first = (await reader.readBookFilterCandidates([id], deadline))!.get(home)!;
     const positions = new Map([[home, { epoch: first.epoch!, position: first.position }]]);
     const before = (await reader.readAnchors([id], deadline, positions)).get(home)!;
+    const borrowed = (ids: readonly string[]) =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) =>
+        (await reader.readBookAnchorsOnSnapshot(client, ids, deadline, positions)).get(home),
+      );
+    expect(await borrowed([id])).toEqual(before);
     const keywords = await relationSource(f.db.pool, f.config.routeKey).prepareBookKeywords([id], [tag], deadline);
     expect(keywords.matches).toEqual([true]);
 
@@ -192,16 +203,19 @@ test('native Book anchors stay current across another qualified birth on the sam
     await f.create('schema:Book', {}, sameHomeKey());
     const born = await f.create('schema:Book', facts, sameHomeKey());
     expect(partitionOf(routeOf(born)!)).toBe(home);
-    expect((await reader.readAnchors([id], deadline, positions)).get(home)).toEqual({
+    const afterBirth = (await reader.readAnchors([id], deadline, positions)).get(home);
+    expect(afterBirth).toEqual({
       ...before,
       position: first.position + 2n,
       bookUnchangedSince: first.position,
     });
+    expect(await borrowed([id])).toEqual(afterBirth);
     expect(await keywords.revalidate()).toBe(true);
 
     const includesBirth = (await reader.readAnchors([id, born], deadline, positions)).get(home)!;
     expect(includesBirth.bookUnchangedSince).toBeUndefined();
     expect(includesBirth.subjects.map(({ id }) => id)).toEqual([id, born]);
+    expect(await borrowed([id, born])).toEqual(includesBirth);
 
     const birthPoint = [home, String(first.position + 2n), SUBJECT_PAGE_DEPENDENCIES_CHANGED];
     const original = await f.db.admin.query<{ data: unknown }>(

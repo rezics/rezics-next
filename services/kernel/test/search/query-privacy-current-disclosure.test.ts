@@ -14,7 +14,10 @@ import { proveKindCount } from '../../src/search/kind-count-proof.ts';
 import { predicateIdentity, selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
 import { compileMatchEvidence } from '../../src/search/match-evidence.ts';
 import { compileText } from '../../src/search/text.ts';
-import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
+import {
+  installPublicFilterCoveragePage,
+  type BookPageDisclosureCheck,
+} from '../../src/search/public-filter-coverage-page.ts';
 import type { PublicDiscoveryConsumerOperations } from '../../src/search/public-filter-consumer-contract.ts';
 import { emptyScopePublicCost } from '../../src/search/scope-ordered.ts';
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
@@ -761,8 +764,49 @@ test('a ranked Book window hydrates through its first usable lookahead and reche
   }
   expect(batches).toEqual([]);
 
-  // Exercise the ordinary service's token and FINAL boundaries with the same ranked proofs.
   advancedAnchor = undefined;
+  hydrated = false;
+  const finalClient = { query: unused };
+  let closeCandidates: BookPageDisclosureCheck | undefined;
+  const closingCount = closingBatches.length;
+  const window = candidates.slice(0, 41);
+  source.readBookAnchorsOnSnapshot = (client, keys, deadline, positions) => {
+    expect(client).toBe(finalClient);
+    expect(keys).toEqual(ids.slice(0, 41));
+    return source.readAnchors!(keys, deadline, positions);
+  };
+  await currentDiscoveryCandidates(mounted, window, filter, bundledRelease, {
+    ...context,
+    initialBookTerms: termsFor(window),
+    allowDefiniteRelationNonmatches: true,
+    bookPage: {
+      remaining: 20,
+      seen: new Set(),
+      retainLookahead: (key) => expect(key.id).toBe(ids[20]),
+      async readSummaries(keys, { limit }) {
+        hydrated = true;
+        const lookahead = keys[limit]!;
+        const summaries = new Map(await original.hydrate(keys.slice(0, limit), context));
+        summaries.set(lookahead, null);
+        return {
+          summaries,
+          lookahead,
+          retainCandidateClose(check) {
+            closeCandidates = check;
+          },
+        };
+      },
+    },
+  });
+  expect(closingBatches).toHaveLength(closingCount);
+  expect(closeCandidates).toEqual(expect.any(Function));
+  await closeCandidates!(finalClient);
+  changed = ids[40];
+  await expect(closeCandidates!(finalClient)).rejects.toMatchObject({ code: 'search_restart_required' });
+  changed = undefined;
+  hydrated = false;
+
+  // Exercise the ordinary service's token and FINAL boundaries with the same ranked proofs.
   const queried = {
     consumer: {
       catalogue: null,
