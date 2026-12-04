@@ -11,16 +11,18 @@ import {
   type BookSummaryPublicationInputs,
 } from './book-summary-publication-inputs.ts';
 import type {
-  CopyWorkListNativeClose,
   CopyWorkListPresentationDependencies,
   CopyWorkListPresentationOptions,
-  CopyWorkListPresentationResult,
   CopyWorkSearchEvidencePort,
 } from './copy-work-reader-port.ts';
 import { fenceKey } from './fences.ts';
-import { openPublishedBookList, prepareBookListPublication } from './list-presentation.ts';
+import { openPublishedBookListPage, prepareBookListPublication } from './list-presentation.ts';
 import { withReadTransaction } from './read.ts';
-import { canBatchSummaryDecisions, prepareSummaryDecisions } from './subject-reading-application.ts';
+import {
+  canBatchSummaryDecisions,
+  prepareSummaryDecisions,
+  sameBookSummarySelections,
+} from './subject-reading-application.ts';
 import type { SubjectSummary, SummaryCoverState } from './summaries.ts';
 
 export type BookCardPublication = Readonly<{
@@ -33,10 +35,7 @@ export type BookCardPublication = Readonly<{
   list: string;
 }>;
 
-async function prepareSummaryClose(
-  deps: CopyWorkListPresentationDependencies,
-  cards: readonly { original: string; summaryInputs: BookSummaryPublicationInputs }[],
-) {
+async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, cards: readonly BookCardPublication[]) {
   const cover = nativeContentLifecycle();
   const ids = [
     ...new Set(
@@ -45,6 +44,7 @@ async function prepareSummaryClose(
       ),
     ),
   ];
+  const subjectHomes = new Map(summaryKeys(ids).map(({ id, partition_no }) => [id, partition_no]));
   const representatives = summaryKeys(
     cards.filter(({ summaryInputs }) => summaryInputs.representatives !== null).map(({ original }) => original),
   );
@@ -67,18 +67,22 @@ async function prepareSummaryClose(
     const current = await readBookSummaryPublicationBasis(client, partitions);
     if (!current) return false;
     const homes = new Map(current.homes.map((home) => [home.partition, home]));
-    for (const { original, summaryInputs } of cards) {
+    const changedBooks: { original: string; label: SubjectSummary['label']; inputs: BookSummaryPublicationInputs }[] =
+      [];
+    const changedEditions: { id: string; media: string | null }[] = [];
+    for (const { original, summary, summaryInputs } of cards) {
       const { basis, edition } = summaryInputs;
       if (current.lineage !== basis.lineage || !isDeepStrictEqual(current.release, basis.release)) return false;
-      const mutable = summaryKeys(edition ? [original, edition] : [original]);
       if (basis.homes.some((old) => homes.get(old.partition)?.epoch !== old.epoch)) return false;
-      if (
-        mutable.some(({ partition_no }) => {
-          const old = basis.homes.find(({ partition }) => partition === partition_no);
-          return old?.revision == null || homes.get(partition_no)?.revision !== old.revision;
-        })
-      )
-        return false;
+      const advanced = (id: string) => {
+        const home = subjectHomes.get(id);
+        const old = basis.homes.find(({ partition }) => partition === home);
+        return old?.revision == null || homes.get(old.partition)?.revision !== old.revision;
+      };
+      // A home clock observes unrelated subjects too. Reprove only a card's
+      // actual selections on this same closing snapshot when its home changes.
+      if (advanced(original)) changedBooks.push({ original, label: summary.label, inputs: summaryInputs });
+      if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
     const selected = await readSummaryRepresentativeSlots(client, representatives);
     const allowed = await decide(client, ids);
@@ -89,6 +93,8 @@ async function prepareSummaryClose(
           inputs.representatives !== null && !isDeepStrictEqual(inputs.representatives, selected.get(original) ?? []),
       )
     )
+      return false;
+    if (!(await sameBookSummarySelections(client, cards[0]!.languages, selected, changedBooks, changedEditions)))
       return false;
     const references = await cover.checkCovers(client, media);
     if (
@@ -154,8 +160,6 @@ export function openPublishedBookCards(
   const { languages = [] } = evidence.validateHitOptions(options);
   const cards: BookCardPublication[] = [];
   const summaries = new Map<string, SubjectSummary>();
-  const facts: CopyWorkListPresentationResult = new Map();
-  const list: CopyWorkListNativeClose[] = [];
   for (const original of originals) {
     const card = publications.get(original);
     if (
@@ -166,26 +170,22 @@ export function openPublishedBookCards(
       !isDeepStrictEqual(card.languages, languages)
     )
       return;
-    const open = openPublishedBookList(deps, [original], options, evidence, card.list);
-    if (!open) return;
     cards.push(card);
-    list.push(open);
     summaries.set(original, structuredClone(card.summary));
-    facts.set(original, open.provisional.get(original)!);
   }
+  const list = openPublishedBookListPage(
+    deps,
+    cards.map(({ original, list: payload }) => ({ originals: [original], payload })),
+    options,
+    evidence,
+  );
+  if (!list) return;
   return {
     summaries,
-    facts,
+    facts: list.provisional,
     async prepare() {
-      const [summary, ...checks] = await Promise.all([
-        prepareSummaryClose(deps, cards),
-        ...list.map((entry) => entry.prepare()),
-      ]);
-      return async (client: AccessClient) => {
-        if (!(await summary(client))) return false;
-        for (const check of checks) if (!(await check(client))) return false;
-        return true;
-      };
+      const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards), list.prepare()]);
+      return async (client: AccessClient) => (await summary(client)) && (await facts(client));
     },
   };
 }

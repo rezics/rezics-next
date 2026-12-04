@@ -402,6 +402,101 @@ function image(row: Row): string | null {
 
 const PUBLICATION_DATE = 'schema:datePublished';
 
+function representativeEdition(row: Row, label: SubjectSummary['label']): string | null {
+  const editions = row.choices
+    .filter((choice) => choice.property === 'rezics:representativeEdition')
+    .map((choice) => choice.statement);
+  const language = (statement: StoredStatement) =>
+    statement.qualifiers?.find((part) => part.property === 'schema:inLanguage');
+  return content(
+    editions.find((statement) => {
+      const qualifier = language(statement);
+      return label !== null && qualifier?.value.type === 'value' && qualifier.value.content === label.language;
+    }) ??
+      editions.find((statement) => !language(statement)) ??
+      editions[0],
+  );
+}
+
+type RepresentativeSlots = ReadonlyMap<string, NonNullable<BookSummaryPublicationInputs['representatives']>>;
+
+async function readSummaryInputRows(
+  client: AccessClient,
+  subjects: ReturnType<typeof summaryKeys>,
+  slots: RepresentativeSlots,
+  {
+    languages,
+    labelLanguages,
+    displayFallback = false,
+    dateTypes = [],
+    publicationDateFor,
+  }: {
+    languages: readonly string[];
+    labelLanguages?: readonly string[] | undefined;
+    displayFallback?: boolean;
+    dateTypes?: string[];
+    publicationDateFor?: ReadonlySet<string> | undefined;
+  },
+) {
+  const proofKeys = labelLanguages === undefined && !displayFallback ? summaryLanguageProofKeys(languages) : [];
+  const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
+  const name = summaryStatementName(subjects.length, proofKeys.length > 0, slots.size > 0, dateTypes.length > 0);
+  const transport = name ? preparedStatementClient(client, query['~standard'].query.text, name) : client;
+  const input = {
+    context_id: GLOBAL_SUBJECT_CONTEXT,
+    subjects: subjects.map((key) => ({
+      ...key,
+      image: slotId(key.id, 'schema:image'),
+      original: slotId(key.id, 'schema:inLanguage'),
+      publication_date: dateTypes.length && publicationDateFor?.has(key.id) ? slotId(key.id, PUBLICATION_DATE) : null,
+      representatives: slots.get(key.id) ?? [],
+    })),
+    publication_date_types: dateTypes,
+  };
+  const found = (
+    proofKeys.length
+      ? await readRequestedLanguageSummaries.run(transport, { ...input, requested_language_keys: proofKeys })
+      : await readSummaries.run(transport, {
+          ...input,
+          bounded_labels: labelLanguages !== undefined,
+          label_languages: [...(labelLanguages ?? [])],
+          display_fallback: displayFallback,
+        })
+  ) as Row[];
+  return new Map(found.map((row) => [row.id, row]));
+}
+
+/** The caller has already checked Access, Definitions and representative slots on this snapshot. */
+export async function sameBookSummarySelections(
+  client: AccessClient,
+  languages: readonly string[],
+  slots: RepresentativeSlots,
+  books: readonly {
+    original: string;
+    label: SubjectSummary['label'];
+    inputs: BookSummaryPublicationInputs;
+  }[],
+  editions: readonly { id: string; media: string | null }[],
+) {
+  const keys = summaryKeys([...books.map(({ original }) => original), ...editions.map(({ id }) => id)]);
+  if (!keys.length) return true;
+  const rows = await readSummaryInputRows(client, keys, slots, { languages });
+  for (const { original, label, inputs } of books) {
+    const row = rows.get(original);
+    if (row?.type !== 'schema:Book') return false;
+    const current = chooseLabel(row.labels, languages, row.original);
+    if (!isDeepStrictEqual(label, current)) return false;
+    const direct = image(row);
+    if (direct ? inputs.representatives !== null || direct !== inputs.media : inputs.representatives === null)
+      return false;
+    if (!direct && representativeEdition(row, current) !== inputs.edition) return false;
+  }
+  return editions.every(({ id, media }) => {
+    const row = rows.get(id);
+    return row !== undefined && image(row) === media;
+  });
+}
+
 function publicationDate(statement: StoredStatement): string | undefined {
   if (statement.qualifiers?.length || statement.value.type !== 'value') return;
   const value = statement.value.content as { timezone?: number; before?: number; after?: number } | null;
@@ -777,7 +872,6 @@ async function projectSummaries(
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
   const partitions = new Set<number>(releaseHome ? [0] : []);
-  const proofKeys = labelLanguages === undefined && !displayFallback ? summaryLanguageProofKeys(languages) : [];
   const dateProperty = deps.release.properties[PUBLICATION_DATE];
   const dateTypes =
     publicationDateFor?.size &&
@@ -801,31 +895,13 @@ async function projectSummaries(
     if (!subjects.length) return rows;
     const slots = await readSummaryRepresentativeSlots(deps.client, subjects);
     if (representativeInputs) for (const [id, selected] of slots) representativeInputs.set(id, selected);
-    const query = proofKeys.length ? readRequestedLanguageSummaries : readSummaries;
-    const name = summaryStatementName(subjects.length, proofKeys.length > 0, slots.size > 0, dateTypes.length > 0);
-    const transport = name ? preparedStatementClient(deps.client, query['~standard'].query.text, name) : deps.client;
-    const input = {
-      context_id: GLOBAL_SUBJECT_CONTEXT,
-      subjects: subjects.map((key) => ({
-        ...key,
-        image: slotId(key.id, 'schema:image'),
-        original: slotId(key.id, 'schema:inLanguage'),
-        publication_date: dateTypes.length && publicationDateFor?.has(key.id) ? slotId(key.id, PUBLICATION_DATE) : null,
-        representatives: slots.get(key.id) ?? [],
-      })),
-      publication_date_types: dateTypes,
-    };
-    const found = (
-      proofKeys.length
-        ? await readRequestedLanguageSummaries.run(transport, { ...input, requested_language_keys: proofKeys })
-        : await readSummaries.run(transport, {
-            ...input,
-            bounded_labels: labelLanguages !== undefined,
-            label_languages: [...(labelLanguages ?? [])],
-            display_fallback: displayFallback,
-          })
-    ) as Row[];
-    const byId = new Map(found.map((row) => [row.id, row]));
+    const byId = await readSummaryInputRows(deps.client, subjects, slots, {
+      languages,
+      labelLanguages,
+      displayFallback,
+      dateTypes,
+      publicationDateFor,
+    });
     for (const { id } of subjects) {
       const row = byId.get(id);
       if (row && (await deps.authorize(deps.client, id, batch))) rows.set(id, row);
@@ -857,22 +933,8 @@ async function projectSummaries(
       continue;
     }
     if (!creativeWork) continue;
-    const editions = row.choices
-      .filter((choice) => choice.property === 'rezics:representativeEdition')
-      .map((choice) => choice.statement);
-    const language = (statement: StoredStatement) =>
-      statement.qualifiers?.find((part) => part.property === 'schema:inLanguage');
-    const selected =
-      editions.find((statement) => {
-        const qualifier = language(statement);
-        return label !== null && qualifier?.value.type === 'value' && qualifier.value.content === label.language;
-      }) ??
-      editions.find((statement) => !language(statement)) ??
-      editions[0];
-    if (selected) {
-      const edition = content(selected);
-      if (edition) representatives.set(row.id, edition);
-    }
+    const edition = representativeEdition(row, label);
+    if (edition) representatives.set(row.id, edition);
   }
   // The first attempt may be a bounded planning read. Release it before
   // preparing the newly addressed edition keys; re-read and compare the exact

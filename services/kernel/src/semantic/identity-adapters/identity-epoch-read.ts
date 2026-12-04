@@ -467,6 +467,48 @@ export async function observeListIdentityMappingsInSnapshot(
   )(client);
 }
 
+/** Read the union once and return the same evidence each original group would have observed. */
+export async function observeListIdentityMappingGroupsInSnapshot(
+  client: Pick<PoolClient, 'query'>,
+  groups: readonly (readonly string[])[],
+) {
+  if (identitySourceSupportJob()) return;
+  const combined = [...new Set(groups.flat())];
+  if (!combined.length) return groups.map(() => ({ basis: null, mappings: [] as IdentityMapping[] }));
+  let evidence: IdentityMappingEvidence | undefined;
+  const all = await observeListIdentityMappingsInSnapshot(client, combined, (value) => {
+    evidence = value;
+  });
+  if (!evidence) return;
+  const captured = evidence;
+  const byId = new Map(combined.map((id, index) => [id, all.mappings[index]!]));
+  return groups.map((ids) => {
+    if (!ids.length) return { basis: null, mappings: [] as IdentityMapping[] };
+    const requested = new Set(ids);
+    const sourceHomes = new Set(ids.map((id) => partitionOf(routeOf(id)!)));
+    const sourceRows = captured.sourceRows.filter(({ subject_id }) => requested.has(subject_id));
+    const controlHomes = new Set(
+      sourceRows.flatMap(({ original, control_partition, control_group }) =>
+        original && control_group && control_partition !== null ? [control_partition] : [],
+      ),
+    );
+    // The Source lookup matches mapping.original to subject_id. Group points
+    // retain that exact original even when several keys share one terminal.
+    const currentRows = captured.currentRows.filter(({ requested_original }) => requested.has(requested_original));
+    const bindings = new Set(currentRows.map(({ partition_no, terminal }) => `${partition_no}/${terminal}`));
+    const basis = comparableIdentityEvidence({
+      sourceOwners: captured.sourceOwners.filter(({ partition_no }) => sourceHomes.has(partition_no)),
+      sourceRows,
+      controlOwners: captured.controlOwners.filter(({ partition_no }) => controlHomes.has(partition_no)),
+      pendingRows: captured.pendingRows.filter(({ partition_no, terminal }) =>
+        bindings.has(`${partition_no}/${terminal}`),
+      ),
+      currentRows,
+    });
+    return { basis, mappings: ids.map((id) => byId.get(id)!) };
+  });
+}
+
 /** One observation for a caller that compares complete native evidence again before publication. */
 export async function observeIdentityMappingsForRecheck(pool: Pool, originals: readonly string[]) {
   const capabilities = nativeIdentityCapabilities();
