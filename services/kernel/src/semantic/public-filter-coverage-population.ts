@@ -165,6 +165,12 @@ const cleanDiscoveryResumeStart = populationRoles(
     "AND b.bootstrap=$7::uuid AND b.snapshot_kind='pit' AND b.state='adopted'",
   ),
 ).start;
+const cleanDiscoveryOpeningStart = cleanDiscoveryResumeStart
+  .replace('b.coverage_publication,r.consumer\n      ) proof', 'b.coverage_publication,r.consumer,true\n      ) proof')
+  .replace(
+    'AND c.after_home=4096 AND c.population_protocol=1',
+    'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',
+  );
 const cleanStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
@@ -172,13 +178,13 @@ const cleanStableBookPopulationFinal = discoveryRankFinal(
 );
 const cleanDiscoveryResumes = new WeakMap<
   PublicFilterConsumerContext,
-  Readonly<{ pool: Pool; queried: string; bootstrap: string }>
+  Readonly<{ pool: Pool; queried: string; bootstrap: string; namedOpening?: true }>
 >();
 
 /** The immutable Source cut selects a plan. START still reads current coverage on its own snapshot. */
 export function retainCleanDiscoveryResume(
   context: PublicFilterConsumerContext,
-  cut: Readonly<{ pool: Pool; queried: string; bootstrap: string }>,
+  cut: Readonly<{ pool: Pool; queried: string; bootstrap: string; namedOpening?: true }>,
 ): void {
   cleanDiscoveryResumes.set(context, cut);
 }
@@ -798,7 +804,9 @@ async function readPopulations(
     const role = final ? 'final' : 'start';
     const sql = (
       cleanResume
-        ? cleanDiscoveryResumeStart
+        ? cleanResume.namedOpening
+          ? cleanDiscoveryOpeningStart
+          : cleanDiscoveryResumeStart
         : handedOff
           ? handedOffDiscoveryStart
           : publication
@@ -830,7 +838,9 @@ async function readPopulations(
     dispatched = true;
     const query = {
       name: cleanResume
-        ? 'semantic_privacy_discovery_clean_resume_start_v1'
+        ? cleanResume.namedOpening
+          ? 'semantic_privacy_discovery_named_opening_start_v1'
+          : 'semantic_privacy_discovery_clean_resume_start_v1'
         : handedOff
           ? 'semantic_privacy_discovery_handed_off_start_v2'
           : publication

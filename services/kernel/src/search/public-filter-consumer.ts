@@ -1539,6 +1539,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   }>;
   type FirstWindowClaim = Readonly<{ registration: string; bootstrap: string; previous: string; encoded: string }>;
   type DeferredBookWindow = Readonly<{ completion: WindowCompletion; claim: FirstWindowClaim }>;
+  type FirstBookReservation = Readonly<{ execution: string; size: number; encoded: string; registration: string }>;
   type Page = {
     context: PublicFilterConsumerContext;
     ownsCapture: boolean;
@@ -1549,6 +1550,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     bookRankRequestCapture?: string;
     bookRankContinuation?: true;
     firstBookHandoff?: Readonly<{ transfer: FreshPitTransfer; previous: string }>;
+    firstBookReservation?: FirstBookReservation;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'> & {
       queried: PublicFilterQueriedObservation;
       adoptedWork?: string;
@@ -1783,12 +1785,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     previous: string,
     adopted: string,
     firstWindow?: Readonly<{ execution: string; size: number; work: ConsumerWork }>,
+    retainingClient?: PoolClient,
   ) {
     const id = randomUUID();
-    const started = await commitPageTransaction(page, 'REPEATABLE READ', () =>
+    const start = () =>
       withPublicFilterCoverageStart(page.context, id, async () => {
         const moved = await transfer(q, previous, adopted, {
           context: page.context,
+          ...(retainingClient && { freshStart: true as const }),
           async plan(cost) {
             page.m.takePreparation({ cost });
             page.m.cost.frontierWrites += 2;
@@ -1824,8 +1828,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           page.roleClient,
         );
         return { start: observed.start, reserved };
-      }),
-    );
+      });
+    let started: Awaited<ReturnType<typeof start>>;
+    if (retainingClient) {
+      page.roleClient = retainingClient;
+      try {
+        started = await withPublicFilterRoleClient(page.context, config.pool, retainingClient, start);
+      } finally {
+        delete page.roleClient;
+      }
+    } else started = await commitPageTransaction(page, 'REPEATABLE READ', start);
     page.id = id;
     page.queried = q;
     page.start = started.start;
@@ -2867,6 +2879,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       'adopt' | 'transfer' | 'withdrawnDiscoveryBooks'
     > & {
       bootstrap: PublicSourceBootstrap;
+      reserveFirstBookWindow?: true;
       admitPhysicalOpen?: () => Promise<(() => void) | undefined>;
       admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
     },
@@ -2999,6 +3012,48 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const retainRankedPageUse =
         page?.ownsCapture && rankRequired && freshPit?.transfer && freshPit.withdrawnDiscoveryBooks === undefined;
       const rankedOpen = rankRequired && work.independentPit ? freshPit?.admitRankedOpen : undefined;
+      const request = recovery.bootstrap.bookRequest;
+      const transfer = freshPit?.transfer;
+      let reservation: FirstBookReservation | undefined;
+      let custodyCharge: CustodyCost | undefined;
+      const reserveFirstWindow =
+        page && freshPit?.reserveFirstBookWindow && retainRankedPageUse && rankedOpen && request && transfer
+          ? async (
+              client: PoolClient,
+              queried: PublicFilterQueriedObservation,
+              use: CustodyUse,
+              retainedWork: string,
+              costThroughCommit: CustodyCost,
+            ) => {
+              custodyCharge = costThroughCommit;
+              m.take({ cost: costThroughCommit });
+              const plan = request.capture;
+              const pageSize = plan.pageSize ?? plan.size;
+              if (
+                plan.after ||
+                !Number.isInteger(plan.size) ||
+                plan.size < 1 ||
+                plan.size > Math.min(200, 2 * pageSize + 1)
+              )
+                throw new ConsumerFailure('observation_lost');
+              const size = Math.min(101, plan.size);
+              const execution = randomUUID();
+              const adopted = { ...work, queried, adopted: true };
+              const encoded = await startHandedOffPage(
+                page,
+                use,
+                queried,
+                Math.min(600, 6 * pageSize + 3),
+                transfer,
+                retainedWork,
+                boundedWork(adopted),
+                { execution, size, work: adopted },
+                client,
+              );
+              if (!encoded) throw new ConsumerFailure('observation_lost');
+              reservation = { execution, size, encoded, registration: work.registration.id };
+            }
+          : undefined;
       const retained = await custody.openPit(
         {
           registration: work.registration,
@@ -3017,6 +3072,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               retained: (queried) => boundedWork({ ...work, queried }),
               ...(recovery.bootstrap.bookRequest && { bookRequestCapture: recovery.bootstrap.bookRequest.encoded }),
               ...(rankedOpen && { rankedOpen }),
+              ...(reserveFirstWindow && { reserveFirstWindow }),
             }
           : undefined,
       );
@@ -3025,7 +3081,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page.use = retained.rankedPageUse;
         if (retained.bookRankCut) page.bookRankCut = retained.bookRankCut;
       }
-      m.take(retained);
+      if (custodyCharge) {
+        const remaining = { ...retained.cost };
+        for (const key of Object.keys(remaining) as (keyof CustodyCost)[])
+          remaining[key] = Math.max(0, remaining[key] - custodyCharge[key]);
+        m.take({ cost: remaining });
+      } else m.take(retained);
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
       if (work.bootstrap.snapshot === 'prepared') work.materializing = retained.queried;
       else work.queried = retained.queried;
@@ -3042,6 +3103,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // A lost reply leaves custody uncertain. Only an observed CAS loss proves this PIT is ours to close.
         if (!work.independentPit && error instanceof LostWorkUpdate) retireUndelivered(retained.queried, false);
         throw error;
+      }
+      if (page && reservation && request) {
+        page.firstBookReservation = reservation;
+        page.capturedCut = {
+          definition: recovery.bootstrap.definition,
+          covered: recovery.bootstrap.covered,
+          bookRequest: request,
+          queried: structuredClone(retained.queried),
+        };
+        markUnpublishedIndependentPit(retained.queried);
+        return { status: 'captured', queried: retained.queried, repair: job, cost: m.cost };
       }
     }
     if (work.materializing && !work.queried) {
@@ -3762,6 +3834,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page?: Page,
     publication?: Readonly<{ job: string; consumer: PublicFilterConsumer }>,
     preparationMeter?: Meter,
+    selectBookFirstWindow = false,
   ): Promise<PublicFilterConsumerCapture> {
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
@@ -3841,6 +3914,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             bootstrap: named.bootstrap,
             adopt: fresh.adopt,
             transfer: fresh.transfer,
+            ...(selectBookFirstWindow &&
+              config.discoveryBookView &&
+              !config.discoveryPreparation &&
+              canCommitPopulationRole(mixedPage) && { reserveFirstBookWindow: true as const }),
             admitRankedOpen: async () => {
               if (!undispatchedRank) return;
               undispatchedRank = undefined;
@@ -4408,7 +4485,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const captured = mixed ? page?.capturedCut : undefined;
       const retainedCut = captured && isDeepStrictEqual(captured.queried, q) ? captured : undefined;
       const firstBookHandoff = page?.firstBookHandoff;
+      const firstBookReservation = page?.firstBookReservation;
       if (firstBookHandoff && (!retainedCut?.adoptedWork || prefix || page?.id !== null))
+        return m.unavailable('observation_lost');
+      if (firstBookReservation && (!deferBookFirstWindow || !retainedCut?.bookRequest || prefix || !page?.start))
         return m.unavailable('observation_lost');
       const completed = page?.completedBookWindow;
       const localRefill =
@@ -4438,7 +4518,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             { consumer: q.consumer, job: q.snapshot.observation },
             m,
             page,
-            (page?.rounds === 0 && prefix === undefined ? retainedCut?.adoptedWork : undefined) ?? enrolledWork,
+            firstBookReservation?.encoded ??
+              (page?.rounds === 0 && prefix === undefined ? retainedCut?.adoptedWork : undefined) ??
+              enrolledWork,
           );
       const { work } = loaded;
       if (
@@ -4469,7 +4551,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         throw new TypeError('Invalid retained refill size');
       // The first direct window funds at most a full public page and its lookahead.
       // A sparse page can still refill under its original round and raw-candidate ceilings.
-      const size = page && !preparedMixed && page.rounds === 0 ? Math.min(101, requestedSize) : requestedSize;
+      const size =
+        page && !preparedMixed && (page.rounds === 0 || firstBookReservation)
+          ? Math.min(101, requestedSize)
+          : requestedSize;
+      if (firstBookReservation && (firstBookReservation.size !== size || work.rounds !== 1 || work.charged !== size))
+        return m.unavailable('observation_lost');
       let after = 'purpose' in plan ? undefined : plan.after;
       let reused: RetainedWindow['raw'] = [];
       if (prefix) {
@@ -4504,7 +4591,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         reused = previous.raw.slice(prefix.consumed);
         after = prefix.consumed === 0 ? previous.before : previous.raw[prefix.consumed - 1]!.sort;
       }
-      if ((page?.rounds ?? work.rounds) >= 3 || size > allowance - (page?.charged ?? work.charged)) return preparing();
+      if (
+        !firstBookReservation &&
+        ((page?.rounds ?? work.rounds) >= 3 || size > allowance - (page?.charged ?? work.charged))
+      )
+        return preparing();
       const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
       // Booking the engine window precedes the combined Book index admission.
       // Windows entirely covered by retained rows still check the physical cut.
@@ -4514,7 +4605,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           : undefined;
       const reserveAtStart =
         rankedBook && page && restoringMixed && page.bookRankContinuation && canCommitPopulationRole(page);
-      if (page && !firstBookHandoff && !reserveAtStart) {
+      if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart) {
         await beginPage(page, q, use, prefix, previousEncoded, allowance, restoring);
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
@@ -4522,12 +4613,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
       if (!rankedBook) await physical(q, m, context);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
-      const execution = randomUUID();
+      const execution = firstBookReservation?.execution ?? randomUUID();
       let encoded: string;
       if (page) {
         const reserve = (client?: PoolClient) =>
           reservePage(page, use!, execution, prefix, size, work, loaded.encoded, engine, client);
-        if (firstBookHandoff) {
+        if (firstBookReservation) {
+          if (!rankedBook) return m.unavailable('observation_lost');
+          await confirmBookFirstWindow(rankedBook, page, q, use!, execution);
+          encoded = firstBookReservation.encoded;
+        } else if (firstBookHandoff) {
           if (!rankedBook) return m.unavailable('observation_lost');
           const reserved = await startHandedOffPage(
             page,
@@ -4735,6 +4830,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             )
               page.deferredBookWindow = { completion, claim };
             else await completePage(page, completion, claim);
+            delete page.firstBookReservation;
             completedWork = nextWork;
           } catch (error) {
             // Keep the engine result if only the claim write failed. Even after a lost
@@ -5772,17 +5868,36 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         return result;
       });
     }
+    function capturePage(
+      plan: PublicCanonicalCaptureInput,
+      snapshot: 'pit' | 'prepared',
+      selectBookFirstWindow = false,
+    ) {
+      return run(async () => {
+        if (page.id !== null || page.queried !== null) throw new ConsumerFailure('observation_lost');
+        const result = await capturePlan(plan, snapshot, context, page, undefined, undefined, selectBookFirstWindow);
+        if (result.status === 'captured') page.queried = result.queried;
+        else page.failed = true;
+        return result;
+      });
+    }
+    async function failPage(measured = page.m) {
+      if (page.finished || !page.id || !page.queried) return;
+      const home = locatorHome(page.queried.snapshot.observation);
+      // Keep the child and its charge even if the engine reply was lost.
+      await pageSql(
+        { m: measured },
+        { points: 1, keys: 2, writes: 1 },
+        `UPDATE search.public_filter_coverage_page SET state='failed',revision=revision+1,work=$3
+         WHERE (partition_no,id)=($1,$2) AND state IN ('planned','open','sealed') RETURNING id`,
+        () => [home, page.id, encodePageWork(page.m.cost)],
+      );
+    }
     return {
       failure: (error: unknown) => failure(error, page.m),
       captureWitness: () => page.captureWitness,
-      capture: (plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared') =>
-        run(async () => {
-          if (page.id !== null || page.queried !== null) throw new ConsumerFailure('observation_lost');
-          const result = await capturePlan(plan, snapshot, context, page);
-          if (result.status === 'captured') page.queried = result.queried;
-          else page.failed = true;
-          return result;
-        }),
+      capture: capturePage,
+      captureBookFirstWindow: (plan: PublicCanonicalCaptureInput) => capturePage(plan, 'pit', true),
       query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
@@ -6136,22 +6251,43 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (disposal) return disposal;
         page.disposed = true;
         return (disposal = (async () => {
+          if (page.firstBookReservation && page.queried) {
+            const original = {
+              registration: page.firstBookReservation.registration,
+              bootstrap: page.queried.snapshot.observation,
+            };
+            const cleanup = { deadline: Date.now() + 5_000 };
+            const measured = meter(cleanup);
+            try {
+              await failPage(measured);
+            } finally {
+              page.m.add(measured.cost);
+              try {
+                if (page.use) {
+                  page.m.add((await custody.release(page.use, cleanup)).cost);
+                  page.use = null;
+                }
+              } finally {
+                delete page.firstBookReservation;
+                page.m.add(
+                  await retireServingPitClaim(
+                    config.pool,
+                    config.search,
+                    target.replace(/discovery-g[1-9][0-9]*$/, ''),
+                    cleanup,
+                    original,
+                  ),
+                );
+              }
+            }
+            return;
+          }
           if (page.deferredBookWindow) {
             await abandonDeferredBookWindow(page, page.deferredBookWindow);
             return;
           }
           try {
-            if (!page.finished && page.id) {
-              // A lost result retains pending and every attempted child. Cleanup
-              // never clears an uncertain dispatch, extends time or grants coverage.
-              await pageSql(
-                page,
-                { points: 1, keys: 2, writes: 1 },
-                `UPDATE search.public_filter_coverage_page SET state='failed',revision=revision+1,work=$3
-             WHERE (partition_no,id)=($1,$2) AND state IN ('planned','open','sealed') RETURNING id`,
-                () => [locatorHome(page.queried!.snapshot.observation), page.id, encodePageWork(page.m.cost)],
-              );
-            }
+            await failPage();
           } finally {
             if (page.use) {
               await releaseUse(page.use, context, page.m);

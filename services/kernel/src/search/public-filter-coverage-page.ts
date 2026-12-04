@@ -42,6 +42,8 @@ export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
  */
 export type PublicFilterCoveragePage = Readonly<{
   capture(plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared'): Promise<PublicFilterConsumerCapture>;
+  /** This mounted caller has selected an original first window and will query it on this page. */
+  captureBookFirstWindow?(plan: PublicCanonicalCaptureInput): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
   query(
     queried: PublicFilterQueriedObservation,
@@ -242,7 +244,7 @@ export async function withPublicFilterRoleClient<T>(
 export function publicFilterRoleClient(
   context: PublicFilterConsumerContext,
   pool: Pool,
-  isolation?: 'REPEATABLE READ',
+  isolation?: 'READ COMMITTED' | 'REPEATABLE READ',
 ): PoolClient | undefined {
   const lease = roleClients.get(context);
   return lease?.pool === pool && (isolation === undefined || lease.isolation === isolation) ? lease.client : undefined;

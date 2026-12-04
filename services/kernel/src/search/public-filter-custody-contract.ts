@@ -221,6 +221,14 @@ export interface PublicFilterCustody {
       bookRequestCapture?: string;
       retained(queried: PublicFilterQueriedObservation): string;
       rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
+      /** Run the selected first-window role before acknowledging this original PIT's retention. */
+      reserveFirstWindow?(
+        client: PoolClient,
+        queried: PublicFilterQueriedObservation,
+        use: CustodyUse,
+        retainedWork: string,
+        costThroughCommit: CustodyCost,
+      ): Promise<void>;
     }>,
   ): Promise<CustodyRetained | CustodyFailure>;
   /** Immutable SQL prepared input owned by this observation, not a mutable cache or population proof. */

@@ -2160,6 +2160,8 @@ export function createPublicFilterCustody(
       if (rankedOpen) requireValue(requireBookRank && !admitPhysicalOpen);
       if (trackBookRank) requireValue(input.claim !== undefined);
       if (input.retainRankedPageUse) requireValue(requireBookRank);
+      const reserveFirstWindow = claimWork?.reserveFirstWindow;
+      if (reserveFirstWindow) requireValue(input.retainRankedPageUse && rankedOpen && claimWork?.bookRequestCapture);
       if (input.claim !== undefined) {
         requireValue(
           input.registration.partition === 0 &&
@@ -2373,14 +2375,43 @@ export function createPublicFilterCustody(
                 return result;
               };
               const writeReadCommitted = () => transaction(shared, write, 'BEGIN ISOLATION LEVEL READ COMMITTED');
-              const saved = rankedPageUse
-                ? await write(pool).catch((error: unknown) => {
-                    // This guard fires before the native lock or any write.
-                    if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'PFT01')
-                      throw error;
-                    return writeReadCommitted();
-                  })
-                : await writeReadCommitted();
+              const saved = reserveFirstWindow
+                ? await transaction(
+                    shared,
+                    async (client) => {
+                      const result = await write(client);
+                      const retained = result.rows[0];
+                      if (
+                        !rankedPageUse ||
+                        !retainedWork ||
+                        result.rowCount !== 1 ||
+                        retained?.id !== q.snapshot.observation ||
+                        retained.reference_token !== rankedPageUse.token
+                      )
+                        throw new Failure('binding_mismatch');
+                      const quiet = retained.rank_history_used === false ? historyKeys : 0;
+                      // Charge the work already done and fund the successful
+                      // COMMIT before the continuation persists the page work.
+                      await reserveFirstWindow(client, q, rankedPageUse, retainedWork, {
+                        ...shared,
+                        inputKeys: shared.inputKeys - quiet,
+                        dependencyPoints: shared.dependencyPoints - quiet,
+                        rows: shared.rows - quiet,
+                        statements: shared.statements + 1,
+                        bytes: shared.bytes + Buffer.byteLength('COMMIT') + 2 * treeByteLength([]),
+                      });
+                      return result;
+                    },
+                    'BEGIN ISOLATION LEVEL READ COMMITTED',
+                  )
+                : rankedPageUse
+                  ? await write(pool).catch((error: unknown) => {
+                      // This guard fires before the native lock or any write.
+                      if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'PFT01')
+                        throw error;
+                      return writeReadCommitted();
+                    })
+                  : await writeReadCommitted();
               // Refund only the confirmed quiet members. A refusal or an uncertain
               // commit keeps the reserved cost of the attempted proof.
               if (historyKeys) {
@@ -2393,22 +2424,24 @@ export function createPublicFilterCustody(
               return saved;
             };
             attemptedRetention = true;
-            const group = bookRows(
-              'retain',
-              JSON.stringify([
-                'serving',
-                consumer.physicalTarget,
-                consumer.incarnation,
-                Boolean(rankedPageUse),
-                scopedRank,
-                allowRankHistory,
-              ]),
-              item.observation,
-              item,
-              meter,
-              persist,
-              writesPerRow,
-            );
+            const group =
+              !reserveFirstWindow &&
+              bookRows(
+                'retain',
+                JSON.stringify([
+                  'serving',
+                  consumer.physicalTarget,
+                  consumer.incarnation,
+                  Boolean(rankedPageUse),
+                  scopedRank,
+                  allowRankHistory,
+                ]),
+                item.observation,
+                item,
+                meter,
+                persist,
+                writesPerRow,
+              );
             const saved = group ? await group : (await persist([item], meter)).rows[0];
             if (!saved || (rankedPageUse && saved.reference_token !== rankedPageUse.token))
               throw new Failure('binding_mismatch');
@@ -2482,8 +2515,22 @@ export function createPublicFilterCustody(
                 if (rankedPageUse && attemptedRetention) {
                   const outcome = await inspectFailedRankedOpen(retirement, input.registration.id, q);
                   if (outcome === 'retained') {
-                    const closed = await api.closeObservation(q, search, cleanup, rankedPageUse);
-                    addCost(retirement, closed.cost);
+                    if (reserveFirstWindow) {
+                      addCost(retirement, (await api.release(rankedPageUse, cleanup)).cost);
+                      addCost(
+                        retirement,
+                        await retireServingPitClaim(
+                          pool,
+                          search,
+                          q.consumer.physicalTarget.replace(/discovery-g[1-9][0-9]*$/, ''),
+                          cleanup,
+                          { registration: input.registration.id, bootstrap: claim },
+                        ),
+                      );
+                    } else {
+                      const closed = await api.closeObservation(q, search, cleanup, rankedPageUse);
+                      addCost(retirement, closed.cost);
+                    }
                     return;
                   }
                   if (outcome !== 'unretained') return;

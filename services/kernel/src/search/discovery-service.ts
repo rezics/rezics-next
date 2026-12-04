@@ -617,8 +617,22 @@ function executeDiscoverySearch(
           terminal.generation !== terminalDirectory.generation)
       )
         throw new ProblemError('search_restart_required');
+      const bookView = isBookViewRequest(request);
       if (!observationOpened && !terminal) {
-        const captured = await coverage.capture(nativePlan, 'pit');
+        const selectedBookWindow =
+          bookView &&
+          !request.cursor &&
+          kindPhysical === undefined &&
+          !spacePopulation &&
+          !admitted.collectionDirectory &&
+          admitted.kindCountLeaf === undefined &&
+          admitted.text !== undefined &&
+          admitted.textField === undefined &&
+          admitted.sort === 'relevance' &&
+          coverage.queryBookFirstWindow;
+        const captured = await (selectedBookWindow && coverage.captureBookFirstWindow
+          ? coverage.captureBookFirstWindow(nativePlan)
+          : coverage.capture(nativePlan, 'pit'));
         if (captured.status === 'preparing') {
           await prepare(captured.repair);
           throw ready();
@@ -648,7 +662,6 @@ function executeDiscoverySearch(
       let finalCurrent: (() => Promise<boolean>) | undefined;
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
-      const bookView = isBookViewRequest(request);
       const currentRows = (
         candidates: readonly DiscoveryEngineHit[],
         bookTerms?: DiscoveryEngineResult['bookTerms'],

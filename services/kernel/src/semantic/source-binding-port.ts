@@ -212,7 +212,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
   coverageRoleClient?(
     context: PublicFilterConsumerContext,
     pool: Pool,
-    isolation?: 'REPEATABLE READ',
+    isolation?: 'READ COMMITTED' | 'REPEATABLE READ',
   ): PoolClient | undefined;
   coverageStart(context: PublicFilterConsumerContext): string | null;
   bookRankFinalCuts?(

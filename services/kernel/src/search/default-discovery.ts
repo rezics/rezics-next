@@ -523,20 +523,27 @@ export function createDefaultDiscoverySearch(
             opened = openPublicFilterCoveragePage(operations, nativeContext);
             return opened;
           })());
+        const capture = async (
+          plan: Parameters<PublicFilterCoveragePage['capture']>[0],
+          snapshot: 'pit' | 'prepared',
+          selected = false,
+        ) => {
+          const native = await open();
+          const result = await (selected && native.captureBookFirstWindow
+            ? native.captureBookFirstWindow(plan)
+            : native.capture(plan, snapshot));
+          config.observeServing?.({
+            generation,
+            generationState: activeGeneration.state,
+            stage: 'capture',
+            result: 'reason' in result ? result.reason : result.status,
+            captureRole: enrollmentOnly ? 'enrollment' : 'serving',
+            witness: native.captureWitness?.(),
+          });
+          return result;
+        };
         return {
-          async capture(plan, snapshot) {
-            const native = await open();
-            const result = await native.capture(plan, snapshot);
-            config.observeServing?.({
-              generation,
-              generationState: activeGeneration.state,
-              stage: 'capture',
-              result: 'reason' in result ? result.reason : result.status,
-              captureRole: enrollmentOnly ? 'enrollment' : 'serving',
-              witness: native.captureWitness?.(),
-            });
-            return result;
-          },
+          capture,
           query: async (queried, refill) => (await open(queried)).query(queried, refill),
           async queryDiscovery(queried, refill) {
             const result = await (await open(queried)).queryDiscovery(queried, refill);
@@ -544,6 +551,8 @@ export function createDefaultDiscoverySearch(
             return result;
           },
           ...(mountedBookDisclosure && {
+            captureBookFirstWindow: (plan: Parameters<PublicFilterCoveragePage['capture']>[0]) =>
+              capture(plan, 'pit', true),
             async queryBookFirstWindow(queried: PublicFilterQueriedObservation) {
               const native = await open(queried);
               const result = await (native.queryBookFirstWindow?.(queried) ?? native.queryDiscovery(queried));

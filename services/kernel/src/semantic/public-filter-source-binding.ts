@@ -802,6 +802,7 @@ export type FreshPitTransfer = (
   adoptedWork: string,
   page?: Readonly<{
     context: PublicFilterConsumerContext;
+    freshStart?: true;
     plan(handoffCost: PublicFilterCost): Promise<void>;
   }>,
 ) => Promise<
@@ -1264,6 +1265,11 @@ export const handoffCleanDiscoveryBookPitForPage = returnDiscoveryBookHandoffCov
         AND i.physical_target ~ 'discovery-g[1-9][0-9]*$'
         AND i.book_definition`,
   ),
+);
+const handoffCleanDiscoveryBookForFreshStart = handoffServingPit.replace(
+  handoffCurrentPopulation,
+  () => `SELECT NULL::integer AS tag_change_keys
+    WHERE b.book_withdrawals IS NULL AND i.book_definition AND i.physical_target ~ 'discovery-g[1-9][0-9]*$'`,
 );
 const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
   CROSS JOIN LATERAL (${currentDiscoveryBookWithdrawalCoverage(
@@ -4012,10 +4018,14 @@ export function createNativePublicFilterSourceBinding(
           const receiptCost = scopedWithdrawal ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS : 0;
           const transfer: FreshPitTransfer = async (queried, previousWork, adoptedWork, page) => {
             const q = structuredClone(queried);
-            const client = page && ports.search.coverageRoleClient?.(page.context, pool, 'REPEATABLE READ');
+            const freshStart = page?.freshStart === true;
+            const client =
+              page &&
+              ports.search.coverageRoleClient?.(page.context, pool, freshStart ? 'READ COMMITTED' : 'REPEATABLE READ');
             const pageId = page && ports.search.coverageStart(page.context);
             if (page && (!mixed || !client || !pageId || page.context.deadline !== deadline))
               return fail('binding_mismatch');
+            if (freshStart && (scopedWithdrawal || !bootstrap.bookRequest)) return fail('binding_mismatch');
             const settled = await run({ deadline }, async (cost, store) => {
               if (
                 q.snapshot.kind !== 'pit' ||
@@ -4026,21 +4036,25 @@ export function createNativePublicFilterSourceBinding(
               // The new UUID belongs to this invocation. Validate the current population and the
               // stored bytes from both owners before handing this exact physical receipt to its page.
               const query = {
-                name: page
-                  ? scopedWithdrawal
-                    ? 'semantic_discovery_book_withdrawal_page_handoff_v2'
-                    : 'semantic_discovery_book_clean_page_handoff_v1'
-                  : scopedWithdrawal
-                    ? 'semantic_discovery_book_withdrawal_pit_handoff_v6'
-                    : 'semantic_fresh_serving_pit_handoff_v5',
-                text: scopedWithdrawal
-                  ? (page ? handoffDiscoveryBookPitForPage : handoffDiscoveryBookPit).replace(
-                      '25:47:3',
-                      `${25 + receiptCost}:${47 + receiptCost}:3`,
-                    )
+                name: freshStart
+                  ? 'semantic_discovery_book_fresh_start_handoff_v1'
                   : page
-                    ? handoffCleanDiscoveryBookPitForPage
-                    : handoffServingPit,
+                    ? scopedWithdrawal
+                      ? 'semantic_discovery_book_withdrawal_page_handoff_v2'
+                      : 'semantic_discovery_book_clean_page_handoff_v1'
+                    : scopedWithdrawal
+                      ? 'semantic_discovery_book_withdrawal_pit_handoff_v6'
+                      : 'semantic_fresh_serving_pit_handoff_v5',
+                text: freshStart
+                  ? handoffCleanDiscoveryBookForFreshStart
+                  : scopedWithdrawal
+                    ? (page ? handoffDiscoveryBookPitForPage : handoffDiscoveryBookPit).replace(
+                        '25:47:3',
+                        `${25 + receiptCost}:${47 + receiptCost}:3`,
+                      )
+                    : page
+                      ? handoffCleanDiscoveryBookPitForPage
+                      : handoffServingPit,
                 values: [
                   id,
                   registration.registration.id,
@@ -4095,7 +4109,29 @@ export function createNativePublicFilterSourceBinding(
                 rows: settled.cost.rows - unused,
               },
             };
-            if (!page || !client || !pageId || !handoff.transferred || !settled.proof) return handoff;
+            if (!page || !client || !pageId || !handoff.transferred) return handoff;
+            if (freshStart) {
+              await page.plan(handoff.cost);
+              // The original now owns the tentative observation. A fresh START
+              // must qualify its current coverage before the transaction can commit.
+              retainCleanDiscoveryResume(page.context, {
+                pool,
+                queried: ports.search.encodeState(q),
+                bootstrap: id,
+                namedOpening: true,
+              });
+              return {
+                ...handoff,
+                started: await readPublicFilterPopulation(
+                  pool,
+                  nativeRouting,
+                  { kind: 'population', queried: q, start: null, context: page.context },
+                  ports.search,
+                  ports.access,
+                ),
+              };
+            }
+            if (!settled.proof) return handoff;
             await page.plan(handoff.cost);
             return {
               ...handoff,
