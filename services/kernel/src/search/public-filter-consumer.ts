@@ -3766,7 +3766,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
     let grantedOpen = false;
-    let retireNamedClaim = false;
     const m = page?.m ?? preparationMeter ?? meter(context);
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
     // All grammar, private-owner and optional DSL validation precedes the first native call.
@@ -3793,53 +3792,76 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         publicFilterSourceOrigin(config.source)?.pool === config.pool &&
         binding.beginBookRequest
       ) {
+        let opening: { work: ConsumerWork; encoded: string; remaining: number } | undefined;
         const named = await binding.beginBookRequest(
-          { source: config.source, meaning, capture: canonical, target: config.discoveryTarget },
+          {
+            source: config.source,
+            meaning,
+            capture: canonical,
+            target: config.discoveryTarget,
+            prepareOpen(registration, bootstrap, attachedInputKeys) {
+              const remaining = m.inputLimit - m.cost.inputKeys - attachedInputKeys;
+              if (remaining < DISCOVERY_BOOK_RANK_CLAIM_KEYS) return { reason: 'source_pending' };
+              const work = initialCaptureWork({ partition: 0, id: registration }, retainedBootstrap(bootstrap), true);
+              let encoded: string;
+              try {
+                encoded = boundedWork(work);
+              } catch (error) {
+                if (error instanceof ConsumerFailure) return { reason: error.reason };
+                throw error;
+              }
+              // Retain the exact original even if PostgreSQL commits but the
+              // acknowledgement is lost. No request can reach OpenSearch yet.
+              unpublished = undispatchedRank = { registration, bootstrap: bootstrap.id };
+              opening = { work, encoded, remaining };
+              return {
+                work: encoded,
+                scoped: remaining >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+              };
+            },
+          },
           context,
         );
         if (named.status === 'begun') {
-          const registration = { partition: 0, id: named.registration };
-          unpublished = { registration: registration.id, bootstrap: named.bootstrap.id };
-          retireNamedClaim = true;
-          m.takePreparation(named);
+          if (!opening) return m.unavailable('observation_lost');
+          const admission = named.rankedOpen;
+          m.cost.frontierWrites++;
+          m.takePreparation(named, admission.cost);
           const fresh = named.freshPit;
           if (!fresh?.transfer || !named.bootstrap.bookRequest || !fresh.independent)
             return m.unavailable('observation_lost');
-          const work = initialCaptureWork(registration, retainedBootstrap(named.bootstrap), true);
-          const encoded = boundedWork(work);
+          const { work, encoded, remaining } = opening;
+          const historyHeadroom =
+            DISCOVERY_BOOK_RANK_CLAIM_KEYS +
+            DISCOVERY_BOOK_RANK_RETENTION_KEYS +
+            2 * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
+            DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
           mixedPage.captureWitness = { stage: 'published-coverage' };
           const result = await advanceCapture(work, encoded, m, context, mixedPage, undefined, true, false, {
             bootstrap: named.bootstrap,
             adopt: fresh.adopt,
             transfer: fresh.transfer,
             admitRankedOpen: async () => {
-              const remaining = m.inputLimit - m.cost.inputKeys;
-              const scoped = remaining >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-              const historyHeadroom =
-                DISCOVERY_BOOK_RANK_CLAIM_KEYS +
-                DISCOVERY_BOOK_RANK_RETENTION_KEYS +
-                2 * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
-                DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
-              const admission = await fresh.unopened(encoded, scoped ? 'scoped' : true);
-              if (!('unopened' in admission) || !admission.unopened) {
-                m.take(admission);
-                if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' };
-                return;
-              }
+              if (!undispatchedRank) return;
+              undispatchedRank = undefined;
               grantedOpen = true;
-              const owner = admission.rankedOwner;
-              if (!owner) throw new ConsumerFailure('observation_lost');
-              m.cost.frontierWrites++;
               return {
                 status: 'granted',
-                owner,
-                ...(scoped && remaining >= historyHeadroom && { allowRankHistory: true }),
-                fund: () => m.take(admission),
+                owner: admission.rankedOwner,
+                ...(remaining >= historyHeadroom && { allowRankHistory: true }),
+                fund: m.check,
               };
             },
           });
           if (result.status === 'captured') unpublished = undefined;
           return result;
+        }
+        if (named.status === 'rank_unavailable') {
+          // Both writes rolled back before the rank refusal was returned.
+          unpublished = undispatchedRank = undefined;
+          mixedPage.captureWitness = { stage: 'published-coverage' };
+          m.takePreparation(named);
+          return m.unavailable(named.reason);
         }
         m.takePreparation(named);
         if (named.status !== 'not_covered') return m.unavailable('source_pending');
@@ -4303,7 +4325,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           .then((cost) => m.add(cost))
           .catch(() => {});
       }
-      if (unpublished && (grantedOpen || retireNamedClaim) && !claimRetirement) {
+      if (unpublished && grantedOpen && !claimRetirement) {
         // No signed cursor has escaped this fresh invocation. Its persisted claim is
         // also the retry point if the cleanup reply or the original HTTP open was lost.
         const original = unpublished;

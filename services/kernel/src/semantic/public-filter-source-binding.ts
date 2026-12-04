@@ -29,7 +29,12 @@ import { freeze } from './core/freeze.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { CommandUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
-import { withConnection, discardConnection, withQueryAccounting } from '../database/pool.ts';
+import {
+  withBoundedCommandConnection,
+  withConnection,
+  discardConnection,
+  withQueryAccounting,
+} from '../database/pool.ts';
 import registerSource from './public-filter-source-binding-register.sql';
 import defineSource from './public-filter-source-binding-define.sql';
 import lookupDefinition from './public-filter-source-binding-lookup.sql';
@@ -411,18 +416,30 @@ export type PublicFilterSourceBinding = Readonly<{
   ): Promise<
     Readonly<{ start: object; observe(receipt: object): Promise<(() => Promise<boolean>) | undefined> }> | undefined
   >;
-  /** Attach a visitor request to the live named Book publication. */
+  /** Attach a visitor request and qualify its sole opener before releasing the transaction. */
   beginBookRequest?(
     request: Readonly<{
       source: PublicFilterSource;
       meaning: PublicFilterProjectionMeaning;
       capture: DiscoveryConsumerCaptureInput;
       target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>;
+      prepareOpen(
+        registration: string,
+        bootstrap: PublicSourceBootstrap,
+        attachedInputKeys: number,
+      ): Readonly<{ work: string; scoped: boolean } | { reason: PublicFilterConsumerUnavailable['reason'] }>;
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<
-    | (Extract<NativePublicFilterPreparation, { status: 'begun' }> & { registration: string })
+    | (Extract<NativePublicFilterPreparation, { status: 'begun' }> & {
+        rankedOpen: Readonly<{ rankedOwner: RankedBookPitOwner; cost: PublicFilterCost }>;
+      })
     | Readonly<{ status: 'not_covered'; cost: PublicFilterCost }>
+    | Readonly<{
+        status: 'rank_unavailable';
+        reason: PublicFilterConsumerUnavailable['reason'];
+        cost: PublicFilterCost;
+      }>
     | PublicFilterBindingFailure
   >;
   /** Read an already retained definition through the current Source owner. */
@@ -1396,6 +1413,38 @@ export function createNativePublicFilterSourceBinding(
         throw new BindingError('binding_mismatch');
     } else if (!isDeepStrictEqual(own.meaning.release, retained.meaning.release))
       throw new BindingError('binding_mismatch');
+  }
+  async function qualifyRankedBookOpen(
+    db: CommandTransaction,
+    cost: BindingCost,
+    registration: string,
+    id: string,
+    consumer: PublicFilterConsumer,
+    work: string | undefined,
+    scoped: boolean,
+  ) {
+    const {
+      rows: [owner],
+    } = await db.query<RankedBookPitOwner | { consumer: null; cut: null }>({
+      ...(scoped ? openScopedBookPitClaim : openRankedBookPitClaim),
+      values: [
+        registration,
+        id,
+        encode(consumer),
+        Date.now(),
+        ports.search.encodeConsumer(consumer),
+        consumer.incarnation,
+        work ?? null,
+      ],
+    });
+    if (!owner) return { unopened: false as const };
+    if (owner.consumer === null) return { unopened: false as const, rankPending: true as const };
+    if (scoped && owner.cut.scope !== true) {
+      cost.inputKeys -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+      cost.dependencyPoints -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+      cost.rows -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+    }
+    return { unopened: true as const, rankedOwner: owner };
   }
   function bookPopulationKey(
     publication: string,
@@ -3492,87 +3541,126 @@ export function createNativePublicFilterSourceBinding(
         return { status: 'not_covered', cost: publicFilterBindingCost() };
       const capture = structuredClone(request.capture);
       const target = { ...request.target };
+      const prepareOpen = request.prepareOpen;
       const attempt = randomUUID();
-      const attached = await run(context, async (cost, db) => {
-        const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
-        const keys = [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort();
-        const bytes = encode(capture);
-        const result = await db.query<
-          CutWitness &
-            DefinitionRow & {
-              bootstrap: string;
-              registration: string;
-              registered_definition: string;
+      const opened = await run(context, (cost) =>
+        withBoundedCommandConnection(
+          pool,
+          context.deadline,
+          async (db) => {
+            // Each native statement gets a fresh publication snapshot. A result
+            // from the attachment alone cannot grant physical PIT dispatch.
+            await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+            const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
+            const keys = [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort();
+            const bytes = encode(capture);
+            const attached = await db.query<
+              CutWitness &
+                DefinitionRow & {
+                  bootstrap: string;
+                  registration: string;
+                  registered_definition: string;
+                }
+            >({
+              name: 'semantic_attach_named_book_request_v1',
+              text: `/* semantic.native-keyed:58:80:2 */
+              SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+              values: [
+                target.prefix,
+                target.generation,
+                target.uuid,
+                target.incarnation,
+                routeDigest,
+                meaning.digest,
+                bytes,
+                JSON.stringify(dependencies),
+                keys,
+                attempt,
+                context.deadline,
+              ],
+            });
+            const row = attached.rows[0];
+            if (!row) {
+              await db.query('ROLLBACK');
+              return { status: 'not_covered' as const, cost };
             }
-        >({
-          name: 'semantic_attach_named_book_request_v1',
-          text: `/* semantic.native-keyed:58:80:2 */
-            SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-          values: [
-            target.prefix,
-            target.generation,
-            target.uuid,
-            target.incarnation,
-            routeDigest,
-            meaning.digest,
-            bytes,
-            JSON.stringify(dependencies),
-            keys,
-            attempt,
-            context.deadline,
-          ],
-        });
-        const row = result.rows[0];
-        if (!row) return { status: 'not_covered' as const, cost };
-        if (result.rowCount !== 1 || row.bootstrap !== attempt || row.book_request_capture !== bytes)
-          throw new BindingError('binding_mismatch');
-        const definition = restoreDefinition(row.read_definition, row, meaning.release, ports.search);
-        const consumer = decode<PublicFilterConsumer>(row.consumer);
-        if (
-          consumer.physicalTarget !== target.prefix + 'discovery-g' + target.generation ||
-          consumer.incarnation !== target.uuid ||
-          consumer.readDefinition !== row.read_definition ||
-          consumer.meaningDigest !== meaning.digest
-        )
-          throw new BindingError('binding_mismatch');
-        const retained = ports.search.decodeState<{ digest: string; data: SourceBindingRetainedDefinition }>(
-          row.registered_definition,
-        );
-        if (retained.digest !== hash(ports.search.encodeState(retained.data)))
-          throw new BindingError('binding_mismatch');
-        requireSameDefinition(definition, retained.data);
-        freeze(definition);
-        resolvedDefinitions.add(definition);
-        return { status: 'attached' as const, row, definition, consumer, retained: retained.data, cost };
-      });
-      if (attached.status !== 'attached') return attached;
-      const result = await beginRetained(
-        {
-          source: request.source,
-          meaning,
-          capture: attached.definition.capture,
-          consumer: attached.consumer,
-          snapshot: 'pit',
-        },
-        context,
-        undefined,
-        preparationInputLimit,
-        'discovery-book-attach-only',
-        attached.definition,
-        undefined,
-        {
-          definition: attached.retained,
-          registration: { partition: 0, id: attached.row.registration },
-          registeredDefinition: attached.row.registered_definition,
-          queried: null,
-          cost: publicFilterBindingCost(),
-        },
-        attached.row,
+            if (attached.rowCount !== 1 || row.bootstrap !== attempt || row.book_request_capture !== bytes)
+              throw new BindingError('binding_mismatch');
+            const definition = restoreDefinition(row.read_definition, row, meaning.release, ports.search);
+            const consumer = decode<PublicFilterConsumer>(row.consumer);
+            if (
+              consumer.physicalTarget !== target.prefix + 'discovery-g' + target.generation ||
+              consumer.incarnation !== target.uuid ||
+              consumer.readDefinition !== row.read_definition ||
+              consumer.meaningDigest !== meaning.digest
+            )
+              throw new BindingError('binding_mismatch');
+            const retained = ports.search.decodeState<{ digest: string; data: SourceBindingRetainedDefinition }>(
+              row.registered_definition,
+            );
+            if (retained.digest !== hash(ports.search.encodeState(retained.data)))
+              throw new BindingError('binding_mismatch');
+            requireSameDefinition(definition, retained.data);
+            freeze(definition);
+            resolvedDefinitions.add(definition);
+            const result = await beginRetained(
+              {
+                source: request.source,
+                meaning,
+                capture: definition.capture,
+                consumer,
+                snapshot: 'pit',
+              },
+              context,
+              undefined,
+              preparationInputLimit,
+              'discovery-book-attach-only',
+              definition,
+              undefined,
+              {
+                definition: retained.data,
+                registration: { partition: 0, id: row.registration },
+                registeredDefinition: row.registered_definition,
+                queried: null,
+                cost: publicFilterBindingCost(),
+              },
+              row,
+            );
+            addCost(cost, result.cost);
+            if (result.status === 'unavailable') throw new BindingError(result.reason);
+            if (result.status !== 'begun' || !result.freshPit?.transfer || !result.freshPit.independent)
+              throw new BindingError('binding_mismatch');
+            const admission = prepareOpen(row.registration, result.bootstrap, cost.inputKeys);
+            if ('reason' in admission) {
+              await db.query('ROLLBACK');
+              return { status: 'rank_unavailable' as const, reason: admission.reason, cost };
+            }
+            const rankCost = { ...cost };
+            const rank = await qualifyRankedBookOpen(
+              db,
+              cost,
+              row.registration,
+              attempt,
+              result.bootstrap.consumer,
+              admission.work,
+              admission.scoped,
+            );
+            if (!rank.unopened) {
+              await db.query('ROLLBACK');
+              return { status: 'rank_unavailable' as const, reason: 'observation_lost' as const, cost };
+            }
+            for (const key of Object.keys(rankCost) as (keyof BindingCost)[]) rankCost[key] = cost[key] - rankCost[key];
+            const committed = await db.query('COMMIT');
+            if (committed.command !== 'COMMIT') throw new BindingError('owner_unavailable');
+            return { ...result, cost, rankedOpen: { rankedOwner: rank.rankedOwner, cost: rankCost } };
+          },
+          { isUncertainSettledQueryError: () => true },
+        ),
       );
-      addCost(attached.cost, result.cost);
-      if (result.status === 'unavailable') return { ...result, cost: attached.cost };
-      if (result.status !== 'begun' || !result.freshPit?.transfer) return fail('binding_mismatch', attached.cost);
-      return { ...result, cost: attached.cost, registration: attached.row.registration };
+      if (opened.status === 'begun')
+        for (const key of Object.keys(opened.cost) as (keyof BindingCost)[])
+          opened.cost[key] -= opened.rankedOpen.cost[key];
+      return opened;
     },
     async readDefinition(request, context) {
       if (!ownsSource(request.source)) return fail('source_missing');
@@ -4036,6 +4124,19 @@ export function createNativePublicFilterSourceBinding(
                 // opener can complete between cut insertion and claim acquisition.
                 return run({ deadline }, async (cost, store) => {
                   if (independent) {
+                    if (rankedBook)
+                      return {
+                        ...(await qualifyRankedBookOpen(
+                          store,
+                          cost,
+                          registration.registration.id,
+                          id,
+                          bootstrap.consumer,
+                          initialWork,
+                          rankedBook === 'scoped',
+                        )),
+                        cost,
+                      };
                     const values = [
                       registration.registration.id,
                       id,
@@ -4045,23 +4146,6 @@ export function createNativePublicFilterSourceBinding(
                       bootstrap.consumer.incarnation,
                       initialWork ?? null,
                     ];
-                    if (rankedBook) {
-                      const {
-                        rows: [owner],
-                      } = await store.query<RankedBookPitOwner | { consumer: null; cut: null }>({
-                        ...(rankedBook === 'scoped' ? openScopedBookPitClaim : openRankedBookPitClaim),
-                        values,
-                      });
-                      if (!owner) return { unopened: false, cost };
-                      if (owner.consumer === null) return { unopened: false, rankPending: true as const, cost };
-                      if (rankedBook === 'scoped' && owner.cut.scope !== true) {
-                        // A confirmed quiet cut used no additional pending keys or child definition.
-                        cost.inputKeys -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-                        cost.dependencyPoints -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-                        cost.rows -= DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-                      }
-                      return { unopened: true, rankedOwner: owner, cost };
-                    }
                     const opened = await store.query({
                       name: 'semantic_open_serving_pit_claim_v1',
                       text: `/* semantic.native-keyed:5:12:1 */
