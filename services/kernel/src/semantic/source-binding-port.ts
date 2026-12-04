@@ -39,6 +39,10 @@ export type RetainedSourceRepairTerminal = Readonly<{
   bootstrap: string;
   step: string;
   predecessor: string;
+  initialCustody?: Pick<
+    Extract<SourceBindingCustodyResult, { status: 'found' }>,
+    'definition' | 'queried' | 'covered' | 'execution'
+  >;
   confirm(client: Pick<Pool, 'query'>): Promise<boolean>;
 }>;
 export type SourceBindingRepairSettlementRequest = Readonly<{

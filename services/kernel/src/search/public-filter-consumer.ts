@@ -4757,7 +4757,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const body = encodeRepairIntent(intent);
           if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
           const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
-          if (subjectPublication && !intent.complete && !hasRepairs && !work.repairPage) {
+          if ((subjectPublication || mixedPreparation) && !intent.complete && !hasRepairs && !work.repairPage) {
             emptyPage = { ordinal: keys.ordinal, intent: body };
           } else {
             const saved = await repairPageSave.run(m.pool, { ...keys, has_repairs: hasRepairs, intent: body });
