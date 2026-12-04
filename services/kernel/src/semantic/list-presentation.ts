@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { confirmPublishedFactProofs, publicationFingerprint, type PublishedFactProof } from './book-list-fact-proof.ts';
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
@@ -98,6 +98,11 @@ type SubjectObservation = {
   labels?: Record<string, string>;
 };
 type Account = { id: string; state: string; fenced: boolean; epoch: string };
+type ConfirmPublishedFacts = (
+  client: AccessClient,
+  partitions: ReadonlyMap<number, ListHome>,
+  holders: [string, SubjectObservation][],
+) => Promise<boolean>;
 
 function unready(): never {
   throw new ProblemError('semantic_not_ready');
@@ -263,6 +268,7 @@ async function observeSubjects(
       partitions: ReadonlyMap<number, ListHome>,
     ) => Promise<void>;
     reuseFacts?: () => ReadonlyMap<string, SubjectObservation | null> | undefined;
+    confirmPublishedFacts?: ConfirmPublishedFacts;
     native?: NativeListClose | undefined;
     summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>;
   } = {},
@@ -473,6 +479,8 @@ async function observeSubjects(
         const selected: Omit<Selected, 'origin'>[] = [];
         const previousFacts = options.reuseFacts?.();
         const holders = [...visible].filter(([, observation]) => observation.slotInputs.length > 0);
+        if (options.confirmPublishedFacts && (await options.confirmPublishedFacts(client, partitions, holders)))
+          return visible;
         const reuse =
           previousFacts &&
           holders.every(([id, current]) => {
@@ -1015,6 +1023,7 @@ export type BookListPublication = {
     related: [string, string][];
     authorStates: [string, string][];
     revisions: { id: string; revision: number }[];
+    factProof?: PublishedFactProof;
     result: Parameters<CopyWorkListPresentationResult['set']>[];
   };
 };
@@ -1030,11 +1039,6 @@ export function bookListPublicationOwners({ observation }: BookListPublicationBa
   return { subjects: observation.allFinalIds, accounts: observation.accountIds, revisions: observation.revisions };
 }
 
-const publicationFingerprint = (value: unknown) =>
-  createHash('sha256')
-    .update(json(value ?? null))
-    .digest('hex');
-
 function publicationSubject(value: SubjectObservation | null | undefined) {
   if (!value) return publicationFingerprint(null);
   const { labels: _labels, ...facts } = value;
@@ -1043,6 +1047,44 @@ function publicationSubject(value: SubjectObservation | null | undefined) {
 
 function publicationRelated(value: SubjectObservation | null | undefined) {
   return publicationFingerprint([value?.header, value?.labels]);
+}
+
+function publishedFactProof(observation: ListCloseObservation): PublishedFactProof | undefined {
+  const { valid, terminals, admittedTerminals, subjects, sources, guard, openingLineage } = observation;
+  const id = valid[0];
+  if (
+    !id ||
+    valid.length !== 1 ||
+    terminals.length !== 1 ||
+    terminals[0] !== id ||
+    !admittedTerminals.has(id) ||
+    !openingLineage
+  )
+    return;
+  const subject = subjects.get(id);
+  // The mapping guard and original-as-terminal facts were captured on the same opening snapshot.
+  const clock = guard?.homes.find(({ home }) => home === partitionOf(routeOf(id)!));
+  if (
+    !clock ||
+    !subject ||
+    subject !== sources.get(id) ||
+    subject.header.type !== 'schema:Book' ||
+    !subject.slotInputs.length ||
+    subject.selected.length > 256
+  )
+    return;
+  const selected: PublishedFactProof['selected'] = [];
+  for (const { fact } of subject.selected) {
+    if (!fact.statement_id || fact.fact_revision == null) return;
+    selected.push({ candidate: fact.statement_id, revision: fact.fact_revision });
+  }
+  return {
+    ...clock,
+    subject: publicationSubject(subject),
+    inputs: publicationFingerprint([subject.header, subject.slotInputs]),
+    selected,
+    origins: publicationFingerprint(subject.selected.map(({ origin }) => origin)),
+  };
 }
 
 /** Prepare the full List result and its closing inputs for trusted Book publication storage. */
@@ -1113,6 +1155,7 @@ export async function prepareBookListPublications(
         ...rest
       } = observation;
       if (sourceTuples.length || fences.size) return;
+      const factProof = publishedFactProof(observation);
       const revisions = new Map<string, { id: string; revision: number }>();
       for (const [id, value] of subjects)
         for (const { fact } of value?.selected ?? [])
@@ -1125,6 +1168,7 @@ export async function prepareBookListPublications(
         workContext,
         observation: {
           ...rest,
+          ...(factProof && { factProof }),
           sources: [...sources].map(([id, value]) => [id, publicationFingerprint(value?.header)]),
           subjects: [...subjects].map(([id, value]) => [id, publicationSubject(value)]),
           related: [...related].map(([id, value]) => [id, publicationRelated(value)]),
@@ -1213,6 +1257,19 @@ export function openPublishedBookListPage(
   const terminals = new Set(observations.flatMap((value) => value.terminals));
   const labels = new Set(observations.flatMap((value) => value.relatedIds));
   const accounts = [...new Set(observations.flatMap((value) => value.accountIds))];
+  const proofs = new Map<string, PublishedFactProof>();
+  for (const { valid, terminals, subjects, factProof } of observations) {
+    if (
+      valid.length === 1 &&
+      terminals.length === 1 &&
+      valid[0] === terminals[0] &&
+      factProof &&
+      subjects.length === 1 &&
+      subjects[0]![0] === valid[0] &&
+      subjects[0]![1] === factProof.subject
+    )
+      proofs.set(valid[0]!, factProof);
+  }
   const mappings = observations.flatMap(({ admitted, originalMapping, itemIds, itemObservations }) => [
     { ids: admitted, expected: originalMapping },
     ...(itemIds.length ? [{ ids: itemIds, expected: itemObservations[0] }] : []),
@@ -1225,9 +1282,22 @@ export function openPublishedBookListPage(
       return (client) =>
         withListPresentationRead(deps.deadline, async () => {
           const changed = Symbol('changed published Book List');
+          let confirmedFacts = false;
           const current = await observeSubjects(deps, ids, release, terminals, {
             workPlan,
             labels,
+            ...(proofs.size === observations.length &&
+              proofs.size === terminals.size && {
+                async confirmPublishedFacts(native, partitions, holders) {
+                  confirmedFacts = await confirmPublishedFactProofs(
+                    proofs,
+                    partitions,
+                    holders,
+                    async (keys) => (await native.query<Origin>(provenanceSQL.sql, [json(keys)])).rows,
+                  );
+                  return confirmedFacts;
+                },
+              }),
             native: { ...prepared, client },
             async readInput(native, homes, routes, ids) {
               const page = await readOpeningListInput(native, homes, routes, ids);
@@ -1251,7 +1321,10 @@ export function openPublishedBookListPage(
             observations.some(
               ({ sources, subjects, related }) =>
                 sources.some(([id, expected]) => publicationFingerprint(current.get(id)?.header) !== expected) ||
-                subjects.some(([id, expected]) => publicationSubject(current.get(id)) !== expected) ||
+                subjects.some(
+                  ([id, expected]) =>
+                    (confirmedFacts ? proofs.get(id)?.subject : publicationSubject(current.get(id))) !== expected,
+                ) ||
                 related.some(([id, expected]) => publicationRelated(current.get(id)) !== expected),
             )
           )

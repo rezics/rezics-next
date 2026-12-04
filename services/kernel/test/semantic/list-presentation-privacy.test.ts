@@ -426,6 +426,25 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(statements.filter((statement) => statement === mappingPage.sql)).toHaveLength(1);
       expect(statements.filter((statement) => statement === provenance.sql)).toHaveLength(1);
       expect(statements.filter((statement) => statement.includes('AS release_matches'))).toHaveLength(1);
+      const rereadSelectedFacts = (statements: readonly string[]) =>
+        statements.some((statement) =>
+          [compactHistories, selectedCandidates, hiddenCandidates].some(
+            (query) => statement === query.sql || statement === query['~standard'].query.text,
+          ),
+        );
+      expect(rereadSelectedFacts(statements)).toBe(false);
+      const earlierCards = new Map(storedByOriginal);
+      const originalCard = earlierCards.get(book)!;
+      const earlierList = JSON.parse(originalCard.list as string);
+      expect(earlierList.observation.factProof).toBeDefined();
+      delete earlierList.observation.factProof;
+      earlierCards.set(book, { ...originalCard, list: JSON.stringify(earlierList) });
+      const earlier = openPublishedBookCards(deps, [lookahead, book], options, evidence, earlierCards)!;
+      expect(earlier.facts).toEqual(publication!.facts);
+      const checkEarlier = await earlier.prepare();
+      const earlierStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, checkEarlier)).toBe(true);
+      expect(rereadSelectedFacts(trace.records.slice(earlierStart).map(({ statement }) => statement))).toBe(true);
       expect(statements).not.toContain(fullSummaries['~standard'].query.text);
       expect(statements).not.toContain(requestedLanguageSummaries['~standard'].query.text);
       const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']];
@@ -453,6 +472,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const recheckStart = trace.records.length;
       expect(await validateCards()).toBe(true);
       const rechecked = trace.records.slice(recheckStart);
+      expect(rereadSelectedFacts(rechecked.map(({ statement }) => statement))).toBe(true);
       expect(rechecked.filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(1);
       expect(
         rechecked.filter(({ statement }) => statement === requestedLanguageSummaries['~standard'].query.text),
