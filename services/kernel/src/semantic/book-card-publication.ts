@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { readFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
-import type { AccessClient } from '../request/access.ts';
+import type { AccessClient, ReadDecisionEligibility } from '../request/access.ts';
 import { nativeContentLifecycle } from './adapters/content-lifecycle.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import {
-  readBookSummaryPublicationBasis,
+  readBookSummaryClosingInputs,
   readSummaryRepresentativeSlots,
   summaryKeys,
   type BookSummaryPublicationInputs,
@@ -128,20 +128,27 @@ async function prepareSummaryClose(
     ...new Set(cards.flatMap(({ summaryInputs }) => summaryInputs.basis.homes.map(({ partition }) => partition))),
   ];
   const decide = await prepareSummaryDecisions(deps);
-  const lookaheadKey = lookahead && summaryKeys([lookahead.id]);
   const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
+  const readKeys = summaryKeys(readIds);
   return async (client: AccessClient) => {
     requireAccessDeadline(deps.deadline);
+    if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
+    const {
+      basis: current,
+      visible,
+      lookaheadReady,
+    } = await readBookSummaryClosingInputs(client, partitions, readKeys, lookahead?.id);
+    const eligibility: ReadDecisionEligibility = async (_client, requested) =>
+      Object.fromEntries(requested.map((id) => [id, visible.has(id)]));
     // Summary and lookahead use the same related-read formula on this snapshot.
     // Keep membership loss distinct from a stale display that can be rebuilt.
     let allowed: ReadonlyMap<string, boolean> | undefined;
     if (lookahead) {
-      if (!lookaheadKey?.length || !(await readBookMembership(client, lookaheadKey))) lookahead.changed();
-      allowed = await decide(client, readIds);
+      if (!lookaheadReady) lookahead.changed();
+      allowed = await decide(client, readIds, eligibility);
       requireAccessDeadline(deps.deadline);
       if (allowed.get(lookahead.id) !== true) lookahead.changed();
     }
-    const current = await readBookSummaryPublicationBasis(client, partitions);
     if (!current) return false;
     const homes = new Map(current.homes.map((home) => [home.partition, home]));
     const changedBooks: Parameters<typeof sameBookSummarySelections>[2][number][] = [];
@@ -161,7 +168,7 @@ async function prepareSummaryClose(
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
     const selected = await readSummaryRepresentativeSlots(client, representatives);
-    allowed ??= await decide(client, readIds);
+    allowed ??= await decide(client, readIds, eligibility);
     if (ids.some((id) => allowed.get(id) !== true)) return false;
     if (
       cards.some(

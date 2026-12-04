@@ -44,6 +44,7 @@ import {
 import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import summaryBasis from '../../src/semantic/book-summary-publication-basis.sql';
+import relatedStates from '../../src/semantic/read-subject-related-states.sql';
 import listInput from '../../src/semantic/list-input-opening.sql';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
 import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
@@ -421,7 +422,11 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const closeStart = trace.records.length;
       expect(await validateCards()).toBe(true);
       const statements = trace.records.slice(closeStart).map(({ statement }) => statement);
-      expect(statements.filter((statement) => statement === summaryBasis.sql)).toHaveLength(1);
+      const closingBasis = (statement: string) =>
+        statement.startsWith(`WITH basis AS (${summaryBasis.sql.trim().replace(/;$/, '')})`);
+      expect(statements.filter(closingBasis)).toHaveLength(1);
+      expect(statements).not.toContain(relatedStates['~standard'].query.text);
+      expect(statements).not.toContain(relatedStates.sql);
       expect(statements.filter((statement) => statement === listInput.sql)).toHaveLength(1);
       expect(statements.filter((statement) => statement === floors.sql)).toHaveLength(1);
       expect(statements.filter((statement) => statement === mappingPage.sql)).toHaveLength(1);
@@ -455,7 +460,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const localizedCloseStart = trace.records.length;
       expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(true);
       const localizedClose = trace.records.slice(localizedCloseStart).map(({ statement }) => statement);
-      expect(localizedClose.filter((statement) => statement === summaryBasis.sql)).toHaveLength(1);
+      expect(localizedClose.filter(closingBasis)).toHaveLength(1);
       expect(localizedClose.filter((statement) => statement === listInput.sql)).toHaveLength(1);
       for (const [index, languages] of profiles.entries()) {
         const card = bookCardPublicationVariant(
@@ -562,11 +567,18 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const currentCard = await stage.close();
       const currentCardCloseStart = trace.records.length;
       await withBoundedReadOnlyTransaction(f.pool, deps.deadline, currentCard);
+      const currentCardStatements = trace.records.slice(currentCardCloseStart).map(({ statement }) => statement);
       expect(
-        trace.records
-          .slice(currentCardCloseStart)
-          .filter(({ statement }) => statement === anonymousPermission['~standard'].query.text),
+        currentCardStatements.filter((statement) => statement === anonymousPermission['~standard'].query.text),
       ).toHaveLength(2);
+      expect(currentCardStatements.filter(closingBasis)).toHaveLength(1);
+      expect(currentCardStatements).not.toContain(relatedStates['~standard'].query.text);
+      expect(currentCardStatements).not.toContain(relatedStates.sql);
+      expect(
+        currentCardStatements.some((statement) =>
+          statement.includes("type='schema:Book' AND visibility='visible' LIMIT 1"),
+        ),
+      ).toBe(false);
       expect(stage.afterFinish(ranked).next).toBe(ranked.next);
       expect((await variantSize(640, 960)).rowCount).toBe(1);
       expect(await validateCards()).toBe(false);

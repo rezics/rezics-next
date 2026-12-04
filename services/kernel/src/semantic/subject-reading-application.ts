@@ -33,6 +33,7 @@ import {
   type AccessCheck,
   type AccessClient,
   type Actor,
+  type ReadDecisionEligibility,
 } from '../request/access.ts';
 import { relatedReadDecisionEligibility, relatedReadEligibility } from './eligibility.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Item, type Statement } from './item.ts';
@@ -283,6 +284,7 @@ type Batches = readonly (readonly string[])[];
 export type SubjectSummaryBatchAuthorizer = (
   client: AccessClient,
   ids: readonly string[],
+  eligibility?: ReadDecisionEligibility,
 ) => Promise<ReadonlyMap<string, boolean>>;
 
 export function canBatchSummaryDecisions({ access, work }: Pick<SummaryReaderDependencies, 'access' | 'work'>) {
@@ -301,8 +303,8 @@ export async function prepareSummaryDecisions(deps: {
     actions: new Set(['subject:read']),
     context: { pool, deadline },
   });
-  const eligibility = relatedReadDecisionEligibility();
-  return async (client, ids) => {
+  const related = relatedReadDecisionEligibility();
+  return async (client, ids, eligibility = related) => {
     const allowed = new Map<string, boolean>();
     for (let offset = 0; offset < ids.length; offset += 200) {
       const batch = ids.slice(offset, offset + 200);
