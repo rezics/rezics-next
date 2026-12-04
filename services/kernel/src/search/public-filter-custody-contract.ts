@@ -218,6 +218,7 @@ export interface PublicFilterCustody {
     /** Move this exact opener's recovery work with its retained physical receipt. */
     claimWork?: Readonly<{
       previous: string;
+      bookRequestCapture?: string;
       retained(queried: PublicFilterQueriedObservation): string;
       rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
     }>,

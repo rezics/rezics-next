@@ -1105,7 +1105,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         return {
           matches: page.matches,
           revalidate: () => withRequestDeadline(deadline, () => page.revalidate()),
-          revalidateBeforeReleaseCheck: (check) =>
+          revalidateBeforeReleaseCheck: (check: BookKeywordReleaseCheck) =>
             withRequestDeadline(deadline, () => page.revalidateBeforeReleaseCheck(check)),
         };
       });

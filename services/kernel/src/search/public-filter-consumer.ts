@@ -1520,16 +1520,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     bookBinding?: boolean;
     bookRankCut?: 'strict' | 'scoped';
     bookRankPlan?: DiscoveryConsumerCaptureInput;
+    bookRankRequestCapture?: string;
     bookRankContinuation?: true;
     firstBookHandoff?: Readonly<{ transfer: FreshPitTransfer; previous: string }>;
-    capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'> & {
+    capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'> & {
       queried: PublicFilterQueriedObservation;
       adoptedWork?: string;
     };
     completedBookWindow?: Readonly<{ execution: string; window: string; work: string }>;
     captureWitness?: PublicFilterCaptureWitness;
     bookPopulation?: string;
-    bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation'>;
+    bookCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'>;
     m: Meter;
     id: string | null;
     queried: PublicFilterQueriedObservation | null;
@@ -1930,10 +1931,29 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     requireCanonical: boolean,
     client?: PoolClient,
+    originalObservation?: string,
   ) {
     const bound = await m.sql<{ kinds?: string[] }>(
-      `SELECT ${requireCanonical ? 'g.kinds' : '1'} ${bookTargetBinding('($1,$2,$3,$4::uuid,$5)')}`,
-      [scope.prefix, scope.generation, scope.uuid, scope.incarnation, meaning.digest],
+      `SELECT ${requireCanonical ? 'g.kinds' : '1'} ${bookTargetBinding('($1,$2,$3,$4::uuid,$5)')}${
+        originalObservation === undefined
+          ? ''
+          : ` AND EXISTS (
+            SELECT FROM semantic.public_filter_bootstrap request
+            JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(request.partition_no,$6)
+              AND o.observation=o.consumer_bootstrap
+            WHERE (request.partition_no,request.bootstrap)=(0,substr($6,3)::uuid)
+              AND request.queried=o.observation AND request.book_request_capture IS NOT NULL
+              AND (o.registration,request.read_definition,request.coverage_publication)=(b.registration,b.definition,b.bootstrap)
+          )`
+      }`,
+      [
+        scope.prefix,
+        scope.generation,
+        scope.uuid,
+        scope.incarnation,
+        meaning.digest,
+        ...(originalObservation === undefined ? [] : [originalObservation]),
+      ],
       false,
       client,
     );
@@ -2897,7 +2917,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !publication &&
       work.bootstrap.snapshot === 'pit' &&
       work.bootstrap.coveragePublication !== undefined &&
-      requiresBookRank(recovery.bootstrap.definition.capture);
+      requiresBookRank(recovery.bootstrap.bookRequest?.capture ?? recovery.bootstrap.definition.capture);
     // Recover the original committed physical adoption, never open a replacement PIT.
     if (recovery.status === 'adopted') {
       if (work.queried !== null && !isDeepStrictEqual(work.queried, recovery.queried))
@@ -2931,6 +2951,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ? {
               previous: encoded,
               retained: (queried) => boundedWork({ ...work, queried }),
+              ...(recovery.bootstrap.bookRequest && { bookRequestCapture: recovery.bootstrap.bookRequest.encoded }),
               ...(rankedOpen && { rankedOpen }),
             }
           : undefined,
@@ -2938,7 +2959,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // The capture owns a returned token even if accounting refuses further work.
       if (page && retained.status === 'retained' && retained.rankedPageUse) {
         page.use = retained.rankedPageUse;
-        page.bookRankCut = retained.bookRankCut;
+        if (retained.bookRankCut) page.bookRankCut = retained.bookRankCut;
       }
       m.take(retained);
       if (retained.status !== 'retained') return m.unavailable('observation_lost');
@@ -3293,7 +3314,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       encoded = await save(work, encoded, true, m);
     }
     let q = work.queried!;
-    const plan = recovery.bootstrap.definition.capture;
+    const plan = recovery.bootstrap.bookRequest?.capture ?? recovery.bootstrap.definition.capture;
     const preparedBook =
       page &&
       inlinePublishedPreparation &&
@@ -3384,7 +3405,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           if (!('transferred' in moved) || !moved.transferred) return m.unavailable('source_pending');
           m.cost.frontierWrites += 2;
         }
-        const cut = { definition: recovered.bootstrap.definition, covered: recovered.bootstrap.covered };
+        const cut = {
+          definition: recovered.bootstrap.definition,
+          covered: recovered.bootstrap.covered,
+          ...(recovered.bootstrap.bookRequest && { bookRequest: recovered.bootstrap.bookRequest }),
+        };
         if (servingSubject) page.bookCut = cut;
         else
           page.capturedCut = {
@@ -3672,6 +3697,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
     let grantedOpen = false;
+    let retireNamedClaim = false;
     const m = page?.m ?? preparationMeter ?? meter(context);
     if (snapshot !== 'pit' && snapshot !== 'prepared') throw new TypeError('Unknown immutable snapshot kind');
     // All grammar, private-owner and optional DSL validation precedes the first native call.
@@ -3687,6 +3713,68 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const mixedPage = 'representation' in canonical ? page : undefined;
     try {
       m.check();
+      if (
+        mixedPage?.ownsCapture &&
+        mixedPage.predecessor === undefined &&
+        snapshot === 'pit' &&
+        !publication &&
+        config.discoveryTarget &&
+        m.inputLimit - m.cost.inputKeys >= 80 &&
+        requiresBookRank(canonical) &&
+        publicFilterSourceOrigin(config.source)?.pool === config.pool &&
+        binding.beginBookRequest
+      ) {
+        const named = await binding.beginBookRequest(
+          { source: config.source, meaning, capture: canonical, target: config.discoveryTarget },
+          context,
+        );
+        if (named.status === 'begun') {
+          const registration = { partition: 0, id: named.registration };
+          unpublished = { registration: registration.id, bootstrap: named.bootstrap.id };
+          retireNamedClaim = true;
+          m.takePreparation(named);
+          const fresh = named.freshPit;
+          if (!fresh?.transfer || !named.bootstrap.bookRequest || !fresh.independent)
+            return m.unavailable('observation_lost');
+          const work = initialCaptureWork(registration, retainedBootstrap(named.bootstrap), true);
+          const encoded = boundedWork(work);
+          mixedPage.captureWitness = { stage: 'published-coverage' };
+          const result = await advanceCapture(work, encoded, m, context, mixedPage, undefined, true, false, {
+            bootstrap: named.bootstrap,
+            adopt: fresh.adopt,
+            transfer: fresh.transfer,
+            admitRankedOpen: async () => {
+              const remaining = m.inputLimit - m.cost.inputKeys;
+              const scoped = remaining >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
+              const historyHeadroom =
+                DISCOVERY_BOOK_RANK_CLAIM_KEYS +
+                DISCOVERY_BOOK_RANK_RETENTION_KEYS +
+                2 * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
+                DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
+              const admission = await fresh.unopened(encoded, scoped ? 'scoped' : true);
+              if (!('unopened' in admission) || !admission.unopened) {
+                m.take(admission);
+                if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' };
+                return;
+              }
+              grantedOpen = true;
+              const owner = admission.rankedOwner;
+              if (!owner) throw new ConsumerFailure('observation_lost');
+              m.cost.frontierWrites++;
+              return {
+                status: 'granted',
+                owner,
+                ...(scoped && remaining >= historyHeadroom && { allowRankHistory: true }),
+                fund: () => m.take(admission),
+              };
+            },
+          });
+          if (result.status === 'captured') unpublished = undefined;
+          return result;
+        }
+        m.takePreparation(named);
+        if (named.status !== 'not_covered') return m.unavailable('source_pending');
+      }
       const resolved = m.take(await binding.resolve({ source: config.source, meaning, capture: canonical }, context));
       if (resolved.status !== 'resolved') {
         if (mixedPage) mixedPage.captureWitness = { stage: 'definition', reason: resolved.reason };
@@ -4146,7 +4234,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           .then((cost) => m.add(cost))
           .catch(() => {});
       }
-      if (unpublished && grantedOpen && !claimRetirement) {
+      if (unpublished && (grantedOpen || retireNamedClaim) && !claimRetirement) {
         // No signed cursor has escaped this fresh invocation. Its persisted claim is
         // also the retry point if the cleanup reply or the original HTTP open was lost.
         const original = unpublished;
@@ -4236,7 +4324,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ? completed
           : undefined;
       const cut = bookCut ?? retainedCut ?? (await join(q, undefined, m, context, restorePage));
-      const plan = cut.definition.capture;
+      const plan = cut.bookRequest?.capture ?? cut.definition.capture;
       if (
         page &&
         !bookCut &&
@@ -4261,7 +4349,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             (page?.rounds === 0 && prefix === undefined ? retainedCut?.adoptedWork : undefined) ?? enrolledWork,
           );
       const { work } = loaded;
-      if (!work.adopted || !isDeepStrictEqual(work.bootstrap.covered, cut.covered))
+      if (
+        !work.adopted ||
+        !isDeepStrictEqual(work.bootstrap.covered, cut.covered) ||
+        (cut.bookRequest && work.bootstrap.id !== q.snapshot.observation)
+      )
         return m.unavailable('observation_lost');
       if (
         page &&
@@ -4271,6 +4363,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       ) {
         if (!page.bookRankCut) return m.unavailable(restoringMixed ? 'observation_lost' : 'source_pending');
         page.bookRankPlan = plan;
+        if (cut.bookRequest) page.bookRankRequestCapture = cut.bookRequest.encoded;
         if (restoringMixed) page.bookRankContinuation = true;
       }
       let previous: RetainedWindow | undefined;
@@ -4375,7 +4468,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   // Reservation can wait on a lock. Observe the Book view only
                   // after commit, in a new snapshot on the same connection.
                   requirePhysicalBinding(q);
-                  await readBookTargetBinding(rankedBook, m, true, client);
+                  await readBookTargetBinding(
+                    rankedBook,
+                    m,
+                    true,
+                    client,
+                    cut.bookRequest ? q.snapshot.observation : undefined,
+                  );
                   return reserved;
                 },
                 { deadlineError: () => new ConsumerFailure('deadline'), isUncertainSettledQueryError: () => true },
@@ -5636,6 +5735,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     target: bookScope,
                     registry: config.registry,
                     capture: page.bookRankPlan,
+                    ...(page.bookRankRequestCapture !== undefined && { requestCapture: page.bookRankRequestCapture }),
                     meaning,
                     remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
                     scoped: retryWithRegisteredCut || page.bookRankCut === 'scoped',

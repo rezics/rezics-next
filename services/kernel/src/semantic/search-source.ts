@@ -188,7 +188,7 @@ function observeSubjectSnapshot<T extends SubjectSnapshot & { emptyBookCredit?: 
     const snapshot = await read(client);
     if (!('pending' in snapshot)) {
       const { partition, position, emptyBookCredit } = snapshot;
-      await observe(client, { partition, position, emptyBookCredit });
+      await observe(client, { partition, position, ...(emptyBookCredit === undefined ? {} : { emptyBookCredit }) });
     }
     return snapshot;
   };
@@ -417,7 +417,13 @@ export function subjectSource(
             captureEmptyBookCredit && rows.length === 1 && rows[0]!.id === singleton?.id
               ? await emptyBookCreditOpening(client, rows[0]!, positionRow.epoch, releases, noActiveStatements)
               : undefined;
-          return { partition, position, subjects, relation, emptyBookCredit };
+          return {
+            partition,
+            position,
+            subjects,
+            relation,
+            ...(emptyBookCredit === undefined ? {} : { emptyBookCredit }),
+          };
         }, observe),
         deadline,
       );
@@ -426,7 +432,7 @@ export function subjectSource(
         throw new CommandUnavailableError('contention', partition);
       }
       // Release the source owner before independently anchoring foreign identities or tuples.
-      const preparedRelation = snapshot.relation;
+      const preparedRelation = 'relation' in snapshot ? snapshot.relation : undefined;
       const relation = preparedRelation
         ? await withRequestDeadline(deadline, () => relations.finish(preparedRelation))
         : new Map();

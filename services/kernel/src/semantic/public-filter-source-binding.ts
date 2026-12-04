@@ -411,6 +411,20 @@ export type PublicFilterSourceBinding = Readonly<{
   ): Promise<
     Readonly<{ start: object; observe(receipt: object): Promise<(() => Promise<boolean>) | undefined> }> | undefined
   >;
+  /** Attach a visitor request to the live named Book publication. */
+  beginBookRequest?(
+    request: Readonly<{
+      source: PublicFilterSource;
+      meaning: PublicFilterProjectionMeaning;
+      capture: DiscoveryConsumerCaptureInput;
+      target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>;
+    }>,
+    context: PublicFilterConsumerContext,
+  ): Promise<
+    | (Extract<NativePublicFilterPreparation, { status: 'begun' }> & { registration: string })
+    | Readonly<{ status: 'not_covered'; cost: PublicFilterCost }>
+    | PublicFilterBindingFailure
+  >;
   /** Read an already retained definition through the current Source owner. */
   readDefinition?(
     request: Readonly<{ source: PublicFilterSource; id: string }>,
@@ -444,6 +458,7 @@ export type PublicFilterSourceBinding = Readonly<{
     | Readonly<{
         status: 'joined';
         bookPopulation?: string;
+        bookRequest?: BoundBookRequest;
         definition: PublicFilterSourceDefinition;
         queried: PublicFilterQueriedObservation;
         covered: PrivacyReductionStart;
@@ -455,6 +470,8 @@ export type PublicFilterSourceBinding = Readonly<{
 }>;
 
 /** Source-owned bootstrap state; the consumer and retained observation remain Search-owned. */
+type BoundBookRequest = Readonly<{ capture: DiscoveryConsumerCaptureInput; encoded: string }>;
+
 export type PublicSourceBootstrap = Readonly<{
   id: string;
   definition: PublicFilterSourceDefinition;
@@ -465,6 +482,7 @@ export type PublicSourceBootstrap = Readonly<{
   coveragePublication?: string;
   /** Scheduling hint only. Grouped Source roles independently verify all persisted controls. */
   bookPopulation?: string;
+  bookRequest?: BoundBookRequest;
 }>;
 export type PublicSourceBootstrapResult =
   | Readonly<{
@@ -1400,7 +1418,7 @@ export function createNativePublicFilterSourceBinding(
     | 'coverage_publication'
     | 'coverage_generation'
     | 'withdrawal_digest'
-  >;
+  > & { book_request_capture?: string | null };
   async function loadBootstrap(
     locator: string,
     db: CommandTransaction,
@@ -1410,7 +1428,7 @@ export function createNativePublicFilterSourceBinding(
       db,
       readBootstrap,
       { bootstrap: nativeId(locator) },
-      { name: 'semantic_filter_bootstrap_v1' },
+      { name: 'semantic_filter_bootstrap_v2' },
     );
     if (!row) throw new BindingError('observation_lost');
     const definition = knownDefinition ?? (await loadDefinition(row.read_definition, db));
@@ -1424,8 +1442,21 @@ export function createNativePublicFilterSourceBinding(
     if (definition.readDefinition !== row.read_definition) throw new BindingError('binding_mismatch');
     if (row.owner_epoch !== definition.source.epoch) throw new BindingError('configuration_changed');
     if (row.snapshot_kind !== 'pit' && row.snapshot_kind !== 'prepared') throw new BindingError('binding_mismatch');
+    const encoded = row.book_request_capture;
+    const capture =
+      encoded === undefined || encoded === null ? undefined : decode<DiscoveryConsumerCaptureInput>(encoded);
+    if (
+      capture !== undefined &&
+      (capture.representation !== 'discovery-v1' ||
+        capture.sort !== 'relevance' ||
+        row.snapshot_kind !== 'pit' ||
+        row.coverage_publication === null ||
+        row.withdrawal_digest !== null)
+    )
+      throw new BindingError('binding_mismatch');
     const bootstrap: PublicSourceBootstrap = {
       id: locator,
+      ...(capture !== undefined && { bookRequest: { capture, encoded: encoded! } }),
       definition,
       consumer: decode<PublicFilterConsumer>(row.consumer),
       snapshot: row.snapshot_kind,
@@ -3316,6 +3347,7 @@ export function createNativePublicFilterSourceBinding(
       return {
         status: 'joined' as const,
         ...(cut.bootstrap.bookPopulation ? { bookPopulation: cut.bootstrap.bookPopulation } : {}),
+        ...(cut.bootstrap.bookRequest && { bookRequest: cut.bootstrap.bookRequest }),
         definition,
         queried: retained.queried,
         covered: retained.covered,
@@ -3452,6 +3484,95 @@ export function createNativePublicFilterSourceBinding(
     async beginTerminalDiscovery(request, context) {
       const result = await beginTerminal({ ...request, capture: structuredClone(request.capture) }, context);
       if (result?.directory) return { ...result, directory: result.directory };
+    },
+    async beginBookRequest(request, context) {
+      if (!ownsSource(request.source) || !hasPublicFilterMeaningShape(request.meaning)) return fail('binding_mismatch');
+      const meaning = request.meaning;
+      if (!hasVerifiedReleaseDigest(meaning.release, meaning.digest))
+        return { status: 'not_covered', cost: publicFilterBindingCost() };
+      const capture = structuredClone(request.capture);
+      const target = { ...request.target };
+      const attempt = randomUUID();
+      const attached = await run(context, async (cost, db) => {
+        const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
+        const keys = [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort();
+        const bytes = encode(capture);
+        const result = await db.query<
+          CutWitness &
+            DefinitionRow & {
+              bootstrap: string;
+              registration: string;
+              registered_definition: string;
+            }
+        >({
+          name: 'semantic_attach_named_book_request_v1',
+          text: `/* semantic.native-keyed:58:80:2 */
+            SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          values: [
+            target.prefix,
+            target.generation,
+            target.uuid,
+            target.incarnation,
+            routeDigest,
+            meaning.digest,
+            bytes,
+            JSON.stringify(dependencies),
+            keys,
+            attempt,
+            context.deadline,
+          ],
+        });
+        const row = result.rows[0];
+        if (!row) return { status: 'not_covered' as const, cost };
+        if (result.rowCount !== 1 || row.bootstrap !== attempt || row.book_request_capture !== bytes)
+          throw new BindingError('binding_mismatch');
+        const definition = restoreDefinition(row.read_definition, row, meaning.release, ports.search);
+        const consumer = decode<PublicFilterConsumer>(row.consumer);
+        if (
+          consumer.physicalTarget !== target.prefix + 'discovery-g' + target.generation ||
+          consumer.incarnation !== target.uuid ||
+          consumer.readDefinition !== row.read_definition ||
+          consumer.meaningDigest !== meaning.digest
+        )
+          throw new BindingError('binding_mismatch');
+        const retained = ports.search.decodeState<{ digest: string; data: SourceBindingRetainedDefinition }>(
+          row.registered_definition,
+        );
+        if (retained.digest !== hash(ports.search.encodeState(retained.data)))
+          throw new BindingError('binding_mismatch');
+        requireSameDefinition(definition, retained.data);
+        freeze(definition);
+        resolvedDefinitions.add(definition);
+        return { status: 'attached' as const, row, definition, consumer, retained: retained.data, cost };
+      });
+      if (attached.status !== 'attached') return attached;
+      const result = await beginRetained(
+        {
+          source: request.source,
+          meaning,
+          capture: attached.definition.capture,
+          consumer: attached.consumer,
+          snapshot: 'pit',
+        },
+        context,
+        undefined,
+        preparationInputLimit,
+        'discovery-book-attach-only',
+        attached.definition,
+        undefined,
+        {
+          definition: attached.retained,
+          registration: { partition: 0, id: attached.row.registration },
+          registeredDefinition: attached.row.registered_definition,
+          queried: null,
+          cost: publicFilterBindingCost(),
+        },
+        attached.row,
+      );
+      addCost(attached.cost, result.cost);
+      if (result.status === 'unavailable') return { ...result, cost: attached.cost };
+      if (result.status !== 'begun' || !result.freshPit?.transfer) return fail('binding_mismatch', attached.cost);
+      return { ...result, cost: attached.cost, registration: attached.row.registration };
     },
     async readDefinition(request, context) {
       if (!ownsSource(request.source)) return fail('source_missing');
@@ -3660,6 +3781,7 @@ export function createNativePublicFilterSourceBinding(
     definition?: PublicFilterSourceDefinition,
     collect?: (item: BookCutGroup) => void,
     bookRegistration?: Awaited<ReturnType<typeof ports.search.readGenerationPublicationCustody>>,
+    namedAttachment?: CutWitness & { bootstrap: string },
   ): Promise<NativePublicFilterPreparation> {
     const deadline = context.deadline;
     let capture: PublicSourceCaptureInput, consumer: PublicFilterConsumer;
@@ -3774,7 +3896,7 @@ export function createNativePublicFilterSourceBinding(
                   OR s.security_revision::text IS DISTINCT FROM w->>'revision'
               ))`
           : 'NULL::jsonb';
-        const newId = randomUUID();
+        const newId = namedAttachment?.bootstrap ?? randomUUID();
         const attachedCut = async (
           id: string,
           row?: CutWitness,
@@ -4103,6 +4225,7 @@ export function createNativePublicFilterSourceBinding(
             },
           };
         };
+        if (namedAttachment) return attachedCut(namedAttachment.bootstrap, namedAttachment);
         const member = {
           bootstrap: newId,
           definition: resolved.definition.readDefinition,

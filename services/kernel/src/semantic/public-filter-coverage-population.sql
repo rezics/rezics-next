@@ -18,7 +18,7 @@ binding AS MATERIALIZED (
     pending_scope.keys AS pending_keys,
     false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
-    d.release_digest,d.capture,d.dependency_keys,d.coverage_keys,
+    d.release_digest,d.capture,b.book_request_capture,d.dependency_keys,d.coverage_keys,
     e.execution,e.consumer_window,st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
     pg.id AS page_id,pg.state AS page_state,pg.rounds AS page_rounds,pg.boundary,pg.boundary_consumed,pg.boundary_window,
     pg.charged AS page_charged,pg.ceiling AS page_ceiling,pg.tail AS page_tail,pg.tail_consumed
@@ -108,6 +108,9 @@ binding AS MATERIALIZED (
     AND o.state='open' AND o.expires_at>i.now AND o.queried=i.queried
     AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation
     AND b.state='adopted' AND b.queried=o.observation AND b.owner_epoch=p.epoch AND b.coverage_generation IS NOT NULL
+    AND (b.book_request_capture IS NULL OR (o.observation='0:'||b.bootstrap::text
+      AND semantic.discovery_book_request_parent_current(
+        r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication)))
     AND c.after_home=4096 AND c.population_protocol=1
     AND (
       (b.coverage_publication IS NULL AND b.account_after=4096 AND b.coverage_sealed AND b.coverage_after=4096

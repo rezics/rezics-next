@@ -86,15 +86,19 @@ export function bookTargetBinding(operands: string): string {
 }
 
 export const bookReservedWindowDispatch = {
-  name: 'search_book_reserved_window_dispatch_v1',
+  name: 'search_book_reserved_window_dispatch_v2',
   text: `WITH live AS MATERIALIZED (SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS now)
   SELECT g.kinds,EXISTS (
     SELECT FROM search.public_filter_coverage_page p
     JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
     JOIN search.public_filter_reference f ON (f.partition_no,f.observation,f.token)=(p.partition_no,p.observation,p.reference_token)
     JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id,e.page_id)=(p.partition_no,p.observation,p.pending,p.id)
+    LEFT JOIN semantic.public_filter_bootstrap request ON (request.partition_no,request.bootstrap)=
+      (o.partition_no,CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END)
     CROSS JOIN live
-    WHERE (p.partition_no,p.id,p.observation,p.reference_token,p.pending)=(0,$6::uuid,$7::text,$8::uuid,$9::text)
+    WHERE (request.book_request_capture IS NULL OR (o.observation='0:'||request.bootstrap::text
+      AND (o.registration,request.read_definition,request.coverage_publication)=(b.registration,b.definition,b.bootstrap)))
+      AND (p.partition_no,p.id,p.observation,p.reference_token,p.pending)=(0,$6::uuid,$7::text,$8::uuid,$9::text)
       AND p.state='open' AND p.rounds=1 AND p.deadline>live.now
       AND o.state='open' AND o.expires_at>live.now AND o.queried=$10::text
       AND f.expires_at>live.now AND e.page_status='dispatched' AND e.page_engine_started
@@ -268,10 +272,15 @@ export const pageControls = {
             SELECT r.consumer FROM search.public_filter_registration r
             WHERE (r.partition_no,r.id)=(o.partition_no,o.registration)
               AND r.physical_target=i.physical_target AND r.state='active'
-          )) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
+          ),request.book_request_capture) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
-        WHERE i.book_bound AND (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
+        LEFT JOIN semantic.public_filter_bootstrap request ON (request.partition_no,request.bootstrap)=
+          (o.partition_no,CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END)
+        WHERE i.book_bound AND (request.book_request_capture IS NULL OR (o.observation='0:'||request.bootstrap::text
+          AND semantic.discovery_book_request_parent_current(
+            i.physical_target,i.index_uuid,o.registration,request.read_definition,request.coverage_publication)))
+          AND (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
           AND p.state='open' AND p.pending IS NULL AND o.state='open' AND o.queried=i.queried
           AND o.book_rank_copy_cut IS NOT NULL
           AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
@@ -296,7 +305,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v6' : phase === 'seal' || phase === 'sealBook' || phase === 'reserve' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v7' : phase === 'seal' || phase === 'sealBook' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),

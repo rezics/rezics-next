@@ -18,14 +18,14 @@ import { encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 
 const statement = {
-  name: 'search_discovery_book_rank_delta_v4',
+  name: 'search_discovery_book_rank_delta_v5',
   text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
 };
 const scopedStatement = {
-  name: 'search_discovery_book_rank_delta_scoped_v1',
+  name: 'search_discovery_book_rank_delta_scoped_v2',
   text: statement.text.replace(
-    'search.discovery_book_rank_copy_cut($4,$5)',
-    'search.discovery_book_rank_registered_cut($4,$5,r.consumer)',
+    'search.discovery_book_rank_copy_cut(i.physical,i.index_uuid)',
+    'search.discovery_book_rank_registered_cut(i.physical,i.index_uuid,r.consumer,b.book_request_capture)',
   ),
 };
 const maximumChangedBooks = 24;
@@ -59,6 +59,7 @@ export async function readDiscoveryBookRankDelta(
     target: DiscoveryTarget;
     registry: DiscoveryRegistry;
     capture: DiscoveryConsumerCaptureInput;
+    requestCapture?: string;
     meaning: PublicFilterProjectionMeaning;
     remainingInputs: number;
     scoped?: boolean;
@@ -93,7 +94,9 @@ export async function readDiscoveryBookRankDelta(
     target.generation,
   ];
   reserve(deltaKeys);
-  let delta = (await input.read(input.scoped ? scopedStatement : statement, [...coordinates, limit])).rows[0];
+  let delta = (
+    await input.read(input.scoped ? scopedStatement : statement, [...coordinates, limit, input.requestCapture ?? null])
+  ).rows[0];
   if (
     !input.scoped &&
     delta?.status === 'unproven' &&
@@ -107,7 +110,7 @@ export async function readDiscoveryBookRankDelta(
     limit = Math.min(maximumChangedBooks, input.remainingInputs - deltaKeys - finalKeys - 1);
     if (limit < 0) return { status: 'unproven' };
     reserve(scopedKeys);
-    delta = (await input.read(scopedStatement, [...coordinates, limit])).rows[0];
+    delta = (await input.read(scopedStatement, [...coordinates, limit, input.requestCapture ?? null])).rows[0];
   }
   if (
     !delta ||

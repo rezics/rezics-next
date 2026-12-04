@@ -535,6 +535,45 @@ $_$;
 
 
 --
+-- Name: attach_discovery_book_request(text, bigint, text, uuid, text, text, text, jsonb, text[], uuid, bigint); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.attach_discovery_book_request(prefix text, physical_generation bigint, index_uuid text, allocation uuid, route_digest text, meaning_digest text, request_capture text, dependencies jsonb, requested_coverage text[], attempt uuid, deadline bigint) RETURNS TABLE(bootstrap text, read_definition text, consumer text, snapshot_kind text, owner_epoch integer, state text, queried text, coverage_publication text, coverage_generation text, withdrawal_digest text, book_request_capture text, registration text, registered_definition text, source_id text, configuration text, release_digest text, capture text, dependency_keys jsonb)
+    LANGUAGE sql
+    SET plan_cache_mode TO 'force_generic_plan'
+    SET join_collapse_limit TO '1'
+    SET from_collapse_limit TO '1'
+    AS $_$
+WITH parent AS MATERIALIZED (
+  SELECT proof.*,b.consumer AS source_consumer,r.definition AS registered_definition,d.source_id,d.configuration,
+    d.release_digest,d.capture,d.dependency_keys,p.epoch,p.position
+  FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) proof
+  JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(0,proof.bootstrap)
+  JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,proof.definition)
+  JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(0,proof.registration)
+  JOIN core.partition p ON (p.partition_no,p.epoch,p.write_state)=(0,b.owner_epoch,'active')
+), attached AS (
+  INSERT INTO semantic.public_filter_bootstrap(
+    partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
+    owner_epoch,source_position,state,coverage_generation,coverage_publication,book_request_capture
+  )
+  SELECT 0,$10,p.definition,'book-request:'||$10::text,p.source_consumer,'pit',pg_current_snapshot(),
+    p.epoch,p.position,'begun',p.generation,p.bootstrap,$7 FROM parent p
+  WHERE $11>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+  RETURNING public_filter_bootstrap.*
+), claimed AS (
+  INSERT INTO search.public_filter_pit_claim(partition_no,registration,bootstrap,deadline,target_prefix,retry_after)
+  SELECT 0,p.registration,a.bootstrap,$11,$1,$11 FROM parent p,attached a
+  RETURNING public_filter_pit_claim.bootstrap
+)
+SELECT a.bootstrap::text,a.read_definition::text,a.consumer,a.snapshot_kind,a.owner_epoch,a.state,a.queried,
+  a.coverage_publication::text,a.coverage_generation::text,NULL::text,a.book_request_capture,
+  p.registration,p.registered_definition,p.source_id::text,p.configuration::text,p.release_digest,p.capture,p.dependency_keys
+FROM attached a JOIN claimed c USING(bootstrap) CROSS JOIN parent p
+$_$;
+
+
+--
 -- Name: bind_identity_source_consumer_terminal(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -2888,6 +2927,75 @@ JOIN LATERAL (
 ) tag_control ON tag_control.tag_change_keys IS NOT NULL
 WHERE semantic.discovery_book_withdrawal_is_current(
   i.receipt->0,r.id,b.bootstrap,v.prefix,v.generation,d.coverage_keys)
+$_$;
+
+
+--
+-- Name: discovery_book_request_parent(text, bigint, text, uuid, text, text, text, jsonb, text[]); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.discovery_book_request_parent(requested_prefix text, requested_generation bigint, requested_uuid text, requested_incarnation uuid, requested_route_digest text, requested_release text, requested_capture text, requested_dependencies jsonb, requested_coverage text[]) RETURNS TABLE(job uuid, bootstrap uuid, registration text, definition uuid, consumer text, generation bigint, covered_generation bigint, coverage_root text, coverage_keys text[], rank_predicate jsonb)
+    LANGUAGE sql STABLE ROWS 1
+    SET plan_cache_mode TO 'force_generic_plan'
+    SET join_collapse_limit TO '1'
+    SET from_collapse_limit TO '1'
+    AS $_$
+WITH requested AS MATERIALIZED (
+  SELECT shape.domain,shape.rank_predicate AS predicate FROM semantic.discovery_book_view_shape($7,true) shape
+  WHERE octet_length($7)<=1048576 AND jsonb_typeof($8)='array'
+    AND '["domain","accounts"]'=ANY($9)
+)
+SELECT proof.*, request.predicate
+FROM requested request
+JOIN search.discovery_book_view v ON (v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation,v.release_digest)
+  =(0,$1,$2,$3,$4,$6)
+JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)
+  =(v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation)
+  AND g.state IN ('active','ready','retiring')
+  AND (g.capability->>'physicalTarget',g.capability->>'uuid',g.capability->>'incarnation')
+    =($1||'discovery-g'||$2::text,$3,$4::text)
+JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) active
+  ON (active.head,active.digest)=(v.release_head,v.release_digest)
+JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition,d.release_digest)
+  =(0,v.definition,v.release_digest)
+  AND coalesce(d.discovery_book_domain,semantic.discovery_read_domain(d.capture))=request.domain
+  AND d.dependency_keys @> $8 AND d.coverage_keys @> $9
+JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration,s.route_digest)
+  =(0,d.source_id,d.configuration,$5)
+  AND s.family='global-subject-v1'
+JOIN search.public_filter_registration r ON (r.partition_no,r.id,r.physical_target)
+  =(0,v.registration,$1||'discovery-g'||$2::text) AND r.state='active'
+CROSS JOIN LATERAL semantic.public_filter_exact_scope_coverage(r.physical_target,$3,d.read_definition,v.bootstrap,r.consumer) proof
+WHERE request.predicate IS NOT NULL
+  AND NOT EXISTS (SELECT FROM jsonb_array_elements($8) required WHERE NOT EXISTS (
+    SELECT FROM jsonb_array_elements(d.dependency_keys) enrolled WHERE enrolled=required))
+  AND (proof.registration,proof.definition,proof.bootstrap)=(v.registration,v.definition,v.bootstrap)
+  AND NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(proof.registration,proof.bootstrap,NULL,1))
+  AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(proof.coverage_keys))
+  AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(proof.registration,proof.generation))
+  AND NOT semantic.public_filter_population_is_fenced()
+LIMIT 1
+$_$;
+
+
+--
+-- Name: discovery_book_request_parent_current(text, text, text, uuid, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.discovery_book_request_parent_current(target text, index_uuid text, registration text, definition uuid, parent uuid) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $_$
+SELECT EXISTS (
+  SELECT FROM search.discovery_book_view v
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)
+    =(v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation)
+    AND g.state IN ('active','ready','retiring')
+  JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) active
+    ON (active.head,active.digest)=(v.release_head,v.release_digest)
+  WHERE (v.partition_no,v.prefix,v.index_uuid,v.registration,v.definition,v.bootstrap)
+    =(0,regexp_replace($1,'discovery-g[1-9][0-9]*$',''),$2,$3,$4,$5)
+    AND v.prefix||'discovery-g'||v.generation::text=$1
+)
 $_$;
 
 
@@ -6571,9 +6679,12 @@ CREATE FUNCTION semantic.retain_public_filter_publication_coverage() RETURNS tri
     AS $$
 BEGIN
   IF NEW.coverage_publication IS DISTINCT FROM OLD.coverage_publication
-    OR NEW.book_withdrawals IS DISTINCT FROM OLD.book_withdrawals THEN
+    OR NEW.book_withdrawals IS DISTINCT FROM OLD.book_withdrawals
+    OR NEW.book_request_capture IS DISTINCT FROM OLD.book_request_capture THEN
     RAISE EXCEPTION 'Original publication coverage binding is immutable' USING ERRCODE='23514';
   END IF;
+  -- A closed attempt keeps its terminal marker without retaining visitor literals.
+  IF NEW.state='aborted' THEN NEW.book_request_capture := NULL; END IF;
   RETURN NEW;
 END $$;
 
@@ -7797,6 +7908,8 @@ CREATE TABLE semantic.public_filter_bootstrap (
     coverage_publication uuid,
     book_withdrawals jsonb,
     subscription_protocol smallint DEFAULT 0 NOT NULL,
+    book_request_capture text,
+    CONSTRAINT public_filter_book_request_capture_check CHECK (((book_request_capture IS NULL) OR ((partition_no = 0) AND (snapshot_kind = 'pit'::text) AND (coverage_publication IS NOT NULL) AND (publication_job IS NULL) AND (book_withdrawals IS NULL) AND (octet_length(book_request_capture) <= 1048576)))),
     CONSTRAINT public_filter_book_withdrawals_check CHECK (((book_withdrawals IS NULL) OR ((coverage_publication IS NOT NULL) AND (snapshot_kind = 'pit'::text) AND (jsonb_typeof(book_withdrawals) = 'array'::text) AND ((jsonb_array_length(book_withdrawals) >= 1) AND (jsonb_array_length(book_withdrawals) <= 8))))),
     CONSTRAINT public_filter_bootstrap_account_after_check CHECK (((account_after >= 0) AND (account_after <= 4096))),
     CONSTRAINT public_filter_bootstrap_check CHECK (((subscription_protocol = 0) OR ((subscription_protocol = 1) AND (snapshot_kind = 'prepared'::text) AND (partition_no = 0)))),

@@ -43,6 +43,9 @@ WITH input(bootstrap,registration,observation,now_ms,previous_work,adopted_work,
   WHERE c.registration=i.registration AND b.owner_epoch=i.owner_epoch AND b.state='begun' AND b.queried IS NULL
     AND b.snapshot_kind='pit' AND b.publication_job IS NULL AND b.consumer=i.source_consumer
     AND b.read_definition=i.read_definition AND b.coverage_publication=i.publication AND b.coverage_generation=i.generation
+    AND (b.book_request_capture IS NULL OR (i.observation='0:'||b.bootstrap::text
+      AND semantic.discovery_book_request_parent_current(
+        i.physical_target,i.incarnation,i.registration,b.read_definition,b.coverage_publication)))
     AND c.state='retained' AND c.deadline>i.now_ms AND c.consumer_work=i.previous_work
     AND o.state='open' AND o.expires_at>i.now_ms AND o.consumer_work IS NULL AND o.queried=i.queried AND o.covered=i.covered
     AND (EXISTS (SELECT FROM semantic.definition_release WHERE route=0 AND digest=i.digest)

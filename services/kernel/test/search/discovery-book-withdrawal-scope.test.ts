@@ -526,6 +526,79 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
     assert.equal(originalParent[0]?.registration, registration);
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
+    await q('SAVEPOINT shared_book_request');
+    const requestAttempt = uid();
+    const visitorCapture = define('shore atlas', true, 1, [unrelatedTag]);
+    const requestDeadline = Date.now() + 30_000;
+    const {
+      rows: [shared],
+    } = await q(
+      `SELECT bootstrap,registration,read_definition,book_request_capture
+       FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      target.prefix,
+      target.generation,
+      target.uuid,
+      target.incarnation,
+      'fixture',
+      release,
+      visitorCapture,
+      JSON.stringify([]),
+      keys,
+      requestAttempt,
+      requestDeadline,
+    );
+    assert.deepEqual(shared, {
+      bootstrap: requestAttempt,
+      registration,
+      read_definition: namedId,
+      book_request_capture: visitorCapture,
+    });
+    assert.equal(
+      (
+        await q(
+          'SELECT 1 FROM semantic.public_filter_read_definition WHERE partition_no=0 AND capture=$1',
+          visitorCapture,
+        )
+      ).rowCount,
+      0,
+    );
+    await q('SAVEPOINT before_visitor_pending_copy');
+    await q(
+      `INSERT INTO search.discovery_copy
+        (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+       VALUES (0,$1,$2,$3,'schema:Book',1,1,false,false,$4,$5)`,
+      newId(0),
+      target.prefix,
+      target.generation,
+      { keywords: [unrelatedTag], wordCount: [150, 150] },
+      { keywords: [] },
+    );
+    assert.equal(
+      (
+        await q(
+          'SELECT search.discovery_book_rank_registered_cut($1,$2,$3) AS cut',
+          physicalTarget,
+          target.uuid,
+          clauses(namedId),
+        )
+      ).rows[0]?.cut.scope,
+      true,
+    );
+    const openShared = () =>
+      q(
+        'SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,true)',
+        registration,
+        requestAttempt,
+        clauses(namedId),
+        Date.now(),
+        clauses(namedId),
+        target.uuid,
+        'opening-shared',
+      );
+    assert.deepEqual((await openShared()).rows, [{ consumer: null, cut: null }]);
+    await q('ROLLBACK TO before_visitor_pending_copy');
+    assert.equal((await openShared()).rows[0]?.consumer, clauses(namedId));
+    await q('ROLLBACK TO shared_book_request');
 
     await q('SAVEPOINT moved_named_parent');
     await q('UPDATE search.discovery_book_view SET bootstrap=$1 WHERE prefix=$2', uid(), target.prefix);

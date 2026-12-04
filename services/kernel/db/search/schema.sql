@@ -1734,7 +1734,7 @@ CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text
     LANGUAGE sql
     AS $_$
 WITH eligible AS MATERIALIZED (
-  SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation
+  SELECT c.bootstrap,c.deadline,r.consumer,t.physical_target,t.incarnation,b.book_request_capture
   FROM search.public_filter_pit_claim c
   JOIN semantic.public_filter_bootstrap b USING(partition_no,bootstrap)
   JOIN core.partition p USING(partition_no)
@@ -1746,9 +1746,11 @@ WITH eligible AS MATERIALIZED (
     AND c.state='new' AND c.deadline>$4
     AND (($7::text IS NOT NULL AND c.consumer_work IS NULL) OR ($7::text IS NULL AND c.consumer_work IS NOT NULL))
     AND r.state='active' AND r.consumer=$5 AND t.incarnation=$6
+    AND (b.book_request_capture IS NULL OR semantic.discovery_book_request_parent_current(
+      r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication))
   FOR UPDATE OF c
 ), qualified AS MATERIALIZED (
-  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer)
+  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture)
       ELSE search.discovery_book_rank_copy_cut(physical_target,incarnation) END AS cut FROM eligible
   WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
 ), opened AS (
@@ -2885,14 +2887,18 @@ BEGIN
       WHERE g.partition_no=0 AND g.physical_target=input.physical AND g.publication_fence IS NOT NULL
     )
   ), registered AS MATERIALIZED (
-    SELECT t.partition_no,i.* FROM input CROSS JOIN target t
+    SELECT t.partition_no,i.*,b.book_request_capture AS retained_capture FROM input CROSS JOIN target t
     JOIN search.public_filter_registration r USING(partition_no,physical_target)
     JOIN jsonb_to_recordset(input.claims) AS i(registration text,bootstrap uuid,observation text,
       consumer text,queried text,covered text,expires bigint,hash text,pit text,previous_work text,retained_work text,
       book_rank_copy_cut jsonb,require_book_rank boolean,allow_rank_history boolean,
-      reference_token uuid,reference_deadline bigint)
+      reference_token uuid,reference_deadline bigint,request_capture text)
       ON i.registration=r.id AND i.consumer=r.consumer
-    WHERE r.state='active'
+    JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(t.partition_no,i.bootstrap)
+    WHERE r.state='active' AND b.book_request_capture IS NOT DISTINCT FROM i.request_capture
+      AND (b.book_request_capture IS NULL OR (i.require_book_rank AND i.observation='0:'||b.bootstrap::text
+        AND semantic.discovery_book_request_parent_current(
+          input.physical,input.incarnation,r.id,b.read_definition,b.coverage_publication)))
     ORDER BY r.id,i.bootstrap FOR SHARE OF r
   ), current_book_rank AS MATERIALIZED (
     SELECT search.discovery_book_rank_copy_cut(input.physical,input.incarnation) AS cut
@@ -2903,7 +2909,7 @@ BEGIN
   ), ranked AS MATERIALIZED (
     SELECT r.*,CASE
       WHEN r.book_rank_copy_cut->'scope'='true'::jsonb
-        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer)
+        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture)
       WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
     END AS current_rank
     FROM registered r CROSS JOIN input
@@ -2911,13 +2917,13 @@ BEGIN
     SELECT r.*,CASE WHEN r.allow_rank_history AND r.book_rank_copy_cut IS NOT NULL
         AND r.book_rank_copy_cut IS DISTINCT FROM r.current_rank
       THEN CASE WHEN r.book_rank_copy_cut->'scope'='true'::jsonb THEN r.current_rank
-        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer) END
+        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture) END
     END AS terminal_rank
     FROM ranked r CROSS JOIN input
   ), qualified AS MATERIALIZED (
     SELECT r.*,CASE WHEN r.book_rank_copy_cut=r.current_rank THEN r.current_rank
       WHEN r.terminal_rank IS NOT NULL AND search.discovery_book_pit_open_excludes(
-        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank
+        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank,r.retained_capture
       ) THEN r.terminal_rank
     END AS retained_rank
     FROM changed r CROSS JOIN input

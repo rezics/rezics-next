@@ -133,14 +133,14 @@ export const discoveryPopulationFinal = discoveryRankFinal(
   `(o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
     CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
       THEN (o.book_rank_copy_cut=i.rank_original
-        AND semantic.discovery_book_view_capture(d.capture)
+        AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))
         AND (CASE WHEN i.rank_current->'scope'='true'::jsonb
-          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer)
+          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture)
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=i.rank_current) IS TRUE
       WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
-      THEN (semantic.discovery_book_view_capture(d.capture)
+      THEN (semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))
         AND (CASE WHEN o.book_rank_copy_cut->'scope'='true'::jsonb
-          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer)
+          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture)
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
 );
@@ -151,7 +151,7 @@ const stableBookRankProof = `false AS book_rank_checked,
       AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
       AND pg.id=i.start_id AND b.snapshot_kind='pit'
       AND o.book_rank_copy_cut=i.rank_original
-      AND semantic.discovery_book_view_capture(d.capture)) IS TRUE AS book_rank_verified,`;
+      AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))) IS TRUE AS book_rank_verified,`;
 const stableBookPopulationFinal = discoveryRankFinal(stableBookRankOperands, stableBookRankProof);
 const cleanDiscoveryPopulation = statement
   .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)
@@ -288,6 +288,7 @@ export type PopulationBinding = {
   owner_epoch: number;
   release_digest: string;
   capture: string;
+  book_request_capture?: string | null;
   dependency_keys: PublicFilterDependencyKey[];
   coverage_keys: string[];
   start_generation: string | null;
@@ -362,6 +363,10 @@ function validBindings(
   const retained = search.decodeState<{ digest: string; data: CustodyRetainedDefinition }>(row.definition);
   const definition = retained.data;
   const capture = search.decodeState<PublicCanonicalCaptureInput>(row.capture);
+  const requestCapture =
+    row.book_request_capture == null
+      ? capture
+      : search.decodeState<PublicCanonicalCaptureInput>(row.book_request_capture);
   const discovery = 'representation' in capture;
   search.catalogue(q.consumer, discovery);
   const covered = search.decodeState<{ observation: string }>(row.covered);
@@ -385,6 +390,7 @@ function validBindings(
     }) ||
     definition.meaning.digest !== row.release_digest ||
     !isDeepStrictEqual(definition.capture, capture) ||
+    (row.book_request_capture != null && (!discovery || !('representation' in requestCapture))) ||
     !isDeepStrictEqual(definition.dependencyKeys, row.dependency_keys) ||
     !isDeepStrictEqual(expectedKeys, row.coverage_keys) ||
     !isDeepStrictEqual(search.decodeState(row.bootstrap_consumer), q.consumer) ||
@@ -460,7 +466,7 @@ function validBindings(
           !isDeepStrictEqual(
             window.before,
             previous === null
-              ? definition.capture.after
+              ? requestCapture.after
               : consumed === 0
                 ? previous.before
                 : previous.raw[consumed - 1]!.sort,

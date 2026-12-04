@@ -89,6 +89,7 @@ import type {
   CustodyRetainedDefinition,
   CustodyReleaseReference,
   CustodyRegistration,
+  CustodyUse,
   PublicFilterCustody,
 } from './public-filter-custody-contract.ts';
 import {
@@ -2335,6 +2336,7 @@ export function createPublicFilterCustody(
               allow_rank_history: allowRankHistory,
               reference_token: rankedPageUse?.token,
               reference_deadline: rankedPageUse ? context.deadline : undefined,
+              request_capture: claimWork?.bookRequestCapture,
             };
             const scopedRank = item.book_rank_copy_cut?.scope === true;
             const historyKeys = allowRankHistory

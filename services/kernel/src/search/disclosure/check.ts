@@ -266,7 +266,7 @@ export async function checkHits<NativeHit extends Hit>(
     bookFilterPredicate(options.filter) &&
     relationProperties.has('schema:keywords') &&
     hits.length <= REQUEST_SOURCE_KEYS &&
-    keywordLeaf &&
+    keywordLeaf?.facet === 'statement' &&
     'values' in keywordLeaf &&
     !keywordLeaf.qualifiers &&
     keywordLeaf.values.length <= 64 &&

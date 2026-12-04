@@ -37,6 +37,7 @@ import type {
   BookSourcePosition,
   BookSourcePositions,
   IndexedSubject,
+  RelationFacetMatch,
   SubjectSnapshot,
   SubjectSource,
 } from './source.ts';

@@ -340,6 +340,25 @@ installed capacity open. Cold readiness took 147.7 s in this run.
 [Ordinary HTTP trace](../../../.temp/book-http-focused/book-pinned-product-comparison.txt) ·
 [Pinned coverage migration](../../../services/kernel/db/semantic/migrations/20261204105000_resolve_pinned_mixed_coverage_parent.sql)
 
+An eligible first-page request now shares the ready view's published registration.
+Its own bootstrap binds the complete visitor capture and owns an independent PIT claim.
+Engine dispatch, rank movement and FINAL check the original capture against the live
+named parent. A request outside clean named coverage uses the existing exact path.
+In three local samples against the same published view, bounding the joins reduced
+the new attachment's elapsed time from 20.5–48.4 ms to 2.4–3.3 ms. The ordinary HTTP
+fixture passed 235 assertions, including continuation, Create replay, publication
+and withdrawal recovery. The full fixture crossed the live change to planner settings.
+
+In four warm first-page observations from that fixture, engine reply to FINAL alone
+took 89–117 ms and submitted 103–104 SQL commands per page. The part after ranking
+already exceeds the modeled 30–36 ms of foreground residence for a complete Search.
+Compare a single page-sized read of ready result-card and keyword data with the
+existing owner fan-out. Keep the current disclosure, selection and prefix-rank checks
+at FINAL and charge the publisher for building and updating that data.
+[Planner comparison](../../../.temp/book-shared-route/attach-query-control.log) ·
+[HTTP receipt](../../../.temp/book-http-focused/book-named-request-route-v2-1.log) ·
+[Shared registration migration](../../../services/kernel/db/semantic/migrations/20261204110500_bind_ranked_book_request_capture.sql)
+
 Separate the three background phases when comparing readiness changes. Range
 enrollment and independently verified replay both precede the first receiver
 acknowledgement. The current receiver then reopens Search settlement for each
