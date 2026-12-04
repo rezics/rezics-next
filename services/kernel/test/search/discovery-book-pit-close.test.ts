@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
+import { withBookBindingSteps } from '../../src/request/book-binding-steps.ts';
 import {
   closeFencedBookLease,
   createPublicFilterCustody,
@@ -296,6 +297,12 @@ test('a restarted Book closer settles the durable FINAL lease and its original S
   // A different owner can complete the native close before the recovery lease runs.
   expect(await custody.closeObservation(original, engine, f.context)).toMatchObject({ status: 'closed' });
   expect(await f.state()).toEqual({ search: 'closed', source: 'adopted', owned: 0 });
+  // Failure disposal can also start the Source abort after losing the FINAL reply.
+  await pool.query(
+    "UPDATE semantic.public_filter_bootstrap SET state='aborting' WHERE partition_no=0 AND bootstrap=$1",
+    [use.observation.slice(2)],
+  );
+  expect(await f.state()).toEqual({ search: 'closed', source: 'aborting', owned: 0 });
   const copy = {
     partition: 0,
     registration: f.registration,
@@ -309,6 +316,7 @@ test('a restarted Book closer settles the durable FINAL lease and its original S
   });
   const restarted = createPublicFilterCustody(pool);
   try {
+    expect(await readPublicClose(pool, pickedUp.locator, f.context.deadline)).toEqual(original);
     expect(await closeFencedBookLease(restarted, original, engine, f.context)).toMatchObject({ engineRequests: 0 });
     expect(await f.state()).toEqual({ search: 'closed', source: 'aborted', owned: 0 });
     await expireLease();
@@ -330,12 +338,17 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
   const f = await seed();
   const use = await f.reference(f.first);
   const sibling = await f.reference(f.first);
+  await pool.query(
+    'UPDATE search.public_filter_observation SET book_rank_copy_cut=\'{"scope":true}\' WHERE (partition_no,observation)=(0,$1)',
+    [use.observation],
+  );
   const deleted: unknown[] = [];
   const engine: OpenSearch = {
     async request<T>(method: string, path: string, body: unknown) {
       expect([method, path]).toEqual(['DELETE', '/_search/point_in_time']);
       deleted.push(body);
-      return { status: 200, body: { pits: [{ pit_id: 'pit0', successful: true }] } as T };
+      const ids = (body as { pit_id: string[] }).pit_id;
+      return { status: 200, body: { pits: ids.map((pit_id) => ({ pit_id, successful: true })) } as T };
     },
     async bulk() {
       throw new Error('Unexpected engine bulk');
@@ -349,8 +362,14 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
         [use.observation],
       )
     ).rows.map(({ token }) => token);
+  const receipts = () =>
+    pool.query("SELECT locator FROM search.public_preparation WHERE kind='close' AND locator->>'observation'=$1", [
+      use.observation,
+    ]);
 
   const client = await pool.connect();
+  let lease: Awaited<ReturnType<typeof retainPublicClose>> | undefined;
+  let rotation: ReturnType<typeof custody.retainPit> | undefined;
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
@@ -358,8 +377,12 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
         status: 'fenced',
         cost: { statements: 1 },
       });
+      expect(await retainPublicClose(pool, f.prefix, f.first, f.context.deadline, client)).toMatchObject({
+        status: 'claimed',
+      });
       expect(await drain()).toMatchObject({ status: 'unready', reason: 'observation_lost' });
       expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+      expect((await receipts()).rowCount).toBe(0);
     } finally {
       await client.query('ROLLBACK');
     }
@@ -367,6 +390,21 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
       expect(await custody.fenceExhaustedBook(f.first, use, client, f.context)).toMatchObject({ status: 'fenced' });
+      lease = await retainPublicClose(pool, f.prefix, f.first, f.context.deadline, client);
+      const {
+        rows: [owner],
+      } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      rotation = custody.retainPit({ queried: f.first, pit: 'late-pit', use: sibling }, f.context);
+      const waitUntil = Date.now() + 2_000;
+      for (;;) {
+        const waiting = await pool.query(
+          "SELECT FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)) AND query LIKE '%SET queried=$8,revision=revision+1%'",
+          [owner!.pid],
+        );
+        if (waiting.rowCount) break;
+        if (Date.now() >= waitUntil) throw new Error('Expected the sibling rotation to wait on FINAL');
+        await Bun.sleep(10);
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -375,8 +413,24 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
   } finally {
     client.release();
   }
+  expect(await rotation).toMatchObject({ status: 'unready', reason: 'observation_lost' });
+  const grouped = await withBookBindingSteps(
+    (step, offer) =>
+      step === 'successor' ? offer.read([offer.input], offer.deadline).then(([result]) => result) : undefined,
+    () => custody.retainPit({ queried: f.first, pit: 'grouped-late-pit', use: sibling }, f.context),
+  );
+  expect(grouped).toMatchObject({ status: 'unready', reason: 'observation_lost' });
   expect(await references()).toEqual([sibling.token]);
-  expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 1 });
+  expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 3 });
+  if (lease?.status !== 'claimed') throw new Error('Expected durable Book close custody');
+  expect((await receipts()).rows).toMatchObject([{ locator: { book: true, observation: use.observation } }]);
+  await pool.query(
+    "UPDATE search.public_preparation SET due_at=0,lease_until=0 WHERE kind='close' AND locator->>'observation'=$1",
+    [use.observation],
+  );
+  const recovered = await claimDuePublicClose(pool, f.prefix, f.context.deadline);
+  if (!recovered) throw new Error('Expected the original Book close lease after restart');
+  expect(await readPublicClose(pool, recovered.locator, f.context.deadline)).toEqual(f.first);
   expect(await custody.acquire(f.first, f.context)).toMatchObject({ status: 'unready', reason: 'observation_lost' });
   await expect(closeFencedBookLease(custody, f.first, engine, { deadline: Date.now() + 250 })).rejects.toMatchObject({
     reason: 'deadline',
@@ -387,6 +441,8 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
     statements: 2,
     engineRequests: 1,
   });
-  expect(deleted).toEqual([{ pit_id: ['pit0'] }]);
+  expect(deleted).toEqual([{ pit_id: expect.arrayContaining(['pit0', 'late-pit', 'grouped-late-pit']) }]);
   expect(await f.state()).toEqual({ search: 'closed', source: 'aborted', owned: 0 });
+  await recovered.complete();
+  expect((await receipts()).rowCount).toBe(0);
 }, 30_000);

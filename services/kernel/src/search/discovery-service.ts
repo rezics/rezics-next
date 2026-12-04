@@ -1090,10 +1090,9 @@ function executeDiscoverySearch(
           }
         }
         const execution = last;
-        const firstBookExhausted =
+        const bookExhausted =
           bookView &&
           exhausted &&
-          !request.cursor &&
           !request.kindPage?.cursor &&
           queried?.snapshot.kind === 'pit' &&
           coverage.closeExhausted !== undefined;
@@ -1103,7 +1102,7 @@ function executeDiscoverySearch(
                 if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
               },
             }
-          : firstBookExhausted
+          : bookExhausted
             ? { finish: () => coverage.finish(undefined, 'close-exhausted') }
             : bookView && !exhausted && queried.snapshot.kind === 'pit'
               ? { finish: () => coverage.finish(undefined, 'keep-cursor') }

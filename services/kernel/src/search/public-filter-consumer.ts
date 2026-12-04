@@ -6102,11 +6102,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ? config.discoveryTarget
               : undefined;
           const fenceUse =
-            bookDisposition === 'close-exhausted' &&
-            checkBookDisclosure &&
-            bookScope &&
-            page.finalPrefix &&
-            !page.bookRankContinuation
+            bookDisposition === 'close-exhausted' && checkBookDisclosure && bookScope && page.finalPrefix
               ? page.use
               : null;
           const cursorUse =

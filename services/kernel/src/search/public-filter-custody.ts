@@ -3306,6 +3306,8 @@ export function createPublicFilterCustody(
           throw new Failure('binding_mismatch');
         const successor = { ...q, snapshot: { ...q.snapshot, pit: input.pit } };
         const home = partition(q.snapshot.observation);
+        // Record the late locator for deletion without advancing the tuple of
+        // a closing ranked Book. That tuple identifies its durable close lease.
         const batch = bookRows(
           'successor',
           String(home),
@@ -3330,7 +3332,8 @@ export function createPublicFilterCustody(
             WHERE o.queried=i.queried AND o.state<>'closed' AND f.expires_at>$3 ORDER BY o.observation FOR UPDATE OF o),
             owned AS (INSERT INTO search.public_filter_pit SELECT partition_no,observation,hash,pit,'owned' FROM locked ON CONFLICT DO NOTHING)
             UPDATE search.public_filter_observation o SET queried=i.successor,revision=revision+1 FROM locked i
-            WHERE (o.partition_no,o.observation)=(i.partition_no,i.observation) RETURNING o.observation AS id`,
+            WHERE (o.partition_no,o.observation)=(i.partition_no,i.observation)
+              AND (o.state='open' OR o.book_rank_copy_cut IS NULL) RETURNING o.observation AS id`,
               [JSON.stringify(items), home, Date.now()],
             ),
         );
@@ -3342,7 +3345,7 @@ export function createPublicFilterCustody(
           pool,
           meter,
           {
-            name: 'search_retain_successor_pit_v1',
+            name: 'search_retain_successor_pit_v2',
             text: `WITH locked AS (
           SELECT o.partition_no,o.observation FROM search.public_filter_observation o
           JOIN search.public_filter_reference f USING(partition_no,observation)
@@ -3352,7 +3355,8 @@ export function createPublicFilterCustody(
           INSERT INTO search.public_filter_pit SELECT partition_no,observation,$6,$7,'owned' FROM locked
           ON CONFLICT DO NOTHING
         ) UPDATE search.public_filter_observation o SET queried=$8,revision=revision+1
-          FROM locked l WHERE (o.partition_no,o.observation)=(l.partition_no,l.observation) RETURNING o.observation`,
+          FROM locked l WHERE (o.partition_no,o.observation)=(l.partition_no,l.observation)
+            AND (o.state='open' OR o.book_rank_copy_cut IS NULL) RETURNING o.observation`,
           },
           [
             partition(q.snapshot.observation),

@@ -834,11 +834,11 @@ test('default Book Discovery finishes current authority before closing an exhaus
     ];
     for (const next of continuations) {
       const continuation = await open(next);
-      expect((await continuation.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      expect(await continuation.search()).toMatchObject({ kinds: { omitted: legacy.omittedKinds }, next: null });
       await continuation.finish();
       await continuation.close();
     }
-    expect(finalDispositions).toEqual(['close-exhausted', undefined, undefined]);
+    expect(finalDispositions).toEqual(['close-exhausted', 'close-exhausted', undefined]);
     expect(captures).toEqual(['selected', 'ordinary']);
 
     const formerCardProperties = ['schema:author', 'schema:genre', 'schema:datePublished'];
@@ -892,13 +892,16 @@ test('default Book Discovery finishes current authority before closing an exhaus
     expect(calls).toEqual(['freshness', 'dispose', 'close-observation']);
     reviewFailure = false;
 
-    calls.length = 0;
     refuseCapability = true;
-    const changed = await open();
-    await changed.search();
-    await expect(changed.finish()).rejects.toMatchObject({ code: 'search_restart_required' });
-    await changed.close();
-    expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+    for (const input of [request, continuations[0]!]) {
+      calls.length = 0;
+      const changed = await open(input);
+      await changed.search();
+      await expect(changed.finish()).rejects.toMatchObject({ code: 'search_restart_required' });
+      await changed.close();
+      expect(finalDispositions.at(-1)).toBe('close-exhausted');
+      expect(calls).toEqual(['freshness', 'native-final', 'capability', 'dispose', 'close-observation']);
+    }
 
     calls.length = 0;
     refuseCapability = false;
