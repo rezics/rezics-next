@@ -93,11 +93,11 @@ export async function openPreparedBookCardPage(input: {
       let recovered = false;
       let figures: Awaited<ReturnType<typeof readPublicFigureViews>> | undefined;
       const close: BookPagePresentationClose = async () => {
-        const membership =
-          lookahead || recovered
-            ? await prepareBookCardMembership(deps, recovered ? originals : [lookahead!])
-            : undefined;
-        if ((lookahead || recovered) && !membership) return restart();
+        figures = undefined;
+        // The rebuilt Summary checks the complete prefix and lookahead on FINAL.
+        const checkLookahead = lookahead !== undefined && !recovered;
+        const membership = checkLookahead ? await prepareBookCardMembership(deps, [lookahead]) : undefined;
+        if (checkLookahead && !membership) return restart();
         const check = await current.prepare();
         return async (client) => {
           if (membership && !(await membership(client))) return restart();
@@ -122,14 +122,16 @@ export async function openPreparedBookCardPage(input: {
         const [{ selection, list }] = await Promise.all([input.readStock(), evict]);
         if (selection.lookahead !== lookahead || ids.some((id) => selection.summaries.get(id)?.type !== 'schema:Book'))
           return restart();
-        const visit = await list(ids);
-        const native = visit.nativeClose?.();
-        const facts = native?.provisional ?? (await visit.finish());
-        if (!facts || ids.some((id) => !facts.get(id))) return restart();
+        const prepareSummary = selection.prepareClose;
+        const native = (await list(ids)).nativeClose?.();
+        if (!prepareSummary || !native || ids.some((id) => !native.provisional.get(id))) return restart();
         current = {
           summaries: selection.summaries,
-          facts,
-          prepare: native ? () => native.prepare() : async () => async () => true,
+          facts: native.provisional,
+          async prepare() {
+            const [summary, list] = await Promise.all([prepareSummary(), native.prepare()]);
+            return async (client) => (await summary(client)) && (await list(client));
+          },
         };
         recovered = true;
       };

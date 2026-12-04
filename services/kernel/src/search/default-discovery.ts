@@ -674,13 +674,8 @@ export function createDefaultDiscoverySearch(
               const options = { languages, workContext: true };
               const nativeDeps = { ...deps, coLocatedHomes: true as const };
               const readStock = (
-                observeBookSummaries?: Parameters<typeof readBookPageSummaries>[2]['observeBookSummaries'],
-              ) =>
-                readBookPageSummaries(deps, ids, {
-                  limit,
-                  languages,
-                  ...(observeBookSummaries ? { observeBookSummaries } : {}),
-                });
+                options: Pick<Parameters<typeof readBookPageSummaries>[2], 'observeBookSummaries' | 'retainClose'>,
+              ) => readBookPageSummaries(deps, ids, { limit, languages, ...options });
               if (config.bookCardPublications) {
                 const prepared = await openPreparedBookCardPage({
                   deps: nativeDeps,
@@ -691,10 +686,13 @@ export function createDefaultDiscoverySearch(
                   async readStock() {
                     observe('presentation', 'book_cards_recovering');
                     let opening: CopyWorkListOpening | undefined;
-                    const selection = await readStock(async (summaries, lookahead) => {
-                      const emitted = ids.filter((id) => summaries.get(id)?.type === 'schema:Book').slice(0, limit);
-                      if (emitted.length && (exhausted || lookahead !== undefined))
-                        opening = await openBookListPresentationOnSummary(nativeDeps, emitted, options);
+                    const selection = await readStock({
+                      retainClose: true,
+                      async observeBookSummaries(summaries, lookahead) {
+                        const emitted = ids.filter((id) => summaries.get(id)?.type === 'schema:Book').slice(0, limit);
+                        if (emitted.length && (exhausted || lookahead !== undefined))
+                          opening = await openBookListPresentationOnSummary(nativeDeps, emitted, options);
+                      },
                     });
                     return {
                       selection,
@@ -709,16 +707,18 @@ export function createDefaultDiscoverySearch(
                   return prepared.selection;
                 }
               }
-              return readStock(async (summaries, lookahead, client) => {
-                const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
-                if (!visible.length || (!exhausted && lookahead === undefined && visible.length <= limit)) return;
-                const originals = visible.slice(0, limit);
-                const open = await openBookListPresentationOnSummary(nativeDeps, originals, options);
-                if (open) {
-                  const figureIds = originals.filter((id) => summaries.get(id)?.creativeWork);
-                  const figures = await readPublicFigureViews(client, figureIds);
-                  observeBookListOpening({ kind: 'stock', ids: originals, open, figureIds, figures });
-                }
+              return readStock({
+                async observeBookSummaries(summaries, lookahead, client) {
+                  const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
+                  if (!visible.length || (!exhausted && lookahead === undefined && visible.length <= limit)) return;
+                  const originals = visible.slice(0, limit);
+                  const open = await openBookListPresentationOnSummary(nativeDeps, originals, options);
+                  if (open) {
+                    const figureIds = originals.filter((id) => summaries.get(id)?.creativeWork);
+                    const figures = await readPublicFigureViews(client, figureIds);
+                    observeBookListOpening({ kind: 'stock', ids: originals, open, figureIds, figures });
+                  }
+                },
               });
             },
           }),

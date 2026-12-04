@@ -495,6 +495,8 @@ test('a Book list opens on the successful summary snapshot and independently clo
         as_of: '2026-12-04T00:00:00Z',
       };
       let stockRecovery = 0;
+      let allowNativeListClose = true;
+      let separateListReads = 0;
       const openStart = trace.records.length;
       const mounted = await openPreparedBookCardPage({
         deps,
@@ -512,8 +514,22 @@ test('a Book list opens on the successful summary snapshot and independently clo
         async readStock() {
           stockRecovery++;
           return {
-            selection: await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 }),
-            list: (ids) => prepareListPresentationFacts(deps, ids, options),
+            selection: await readBookPageSummaries(deps, [lookahead, book], {
+              ...options,
+              limit: 1,
+              retainClose: true,
+            }),
+            async list(ids) {
+              const visit = await prepareListPresentationFacts(deps, ids, options);
+              return allowNativeListClose
+                ? visit
+                : {
+                    async finish() {
+                      separateListReads++;
+                      return visit.finish();
+                    },
+                  };
+            },
           };
         },
       });
@@ -530,7 +546,13 @@ test('a Book list opens on the successful summary snapshot and independently clo
       );
       await stage.close.recover!();
       const recovered = await stage.close();
+      const recoveryCloseStart = trace.records.length;
       await withBoundedReadOnlyTransaction(f.pool, deps.deadline, recovered);
+      const recoveryClose = trace.records.slice(recoveryCloseStart);
+      expect(recoveryClose.filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(1);
+      expect(
+        recoveryClose.filter(({ statement }) => statement === requestedLanguageSummaries['~standard'].query.text),
+      ).toHaveLength(1);
       const accepted = stage.afterFinish(ranked);
       expect(stockRecovery).toBe(1);
       expect(accepted.next).toBe(ranked.next);
@@ -542,14 +564,40 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover?.variants).toEqual([
         { format: 'webp', width: 640 },
       ]);
-      expect((await variantSize(320, 480)).rowCount).toBe(1);
 
+      const changedDuringRecovery = mounted!.stage(ranked);
+      const beforeRecovery = await changedDuringRecovery.close();
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, beforeRecovery)).rejects.toBeInstanceOf(
+        BookCardPresentationStale,
+      );
+      await changedDuringRecovery.close.recover!();
+      const beforeSecondVariant = await changedDuringRecovery.close();
+      expect((await variantSize(960, 1440)).rowCount).toBe(1);
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, beforeSecondVariant)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
+      expect(() => changedDuringRecovery.afterFinish(ranked)).toThrow(
+        expect.objectContaining({ code: 'search_restart_required' }),
+      );
+      expect((await variantSize(640, 960)).rowCount).toBe(1);
+
+      allowNativeListClose = false;
+      const withoutNativeClose = mounted!.stage(ranked);
+      await expect(withoutNativeClose.close.recover!()).rejects.toMatchObject({ code: 'search_restart_required' });
+      expect(separateListReads).toBe(0);
+      allowNativeListClose = true;
+
+      const beforeSourceFence = await changedDuringRecovery.close();
       const fence = [tupleRoute(deps.routeKey, 'catalogue', lookahead), lookahead];
       await f.db.admin.query(
         `INSERT INTO content.source_fences(route,source,external_id,field_group,taken_down,security_revision,taken_down_at,takedown_id)
          VALUES($1,'catalogue',$2,'cover',true,1,now(),gen_random_uuid())`,
         fence,
       );
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, beforeSourceFence)).rejects.toMatchObject({
+        code: 'search_restart_required',
+      });
+      expect((await variantSize(320, 480)).rowCount).toBe(1);
       expect(await validateCards()).toBe(false);
       expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover).toBeNull();
       await f.db.admin.query(

@@ -243,12 +243,15 @@ export type SummaryReadOptions = {
 };
 export type BookPageSummaryOptions = Pick<SummaryReadOptions, 'languages' | 'observeBookSummaries'> & {
   limit: number;
+  retainClose?: true;
 };
 export type BookPageSummaries = {
   /** One entry per input. The membership-only position has no display summary. */
   summaries: ReadonlyMap<string, DisplaySummary | null>;
   /** A native allowed Book at which to stop before consuming its raw position. */
   lookahead?: string;
+  /** Recheck a rebuilt page on the caller's final native snapshot. */
+  prepareClose?(): Promise<(client: AccessClient) => Promise<boolean>>;
 };
 type BookPageSelection = { limit: number; lookahead?: string };
 /** A merged original keeps its id; its summary is the survivor's and `redirect` names that survivor. */
@@ -545,7 +548,7 @@ async function readBookPageSummaries(
   ports: SubjectReadingPorts,
   deps: SummaryReaderDependencies,
   ids: readonly string[],
-  { limit, languages = [], observeBookSummaries }: BookPageSummaryOptions,
+  { limit, languages = [], observeBookSummaries, retainClose }: BookPageSummaryOptions,
 ): Promise<BookPageSummaries> {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Book summary page size');
   const page: BookPageSelection = { limit };
@@ -561,7 +564,54 @@ async function readBookPageSummaries(
     observeBookSummaries,
     page,
   );
-  return { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
+  const selection = { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
+  if (!retainClose || deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps)) return selection;
+  const originals = [...ids];
+  const requested = [...languages];
+  const expected = structuredClone(selection);
+  return {
+    ...selection,
+    async prepareClose() {
+      const decide = await prepareSummaryDecisions(deps);
+      return async (client) => {
+        requireAccessDeadline(deps.deadline);
+        const active = await ports.readActiveRelease(client);
+        if (!active) return false;
+        const batches = new Map<readonly string[], ReturnType<typeof decide>>();
+        const currentPage: BookPageSelection = { limit };
+        const current = await projectSummaries(
+          ports,
+          {
+            pool: deps.pool,
+            routeKey: deps.routeKey,
+            deadline: deps.deadline,
+            ...(deps.maySeeCover ? { maySeeCover: deps.maySeeCover } : {}),
+            client,
+            release: active.release,
+            async authorize(client, id, batch) {
+              let reading = batches.get(batch);
+              if (!reading) {
+                reading = decide(client, batch);
+                batches.set(batch, reading);
+              }
+              return (await reading).get(id) === true;
+            },
+          },
+          originals,
+          requested,
+          undefined,
+          false,
+          true,
+          undefined,
+          undefined,
+          false,
+          undefined,
+          currentPage,
+        );
+        return currentPage.lookahead === expected.lookahead && isDeepStrictEqual(current, expected.summaries);
+      };
+    },
+  };
 }
 
 async function readBookSummaryPublications(
