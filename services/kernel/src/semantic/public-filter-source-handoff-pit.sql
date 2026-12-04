@@ -8,7 +8,7 @@ WITH input(bootstrap,registration,observation,now_ms,previous_work,adopted_work,
 ), authority AS MATERIALIZED (
   -- The invocation names one Source definition and one Search registration. Resolve
   -- their current witnesses independently before locking the three mutable receipts.
-  SELECT i.*,p.epoch AS owner_epoch
+  SELECT i.*,p.epoch AS owner_epoch,d.discovery_book_domain IS NOT NULL AS book_definition
   FROM input i
   JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,i.read_definition)
   JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(d.partition_no,d.source_id,d.configuration)

@@ -1227,7 +1227,7 @@ export const handoffCleanDiscoveryBookPitForPage = returnDiscoveryBookHandoffCov
         i.physical_target,i.incarnation,i.read_definition,b.coverage_publication,i.search_consumer
       ) proof WHERE b.book_withdrawals IS NULL AND proof.generation>=b.coverage_generation
         AND i.physical_target ~ 'discovery-g[1-9][0-9]*$'
-        AND semantic.discovery_book_view_capture(i.capture)`,
+        AND i.book_definition`,
   ),
 );
 const currentDiscoveryBookCoverage = `SELECT 1 FROM semantic.public_filter_bootstrap b
