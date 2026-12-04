@@ -72,6 +72,7 @@ import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
 import { Admission, ADMISSION_LIMITS } from './http/admission.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
+import type { BookCardPublicationReader } from './search/book-card-opening.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
 
 export { createKernelCreditSearchSource, createKernelRuntimeDefaults };
@@ -93,6 +94,7 @@ export type ServerConfig = {
   footprintSteamKey?: string;
   geo?: GeoServiceConfig;
   searchNativePorts?: SearchNativePorts;
+  bookCardPublications?: BookCardPublicationReader;
   observeDiscoveryServing?(observation: DiscoveryServingObservation): void;
   receiptKeys?: KeyRing;
   commerce: CommerceConfig | null;
@@ -440,6 +442,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
             {
               disclosure: defaults.searchDisclosure(openSearch),
               spaceEntryActions: viewerActions,
+              ...(config.bookCardPublications ? { bookCardPublications: config.bookCardPublications } : {}),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,
               routeKey: config.routeKey,

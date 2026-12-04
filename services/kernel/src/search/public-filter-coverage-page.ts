@@ -34,7 +34,11 @@ export type PublicFilterCaptureWitness =
     }>;
 
 export type BookPageDisclosureCheck = (client: AccessClient) => Promise<void>;
-export type BookPagePresentationClose = () => Promise<BookPageDisclosureCheck>;
+export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>) & {
+  /** Reassemble the same members after the candidate's FINAL was rolled back. */
+  recover?: () => Promise<void>;
+};
+export class BookCardPresentationStale extends Error {}
 export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
 
 /** Request-local access to the SAME native consumer. This object is never serialized

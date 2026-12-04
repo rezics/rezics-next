@@ -84,6 +84,7 @@ import {
 } from '../semantic/search-source.ts';
 import { readScopeLeafEvidence } from '../semantic/scope-leaf-evidence.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../semantic/summaries.ts';
+import { openPublishedBookCards, prepareBookCardMembership } from '../semantic/book-card-publication.ts';
 import { bindSearchNativeCapabilities, type SearchNativePorts } from '../search/composition.ts';
 import { createKernelActionCatalogue } from '../http/kernel.ts';
 import type { Access } from '../request/access.ts';
@@ -179,6 +180,8 @@ export function composeSearchNativePorts(): SearchNativePorts {
     readScopeLeafEvidence,
     readSubjectErasureSourceProof,
     readBookPageSummaries,
+    openPublishedBookCards,
+    prepareBookCardMembership,
     readSubjectSummaries,
     recordIdentityEpochNativeCommit,
     recordLateErasureItem,

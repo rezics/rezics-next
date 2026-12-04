@@ -1,0 +1,155 @@
+import { isDeepStrictEqual } from 'node:util';
+import { withBoundedReadConnection } from '../database/pool.ts';
+import { ProblemError } from '../http/problem-error.ts';
+import { readPublicFigureViews } from '../rating/public-figure-http.ts';
+import type { AccessClient } from '../request/access.ts';
+import type { BookCardPublication } from '../semantic/book-card-publication.ts';
+import type {
+  CopyWorkListPresentationDependencies,
+  CopyWorkListPresentationResult,
+  CopyWorkListPresentationVisit,
+} from '../semantic/copy-work-reader-port.ts';
+import type { BookPageSummaries, SubjectSummary } from '../semantic/summaries.ts';
+import { createSemanticCopyWorkEvidencePort } from './composition.ts';
+import type { DiscoveryPage, DiscoveryUnionHit } from './discovery.ts';
+import { openPublishedBookCards, prepareBookCardMembership } from './native-bindings.ts';
+import { BookCardPresentationStale, type BookPagePresentationClose } from './public-filter-coverage-page.ts';
+import { boundWorkContexts } from './work-context.ts';
+
+export type BookCardPublicationReader = (
+  client: AccessClient,
+  originals: readonly string[],
+  languages: readonly string[],
+) => Promise<ReadonlyMap<string, BookCardPublication>>;
+
+type StagedCardPage = Readonly<{
+  summaries: ReadonlyMap<string, SubjectSummary | null>;
+  facts: CopyWorkListPresentationResult;
+  prepare(): Promise<(client: AccessClient) => Promise<boolean>>;
+}>;
+
+export type PreparedBookCardOpening = Readonly<{
+  kind: 'prepared';
+  ids: readonly string[];
+  selection: BookPageSummaries;
+  stage(page: DiscoveryPage): {
+    close: BookPagePresentationClose;
+    afterFinish(page: DiscoveryPage): DiscoveryPage;
+  };
+}>;
+
+function restart(): never {
+  throw new ProblemError('search_restart_required');
+}
+
+function isBookHit(hit: DiscoveryUnionHit): hit is Extract<DiscoveryUnionHit, { summary: { kind: 'subject' } }> {
+  return hit.key.owner === 'semantic' && hit.key.kind === 'schema:Book' && hit.summary.kind === 'subject';
+}
+
+/** The ranked window chooses originals. Stored packets supply presentation only. */
+export async function openPreparedBookCardPage(input: {
+  deps: CopyWorkListPresentationDependencies;
+  originals: readonly string[];
+  limit: number;
+  languages: readonly string[];
+  read: BookCardPublicationReader;
+  readStock(): Promise<{
+    selection: BookPageSummaries;
+    list(ids: readonly string[]): Promise<CopyWorkListPresentationVisit>;
+  }>;
+}): Promise<PreparedBookCardOpening | undefined> {
+  const { deps, originals, languages, read } = input;
+  if (!originals.length || originals.length > input.limit + 1) return;
+  const checkOpening = await prepareBookCardMembership(deps, originals);
+  if (!checkOpening) return;
+  const ids = originals.slice(0, input.limit);
+  const lookahead = originals[input.limit];
+  const evidence = createSemanticCopyWorkEvidencePort();
+  const prepared = await withBoundedReadConnection(deps.pool, deps.deadline, async (client) => {
+    const publications = await read(client, ids, languages);
+    const opening = openPublishedBookCards(deps, ids, { languages, workContext: true }, evidence, publications);
+    if (opening && (await checkOpening(client))) return opening;
+  });
+  if (!prepared) return;
+  const summaries = new Map<string, SubjectSummary | null>(prepared.summaries);
+  if (lookahead) summaries.set(lookahead, null);
+  return {
+    kind: 'prepared',
+    ids,
+    selection: { summaries, ...(lookahead ? { lookahead } : {}) },
+    stage(page) {
+      if (
+        !page.hits.every(isBookHit) ||
+        !isDeepStrictEqual(
+          page.hits.map(({ key }) => key.id),
+          ids,
+        )
+      )
+        return restart();
+      let current: StagedCardPage = prepared;
+      let recovered = false;
+      let figures: Awaited<ReturnType<typeof readPublicFigureViews>> | undefined;
+      const close: BookPagePresentationClose = async () => {
+        const membership =
+          lookahead || recovered
+            ? await prepareBookCardMembership(deps, recovered ? originals : [lookahead!])
+            : undefined;
+        if ((lookahead || recovered) && !membership) return restart();
+        const check = await current.prepare();
+        return async (client) => {
+          if (membership && !(await membership(client))) return restart();
+          if (!(await check(client))) {
+            if (recovered) return restart();
+            throw new BookCardPresentationStale();
+          }
+          const figureIds = ids.filter((id) => current.summaries.get(id)?.creativeWork);
+          const accepted = await readPublicFigureViews(client, figureIds);
+          if (accepted && figureIds.some((id) => !accepted.has(id))) return restart();
+          figures = accepted;
+        };
+      };
+      close.recover = async () => {
+        const { selection, list } = await input.readStock();
+        if (selection.lookahead !== lookahead || ids.some((id) => selection.summaries.get(id)?.type !== 'schema:Book'))
+          return restart();
+        const visit = await list(ids);
+        const native = visit.nativeClose?.();
+        const facts = native?.provisional ?? (await visit.finish());
+        if (!facts || ids.some((id) => !facts.get(id))) return restart();
+        current = {
+          summaries: selection.summaries,
+          facts,
+          prepare: native ? () => native.prepare() : async () => async () => true,
+        };
+        recovered = true;
+      };
+      return {
+        close,
+        afterFinish(finished) {
+          const accepted = figures;
+          if (accepted === undefined || finished.hits.length !== ids.length) return restart();
+          const contexts = boundWorkContexts(ids.map((id) => current.facts.get(id)?.workContext));
+          return {
+            ...finished,
+            hits: finished.hits.map((hit, index) => {
+              if (!isBookHit(hit) || hit.key.id !== ids[index]) return restart();
+              const id = hit.key.id;
+              const summary = current.summaries.get(id);
+              const list = current.facts.get(id);
+              const figure = accepted?.get(id)?.figure;
+              if (!summary || !list) return restart();
+              const workContext = contexts[index];
+              return {
+                ...hit,
+                summary: { ...hit.summary, value: { ...summary, label: hit.summary.value.label } },
+                facts: structuredClone(list.facts),
+                ...(workContext ? { workContext } : {}),
+                ...(figure && summary.creativeWork ? { figure: { ...figure, scale: { ...figure.scale } } } : {}),
+              };
+            }),
+          };
+        },
+      };
+    },
+  };
+}

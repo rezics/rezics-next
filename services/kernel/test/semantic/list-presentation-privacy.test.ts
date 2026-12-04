@@ -22,6 +22,10 @@ import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
 import provenance from '../../src/semantic/list-presentation-provenance.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
+import { openPreparedBookCardPage } from '../../src/search/book-card-opening.ts';
+import type { DiscoveryPage } from '../../src/search/discovery.ts';
+import { BookCardPresentationStale } from '../../src/search/public-filter-coverage-page.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { itemFacts, relationSlotForApi } from '../../src/semantic/item.ts';
 import { writeFacts } from '../../src/semantic/subject.ts';
@@ -438,8 +442,64 @@ test('a Book list opens on the successful summary snapshot and independently clo
           "UPDATE content.media_variant SET width=$3,height=$4,key=$5 WHERE (route,media_id)=($1,$2) AND format='webp'",
           [routeOf(directCover), directCover, width, height, `m/${directCover}/webp-${width}`],
         );
+      composeSearchNativePorts();
+      const ranked: DiscoveryPage = {
+        hits: [
+          {
+            key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(lookahead)!, id: lookahead },
+            summary: { kind: 'subject', value: stockSummaries.get(lookahead)! },
+            labels: { en: 'Native list subject' },
+          },
+        ],
+        kinds: { values: [], next: null },
+        next: 'retained-ranked-boundary',
+        as_of: '2026-12-04T00:00:00Z',
+      };
+      let stockRecovery = 0;
+      const openStart = trace.records.length;
+      const mounted = await openPreparedBookCardPage({
+        deps,
+        originals: [lookahead, book],
+        limit: 1,
+        languages: options.languages,
+        async read(client, ids) {
+          expect(ids).toEqual([lookahead]);
+          const { rows } = await client.query<{ original: string; payload: string }>(
+            'SELECT original,payload FROM prepared_book_card_fixture WHERE original=ANY($1::uuid[])',
+            [ids],
+          );
+          return new Map(rows.map(({ original, payload }) => [original, JSON.parse(payload) as BookCardPublication]));
+        },
+        async readStock() {
+          stockRecovery++;
+          return {
+            selection: await readBookPageSummaries(deps, [lookahead, book], { ...options, limit: 1 }),
+            list: (ids) => prepareListPresentationFacts(deps, ids, options),
+          };
+        },
+      });
+      expect(mounted?.selection.lookahead).toBe(book);
+      expect(mounted?.selection.summaries.get(book)).toBeNull();
+      expect(trace.records.slice(openStart).filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(0);
+      const stage = mounted!.stage(ranked);
+      expect(() => stage.afterFinish(ranked)).toThrow(expect.objectContaining({ code: 'search_restart_required' }));
       expect((await variantSize(640, 960)).rowCount).toBe(1);
       expect(await validateCards()).toBe(false);
+      const rejected = await stage.close();
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, rejected)).rejects.toBeInstanceOf(
+        BookCardPresentationStale,
+      );
+      await stage.close.recover!();
+      const recovered = await stage.close();
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, recovered);
+      const accepted = stage.afterFinish(ranked);
+      expect(stockRecovery).toBe(1);
+      expect(accepted.next).toBe(ranked.next);
+      expect(accepted.hits[0]).toMatchObject({
+        key: ranked.hits[0]!.key,
+        summary: { value: { cover: { media: directCover, variants: [{ format: 'webp', width: 640 }] } } },
+        facts: ordinaryList.nativeClose!().provisional.get(lookahead)?.facts,
+      });
       expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover?.variants).toEqual([
         { format: 'webp', width: 640 },
       ]);

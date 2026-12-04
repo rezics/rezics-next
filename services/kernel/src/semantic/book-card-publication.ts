@@ -35,6 +35,35 @@ export type BookCardPublication = Readonly<{
   list: string;
 }>;
 
+/** Check ordered Book membership without hydrating its display or related facts. */
+export async function prepareBookCardMembership(
+  deps: CopyWorkListPresentationDependencies,
+  originals: readonly string[],
+) {
+  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
+  const keys = summaryKeys(originals);
+  if (!keys.length || keys.length !== originals.length || keys.length > 100) return;
+  const decide = await prepareSummaryDecisions(deps);
+  const routes = keys.map(({ route }) => route);
+  const ids = keys.map(({ id }) => id);
+  return async (client: AccessClient) => {
+    const { rows } = await client.query<{ id: string }>({
+      name: 'semantic_book_card_membership_v1',
+      text: `SELECT s.subject_id::text AS id
+        FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
+        JOIN LATERAL (SELECT subject_id FROM semantic.subject
+          WHERE route=requested.route AND subject_id=requested.id
+            AND type='schema:Book' AND visibility='visible' LIMIT 1) s ON true
+        JOIN core.partition p ON p.partition_no=requested.route/16 AND p.write_state='active'`,
+      values: [routes, ids],
+    });
+    if (rows.length !== ids.length) return false;
+    const allowed = await decide(client, ids);
+    requireAccessDeadline(deps.deadline);
+    return ids.every((id) => allowed.get(id) === true);
+  };
+}
+
 async function prepareSummaryClose(deps: CopyWorkListPresentationDependencies, cards: readonly BookCardPublication[]) {
   const cover = nativeContentLifecycle();
   const ids = [

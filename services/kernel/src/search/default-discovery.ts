@@ -49,6 +49,11 @@ import {
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
 import type { DiscoverySubjectRefusal } from './discovery-current.ts';
+import {
+  openPreparedBookCardPage,
+  type BookCardPublicationReader,
+  type PreparedBookCardOpening,
+} from './book-card-opening.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntimeConfig } from './public-runtime.ts';
@@ -94,9 +99,12 @@ export type DiscoveryServingObservation = Readonly<{
     | 'preparing'
     | 'capability_changed'
     | 'published_space_reader_missing'
+    | 'book_cards_opened'
+    | 'book_cards_recovering'
     | 'list_facts_changed'
     | 'public_figures_changed'
     | 'finished'
+    | ProblemError['code']
     | DiscoverySubjectRefusal
     | PublicFilterConsumerUnavailable['reason'];
 }>;
@@ -108,6 +116,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
   deadlineNow: () => number;
   spaceEntryActions?: SpaceEntryActionRuntime;
   spaceEntryFollow?: SpaceEntryFollowProducer;
+  bookCardPublications?: BookCardPublicationReader;
   observeServing?(observation: DiscoveryServingObservation): void;
 };
 export type DefaultDiscoverySearch = Readonly<{
@@ -128,11 +137,13 @@ type EnrichedDiscoveryPage = Readonly<{
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
 }>;
 type BookListOpening = Readonly<{
+  kind: 'stock';
   ids: readonly string[];
   open: CopyWorkListOpening;
   figureIds: readonly string[];
   figures: Awaited<ReturnType<typeof readPublicFigureViews>>;
 }>;
+type BookPresentationOpening = BookListOpening | PreparedBookCardOpening;
 
 function viewerRowKey(hit: SemanticDiscoveryHit) {
   return JSON.stringify([hit.key.owner, hit.key.kind, hit.key.route, hit.key.id]);
@@ -141,7 +152,13 @@ function viewerRowKey(hit: SemanticDiscoveryHit) {
 /** Publication owns the retained read until both private and public final authority have completed. */
 export async function readAdmittedDiscoveryPage(
   read: Pick<RetainedDiscoveryRead, 'search' | 'finish' | 'close'>,
-  assemble: (page: DiscoveryPage) => Promise<Readonly<{ page: DiscoveryPage; viewerCurrent: boolean }>>,
+  assemble: (page: DiscoveryPage) => Promise<
+    Readonly<{
+      page: DiscoveryPage;
+      viewerCurrent: boolean;
+      afterFinish?(page: DiscoveryPage): DiscoveryPage;
+    }>
+  >,
 ): Promise<DiscoveryPage> {
   try {
     const assembled = await assemble(await read.search());
@@ -149,7 +166,7 @@ export async function readAdmittedDiscoveryPage(
     // A producer's unavailable envelope is separate: it can accompany a current public page.
     if (!assembled.viewerCurrent) throw new ProblemError('search_restart_required');
     await read.finish();
-    return assembled.page;
+    return assembled.afterFinish ? assembled.afterFinish(assembled.page) : assembled.page;
   } finally {
     // close also settles the native execution when assembly or a final guard refuses publication.
     await read.close();
@@ -383,7 +400,7 @@ export function createDefaultDiscoverySearch(
     request: MixedDiscoveryRequest,
     context: DiscoveryReadContext,
     accountContext: true | 'verified-agent' = true,
-    observeBookListOpening?: (value: BookListOpening | undefined) => void,
+    observeBookListOpening?: (value: BookPresentationOpening | undefined) => void,
   ): Promise<DiscoveryReadWithBookPresentation> => {
     if (closed) return Promise.reject(new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } }));
     request = ownDiscoveryRequest(request);
@@ -428,8 +445,9 @@ export function createDefaultDiscoverySearch(
       const ownerAdmission = actor.kind === 'anonymous' ? context.bookOwnerAdmission : undefined;
       const sharedOpening =
         ownerAdmission &&
+        book &&
         bookSelection &&
-        book?.metadataKinds.includes('review') &&
+        book.metadataKinds.includes('review') &&
         producers.metadataProducers.review?.pageCapabilityWitness === 'none';
       const ownerAdapters = sharedOpening
         ? await (firstBook ? firstBookOwners : retainedBookOwners).observe(
@@ -644,7 +662,7 @@ export function createDefaultDiscoverySearch(
         currentBookTextMatches: (target, subjects, query) => textDisclosure(target).matchesTexts(subjects, query),
         ...(mountedBookDisclosure &&
           observeBookListOpening && {
-            readBookPageSummaries(ids, { limit, exhausted }, summaryContext) {
+            async readBookPageSummaries(ids, { limit, exhausted }, summaryContext) {
               observeBookListOpening(undefined);
               const deps = {
                 pool: config.pool,
@@ -653,23 +671,54 @@ export function createDefaultDiscoverySearch(
                 actor: summaryContext.actor,
                 deadline,
               };
-              return readBookPageSummaries(deps, ids, {
-                limit,
-                languages,
-                async observeBookSummaries(summaries, lookahead, client) {
-                  const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
-                  if (!visible.length || (!exhausted && lookahead === undefined && visible.length <= limit)) return;
-                  const originals = visible.slice(0, limit);
-                  const open = await openBookListPresentationOnSummary({ ...deps, coLocatedHomes: true }, originals, {
-                    languages,
-                    workContext: true,
-                  });
-                  if (open) {
-                    const figureIds = originals.filter((id) => summaries.get(id)?.creativeWork);
-                    const figures = await readPublicFigureViews(client, figureIds);
-                    observeBookListOpening({ ids: originals, open, figureIds, figures });
-                  }
-                },
+              const options = { languages, workContext: true };
+              const nativeDeps = { ...deps, coLocatedHomes: true as const };
+              const readStock = (
+                observeBookSummaries?: Parameters<typeof readBookPageSummaries>[2]['observeBookSummaries'],
+              ) =>
+                readBookPageSummaries(deps, ids, {
+                  limit,
+                  languages,
+                  ...(observeBookSummaries ? { observeBookSummaries } : {}),
+                });
+              if (config.bookCardPublications) {
+                const prepared = await openPreparedBookCardPage({
+                  deps: nativeDeps,
+                  originals: ids,
+                  limit,
+                  languages,
+                  read: config.bookCardPublications,
+                  async readStock() {
+                    observe('presentation', 'book_cards_recovering');
+                    let opening: CopyWorkListOpening | undefined;
+                    const selection = await readStock(async (summaries, lookahead) => {
+                      const emitted = ids.filter((id) => summaries.get(id)?.type === 'schema:Book').slice(0, limit);
+                      if (emitted.length && (exhausted || lookahead !== undefined))
+                        opening = await openBookListPresentationOnSummary(nativeDeps, emitted, options);
+                    });
+                    return {
+                      selection,
+                      list: (originals) =>
+                        opening ? opening() : prepareListPresentationFacts(nativeDeps, originals, options),
+                    };
+                  },
+                });
+                if (prepared) {
+                  observe('presentation', 'book_cards_opened');
+                  observeBookListOpening(prepared);
+                  return prepared.selection;
+                }
+              }
+              return readStock(async (summaries, lookahead, client) => {
+                const visible = ids.filter((id) => summaries.get(id)?.type === 'schema:Book');
+                if (!visible.length || (!exhausted && lookahead === undefined && visible.length <= limit)) return;
+                const originals = visible.slice(0, limit);
+                const open = await openBookListPresentationOnSummary(nativeDeps, originals, options);
+                if (open) {
+                  const figureIds = originals.filter((id) => summaries.get(id)?.creativeWork);
+                  const figures = await readPublicFigureViews(client, figureIds);
+                  observeBookListOpening({ kind: 'stock', ids: originals, open, figureIds, figures });
+                }
               });
             },
           }),
@@ -820,21 +869,30 @@ export function createDefaultDiscoverySearch(
     const request = { ...ownedRequest, languages };
     const context = { ...inputContext, languages };
     const operation = (async () => {
-      let bookListOpening: BookListOpening | undefined;
+      let bookListOpening: BookPresentationOpening | undefined;
       const read = await open(principal, request, context, true, (value) => {
         bookListOpening = value;
       });
       return readAdmittedDiscoveryPage(read, async (page) => {
         try {
           const reviews = await prepareSearchReviewContexts({ ...config, tokens: config.keys }, page, context);
-          const enriched = await enrichDiscoveryPage(
-            config,
-            principal,
-            page,
-            { ...context, descriptions: request.descriptions === true },
-            read.installBookPresentation,
-            bookListOpening,
-          );
+          const opening = bookListOpening;
+          const candidate = opening?.kind === 'prepared' ? opening.stage(page) : undefined;
+          const stock = opening?.kind === 'stock' ? opening : undefined;
+          if (candidate) {
+            if (!read.installBookPresentation) throw new ProblemError('search_restart_required');
+            read.installBookPresentation(candidate.close);
+          }
+          const enriched: EnrichedDiscoveryPage = candidate
+            ? { page: { ...page, viewerFacts: null }, spaces: { page, finish: async () => true }, viewer: null }
+            : await enrichDiscoveryPage(
+                config,
+                principal,
+                page,
+                { ...context, descriptions: request.descriptions === true },
+                read.installBookPresentation,
+                stock,
+              );
           const targets = enriched.page.hits.flatMap((hit) => {
             if (hit.summary.kind !== 'collection') return [];
             const card = hit.summary.value.card;
@@ -883,7 +941,7 @@ export function createDefaultDiscoverySearch(
               enriched.viewer.prepared,
               context.deadline,
             ));
-          return { page: reviewedPage, viewerCurrent };
+          return { page: reviewedPage, viewerCurrent, ...(candidate ? { afterFinish: candidate.afterFinish } : {}) };
         } catch (error) {
           if (
             error instanceof ProblemError ||

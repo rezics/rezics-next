@@ -51,6 +51,7 @@ import {
 } from './composed-book-reads.ts';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  BookCardPresentationStale,
   installPublicFilterCoveragePage,
   withBookRankFinalCuts,
   withBookRankStableSeal,
@@ -819,6 +820,8 @@ const emptyConsumerCost = (): CustodyCost => ({
   engineRequests: 0,
 });
 type ConsumerMeter = { -readonly [K in keyof CustodyCost]: number };
+class RolledBackBookPresentation extends Error {}
+
 class ConsumerFailure extends Error {
   constructor(readonly reason: PublicFilterConsumerUnavailable['reason']) {
     super(reason);
@@ -1700,6 +1703,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           if (result.command !== 'COMMIT') throw new ConsumerFailure('source_pending');
           page.m.cost.bytes += treeByteLength(result.rows, 'value');
           page.m.check();
+        } catch (error) {
+          if (error instanceof BookCardPresentationStale) {
+            page.m.fundSql('ROLLBACK', []);
+            const rolledBack = await client.query('ROLLBACK');
+            if (rolledBack.command !== 'ROLLBACK') throw new ConsumerFailure('observation_lost');
+            throw new RolledBackBookPresentation();
+          }
+          throw error;
         } finally {
           delete page.roleClient;
         }
@@ -6158,11 +6169,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             )
               throw new ConsumerFailure('source_pending');
             await checkPhysical();
-            const complete = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
+            let recoveredPresentation = false;
+            const attempt = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
               const checkBookPresentation = await prepareBookPresentation?.();
               return commitPageTransaction(page, 'REPEATABLE READ', () =>
                 sealAndObserve(rank, requireStableRank, checkBookPresentation),
               );
+            };
+            const complete = async (rank: BookRankDelta | undefined, requireStableRank: boolean) => {
+              try {
+                return await attempt(rank, requireStableRank);
+              } catch (error) {
+                if (
+                  !(error instanceof RolledBackBookPresentation) ||
+                  recoveredPresentation ||
+                  !prepareBookPresentation?.recover
+                )
+                  throw error;
+                recoveredPresentation = true;
+                await prepareBookPresentation.recover();
+                await checkPhysical();
+                return attempt(rank, requireStableRank);
+              }
             };
             if (!page.finalPrefix) await completeDeferredBookWindow(page);
             let stable = await complete(undefined, true);
