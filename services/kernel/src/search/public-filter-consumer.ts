@@ -2519,6 +2519,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (rankedBook) await physical(q, m, context, 'rank');
       else await mixedGeneration(m);
       const compiled = compileDiscoveryConsumerCapture(plan, meaning, config.registry);
+      // Serving an admitted Book page uses the ranked response itself.
+      // Diagnostic transports can measure the same retained PIT separately.
+      const profile = !(servingPage && rankedBook && requiresBookRank(plan));
       const sort =
         plan.sort === 'relevance'
           ? [{ _score: 'desc' }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }]
@@ -2534,11 +2537,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           pit: { id: q.snapshot.pit },
           size,
           sort,
-          profile: true,
+          ...(profile && { profile: true }),
           track_total_hits: false,
           ...(after === undefined ? {} : { search_after: after }),
         },
-        { query: { allow_partial_search_results: false, search_type: 'dfs_query_then_fetch' } },
+        {
+          query: {
+            allow_partial_search_results: false,
+            search_type: 'dfs_query_then_fetch',
+            ...(!profile && { filter_path: 'error,status,timed_out,terminated_early,_shards,pit_id,hits' }),
+          },
+        },
       );
       const body = response.body;
       // FINAL rechecks the exact Book observation and live page reference.
@@ -2561,7 +2570,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         ...(compiled.matchEvidence ? { matchEvidence: compiled.matchEvidence } : {}),
         ...(compiled.creditEvidence ? { creditEvidence: true } : {}),
       }).hits;
-      m.cost.engineIteratorSteps += iteratorSteps(body);
+      const measured = profile ? iteratorSteps(body) : response.measuredIteratorSteps;
+      if (measured !== undefined) m.cost.engineIteratorSteps += measured;
       return { queried: current, raw, exhausted: raw.length < size, total: undefined };
     }
     if ('purpose' in plan) {
