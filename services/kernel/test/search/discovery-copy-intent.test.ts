@@ -3,6 +3,7 @@ import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
 import {
   retainDiscoveryCopyIntent,
+  settleDiscoveryBookCopyGroups,
   settleDiscoveryBookCopyIntents,
   settleDiscoveryBookWithdrawal,
   settleDiscoveryCopyIntent,
@@ -92,13 +93,17 @@ test('retains the native Discovery intent and returns the original high water on
   }
 });
 
-test('Book birth settlement leaves every member pending when an attempt has changed', async () => {
+test('Book copy settlement commits complete homes independently of moves and duplicate keys', async () => {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
   const client = new pg.Client({ connectionString: url });
   const target = { prefix: `copy-birth-batch-${crypto.randomUUID()}-`, generation: 1 };
   const route = 0x5560;
-  const keys = [newId(route), newId(route)].map((id) => ({ route, id, kind: 'schema:Book' }));
+  const keys = [route, route, route + 16, route + 32].map((routed) => ({
+    route: routed,
+    id: newId(routed),
+    kind: 'schema:Book',
+  }));
   const version = 9007199254740993n;
   const retain = (key: (typeof keys)[number]) =>
     retainDiscoveryCopyIntent(client, key, target, { position: version, revision: 0n, deleted: false, repair: false });
@@ -117,12 +122,19 @@ test('Book birth settlement leaves every member pending when an attempt has chan
       entries.push({ key, version, bookWriteAttempt: intent!.bookWriteAttempt });
     }
     const successor = await retain(keys[1]!);
-    expect(await settleDiscoveryBookCopyIntents(client, target, entries)).toBe(false);
+    const [first, moved, sibling, other] = entries;
+    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, moved!])).toBe(false);
+    expect(await pending()).toBe(4);
+    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, first!])).toBe(false);
+    expect(await pending()).toBe(4);
+    expect(await settleDiscoveryBookCopyGroups(client, target, [[first!, moved!], [sibling!], [other!]])).toEqual(
+      new Set([1, 2]),
+    );
     expect(await pending()).toBe(2);
-    expect(await settleDiscoveryBookCopyIntents(client, target, [entries[0]!, entries[0]!])).toBe(false);
+    const updated = { ...moved!, bookWriteAttempt: successor!.bookWriteAttempt };
+    expect(await settleDiscoveryBookCopyGroups(client, target, [[first!, updated], [first!]])).toEqual(new Set());
     expect(await pending()).toBe(2);
-    entries[1]!.bookWriteAttempt = successor!.bookWriteAttempt;
-    expect(await settleDiscoveryBookCopyIntents(client, target, entries)).toBe(true);
+    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, updated])).toBe(true);
     expect(await pending()).toBe(0);
   } finally {
     await client.query('ROLLBACK');

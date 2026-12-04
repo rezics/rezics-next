@@ -5,14 +5,17 @@ import {
 } from './discovery-physical-admission.ts';
 import {
   retainDiscoveryCopyIntent,
+  settleDiscoveryBookCopyGroups,
   settleDiscoveryBookCopyIntents,
   settleDiscoveryBookWithdrawal,
   settleDiscoveryCopyIntent,
+  type BookCopySettlement,
 } from './discovery-copy-intent.ts';
 import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
+import { isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
 import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { readCreditIndexSnapshot } from './credit-index.ts';
 import { noEffect, runCommand } from '../command/command.ts';
@@ -645,7 +648,7 @@ export function createDiscoveryProjection(options: {
   type RefreshMember = {
     home: number;
     actions: readonly AnyDiscoveryIndexAction[];
-    settle: (client: PoolClient) => Promise<void>;
+    copies: readonly BookCopySettlement[];
   };
   type RefreshGroup = {
     members: RefreshMember[];
@@ -678,19 +681,24 @@ export function createDiscoveryProjection(options: {
         homes,
         true,
         async (client, results) => {
-          // Each original home owns its exact attempt check and decides its checkpoint independently.
-          for (const [i, member] of members.entries()) {
-            if (results[i]?.status !== 'fulfilled') continue;
-            try {
-              await member.settle(client);
-            } catch (reason) {
-              results[i] = { status: 'rejected', reason };
-            }
+          // Each original home needs all of its own attempts before advancing its checkpoint.
+          const settled = await settleDiscoveryBookCopyGroups(
+            client,
+            target,
+            members.map(({ copies }, i) => (results[i]?.status === 'fulfilled' ? copies : [])),
+          );
+          for (const [i, result] of results.entries()) {
+            if (result.status === 'fulfilled' && !settled.has(i))
+              results[i] = {
+                status: 'rejected',
+                reason: new SearchUnavailableError('Discovery write intent changed before settlement'),
+              };
           }
         },
       );
     } catch (error) {
-      if (error instanceof DiscoveryBookHomesBusy) return undefined;
+      // These server errors prove the single settlement statement aborted.
+      if (error instanceof DiscoveryBookHomesBusy || isPostgresTransactionAbort(error)) return undefined;
       throw error;
     }
   }
@@ -831,12 +839,9 @@ export function createDiscoveryProjection(options: {
       if (!(await settleDiscoveryCopyIntent(client, key, target, action.version, bookWriteAttempt)))
         throw new SearchUnavailableError('Discovery write intent changed before settlement');
     };
-    const settleBooks = async (client: PoolClient, pending: readonly Pending[]) => {
-      const entries = pending.map(({ action, key, bookWriteAttempt }) => ({
-        key,
-        version: action.version,
-        bookWriteAttempt,
-      }));
+    const bookCopies = (pending: readonly Pending[]): BookCopySettlement[] =>
+      pending.map(({ action, key, bookWriteAttempt }) => ({ key, version: action.version, bookWriteAttempt }));
+    const settleBooks = async (client: PoolClient, entries: readonly BookCopySettlement[]) => {
       if (!(await settleDiscoveryBookCopyIntents(client, target, entries)))
         throw new SearchUnavailableError('Discovery write intent changed before settlement');
     };
@@ -1001,7 +1006,7 @@ export function createDiscoveryProjection(options: {
         birthOnly ? true : undefined,
         ordinaryHome !== undefined
           ? async (client, batch) => {
-              if (batch && !batch.needsRefresh) await settleBooks(client, batch.pending);
+              if (batch && !batch.needsRefresh) await settleBooks(client, bookCopies(batch.pending));
             }
           : undefined,
       );
@@ -1010,7 +1015,7 @@ export function createDiscoveryProjection(options: {
         const member = {
           home: ordinaryHome,
           actions: deferred.pending.map(({ action }) => action),
-          settle: (client: PoolClient) => settleBooks(client, deferred.pending),
+          copies: bookCopies(deferred.pending),
         };
         const group = await awaitRelayTransport(
           pool,
@@ -1041,7 +1046,7 @@ export function createDiscoveryProjection(options: {
           undefined,
           ordinaryHome,
           true,
-          member.settle,
+          (client) => settleBooks(client, member.copies),
         );
       }
     }
