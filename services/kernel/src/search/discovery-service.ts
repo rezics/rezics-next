@@ -64,7 +64,7 @@ import {
   revalidateOwnerCurrentSummaries,
   type SearchDisclosureApplication,
 } from './disclosure-application.ts';
-import { openPublicFilterCoveragePage } from './public-filter-coverage-page.ts';
+import { openPublicFilterCoveragePage, type BookPageDisclosureCheck } from './public-filter-coverage-page.ts';
 import {
   admitTaggedWorkPlan,
   taggedWorkEngineWindow,
@@ -196,6 +196,7 @@ type DiscoveryConfiguration = {
     query: TextNode,
   ) => Promise<readonly RelationFacetMatch[]>;
   readBookPageSummaries?: BookPageSummaryReader;
+  bookCandidateChecksForPage?(checks: readonly BookPageDisclosureCheck[]): void;
   prepare?(job: PublicFilterConsumerJob): Promise<void>;
 };
 
@@ -660,6 +661,7 @@ function executeDiscoverySearch(
       const seen = new Set<string>();
       const witnesses = new Map<string, number>();
       let finalCurrent: (() => Promise<boolean>) | undefined;
+      const bookCandidateChecks: BookPageDisclosureCheck[] = [];
       // The Book tag clause deliberately nominates overflow rows. A stable false
       // consumes its raw rank; the native coverage still closes the whole page.
       const currentRows = (
@@ -681,6 +683,10 @@ function executeDiscoverySearch(
             ...(bookTerms !== undefined &&
               currentContext.currentTextProjection === 'terms' && {
                 initialBookTerms: bookTerms,
+                ...(bookView &&
+                  config.bookCandidateChecksForPage && {
+                    retainBookCandidateClose: (check: BookPageDisclosureCheck) => bookCandidateChecks.push(check),
+                  }),
                 ...(bookView &&
                   remaining !== undefined && {
                     bookPage: {
@@ -921,6 +927,7 @@ function executeDiscoverySearch(
               // Sparse direct output cannot publish a useful cursor. Retire its observation,
               // then materialize this same admitted predicate, source and canonical order.
               await coverage.dispose();
+              bookCandidateChecks.length = 0;
               if (observationOpened) {
                 await config.consumer.closeObservation(queried, nativeContext);
                 observationOpened = false;
@@ -1107,6 +1114,7 @@ function executeDiscoverySearch(
             : bookView && !exhausted && queried.snapshot.kind === 'pit'
               ? { finish: () => coverage.finish(undefined, 'keep-cursor') }
               : coverage;
+        config.bookCandidateChecksForPage?.(bookCandidateChecks);
         const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
           await spacePopulation?.finish();
           const entries = kindDirectory;

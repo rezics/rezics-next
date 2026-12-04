@@ -1,6 +1,10 @@
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { openingBookTermKeywordPage, openingBookTermRelease } from '../semantic/search-candidate-page.ts';
+import {
+  openingBookTermContentClose,
+  openingBookTermKeywordPage,
+  openingBookTermRelease,
+} from '../semantic/search-candidate-page.ts';
 import type { BookPageSummaries } from '../semantic/summaries.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
@@ -398,7 +402,8 @@ export type DiscoverySubjectRefusal =
   | 'relation_unproven'
   | 'text_unproven'
   | 'subject_home_position_changed'
-  | 'subject_anchor_changed';
+  | 'subject_anchor_changed'
+  | 'subject_values_changed';
 
 /** Membership/summary checking only. Whole-query exclusion/order safety must bracket this operation
  * through the canonical native Source and consumer; returned candidates alone never certify a page.
@@ -421,6 +426,7 @@ type CurrentCandidateContext = DiscoveryReadContext & {
     readSummaries?: BookPageSummaryReader;
     retainLookahead?: (key: DiscoveryKey) => void;
   }>;
+  retainBookCandidateClose?(check: BookPageDisclosureCheck): void;
   currentBookTextBatch?: (subjects: readonly IndexedSubject[]) => Promise<readonly RelationFacetMatch[]>;
   observeSubjectRefusal?(reason: DiscoverySubjectRefusal): void;
 };
@@ -528,6 +534,15 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       context.initialBookTerms && observeRelationRelease
         ? openingBookTermRelease(context.initialBookTerms, observeRelationRelease, context.deadline)
         : undefined;
+    const closeContent =
+      context.initialBookTerms && observeRelationRelease
+        ? openingBookTermContentClose(context.initialBookTerms, observeRelationRelease, context.deadline)
+        : undefined;
+    function requireCurrentContent(current: boolean) {
+      if (current) return;
+      context.observeSubjectRefusal?.('subject_values_changed');
+      throw new SearchOperationError('search_restart_required');
+    }
     if (context.initialBookTerms && terms?.size !== partitioned(keys).size) unavailable();
     const bookPositions = new Map<number, BookSourcePosition>();
     for (const [partition, { epoch, position }] of context.initialBookTerms ?? [])
@@ -727,7 +742,28 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         input.admitHomeRead,
       );
     };
-    let closingOnPage = false;
+    let anchorsOnPage = false;
+    let contentOnPage = false;
+    const readCloseAnchors = source.readBookAnchorsOnSnapshot?.bind(source);
+    const closeAnchors: BookPageDisclosureCheck | undefined =
+      readCloseAnchors &&
+      anchorIds.length <= REQUEST_SOURCE_KEYS &&
+      closingBookPositions.size === homes.size &&
+      anchorKeys.every(({ kind }) => kind === 'schema:Book')
+        ? async (client) =>
+            validateClose(await readCloseAnchors(client, anchorIds, context.deadline, closingBookPositions), true)
+        : undefined;
+    function retainCandidateClose(install: (check: BookPageDisclosureCheck) => void) {
+      const keyword = closeKeyword;
+      install(async (client) => {
+        await closeAnchors?.(client);
+        if (keyword && !(await keyword.onSnapshot(client))) refusePredicate('relation_unproven');
+        if (closeContent) requireCurrentContent(await closeContent.onSnapshot(client));
+      });
+      closeKeyword = undefined;
+      anchorsOnPage = closeAnchors !== undefined;
+      contentOnPage = true;
+    }
     if (selectedSemantic.length && semanticEntry) {
       // All catalogue registrations share one native hydrator, independent of selected kind count.
       const hydrate = (ids: readonly string[]) =>
@@ -850,27 +886,15 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         admitDiscoveryHit(hit);
         passed.set(candidate, hit);
       }
-      const closeBookAnchors = source.readBookAnchorsOnSnapshot?.bind(source);
-      if (
-        opening?.retainCandidateClose &&
-        closeBookAnchors &&
-        anchorIds.length <= REQUEST_SOURCE_KEYS &&
-        closingBookPositions.size === homes.size &&
-        anchorKeys.every(({ kind }) => kind === 'schema:Book')
-      ) {
-        // Close every original candidate when the terms and keyword witness shared the opening snapshot.
-        // This includes a rejected candidate that could otherwise move the consumed prefix.
-        const keyword = closeKeyword;
-        opening.retainCandidateClose(async (client) => {
-          await validateClose(await closeBookAnchors(client, anchorIds, context.deadline, closingBookPositions), true);
-          // The keyword packet also binds nonmatches that can change the consumed prefix.
-          if (keyword && !(await keyword.onSnapshot(client))) refusePredicate('relation_unproven');
-        });
-        closeKeyword = undefined;
-        closingOnPage = true;
-      }
+      const installPreparedClose = opening?.retainCandidateClose;
+      if (installPreparedClose && closeAnchors)
+        retainCandidateClose((check) => installPreparedClose.call(opening, check));
     }
-    if (!closingOnPage && anchorKeys.length) {
+    // Stock cards, empty responses, and refills still close their raw predicates
+    // on the mounted native page, independent of how presentation was obtained.
+    const installPageClose = context.retainBookCandidateClose;
+    if (!contentOnPage && closeContent && installPageClose) retainCandidateClose(installPageClose);
+    if (!anchorsOnPage && anchorKeys.length) {
       const readAnchors = anchorIds.length <= REQUEST_SOURCE_KEYS ? source.readAnchors?.bind(source) : undefined;
       const finalAnchors = readAnchors
         ? await input.admitHomeRead(() =>
@@ -879,7 +903,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         : undefined;
       await validateClose(finalAnchors, readAnchors !== undefined);
     }
-    // Sparse/refill and stock presentation cannot hand evidence to the prepared page FINAL.
+    if (!contentOnPage && closeContent) requireCurrentContent(await closeContent.now());
     if (closeKeyword && !(await closeKeyword.now())) refusePredicate('relation_unproven');
   }
 }

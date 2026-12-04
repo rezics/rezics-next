@@ -1,5 +1,9 @@
 -- Keep the two bounded streams separate. An overflowing term page never opens statement evaluation.
-WITH wanted AS (SELECT :route::integer AS route, :id::uuid AS id), limits AS (SELECT :property_limit::integer AS candidate_limit, :term_limit::integer AS term_limit),
+WITH wanted AS MATERIALIZED (
+  SELECT route, id FROM unnest(:routes::integer[], :subject_ids::uuid[]) AS input(route, id)
+), limits AS (
+  SELECT :property_limit::integer AS candidate_limit, :term_limit::integer AS term_limit
+),
 terms AS MATERIALIZED (
   SELECT wanted.id, fact.*
   FROM wanted
@@ -9,9 +13,10 @@ terms AS MATERIALIZED (
     WHERE (f.route, f.subject_id) = (wanted.route, wanted.id) AND f.kind <> 'statement'
     ORDER BY f.slot_id, f.log_seq LIMIT (SELECT term_limit FROM limits)
   ) fact
+), overflow AS MATERIALIZED (
+  SELECT id FROM terms GROUP BY id HAVING count(*) >= (SELECT term_limit FROM limits)
 ), eligible AS MATERIALIZED (
-  SELECT wanted.* FROM wanted
-  WHERE NOT EXISTS (SELECT 1 FROM terms OFFSET (SELECT term_limit - 1 FROM limits))
+  SELECT wanted.* FROM wanted WHERE NOT EXISTS (SELECT FROM overflow)
 ), selected_rows AS (
   SELECT selected.*
   FROM eligible wanted

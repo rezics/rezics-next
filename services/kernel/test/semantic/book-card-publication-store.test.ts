@@ -1,4 +1,10 @@
 import { expect, test } from 'bun:test';
+import { bundledDigest } from '@rezics/definitions/bundled';
+import { activeRelease, createActiveRelationReleaseObserver } from '../../src/semantic/definition-release-read.ts';
+import {
+  openingBookTermContentClose,
+  readBookFilterTermsOnIdentitySnapshot,
+} from '../../src/semantic/search-candidate-page.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
@@ -166,3 +172,66 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     await fixture.close();
   }
 }, 180_000);
+
+test('native Book candidate content rechecks a discarded scalar even when the opening anchors stay current', async () => {
+  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const original = await fixture.create(
+      'schema:Book',
+      {
+        'schema:wordCount': { amount: '+100000', unit: '1' },
+      },
+      { en: 'Native candidate with a scalar' },
+    );
+    const sibling = await fixture.create('schema:Book', {}, { en: 'Independent raw original' });
+    const deps = await fixture.deps();
+    const observer = createActiveRelationReleaseObserver(fixture.pool, deps.deadline);
+    const clientRead = <T>(work: Parameters<typeof withBoundedReadOnlyTransaction<T>>[2]) =>
+      withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, work);
+    type Header = Parameters<typeof readBookFilterTermsOnIdentitySnapshot>[1][number];
+    const headers = () =>
+      fixture.db.admin
+        .query<Header>(
+          `SELECT s.route,s.subject_id::text AS id,s.type,s.visibility,NULL AS redirect,
+              s.security_revision::text AS "securityRevision",s.current_release AS "currentRelease",
+              p.position::text AS "sourcePosition",p.epoch,true AS allowed,1 AS current_revision,true AS selection_ready
+         FROM semantic.subject s JOIN core.partition p ON p.partition_no=s.route/16
+         WHERE s.subject_id=ANY($1::uuid[]) ORDER BY s.subject_id`,
+          [[original, sibling]],
+        )
+        .then(({ rows }) => rows);
+    const selected = (active: boolean) =>
+      fixture.db.admin.query(
+        `UPDATE semantic.search_selected SET active=$3 WHERE (route,subject_id)=($1,$2) AND property='schema:wordCount'`,
+        [routeOf(original), original, active],
+      );
+    const anchored = await headers();
+    expect((await selected(false)).rowCount).toBe(1);
+    const open = () =>
+      clientRead(async (client) =>
+        readBookFilterTermsOnIdentitySnapshot(
+          client,
+          anchored,
+          { meaning: bundledDigest, active: await activeRelease(client) },
+          deps.routeKey,
+          { pool: fixture.pool, deadline: deps.deadline },
+        ),
+      );
+    const initial = await open();
+    expect(initial).toBeTruthy();
+    const originalInputs = [...initial!.values()].flatMap(({ subjects }) => subjects).find(({ id }) => id === original);
+    expect(originalInputs?.statements).toEqual([]);
+    const close = openingBookTermContentClose(initial!, observer, deps.deadline);
+    expect(close).toBeDefined();
+    expect(await clientRead(close!.onSnapshot)).toBe(true);
+    expect((await selected(true)).rowCount).toBe(1);
+    expect(await headers()).toEqual(anchored);
+    expect(await clientRead(close!.onSnapshot)).toBe(false);
+    expect(await close!.now()).toBe(false);
+    const refreshed = await open();
+    const current = openingBookTermContentClose(refreshed!, observer, deps.deadline);
+    expect(await clientRead(current!.onSnapshot)).toBe(true);
+  } finally {
+    await fixture.close();
+  }
+});

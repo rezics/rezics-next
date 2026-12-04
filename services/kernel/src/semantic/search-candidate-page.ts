@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Release } from '@rezics/definitions';
 import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
 import type { Pool, PoolClient } from 'pg';
@@ -45,7 +46,7 @@ import { withoutErasedStatementAgents } from './search-statement-attribution.ts'
 import anchors from './search-candidate-anchors.sql';
 import stableBookAnchors from './search-book-stable-anchors.sql';
 import oneHeader from './search-candidate-one-header.sql';
-import oneContent from './search-candidate-one-content.sql';
+import candidateContent from './search-candidate-content.sql';
 import terms from './search-candidate-terms.sql';
 import statements from './search-candidate-statements.sql';
 
@@ -224,6 +225,7 @@ const bookTermReleases = new WeakMap<
     pool: Pool;
     deadline: number;
     release: CurrentRelationRelease;
+    content: BookTermContentClose;
     keyword?: {
       value: string;
       routeKey: Uint8Array;
@@ -241,6 +243,22 @@ export function openingBookTermRelease(
   const native = bookTermReleases.get(terms);
   if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
     return native.release;
+}
+
+type BookTermContentClose = Readonly<{
+  /** Recheck the complete original content on the supplied closing snapshot. */
+  onSnapshot(client: AccessClient): Promise<boolean>;
+  now(): Promise<boolean>;
+}>;
+
+export function openingBookTermContentClose(
+  terms: ReadonlyMap<number, SubjectSnapshot>,
+  observe: () => Promise<CurrentRelationRelease | null>,
+  deadline: number,
+): BookTermContentClose | undefined {
+  const native = bookTermReleases.get(terms);
+  if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
+    return native.content;
 }
 
 export function openingBookTermKeywordPage(
@@ -298,15 +316,20 @@ async function readCandidateContent(
   } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
-  const packet = one
-    ? await nativeSourceQuery(client, oneContent, {
-        route: one.route,
-        id: one.id,
-        term_limit: termLimit,
-        properties: [...properties],
-        property_limit: statementLimit,
-      })
-    : undefined;
+  const packet =
+    one || properties === bookFilterProperties
+      ? await nativeSourceQuery(
+          client,
+          candidateContent,
+          {
+            ...keys,
+            term_limit: termLimit,
+            properties: [...properties],
+            property_limit: statementLimit,
+          },
+          { name: 'semantic_search_candidate_content_v1' },
+        )
+      : undefined;
   const termRows = packet
     ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
         if (stream !== 0) return [];
@@ -447,11 +470,27 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     if (page)
       keyword = { value, routeKey, byId: new Map(eligible.map(({ id }, index) => [id, page.matches[index]!])), page };
   }
+  const openedHeaders = headers.map((header) => ({ ...header }));
+  const initialContent = structuredClone(retainedBookContent(subjects));
+  const onSnapshot = async (closing: AccessClient) => {
+    const pointer = await activeRelease(closing);
+    if (pointer?.digest !== release.digest || pointer.head !== release.head) return false;
+    const current = new Map(openedHeaders.map((row) => [row.id, candidateSubject(row)]));
+    return (
+      (await readCandidateContent(closing, openedHeaders, current, bookFilterProperties, routeKey, {
+        active: release,
+      })) && isDeepStrictEqual(initialContent, retainedBookContent(current))
+    );
+  };
   // The opening Definitions head belongs to this exact native candidate packet.
   bookTermReleases.set(snapshots, {
     pool: owner.pool,
     deadline: owner.deadline,
     ...(keyword && { keyword }),
+    content: {
+      onSnapshot,
+      now: () => withReadTransaction(owner.pool, onSnapshot, owner.deadline),
+    },
     release: Object.freeze({
       digest: release.digest,
       head: release.head,
@@ -460,6 +499,16 @@ export async function readBookFilterTermsOnIdentitySnapshot(
     }),
   });
   return snapshots;
+}
+
+function retainedBookContent(subjects: ReadonlyMap<string, IndexedSubject>) {
+  return [...subjects.values()].map(({ id, labels, aliases, descriptions, statements }) => ({
+    id,
+    labels,
+    aliases,
+    descriptions,
+    statements,
+  }));
 }
 
 export function searchCandidatePage(

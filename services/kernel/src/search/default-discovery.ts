@@ -76,6 +76,7 @@ import type {
 import {
   installPublicFilterCoveragePage,
   openPublicFilterCoveragePage,
+  type BookPageDisclosureCheck,
   type BookPagePresentationClose,
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
@@ -425,6 +426,20 @@ export function createDefaultDiscoverySearch(
       }
       const mountedBookDisclosure = book && actor.kind === 'anonymous' ? context.bookDisclosure : undefined;
       let bookPresentation: BookPagePresentationClose | undefined;
+      let bookCandidates: readonly BookPageDisclosureCheck[] = [];
+      function closingBookPage(): BookPagePresentationClose | undefined {
+        const presentation = bookPresentation;
+        if (!bookCandidates.length) return presentation;
+        const close: BookPagePresentationClose = async () => {
+          const present = await presentation?.();
+          return async (client) => {
+            for (const current of bookCandidates) await current(client);
+            await present?.(client);
+          };
+        };
+        if (presentation?.recover) close.recover = presentation.recover;
+        return close;
+      }
       const generation = activeGeneration.generation;
       const observe = (
         stage: DiscoveryServingObservation['stage'],
@@ -592,7 +607,7 @@ export function createDefaultDiscoverySearch(
             const native = await page;
             const remaining = config.observeServing ? nativeContext.deadline - config.deadlineNow() : undefined;
             try {
-              await native.finish(mountedBookDisclosure?.check, bookDisposition, bookPresentation);
+              await native.finish(mountedBookDisclosure?.check, bookDisposition, closingBookPage());
             } catch (error) {
               if (config.observeServing)
                 observe('final', error instanceof ProblemError ? error.code : native.failure(error).reason, remaining);
@@ -722,6 +737,11 @@ export function createDefaultDiscoverySearch(
               });
             },
           }),
+        ...(mountedBookDisclosure && {
+          bookCandidateChecksForPage(checks) {
+            bookCandidates = checks;
+          },
+        }),
         currentTextProjection: 'terms',
         ...(book && config.observeServing && { observeSubjectRefusal: (reason) => observe('current', reason) }),
         async prepare(job) {
