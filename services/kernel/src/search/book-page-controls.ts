@@ -84,6 +84,23 @@ export function bookTargetBinding(operands: string): string {
   return `${publishedBookView}
     WHERE (b.prefix,b.generation,b.index_uuid,b.incarnation,b.release_digest)=${operands}`;
 }
+
+export const bookReservedWindowDispatch = {
+  name: 'search_book_reserved_window_dispatch_v1',
+  text: `WITH live AS MATERIALIZED (SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS now)
+  SELECT g.kinds,EXISTS (
+    SELECT FROM search.public_filter_coverage_page p
+    JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
+    JOIN search.public_filter_reference f ON (f.partition_no,f.observation,f.token)=(p.partition_no,p.observation,p.reference_token)
+    JOIN search.public_filter_execution e ON (e.partition_no,e.observation,e.id,e.page_id)=(p.partition_no,p.observation,p.pending,p.id)
+    CROSS JOIN live
+    WHERE (p.partition_no,p.id,p.observation,p.reference_token,p.pending)=(0,$6::uuid,$7::text,$8::uuid,$9::text)
+      AND p.state='open' AND p.rounds=1 AND p.deadline>live.now
+      AND o.state='open' AND o.expires_at>live.now AND o.queried=$10::text
+      AND f.expires_at>live.now AND e.page_status='dispatched' AND e.page_engine_started
+  ) AS reserved ${bookTargetBinding('($1,$2,$3,$4::uuid,$5)')}`,
+};
+
 // A missing current publication yields NULL. Only an admitted successor proves replacement.
 const qualifyBookSeal = `, qualified AS MATERIALIZED (
       SELECT i.*,current_book.matches IS TRUE AS book_bound,current_book.matches IS FALSE AS book_replaced

@@ -5,7 +5,11 @@ import { createHash } from 'node:crypto';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
-import { singlePageControls, type ControlRow } from '../../src/search/book-page-controls.ts';
+import {
+  bookReservedWindowDispatch,
+  singlePageControls,
+  type ControlRow,
+} from '../../src/search/book-page-controls.ts';
 import {
   withBookRankFinalCuts,
   withBookRankStableSeal,
@@ -582,7 +586,83 @@ test('attaches an exact settled Book withdrawal to distinct guest definitions on
       epoch,
       false,
     );
+    const firstChild = uid();
+    const initialExecution = encode({ id: firstChild, start: cleanPage.shared.start, ownRows: [] });
+    const reserved = await q(
+      singlePageControls.reserve.text,
+      0,
+      cleanPage.pageId,
+      cleanPage.obs,
+      cleanPage.ref,
+      cleanPage.now,
+      firstChild,
+      null,
+      0,
+      3,
+      initialExecution,
+      'fixture',
+      'adopted',
+      'reserved',
+      cleanPage.obs,
+      1,
+      3,
+      true,
+    );
+    assert.deepEqual(reserved.rows, [{ id: cleanPage.pageId, rounds: 1, charged: 3 }]);
+    assert.deepEqual(
+      (
+        await q(
+          `SELECT e.page_engine_started AS fenced,e.execution=$3 AS exact_execution
+                FROM search.public_filter_execution e JOIN semantic.public_filter_population_start s
+                  ON (s.partition_no,s.id)=(e.partition_no,e.page_id)
+                WHERE (e.partition_no,e.observation,e.id)=(0,$1,$2)`,
+          cleanPage.obs,
+          firstChild,
+          initialExecution,
+        )
+      ).rows,
+      [{ fenced: true, exact_execution: true }],
+    );
+    const firstDispatch = () =>
+      q(
+        bookReservedWindowDispatch.text,
+        target.prefix,
+        target.generation,
+        target.uuid,
+        target.incarnation,
+        release,
+        cleanPage.pageId,
+        cleanPage.obs,
+        cleanPage.ref,
+        firstChild,
+        encode(cleanPage.queried),
+      );
+    assert.equal((await firstDispatch()).rows[0]?.reserved, true);
+    await q('SAVEPOINT release_first_dispatch_reference');
+    await q(
+      'UPDATE search.public_filter_reference SET expires_at=1 WHERE observation=$1 AND token=$2',
+      cleanPage.obs,
+      cleanPage.ref,
+    );
+    assert.equal((await firstDispatch()).rows[0]?.reserved, false);
+    await q(
+      'DELETE FROM search.public_filter_reference WHERE observation=$1 AND token=$2',
+      cleanPage.obs,
+      cleanPage.ref,
+    );
+    assert.equal((await firstDispatch()).rows[0]?.reserved, false);
+    await q('ROLLBACK TO release_first_dispatch_reference');
     await cleanPage.rollback();
+    assert.equal(
+      (
+        await q(
+          'SELECT 1 FROM search.public_filter_execution WHERE (partition_no,observation,id)=(0,$1,$2)',
+          cleanPage.obs,
+          firstChild,
+        )
+      ).rowCount,
+      0,
+    );
     assert.equal(
       (await q('SELECT registration FROM search.public_filter_pit_claim WHERE bootstrap=$1', clean)).rows[0]
         ?.registration,
