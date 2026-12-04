@@ -1736,6 +1736,21 @@ Web consumes the existing exact Fact shape. Unpublished identity changes remain 
 failures until the identity owner's native mapping/publication work completes; no fixture seeds a
 successful mapping or participant receipt.
 
+### Published Book search cards
+
+The Semantic worker takes ordinary Book creation, revision, merge and visibility events from the existing
+managed effects delivery. It publishes the default English anonymous projection in a private owner table.
+Search reads cards by ranked original and uses the exact live assembly for a missing or ineligible packet.
+The retained page checks the current Summary and List inputs, Access, covers and lookahead before disclosure.
+The stored List result contains display facts and equality digests for native closing evidence.
+
+Publication compares the event's source position within its epoch and current restore lineage. A later
+publication or retirement takes precedence over an earlier delivery. The worker rechecks the packet on
+the receiving transaction before it replaces the payload and its indexed account ownership in one commit.
+Ordered account row locks serialize that write with the Access erasure barrier. The local Semantic
+erasure workflow deletes bounded pages through the owner index before it advances local cleanup.
+A delete of the Book's native Subject cascades only to its derived card and ownership rows.
+
 ## Retained Kind Type dependencies
 
 Collection presentation no longer derives a dominant Type. An unset choice uses each member's Type hints immediately;

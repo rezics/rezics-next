@@ -1,0 +1,114 @@
+import { expect, test } from 'bun:test';
+import type { CloudEvent } from '../../src/events/log.ts';
+import { routeOf } from '../../src/route/route.ts';
+import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
+import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
+import { openPublishedBookCards } from '../../src/semantic/book-card-publication.ts';
+import {
+  createBookCardPublicationEffect,
+  readPublishedBookCards,
+} from '../../src/semantic/book-card-publication-store.ts';
+import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
+import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+
+test('native Book creation delivery publishes one ordered card and erasure removes its owned bytes', async () => {
+  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await fixture.create('schema:Person', {}, { en: 'Native author' });
+    const book = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Initial native Book' });
+    const retained = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Retained native Book' });
+    const evidence = createSemanticCopyWorkEvidencePort();
+    const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
+    const effect = createBookCardPublicationEffect(deps, evidence);
+    const languages = ['en'];
+    const read = (ids: string[]) => readPublishedBookCards(fixture.pool, ids, languages);
+    const event = async (subject: string, type: string) => {
+      const {
+        rows: [native],
+      } = await fixture.db.admin.query<CloudEvent>(
+        `SELECT '1.0' AS specversion,id::text,
+                'urn:rezics:log:'||partition_no||'.'||epoch AS source,type,subject,
+                to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time,
+                'application/json' AS datacontenttype,position::text AS sequence,data
+         FROM core.outbox WHERE subject=$1 AND type=$2
+         ORDER BY position DESC,event_seq DESC LIMIT 1`,
+        [subject, type],
+      );
+      expect(native).toBeDefined();
+      return native!;
+    };
+    const created = 'com.rezics.subject.created.v1';
+    const original = await event(book, created);
+    expect((await read([book, retained])).size).toBe(0);
+    await effect.run(original);
+    await effect.run(await event(retained, created));
+    const loaded = await read([retained, book]);
+    expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');
+    expect(loaded.get(retained)?.summary.label?.value).toBe('Retained native Book');
+    const ordered = openPublishedBookCards(deps, [retained, book], { languages, workContext: true }, evidence, loaded);
+    expect(ordered).toBeDefined();
+    expect([...ordered!.facts.keys()]).toEqual([retained, book]);
+    const current = await ordered!.prepare();
+    expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
+    expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
+
+    const edited = await fixture.call(
+      'PATCH',
+      `/v1/subjects/${book}/terms`,
+      {
+        labels: { en: 'Revised native Book' },
+      },
+      'editor',
+      { 'if-match': '"1"' },
+    );
+    expect(edited.status).toBe(200);
+    const revision = await event(book, 'com.rezics.subject.revised.v1');
+    await effect.run(revision);
+    await effect.run(original);
+    await readPublishedBookCards.discard(fixture.pool, new Map([[book, loaded.get(book)!]]));
+    const revised = await read([book]);
+    expect(revised.get(book)?.summary.label?.value).toBe('Revised native Book');
+    await readPublishedBookCards.discard(fixture.pool, revised);
+    await effect.run(revision);
+    expect((await read([book])).size).toBe(0);
+
+    await fixture.hide(book);
+    await effect.run(await event(book, 'com.rezics.subject.visibility_changed.v1'));
+    await effect.run(original);
+    const stored = (
+      await fixture.db.admin.query(
+        'SELECT published FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)',
+        [routeOf(book), book],
+      )
+    ).rows[0];
+    expect(stored?.published).toBeNull();
+    expect((await read([book])).size).toBe(0);
+
+    const account = fixture.accounts.editor;
+    const owners = (
+      await fixture.db.admin.query(
+        'SELECT account_id FROM semantic.book_card_publication_account WHERE (route,subject_id)=($1,$2)',
+        [routeOf(retained), retained],
+      )
+    ).rows.map(({ account_id }) => account_id);
+    expect(owners).toContain(account);
+    await fixture.erase();
+    await beginSemanticErasure(fixture.pool, account);
+    expect(await stepSemanticErasure(fixture.pool, account, 'workflow')).toMatchObject({
+      changed: true,
+      localComplete: false,
+      rawKeys: 1,
+    });
+    expect((await read([retained])).size).toBe(0);
+    expect(
+      (
+        await fixture.db.admin.query('SELECT 1 FROM semantic.book_card_publication WHERE (route,subject_id)=($1,$2)', [
+          routeOf(retained),
+          retained,
+        ])
+      ).rowCount,
+    ).toBe(0);
+  } finally {
+    await fixture.close();
+  }
+}, 180_000);

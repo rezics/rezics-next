@@ -8107,6 +8107,34 @@ CREATE TABLE semantic.account_agent_subject (
 
 
 --
+-- Name: book_card_publication; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.book_card_publication (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    lineage text NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    published jsonb,
+    CONSTRAINT book_card_publication_published_check CHECK (((published IS NULL) OR (octet_length((published)::text) <= 524288))),
+    CONSTRAINT book_card_publication_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT book_card_publication_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: book_card_publication_account; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.book_card_publication_account (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    account_id uuid NOT NULL
+);
+
+
+--
 -- Name: candidate; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -13075,6 +13103,22 @@ ALTER TABLE ONLY semantic.adoption
 
 
 --
+-- Name: book_card_publication_account book_card_publication_account_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.book_card_publication_account
+    ADD CONSTRAINT book_card_publication_account_pkey PRIMARY KEY (route, subject_id, account_id);
+
+
+--
+-- Name: book_card_publication book_card_publication_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.book_card_publication
+    ADD CONSTRAINT book_card_publication_pkey PRIMARY KEY (route, subject_id);
+
+
+--
 -- Name: candidate candidate_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -15392,6 +15436,13 @@ CREATE UNIQUE INDEX adoption_erasure_key ON semantic.adoption USING btree (erasu
 --
 
 CREATE INDEX adoption_revision_detail ON semantic.adoption USING btree (route, subject_id, revision);
+
+
+--
+-- Name: book_card_publication_account_lookup; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX book_card_publication_account_lookup ON semantic.book_card_publication_account USING btree (account_id, route, subject_id);
 
 
 --
@@ -20186,6 +20237,22 @@ ALTER TABLE ONLY semantic.adoption
 
 ALTER TABLE ONLY semantic.adoption
     ADD CONSTRAINT adoption_route_subject_id_revision_fkey FOREIGN KEY (route, subject_id, revision) REFERENCES semantic.revision(route, subject_id, revision);
+
+
+--
+-- Name: book_card_publication_account book_card_publication_account_route_subject_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.book_card_publication_account
+    ADD CONSTRAINT book_card_publication_account_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.book_card_publication(route, subject_id) ON DELETE CASCADE;
+
+
+--
+-- Name: book_card_publication book_card_publication_route_subject_id_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.book_card_publication
+    ADD CONSTRAINT book_card_publication_route_subject_id_fkey FOREIGN KEY (route, subject_id) REFERENCES semantic.subject(route, subject_id) ON DELETE CASCADE;
 
 
 --

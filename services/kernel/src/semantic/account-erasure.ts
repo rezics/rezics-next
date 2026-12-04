@@ -1,6 +1,7 @@
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { canonicalGenerationAnnouncement } from './canonical-generation-delivery.ts';
 import { minimizeSemanticRecordPayload } from './retention-payload.ts';
+import { eraseBookCardPublicationPage } from './book-card-publication-store.ts';
 import type { Pool } from 'pg';
 import {
   authoritativeTimeValue,
@@ -733,6 +734,14 @@ export async function stepSemanticErasure(
   if (!progress) throw new TypeError('Semantic erasure has not begun');
   if (progress.state === 'pending-shared-custody') return { changed: false, localComplete: true, rawKeys: 0, bytes: 0 };
   const partition = progress.partition;
+  if (partition === 0) {
+    const removed = await runCommand(pool, { partition: home(accountId).partition, basis: platform }, async (tx) => {
+      const count = await eraseBookCardPublicationPage(tx, accountId);
+      if (!count) return noEffect(0);
+      return { value: count, events: continuation === 'workflow' ? event(accountId) : wake(accountId) };
+    });
+    if (removed.value) return { changed: true, localComplete: false, rawKeys: removed.value, bytes: 0 };
+  }
   const unsettled = await unsettledLocator(pool, partition, accountId);
   const recoveredBytes = unsettled ? Buffer.byteLength(JSON.stringify(unsettled)) : 0;
   if (recoveredBytes > SEMANTIC_ERASURE_LIMITS.locatorBytes)

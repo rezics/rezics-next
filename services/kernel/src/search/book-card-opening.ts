@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { withBoundedReadConnection } from '../database/pool.ts';
+import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPublicFigureViews } from '../rating/public-figure-http.ts';
 import type { AccessClient } from '../request/access.ts';
@@ -16,11 +16,14 @@ import { openPublishedBookCards, prepareBookCardMembership } from './native-bind
 import { BookCardPresentationStale, type BookPagePresentationClose } from './public-filter-coverage-page.ts';
 import { boundWorkContexts } from './work-context.ts';
 
-export type BookCardPublicationReader = (
+export type BookCardPublicationReader = ((
   client: AccessClient,
   originals: readonly string[],
   languages: readonly string[],
-) => Promise<ReadonlyMap<string, BookCardPublication>>;
+) => Promise<ReadonlyMap<string, BookCardPublication>>) & {
+  discard?(client: AccessClient, publications: ReadonlyMap<string, BookCardPublication>): Promise<void>;
+  supportsLanguages?(languages: readonly string[]): boolean;
+};
 
 type StagedCardPage = Readonly<{
   summaries: ReadonlyMap<string, SubjectSummary | null>;
@@ -59,7 +62,7 @@ export async function openPreparedBookCardPage(input: {
   }>;
 }): Promise<PreparedBookCardOpening | undefined> {
   const { deps, originals, languages, read } = input;
-  if (!originals.length || originals.length > input.limit + 1) return;
+  if (!originals.length || originals.length > input.limit + 1 || read.supportsLanguages?.(languages) === false) return;
   const checkOpening = await prepareBookCardMembership(deps, originals);
   if (!checkOpening) return;
   const ids = originals.slice(0, input.limit);
@@ -68,10 +71,10 @@ export async function openPreparedBookCardPage(input: {
   const prepared = await withBoundedReadConnection(deps.pool, deps.deadline, async (client) => {
     const publications = await read(client, ids, languages);
     const opening = openPublishedBookCards(deps, ids, { languages, workContext: true }, evidence, publications);
-    if (opening && (await checkOpening(client))) return opening;
+    if (opening && (await checkOpening(client))) return { opening, publications };
   });
   if (!prepared) return;
-  const summaries = new Map<string, SubjectSummary | null>(prepared.summaries);
+  const summaries = new Map<string, SubjectSummary | null>(prepared.opening.summaries);
   if (lookahead) summaries.set(lookahead, null);
   return {
     kind: 'prepared',
@@ -86,7 +89,7 @@ export async function openPreparedBookCardPage(input: {
         )
       )
         return restart();
-      let current: StagedCardPage = prepared;
+      let current: StagedCardPage = prepared.opening;
       let recovered = false;
       let figures: Awaited<ReturnType<typeof readPublicFigureViews>> | undefined;
       const close: BookPagePresentationClose = async () => {
@@ -109,7 +112,14 @@ export async function openPreparedBookCardPage(input: {
         };
       };
       close.recover = async () => {
-        const { selection, list } = await input.readStock();
+        const discard = read.discard;
+        // The lookup is optional. A failed cache eviction must leave live reassembly available.
+        const evict =
+          discard &&
+          withBoundedCommandConnection(deps.pool, Math.min(deps.deadline, Date.now() + 50), (client) =>
+            discard(client, prepared.publications),
+          ).catch(() => {});
+        const [{ selection, list }] = await Promise.all([input.readStock(), evict]);
         if (selection.lookahead !== lookahead || ids.some((id) => selection.summaries.get(id)?.type !== 'schema:Book'))
           return restart();
         const visit = await list(ids);

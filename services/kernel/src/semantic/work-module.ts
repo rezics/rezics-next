@@ -30,6 +30,8 @@ import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import roles from '../access/resource-roles.json';
 import { createSubjectPagePublication } from './subject-page-publication.ts';
 import { createSubjectPagePublicationRelay } from './subject-page-publication-relay.ts';
+import { createBookCardPublicationEffect } from './book-card-publication-store.ts';
+import { createSemanticCopyWorkEvidencePort } from '../search/composition.ts';
 import { registerSubjectPagePublicationWork } from './publication-work.ts';
 import { linkProjection, LINKS_CONSUMER } from './links.ts';
 import { importCatalogueLinkRelayObservers } from './import-catalogue-link-trace.ts';
@@ -129,6 +131,7 @@ export function createSemanticWorkModule(
       registerIdentityEpochCoordinator(context, participants, domain?.ports.searchCurrentness.prepareCanonicalWriter);
       await registerContextDirectoryWork(context);
       context.addEffects([
+        createBookCardPublicationEffect(binding, createSemanticCopyWorkEvidencePort()),
         createCanonicalGenerationWakeEffect(context.pool),
         contextDirectoryEffect(context.pool, context.clock),
         createSemanticErasureEffect(context.pool),

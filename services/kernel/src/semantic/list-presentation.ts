@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
@@ -981,25 +982,54 @@ function visitListPresentation(
 }
 
 type BookListPublication = {
-  format: 1;
+  format: 2;
   digest: string;
   head: number;
   languages: readonly string[];
   workContext: boolean;
   observation: Omit<
     ListCloseObservation,
-    'admittedTerminals' | 'sources' | 'subjects' | 'related' | 'authorStates' | 'sourceTuples' | 'fences' | 'result'
+    | 'admittedTerminals'
+    | 'guard'
+    | 'sources'
+    | 'subjects'
+    | 'related'
+    | 'authorStates'
+    | 'sourceTuples'
+    | 'fences'
+    | 'result'
   > & {
-    admittedTerminals: string[];
-    sources: [string, SubjectObservation | null][];
-    subjects: [string, SubjectObservation | null][];
-    related: [string, SubjectObservation | null][];
-    authorStates: [string, Account][];
+    sources: [string, string][];
+    subjects: [string, string][];
+    related: [string, string][];
+    authorStates: [string, string][];
+    revisions: { id: string; revision: number }[];
     result: Parameters<CopyWorkListPresentationResult['set']>[];
   };
 };
 
 const bookListPublicationBytes = 256 * 1024;
+
+/** Native subjects and account roles retained in an owned, trusted publication. */
+export function bookListPublicationOwners(payload: string) {
+  const { observation } = JSON.parse(payload) as BookListPublication;
+  return { subjects: observation.allFinalIds, accounts: observation.accountIds, revisions: observation.revisions };
+}
+
+const publicationFingerprint = (value: unknown) =>
+  createHash('sha256')
+    .update(json(value ?? null))
+    .digest('hex');
+
+function publicationSubject(value: SubjectObservation | null | undefined) {
+  if (!value) return publicationFingerprint(null);
+  const { labels: _labels, ...facts } = value;
+  return publicationFingerprint(facts);
+}
+
+function publicationRelated(value: SubjectObservation | null | undefined) {
+  return publicationFingerprint([value?.header, value?.labels]);
+}
 
 /** Prepare the full List result and its closing inputs for trusted Book publication storage. */
 export async function prepareBookListPublication(
@@ -1018,22 +1048,37 @@ export async function prepareBookListPublication(
     undefined,
     undefined,
     ({ digest, head }, languages, workContext, observation) => {
-      const { admittedTerminals, sources, subjects, related, authorStates, sourceTuples, fences, result, ...rest } =
-        observation;
+      const {
+        admittedTerminals: _admittedTerminals,
+        guard: _guard,
+        sources,
+        subjects,
+        related,
+        authorStates,
+        sourceTuples,
+        fences,
+        result,
+        ...rest
+      } = observation;
       if (sourceTuples.length || fences.size) return;
+      const revisions = new Map<string, { id: string; revision: number }>();
+      for (const [id, value] of subjects)
+        for (const { fact } of value?.selected ?? [])
+          if (fact.fact_revision != null)
+            revisions.set(`${id}/${fact.fact_revision}`, { id, revision: fact.fact_revision });
       publication = {
-        format: 1,
+        format: 2,
         digest,
         head,
         languages,
         workContext,
         observation: {
           ...rest,
-          admittedTerminals: [...admittedTerminals],
-          sources: [...sources],
-          subjects: [...subjects],
-          related: [...related],
-          authorStates: [...authorStates],
+          sources: [...sources].map(([id, value]) => [id, publicationFingerprint(value?.header)]),
+          subjects: [...subjects].map(([id, value]) => [id, publicationSubject(value)]),
+          related: [...related].map(([id, value]) => [id, publicationRelated(value)]),
+          authorStates: [...authorStates].map(([id, value]) => [id, publicationFingerprint(value)]),
+          revisions: [...revisions.values()],
           result: [...result],
         },
       };
@@ -1058,7 +1103,7 @@ function decodePublishedBookList(
     return;
   }
   if (
-    record?.format === 1 &&
+    record?.format === 2 &&
     Number.isSafeInteger(record.head) &&
     equal(record.observation?.valid, originals) &&
     record.observation.onePage &&
@@ -1152,15 +1197,19 @@ export function openPublishedBookListPage(
             !current ||
             observations.some(
               ({ sources, subjects, related }) =>
-                !sameListSubjects(subjects, current) ||
-                !sameListHeaders(sources, current) ||
-                !sameListHeaders(related, current, true),
+                sources.some(([id, expected]) => publicationFingerprint(current.get(id)?.header) !== expected) ||
+                subjects.some(([id, expected]) => publicationSubject(current.get(id)) !== expected) ||
+                related.some(([id, expected]) => publicationRelated(current.get(id)) !== expected),
             )
           )
             return false;
           const owners = await readSelectionOwners(deps, accounts, [], active, client);
           for (const observation of observations) {
-            if (observation.authorStates.some(([id, expected]) => !equal(expected, owners.states.get(id))))
+            if (
+              observation.authorStates.some(
+                ([id, expected]) => publicationFingerprint(owners.states.get(id)) !== expected,
+              )
+            )
               return false;
           }
           if (owners.releaseMatches !== null) return owners.releaseMatches;
