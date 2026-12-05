@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { ConfigError } from '../commerce/config.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
-import type { BookRankReceiverKeys } from './book-rank-receiver.ts';
+import { isBookRankLifetime, type BookRankReceiverKeys } from './book-rank-receiver.ts';
 
 type SearchEnvironment = { readonly [name: string]: string | undefined };
 
@@ -51,4 +51,12 @@ export function readBookRankReceiverKeys(env: SearchEnvironment): BookRankReceiv
   const request = Buffer.from(requestKey, 'hex');
   const receipt = Buffer.from(receiptKey, 'hex');
   if (!timingSafeEqual(request, receipt)) return { request, receipt };
+}
+
+export function configuredBookRankLifetime(
+  env: SearchEnvironment,
+  search: SearchConfig | undefined,
+): string | undefined {
+  const lifetime = env.REZICS_BOOK_RANK_LIFETIME_DOMAIN;
+  if (search?.provisionBookRank && search.prefix.endsWith('-') && isBookRankLifetime(lifetime)) return lifetime;
 }

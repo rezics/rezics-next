@@ -42,9 +42,11 @@ import type {
   DiscoveryUnionHit,
   MixedDiscoveryRequest,
 } from './index.ts';
+import type { DiscoveryConsumerCaptureInput } from './discovery-api.ts';
 import {
   createRetainedDiscoverySearch,
   type DiscoverySearch,
+  type ExhaustedBookWindow,
   type RetainedDiscoveryRead,
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
@@ -74,6 +76,7 @@ import type {
   PublicFilterQueriedObservation,
 } from './public-filter-consumer-contract.ts';
 import {
+  BookCardPresentationStale,
   installPublicFilterCoveragePage,
   openPublicFilterCoveragePage,
   type BookPageDisclosureCheck,
@@ -81,6 +84,8 @@ import {
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
+import type { PublicFilterProjectionMeaning, PublicFilterSource } from '../semantic/public-filter-source-contract.ts';
+import { BookAnchorSelectionPending } from './source.ts';
 
 export type DiscoveryServingObservation = Readonly<{
   generation: number | null;
@@ -118,6 +123,17 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
   spaceEntryActions?: SpaceEntryActionRuntime;
   spaceEntryFollow?: SpaceEntryFollowProducer;
   bookCardPublications?: BookCardPublicationReader;
+  readExhaustedBook?(
+    input: Readonly<{
+      plan: DiscoveryConsumerCaptureInput;
+      registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
+      target: NonNullable<NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>['scope']>;
+      meaning: PublicFilterProjectionMeaning & { head: number };
+      source: PublicFilterSource;
+      subjects: DiscoveryProducerEntry['subjects'];
+      deadline: number;
+    }>,
+  ): Promise<ExhaustedBookWindow | undefined>;
   observeServing?(observation: DiscoveryServingObservation): void;
 };
 export type DefaultDiscoverySearch = Readonly<{
@@ -757,7 +773,53 @@ export function createDefaultDiscoverySearch(
         // Book's provisional result stays behind the retained page finish, which
         // checks the live producer capability after all presentation reads.
         asOf: (queried) => readCurrentAsOf(queried.consumer, !book),
-        terminalAsOf: (physical) => readCurrentAsOf(physical, true),
+        terminalAsOf: (physical) => readCurrentAsOf(physical, !book),
+        ...(book &&
+          bookSelection &&
+          mountedBookDisclosure &&
+          config.readExhaustedBook && {
+            async readExhaustedBook(plan: DiscoveryConsumerCaptureInput) {
+              const result = await config.readExhaustedBook!({
+                plan,
+                registry,
+                target: book,
+                meaning: { digest: bookSelection.digest, release: bookSelection.release, head: bookSelection.head },
+                source,
+                subjects,
+                deadline,
+              });
+              if (!result) return;
+              observe('query', 'queried');
+              return {
+                ...result,
+                async finishBook() {
+                  const presentation = closingBookPage();
+                  const finish = async () => {
+                    const close = await presentation?.();
+                    try {
+                      await result.finish(async (client) => {
+                        await mountedBookDisclosure.check(client);
+                        await close?.(client);
+                      });
+                    } catch (error) {
+                      if (error instanceof BookAnchorSelectionPending) return error.repair();
+                      throw error;
+                    }
+                  };
+                  try {
+                    await finish();
+                  } catch (error) {
+                    if (!(error instanceof BookCardPresentationStale) || !presentation?.recover) throw error;
+                    await presentation.recover();
+                    await finish();
+                  }
+                  await confirmCapability();
+                  mountedBookDisclosure.confirmed();
+                  observe('final', 'finished');
+                },
+              };
+            },
+          }),
         ...(runtime.readTerminalDiscovery && !enrollmentOnly && !book
           ? {
               readTerminal: (plan, pinnedBootstrap) =>

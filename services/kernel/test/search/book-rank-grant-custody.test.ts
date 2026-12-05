@@ -2,10 +2,12 @@ import { expect, test } from 'bun:test';
 import { createHmac, randomUUID } from 'node:crypto';
 import { Pool, type PoolClient, type QueryConfig } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import {
   activateBookRankGrant,
+  readActiveBookRankGrant,
   reserveBookRankGrant,
   retireBookRankGrant,
 } from '../../src/search/book-rank-grant-custody.ts';
@@ -55,7 +57,7 @@ const ack = (client: PoolClient | Pool, id: string, participant = 'search') =>
     [accountRoute, id, participant],
   );
 
-async function publishedBook(pool: Pool, prefix: string, state: 'ready' | 'allocated' = 'ready') {
+async function publishedBook(pool: Pool, prefix: string, state: 'ready' | 'allocated' = 'ready', writerWitness = true) {
   await bootstrapRelease(pool, bundledRelease);
   const {
     rows: [release],
@@ -83,7 +85,8 @@ async function publishedBook(pool: Pool, prefix: string, state: 'ready' | 'alloc
      VALUES ($1,1,$2,$3,ARRAY['schema:Book'],$4)`,
     [target.prefix, state === 'ready' ? target.uuid : null, target.incarnation, state],
   );
-  await pool.query('INSERT INTO search.generation_publication_lock(physical_target) VALUES($1)', [index]);
+  if (writerWitness)
+    await pool.query('INSERT INTO search.generation_publication_lock(physical_target) VALUES($1)', [index]);
   await pool.query(
     `INSERT INTO search.discovery_book_view
      (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
@@ -636,7 +639,7 @@ test('published Book recovers the committed grant and refills from authenticated
   const db = await openIsolatedDatabase();
   const pool = new Pool({ connectionString: db.url, max: 4 });
   try {
-    const selection = await publishedBook(pool, 'rank-publisher-');
+    const selection = await publishedBook(pool, 'rank-publisher-', 'ready', false);
     const { target, named, published } = selection;
     const lifetime = randomUUID() + ':812:9';
     let scorer = scorerFor(selection, 'native-history', lifetime);
@@ -771,17 +774,26 @@ test('published Book recovers the committed grant and refills from authenticated
       createBookRankPublisher({ pool: publisherPool, search: stockEngine, receiver, prefix: target.prefix, lifetime });
     const rows = async () =>
       (await pool.query('SELECT id,state,epoch FROM search.book_rank_grant ORDER BY epoch')).rows;
-    const run = () => start()(target, named, turn());
+    const run = () => start().refill(target, named, turn());
+    const serving = (pin = lifetime) =>
+      withBoundedReadOnlyTransaction(pool, turn().deadline, (client) => readActiveBookRankGrant(client, target, pin));
 
     await expect(run()).rejects.toThrow('Lost reply after real reservation commit');
+    expect(
+      (await pool.query('SELECT 1 FROM search.generation_publication_lock WHERE physical_target=$1', [scorer.index]))
+        .rowCount,
+    ).toBe(1);
     const original = (await rows())[0]!;
     expect(original).toMatchObject({ state: 'reserved', epoch: '1' });
     expect(activated).toEqual([]);
+    expect(await serving()).toBeUndefined();
     captureAvailable = false;
     await run();
     expect(captures).toBe(1);
     expect(await rows()).toEqual([{ ...original, state: 'active' }]);
     expect(activated).toEqual([original.id]);
+    expect(await serving()).toMatchObject({ id: original.id, registration: named.registration, erasureRevision: '0' });
+    expect(await serving(randomUUID() + ':812:9')).toBeUndefined();
 
     spent = 64;
     inFlight = 1;
@@ -816,6 +828,7 @@ test('published Book recovers the committed grant and refills from authenticated
 
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
+    expect(await serving()).toBeUndefined();
     await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
     await run();
     expect((await rows()).map((row) => row.state)).toEqual(['retired', 'retired', 'retired']);

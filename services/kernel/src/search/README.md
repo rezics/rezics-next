@@ -2301,14 +2301,16 @@ window adoption, and retirement of the published entitlement.
 A fresh attempt rejected at the slot or concurrency limit receives a signed capacity receipt for that
 exact request. It authorizes ordinary Search fallback before native dispatch. A replay of a consumed
 attempt or an unverified error supplies no such authority.
+A signed window refusal also permits fallback when the pinned native guard refused to release its
+scoring query. The decision stays bound to the one admitted native lease. Later failure, missing proof
+or an unacknowledged result keeps that attempt charged.
 
 The Book rank grant ledger binds a reservation to the published Book copy, current writer revision,
 scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
 initial issuance path requires an empty erasure history. Search ACK checks the ledger independently
 of worker progress, including reservations whose activation response was lost. The receiver's
 original signed fence token and drained receipt settle custody. A verified process-termination receipt
-can settle the same fence. Expiry prevents new admissions. The default worker serves Book through
-the ordinary PIT path.
+can settle the same fence. Expiry prevents new admissions.
 After ordinary Search erasure finishes, an acknowledgement refused for unsettled rank custody wakes
 one stale grant for the configured prefix. A keyed worker can settle that grant even in drain mode.
 The durable acknowledgement gate still waits for all stale grants before accepting Search completion.
@@ -2316,6 +2318,15 @@ The trusted Search receiver client verifies receipt signatures before handing th
 After the first grant, schema changes preserve the ledger and issuer epoch through forward migrations.
 Enabling shared grants requires affinity to the exact receiver, recovery of old-process custody and
 an independently qualified scorer before issuing against a post-erasure Discovery copy.
+
+The Search worker and HTTP server opt into shared rank using the receiver's exact lifetime domain and
+signing keys. The worker activates a grant after qualifying and committing ordinary Book publication.
+The anonymous HTTP opener can use a current published grant for relevance-ordered Book title search
+with one tag and a word-count range. It serves a complete raw window only when that window fits within
+the requested page. The normal PIT path remains available before scoring when the grant or proof is
+unavailable, and handles the continuation cases. On the shared path a single fresh read-only snapshot
+rechecks the current Source parent, grant and erasure revision, every raw candidate, current Access,
+and the presentation being published.
 
 Same-host termination requires a single-node Linux x86-64 receiver. Its supervisor keeps one
 nonreplaceable host-local lock file mounted read-only at `/run/rezics-book-rank.lock` for the lifetime

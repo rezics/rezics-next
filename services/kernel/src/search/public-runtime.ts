@@ -68,8 +68,8 @@ import {
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
 import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
-import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 import type { BookRankPublisher } from './book-rank-publication.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -803,7 +803,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (settlement && settlement.releaseDigest !== release.digest) return { status: 'superseded' };
         const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
         if (!named) return { status: 'waiting' };
-        const { published, repair, superseded } = await publishBookViewAtCheckpoint(
+        const publisher = SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => scope.metadataKinds.includes(kind))
+          ? config.bookRankPublisher
+          : undefined;
+        let reserveRank: Awaited<ReturnType<BookRankPublisher['prepare']>>;
+        if (!bookRankTurn && publisher) {
+          // The ordinary commit can use a ready capture without waiting for the receiver.
+          void track(() => publisher.prepare(scope, { deadline: Date.now() + 2_000 })).then(
+            (ready) => {
+              reserveRank = ready;
+            },
+            () => {},
+          );
+        }
+        const { published, repair, superseded, rank } = await publishBookViewAtCheckpoint(
           config.pool,
           requestSearch(context),
           scope,
@@ -815,19 +828,15 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             bootstrap: settlement.bootstrap,
             settledRegistration: settlement.registration,
           },
+          publisher && (async (client, proof) => reserveRank?.(client, proof)),
         );
         if (superseded) return { status: 'superseded' };
         if (published) {
-          const publisher = config.bookRankPublisher;
-          if (
-            !bookRankTurn &&
-            publisher &&
-            SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => scope.metadataKinds.includes(kind))
-          ) {
+          if (publisher && rank) {
+            void track(() => publisher.activate(rank.id, { deadline: Date.now() + 5_000 })).catch(() => {});
+          } else if (!bookRankTurn && publisher) {
             // The ordinary pointer already committed. Its acknowledgement does not depend on a receiver.
-            bookRankTurn = track(() =>
-              publisher(scope, named, { deadline: Math.min(context.deadline, Date.now() + 2_000) }),
-            );
+            bookRankTurn = track(() => publisher.refill(scope, named, { deadline: Date.now() + 5_000 }));
             void bookRankTurn.then(
               () => {
                 bookRankTurn = undefined;

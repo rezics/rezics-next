@@ -145,6 +145,15 @@ export type RetainedDiscoverySearch = (
   context: DiscoveryReadContext,
 ) => Promise<RetainedDiscoveryRead>;
 
+export type ExhaustedBookWindow = Readonly<{
+  hits: readonly DiscoveryEngineHit[];
+  bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']>;
+  consumer: import('../semantic/public-filter-source-contract.ts').PublicFilterConsumer;
+  physicalTarget: string;
+  incarnation: string;
+  finish(check: BookPageDisclosureCheck): Promise<void>;
+}>;
+
 type DiscoveryConfiguration = {
   disclosure?: SearchDisclosureApplication;
   consumer: PublicDiscoveryConsumerOperations;
@@ -170,6 +179,9 @@ type DiscoveryConfiguration = {
       }
     | undefined
   >;
+  readExhaustedBook?(
+    plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
+  ): Promise<(Omit<ExhaustedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
   terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
@@ -600,8 +612,25 @@ function executeDiscoverySearch(
         registry,
         release,
       );
-      const terminal =
+      const bookView = isBookViewRequest(request);
+      const terminalBook =
+        bookView &&
+        config.readExhaustedBook &&
+        config.terminalAsOf &&
         !observationOpened &&
+        !request.cursor &&
+        !kindCursor &&
+        !spacePopulation &&
+        !admitted.collectionDirectory &&
+        admitted.kindCountLeaf === undefined &&
+        admitted.text &&
+        !admitted.textField &&
+        admitted.sort === 'relevance'
+          ? await config.readExhaustedBook(nativePlan)
+          : undefined;
+      const terminal =
+        terminalBook ??
+        (!observationOpened &&
         kindPhysical === undefined &&
         !spacePopulation &&
         !admitted.collectionDirectory &&
@@ -610,15 +639,15 @@ function executeDiscoverySearch(
         !admitted.textField &&
         config.terminalAsOf
           ? await config.readTerminal?.(nativePlan, terminalDirectory?.scope.slice(0, 36))
-          : undefined;
+          : undefined);
       if (
         terminalDirectory &&
         (!terminal ||
+          !('directory' in terminal) ||
           terminal.directory !== terminalDirectory.scope ||
           terminal.generation !== terminalDirectory.generation)
       )
         throw new ProblemError('search_restart_required');
-      const bookView = isBookViewRequest(request);
       if (!observationOpened && !terminal) {
         const selectedBookWindow =
           bookView &&
@@ -706,7 +735,11 @@ function executeDiscoverySearch(
                   admitted.text &&
                   config.currentBookTextMatches && {
                     currentBookTextBatch: (subjects: readonly IndexedSubject[]) =>
-                      config.currentBookTextMatches!(queried.consumer.physicalTarget, subjects, admitted.text!),
+                      config.currentBookTextMatches!(
+                        terminal?.physicalTarget ?? queried.consumer.physicalTarget,
+                        subjects,
+                        admitted.text!,
+                      ),
                   }),
               }),
             ...(config.observeSubjectRefusal && { observeSubjectRefusal: config.observeSubjectRefusal }),
@@ -824,10 +857,10 @@ function executeDiscoverySearch(
           exhausted = paged.exhausted;
         }
         if (terminal) {
-          const { selected, current } = await selectRows(terminal.hits, true);
+          const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
           if (selected.consumed !== terminal.hits.length || !selected.exhausted) throw ready();
           exhausted = true;
-          finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+          if (!terminalBook) finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
         }
         let preparedTraversal = !terminal && queried.snapshot.kind === 'prepared';
         scan: while (!terminal) {
@@ -1103,17 +1136,19 @@ function executeDiscoverySearch(
           !request.kindPage?.cursor &&
           queried?.snapshot.kind === 'pit' &&
           coverage.closeExhausted !== undefined;
-        const closed = terminal
-          ? {
-              async finish() {
-                if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
-              },
-            }
-          : bookExhausted
-            ? { finish: () => coverage.finish(undefined, 'close-exhausted') }
-            : bookView && !exhausted && queried.snapshot.kind === 'pit'
-              ? { finish: () => coverage.finish(undefined, 'keep-cursor') }
-              : coverage;
+        const closed = terminalBook
+          ? { finish: terminalBook.finishBook }
+          : terminal && 'finish' in terminal
+            ? {
+                async finish() {
+                  if (!finalCurrent || !(await finalCurrent()) || !(await terminal.finish())) throw ready();
+                },
+              }
+            : bookExhausted
+              ? { finish: () => coverage.finish(undefined, 'close-exhausted') }
+              : bookView && !exhausted && queried.snapshot.kind === 'pit'
+                ? { finish: () => coverage.finish(undefined, 'keep-cursor') }
+                : coverage;
         config.bookCandidateChecksForPage?.(bookCandidateChecks);
         const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
           await spacePopulation?.finish();
@@ -1187,12 +1222,14 @@ function executeDiscoverySearch(
                   config.keys,
                   { ...binding, operation: `${binding.operation}.kinds` },
                   {
-                    generation: terminal?.generation ?? 1,
+                    generation: terminal && 'generation' in terminal ? terminal.generation : 1,
                     after: [
                       digest,
                       registryDigest,
                       selected.at(-1)!.kind,
-                      ...(terminal ? ['terminal-mixed-v1', terminal.directory] : [canonicalize(queried.consumer)!]),
+                      ...(terminal && 'directory' in terminal
+                        ? ['terminal-mixed-v1', terminal.directory]
+                        : [canonicalize(terminalBook?.consumer ?? queried.consumer)!]),
                     ],
                   },
                   now,

@@ -8,6 +8,7 @@ import type { ReserveBookRank } from './discovery-replacement.ts';
 import { discoveryIndexName } from './indices.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
 import { SearchUnavailableError } from './opensearch.ts';
+import { insertWriterPublicationWitness } from './publication-admission.ts';
 
 const grantColumns = `g.id,g.epoch::float8,g.physical_target AS index,g.index_uuid,g.allocation,
   g.boot,g.reader,g.cut,g.slots,g.active_limit AS active,g.expires::float8`;
@@ -38,6 +39,9 @@ export function reserveBookRankGrant(
     if (!Number.isSafeInteger(limit.expires) || limit.expires <= now || limit.expires - now > 90_000) return;
     const index = discoveryIndexName(target.prefix, target.generation);
     if (scorer.index !== index || scorer.indexUuid !== target.uuid) return;
+    // Rank qualification holds the exact physical publication lock. Ordinary
+    // Discovery may never have needed a writer witness for this allocation.
+    await client.query(insertWriterPublicationWitness, [index]);
     const {
       rows: [current],
     } = await client.query<{
@@ -196,7 +200,33 @@ const currentGrant = `FROM search.book_rank_grant g
     'writer',w.revision::text,'cut',search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)
   ) AND (g.erasure_revision=0 OR g.publication->'rearm'=search.discovery_rank_rearm(
     g.physical_target,g.index_uuid,g.allocation,g.publication->>'scorerHistory'))
+  `;
+const retainedGrant = `${currentGrant}
   AND g.expires>$2 AND (g.id=$1::uuid OR ($1 IS NULL AND g.state='reserved'))`;
+
+/** Opens an active grant in the same read-only snapshot as the visitor's named Source parent. */
+export async function readActiveBookRankGrant(client: PoolClient, target: DiscoveryTarget, lifetime: string) {
+  const {
+    rows: [grant],
+  } = await client.query<
+    BookRankGrant & {
+      erasureRevision: string;
+      registration: string;
+      definition: string;
+      publicationCut: unknown;
+      writer: string;
+    }
+  >(
+    `SELECT ${grantColumns},a.erasure_revision::text AS "erasureRevision",v.registration,v.definition,
+       g.publication->'cut' AS "publicationCut",g.publication->>'writer' AS writer
+     ${currentGrant} AND g.state='active' AND g.expires>$4
+       AND (g.physical_target,g.index_uuid,g.allocation)=($1,$2,$3::uuid)
+       AND g.publication->>'scorerLifetime'=$5
+     ORDER BY g.epoch DESC LIMIT 1`,
+    [discoveryIndexName(target.prefix, target.generation), target.uuid, target.incarnation, Date.now(), lifetime],
+  );
+  return grant;
+}
 
 /** Retry the original reservation after an uncertain activation or publication commit response. */
 export async function activateBookRankGrant(
@@ -211,7 +241,7 @@ export async function activateBookRankGrant(
     async (client) =>
       (
         await client.query<BookRankGrant & { state: 'reserved' | 'active' }>(
-          `SELECT ${grantColumns},g.state ${currentGrant}
+          `SELECT ${grantColumns},g.state ${retainedGrant}
            AND g.state IN ('reserved','active') ORDER BY g.epoch LIMIT 1`,
           [id ?? null, Date.now()],
         )
@@ -225,7 +255,7 @@ export async function activateBookRankGrant(
   return durableWrite(pool, context, async (client) => {
     const found = await client.query(
       `UPDATE search.book_rank_grant SET state='active',activation_receipt=$3
-       WHERE id=(SELECT g.id ${currentGrant} AND g.state='reserved' FOR SHARE OF a) AND state='reserved'`,
+       WHERE id=(SELECT g.id ${retainedGrant} AND g.state='reserved' FOR SHARE OF a) AND state='reserved'`,
       [pending.id, Date.now(), JSON.stringify(reply)],
     );
     return found.rowCount === 1;

@@ -1,9 +1,10 @@
 import { knowledgeDiscoveryEffect } from './knowledge-discovery-native.ts';
 import { collectionPublicationScopeRuntimes } from './scope-runtime.ts';
 import { startServingPitRetirement } from './public-filter-custody.ts';
-import { readBookRankReceiverKeys, readSearchConfig } from './config.ts';
+import { configuredBookRankLifetime, readBookRankReceiverKeys, readSearchConfig } from './config.ts';
 import { createBookRankReceiver } from './book-rank-receiver.ts';
 import { retireBookRankGrant } from './book-rank-grant-custody.ts';
+import { createBookRankPublisher } from './book-rank-publication.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import type { WorkClient } from '../work/client.ts';
@@ -379,6 +380,17 @@ export function createSearchWorkModule(
       );
       if (!preparedSearch || !search) return;
       const { config: searchConfig, routeKey } = preparedSearch;
+      const rankLifetime = configuredBookRankLifetime(context.env, searchConfig);
+      const bookRankPublisher =
+        !context.drainOriginals && rankReceiver && rankLifetime
+          ? createBookRankPublisher({
+              pool: context.pool,
+              search,
+              receiver: rankReceiver,
+              prefix: searchConfig.prefix,
+              lifetime: rankLifetime,
+            })
+          : undefined;
       const creditSearch = composeCreditSearch?.(context.pool, routeKey);
       context.addService(() => startServingPitRetirement(context.pool, search, searchConfig.prefix));
       const source = createRatedSubjectSource(context.pool, routeKey, creditSearch, nativePorts).source;
@@ -466,6 +478,7 @@ export function createSearchWorkModule(
             prefix: searchConfig.prefix,
             clock: context.clock,
             facetAccess: defaults.facetAccess,
+            ...(bookRankPublisher && { bookRankPublisher }),
             ...(searchConfig.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
             ...(searchConfig.subjectAckProtocol === undefined
               ? {}
