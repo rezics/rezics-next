@@ -67,14 +67,18 @@ import {
   type ReviewedPersonSource,
 } from './reviewed-person-identity.ts';
 import { privateLinks, readsPrivateStatements, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
-import { currentRelationFacts, currentRelationKey, type CurrentRelationCandidate } from './current-relations.ts';
+import {
+  currentRelationFacts,
+  currentRelationKey,
+  readGlobalRelationPreviews,
+  type CurrentRelationCandidate,
+} from './current-relations.ts';
 import { readSourceRecords } from './source-records.ts';
 import { linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
 import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
-import globalLinkPreviews from './subject-global-link-previews.sql';
 import readSourceMembers from './source-records-members.sql';
 import { loadRelated, readRelated as readRelatedNative } from './related-subject-read.ts';
 export type { RelatedState } from './related-subject-read.ts';
@@ -1672,12 +1676,20 @@ async function readSubjectNative(
             context,
             defaults,
           );
+          const publicGlobal =
+            summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
           const globalRows = relations.length
-            ? await globalLinkPreviews.run(client, {
+            ? await readGlobalRelationPreviews(client, {
                 route,
                 subject_id: subjectId,
                 properties: relations,
                 page_limit: context === GLOBAL_SUBJECT_CONTEXT ? 13 : 12,
+                prove_native: Boolean(
+                  publicGlobal &&
+                  rows[0]!.type === 'schema:Book' &&
+                  !rows[0]!.has_members &&
+                  relations.length * 13 <= 500,
+                ),
               })
             : [];
           const globalPages = Map.groupBy(globalRows, (entry) => entry.property);
@@ -1724,18 +1736,18 @@ async function readSubjectNative(
               order_key: row.order_key,
             }));
             const selected = selectRelationPreview([...preview, ...privatePreview]);
-            const facts = await currentRelationFacts(client, routeKey, candidatesFor(property, selected));
+            const facts = await currentRelationFacts(client, routeKey, candidatesFor(property, selected), {
+              previews: globalRows,
+            });
             return { selected, facts };
           };
           const group =
-            summaries.anonymousDetail &&
-            !terminal &&
-            context === GLOBAL_SUBJECT_CONTEXT &&
-            !readsPrivateStatements() &&
-            globalPages.size > 1
+            publicGlobal && globalPages.size > 1
               ? groupPublicRelationPreviews(properties, scalarViews, globalPages, candidatesFor)
               : undefined;
-          const groupedFacts = group ? await currentRelationFacts(client, routeKey, group.candidates) : undefined;
+          const groupedFacts = group
+            ? await currentRelationFacts(client, routeKey, group.candidates, { previews: globalRows })
+            : undefined;
           for (const property of properties) {
             const view = scalarViews.get(property);
             if (view) {

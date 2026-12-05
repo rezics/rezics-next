@@ -18,11 +18,15 @@ import {
   readPublishedBookCards,
   warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
-import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
+import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
 import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
+import relationPreviews from '../../src/semantic/subject-global-link-previews.sql';
+import relationLocators from '../../src/semantic/current-relations-live-candidate.sql';
+import relationCompactFacts from '../../src/semantic/current-relations-compact.sql';
+import relationProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
 
 test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
@@ -68,13 +72,34 @@ test('native Book card delivery warms locale changes and statement visibility be
     const created = 'com.rezics.subject.created.v1';
     const original = await event(book, created);
     const bilingual = ['zh-Hant', 'en'];
-    const detail = async (id = book, languages = bilingual) => {
+    const detail = async (id = book, languages = bilingual, stockRelations = false) => {
       const trace = observeSql(fixture.pool);
       try {
-        const response = await fixture.call('GET', `/v1/subjects/${id}`, undefined, 'anonymous', {
-          'accept-language': languages.join(','),
-        });
+        const read = () =>
+          fixture.call('GET', `/v1/subjects/${id}`, undefined, 'anonymous', {
+            'accept-language': languages.join(','),
+          });
+        const response = stockRelations
+          ? await withQueryAccounting(
+              {
+                connection: (dispatch) => dispatch(),
+                query(sql, operands, dispatch) {
+                  if (sql === relationPreviews['~standard'].query.text) {
+                    const index = relationPreviews.params.indexOf('prove_native');
+                    expect(index).toBeGreaterThanOrEqual(0);
+                    // Send the stock native input on this fixture call alone.
+                    (operands as unknown[])[index] = false;
+                  }
+                  return dispatch();
+                },
+              },
+              read,
+            )
+          : await read();
         const records = trace.records;
+        const reads = (query: { sql: string; '~standard': { query: { text: string } } }) =>
+          records.filter(({ statement }) => statement === query.sql || statement === query['~standard'].query.text)
+            .length;
         const nativeBookRead = records.filter(
           ({ statement, parameters }) =>
             [fullSummaries, requestedLanguageSummaries].some(
@@ -86,6 +111,10 @@ test('native Book card delivery warms locale changes and statement visibility be
           statements: records.length,
           reconstructed: nativeBookRead.length,
           published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
+          relationPreviews: reads(relationPreviews),
+          relationLocators: reads(relationLocators),
+          relationCompacts: reads(relationCompactFacts),
+          relationSources: reads(relationProvenance),
         };
       } finally {
         await trace.close();
@@ -105,6 +134,17 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.response).toEqual(stockDetail.response);
     expect(publishedDetail.published).toBe(1);
     expect(publishedDetail.reconstructed).toBe(0);
+    const previousRelations = await detail(book, bilingual, true);
+    expect(publishedDetail.response).toEqual(previousRelations.response);
+    expect(publishedDetail.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
+    expect(publishedDetail.response.body.subject.statements['schema:inLanguage'][0].value.content).toBe('ja');
+    expect(publishedDetail.relationPreviews).toBe(1);
+    expect(publishedDetail.relationLocators).toBe(0);
+    expect(publishedDetail.relationCompacts).toBe(0);
+    expect(publishedDetail.relationSources).toBe(0);
+    expect(previousRelations.relationLocators).toBe(1);
+    expect(previousRelations.relationCompacts).toBe(1);
+    expect(previousRelations.relationSources).toBe(1);
     console.info(
       'Ordinary Book Detail shared summary',
       JSON.stringify({
@@ -112,6 +152,11 @@ test('native Book card delivery warms locale changes and statement visibility be
         publishedStatements: publishedDetail.statements,
         stockReconstructed: stockDetail.reconstructed,
         publishedReconstructed: publishedDetail.reconstructed,
+        stockRelationStatements: previousRelations.statements,
+        stockRelationReads:
+          previousRelations.relationLocators + previousRelations.relationCompacts + previousRelations.relationSources,
+        nativeRelationReads:
+          publishedDetail.relationLocators + publishedDetail.relationCompacts + publishedDetail.relationSources,
       }),
     );
     expect((await read(historical)).size).toBe(0);
@@ -242,6 +287,9 @@ test('native Book card delivery warms locale changes and statement visibility be
 
     const statement = await fixture.propose(retained, 'schema:author', author);
     await fixture.adopt(retained, 'schema:author', [statement]);
+    const adoptedDetail = await detail(retained);
+    expect(adoptedDetail.response.body.subject.statements['schema:author'][0].id).toBe(statement);
+    expect(adoptedDetail.relationLocators).toBeGreaterThan(0);
     await effect.run(await event(retained, 'com.rezics.subject.revised.v1'));
     const moderation = 'com.rezics.subject.statement_visibility_changed.v1';
     expect(effect.types).toContain(moderation);
@@ -279,6 +327,33 @@ test('native Book card delivery warms locale changes and statement visibility be
     await effect.run(hidden);
     expect(await publicationVersion(retained)).toEqual(restored);
     expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
+
+    const compactBook = historical[1]!;
+    const compact = await detail(compactBook);
+    const compactAuthor = compact.response.body.subject.statements['schema:author'][0].id;
+    expect(compact.relationLocators).toBe(0);
+    await fixture.checked('POST', `/v1/subjects/${compactBook}/candidates/${compactAuthor}:hide`, {
+      reason: 'Withdraw a native compact credit',
+    });
+    await fixture.drain();
+    const hiddenCompact = await detail(compactBook);
+    expect(hiddenCompact.response.status).toBe(200);
+    expect(hiddenCompact.response.body.subject.statements['schema:author']).toBeUndefined();
+    expect(hiddenCompact.response).toEqual((await detail(compactBook, bilingual, true)).response);
+
+    const { id: importedBook, source: provider } = await fixture.imported('schema:author', author);
+    const imported = await detail(importedBook);
+    expect(imported.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
+    expect(imported.relationSources).toBeGreaterThan(0);
+    await fixture.checked('POST', '/v1/sourceFences:takedown', {
+      source: provider.source,
+      externalId: provider.external_id,
+      fieldGroup: provider.field_group,
+      reason: 'Withdraw the provider credit',
+    });
+    const fenced = await detail(importedBook);
+    expect(fenced.response.status).toBe(200);
+    expect(fenced.response.body.subject.statements['schema:author']).toBeUndefined();
 
     const account = fixture.accounts.editor;
     const owners = (
