@@ -121,9 +121,9 @@ export async function openPreparedBookCardPage(input: {
           lookahead !== undefined && !recovered
             ? await prepared.opening.prepare({ id: lookahead, changed: restart })
             : await current.prepare();
-        return async (client) => {
+        return async (client, confirmOriginalAnchors) => {
           if (alreadyAdmitted && !candidateClose) return restart();
-          await candidateClose?.(client);
+          await candidateClose?.(client, confirmOriginalAnchors);
           if (!(await check(client))) {
             if (recovered) return restart();
             throw new BookCardPresentationStale();

@@ -213,15 +213,13 @@ export async function readActiveBookRankGrant(client: PoolClient, target: Discov
       erasureRevision: string;
       registration: string;
       definition: string;
-      publicationCut: unknown;
-      writer: string;
     }
   >(
-    `SELECT ${grantColumns},a.erasure_revision::text AS "erasureRevision",v.registration,v.definition,
-       g.publication->'cut' AS "publicationCut",g.publication->>'writer' AS writer
+    `SELECT ${grantColumns},a.erasure_revision::text AS "erasureRevision",v.registration,v.definition
      ${currentGrant} AND g.state='active' AND g.expires>$4
        AND (g.physical_target,g.index_uuid,g.allocation)=($1,$2,$3::uuid)
        AND g.publication->>'scorerLifetime'=$5
+       AND jsonb_typeof(g.publication->'cut')='object'
      ORDER BY g.epoch DESC LIMIT 1`,
     [discoveryIndexName(target.prefix, target.generation), target.uuid, target.incarnation, Date.now(), lifetime],
   );

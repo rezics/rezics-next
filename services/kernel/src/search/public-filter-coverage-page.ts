@@ -3,6 +3,7 @@ import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
 import type { DiscoveryConsumerQuery } from './discovery.ts';
+import type { SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
@@ -33,7 +34,10 @@ export type PublicFilterCaptureWitness =
       reason: 'observation_has_consumer_work' | 'observation_without_consumer_work';
     }>;
 
-export type BookPageDisclosureCheck = (client: AccessClient) => Promise<void>;
+export type BookPageDisclosureCheck = (
+  client: AccessClient,
+  confirmOriginalAnchors?: (terms: ReadonlyMap<number, SubjectSnapshot>, originals: readonly string[]) => void,
+) => Promise<void>;
 /** Prepare read-only inputs independently of the physical check. The result runs on native FINAL. */
 export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>) & {
   /** Reassemble the same members after the candidate's FINAL was rolled back. */

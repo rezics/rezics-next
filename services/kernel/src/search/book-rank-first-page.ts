@@ -15,6 +15,7 @@ import { hasLiteralBookRankKind } from './discovery-book-rank-delta.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';
 import type { DiscoveryEngineResult } from './discovery.ts';
+import { BookCardPresentationStale } from './public-filter-coverage-page.ts';
 import { decode, tree } from './public-filter-codec.ts';
 import { matchesSourceAnchorPosition, validateRequestSourceAnchors } from './request-source-snapshot.ts';
 import type { BookSourcePosition } from './source.ts';
@@ -22,26 +23,18 @@ import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 
 const readParent = `SELECT to_jsonb(p)::text AS parent,p.registration,p.definition::text,p.consumer,p.rank_predicate AS predicate
 FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) p
-WHERE semantic.discovery_book_request_parent_current(
-  $1::text||'discovery-g'||$2::bigint::text,$3,p.registration,p.definition,p.bootstrap
-) AND (SELECT (a.digest,a.head)=($6::text,$10::integer)
+WHERE (SELECT (a.digest,a.head)=($6::text,$10::integer)
        FROM semantic.definition_activation a WHERE a.route=0 ORDER BY a.head DESC LIMIT 1)
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)`;
 
 const closeParent = `WITH parent AS MATERIALIZED (
-  SELECT p.*,search.discovery_book_rank_registered_cut(
-    $1::text||'discovery-g'||$2::bigint::text,$3,p.consumer,$7
-  ) AS rank_cut
+  SELECT p.registration,p.bootstrap
   FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) p
-  WHERE semantic.discovery_book_request_parent_current(
-    $1::text||'discovery-g'||$2::bigint::text,$3,p.registration,p.definition,p.bootstrap
-  ) AND (SELECT (a.digest,a.head)=($6::text,$12::integer)
+  WHERE (SELECT (a.digest,a.head)=($6::text,$11::integer)
          FROM semantic.definition_activation a WHERE a.route=0 ORDER BY a.head DESC LIMIT 1)
-  AND to_jsonb(p)=$13::jsonb
-  AND COALESCE((SELECT revision::text FROM search.generation_publication_lock
-                WHERE physical_target=$1::text||'discovery-g'||$2::bigint::text),'missing')=$14::text
+  AND to_jsonb(p)=$12::jsonb
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)
@@ -62,7 +55,6 @@ const closeParent = `WITH parent AS MATERIALIZED (
 )
 SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count(*)::integer FROM bound) AS examined,
   jsonb_array_length($10::jsonb)=(SELECT count(DISTINCT id) FROM bound)
-  AND parent.rank_cut=$11::jsonb
   AND NOT EXISTS (
     SELECT FROM bound r
     WHERE NOT r.routed OR r.source_epoch IS NULL OR r.source_position IS NULL
@@ -208,8 +200,9 @@ export function createBookRankFirstPage(
       throw new ProblemError('search_restart_required');
 
     const raw = hits.map(({ key }) => ({ id: key.id, route: key.route }));
-    if (new Set(raw.map(({ id }) => id)).size !== raw.length) throw new ProblemError('search_restart_required');
-    const ids = raw.map(({ id }) => id);
+    const originals = new Set(raw.map(({ id }) => id));
+    if (originals.size !== raw.length) throw new ProblemError('search_restart_required');
+    const ids = [...originals];
     let bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']> = new Map();
     if (ids.length) {
       const observed = await readIdentities({
@@ -245,6 +238,7 @@ export function createBookRankFirstPage(
       incarnation: target.uuid,
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
+          // In this snapshot the same immutable grant already pins the writer and exact global rank cut.
           const current = await readActiveBookRankGrant(client, target, lifetime);
           if (!current || current.id !== grant.id || current.erasureRevision !== grant.erasureRevision)
             throw new ProblemError('search_restart_required');
@@ -253,19 +247,29 @@ export function createBookRankFirstPage(
           } = await client.query<{ covered: boolean; read_only: boolean; examined: number }>({
             name: 'book_rank_first_final_v1',
             text: closeParent,
-            values: [
-              ...args,
-              JSON.stringify(raw),
-              JSON.stringify(grant.publicationCut),
-              meaning.head,
-              binding.parent,
-              grant.writer,
-            ],
+            values: [...args, JSON.stringify(raw), meaning.head, binding.parent],
           });
           if (!proof?.covered || !proof.read_only || proof.examined !== ids.length)
             throw new ProblemError('search_restart_required');
 
-          if (ids.length) {
+          let anchorsConfirmed = false;
+          let staleCard: BookCardPresentationStale | undefined;
+          try {
+            await check(client, (terms, confirmed) => {
+              if (
+                terms === bookTerms &&
+                confirmed.length === ids.length &&
+                new Set(confirmed).size === ids.length &&
+                confirmed.every((id) => originals.has(id))
+              )
+                anchorsConfirmed = true;
+            });
+          } catch (error) {
+            if (!(error instanceof BookCardPresentationStale)) throw error;
+            staleCard = error;
+          }
+
+          if (ids.length && !anchorsConfirmed) {
             const positions = new Map<number, BookSourcePosition>();
             for (const [home, terms] of bookTerms) {
               if (terms.epoch === undefined) throw new ProblemError('search_restart_required');
@@ -295,7 +299,7 @@ export function createBookRankFirstPage(
               }
             }
           }
-          await check(client);
+          if (staleCard) throw staleCard;
         });
       },
     };

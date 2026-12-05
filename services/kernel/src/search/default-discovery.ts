@@ -448,9 +448,9 @@ export function createDefaultDiscoverySearch(
         if (!bookCandidates.length) return presentation;
         const close: BookPagePresentationClose = async () => {
           const present = await presentation?.();
-          return async (client) => {
-            for (const current of bookCandidates) await current(client);
-            await present?.(client);
+          return async (client, confirmOriginalAnchors) => {
+            for (const current of bookCandidates) await current(client, confirmOriginalAnchors);
+            await present?.(client, confirmOriginalAnchors);
           };
         };
         if (presentation?.recover) close.recover = presentation.recover;
@@ -797,9 +797,9 @@ export function createDefaultDiscoverySearch(
                   const finish = async () => {
                     const close = await presentation?.();
                     try {
-                      await result.finish(async (client) => {
+                      await result.finish(async (client, confirmOriginalAnchors) => {
                         await mountedBookDisclosure.check(client);
-                        await close?.(client);
+                        await close?.(client, confirmOriginalAnchors);
                       });
                     } catch (error) {
                       if (error instanceof BookAnchorSelectionPending) return error.repair();
