@@ -4,6 +4,7 @@ import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
 import { retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import { forwardPublicFilterCoveragePage, openPublicFilterCoveragePage } from './public-filter-coverage-page.ts';
 import type { RetainedSearchContinuation } from './cursor.ts';
@@ -310,15 +311,32 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
   // factory so request cleanup cannot drain a continuation or a bounded repair.
   const subjects = new Map<string, Promise<PublicDiscoveryConsumerOperations>>();
   const closingObservations = new Set<Promise<void>>();
+  const closeWidth = config.pool.options.max ?? 10;
+  const queuedBookCloses: (() => Promise<void>)[] = [];
   let closed = false;
   let closing: Promise<void> | undefined;
   let cleanupFailure: { error: unknown } | undefined;
   let publicationBindingFailure: string | undefined;
-  function scheduleBookClose(start: () => Promise<void>): boolean {
-    if (closed || closingObservations.size >= (config.pool.options.max ?? 10)) return false;
-    const close = start();
+  function trackObservationClose(close: Promise<void>) {
     closingObservations.add(close);
-    void close.finally(() => closingObservations.delete(close)).catch(() => {});
+    void close
+      .finally(() => {
+        closingObservations.delete(close);
+        startQueuedBookCloses();
+      })
+      .catch(() => {});
+  }
+  function startQueuedBookCloses() {
+    while (queuedBookCloses.length && closingObservations.size < closeWidth)
+      trackObservationClose(Promise.resolve().then(queuedBookCloses.shift()!));
+  }
+  function scheduleBookClose(start: () => Promise<void>): boolean {
+    if (closed || queuedBookCloses.length >= closeWidth) return false;
+    // Each admitted callback already owns a durable close receipt. Bound the
+    // waiting callbacks as well as the active attempts.
+    const inOwnerScope = AsyncLocalStorage.snapshot();
+    queuedBookCloses.push(() => inOwnerScope(start));
+    startQueuedBookCloses();
     return true;
   }
   const track = <T>(operation: () => Promise<T>): Promise<T> => {
@@ -1065,7 +1083,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         if (receipt.status === 'retained') return;
         // Use the factory that holds this observation in memory. Its durable lease
         // funds cleanup only. Final disclosure and lease disposal retain the request deadline.
-        const backpressure = closingObservations.size >= (config.pool.options.max ?? 10);
+        const backpressure = closingObservations.size >= closeWidth;
         const deadline = backpressure ? Math.min(receipt.deadline, context.deadline) : receipt.deadline;
         const close = operations
           .closeObservation(queried, { deadline })
@@ -1073,8 +1091,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           .catch(() => {
             /* The preparation worker reclaims this exact observation after lease expiry. */
           });
-        closingObservations.add(close);
-        void close.finally(() => closingObservations.delete(close));
+        trackObservationClose(close);
         if (backpressure) await close;
       });
     },
@@ -1260,7 +1277,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       const retirement = { deadline: context?.deadline ?? deadlineFor(10_000) };
       closing = (async () => {
         await Promise.allSettled([...pending]);
-        await Promise.allSettled([...closingObservations]);
+        while (closingObservations.size) await Promise.allSettled([...closingObservations]);
         const results = await Promise.allSettled([
           ...pending,
           ...[...owned].map((operations) => operations.close(retirement)),

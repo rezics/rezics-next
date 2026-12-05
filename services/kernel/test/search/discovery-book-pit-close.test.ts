@@ -446,9 +446,10 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
       )
     ).rows.map(({ token }) => token);
   const receipts = () =>
-    pool.query("SELECT locator FROM search.public_preparation WHERE kind='close' AND locator->>'observation'=$1", [
-      use.observation,
-    ]);
+    pool.query(
+      "SELECT locator,revision,due_at,lease_until FROM search.public_preparation WHERE kind='close' AND locator->>'observation'=$1",
+      [use.observation],
+    );
 
   const client = await pool.connect();
   const fence = async () => {
@@ -545,7 +546,17 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
   expect(await references()).toEqual([sibling.token]);
   expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 3 });
   if (lease?.status !== 'claimed') throw new Error('Expected durable Book close custody');
-  expect((await receipts()).rows).toMatchObject([{ locator: { book: true, observation: use.observation } }]);
+  const retained = (await receipts()).rows;
+  expect(retained).toMatchObject([{ locator: { book: true, observation: use.observation } }]);
+  const repeat = await pool.connect();
+  try {
+    expect(await retainPublicClose(pool, f.prefix, f.first, f.context.deadline, repeat)).toEqual({
+      status: 'retained',
+    });
+  } finally {
+    repeat.release();
+  }
+  expect((await receipts()).rows).toEqual(retained);
   await pool.query(
     "UPDATE search.public_preparation SET due_at=0,lease_until=0 WHERE kind='close' AND locator->>'observation'=$1",
     [use.observation],

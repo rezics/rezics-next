@@ -1,4 +1,5 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -171,6 +172,10 @@ test('the runtime bounds detached Book closes, drains them on shutdown and fence
     capability: null,
   };
   const tail = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+  const releaseQueued = Promise.withResolvers<void>();
+  const ownerContext = new AsyncLocalStorage<string>();
+  let queuedOwner: string | undefined;
   let calls = 0;
   const drain = spyOn(custody, 'closeFencedBookLease').mockImplementation(async () => {
     calls++;
@@ -202,13 +207,26 @@ test('the runtime bounds detached Book closes, drains them on shutdown and fence
       ),
     ).rejects.toMatchObject({ code: 'index_not_ready' });
     expect(calls).toBe(0);
-    expect(schedule(() => publicRuntime.closeRetainedObservation(q, context(), true))).toBe(true);
+    expect(
+      ownerContext.run('running', () => schedule(() => publicRuntime.closeRetainedObservation(q, context(), true))),
+    ).toBe(true);
+    expect(
+      ownerContext.run('queued', () =>
+        schedule(async () => {
+          queuedOwner = ownerContext.getStore();
+          queued.resolve();
+          await releaseQueued.promise;
+        }),
+      ),
+    ).toBe(true);
     expect(
       schedule(async () => {
-        throw new Error('The extra close must stay with its owner');
+        throw new Error('A full waiting queue must refuse the next close');
       }),
     ).toBe(false);
+    await Promise.resolve();
     expect(calls).toBe(1);
+    expect(queuedOwner).toBeUndefined();
     let stopped = false;
     const closing = publicRuntime.close().then(() => {
       stopped = true;
@@ -217,10 +235,15 @@ test('the runtime bounds detached Book closes, drains them on shutdown and fence
     expect(stopped).toBe(false);
     expect(schedule(async () => {})).toBe(false);
     tail.resolve();
+    await queued.promise;
+    expect(queuedOwner).toBe('queued');
+    expect(stopped).toBe(false);
+    releaseQueued.resolve();
     await closing;
     expect(stopped).toBe(true);
   } finally {
     tail.resolve();
+    releaseQueued.resolve();
     await publicRuntime.close();
     drain.mockRestore();
     factories.splice(precedingFactoryCount);

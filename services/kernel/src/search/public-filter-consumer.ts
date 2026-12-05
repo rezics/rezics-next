@@ -1594,7 +1594,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     busy: boolean;
     use: CustodyUse | null;
     bookCloseFence?: CustodyUse;
-    bookCloseLease?: Readonly<{ deadline: number; complete(): Promise<void> }>;
+    bookCloseLease?: Exclude<Awaited<ReturnType<typeof retainPublicClose>>, { status: 'changed' }>;
   };
   const captures = new WeakMap<Extract<PublicFilterConsumerCapture, { status: 'captured' }>, Page>();
   function newPage(context: PublicFilterConsumerContext, ownsCapture = false): Page {
@@ -6201,7 +6201,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     return {
       failure: (error: unknown) => failure(error, page.m),
-      mayCloseObservationOnFailure: () => page.continuationNotClaimed !== true,
+      mayCloseObservationOnFailure: () => page.continuationNotClaimed !== true && page.bookCloseLease === undefined,
       captureWitness: () => page.captureWitness,
       capture: capturePage,
       captureBookFirstWindow: (plan: PublicCanonicalCaptureInput) => capturePage(plan, 'pit', true),
@@ -6480,7 +6480,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   leaseMeter.observeClient(page.roleClient),
                 );
                 closeLeaseCost = leaseMeter.cost;
-                if (lease.status === 'claimed') closeLease = lease;
+                if (lease.status !== 'changed') closeLease = lease;
               }
             }
             return 'sealed';
@@ -6601,13 +6601,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return Promise.reject(new ConsumerFailure('observation_lost'));
         if (exhaustion) return exhaustion;
         const q = page.queried;
-        if (disposal) return (exhaustion = disposal.then(() => closeExact(q, context, true)));
+        const lease = page.bookCloseLease;
+        if (disposal) return (exhaustion = lease ? disposal : disposal.then(() => closeExact(q, context, true)));
         page.disposed = true;
         const use = page.bookCloseFence ?? page.use;
         page.use = null;
-        const lease = page.bookCloseLease;
-        if (
-          lease &&
+        const scheduled =
+          lease?.status === 'claimed' &&
           config.scheduleBookClose?.(() => {
             const close = withRequestDeadline(lease.deadline, async () => {
               try {
@@ -6620,8 +6620,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             pending.add(close);
             void close.finally(() => pending.delete(close)).catch(() => {});
             return close;
-          })
-        ) {
+          });
+        if (lease?.status === 'retained' || scheduled) {
           owned.delete(q.snapshot.observation);
           return (exhaustion = disposal = Promise.resolve());
         }
@@ -6643,6 +6643,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (page.busy) return Promise.reject(new ConsumerFailure('observation_lost'));
         if (disposal) return disposal;
         page.disposed = true;
+        if (page.bookCloseLease && page.queried) {
+          // Outer capability verification can fail after the exact fence and
+          // close receipt committed. The worker owns that cleanup.
+          owned.delete(page.queried.snapshot.observation);
+          return (disposal = Promise.resolve());
+        }
         return (disposal = (async () => {
           if (page.unconfirmedContinuation) {
             const reference = page.unconfirmedContinuation;
