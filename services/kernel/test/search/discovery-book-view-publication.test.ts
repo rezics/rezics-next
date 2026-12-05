@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient, QueryConfig } from 'pg';
 import { discoveryIndexName } from '../../src/search/indices.ts';
-import { publishDiscoveryBookView } from '../../src/search/discovery-replacement.ts';
+import { publishBookViewAtCheckpoint, publishDiscoveryBookView } from '../../src/search/discovery-replacement.ts';
 import {
   checkDiscoveryShardCheckpoint,
   observeDiscoveryShardCheckpoint,
@@ -126,7 +126,6 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
           rows: [
             {
               ...named,
-              bootstrap: 'book-origin',
               release_head: sourceHead,
               release_digest: 'release',
               enrollment_root: 'original-root',
@@ -219,4 +218,23 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(renewals).toHaveLength(2);
   expect(renewals[1]!.at(-1)).toEqual(sourceRanges);
   expect(writes).toHaveLength(1);
+
+  let commitTag = 'ROLLBACK';
+  const pool = {
+    async connect() {
+      return {
+        release() {},
+        async query(query: string | QueryConfig, params?: unknown[]) {
+          const sql = typeof query === 'string' ? query : query.text;
+          if (sql === 'COMMIT') return { command: commitTag, rows: [] };
+          if (sql === 'BEGIN' || sql === 'ROLLBACK') return { command: sql, rows: [] };
+          return client.query(sql, typeof query === 'string' ? params : query.values);
+        },
+      };
+    },
+  } as unknown as Pool;
+  const publish = () => publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000);
+  await expect(publish()).rejects.toThrow('Discovery Book view publication did not commit');
+  commitTag = 'COMMIT';
+  expect(await publish()).toMatchObject({ published: true });
 });
