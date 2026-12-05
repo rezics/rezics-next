@@ -378,6 +378,7 @@ test.each([
       let leases = 0;
       let statements = 0;
       let rawSeeks = 0;
+      let nativeCloses = 0;
       let termReads = 0;
       const snapshot = await withQueryAccounting(
         {
@@ -386,6 +387,7 @@ test.each([
             if (sql.includes('FROM semantic.read_current_subject_terms(')) termReads++;
             if (sql.includes('FROM semantic.search_selected selected') && sql.includes('ANY(request.properties)'))
               rawSeeks++;
+            if (sql.includes('AS no_credit_keys') && sql.includes('AS has_base_release')) nativeCloses++;
             return dispatch();
           },
           connection(dispatch) {
@@ -395,7 +397,7 @@ test.each([
         },
         () => readCreditIndexSnapshot(reader, home, [id]),
       );
-      return { snapshot, leases, statements, rawSeeks, termReads };
+      return { snapshot, leases, statements, rawSeeks, nativeCloses, termReads };
     }
     const control = await read(stock);
     const shared = await read(source);
@@ -408,7 +410,9 @@ test.each([
     }
     expect([control.leases, shared.leases]).toEqual(filtered ? [5, 4] : [3, 2]);
     expect(shared.statements).toBeLessThan(control.statements);
-    expect([control.rawSeeks, shared.rawSeeks]).toEqual(filtered ? [2, 2] : [0, 0]);
+    expect([control.rawSeeks, shared.rawSeeks]).toEqual(filtered ? [2, 1] : [0, 0]);
+    expect([control.nativeCloses, shared.nativeCloses]).toEqual([0, 1]);
+    expect(await adapter.confirmEmptyBookForIndex!(pool, home, id, {})).toBeUndefined();
 
     const advanced = await runCommand(admin, { partition: home }, async () => ({
       value: null,

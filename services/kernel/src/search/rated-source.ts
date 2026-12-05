@@ -40,7 +40,7 @@ export function createRatedSubjectSource(
   const ratings = createPublicRatingSource(pool);
   const semantic = nativePorts.subjectSource(pool, routeKey);
   const native = creditSearch === undefined ? semantic : { ...semantic, creditSearch };
-  const decorate = (capture?: (emptyBookCredit?: string) => void) =>
+  const decorate = (capture?: (emptyBookCredit?: object) => void) =>
     withPublicRatings(
       native,
       ratings,
@@ -76,7 +76,7 @@ export function createRatedSubjectSource(
     )
       return projectIndexCredits(this, partition, await this.read(partition, ids));
 
-    let opening: string | undefined;
+    let opening: object | undefined;
     const snapshot = await decorate((captured) => {
       opening = captured;
     }).read(partition, ids);

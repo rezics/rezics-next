@@ -8,6 +8,7 @@ import { withoutFencedEntries } from './fences.ts';
 import { workCreditProperties, workDirections } from './list-presentation-work-context.ts';
 import { semanticCopyWorkApplication } from './copy-work-application.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
+import { currentReadSnapshot, withReadStatement } from './read.ts';
 import {
   ZERO_UUID,
   emptySelectionObservationOf,
@@ -26,6 +27,7 @@ import readSubjects from './search-source-subjects.sql';
 import rebuildSelection from './search-selected-rebuild.sql';
 import readCreditPage from './credit-search-page.sql';
 import readNonemptyCreditKeys from './credit-search-empty-keys.sql';
+import closeEmptyBookCredit from './credit-search-empty-book-close.sql';
 import readCreditStatement from './credit-search-statement.sql';
 
 export type SelectedCredit = {
@@ -88,14 +90,21 @@ export async function workCut(pool: Pool, workId: string): Promise<WorkCut | 'un
   });
 }
 
+const nativeBookCreditOpenings = new WeakMap<
+  object,
+  { pool: Pool; id: string; route: number; observation: string; properties: readonly string[] }
+>();
+
 /** Prove the released credit selection on the same snapshot as the work header. */
 export async function emptyBookCreditOpening(
+  pool: Pool,
   client: PoolClient,
   work: WorkHeader,
   epoch: number,
   releases: ReadonlyMap<string, Release>,
   noActiveStatements: boolean,
 ) {
+  if (currentReadSnapshot(pool) !== client) return;
   const cut = { work, epoch, ready: work.selection_ready && work.current_revision !== null };
   if (work.type !== 'schema:Book' || !publicWorkCut(cut) || !work.currentRelease) return;
   const release = releases.get(work.currentRelease);
@@ -110,7 +119,48 @@ export async function emptyBookCreditOpening(
     });
     if (selected.length) return;
   }
-  return emptySelectionObservationOf(cut);
+  const opening = {};
+  nativeBookCreditOpenings.set(opening, {
+    pool,
+    id: work.id,
+    route: work.route,
+    observation: emptySelectionObservationOf(cut),
+    properties,
+  });
+  return opening;
+}
+
+export async function confirmEmptyBookCredit(
+  pool: Pool,
+  partition: number,
+  id: string,
+  opening: object,
+): Promise<boolean | undefined> {
+  const native = nativeBookCreditOpenings.get(opening);
+  if (!native || native.pool !== pool || native.id !== id || partitionOf(native.route) !== partition) return;
+  if (currentReadSnapshot(pool)) return;
+  const current = await withReadStatement(pool, (client) =>
+    nativeSourceQuery(
+      client,
+      closeEmptyBookCredit,
+      {
+        partition_no: partition,
+        route: native.route,
+        subject_id: id,
+        properties: [...native.properties],
+      },
+      { name: 'semantic_empty_book_credit_close_v1' },
+    ),
+  );
+  if (
+    !current ||
+    !current.no_credit_keys ||
+    emptySelectionObservationOf({ work: current, epoch: current.epoch }) !== native.observation
+  )
+    return false;
+  if (current.has_base_release) return true;
+  // An immutable composed plan needs its existing native custody checks.
+  return (await emptyCreditObservations(pool, partition, [id])).get(id) === native.observation;
 }
 
 /** One home snapshot for the work headers, released plans and raw selected-key seeks. */

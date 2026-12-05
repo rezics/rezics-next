@@ -34,6 +34,7 @@ import {
   type WorkHeader,
 } from './credit-search-cut.ts';
 import {
+  confirmEmptyBookCredit,
   creditPlan,
   currentObservation,
   discloseCredits,
@@ -304,7 +305,7 @@ export function createCreditSearchSource(pool: Pool, routeKey?: Uint8Array): Cre
       if (this !== source || origin !== pool || currentReadSnapshot(pool)) return;
       return withIndependentReadSnapshots(
         async () => opening,
-        async (first) => (await emptyCreditObservations(pool, partition, [workId])).get(workId) === first,
+        (first) => confirmEmptyBookCredit(pool, partition, workId, first),
       );
     },
     async confirmEmptyBookIndexCohort(origin, openings) {

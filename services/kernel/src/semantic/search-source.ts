@@ -177,14 +177,14 @@ async function resumeSelection(pool: Pool, deadline: number, pending: Pick<Subje
   );
 }
 
-type SubjectSnapshotObservation = Pick<SubjectSnapshot, 'partition' | 'position'> & { emptyBookCredit?: string };
+type SubjectSnapshotObservation = Pick<SubjectSnapshot, 'partition' | 'position'> & { emptyBookCredit?: object };
 type SubjectSnapshotObserver = (
   client: Pick<PoolClient, 'query'>,
   observation?: SubjectSnapshotObservation,
 ) => Promise<void>;
 
 /** A second native reader can observe this same cut before the backend is released for foreign relation work. */
-function observeSubjectSnapshot<T extends SubjectSnapshot & { emptyBookCredit?: string }>(
+function observeSubjectSnapshot<T extends SubjectSnapshot & { emptyBookCredit?: object }>(
   read: (client: PoolClient) => Promise<T>,
   observe?: SubjectSnapshotObserver,
 ) {
@@ -623,7 +623,7 @@ export function subjectSource(
           const relation = await relations.prepare(client, rows, releases, partition, noActiveStatements);
           const emptyBookCredit =
             captureEmptyBookCredit && rows.length === 1 && rows[0]!.id === singleton?.id
-              ? await emptyBookCreditOpening(client, rows[0]!, positionRow.epoch, releases, noActiveStatements)
+              ? await emptyBookCreditOpening(pool, client, rows[0]!, positionRow.epoch, releases, noActiveStatements)
               : undefined;
           return {
             partition,

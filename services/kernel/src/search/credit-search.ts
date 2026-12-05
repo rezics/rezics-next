@@ -67,7 +67,7 @@ export interface CreditSearchSource {
     pool: Pool,
     partition: number,
     workId: string,
-    opening: string,
+    opening: object,
   ): Promise<boolean | undefined>;
   page(
     input: Readonly<{
