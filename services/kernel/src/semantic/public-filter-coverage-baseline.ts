@@ -374,6 +374,10 @@ async function adoptVerifiedPrefix(
 ) {
   const verified = await verifyReceipts(transact, binding, receipts);
   await transact(async (client) => {
+    if (binding.accounts) {
+      await adoptLockedBaselinePage(client, binding, verified);
+      return;
+    }
     await lockRegistration(client, binding);
     await writeBaselinePage(client, binding, verified);
   });
@@ -416,6 +420,29 @@ async function writeBaselinePage(
   );
 }
 
+async function adoptLockedBaselinePage(
+  client: PoolClient,
+  binding: PublicFilterBaselineBinding,
+  receipts: readonly AccountDiscoveryEnrollment[],
+) {
+  const points = 16 * receipts.length + 3;
+  const adopted = await client.query<{ write_state: string; registered: boolean }>(
+    `/* semantic.native-keyed:${points}:${points}:${4 * receipts.length + 2} */
+     WITH owner AS MATERIALIZED (
+       SELECT write_state FROM core.partition WHERE partition_no=0 FOR SHARE
+     ), registration AS MATERIALIZED (
+       SELECT r.id FROM search.public_filter_registration r JOIN owner ON owner.write_state='active'
+       WHERE (r.partition_no,r.id)=(0,$1) AND r.state='active' AND r.consumer=$4 FOR UPDATE OF r
+     )
+     SELECT owner.write_state,r.id IS NOT NULL AS registered,
+       CASE WHEN r.id IS NOT NULL THEN semantic.adopt_public_filter_baseline_page(r.id,$2,$3,$4,$5,$6::jsonb) END
+     FROM owner LEFT JOIN registration r ON true`,
+    baselinePageValues(binding, receipts),
+  );
+  if (adopted.rows[0]?.write_state !== 'active') throw new CommandUnavailableError('fenced', 0);
+  if (!adopted.rows[0].registered) throw new CommandUnavailableError('contention', 0);
+}
+
 /** Adopt an ordinary registration page. Recheck the committed receipts and pins
  * in a single statement transaction, releasing all home locks before adoption.
  */
@@ -433,24 +460,7 @@ export async function adoptPublicFilterRegistrationBaselinePage(
     async (client) => {
       const verified = await verifyReceipts((body) => body(client), binding, receipts);
       await client.query('BEGIN');
-      await commitBaseline(client, deadline, async () => {
-        const points = 16 * verified.length + 3;
-        const adopted = await client.query<{ write_state: string; registered: boolean }>(
-          `/* semantic.native-keyed:${points}:${points}:${4 * verified.length + 2} */
-         WITH owner AS MATERIALIZED (
-           SELECT write_state FROM core.partition WHERE partition_no=0 FOR SHARE
-         ), registration AS MATERIALIZED (
-           SELECT r.id FROM search.public_filter_registration r JOIN owner ON owner.write_state='active'
-           WHERE (r.partition_no,r.id)=(0,$1) AND r.state='active' AND r.consumer=$4 FOR UPDATE OF r
-         )
-         SELECT owner.write_state,r.id IS NOT NULL AS registered,
-           CASE WHEN r.id IS NOT NULL THEN semantic.adopt_public_filter_baseline_page(r.id,$2,$3,$4,$5,$6::jsonb) END
-         FROM owner LEFT JOIN registration r ON true`,
-          baselinePageValues(binding, verified),
-        );
-        if (adopted.rows[0]?.write_state !== 'active') throw new CommandUnavailableError('fenced', 0);
-        if (!adopted.rows[0].registered) throw new CommandUnavailableError('contention', 0);
-      });
+      await commitBaseline(client, deadline, () => adoptLockedBaselinePage(client, binding, verified));
     },
     { deadlineError: () => new AccessUnavailableError('deadline') },
   );
