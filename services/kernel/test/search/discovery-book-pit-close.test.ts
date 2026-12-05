@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
 import { withBookBindingSteps } from '../../src/request/book-binding-steps.ts';
+import { closeExhaustedBookFirstWindow, singlePageControls } from '../../src/search/book-page-controls.ts';
 import {
   closeFencedBookLease,
   createPublicFilterCustody,
@@ -46,8 +47,8 @@ async function seed(hasClaim = false) {
     [source, configuration, bootstrap.replaceAll('-', '').repeat(2)],
   );
   await pool.query(
-    "INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys) VALUES(0,$1,$2,$3,'release','capture','capture','[]')",
-    [readDefinition, source, configuration],
+    "INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys) VALUES(0,$1,$2,$3,'release','capture',$4,'[]')",
+    [readDefinition, source, configuration, encode({})],
   );
   await pool.query(
     "INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state,queried,coverage_generation,coverage_publication) SELECT 0,$1,$2,$3,$4,'pit',pg_current_snapshot(),epoch,position,'adopted',$3,3,$5 FROM core.partition WHERE partition_no=0",
@@ -335,7 +336,7 @@ test('a restarted Book closer settles the durable FINAL lease and its original S
 }, 30_000);
 
 test('Book FINAL can commit the close fence before a fresh reference drain', async () => {
-  const f = await seed();
+  const f = await seed(true);
   const use = await f.reference(f.first);
   const sibling = await f.reference(f.first);
   await pool.query(
@@ -368,15 +369,54 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
     ]);
 
   const client = await pool.connect();
+  const fence = async () => {
+    // The linked Source test exercises the real seal and finished transition.
+    // Here the committed close must survive loss of its serving owner.
+    const page = crypto.randomUUID();
+    const execution = crypto.randomUUID();
+    const now = Date.now();
+    await client.query(singlePageControls.plan.text, [
+      0, use.observation, page, use.token, now, f.context.deadline, null, 0, null, 1, '{}',
+    ]);
+    await client.query(
+      "UPDATE search.public_filter_coverage_page SET state='open',revision=revision+1 WHERE (partition_no,id)=(0,$1)",
+      [page],
+    );
+    await client.query(singlePageControls.reserve.text, [
+      0, page, use.observation, use.token, now, execution, null, 0, 1, '{}', '{}',
+      'work', 'work', use.observation, 1, 1, false,
+    ]);
+    await client.query(singlePageControls.complete.text, [0, page, execution, '{}', '{}', 1, '{}', 0]);
+    await client.query(singlePageControls.seal.text, [0, page, execution, f.context.deadline, '{}', 0]);
+    await client.query(
+      "UPDATE search.public_filter_coverage_page SET state='finished',revision=revision+1 WHERE (partition_no,id)=(0,$1)",
+      [page],
+    );
+    const {
+      rows: [held],
+    } = await client.query<{ xid: string; xmin: string }>(
+      `WITH claim AS MATERIALIZED (
+         SELECT partition_no,registration FROM search.public_filter_pit_claim
+         WHERE (partition_no,bootstrap)=(0,substr($1::text,3)::uuid) AND state='handed' FOR UPDATE
+       )
+       SELECT pg_current_xact_id()::text AS xid,o.xmin::text AS xmin
+       FROM claim c JOIN search.public_filter_observation o USING(partition_no,registration)
+       WHERE o.observation=$1 AND o.state='open' FOR NO KEY UPDATE OF o`,
+      [use.observation],
+    );
+    expect(held).toBeDefined();
+    expect(
+      (await client.query(closeExhaustedBookFirstWindow.text, [
+        0, page, execution, use.observation, f.registration, encode(f.first), use.token, held!.xid, held!.xmin, 'completed',
+      ])).rows,
+    ).toEqual([{ id: page }]);
+  };
   let lease: Awaited<ReturnType<typeof retainPublicClose>> | undefined;
   let rotation: ReturnType<typeof custody.retainPit> | undefined;
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
-      expect(await custody.fenceExhaustedBook(f.first, use, client, f.context)).toMatchObject({
-        status: 'fenced',
-        cost: { statements: 1 },
-      });
+      await fence();
       expect(await retainPublicClose(pool, f.prefix, f.first, f.context.deadline, client)).toMatchObject({
         status: 'claimed',
       });
@@ -389,7 +429,7 @@ test('Book FINAL can commit the close fence before a fresh reference drain', asy
     expect(await references()).toEqual([use.token, sibling.token].sort());
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
-      expect(await custody.fenceExhaustedBook(f.first, use, client, f.context)).toMatchObject({ status: 'fenced' });
+      await fence();
       lease = await retainPublicClose(pool, f.prefix, f.first, f.context.deadline, client);
       const {
         rows: [owner],

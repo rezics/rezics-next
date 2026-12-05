@@ -7,7 +7,9 @@ import { decode, encode } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import {
   bookReservedWindowDispatch,
+  closeExhaustedBookFirstWindow,
   completeStableBookFirstWindow,
+  sealExhaustedBookFirstWindow,
   singlePageControls,
   type ControlRow,
 } from '../../src/search/book-page-controls.ts';
@@ -815,9 +817,9 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       ).rows[0]?.id,
       page.pageId,
     );
-    const finish = (consumed: number) =>
+    const finish = (consumed: number, exhausted = false) =>
       q(
-        completeStableBookFirstWindow.text,
+        exhausted ? sealExhaustedBookFirstWindow.text : completeStableBookFirstWindow.text,
         0,
         page.pageId,
         execution,
@@ -829,7 +831,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         registration,
         page.obs,
         'reserved',
-        'completed',
+        exhausted ? null : 'completed',
         page.now,
         page.context.deadline,
         consumed,
@@ -871,7 +873,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       revision: (BigInt(reservedFirstWindow.revision) + 1n).toString(),
     });
     assert.equal((await finish(0)).rowCount, 0);
-    const finishSealedPage = (start = page.shared.start) =>
+    const finishSealedPage = (start = page.shared.start, seal = sealed) =>
       withPublicFilterRoleClient(
         page.context,
         pool,
@@ -885,8 +887,8 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
             execution,
             {
               page: page.pageId,
-              transaction: sealed.rank_seal_transaction,
-              cut: sealed.rank_seal_cut,
+              transaction: seal.rank_seal_transaction,
+              cut: seal.rank_seal_cut,
             },
             () =>
               readPublicFilterPopulation(
@@ -924,6 +926,60 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.deepEqual(await state(), finishedState);
     await q('ROLLBACK TO before_fused_window');
     assert.deepEqual(await state(), reservedFirstWindow);
+
+    const custodyState = async () =>
+      (await q(
+        `SELECT o.state,o.consumer_work,
+          EXISTS (SELECT FROM search.public_filter_pit_claim c
+            WHERE (c.partition_no,c.bootstrap,c.registration)=(o.partition_no,substr(o.observation,3)::uuid,o.registration)) AS claim,
+          ARRAY(SELECT token::text FROM search.public_filter_reference f
+            WHERE (f.partition_no,f.observation)=(o.partition_no,o.observation) ORDER BY token) AS references
+         FROM search.public_filter_observation o WHERE (o.partition_no,o.observation)=(0,$1)`,
+        page.obs,
+      )).rows[0];
+    const sibling = uid();
+    await q(
+      'INSERT INTO search.public_filter_reference(partition_no,observation,token,expires_at) VALUES(0,$1,$2,$3)',
+      page.obs,
+      sibling,
+      page.context.deadline,
+    );
+    const beforeExhausted = await custodyState();
+    await q('SAVEPOINT before_exhausted_close');
+    assert.equal((await finish(1, true)).rowCount, 0);
+    const exhausted = (await finish(0, true)).rows[0];
+    assert.ok(exhausted?.observation_xmin);
+    assert.deepEqual(await custodyState(), beforeExhausted);
+    const close = (transactionId: string, xmin: string) =>
+      q(
+        closeExhaustedBookFirstWindow.text,
+        0,
+        page.pageId,
+        execution,
+        page.obs,
+        registration,
+        encode(page.queried),
+        page.ref,
+        transactionId,
+        xmin,
+        'completed',
+      );
+    const xid = exhausted.rank_seal_transaction;
+    const xmin = exhausted.observation_xmin;
+    assert.deepEqual((await close(xid, xmin)).rows, []);
+    const exhaustedFinal = await finishSealedPage(page.shared.start, exhausted);
+    assert.deepEqual({ ...exhaustedFinal, cost: observed.cost }, observed);
+    assert.deepEqual((await close('0', xmin)).rows, []);
+    assert.deepEqual((await close(xid, '0')).rows, []);
+    assert.deepEqual(await custodyState(), beforeExhausted);
+    assert.deepEqual((await close(xid, xmin)).rows, [{ id: page.pageId }]);
+    assert.deepEqual(await custodyState(), {
+      state: 'closing', consumer_work: 'completed', claim: false, references: [sibling],
+    });
+    assert.deepEqual((await close(xid, xmin)).rows, []);
+    await q('ROLLBACK TO before_exhausted_close');
+    assert.deepEqual(await state(), reservedFirstWindow);
+    assert.deepEqual(await custodyState(), beforeExhausted);
     await q('ROLLBACK TO shared_book_request');
 
     await q('SAVEPOINT moved_named_parent');

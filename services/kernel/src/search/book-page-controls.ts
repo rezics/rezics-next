@@ -57,7 +57,7 @@ const completeFirstColumns = {
   next_work: 'text',
   now: 'bigint',
 };
-const saveFirstWindow = `, owned AS MATERIALIZED (
+const lockFirstWindowClaim = `, owned AS MATERIALIZED (
       SELECT f.id,c.partition_no,c.bootstrap,c.registration,c.deadline FROM finished f JOIN completed e
         ON (e.partition_no,e.page_id)=(f.partition_no,f.id) AND e.ready JOIN input i
         ON (i.home,i.page,i.bootstrap)=(f.partition_no,f.id,f.observation)
@@ -66,7 +66,8 @@ const saveFirstWindow = `, owned AS MATERIALIZED (
         WHERE (c.partition_no,c.bootstrap)=(f.partition_no,substring(f.observation from 3)::uuid)
         LIMIT 1 FOR UPDATE
       ) c WHERE c.registration=i.registration AND c.state='handed' AND c.deadline>i.now
-    ), saved AS (
+    )`;
+const saveFirstWindow = `${lockFirstWindowClaim}, saved AS (
       UPDATE search.public_filter_observation o SET consumer_work=i.next_work
       FROM owned c JOIN input i ON (i.home,i.page)=(c.partition_no,c.id)
       WHERE (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,i.bootstrap)
@@ -76,6 +77,18 @@ const saveFirstWindow = `, owned AS MATERIALIZED (
     ), released AS (
       DELETE FROM search.public_filter_pit_claim c USING saved s
       WHERE (c.partition_no,c.bootstrap)=(s.partition_no,s.bootstrap) RETURNING s.id
+    )`;
+const holdExhaustedFirstWindow = `${lockFirstWindowClaim}, held AS MATERIALIZED (
+      SELECT c.id,c.deadline,original.observation_xmin FROM owned c JOIN input i ON (i.home,i.page)=(c.partition_no,c.id)
+      CROSS JOIN LATERAL (
+        SELECT o.xmin::text AS observation_xmin FROM search.public_filter_observation o
+        WHERE (o.partition_no,o.registration,o.observation)=(c.partition_no,c.registration,i.bootstrap)
+          AND o.consumer_work=i.previous AND o.consumer_bootstrap=i.bootstrap
+          AND o.state='open' AND o.queried=i.queried
+        LIMIT 1 FOR NO KEY UPDATE
+      ) original
+    ), live_held AS (
+      SELECT id,observation_xmin FROM held WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
     )`;
 const sealColumns = {
   home: 'integer',
@@ -308,9 +321,8 @@ export const pageControls = {
   ),
 };
 
-export const completeStableBookFirstWindow = {
-  name: 'search_page_completeStableBookFirstWindow_1_v1',
-  text: control(
+function stableBookFirstWindow(exhausted: boolean) {
+  return control(
     {
       ...completeFirstColumns,
       deadline: 'bigint',
@@ -332,7 +344,7 @@ export const completeStableBookFirstWindow = {
         WHERE (p.partition_no,p.id,p.registration,p.observation,p.pending,p.deadline)=
           (i.home,i.page,i.registration,i.bootstrap,i.execution,i.deadline)
           AND i.book_bound AND p.state='open' AND p.rounds=1 AND p.boundary IS NULL AND p.tail IS NULL
-          AND p.deadline>i.now AND i.consumed BETWEEN 0 AND i.raw AND i.unused>=0
+          AND p.deadline>i.now AND ${exhausted ? 'i.consumed=i.raw' : 'i.consumed BETWEEN 0 AND i.raw'} AND i.unused>=0
         LIMIT 1 FOR UPDATE OF p
       ) p ON true
       JOIN LATERAL (
@@ -378,10 +390,66 @@ export const completeStableBookFirstWindow = {
         charged=p.charged-c.unused,revision=p.revision+1,work=c.work FROM completed c
       WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)
       RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut
-    )${saveFirstWindow}
-    SELECT f.id,r.id IS NOT NULL AS saved,true AS book_bound,f.tail AS rank_seal_execution,
+    )${exhausted ? holdExhaustedFirstWindow : saveFirstWindow}
+    SELECT f.id,${exhausted ? 'r.observation_xmin' : 'r.id IS NOT NULL AS saved'},true AS book_bound,f.tail AS rank_seal_execution,
       pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut
-    FROM finished f LEFT JOIN released r USING(id)`,
+    FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)`,
+  )(1);
+}
+
+export const completeStableBookFirstWindow = {
+  name: 'search_page_completeStableBookFirstWindow_1_v1',
+  text: stableBookFirstWindow(false),
+};
+
+export const sealExhaustedBookFirstWindow = {
+  name: 'search_page_seal_exhausted_book_first_window_v1',
+  text: stableBookFirstWindow(true),
+};
+
+// Source observes the sealed child while the original observation and reference
+// remain open. The same transaction then advances work and fences it once.
+export const closeExhaustedBookFirstWindow = {
+  name: 'search_page_close_exhausted_book_first_window_v1',
+  text: control(
+    {
+      home: 'integer',
+      page: 'uuid',
+      execution: 'text',
+      observation: 'text',
+      registration: 'text',
+      queried: 'text',
+      reference: 'uuid',
+      transaction: 'text',
+      observation_xmin: 'text',
+      next_work: 'text',
+    },
+    `, owned AS MATERIALIZED (
+      SELECT i.*,c.bootstrap FROM input i
+      JOIN search.public_filter_coverage_page p
+        ON (p.partition_no,p.id,p.observation,p.registration,p.tail,p.reference_token)=
+          (i.home,i.page,i.observation,i.registration,i.execution,i.reference)
+        AND p.state='finished' AND p.pending IS NULL AND p.rounds=1 AND p.boundary IS NULL
+      JOIN search.public_filter_pit_claim c
+        ON (c.partition_no,c.bootstrap,c.registration)=(i.home,substr(i.observation,3)::uuid,i.registration)
+        AND c.state='handed'
+      WHERE current_setting('transaction_isolation')='repeatable read'
+        AND pg_current_xact_id_if_assigned()::text=i.transaction
+    ), fenced AS (
+      UPDATE search.public_filter_observation o SET consumer_work=i.next_work,state='closing'
+      FROM owned i WHERE (o.partition_no,o.observation,o.registration)=(i.home,i.observation,i.registration)
+        AND o.state='open' AND o.queried=i.queried AND o.consumer_bootstrap=i.observation
+        AND o.xmin::text=i.observation_xmin
+      RETURNING o.partition_no,o.observation,i.bootstrap,i.reference,i.page
+    ), released AS (
+      DELETE FROM search.public_filter_pit_claim c USING fenced f
+      WHERE (c.partition_no,c.bootstrap)=(f.partition_no,f.bootstrap) RETURNING c.bootstrap
+    ), unreferenced AS (
+      DELETE FROM search.public_filter_reference u USING fenced f
+      WHERE (u.partition_no,u.observation,u.token)=(f.partition_no,f.observation,f.reference) RETURNING u.token
+    )
+    SELECT f.page AS id FROM fenced f
+    JOIN released r ON r.bootstrap=f.bootstrap JOIN unreferenced u ON u.token=f.reference`,
   )(1),
 };
 
@@ -406,6 +474,7 @@ export type ControlRow = {
   rank_seal_execution?: string | null;
   rank_seal_transaction?: string | null;
   rank_seal_cut?: BookRankCopyCuts['original'] | null;
+  observation_xmin?: string | null;
   saved?: boolean;
   rounds?: number;
   charged?: number;

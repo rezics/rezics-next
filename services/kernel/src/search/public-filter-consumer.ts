@@ -35,9 +35,11 @@ import repairPageSql from './public-filter-custody-repair-page.sql';
 import {
   bookReservedWindowDispatch,
   bookTargetBinding,
-  pageControls,
-  singlePageControls,
+  closeExhaustedBookFirstWindow,
   completeStableBookFirstWindow,
+  pageControls,
+  sealExhaustedBookFirstWindow,
+  singlePageControls,
   type ControlPhase,
   type ControlRow,
 } from './book-page-controls.ts';
@@ -1540,6 +1542,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     window: string;
     raw: number;
     unused: number;
+    exhausted: boolean;
   }>;
   type FirstWindowClaim = Readonly<{ registration: string; bootstrap: string; previous: string; encoded: string }>;
   type DeferredBookWindow = Readonly<{ completion: WindowCompletion; claim: FirstWindowClaim }>;
@@ -1914,7 +1917,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     page.charged = reserved.charged;
     return encoded;
   }
-  function completionValues(page: Page, completion: WindowCompletion, work: string, claim?: FirstWindowClaim) {
+  function completionValues(
+    page: Page,
+    completion: WindowCompletion,
+    work: string,
+    claim?: FirstWindowClaim,
+    deferWork = false,
+  ) {
     return [
       locatorHome(page.queried!.snapshot.observation),
       page.id,
@@ -1924,7 +1933,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       completion.unused,
       work,
       completion.raw,
-      ...(claim ? [claim.registration, claim.bootstrap, claim.previous, claim.encoded, Date.now()] : []),
+      ...(claim ? [claim.registration, claim.bootstrap, claim.previous, deferWork ? null : claim.encoded, Date.now()] : []),
     ];
   }
   function completedPage(page: Page, completion: WindowCompletion) {
@@ -4946,6 +4955,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           window: encodedWindow,
           raw: raw.length,
           unused: size - raw.length,
+          exhausted,
         };
         if (
           work.independentPit &&
@@ -6111,6 +6121,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             | Extract<Awaited<ReturnType<typeof custody.releaseBookReference>>, { status: 'released' }>
             | undefined;
           let closeFenceCost: CustodyCost | undefined;
+          let closeFenced = false;
           let closeLease: Page['bookCloseLease'];
           let closeLeaseCost: CustodyCost | undefined;
           const readRank = async (retryWithRegisteredCut = false) => {
@@ -6164,14 +6175,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               });
             }
             const firstWindow = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
+            const deferWork = Boolean(
+              fenceUse && firstWindow?.completion.exhausted && page.finalPrefix?.consumed === firstWindow.completion.raw,
+            );
             const sealed = firstWindow
               ? (
                   await pageSql<ControlRow>(
                     page,
-                    { points: 10, keys: 21, writes: 4 },
-                    completeStableBookFirstWindow,
+                    { points: 10, keys: 21, writes: deferWork ? 2 : 4 },
+                    deferWork ? sealExhaustedBookFirstWindow : completeStableBookFirstWindow,
                     () => [
-                      ...completionValues(page, firstWindow.completion, encodePageWork(page.m.cost), firstWindow.claim),
+                      ...completionValues(
+                        page,
+                        firstWindow.completion,
+                        encodePageWork(page.m.cost),
+                        firstWindow.claim,
+                        deferWork,
+                      ),
                       context.deadline,
                       page.finalPrefix!.consumed,
                       bookScope!.prefix,
@@ -6213,7 +6233,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   page.roleClient,
                 );
             if (!sealed) return 'first-window-unsealed';
-            if (firstWindow && (!sealed.saved || sealed.id !== page.id)) throw new ConsumerFailure('observation_lost');
+            if (firstWindow && (sealed.id !== page.id || (deferWork ? !sealed.observation_xmin : !sealed.saved)))
+              throw new ConsumerFailure('observation_lost');
             if (bookScope && sealed.book_bound !== true) {
               if (page.bookRankContinuation && sealed.book_replaced === true)
                 throw new ProblemError('search_restart_required');
@@ -6270,9 +6291,31 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             } else if (fenceUse && page.roleClient) {
               // The application proved exhaustion and exposed no hit cursor.
               // Keep native deletion behind commit and the outer capability check.
-              const fenced = await custody.fenceExhaustedBook(page.queried!, fenceUse, page.roleClient, context);
-              if (fenced.status !== 'fenced') throw new ConsumerFailure('observation_lost');
-              closeFenceCost = fenced.cost;
+              if (deferWork && firstWindow) {
+                const closed = await pageSql<ControlRow>(
+                  page,
+                  { points: 5, keys: 12, writes: 3 },
+                  closeExhaustedBookFirstWindow,
+                  () => [
+                    locatorHome(fenceUse.observation),
+                    sealed.id,
+                    execution,
+                    fenceUse.observation,
+                    firstWindow.claim.registration,
+                    encodeNative(page.queried!),
+                    fenceUse.token,
+                    sealed.rank_seal_transaction,
+                    sealed.observation_xmin,
+                    firstWindow.claim.encoded,
+                  ],
+                );
+                if (closed.rows[0]?.id !== sealed.id) throw new ConsumerFailure('observation_lost');
+              } else {
+                const fenced = await custody.fenceExhaustedBook(page.queried!, fenceUse, page.roleClient, context);
+                if (fenced.status !== 'fenced') throw new ConsumerFailure('observation_lost');
+                closeFenceCost = fenced.cost;
+              }
+              closeFenced = true;
               if (bookScope && config.scheduleBookClose) {
                 const leaseMeter = meter(context, true);
                 reservePageWork({ m: leaseMeter }, { points: 6, keys: 16, writes: 1 });
@@ -6376,8 +6419,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (notified.status !== 'released')
               throw new ConsumerFailure(notified.reason === 'deadline' ? 'deadline' : 'source_pending');
           }
-          if (closeFenceCost && fenceUse) {
-            page.m.add(closeFenceCost);
+          if (closeFenced && fenceUse) {
+            if (closeFenceCost) page.m.add(closeFenceCost);
             page.bookCloseFence = fenceUse;
             page.use = null;
             if (closeLease) page.bookCloseLease = closeLease;
