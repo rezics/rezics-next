@@ -10,14 +10,16 @@ import { subjectPageFacts, recordSubjectPageDiff, invalidateSubjectPage } from '
 import { disclosureAccount, keepStatementPrivate } from './statement-disclosure.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
-import { checkSubjectInput } from '@rezics/definitions/validate';
+import { checkSubjectInput, checkSubjectStructure } from '@rezics/definitions/validate';
 import type { DataType, Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import {
   currentCommand,
   currentCommandResources,
+  preflightCommandReceipt,
   type CommandAuthorization,
   type CommandTransaction,
+  type LegacyCommandOptions,
 } from '../command/command.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
@@ -59,6 +61,7 @@ import { initializeRevisionAuthorship, revisionResource } from './authorship.ts'
 import { creationDeclares } from '../access/parent-creation.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
+import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 
 function composedDomain(pool?: Pool) {
   return resolvedSemanticDomain(pool);
@@ -107,54 +110,66 @@ export async function createSubject(
     clock?: () => Date;
   },
 ): Promise<CreateSubjectResult> {
-  const checked = checkSubjectInput(options.item, options.release.release, rejectContent, true);
-  if (checked.violations.length) throw new SubjectInputError(checked.violations);
-  const item = structuredClone(options.item);
-  const { route, id: subjectId } = options.target;
+  const release = { ...options.release };
+  let item: unknown;
+  try {
+    item = structuredClone(options.item);
+  } catch (error) {
+    const invalid = checkSubjectInput(options.item, release.release, rejectContent, true);
+    if (invalid.violations.length) throw new SubjectInputError(invalid.violations);
+    throw error;
+  }
+  const checked = checkSubjectInput(item, release.release, rejectContent, true);
+  if (checked.violations.length && checkSubjectStructure(item).violations.length)
+    throw new SubjectInputError(checked.violations);
+  const target = { ...options.target };
+  const { route, id: subjectId } = target;
   if (routeOf(subjectId) !== route) throw new RangeError('Subject target id must carry its route');
   const partition = partitionOf(route);
-  const command = await runIdentityTerminalCommand(
-    pool,
-    {
-      partition,
-      serializationRetryGroup: createSerializationRetries[partition % createSerializationRetries.length]!,
-      ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
-      receipt: {
-        actorAccountId: options.actor.accountId,
-        kind: CREATE_SUBJECT,
-        key: options.idempotencyKey,
-        digest: options.digest,
-      },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
-      authorization: authoredAuthorization(
-        options.authorization ?? {
-          action: 'subject:create',
-          resource: options.target,
-          denied: () => new SubjectAccessDeniedError(),
-          async authorize(tx, attempt) {
-            if (!options.authorize || !(await options.authorize(tx, attempt.time)))
-              throw new SubjectAccessDeniedError();
-            return 'execute';
-          },
+  const commandOptions: LegacyCommandOptions = {
+    partition,
+    serializationRetryGroup: createSerializationRetries[partition % createSerializationRetries.length]!,
+    ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
+    receipt: {
+      actorAccountId: options.actor.accountId,
+      kind: CREATE_SUBJECT,
+      key: options.idempotencyKey,
+      digest: options.digest,
+    },
+    basis: {
+      actorAccountId: options.actor.accountId,
+      clientId: options.actor.clientId,
+      requestedBy: options.actor.requestedBy,
+    },
+    authorization: authoredAuthorization(
+      options.authorization ?? {
+        action: 'subject:create',
+        resource: target,
+        denied: () => new SubjectAccessDeniedError(),
+        async authorize(tx, attempt) {
+          if (!options.authorize || !(await options.authorize(tx, attempt.time))) throw new SubjectAccessDeniedError();
+          return 'execute';
         },
-        options.target,
-      ),
-      clock: options.clock,
-    },
-    async (tx, { transactionId }) => {
-      const result = await writeSubject(tx, transactionId, { ...options, item });
-      // Access supplies the admitted identity; bind every actual event, including publication events.
-      await declareCommandHistory(tx, CREATE_SUBJECT, {
-        response: { artifactType: 'command-receipt/v1', accounts: [] },
-        events: result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
+      },
+      target,
+    ),
+    clock: options.clock,
+  };
+  // A current release can reject a previously committed, structurally valid input.
+  // Let Core resolve its receipt under current authorization before returning that error.
+  const validated = hasVerifiedReleaseDigest(release.release, release.digest) ? checked : undefined;
+  const command = checked.violations.length
+    ? await preflightCommandReceipt<Item>(pool, commandOptions)
+    : await runIdentityTerminalCommand(pool, commandOptions, async (tx, { transactionId }) => {
+        const result = await writeSubjectNative(tx, transactionId, { target, item, release }, validated);
+        // Access supplies the admitted identity; bind every actual event, including publication events.
+        await declareCommandHistory(tx, CREATE_SUBJECT, {
+          response: { artifactType: 'command-receipt/v1', accounts: [] },
+          events: result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
+        });
+        return result;
       });
-      return result;
-    },
-  );
+  if (!command) throw new SubjectInputError(checked.violations);
   return {
     subject: command.value,
     component: { partition: command.partition, epoch: command.epoch, position: command.position },
@@ -162,14 +177,21 @@ export async function createSubject(
   };
 }
 
+type SubjectWriteOptions = Pick<Parameters<typeof createSubject>[1], 'target' | 'item' | 'release'> & {
+  source?: Source | AgentSelfSource;
+  routeKey?: Uint8Array;
+};
+
 /** The same creation work for individual writes and imported records. */
-export async function writeSubject(
+export function writeSubject(tx: CommandTransaction, transactionId: string, options: SubjectWriteOptions) {
+  return writeSubjectNative(tx, transactionId, options);
+}
+
+async function writeSubjectNative(
   tx: CommandTransaction,
   transactionId: string,
-  options: Pick<Parameters<typeof createSubject>[1], 'target' | 'item' | 'release'> & {
-    source?: Source | AgentSelfSource;
-    routeKey?: Uint8Array;
-  },
+  options: SubjectWriteOptions,
+  validated?: ReturnType<typeof checkSubjectInput>,
 ) {
   await admitIdentityTerminalCapture(tx, [options.target.id]);
   const initialSourceSet = stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
@@ -178,12 +200,9 @@ export async function writeSubject(
   const { route, id: subjectId } = options.target;
   const input = options.item as Record<string, unknown>;
   const authored = options.source === undefined;
-  const checked = checkSubjectInput(
-    options.item,
-    options.release.release,
-    authored ? rejectContent : rejectBulkContent,
-    authored,
-  );
+  const checked =
+    validated ??
+    checkSubjectInput(options.item, options.release.release, authored ? rejectContent : rejectBulkContent, authored);
   if (checked.violations.length) throw new SubjectInputError(checked.violations);
   const type = typeof input?.type === 'string' ? input.type : String(input.type);
   const domain = composedDomain(currentCommandResources(tx).pool);

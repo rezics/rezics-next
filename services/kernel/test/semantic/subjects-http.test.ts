@@ -15,6 +15,7 @@ import type { KeyRing } from '../../src/tokens/seal.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { activeRelease } from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
@@ -40,7 +41,14 @@ const accounts = {
   reader: '019a1b2c-3d4e-7f00-8a00-4eade0000002',
   moderator: '019a1b2c-3d4e-7f00-8a00-0d0000000012',
 };
-const realAccess = await createRealAccess(admin, accounts, ['subject:create', 'subject:read', 'moderation:hide']);
+const realAccess = await createRealAccess(admin, accounts, [
+  'subject:create',
+  'subject:read',
+  'moderation:hide',
+  'definitions:publish',
+  'definitions:activate',
+  'gate:definition_publication',
+]);
 const kernel = createKernel({ pool, access: realAccess.access, tokens, routeKey, writeRate: realAccess.writeRate });
 
 beforeAll(async () => {
@@ -132,6 +140,83 @@ test('a create is 201 with its location and session token, and its key replays i
     competing.release();
   }
 });
+
+test('a committed Book create replays after its property leaves the current release', async () => {
+  const authority = { route: 0, id: GLOBAL_CONTEXT };
+  for (const action of ['definitions:publish', 'definitions:activate', 'gate:definition_publication'])
+    await realAccess.grant(authority, 'moderator', action);
+  const previous = (await activeRelease(pool))!;
+  const property = 'schema:wordCount';
+  const type = bundledRelease.types['schema:Book']!;
+  const withoutProperty = (ids: readonly string[]) => ids.filter((id) => id !== property);
+  const release = {
+    ...bundledRelease,
+    types: {
+      ...bundledRelease.types,
+      'schema:Book': {
+        ...type,
+        properties: withoutProperty(type.properties),
+        facets: withoutProperty(type.facets ?? []),
+        listPresentation: { ...type.listPresentation, keyFacts: withoutProperty(type.listPresentation!.keyFacts!) },
+      },
+    },
+  };
+  const published = await call('POST', '/v1/definitions/releases', {
+    token: 'moderator',
+    key: `"${randomUUID()}"`,
+    body: { release },
+  });
+  expect(published.response.status, JSON.stringify(published.body)).toBe(201);
+  const activate = (digest: string, head: number) =>
+    call('POST', `/v1/definitions/releases/${digest}:activate`, {
+      token: 'moderator',
+      key: `"${randomUUID()}"`,
+      body: { expected_head: head },
+    });
+  const key = `"${randomUUID()}"`;
+  const book = {
+    labels: { en: 'Book with original word count' },
+    statements: {
+      [property]: [{ property: { id: property }, value: { type: 'value', content: { amount: '+100002', unit: '1' } } }],
+    },
+  };
+  const original = await create(book, key);
+  expect(original.response.status, JSON.stringify(original.body)).toBe(201);
+  const id = original.body.subject.id as string;
+  const eventCount = async () =>
+    (
+      await admin.query<{ count: number }>(
+        `SELECT count(*)::integer AS count FROM core.outbox
+     WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.created.v1'`,
+        [partitionOf(routeOf(id)!), id],
+      )
+    ).rows[0]!.count;
+  expect(await eventCount()).toBe(1);
+  const changed = await activate(published.body.digest, previous.head);
+  expect(changed.response.status, JSON.stringify(changed.body)).toBe(200);
+  try {
+    const replay = await create(book, key);
+    expect(replay.response.status, JSON.stringify(replay.body)).toBe(201);
+    expect(replay.body).toEqual(original.body);
+    for (const header of ['location', 'etag'])
+      expect(replay.response.headers.get(header)).toBe(original.response.headers.get(header));
+    const session = (response: Response) =>
+      decodeSession(tokens, `account:${accounts.writer}`, response.headers.get(SESSION_HEADER)!);
+    expect(session(replay.response)).toEqual(session(original.response));
+    expect((await create(book)).response.status).toBe(400);
+    expect((await create({ ...book, labels: { en: 'Changed intent' } }, key)).response.status).toBe(422);
+    await realAccess.revoke(authority, 'writer', 'subject:create');
+    try {
+      expect((await create(book, key)).response.status).toBe(403);
+    } finally {
+      await realAccess.grant(authority, 'writer', 'subject:create');
+    }
+    expect(await eventCount()).toBe(1);
+  } finally {
+    const restored = await activate(previous.digest, (await activeRelease(pool))!.head);
+    expect(restored.response.status, JSON.stringify(restored.body)).toBe(200);
+  }
+}, 60_000);
 
 for (const outcome of ['lost reply', 'native rollback'] as const) {
   test(`ordinary Subject POST reports a ${outcome} at COMMIT and recovers with the original key`, async () => {
