@@ -1557,8 +1557,29 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         ).rows[0]?.saved,
         true,
       );
+      let omittedTailBytes = 0;
+      const finalSearch: typeof search = {
+        ...search,
+        encodedStateByteLength(value) {
+          const bytes = search.encodedStateByteLength(value);
+          if (Array.isArray(value) && value.length === 1 && value[0]?.page_children?.length) {
+            const [row] = value;
+            const tail = row.page_children.at(-1);
+            assert.equal(row.execution, null);
+            assert.equal(row.consumer_window, null);
+            assert.equal(tail.id, execution);
+            assert.equal(tail.execution, payload);
+            assert.equal(tail.consumer_window, emptyWindow);
+            omittedTailBytes =
+              search.encodedStateByteLength([
+                { ...row, execution: tail.execution, consumer_window: tail.consumer_window },
+              ]) - bytes;
+          }
+          return bytes;
+        },
+      };
       const submitFinal = () =>
-        readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, search, access);
+        readPublicFilterPopulation(pool, routeKey, { ...request, start: shared.start, execution }, finalSearch, access);
       const readFinal = () => withPublicFilterRoleClient(context, pool, client, submitFinal);
       const compareStableFinal = async (row: ControlRow, controls = false) => {
         assert.equal(row.id, pageId);
@@ -1579,6 +1600,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         await q('SAVEPOINT compare_rank_final');
         const ordinary = await readFinal();
         assert.equal(ordinary.status, 'observed');
+        assert.ok(omittedTailBytes > 0);
         await q('ROLLBACK TO compare_rank_final');
         if (controls) {
           assert.equal(

@@ -19,7 +19,10 @@ binding AS MATERIALIZED (
     false AS withdrawal_verified,false AS pending_verified,NULL::integer AS tag_change_keys,
     s.source_id,s.configuration,s.owner_epoch,s.route_digest,
     d.release_digest,d.capture,b.book_request_capture,d.dependency_keys,d.coverage_keys,
-    e.execution,e.consumer_window,st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
+    -- Paged FINAL validates the tail as part of the ordered page_children.
+    CASE WHEN pg.id IS NULL THEN e.execution END AS execution,
+    CASE WHEN pg.id IS NULL THEN e.consumer_window END AS consumer_window,
+    st.id AS start_id,st.start_generation,st.deadline AS start_deadline,
     pg.id AS page_id,pg.state AS page_state,pg.rounds AS page_rounds,pg.boundary,pg.boundary_consumed,pg.boundary_window,
     pg.charged AS page_charged,pg.ceiling AS page_ceiling,pg.tail AS page_tail,pg.tail_consumed
   -- Each observation names one row at every hop. Resolve those primary keys before evaluating
