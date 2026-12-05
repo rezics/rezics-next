@@ -8,7 +8,12 @@ import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
 import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
-import { BookRankCapacityError, BookRankWindowError, type BookRankReceiver } from './book-rank-receiver.ts';
+import {
+  BookRankCapacityError,
+  BookRankReaderChangedError,
+  BookRankWindowError,
+  type BookRankReceiver,
+} from './book-rank-receiver.ts';
 import {
   BOOK_RANK_WINDOW_LIMIT,
   adoptBookRankWindow,
@@ -101,7 +106,22 @@ export function createBookRankWindowReader(
 ): NonNullable<DefaultDiscoverySearchConfig['readBookRankWindow']> {
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
-  const refusedWindows = new Map<string, number>();
+  const refusals = new Map<string, number>();
+  function refused(key: string) {
+    const until = refusals.get(key);
+    if (until === undefined) return false;
+    if (until > Date.now()) return true;
+    refusals.delete(key);
+    return false;
+  }
+  function rememberRefusal(key: string, expires: number) {
+    const now = Date.now();
+    const until = Math.min(expires, now + BOOK_RANK_REFUSAL_MS);
+    if (until <= now) return;
+    if (!refusals.has(key) && refusals.size === BOOK_RANK_REFUSAL_ENTRIES)
+      refusals.delete(refusals.keys().next().value!);
+    refusals.set(key, until);
+  }
   return async ({ plan, registry, target, meaning, source, subjects, deadline, resume }) => {
     if (
       !plan.filterDocument ||
@@ -146,8 +166,20 @@ export function createBookRankWindowReader(
       const saved = resume && (await readCurrentBookRankWindow(client, resume, deadline));
       const fresh = !resume && (await readActiveBookRankGrant(client, target, lifetime));
       if (resume ? !saved : !fresh || fresh.expires <= deadline) return;
-      let rank: { payload: string; key: string } | undefined;
+      let rank: { payload: string; key: string; readerKey: string } | undefined;
       if (fresh) {
+        // A replaced scoring reader defeats every guarded query on this exact grant.
+        // The hint only selects the independent stock path for fresh visitors.
+        const readerKey = JSON.stringify([
+          index,
+          target.uuid,
+          target.incarnation,
+          fresh.boot,
+          fresh.id,
+          fresh.epoch,
+          fresh.reader,
+        ]);
+        if (refused(readerKey)) return;
         // Bind a refusal to this grant, captured reader and the exact proposed wire request.
         const payload = JSON.stringify({
           query: {
@@ -178,12 +210,8 @@ export function createBookRankWindowReader(
             ]),
           )
           .digest('hex');
-        const refusedUntil = refusedWindows.get(key);
-        if (refusedUntil !== undefined) {
-          if (refusedUntil > Date.now()) return;
-          refusedWindows.delete(key);
-        }
-        rank = { payload, key };
+        if (refused(key)) return;
+        rank = { payload, key, readerKey };
       }
       const dependencies = derive(projection, plan);
       const coverageArgs = [
@@ -292,13 +320,7 @@ export function createBookRankWindowReader(
       } catch (error) {
         if (error instanceof BookRankWindowError) {
           // A request-bound pre-score refusal can only select the independent stock path.
-          const now = Date.now();
-          const until = Math.min(fresh.expires, now + BOOK_RANK_REFUSAL_MS);
-          if (until > now) {
-            if (!refusedWindows.has(rank.key) && refusedWindows.size === BOOK_RANK_REFUSAL_ENTRIES)
-              refusedWindows.delete(refusedWindows.keys().next().value!);
-            refusedWindows.set(rank.key, until);
-          }
+          rememberRefusal(error instanceof BookRankReaderChangedError ? rank.readerKey : rank.key, fresh.expires);
           return;
         }
         if (error instanceof BookRankCapacityError) return;

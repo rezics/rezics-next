@@ -36,22 +36,24 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
     static final String NAME = "rezics_rank_guard";
     private static final Map<String, ScoringBoundary> boundaries = new ConcurrentHashMap<>();
 
-    private static final class ScoringBoundary {
-        private enum State { OPEN, RELEASED, REFUSED }
-        private State state = State.OPEN;
+    enum Refusal { WINDOW, READER }
 
-        synchronized void refuse() {
-            if (state == State.OPEN) state = State.REFUSED;
+    private static final class ScoringBoundary {
+        private boolean released;
+        private Refusal refusal;
+
+        synchronized void refuse(Refusal reason) {
+            if (!released && refusal == null) refusal = reason;
         }
 
         synchronized boolean release() {
-            if (state == State.REFUSED) return false;
-            state = State.RELEASED;
+            if (refusal != null) return false;
+            released = true;
             return true;
         }
 
-        synchronized boolean refused() {
-            return state == State.REFUSED;
+        synchronized Refusal refused() {
+            return refusal;
         }
     }
 
@@ -60,9 +62,9 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
             throw new IllegalStateException("Duplicate native rank ingress");
     }
 
-    static boolean closeBoundary(String ingress) {
+    static Refusal closeBoundary(String ingress) {
         var previous = boundaries.remove(ingress);
-        return previous != null && previous.refused();
+        return previous == null ? null : previous.refused();
     }
 
     private final QueryBuilder rank;
@@ -209,12 +211,12 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
             if (helper == null || !readerStamp.equals(BookRankReceiver.capturedStamp(helper))) {
                 // A refresh can replace the reader between grant admission and rewrite.
                 // Refuse only while no rewrite has released this attempt's rank.
-                boundary.refuse();
+                boundary.refuse(Refusal.READER);
                 throw RankGrantGate.refuse("scoring_reader_changed", RestStatus.CONFLICT);
             }
             if (reader.leaves().size() > 64 || (new PostingBound(reader, limit + 1).of(rank) > limit
                     && !BookTagPostingBound.within(reader, rank, limit))) {
-                boundary.refuse();
+                boundary.refuse(Refusal.WINDOW);
                 throw new IllegalArgumentException("rezics_rank_guard_refused");
             }
             if (!boundary.release()) throw RankGrantGate.refuse("closed_rank", RestStatus.CONFLICT);

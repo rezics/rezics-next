@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import {
   BookRankCapacityError,
+  BookRankReaderChangedError,
   BookRankWindowError,
   createBookRankReceiver,
   type BookRankGrant,
@@ -282,20 +283,38 @@ test('only a pre-score refusal signed for the exact attempt can authorize fallba
     expires: Date.now() + 14000,
     payload: '{"query":{"match_all":{}}}',
   };
-  let mode: 'valid' | 'window' | 'cross-request' | 'wrong-key' | 'unsigned' | 'wrong-status' = 'valid';
+  let mode:
+    | 'valid'
+    | 'window'
+    | 'cross-request'
+    | 'wrong-key'
+    | 'unsigned'
+    | 'wrong-status'
+    | 'reader'
+    | 'reader-cross-request'
+    | 'reader-wrong-key'
+    | 'reader-wrong-status' = 'valid';
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
       const original = await requestClaims(request, 'search_signed');
-      const wire =
-        mode === 'cross-request' ? JSON.stringify({ ...original.fields, attempt: randomUUID() }) : original.claims;
+      const wire = mode.endsWith('cross-request')
+        ? JSON.stringify({ ...original.fields, attempt: randomUUID() })
+        : original.claims;
       const claims = JSON.stringify({ request: createHash('sha256').update(wire).digest('hex') });
-      const mac = createHmac('sha256', mode === 'wrong-key' ? keys.request : keys.receipt)
-        .update((mode === 'window' ? 'rank_window_receipt\n' : 'rank_capacity_receipt\n') + claims)
+      const readerRefusal = mode.startsWith('reader');
+      const receipt = readerRefusal
+        ? 'rank_reader_refusal_receipt'
+        : mode === 'window'
+          ? 'rank_window_receipt'
+          : 'rank_capacity_receipt';
+      const mac = createHmac('sha256', mode.endsWith('wrong-key') ? keys.request : keys.receipt)
+        .update(`${receipt}\n${claims}`)
         .digest('hex');
       return Response.json(mode === 'unsigned' ? { error: { reason: 'spent_or_outside_grant' } } : { claims, mac }, {
-        status: mode === 'wrong-status' || mode === 'window' ? 409 : 429,
+        status:
+          (readerRefusal && mode !== 'reader-wrong-status') || mode === 'wrong-status' || mode === 'window' ? 409 : 429,
       });
     },
   });
@@ -304,7 +323,17 @@ test('only a pre-score refusal signed for the exact attempt can authorize fallba
     await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankCapacityError);
     mode = 'window';
     await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankWindowError);
-    for (mode of ['cross-request', 'wrong-key', 'unsigned', 'wrong-status'] as const) {
+    mode = 'reader';
+    await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankReaderChangedError);
+    for (mode of [
+      'cross-request',
+      'wrong-key',
+      'unsigned',
+      'wrong-status',
+      'reader-cross-request',
+      'reader-wrong-key',
+      'reader-wrong-status',
+    ] as const) {
       await expect(client.rank(permit, context())).rejects.toBeInstanceOf(OpenSearchError);
     }
   } finally {

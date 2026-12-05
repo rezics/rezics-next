@@ -2,7 +2,11 @@ import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
-import { BookRankCapacityError, BookRankWindowError } from '../../src/search/book-rank-receiver.ts';
+import {
+  BookRankCapacityError,
+  BookRankReaderChangedError,
+  BookRankWindowError,
+} from '../../src/search/book-rank-receiver.ts';
 import { createBookRankWindowReader } from '../../src/search/book-rank-window-reader.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
@@ -129,6 +133,7 @@ function fixture() {
     calls,
     visit,
     plan,
+    target,
     consumer,
     refuse(error: Error) {
       refusal = error;
@@ -162,6 +167,34 @@ test('a repeated first-page window refusal skips parent and rank until the reque
       },
     }),
   ).toBeUndefined();
+  expect(f.calls).toEqual({ grant: 4, parent: 3, rank: 3, retained: 1 });
+});
+
+test('a replaced reader skips fresh ranks for different queries until its exact allocation or grant changes', async () => {
+  const f = fixture();
+  f.refuse(new BookRankReaderChangedError());
+  const anotherTitle = { ...f.plan, text: { kind: 'term' as const, value: 'other book' } };
+  expect(await f.visit()).toBeUndefined();
+  expect(await f.visit({ plan: anotherTitle })).toBeUndefined();
+  expect(f.calls).toEqual({ grant: 2, parent: 1, rank: 1, retained: 0 });
+
+  const execution = crypto.randomUUID();
+  expect(
+    await f.visit({
+      resume: {
+        queried: {
+          consumer: f.consumer,
+          snapshot: { kind: 'prepared', observation: `0:${execution}`, build: execution, generation: 1n },
+        },
+        execution,
+        consumed: 1,
+      },
+    }),
+  ).toBeUndefined();
+  expect(f.calls.retained).toBe(1);
+  expect(await f.visit({ target: { ...f.target, incarnation: crypto.randomUUID() } })).toBeUndefined();
+  f.rotate();
+  expect(await f.visit({ plan: anotherTitle })).toBeUndefined();
   expect(f.calls).toEqual({ grant: 4, parent: 3, rank: 3, retained: 1 });
 });
 

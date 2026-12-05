@@ -19,6 +19,15 @@ export class BookRankWindowError extends Error {
     this.name = 'BookRankWindowError';
   }
 }
+
+/** The captured physical reader changed before this scoring query was released. */
+export class BookRankReaderChangedError extends BookRankWindowError {
+  constructor() {
+    super();
+    this.message = 'Book rank reader changed before scoring';
+    this.name = 'BookRankReaderChangedError';
+  }
+}
 export type BookRankGrant = Readonly<{
   id: string;
   epoch: number;
@@ -407,6 +416,11 @@ export function createBookRankReceiver(
             }
           }
           if (error instanceof OpenSearchError && error.status === 409) {
+            const reader = verifyEnvelope(error.body, 'rank_reader_refusal_receipt')?.parsed;
+            if (fields(reader, ['request']) && reader.request === requestDigest) {
+              timeLeft(context);
+              throw new BookRankReaderChangedError();
+            }
             const refusal = verifyEnvelope(error.body, 'rank_window_receipt')?.parsed;
             if (fields(refusal, ['request']) && refusal.request === requestDigest) {
               timeLeft(context);

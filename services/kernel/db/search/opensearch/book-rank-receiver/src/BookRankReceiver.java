@@ -533,12 +533,15 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                     },
                     error -> {
                         gate.rootFinished(lease, false);
-                        if (!RankGuardBuilder.closeBoundary(lease.ingress)) {
+                        var refusal = RankGuardBuilder.closeBoundary(lease.ingress);
+                        if (refusal == null) {
                             downstream.onFailure(error);
                             return;
                         }
                         try {
-                            sendRankRefusal(channel, requestDigest, "rank_window_receipt", RestStatus.CONFLICT);
+                            String kind = refusal == RankGuardBuilder.Refusal.READER
+                                ? "rank_reader_refusal_receipt" : "rank_window_receipt";
+                            sendRankRefusal(channel, requestDigest, kind, RestStatus.CONFLICT);
                         } catch (IOException sendFailure) {
                             downstream.onFailure(sendFailure);
                         }
