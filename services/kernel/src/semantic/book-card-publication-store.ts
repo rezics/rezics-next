@@ -28,8 +28,9 @@ const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
 const statementVisibilityChanged = 'com.rezics.subject.statement_visibility_changed.v1';
 const baseProfiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
-const profiles = [...baseProfiles, ['zh-Hans', 'zh', 'zh-Hant']] as const;
-const profileRevision = '1';
+const extendedProfiles = [...baseProfiles, ['zh-Hans', 'zh', 'zh-Hant']] as const;
+const profiles = [...extendedProfiles, ['zh-Hant', 'en']] as const;
+const profileRevision = '2';
 const maxPublicationBytes = 512_000;
 const profileKeys = new Set<string>(profiles.map((languages) => languages.join(',')));
 const restoreLineage = `(SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
@@ -310,27 +311,28 @@ export async function eraseBookCardPublicationPage(client: AccessClient, account
   return rowCount ?? 0;
 }
 
-/** Retry with the original profiles when the extra variant cannot be retained. */
+/** Try a smaller profile set when the extra variants cannot be retained. */
 async function publishProfilesAtWake(
   runtime: PublicationRuntime,
   evidence: CopyWorkSearchEvidencePort,
   wake: Wake,
   deadline: number,
   mode: PublicationMode,
-  extended: boolean,
+  languages: readonly (readonly string[])[],
+  canRetry: boolean,
 ): Promise<boolean> {
   const { pool } = runtime;
   const deps = { ...runtime, deadline, actor: { kind: 'anonymous' as const }, coLocatedHomes: true as const };
   const observed = await withBoundedReadConnection(pool, deadline, (client) => currentWake(client, wake, mode));
   if (!observed || observed.settled || (mode === 'sweep' && !observed.visible)) return false;
   const candidate = observed.visible
-    ? await prepareBookCardPublicationBundle(deps, wake.original, extended ? profiles : baseProfiles, evidence)
+    ? await prepareBookCardPublicationBundle(deps, wake.original, languages, evidence)
     : undefined;
   const bundle = candidate && { ...candidate.bundle, profileRevision };
   const payload = bundle
     ? (encodeBookCardPublicationBundle(bundle, candidate.listBasis, maxPublicationBytes) ?? null)
     : null;
-  if (observed.visible && !payload) return extended;
+  if (observed.visible && !payload) return canRetry;
   const check = await candidate?.prepare();
   return withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
@@ -343,13 +345,13 @@ async function publishProfilesAtWake(
       )
         throw new BookCardInputsChanged('Book card source changed during publication');
       if (check && !(await check(client))) {
-        if (!extended) throw new BookCardInputsChanged('Book card inputs changed during publication');
+        if (!canRetry) throw new BookCardInputsChanged('Book card inputs changed during publication');
         await client.query('ROLLBACK');
         return true;
       }
       const accounts = candidate ? await publicationAccounts(client, candidate.bundle, candidate.listBasis) : [];
       const confirmedAccounts = accounts && (await lockActivePublicationAccounts(client, accounts)) ? accounts : null;
-      if (candidate && !confirmedAccounts && extended) {
+      if (candidate && !confirmedAccounts && canRetry) {
         await client.query('ROLLBACK');
         return true;
       }
@@ -375,8 +377,18 @@ async function publishAtWake(
   deadline: number,
   mode: PublicationMode,
 ) {
-  if (await publishProfilesAtWake(runtime, evidence, wake, deadline, mode, true))
-    await publishProfilesAtWake(runtime, evidence, wake, deadline, mode, false);
+  for (const languages of [profiles, extendedProfiles, baseProfiles]) {
+    const retry = await publishProfilesAtWake(
+      runtime,
+      evidence,
+      wake,
+      deadline,
+      mode,
+      languages,
+      languages !== baseProfiles,
+    );
+    if (!retry) break;
+  }
 }
 
 /** The managed delivery passes only the original event. Native bodies stay in Semantic. */

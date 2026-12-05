@@ -28,7 +28,11 @@ test('native Book card delivery warms locale changes and statement visibility be
   const fixture = await createListPresentationFixture({ poolMax: 1 });
   try {
     const author = await fixture.create('schema:Person', {}, { en: 'Native author', 'zh-Hant': '繁體作者' });
-    const book = await fixture.create('schema:Book', { 'schema:author': author }, { en: 'Initial native Book' });
+    const book = await fixture.create(
+      'schema:Book',
+      { 'schema:author': author, 'schema:inLanguage': 'ja' },
+      { en: 'Initial native Book', ja: '日本語の書名' },
+    );
     const retained = await fixture.create(
       'schema:Book',
       { 'schema:author': author },
@@ -63,16 +67,19 @@ test('native Book card delivery warms locale changes and statement visibility be
     };
     const created = 'com.rezics.subject.created.v1';
     const original = await event(book, created);
-    const detail = async () => {
+    const bilingual = ['zh-Hant', 'en'];
+    const detail = async (id = book, languages = bilingual) => {
       const trace = observeSql(fixture.pool);
       try {
-        const response = await fixture.call('GET', `/v1/subjects/${book}?language=en`, undefined, 'anonymous');
+        const response = await fixture.call('GET', `/v1/subjects/${id}`, undefined, 'anonymous', {
+          'accept-language': languages.join(','),
+        });
         const records = trace.records;
         const nativeBookRead = records.filter(
           ({ statement, parameters }) =>
             [fullSummaries, requestedLanguageSummaries].some(
               (query) => query.sql === statement || query['~standard'].query.text === statement,
-            ) && parameters.some((value) => typeof value === 'string' && value.includes(book)),
+            ) && parameters.some((value) => typeof value === 'string' && value.includes(id)),
         );
         return {
           response,
@@ -86,6 +93,11 @@ test('native Book card delivery warms locale changes and statement visibility be
     };
     const stockDetail = await detail();
     expect(stockDetail.response.status).toBe(200);
+    expect(stockDetail.response.body.summary.label).toEqual({ value: 'Initial native Book', language: 'en' });
+    expect((await detail(book, ['zh-Hant'])).response.body.summary.label).toEqual({
+      value: '日本語の書名',
+      language: 'ja',
+    });
     expect(stockDetail.reconstructed).toBeGreaterThan(0);
     expect((await read([book, retained])).size).toBe(0);
     await effect.run(original);
@@ -118,7 +130,7 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
     const localizedOriginals = [retained, book];
     const simplified = ['zh-Hans', 'zh', 'zh-Hant'];
-    for (const languages of [['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans'], simplified]) {
+    for (const languages of [['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans'], simplified, bilingual]) {
       const options = { languages, workContext: true };
       const packets = await readPublishedBookCards(fixture.pool, localizedOriginals, languages);
       expect(packets.size).toBe(2);
@@ -145,25 +157,33 @@ test('native Book card delivery warms locale changes and statement visibility be
       (
         await fixture.db.admin.query(
           `UPDATE semantic.book_card_publication c
-         SET published=(published-'profileRevision') #- ARRAY['variants',$3],
+         SET published=jsonb_set(published,'{profileRevision}','"1"') #- ARRAY['variants',$3],
              source_position=p.position
          FROM core.partition p
          WHERE (c.route,c.subject_id)=($1,$2) AND p.partition_no=c.route/16`,
-          [routeOf(retained), retained, simplified.join(',')],
+          [routeOf(retained), retained, bilingual.join(',')],
         )
       ).rowCount,
     ).toBe(1);
     const legacy = await publicationVersion(retained);
-    expect((await readPublishedBookCards(fixture.pool, [retained], simplified)).size).toBe(0);
+    expect((await readPublishedBookCards(fixture.pool, [retained], bilingual)).size).toBe(0);
+    expect((await readPublishedBookCards(fixture.pool, [retained], simplified)).size).toBe(1);
     expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
+    const legacyDetail = await detail(retained);
+    expect(legacyDetail.response.status).toBe(200);
+    expect(legacyDetail.reconstructed).toBeGreaterThan(0);
     await warm();
     await warm();
     const refreshed = await publicationVersion(retained);
     expect(refreshed?.position).toBe(legacy?.position);
     expect(refreshed?.incarnation).not.toBe(legacy?.incarnation);
     expect(
-      (await readPublishedBookCards(fixture.pool, [retained], simplified)).get(retained)?.summary.label?.value,
-    ).toBe('简体书名');
+      (await readPublishedBookCards(fixture.pool, [retained], bilingual)).get(retained)?.summary.label?.value,
+    ).toBe('繁體書名');
+    const refreshedDetail = await detail(retained);
+    expect(refreshedDetail.response).toEqual(legacyDetail.response);
+    expect(refreshedDetail.published).toBe(1);
+    expect(refreshedDetail.reconstructed).toBe(0);
     await warm();
     await warm();
     expect(await publicationVersion(retained)).toEqual(refreshed);
