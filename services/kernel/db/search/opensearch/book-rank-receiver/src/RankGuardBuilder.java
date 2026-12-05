@@ -212,7 +212,8 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
                 boundary.refuse();
                 throw RankGrantGate.refuse("scoring_reader_changed", RestStatus.CONFLICT);
             }
-            if (reader.leaves().size() > 64 || new PostingBound(reader, limit + 1).of(rank) > limit) {
+            if (reader.leaves().size() > 64 || (new PostingBound(reader, limit + 1).of(rank) > limit
+                    && !BookTagPostingBound.within(reader, rank, limit))) {
                 boundary.refuse();
                 throw new IllegalArgumentException("rezics_rank_guard_refused");
             }

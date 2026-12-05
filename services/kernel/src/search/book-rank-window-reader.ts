@@ -216,7 +216,7 @@ export function createBookRankWindowReader(
     const confirmedCut =
       saved?.stableCut ?? (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined);
 
-    // The pre-score guard bounds the title postings before Book predicates can narrow the hits.
+    // The native guard must bound the complete raw ranked window before scoring.
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
     let verification: { attempt: string; requestDigest: string } | undefined;
     let hits: readonly DiscoveryEngineHit[];

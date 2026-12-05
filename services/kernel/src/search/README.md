@@ -2304,6 +2304,9 @@ attempt or an unverified error supplies no such authority.
 A signed window refusal also permits fallback when the native guard detects a changed scoring reader
 or cannot prove the window bound before releasing the scoring query. The receipt binds to the original
 native lease and the attempt remains charged.
+The guard can prove a sparse window from a required title posting and the union of the exact tag and
+tag overflow postings on the admitted reader. It checks the combined posting frequency before scanning
+document IDs. The released query keeps the original rank, word count predicate and matched evidence.
 
 The Book rank grant ledger binds a reservation to the published Book copy, current writer revision,
 scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
