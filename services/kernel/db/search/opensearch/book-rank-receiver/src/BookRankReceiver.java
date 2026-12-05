@@ -105,6 +105,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     private final Map<String, IndexShard> localPrimaries = new ConcurrentHashMap<>();
     private static final Map<IndexReader.CacheKey, String> readerStamps = new IdentityHashMap<>();
     private ThreadContext context;
+    private RankReceiverLifetimeLock lifetime;
 
     private static byte[] configuredKey(String name) {
         String value = System.getenv(name);
@@ -129,7 +130,11 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         ScriptService scripts, NamedXContentRegistry xcontent, Environment environment, NodeEnvironment node,
         NamedWriteableRegistry writeables, IndexNameExpressionResolver resolver, Supplier<RepositoriesService> repositories
     ) {
-        if (enabled) context = pool.getThreadContext();
+        if (enabled) {
+            context = pool.getThreadContext();
+            if ("single-node".equals(environment.settings().get("discovery.type")))
+                lifetime = RankReceiverLifetimeLock.configured(UUID.fromString(boot));
+        }
         return List.of();
     }
 
@@ -374,7 +379,8 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 new Route(RestRequest.Method.GET, PATH + "/boot"),
                 new Route(RestRequest.Method.POST, PATH + "/capture_reader"),
                 new Route(RestRequest.Method.POST, PATH + "/activate_reserved"),
-                new Route(RestRequest.Method.POST, PATH + "/fence_reserved")
+                new Route(RestRequest.Method.POST, PATH + "/fence_reserved"),
+                new Route(RestRequest.Method.POST, PATH + "/fence_terminated")
             );
         }
 
@@ -391,6 +397,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 return channel -> {
                     var captured = new java.util.HashMap<>(captureReader(name, uuid));
                     captured.put("nonce", nonce);
+                    if (lifetime != null) captured.put("lifetime", lifetime.tenure().domain().wire());
                     try (var body = JsonXContent.contentBuilder()) {
                         body.map(captured);
                         sendSigned(channel, "reader_capture", body);
@@ -415,8 +422,46 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 var fence = label(claims, "fence");
                 return channel -> signedReply(channel, "fence_receipt", grant, fence, gate.sealReserved(grant, fence));
             }
+            if (kind.equals("fence_terminated")) {
+                requireKeys(claims, "boot", "previous_boot", "id", "epoch", "index", "index_uuid", "allocation", "cut",
+                    "reader", "slots", "active", "expires", "fence", "nonce", "capture_claims", "capture_mac");
+                var grant = grant(claims, id, epoch);
+                String oldBoot = canonicalUuid(claims.get("previous_boot"));
+                String fence = canonicalUuid(claims.get("fence"));
+                String nonce = canonicalUuid(claims.get("nonce"));
+                String domain = terminatedPredecessor(claims, oldBoot, grant);
+                return channel -> {
+                    try (var body = JsonXContent.contentBuilder()) {
+                        grantReceipt(body, oldBoot, grant, fence)
+                            .field("successor_boot", boot).field("lifetime", domain).field("nonce", nonce)
+                            .field("mode", "drained").field("active", 0).field("readers", 0)
+                            .field("waiting", 0).field("uncertain", 0).endObject();
+                        sendSigned(channel, "termination_receipt", body);
+                    }
+                };
+            }
             throw refuse("unknown_operation", RestStatus.BAD_REQUEST);
         }
+    }
+
+    private String terminatedPredecessor(Map<String, Object> request, String oldBoot, RankGrantGate.Grant grant)
+            throws IOException {
+        if (lifetime == null) throw refuse("unproved_receiver_termination", RestStatus.CONFLICT);
+        String capture = label(request, "capture_claims", 8192);
+        byte[] mac;
+        try { mac = HEX.parseHex(label(request, "capture_mac", 64)); }
+        catch (IllegalArgumentException error) { throw refuse("invalid_capture_receipt", RestStatus.FORBIDDEN); }
+        if (!MessageDigest.isEqual(mac, signature(receiptKey, "reader_capture\n" + capture)))
+            throw refuse("invalid_capture_receipt", RestStatus.FORBIDDEN);
+        var old = map(capture);
+        requireKeys(old, "boot", "index", "index_uuid", "reader", "history_uuid", "nonce", "lifetime");
+        String domain = label(old, "lifetime");
+        if (!oldBoot.equals(old.get("boot")) || !grant.index().equals(old.get("index"))
+                || !grant.indexUuid().equals(old.get("index_uuid")) || !grant.reader().equals(old.get("reader"))
+                || !lifetime.excludes(new RankReceiverLifetimeLock.Tenure(
+                    RankReceiverLifetimeLock.Domain.parse(domain), UUID.fromString(oldBoot))))
+            throw refuse("unproved_receiver_termination", RestStatus.CONFLICT);
+        return domain;
     }
 
     private final class Rank extends BaseRestHandler {
@@ -615,13 +660,18 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         channel.sendResponse(response);
     }
 
+    private static XContentBuilder grantReceipt(XContentBuilder body, String ownerBoot, RankGrantGate.Grant grant, String fence)
+            throws IOException {
+        return body.startObject().field("boot", ownerBoot).field("id", grant.id()).field("epoch", grant.epoch())
+            .field("index", grant.index()).field("index_uuid", grant.indexUuid()).field("allocation", grant.allocation())
+            .field("cut", grant.cut()).field("reader", grant.reader()).field("slots", grant.slots()).field("limit", grant.activeLimit())
+            .field("expires", grant.expires()).field("fence", fence);
+    }
+
     private void signedReply(RestChannel channel, String kind, RankGrantGate.Grant grant, String fence, RankGrantGate.State state)
             throws IOException {
         try (var body = JsonXContent.contentBuilder()) {
-            body.startObject().field("boot", boot).field("id", grant.id()).field("epoch", grant.epoch())
-                .field("index", grant.index()).field("index_uuid", grant.indexUuid()).field("allocation", grant.allocation())
-                .field("cut", grant.cut()).field("reader", grant.reader()).field("slots", grant.slots()).field("limit", grant.activeLimit())
-                .field("expires", grant.expires()).field("fence", fence).field("mode", state.mode())
+            grantReceipt(body, boot, grant, fence).field("mode", state.mode())
                 .field("spent", state.spent()).field("active", state.active()).field("readers", state.readers())
                 .field("waiting", state.waiting()).field("uncertain", state.uncertain()).endObject();
             sendSigned(channel, kind, body);

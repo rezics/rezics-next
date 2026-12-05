@@ -2301,12 +2301,24 @@ The Book rank grant ledger binds a reservation to the published Book copy, curre
 scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
 initial issuance path requires an empty erasure history. Search ACK checks the ledger independently
 of worker progress, including reservations whose activation response was lost. The receiver's
-original signed fence token and drained receipt settle custody. Expiry prevents new admissions but
-does not settle an existing reader. The default worker can serve Book through the ordinary PIT path.
+original signed fence token and drained receipt settle custody. A verified process-termination receipt
+can settle the same fence. Expiry prevents new admissions. The default worker serves Book through
+the ordinary PIT path.
 The trusted Search receiver client verifies receipt signatures before handing them to the ledger.
 After the first grant, schema changes preserve the ledger and issuer epoch through forward migrations.
 Enabling shared grants requires affinity to the exact receiver, recovery of old-process custody and
 an independently qualified scorer before issuing against a post-erasure Discovery copy.
+
+Same-host termination requires a single-node Linux x86-64 receiver. Its supervisor keeps one
+nonreplaceable host-local lock file mounted read-only at `/run/rezics-book-rank.lock` for the lifetime
+of the installation. It supplies `REZICS_BOOK_RANK_LIFETIME_DOMAIN` as the host boot UUID, device
+and inode in colon-delimited form. Keep that file outside index restores and VM cloning. A receiver
+captures the domain only after it acquires the exclusive lock. When the original grant's receiver
+has exited, the successor can acquire the same lock and sign a distinct receipt for the exact old
+grant, boot and persisted fence. Both processes must use the same signing authority and pinned
+domain. Host reboot, host replacement and earlier captures without lock evidence require independent
+retirement authority. The image grants the plugin startup reads of the lock and the required procfs
+identity files.
 
 An opt-in allocation after settled erasure records its attempt and restore lineage before the physical
 create. The index metadata echoes that attempt so the worker can recover an exact lost create reply.

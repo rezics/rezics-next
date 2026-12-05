@@ -26,6 +26,7 @@ export function searchImageTag(context = imageDirectory): string {
   const paths = [
     'Dockerfile',
     'book-rank-receiver/plugin-descriptor.properties',
+    'book-rank-receiver/plugin-security.policy',
     ...readdirSync(resolve(context, sources))
       .filter((name) => name.endsWith('.java'))
       .sort()

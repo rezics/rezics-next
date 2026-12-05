@@ -51,16 +51,18 @@ import {
 import { databaseRunArgs } from '../services/kernel/scripts/database.ts';
 import { searchImageTag, searchRunArgs } from '../services/kernel/scripts/search.ts';
 
-test('search image identity follows receiver sources and descriptor', async () => {
+test('search image identity follows receiver sources, descriptor and permissions', async () => {
   const context = await mkdtemp(join(import.meta.dir, '../.temp/search-image-'));
   const receiver = join(context, 'book-rank-receiver');
   const sources = join(receiver, 'src');
   const descriptor = join(receiver, 'plugin-descriptor.properties');
+  const policy = join(receiver, 'plugin-security.policy');
   const java = join(sources, 'Rank.java');
   try {
     await mkdir(sources, { recursive: true });
     await writeFile(join(context, 'Dockerfile'), 'FROM fixed-base');
     await writeFile(descriptor, 'version=1');
+    await writeFile(policy, 'grant {};');
     await writeFile(java, 'class Rank {}');
     const first = searchImageTag(context);
     expect(searchImageTag(context)).toBe(first);
@@ -70,8 +72,11 @@ test('search image identity follows receiver sources and descriptor', async () =
     await writeFile(descriptor, 'version=2');
     const afterDescriptor = searchImageTag(context);
     expect(afterDescriptor).not.toBe(afterSource);
+    await writeFile(policy, 'grant { permission java.io.FilePermission "/run/rezics-book-rank.lock", "read"; };');
+    const afterPolicy = searchImageTag(context);
+    expect(afterPolicy).not.toBe(afterDescriptor);
     await writeFile(join(sources, 'Reader.java'), 'class Reader {}');
-    expect(searchImageTag(context)).not.toBe(afterDescriptor);
+    expect(searchImageTag(context)).not.toBe(afterPolicy);
   } finally {
     await rm(context, { recursive: true, force: true });
   }

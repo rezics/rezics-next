@@ -140,7 +140,7 @@ const currentGrant = `FROM search.book_rank_grant g
 /** Retry the original reservation after an uncertain activation or publication commit response. */
 export async function activateBookRankGrant(
   pool: Pool,
-  receiver: BookRankReceiver,
+  receiver: Pick<BookRankReceiver, 'activate'>,
   id: string | undefined,
   context: BookRankReceiverContext,
 ): Promise<boolean> {
@@ -171,17 +171,17 @@ export async function activateBookRankGrant(
   });
 }
 
-/** An expired or possibly activated grant stays in custody until the original receiver drains it. */
+/** Keep the exact grant until its receiver drains or its process termination is proved. */
 export async function retireBookRankGrant(
   pool: Pool,
-  receiver: Pick<BookRankReceiver, 'fence'> | undefined,
+  receiver: Pick<BookRankReceiver, 'fence' | 'fenceTerminated'> | undefined,
   context: BookRankReceiverContext,
 ): Promise<'clear' | 'pending' | 'retired'> {
   const outstanding = await durableWrite(pool, context, async (client) => {
     const {
       rows: [grant],
-    } = await client.query<BookRankGrant & { fence: string | null }>(
-      `SELECT ${grantColumns},g.fence FROM search.book_rank_grant g
+    } = await client.query<BookRankGrant & { fence: string | null; capture: unknown }>(
+      `SELECT ${grantColumns},g.fence,g.publication->'scorerReceipt' AS capture FROM search.book_rank_grant g
        JOIN search.book_rank_admission a ON a.singleton
        WHERE g.state<>'retired' AND (g.erasure_revision<a.erasure_revision OR g.expires<=$1 OR g.fence IS NOT NULL)
        ORDER BY g.epoch LIMIT 1 FOR UPDATE OF g`,
@@ -194,7 +194,9 @@ export async function retireBookRankGrant(
     return { ...grant, fence };
   });
   if (!outstanding) return 'clear';
-  const reply = await receiver?.fence(outstanding, outstanding.fence, context);
+  const reply =
+    (await receiver?.fence(outstanding, outstanding.fence, context)) ??
+    (await receiver?.fenceTerminated(outstanding, outstanding.fence, outstanding.capture, context));
   if (reply?.mode !== 'drained') return 'pending';
   return durableWrite(pool, context, async (client) => {
     const stored = await client.query(

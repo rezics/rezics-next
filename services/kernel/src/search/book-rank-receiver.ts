@@ -23,6 +23,7 @@ type Capture = Readonly<{
   index: string;
   indexUuid: string;
   history: string;
+  lifetime?: string;
   receipt: Readonly<{ claims: string; mac: string }>;
 }>;
 type RankPermit = Pick<BookRankGrant, 'boot' | 'id' | 'epoch' | 'index' | 'expires'> &
@@ -47,6 +48,12 @@ export type BookRankReceiver = Readonly<{
     fence: string,
     context: BookRankReceiverContext,
   ): Promise<SignedBookRankReceipt<'fence', 'pending' | 'drained'> | undefined>;
+  fenceTerminated(
+    grant: BookRankGrant,
+    fence: string,
+    predecessorCapture: unknown,
+    context: BookRankReceiverContext,
+  ): Promise<SignedBookRankReceipt<'termination', 'drained'> | undefined>;
   rank(permit: RankPermit, context: BookRankReceiverContext): Promise<unknown>;
 }>;
 
@@ -54,6 +61,9 @@ const prefix = '/_rezics_book_rank/';
 const indexName = /^[a-z0-9][a-z0-9-]{0,124}-discovery-g[1-9][0-9]{0,14}$/;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const historyUuid = /^[A-Za-z0-9_-]{1,128}$/;
+const lifetimeDomain = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:(?:0|[1-9][0-9]{0,19}):[1-9][0-9]{0,19}$/;
+const captureFields = ['boot', 'index', 'index_uuid', 'nonce', 'reader', 'history_uuid'] as const;
+const boundCaptureFields = [...captureFields, 'lifetime'] as const;
 const maxControlBytes = 32 * 1024;
 const maxRankBytes = 128 * 1024;
 
@@ -165,16 +175,8 @@ export function createBookRankReceiver(
     };
   }
 
-  async function control(purpose: string, receipt: string, value: object, context: BookRankReceiverContext) {
-    const response = await engine.request('POST', prefix + purpose, sign(purpose, value), {
-      timeoutMs: timeLeft(context),
-      ...(context.signal && { signal: context.signal }),
-      maxResponseBytes: maxControlBytes,
-    });
-    timeLeft(context);
-    const envelope = response.body;
-    if (response.status !== 200 || !fields(envelope, ['claims', 'mac']) || !label(envelope.claims, maxControlBytes))
-      return;
+  function verifyEnvelope(envelope: unknown, receipt: string) {
+    if (!fields(envelope, ['claims', 'mac']) || !label(envelope.claims, maxControlBytes)) return;
     const mac = createHmac('sha256', receiptKey)
       .update(receipt + '\n')
       .update(envelope.claims)
@@ -184,18 +186,33 @@ export function createBookRankReceiver(
     return { claims, mac: signature, parsed: JSON.parse(claims) as unknown };
   }
 
+  async function receiverBoot(context: BookRankReceiverContext) {
+    const response = await engine.request('GET', prefix + 'boot', undefined, {
+      timeoutMs: timeLeft(context),
+      ...(context.signal && { signal: context.signal }),
+      maxResponseBytes: maxControlBytes,
+    });
+    if (response.status !== 200 || !fields(response.body, ['boot'])) return;
+    const { boot } = response.body;
+    if (typeof boot === 'string' && uuid.test(boot)) return boot;
+  }
+
+  async function control(purpose: string, receipt: string, value: object, context: BookRankReceiverContext) {
+    const response = await engine.request('POST', prefix + purpose, sign(purpose, value), {
+      timeoutMs: timeLeft(context),
+      ...(context.signal && { signal: context.signal }),
+      maxResponseBytes: maxControlBytes,
+    });
+    timeLeft(context);
+    if (response.status === 200) return verifyEnvelope(response.body, receipt);
+  }
+
   return {
     async capture({ index, indexUuid }, context) {
       if (!indexName.test(index) || !label(indexUuid)) return;
       try {
-        const response = await engine.request('GET', prefix + 'boot', undefined, {
-          timeoutMs: timeLeft(context),
-          ...(context.signal && { signal: context.signal }),
-          maxResponseBytes: maxControlBytes,
-        });
-        if (response.status !== 200 || !fields(response.body, ['boot'])) return;
-        const boot = response.body.boot;
-        if (typeof boot !== 'string' || !uuid.test(boot)) return;
+        const boot = await receiverBoot(context);
+        if (!boot) return;
         const nonce = randomUUID();
         const receipt = await control(
           'capture_reader',
@@ -206,7 +223,7 @@ export function createBookRankReceiver(
         const captured = receipt?.parsed;
         if (
           receipt &&
-          fields(captured, ['boot', 'index', 'index_uuid', 'nonce', 'reader', 'history_uuid']) &&
+          (fields(captured, captureFields) || fields(captured, boundCaptureFields)) &&
           captured.boot === boot &&
           captured.index === index &&
           captured.index_uuid === indexUuid &&
@@ -214,7 +231,9 @@ export function createBookRankReceiver(
           typeof captured.reader === 'string' &&
           uuid.test(captured.reader) &&
           typeof captured.history_uuid === 'string' &&
-          historyUuid.test(captured.history_uuid)
+          historyUuid.test(captured.history_uuid) &&
+          (!('lifetime' in captured) ||
+            (typeof captured.lifetime === 'string' && lifetimeDomain.test(captured.lifetime)))
         )
           return {
             boot,
@@ -222,6 +241,7 @@ export function createBookRankReceiver(
             index,
             indexUuid,
             history: captured.history_uuid,
+            ...(typeof captured.lifetime === 'string' && { lifetime: captured.lifetime }),
             receipt: { claims: receipt.claims, mac: receipt.mac },
           };
       } catch {
@@ -235,7 +255,7 @@ export function createBookRankReceiver(
         if (!receipt) return;
         const { parsed, claims, mac } = receipt;
         const mode = receiptMode(parsed, grant, null);
-        // Only fence_reserved returns a drain receipt bound to a retirement operation.
+        // Activation never acknowledges a stable retirement token.
         if (mode === 'drained' || (mode === 'active' && Date.now() < grant.expires))
           return { operation: 'activation', mode, claims, mac };
       } catch {
@@ -251,6 +271,65 @@ export function createBookRankReceiver(
         const { parsed, claims, mac } = receipt;
         const mode = receiptMode(parsed, grant, token);
         if (mode === 'drained' || mode === 'pending') return { operation: 'fence', mode, claims, mac };
+      } catch {
+        return;
+      }
+    },
+    async fenceTerminated(value, fence, predecessorCapture, context) {
+      if (!uuid.test(fence)) return;
+      try {
+        const grant = wireGrant(value);
+        const capture = verifyEnvelope(predecessorCapture, 'reader_capture');
+        const previous = capture?.parsed;
+        if (
+          !capture ||
+          !fields(previous, boundCaptureFields) ||
+          previous.boot !== grant.boot ||
+          previous.index !== grant.index ||
+          previous.index_uuid !== grant.index_uuid ||
+          previous.reader !== grant.reader ||
+          typeof previous.lifetime !== 'string' ||
+          !lifetimeDomain.test(previous.lifetime)
+        )
+          return;
+        const boot = await receiverBoot(context);
+        if (!boot || boot === grant.boot) return;
+        const nonce = randomUUID();
+        const receipt = await control(
+          'fence_terminated',
+          'termination_receipt',
+          {
+            ...grant,
+            previous_boot: grant.boot,
+            boot,
+            fence,
+            nonce,
+            capture_claims: capture.claims,
+            capture_mac: capture.mac,
+          },
+          context,
+        );
+        if (!receipt) return;
+        const { active: limit, ...identity } = grant;
+        const expected = {
+          ...identity,
+          limit,
+          fence,
+          mode: 'drained',
+          active: 0,
+          readers: 0,
+          waiting: 0,
+          uncertain: 0,
+          successor_boot: boot,
+          lifetime: previous.lifetime,
+          nonce,
+        };
+        const { parsed, claims, mac } = receipt;
+        if (
+          fields(parsed, Object.keys(expected)) &&
+          Object.entries(expected).every(([key, val]) => parsed[key] === val)
+        )
+          return { operation: 'termination', mode: 'drained', claims, mac };
       } catch {
         return;
       }

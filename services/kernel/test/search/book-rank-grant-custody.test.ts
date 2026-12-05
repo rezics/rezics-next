@@ -96,7 +96,11 @@ async function publishedBook(pool: Pool, prefix: string, state: 'ready' | 'alloc
   return { target, named, published };
 }
 
-function scorerFor({ target }: Awaited<ReturnType<typeof publishedBook>>, history = 'native-history') {
+function scorerFor(
+  { target }: Awaited<ReturnType<typeof publishedBook>>,
+  history = 'native-history',
+  lifetime?: string,
+) {
   const boot = randomUUID();
   const reader = randomUUID();
   const index = target.prefix + 'discovery-g' + target.generation;
@@ -107,11 +111,20 @@ function scorerFor({ target }: Awaited<ReturnType<typeof publishedBook>>, histor
     index_uuid: target.uuid,
     nonce: randomUUID(),
     history_uuid: history,
+    ...(lifetime && { lifetime }),
   });
   const mac = createHmac('sha256', keys.receipt)
     .update('reader_capture\n' + claims)
     .digest('hex');
-  return { boot, reader, index, indexUuid: target.uuid, history, receipt: { claims, mac } };
+  return {
+    boot,
+    reader,
+    index,
+    indexUuid: target.uuid,
+    history,
+    ...(lifetime && { lifetime }),
+    receipt: { claims, mac },
+  };
 }
 
 test('a committed Book grant survives lost activation and blocks Search acknowledgement until its signed drain', async () => {
@@ -488,18 +501,9 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
       accountRoute,
       account,
     ]);
-    const mustNotActivate: BookRankReceiver = {
+    const mustNotActivate: Pick<BookRankReceiver, 'activate'> = {
       async activate() {
         throw new Error('Changed erasure history must withhold before native activation');
-      },
-      async capture() {
-        throw new Error('Unexpected capture');
-      },
-      async fence() {
-        throw new Error('Unexpected fence');
-      },
-      async rank() {
-        throw new Error('Unexpected rank');
       },
     };
     expect(await activateBookRankGrant(pool, mustNotActivate, grant!.id, turn())).toBe(false);
@@ -507,6 +511,107 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
   } finally {
     await olderWriter.query('ROLLBACK').catch(() => {});
     olderWriter.release();
+    await pool.end();
+    await db.close();
+  }
+}, 30_000);
+
+test('a successor may retire the exact earlier grant with same-lifetime termination evidence', async () => {
+  const db = await openIsolatedDatabase();
+  const pool = new Pool({ connectionString: db.url });
+  const client = await pool.connect();
+  const successor = randomUUID();
+  const lifetime = randomUUID() + ':812:9';
+  const fences: string[] = [];
+  let oldReceipt: { claims: string; mac: string };
+  let change: Record<string, unknown> = {};
+  let receiptDomain = 'termination_receipt';
+  const engine = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === '/_rezics_book_rank/boot') return Response.json({ boot: successor });
+      if (path === '/_rezics_book_rank/fence_reserved') return Response.json({}, { status: 409 });
+      expect(path).toBe('/_rezics_book_rank/fence_terminated');
+      const wire = (await request.json()) as { claims: string; mac: string };
+      const {
+        previous_boot,
+        boot,
+        active: limit,
+        fence,
+        nonce,
+        capture_claims,
+        capture_mac,
+        ...tuple
+      } = JSON.parse(wire.claims);
+      expect(boot).toBe(successor);
+      expect(wire.mac).toBe(
+        createHmac('sha256', keys.request)
+          .update('fence_terminated\n' + wire.claims)
+          .digest('hex'),
+      );
+      expect({ claims: capture_claims, mac: capture_mac }).toEqual(oldReceipt);
+      fences.push(fence);
+      const claims = JSON.stringify({
+        ...tuple,
+        boot: previous_boot,
+        limit,
+        fence,
+        nonce,
+        lifetime,
+        successor_boot: boot,
+        mode: 'drained',
+        active: 0,
+        readers: 0,
+        waiting: 0,
+        uncertain: 0,
+        ...change,
+      });
+      const mac = createHmac('sha256', keys.receipt)
+        .update(receiptDomain + '\n' + claims)
+        .digest('hex');
+      return Response.json({ claims, mac });
+    },
+  });
+  try {
+    const selection = await publishedBook(pool, 'rank-termination-');
+    const scorer = scorerFor(selection, 'native-history', lifetime);
+    oldReceipt = scorer.receipt;
+    const reserve = reserveBookRankGrant(scorer, { slots: 4, active: 1, expires: Date.now() + 60_000 });
+    const grant = await reserve(client, selection);
+    expect(grant).toBeDefined();
+    const account = await erasedAccount(pool);
+    await tombstone(pool, account);
+    const receiver = createBookRankReceiver(createOpenSearch(engine.url.toString()), keys);
+    expect(
+      await receiver.fenceTerminated(grant!, randomUUID(), { ...oldReceipt, mac: '0'.repeat(64) }, turn()),
+    ).toBeUndefined();
+    expect(fences).toHaveLength(0);
+    for (change of [
+      { fence: randomUUID() },
+      { lifetime: randomUUID() + ':812:9' },
+      { successor_boot: scorer.boot },
+      { active: 1 },
+    ]) {
+      expect(await retireBookRankGrant(pool, receiver, turn())).toBe('pending');
+      await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
+    }
+    change = {};
+    receiptDomain = 'fence_receipt';
+    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('pending');
+    receiptDomain = 'termination_receipt';
+    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('retired');
+    expect(fences).toHaveLength(6);
+    expect(new Set(fences).size).toBe(1);
+    expect((await ack(pool, account)).rowCount).toBe(1);
+    const {
+      rows: [row],
+    } = await pool.query('SELECT state,drain_receipt FROM search.book_rank_grant WHERE id=$1', [grant!.id]);
+    expect(row).toMatchObject({ state: 'retired', drain_receipt: { operation: 'termination', mode: 'drained' } });
+  } finally {
+    engine.stop(true);
+    client.release();
     await pool.end();
     await db.close();
   }
