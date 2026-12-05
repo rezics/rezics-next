@@ -237,8 +237,7 @@ async function readRelationOwner(client: CommandTransaction, partition: number, 
   return owner;
 }
 
-const bookKeywordHeadersOnSnapshot = (partitionParameter: number) => `/* semantic:book-keyword:closing-headers */
-WITH owners AS MATERIALIZED (
+const relationHeadersOnSnapshot = (partitionParameter: number) => `WITH owners AS MATERIALIZED (
   SELECT partition_no AS "partitionNo",node,write_state AS "writeState",moved_to AS "movedTo",epoch,
          position::text AS position
   FROM core.partition WHERE partition_no=ANY($${partitionParameter}::integer[])
@@ -248,6 +247,33 @@ WITH owners AS MATERIALIZED (
 SELECT coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM owners o),'[]'::jsonb) AS owners,
        coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM headers h JOIN owners o
          ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'),'[]'::jsonb) AS subjects`;
+
+async function readRelationHeadersOnSnapshot(
+  tx: CommandTransaction,
+  subjects: readonly { id: string; route: number }[],
+  homes: readonly number[],
+  purpose: 'book-keyword' | 'source',
+) {
+  const operands = readSubjects['~standard'].query.encode({
+    partition_no: null,
+    routes: subjects.map(({ route }) => route),
+    subject_ids: subjects.map(({ id }) => id),
+  });
+  const {
+    rows: [observed],
+  } = await tx.query<{
+    owners: (Omit<Partition, 'position'> & { position: string })[];
+    subjects: SourceSubject[];
+  }>({
+    name:
+      purpose === 'book-keyword'
+        ? 'semantic_search_book_keyword_closing_headers_v1'
+        : 'semantic_search_source_relation_headers_v1',
+    text: `/* semantic:${purpose}:closing-headers */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
+    values: [...operands, homes],
+  });
+  return observed;
+}
 
 async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly string[], closing = false) {
   // Keep every cached row tied to the current transaction. Foreign identities
@@ -262,23 +288,7 @@ async function readBookKeywordHeaders(phase: BookKeywordSnapshot, ids: readonly 
   if (closing && phase.subjects.size === 0) {
     // This phase owns the caller's closing snapshot. Read the native headers
     // and their home gates together while retaining exact missing identities.
-    const operands = [
-      ...readSubjects['~standard'].query.encode({
-        partition_no: null,
-        routes: subjects.map(({ route }) => route),
-        subject_ids: subjects.map(({ id }) => id),
-      }),
-    ];
-    const {
-      rows: [observed],
-    } = await phase.tx.query<{
-      owners: (Omit<Partition, 'position'> & { position: string })[];
-      subjects: SourceSubject[];
-    }>({
-      name: 'semantic_search_book_keyword_closing_headers_v1',
-      text: bookKeywordHeadersOnSnapshot(operands.length + 1),
-      values: [...operands, [...homes]],
-    });
+    const observed = await readRelationHeadersOnSnapshot(phase.tx, subjects, [...homes], 'book-keyword');
     if (!observed) return;
     for (const owner of observed.owners)
       phase.owners.set(owner.partitionNo, { ...owner, position: BigInt(owner.position) });
@@ -429,10 +439,23 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         groups.set(home, group);
       }
       pending = [];
+      // Ordinary Source disclosure reanchors the original and its relation targets
+      // after any source tuple reads. Read the bounded homes on one fresh snapshot.
+      const batched =
+        !snapshot && !observations && !reserveNative && groups.size > 1 && groups.size <= MAX_RELATION_FACET_PROBES
+          ? [...groups.values()].flat()
+          : undefined;
+      const headers =
+        batched && batched.length <= MAX_RELATION_FACET_PROBES
+          ? await inSearchSnapshot(pool, async (client) => {
+              const observed = await readRelationHeadersOnSnapshot(client, batched, [...groups.keys()], 'source');
+              return new Map(observed?.subjects.map((subject) => [subject.id, subject]));
+            })
+          : undefined;
       for (const [partition, group] of groups) {
         const unread = snapshot ? group.filter(({ id }) => !snapshot.subjects.has(id)) : group;
         let values: SourceSubject[] = [];
-        if (unread.length) {
+        if (!headers && unread.length) {
           reserveNative?.(4, unread.length);
           const parameters = {
             partition_no: partition,
@@ -450,7 +473,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           };
           values = snapshot ? await readSubjectsAt(snapshot.tx) : await inSearchSnapshot(pool, readSubjectsAt);
         }
-        const found = new Map(values.map((row) => [row.id, row]));
+        const found = headers ?? new Map(values.map((row) => [row.id, row]));
         for (const { id } of group) {
           const value = snapshot?.subjects.has(id) ? snapshot.subjects.get(id) : found.get(id);
           snapshot?.subjects.set(id, value ?? null);
