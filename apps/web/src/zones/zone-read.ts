@@ -5,6 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { ReadCredentialMode } from '../kernel/credential';
+import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { loadSubjectPage } from '../features/pages/subject-page-load';
 import type { SubjectPageData } from '../features/pages/page-model';
@@ -181,6 +182,7 @@ export async function readZonePage(
   let kernelSession = options.kernelSession;
   let restarted = false;
   const follow = options.followContinuations !== false;
+  const subjectTarget = 'subject' in request.target;
   for (let follows = 0; ;) {
     let result: Awaited<ReturnType<typeof zone.$readPage.post>>;
     try {
@@ -196,11 +198,14 @@ export async function readZonePage(
       if (cursor !== undefined) call.query = { cursor };
       if (headers !== undefined) call.headers = headers;
       result = await zone.$readPage.post(request, call);
-    } catch {
+    } catch (error) {
+      if (subjectTarget && isPlatformClosedError(error)) return { kind: 'missing' };
       return { kind: 'error' };
     }
     kernelSession = nextKernelSession(result.response, kernelSession);
     if (result.status === 404 || result.status === 401) return { kind: 'missing' };
+    if (subjectTarget && isPlatformClosedProblem(result.status, result.error?.value ?? result.data))
+      return { kind: 'missing' };
     if (result.status === 200 && result.data) {
       const received = receiveZonePage(result.data);
       if (!received) return { kind: 'error' };

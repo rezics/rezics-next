@@ -23,7 +23,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function route(prepareFixture: PreparePageFixture) {
+function route(prepareFixture: PreparePageFixture, path = '/check-in') {
   const prepare = () => {
     const releaseRequests = prepareStoryServerRequests();
     const releaseFixture = prepareFixture();
@@ -32,7 +32,7 @@ function route(prepareFixture: PreparePageFixture) {
       releaseRequests();
     };
   };
-  return () => <PageStory visitor="Signed In" credentialMode="session" path="/check-in" prepareFixture={prepare} />;
+  return () => <PageStory visitor="Signed In" credentialMode="session" path={path} prepareFixture={prepare} />;
 }
 
 function xpDelta(value: number) {
@@ -90,6 +90,7 @@ export const RecentXpActivity: Story = {
 };
 
 export const SiteAndSpace: Story = {
+  parameters: { admitted: ['checkin_global_xp', 'checkin_space_xp'] },
   render: route(prepareCheckInFixture('site-and-space')),
   play: async ({ canvas, userEvent }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
@@ -137,17 +138,16 @@ export const Denied: Story = {
 };
 
 export const SpaceXpNotGranted: Story = {
-  render: route(prepareCheckInFixture('attendance-only')),
-  play: async ({ canvas, userEvent }) => {
+  parameters: { admitted: ['checkin_global_xp'] },
+  render: route(prepareCheckInFixture('attendance-only'), `/check-in?space=${interfaceSpaceId}`),
+  play: async ({ canvas }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
     await expect(await global.findByRole('button', { name: m.checkin_history() })).toBeVisible();
-    await userEvent.selectOptions(
-      await canvas.findByRole('combobox', { name: m.checkin_space_label() }),
-      interfaceSpaceId,
-    );
     const space = within(await canvas.findByRole('region', { name: interfaceRealmTitle }));
-    await userEvent.click(await space.findByRole('button', { name: m.checkin_action() }));
-    await expect(await space.findByRole('button', { name: m.checkin_complete() })).toBeDisabled();
+    await expect(canvas.getByRole('combobox', { name: m.checkin_space_label() })).toHaveValue(interfaceSpaceId);
+    await expect(await canvas.findByRole('button', { name: m.checkin_next_spaces() })).toBeVisible();
+    await expect(await space.findByRole('button', { name: m.checkin_action() })).toBeEnabled();
+    await expect(space.queryByText(m.checkin_xp({ level: 1, xp: 0 }))).toBeNull();
     await expect(space.queryByRole('button', { name: m.checkin_claim() })).toBeNull();
     await expect(space.queryByRole('button', { name: m.checkin_history() })).toBeNull();
   },

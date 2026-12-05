@@ -1046,9 +1046,8 @@ export function advanceHostedPublicationActivationAuthority(
   );
 }
 
-/** Compare only recorded dependency homes and keep their row locks through the
- * descriptor/root/publication CAS, receipt, event and COMMIT. A stale vector
- * schedules a new authority pass without rebuilding the candidate. */
+/** Keep the recorded authority-home locks through the catalogue CAS, receipt,
+ * event and commit. A stale vector can restart only a current candidate. */
 export function activateHostedPublicationCandidate(
   deps: HostedPublicationActivationDependencies,
   actorInput: Actor,
@@ -1091,20 +1090,7 @@ export function activateHostedPublicationCandidate(
         tx as AccessClient,
         dependencies.rows.map((entry) => ({ home: entry.home_no, generation: entry.generation, epoch: entry.epoch })),
       );
-      if (!locked.matches) {
-        await tx.query(
-          `UPDATE content.hosted_publication_activation
-         SET state='restart',updated_at=transaction_timestamp()
-         WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
-          [route, catalogueId, stageId],
-        );
-        const restart = await readActivation(tx, route, catalogueId, stageId);
-        if (!restart) throw new HostedPublicationActivationConflictError();
-        return activationProgressEffect(progress(restart));
-      }
-
-      // Earlier passes could prove the catalogue via chapter consent. Check its native
-      // publication flags with the existing catalogue lock and retained authority locks.
+      // Restart is useful only while the locked catalogue still admits this exact selection.
       const current = (
         await tx.query<{ head_revision_id: string; publication_id: string | null; opening_published: boolean }>(
           `SELECT c.head_revision_id,c.publication_id,EXISTS (
@@ -1123,6 +1109,17 @@ export function activateHostedPublicationCandidate(
         current.publication_id !== row.expected_publication_id
       )
         throw new RevisionPreconditionError();
+      if (!locked.matches) {
+        await tx.query(
+          `UPDATE content.hosted_publication_activation
+         SET state='restart',updated_at=transaction_timestamp()
+         WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+          [route, catalogueId, stageId],
+        );
+        const restart = await readActivation(tx, route, catalogueId, stageId);
+        if (!restart) throw new HostedPublicationActivationConflictError();
+        return activationProgressEffect(progress(restart));
+      }
       if (!current.opening_published) throw new HostedPublicationActivationIneligibleError('catalogue_not_public');
 
       const activationSnapshot = {

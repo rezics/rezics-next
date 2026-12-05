@@ -1638,6 +1638,8 @@ About and permission-gated Settings views. Home merges only the admitted recent 
 bounded opening-post excerpts and the supplied public reply count. The Home board return opens Home. Categories uses
 admitted board rows and its ordinary cursor and focus return. Publications keeps its own page and focus. Bare links
 open Home. Existing shelf nodes and catalogue/schedule fragments select their matching views.
+When the recent discussion feed is empty and complete, a public Realm with an admitted published discussion Board
+offers a contextual Categories link. The chosen Board provides its own current participation advice.
 Join and Follow sign-in links on a readable Realm view use the current same-site address, including its
 view, query and fragment. Shelf continuation and publication returns retain their own admitted address.
 The carried Space title stays visible as route context. About and the Home sidebar display the same Realm description,
@@ -2759,8 +2761,10 @@ fixtures; these stories do not claim visual, browser or native completion.
   The shared presentation renderer applies the Zone's appearance tokens around the configured document. A subject link
   leaves the Zone and uses the subject's global URL.
 - **Closed source routes:** Zone subject targets, saved-scope and mounted-Collection reads, and source preparation are
-  not exposed by the web routes. Direct `/zones/<id>/subjects/<subjectId>` URLs are not found while those capabilities
-  remain closed. The header has no search box or scope control until the matching search capability is ready.
+  gated by native admission. For direct `/zones/<id>/subjects/<subjectId>` URLs and their views, Web presents the
+  native `403 platform_closed` decision as a concealed 404 without reading the Global Subject.
+  The global header can clear its contextual Zone scope. Zone search inputs and source operations require the
+  matching capability.
 - **Bound:** A static route reads its selected page once and does not enumerate other Zones, subjects, or Collections.
   Private and unknown Zones render the same not-found outcome to an anonymous reader. Current read-time withholding is
   reflected in the next page and metadata response; page reads use `private, no-store` so an authorized response cannot

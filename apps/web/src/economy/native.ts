@@ -52,9 +52,12 @@ function page(cursor?: string) {
 }
 
 /** Only the current account is used for discovery. Kernel applies scope and direct Economy admission. */
-async function admission(client: KernelClient, subject: string): Promise<EconomyAdmission> {
+async function admission(client: KernelClient, subject: string, signal?: AbortSignal): Promise<EconomyAdmission> {
   const response = resultData(
-    await client.viewerActions.post({ resources: [{ type: 'access.account', id: subject }] }, { fetch }),
+    await client.viewerActions.post(
+      { resources: [{ type: 'access.account', id: subject }] },
+      { fetch: signal ? { ...fetch, signal } : fetch },
+    ),
   );
   const owner = response.resources.find((resource) => resource.type === 'access.account' && resource.id === subject);
   const operations = new Set(
@@ -87,6 +90,19 @@ async function admission(client: KernelClient, subject: string): Promise<Economy
     place: operations.has('spot.place_order'),
     cancel: operations.has('spot.cancel_order'),
   };
+}
+
+export async function readEconomyMenuDestination(
+  client: KernelClient,
+  subject: string,
+  signal?: AbortSignal,
+): Promise<EconomyDestination | null> {
+  const { wallet, spot, items, auctions } = await admission(client, subject, signal);
+  if (wallet) return { kind: 'wallet', search: {} };
+  if (spot) return { kind: 'market', search: {} };
+  if (items) return { kind: 'market', search: { panel: 'items' } };
+  if (auctions) return { kind: 'market', search: { panel: 'auctions' } };
+  return null;
 }
 
 async function fundingAsset(client: KernelClient) {
@@ -142,12 +158,13 @@ async function spot(client: KernelClient, search: MarketSearch) {
 
 async function items(client: KernelClient, search: MarketSearch) {
   const market = client.economy.market;
+  const listingsReadAt = Date.now();
   const [listings, trades, selected] = await Promise.all([
     market.listings.get(page(search.listings)).then(resultData),
     market.trades.get(page(search.receipts)).then(resultData),
     search.receipt ? market.trades({ tradeId: search.receipt }).get({ fetch }).then(resultData) : null,
   ]);
-  return { listings, trades, selected };
+  return { listings, listingsReadAt, trades, selected };
 }
 
 function missingRecord(error: unknown) {

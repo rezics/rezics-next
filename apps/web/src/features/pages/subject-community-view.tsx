@@ -12,6 +12,7 @@ import {
   type BookReviewStarBand,
 } from '@rezics/composition';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { Byline } from '../../threads/byline';
@@ -43,6 +44,7 @@ import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectReviewRow } from './subject-review-row';
+import { rememberBookReviewReturn, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import {
   GLOBAL,
@@ -462,13 +464,26 @@ export function SubjectCommunityRegion({
       threads: region.threads.map(({ actions: _actions, viewerReaction: _viewerReaction, ...thread }) => thread),
     };
   }
+  const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const router = useRouter({ warn: false });
   const focused = useRef<EventTarget | null>(null);
   useLayoutEffect(() => {
     // A replacing page removes its focused card. Keep keyboard recovery at this region's stable heading.
     if (isDomElement(focused.current) && !focused.current.isConnected && document.activeElement === document.body)
       heading.current?.focus();
   }, [reading.key, reading.available]);
+  useLayoutEffect(() => {
+    if (!bookReviews || !paged || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
+    const target = restoreBookReviewReturn(currentHref, section.current, heading.current);
+    if (!target || !router) return;
+    const stop = router.subscribe('onRendered', ({ toLocation }) => {
+      if (toLocation.publicHref !== currentHref) return;
+      stop();
+      if (reading.isCurrent()) revealBookReviewReturn(target);
+    });
+    return stop;
+  }, [bookReviews, paged, currentHref, reading.key, reading.available, router]);
   const review = kind === 'review';
   const title =
     bookReviews && !paged
@@ -534,6 +549,7 @@ export function SubjectCommunityRegion({
   });
   return (
     <section
+      ref={section}
       id={communityRegionAnchor(id)}
       data-slot={review ? 'review-list' : 'thread-list'}
       data-state={state}
@@ -546,6 +562,11 @@ export function SubjectCommunityRegion({
         if (!reading.available || !reading.isCurrent() || (privateControl && !viewerActionsCurrent)) {
           event.preventDefault();
           event.stopPropagation();
+          return;
+        }
+        if (bookReviews && paged && currentHref && isDomElement(target)) {
+          const link = target.closest<HTMLAnchorElement>('a[data-book-review-return][href]');
+          if (link) rememberBookReviewReturn(currentHref, link, event.nativeEvent);
         }
       }}
       onFocusCapture={(event) => {
@@ -649,7 +670,9 @@ export function SubjectCommunityRegion({
       {threads.length > 0 && (
         <FeedRows key={reading.key} data-feed-has-next={!compact && next !== null}>
           {rows.map(({ thread, key }) => {
-            const threadHref = threadLocation(locale, thread);
+            const boardReturn =
+              bookReviews && returnTo ? communityBoardHref(locale, thread.boardId, returnTo) : undefined;
+            const threadHref = threadLocation(locale, thread, undefined, undefined, undefined, boardReturn);
             const reader = community?.reader ?? null;
             const interactions = (
               <SubjectCommunityInteractions

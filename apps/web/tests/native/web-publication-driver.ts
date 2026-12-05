@@ -4,7 +4,7 @@ import {
   seedPublicationSubjects,
   sitemapBookKeys,
 } from './web-publication-subjects';
-import { definedViews, pickText, type PresentationProfile } from '@rezics/composition';
+import { pickText, resolveCatalogueSubjectView, type PresentationProfile } from '@rezics/composition';
 import platformProfile from '@rezics/composition/profiles/platform.json' with { type: 'json' };
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { slug } from '@rezics/definitions/slug';
@@ -203,6 +203,7 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
   };
   let ownerReadInterrupted = false;
   let competingDate: (() => Promise<void>) | undefined;
+  let withdrawBook: (() => Promise<void>) | undefined;
   let provisioned:
     | {
         data: typeof import('../../../../specs/fixtures/web-publication.json');
@@ -330,6 +331,7 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
       `web-publication-driver-provision: fixture writes complete at ${Math.round(performance.now() - factoryStarted)}ms fixture-subjects=${created?.size ?? 0}`,
     );
     competingDate = seeded?.proposeCompetingDate;
+    withdrawBook = seeded?.withdrawSitemapBook;
 
     const urlFor = (key: string, locale = 'en') => {
       const subject = created?.get(key);
@@ -367,6 +369,25 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
         subject: subjectIds,
         ...community.nativeIds,
       };
+    // Use the installed profile and released page definitions to derive the authored
+    // Subject's views independently of the feed and its sitemap projection.
+    const subjectEntries = ({ id, type, labels }: { id: string; type: string; labels: Record<string, string> }) => {
+      const page = resolveCatalogueSubjectView(
+        platformProfile as PresentationProfile,
+        bundledRelease,
+        type,
+        'overview',
+      );
+      if (!page) throw new Error(`Publication fixture Subject ${id} has no overview`);
+      const lastmod = facts?.subjectTimes.get(id) ?? null;
+      return data.locales.flatMap((locale) => {
+        const path = subjectPath(id, pickText(labels, locale).text, locale);
+        return page.views.map((view) => ({
+          url: new URL(view === 'overview' ? path : `${path}/${view}`, origin).href,
+          lastmod,
+        }));
+      });
+    };
     const fixture: PublicationFixture = {
       releaseDigest: activeBody.digest,
       publicOrigin: origin,
@@ -409,6 +430,14 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
         return `${urlFor('person')}/works`;
       },
       searchZhHans: new URL('/zh-Hans/search?q=%E7%81%AF%E7%AC%BC%E6%A1%A3%E6%A1%88', origin).href,
+      get sitemapBook() {
+        const book = created?.get('book');
+        if (!book) throw new Error('Publication fixture is missing the sitemap Book');
+        return {
+          overviews: Object.fromEntries(data.locales.map((locale) => [locale, urlFor('book', locale)])),
+          urls: subjectEntries(book).map(({ url }) => url),
+        };
+      },
       get sitemap() {
         if (!community || !facts) throw new Error('Publication fixture is missing the sitemap inventory');
         const withContentTimes = (kind: 'board' | 'thread', times: Map<string, string>) => ({
@@ -419,22 +448,6 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
             return { url, lastmod };
           }),
         });
-        // The native fixture installs the platform profile. Derive the expected views from it
-        // and the authored type, independently of the Subject feed and its Web projection.
-        const subjectEntries = ({ id, type, labels }: { id: string; type: string; labels: Record<string, string> }) => {
-          const views = definedViews(platformProfile as PresentationProfile, {
-            type,
-            bases: bundledRelease.types[type]?.bases ?? [],
-          });
-          const lastmod = facts.subjectTimes.get(id) ?? null;
-          return data.locales.flatMap((locale) => {
-            const path = subjectPath(id, pickText(labels, locale).text, locale);
-            return views.map((view) => ({
-              url: new URL(view === 'overview' ? path : `${path}/${view}`, origin).href,
-              lastmod,
-            }));
-          });
-        };
         return {
           ...community.sitemap,
           agent: facts.agents.inventory,
@@ -607,6 +620,14 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
     provision,
     request,
     settle,
+    async withdrawSitemapBook() {
+      if (!withdrawBook) throw new Error('withdrawSitemapBook requires a provisioned fixture');
+      await withdrawBook();
+    },
+    async exportSitemap() {
+      if (!sitemapExportToken) throw new Error('exportSitemap requires a sitemap fixture');
+      await publishSitemap(performance.now() + 180_000);
+    },
     async proposeCompetingDate() {
       if (!competingDate) throw new Error('proposeCompetingDate requires a provisioned fixture');
       await competingDate();

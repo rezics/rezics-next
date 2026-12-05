@@ -14,6 +14,8 @@ export type SubjectPageData = {
   subject: string | null;
   /** The account an agent page is for, as the page read named it. */
   account?: { id: string; handle: string };
+  /** The verified public overview identity for a named account view. */
+  accountProfileSource?: Record<string, unknown>;
   context?: SelectedContext | undefined;
   /** The requested selector survives a native Global fallback without inventing Realm metadata. */
   requestedRealm?: string | undefined;

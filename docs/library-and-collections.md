@@ -49,6 +49,11 @@ subject while retaining each original fact and accepted pin; it unions independe
 holdings separate. Identity and row order never supply permission. Private owner-write order and identity/source
 currentness follow the [owner-query contract](library-owner-queries.md).
 
+After an explicit state save on a Book overview, the matching receipt and current released profile name the saved
+state. While the receipt belongs to the current reader and Subject and the reader can list Library entries, the
+result links to the first Tracked entries page filtered to that state. The ordinary Library view owns the returned
+page and its continuation.
+
 Decision: Copy conflict adoption keeps the incoming server Copy as inventory readback and the clean baseline; only the dirty draft merges local edits, and its next save uses the incoming revision.
 
 Personal notes and priority remain owner-local and revisioned; import evidence does not overwrite them without
@@ -822,6 +827,9 @@ and visibly announces that it restarted at page one.
 Decision: FULL Copies preserves each native copy row and its existing `subject` summary, and adds per-copy `context` with the current bounded Semantic facts; only a completeness-aware disclosed `schema:exampleOfWork` result may identify a work/edition association, dates retain their native calendar granularity, and context grants no copy action. Until Semantic supplies that result, the association is `unsupported` and the 65,536-byte context budget refuses the rich page as `unavailable` without truncating identities.
 Detail/edit return and page recovery keep that subject. Decision: changed drafts prompt before closure or internal
 navigation; an unresolved command allows only Stay until its exact intent resolves.
+An empty Edition inventory carries its admitted exact Subject summary into the fixed Copy draft. A successful create
+keeps that summary on the new row when the receipt matches the selected Edition. A receipt for a different
+canonical Edition still confirms the save. A withdrawn Edition supplies neither a title nor create choices.
 Decision: The received private Copies page compares at most four exact IDs and observed revisions, in native page
 order, using only supplied reading facts. Comparison stays inline, labels missing personal observations explicitly,
 retires changed or missing selections until deliberate reselection, and clears with the current private origin.
@@ -940,6 +948,10 @@ Signed-in readers use the anonymous route projection for this action. Each occur
 native order with its literal title and linked Subject identity, including the exact Edition when present. Clipboard delivery
 is explicit. A local failure retains those bytes for retry within the same mounted capture. The focused Web export case
 covers title escaping, repeated Edition links, session capture refusal, and terminal public disclosure loss.
+
+Public ItemList and Markdown exports save Edition links using the active interface locale and the exact Edition Subject
+ID. The existing ID-only Subject route checks current readability and opens the localized Edition Overview after a
+title change.
 
 Decision: Revision-zero export admission requires the current owner's native logical built-in identity in read provenance; complete bounded dynamic reads emit unique Subject URLs in native order without occurrence identifiers or notes, while larger prepared consumption remains held for the final Members and export interfaces.
 

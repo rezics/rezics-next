@@ -332,7 +332,18 @@ export function EditorTouchBar({
           aria-label={labels.toolbar}
           aria-orientation="horizontal"
           data-slot="editor-touch-bar"
-          style={docked ? { bottom: inset } : undefined}
+          style={
+            docked
+              ? {
+                  bottom: `max(${inset}px, var(--bottom-nav-height, 0px))`,
+                  // The shell's navigation height already includes its safe area.
+                  paddingBottom:
+                    inset === 0
+                      ? 'max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--bottom-nav-height, 0px)))'
+                      : undefined,
+                }
+              : undefined
+          }
           onKeyDown={moveFocus}
           onFocusCapture={() => onFocusChange(true)}
           onBlurCapture={(event) => {
@@ -342,7 +353,6 @@ export function EditorTouchBar({
           className={cn(
             'flex min-h-10 items-center bg-popover px-1.5 text-popover-foreground',
             docked ? 'fixed inset-x-0 z-40 border-t border-border' : 'rounded-lg border border-border',
-            docked && inset === 0 && 'pb-[env(safe-area-inset-bottom)]',
           )}
         >
           <div

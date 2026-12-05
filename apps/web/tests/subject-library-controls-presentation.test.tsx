@@ -369,6 +369,69 @@ async function resolveSearch(query = '') {
   );
 }
 
+test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
+  'Book shelf continuation retires after %s',
+  async (replacement) => {
+    props = { ...props, presentation: 'book' };
+    const start = {
+      ...baseline(),
+      entry: null,
+      stateOptions: [
+        { id: 'planned', label: { text: 'Planned', lang: 'en' } },
+        { id: 'completed', label: { text: 'Completed', lang: 'en' } },
+      ],
+    };
+    const result = () => host.querySelector('[data-slot="book-library-save-result"]');
+    const link = () => result()?.querySelector('a');
+    async function confirm(state: string) {
+      await act(async () => retained(host.querySelector('[data-entry-state-trigger]')).click());
+      const option = [...window.document.querySelectorAll('[role="option"]')].find((node) =>
+        node.textContent?.trim().includes(state),
+      );
+      expect(option).toBeDefined();
+      await act(async () => retained(option).click());
+      await click(m.library_entry_review_save());
+    }
+
+    await ready(start);
+    expect(link()).toBeUndefined();
+    await confirm('Planned');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.data).toMatchObject({ subjectId: subject.id, action: 'save', state: 'planned' });
+    expect(link()).toBeUndefined();
+    await act(async () =>
+      entries[0]!.resolve({
+        result: 'saved',
+        entry: { subjectId: subject.id, state: 'planned', revision: 1, incarnationId: id(10) },
+      }),
+    );
+    expect(result()?.querySelector('[role="status"]')?.textContent).toBe('Saved as Planned.');
+    expect(link()?.getAttribute('href')).toBe('/en/library?state=planned');
+    expect(link()?.textContent).toBe('Tracked entries · Planned');
+    expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
+    const successfulLink = link()!;
+    expect(successfulLink.classList.contains('min-h-11')).toBe(true);
+
+    if (replacement === 'uncertain save') {
+      await confirm('Completed');
+      expect(link()).toBeUndefined();
+      await act(async () => entries[1]!.resolve({ result: 'unavailable' }));
+      expect(link()).toBeUndefined();
+    } else if (replacement === 'lost permission') {
+      const key = scopedKey();
+      await act(async () => client.setQueryData(key, { subject: 'A', admitted: ['collections'] }));
+      expect(successfulLink.isConnected).toBe(false);
+      expect(link()).toBeUndefined();
+    } else {
+      await observe('B', baseline('B'));
+      expect(successfulLink.isConnected).toBe(false);
+      expect(link()).toBeUndefined();
+      await observe('A', baseline());
+      expect(link()).toBeUndefined();
+    }
+  },
+);
+
 test('Complete Collection names, native order, literal zero and exact button text survive render and focus without loading or writing', async () => {
   await ready();
   expect([entries.length, labels.length, pickers.length, prefixes.length]).toEqual([0, 0, 0, 0]);

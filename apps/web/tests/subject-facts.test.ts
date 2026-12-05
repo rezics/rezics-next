@@ -57,7 +57,7 @@ test('Edit a released subject profile with honest per-field proposal results thr
     expect(write.path).toBe(`/v1/subjects/${slot.id}/candidates`);
     expect(write.body).toEqual({ statement: sealed[index]!.command!.statement });
     expect(write.authorization).toBe('Bearer fixture');
-    expect(write.key).toBe(sealed[index]!.command!.key);
+    expect(write.key).toBe(JSON.stringify(sealed[index]!.command!.key));
     expect(slot.candidate.statement.references[0]!.parts).toMatchObject(drafts[index]!.statement.references[0]!.parts);
     const review = await slot.review.read(slot.address.property);
     if (!review.ok) throw new Error('Expected exact review');

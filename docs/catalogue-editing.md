@@ -993,10 +993,15 @@ requires an allowed observation for fresh creation; guest, refusal and unavailab
 released Book and BookSeries descriptors remain readable. It rechecks before the write, and native execution
 reauthorizes the command. Decision: Literary initial entry remains scalar-only; relation qualifiers stay in the existing
 post-creation relation editor. The form retains independent drafts across Type choices. Native rejection refreshes
-metadata while retaining the draft; uncertain delivery retains the exact command and key. The returned subject ID is
-reread before offering its canonical current-reader link, and the read must match the submitted ID and Type. A created
-identity with an unavailable reader is shown as created, with a separate read retry of that UUID, never another create.
-The existing publication entry after create is navigation only; it does not confer publication authority.
+metadata while retaining the draft. Uncertain delivery retains the exact command and key. A valid native 201
+acknowledges the exact identity and unlocks the publication entry while the first public read is still in flight.
+The same private response streams the result of that anonymous read with the native write session carried only to
+Kernel. The canonical reader link requires the exact returned ID and submitted Type. If the reader is unavailable
+or its response is interrupted, the form keeps the acknowledged ID and offers a separate read retry of that UUID.
+The publication entry is navigation only and its destination admits the selected work independently.
+The form load and each submission observe the active Definitions pointer independently. A Web isolate can reuse
+the last decoded immutable release body when its configured Kernel origin and the freshly observed digest match.
+A new release or a cold isolate reads the exact published body before validating the submitted item.
 
 Standalone Book and BookSeries creation reviews the exact prepared item before sealing: chosen Book versus BookSeries
 and its label language, every multilingual term and alias, and every admitted initial assertion with its qualifiers,
@@ -1329,6 +1334,13 @@ when creation is unavailable. Fresh creation still re-reads current eligibility,
 remains final. Decision: independently identified publication creation eligibility is the current Global Context
 `subject.create` viewer-action observation; a disclosed work cannot grant it, and guest is session-derived.
 Decision: a dirty independent publication visit uses the same window beforeunload protection as recipe composition; in-app leave still uses the router blocker.
+
+The Books complete-zero ISBN handoff enters `/{locale}/catalogue/publication?isbn={isbn13}`. The contributor
+chooses an existing Book explicitly. The receiver rereads that exact public Work and its current released profile.
+Only a released `bf:Instance` profile with an editable ISBN field admits the checksum-validated URL value as an
+editable initial fact. Sign-in returns to the same ISBN and retains a selected Work when present. The handoff
+supplies no reference, while independent identification, current create eligibility, review and submission still
+apply. An existing exact Edition takes its ordinary Identifier evidence path.
 
 The contributor enters multiple language rows with labels, descriptions and aliases using native initial-term
 semantics. Duplicate languages and invalid language or term input are explained before sealing. Rows keep a

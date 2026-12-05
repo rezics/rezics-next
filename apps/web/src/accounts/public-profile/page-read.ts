@@ -7,11 +7,12 @@ import {
   agentTitle,
   continueAgentList,
   formerHandleRedirect,
-  loadAgentPage,
+  loadAgentPages,
   pageProfile,
 } from '../../features/pages/agent';
 import { isRecord } from '../../features/pages/shared';
 import { viewIsPublic } from '../../features/pages/account-read';
+import { plannedAccountProfileSource } from '../../features/pages/account-profile-reading';
 import { subjectTabs } from '../../features/pages/views';
 import { readPageAuthors } from '../../identity/read';
 import { keepSearch } from '../../subject/subject-href';
@@ -76,11 +77,7 @@ export async function loadPublicAccountJourney(
   try {
     const [result, overview] = await publicAccountRead(
       client,
-      (client) =>
-        Promise.all([
-          loadAgentPage(client, handle, compositionView, locale),
-          compositionView ? loadAgentPage(client, handle, undefined, locale) : undefined,
-        ]),
+      (client) => loadAgentPages(client, handle, compositionView, locale),
       signal,
     );
     if (result.kind === 'missing' || overview?.kind === 'missing') {
@@ -145,12 +142,15 @@ export async function loadPublicAccountJourney(
         ? await publicAccountRead(client, (client) => continueAgentList(client, result.page, cursor), signal)
         : result.page;
     signal?.throwIfAborted();
+    const publicOverview = hideUnavailableOperatorIds(shown.page, shown.page.account.id);
+    const publicPage = hideUnavailableOperatorIds(page, shown.page.account.id);
+    const accountProfileSource = compositionView ? plannedAccountProfileSource(publicOverview) : undefined;
     return {
       kind: 'page' as const,
       view: (view ?? 'overview') as AccountView,
       handle,
-      page: hideUnavailableOperatorIds(page, shown.page.account.id),
-      overview: hideUnavailableOperatorIds(shown.page, shown.page.account.id),
+      page: accountProfileSource ? { ...publicPage, accountProfileSource } : publicPage,
+      overview: publicOverview,
       ...(operator ? { operator } : {}),
       ...(cursor ? { cursor } : {}),
       ...(view === 'realms' && profile ? { realms: await readPublicRealms(client, profile, cursor, signal) } : {}),

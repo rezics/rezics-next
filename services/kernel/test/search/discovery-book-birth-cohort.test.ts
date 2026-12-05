@@ -1,0 +1,294 @@
+import { test } from 'bun:test';
+import assert from 'node:assert/strict';
+import { withQueryAccounting } from '../../src/database/pool.ts';
+import { fixture } from '../semantic/support/public-filter-source.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import { subjectSource } from '../../src/semantic/search-source.ts';
+import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
+import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
+import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
+import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
+import { discoveryIndexName } from '../../src/search/indices.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
+
+test('a Book refresh cohort settles valid homes together and leaves a moved home pending', async () => {
+  const f = await fixture({ isolated: true });
+  const pool = f.db.pool;
+  const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
+  const consumer = 'book_cross_home_' + crypto.randomUUID().replaceAll('-', '');
+  const target = {
+    prefix: 'cross-book-' + crypto.randomUUID().slice(0, 8) + '-',
+    generation: 1,
+    uuid: crypto.randomUUID(),
+    incarnation: crypto.randomUUID(),
+  };
+  const index = discoveryIndexName(target.prefix, 1);
+  const canonical = discoveryIndexDefinition().mappings;
+  const mapping = { ...canonical, _meta: { ...canonical._meta, incarnation: target.incarnation } };
+  const parked = Promise.withResolvers<void>();
+  const refresh = Promise.withResolvers<void>();
+  const noRead = async (): Promise<never> => assert.fail('Unexpected owner read');
+  const running: Promise<unknown>[] = [];
+  try {
+    const homes = new Set<number>();
+    const books = [];
+    for (let i = 0; i < 3; i++) {
+      let receipt: string;
+      let home: number;
+      do {
+        receipt = crypto.randomUUID();
+        home = partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, receipt).route);
+      } while (homes.has(home % 4));
+      homes.add(home % 4);
+      const id = await f.create('schema:Book', {}, receipt);
+      assert.equal(partitionOf(routeOf(id)!), home);
+      const birth = await q(
+        "SELECT epoch,position::text FROM core.outbox WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.subject.created.v1'",
+        home,
+        id,
+      );
+      assert.equal(birth.rows.length, 1);
+      const through = BigInt(birth.rows[0].position);
+      const before = String(through - 1n);
+      await q(
+        'INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) VALUES($1,$2,$3,$4)',
+        home,
+        consumer,
+        through === 1n ? null : birth.rows[0].epoch,
+        before,
+      );
+      const batchEnd = (await q('SELECT position::text FROM core.partition WHERE partition_no=$1', home)).rows[0]
+        .position;
+      books.push({ home, id, before, through: String(batchEnd) });
+    }
+    await q(
+      "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds) VALUES($1,1,$2,$3,'active',ARRAY['schema:Book'])",
+      target.prefix,
+      target.uuid,
+      target.incarnation,
+    );
+    const readbacks: string[][] = [];
+    const stored = new Map<string, { _id: string; _index: string; _version: string; _source: unknown }>();
+    let refreshes = 0;
+    const search: OpenSearch = {
+      bulk: noRead,
+      async request<T>(method, path, body) {
+        if (method === 'GET' && path === '/' + index)
+          return {
+            status: 200,
+            body: {
+              [index]: {
+                mappings: mapping,
+                settings: { index: { uuid: target.uuid, number_of_shards: '1', number_of_replicas: '0' } },
+              },
+            } as T,
+          };
+        if (method === 'GET' && path === '/' + index + '/_mapping')
+          return { status: 200, body: { [index]: { mappings: mapping } } as T };
+        if (method === 'POST' && path === '/' + index + '/_refresh') {
+          refreshes++;
+          const locks = await q(
+            `SELECT pg_try_advisory_xact_lock(hashtext($1),home) AS clear
+            FROM unnest($2::integer[]) h(home)`,
+            index,
+            books.map(({ home }) => home),
+          );
+          assert.deepEqual(
+            locks.rows.map(({ clear }) => clear),
+            [true, true, true],
+          );
+          const generation = await q('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS clear', index);
+          assert.equal(generation.rows[0]?.clear, true);
+          await refresh.promise;
+          return { status: 200, body: { _shards: { total: 1, successful: 1, failed: 0 } } as T };
+        }
+        if (method === 'POST' && path === '/' + index + '/_analyze') {
+          const { text } = body as { text: string[] };
+          let offset = 0;
+          const tokens = text.map((name, position) => {
+            const token = {
+              token: name.toLowerCase(),
+              position,
+              start_offset: offset,
+              end_offset: offset + name.length,
+            };
+            offset += name.length + 1;
+            return token;
+          });
+          return { status: 200, body: { tokens } as T };
+        }
+        if (method === 'POST' && path === '/' + index + '/_search') {
+          const ids = (body as { query: { ids?: { values: string[] } } }).query.ids?.values;
+          if (ids) {
+            readbacks.push(ids);
+            const homeLocks = await q(
+              'SELECT home,pg_try_advisory_xact_lock(hashtext($1),home) AS clear FROM unnest($2::integer[]) h(home) ORDER BY home',
+              index,
+              books.map(({ home }) => home),
+            );
+            assert.deepEqual(
+              homeLocks.rows.map(({ clear }) => clear),
+              [false, false, false],
+            );
+          }
+          const hits = (ids ?? []).toReversed().map((id) => stored.get(id)!);
+          return {
+            status: 200,
+            body: {
+              timed_out: false,
+              _shards: { total: 1, successful: 1, failed: 0, skipped: 0 },
+              hits: { hits, total: { value: hits.length, relation: 'eq' } },
+            } as T,
+          };
+        }
+        return assert.fail('Unexpected Discovery request ' + method + ' ' + path);
+      },
+      async bulkRaw<T>(body: string) {
+        const [{ index: metadata }, document] = body
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line));
+        assert.equal(stored.has(metadata._id), false);
+        const hit = { _index: index, _id: metadata._id, _version: String(metadata.version), _source: document };
+        stored.set(metadata._id, hit);
+        if (document.id === books[0]!.id)
+          return {
+            errors: true,
+            items: [
+              {
+                index: {
+                  _index: index,
+                  _id: hit._id,
+                  status: 409,
+                  error: {
+                    type: 'version_conflict_engine_exception',
+                    reason: 'same version already applied',
+                    index,
+                    index_uuid: target.uuid,
+                    shard: '0',
+                  },
+                },
+              },
+            ],
+          } as T;
+        return {
+          errors: false,
+          items: [
+            {
+              index: {
+                _index: index,
+                _id: hit._id,
+                _version: hit._version,
+                status: 201,
+                result: 'created',
+                _seq_no: 1,
+                _primary_term: 1,
+                _shards: { total: 1, successful: 1, failed: 0 },
+              },
+            },
+          ],
+        } as T;
+      },
+    };
+    const registry = createDiscoveryRegistry({
+      release: f.meaning.release,
+      semantic: {
+        source: subjectSource(pool, f.config.routeKey),
+        hydrate: noRead,
+        icons: Object.fromEntries(Object.keys(f.meaning.release.types).map((kind) => [kind, 'book'])),
+      },
+      accounts: {
+        source: { read: noRead, count: noRead, page: noRead },
+        hydrate: noRead,
+        labels: { en: 'Accounts' },
+        icon: 'account',
+      },
+    });
+    const projection = createDiscoveryProjection({
+      pool,
+      search,
+      registry,
+      target,
+      listing: {
+        async read() {
+          return new Map();
+        },
+      },
+    });
+    const relay = createDiscoveryIndexer(pool, projection, consumer);
+    let waits = 0;
+    let copySettlements = 0;
+    for (const book of books) {
+      running.push(
+        withQueryAccounting(
+          {
+            connection: (dispatch) => dispatch(),
+            query(sql, _operands, dispatch) {
+              if (sql.includes('UPDATE search.discovery_copy c SET settled=true')) copySettlements++;
+              return dispatch();
+            },
+          },
+          () =>
+            withRelayTransportParking(
+              pool,
+              (send, phase) => {
+                if (phase !== 'visibility') return send();
+                if (++waits === books.length) parked.resolve();
+                return parked.promise.then(send);
+              },
+              () => relay.run(book.home),
+            ),
+        ),
+      );
+    }
+    const settled = Promise.allSettled(running);
+    await Promise.race([parked.promise, settled.then((value) => assert.fail(JSON.stringify(value)))]);
+    assert.equal(stored.size, 3);
+    const copies = () =>
+      q('SELECT source_id::text,settled,book_write_attempt FROM search.discovery_copy WHERE prefix=$1', target.prefix);
+    assert.equal((await copies()).rows.filter((copy) => !copy.settled && copy.book_write_attempt).length, 3);
+    const rotated = books[0]!;
+    const updated = await q(
+      'UPDATE search.discovery_copy SET book_write_attempt=gen_random_uuid() WHERE prefix=$1 AND source_id=$2',
+      target.prefix,
+      rotated.id,
+    );
+    assert.equal(updated.rowCount, 1);
+    refresh.resolve();
+    const outcomes = await settled;
+    assert.deepEqual(
+      outcomes.map(({ status }) => status),
+      ['rejected', 'fulfilled', 'fulfilled'],
+    );
+    assert.match(
+      String((outcomes[0] as PromiseRejectedResult).reason),
+      /(?:intent|Book copy) changed before settlement/,
+    );
+    for (const book of books) {
+      const checkpoint = await q(
+        'SELECT position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
+        book.home,
+        consumer,
+      );
+      assert.equal(checkpoint.rows[0]?.position, book === rotated ? book.before : book.through);
+    }
+    const finalCopies = new Map((await copies()).rows.map((copy) => [copy.source_id, copy.settled]));
+    assert.deepEqual(
+      books.map(({ id }) => finalCopies.get(id)),
+      [false, true, true],
+    );
+    assert.equal(refreshes, 1);
+    assert.deepEqual(
+      readbacks.map((ids) => ids.length),
+      [3],
+    );
+    assert.equal(copySettlements, 1, 'verified homes use one native copy settlement statement');
+  } finally {
+    parked.resolve();
+    refresh.resolve();
+    await Promise.allSettled(running);
+    await f.close();
+  }
+});

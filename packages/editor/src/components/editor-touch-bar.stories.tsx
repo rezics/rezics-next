@@ -155,6 +155,36 @@ export const KeepsFocus: Story = {
       expect(element).toHaveStyle({ position: 'fixed' });
       expect(element.firstElementChild).toHaveStyle({ flexWrap: 'nowrap', overflowX: 'auto' });
     });
+    expect(element).toHaveStyle({ bottom: '0px' });
+
+    const viewport = window.visualViewport!;
+    const previousHeight = Object.getOwnPropertyDescriptor(viewport, 'height');
+    const inset = 160;
+    const selectionBottom = () => window.getSelection()!.getRangeAt(0).getBoundingClientRect().bottom;
+    canvasElement.style.setProperty('--bottom-nav-height', '74px');
+    try {
+      // The shell clearance is inherited, including when hardware keys keep the keyboard inset at zero.
+      expect(element).toHaveStyle({ bottom: '74px' });
+      canvasElement.style.paddingTop = `${window.innerHeight - selectionBottom() - 100}px`;
+      expect(selectionBottom()).toBeGreaterThan(window.innerHeight - inset);
+      Object.defineProperty(viewport, 'height', {
+        configurable: true,
+        get: () => window.innerHeight - viewport.offsetTop - inset,
+      });
+      viewport.dispatchEvent(new Event('resize'));
+      await waitFor(() => {
+        expect(element).toHaveStyle({ bottom: `${inset}px` });
+        expect(selectionBottom() + 7).toBeLessThanOrEqual(element.getBoundingClientRect().top);
+      });
+    } finally {
+      if (previousHeight) Object.defineProperty(viewport, 'height', previousHeight);
+      else Reflect.deleteProperty(viewport, 'height');
+      canvasElement.style.removeProperty('--bottom-nav-height');
+      canvasElement.style.removeProperty('padding-top');
+      window.scrollTo(0, 0);
+      viewport.dispatchEvent(new Event('resize'));
+    }
+    await waitFor(() => expect(element).toHaveStyle({ bottom: '0px' }));
     await userEvent.click(italic);
     await waitFor(() => expect(checked(keepsFocus.latest.current)?.content?.[0]?.marks?.[0]?.type).toBe('italic'));
     expect(textbox).toHaveFocus();

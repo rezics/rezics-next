@@ -37,13 +37,14 @@ test('page composition binds the live CandidateValue surface', async () => {
   expect(renderToStaticMarkup(bound)).toBe(renderToStaticMarkup(live));
 });
 
-test('statement summary renders without constructing the editor view', async () => {
+test('the isolated statement summary shows the native publication date and its original citation', async () => {
   const { StatementSummary } = await import('../src/features/catalogue/statement-summary');
   const read = {
     release: {
       types: {},
       properties: {
         'schema:url': { datatype: 'url', labels: { en: 'URL' } },
+        'schema:datePublished': { datatype: 'time', labels: { en: 'Publication date' } },
       },
     },
     source: null,
@@ -52,15 +53,27 @@ test('statement summary renders without constructing the editor view', async () 
   const markup = renderToStaticMarkup(
     createElement(StatementSummary, {
       statement: {
-        property: { id: 'schema:url' },
-        value: { type: 'value', content: 'https://example.org/work' },
-        references: [{ parts: [] }],
+        property: { id: 'schema:datePublished' },
+        value: {
+          type: 'value',
+          content: {
+            time: '+1946-04-06T00:00:00Z',
+            precision: 11,
+            calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+          },
+        },
+        references: [
+          {
+            parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: 'https://example.org/work' } }],
+          },
+        ],
         rank: 'normal',
       },
       read,
       locale: 'en',
     }),
   );
-  expect(markup).toContain('schema:url');
+  expect(markup).toContain('schema:datePublished');
+  expect(markup).toContain('1946-04-06');
   expect(markup).toContain('https://example.org/work');
 });

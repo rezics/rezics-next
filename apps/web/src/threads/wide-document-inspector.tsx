@@ -50,6 +50,7 @@ type Props = ComponentProps<typeof DocumentBody> & {
   focusBoundaryRef: { readonly current: HTMLElement | null };
   disclosedSpoilers?: ReadonlySet<number>;
   isReadingCurrent?: () => boolean;
+  tableContextLabel?: string | undefined;
 };
 
 type PendingCopy = { text: string; operation: number };
@@ -74,6 +75,7 @@ function WideDocumentReadingVisit({
   focusBoundaryRef,
   disclosedSpoilers = noDisclosures,
   isReadingCurrent,
+  tableContextLabel,
   renderCodeBlock: callerCodeBlock,
   renderTable: callerTable,
   ...documentProps
@@ -85,9 +87,10 @@ function WideDocumentReadingVisit({
   );
   const descriptorsByOccurrence = useMemo(() => {
     const code = new Map<number, WideDocumentDescriptor>();
-    const table = new Map<number, WideDocumentDescriptor>();
+    const table = new Map<number, { descriptor: WideDocumentDescriptor; position: number }>();
     for (const descriptor of descriptors) {
-      (descriptor.kind === 'code' ? code : table).set(descriptor.occurrence, descriptor);
+      if (descriptor.kind === 'code') code.set(descriptor.occurrence, descriptor);
+      else table.set(descriptor.occurrence, { descriptor, position: table.size + 1 });
     }
     return { code, table };
   }, [descriptors]);
@@ -138,7 +141,7 @@ function WideDocumentReadingVisit({
     const current =
       active.kind === 'code'
         ? descriptorsByOccurrence.code.get(active.descriptor.occurrence)
-        : descriptorsByOccurrence.table.get(active.descriptor.occurrence);
+        : descriptorsByOccurrence.table.get(active.descriptor.occurrence)?.descriptor;
     if (!current || current.node !== active.descriptor.node) close();
   }, [active, close, descriptorsByOccurrence]);
 
@@ -232,10 +235,14 @@ function WideDocumentReadingVisit({
 
   const renderTable = useCallback(
     (node: DocumentNode, children: ReactNode, defaultContent: ReactNode, occurrence: number) => {
-      const descriptor = descriptorsByOccurrence.table.get(occurrence);
-      if (!descriptor) {
+      const table = descriptorsByOccurrence.table.get(occurrence);
+      if (!table) {
         return callerTable ? callerTable(node, children, defaultContent, occurrence) : defaultContent;
       }
+      const { descriptor, position } = table;
+      const regionLabel = tableContextLabel
+        ? `${tableContextLabel} · ${m.wide_document_table_title({}, { locale: readingLocale as never })} ${position.toLocaleString(readingLocale)}`
+        : undefined;
       return (
         <WideDocumentTable
           key={descriptor.order}
@@ -245,11 +252,12 @@ function WideDocumentReadingVisit({
           language={stringAttribute(node.attrs?.lang)}
           direction={textDirection(node.attrs?.dir)}
           locale={readingLocale}
+          regionLabel={regionLabel}
           onInspect={inspect}
         />
       );
     },
-    [callerTable, descriptorsByOccurrence, inspect, readingLocale],
+    [callerTable, descriptorsByOccurrence, inspect, readingLocale, tableContextLabel],
   );
 
   return (

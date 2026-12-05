@@ -38,6 +38,8 @@ function matches(value: CopiesCurrentRead | undefined, subject: string, address:
     sameCopiesAddress(value.requested, address) &&
     value.page?.signedIn &&
     value.page.subjectId === address.subjectId &&
+    (!value.page.selectedSubject ||
+      (value.page.inventoryState !== 'forbidden' && value.page.selectedSubject.id === address.subjectId)) &&
     (value.page.kind ?? null) === address.kind &&
     (value.page.status ?? null) === address.status &&
     value.page.location === address.location &&

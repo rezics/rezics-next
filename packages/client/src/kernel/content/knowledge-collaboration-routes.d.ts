@@ -20029,6 +20029,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canClear?: true;
                             };
                             400: Response | {
                                 type: unknown;

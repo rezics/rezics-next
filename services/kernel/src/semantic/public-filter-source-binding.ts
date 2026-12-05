@@ -58,6 +58,7 @@ import {
 import { publicFilterCreationConsumer } from './public-filter-creation-consumer.ts';
 import { mixedCreationPrefixHomes, readPublicFilterCreationPrefix } from './public-filter-creation-prefix.ts';
 import {
+  confirmPublicFilterRepairTerminal,
   publicFilterRepairPageRoot,
   readPublicFilterRepairVerification,
   readPublicFilterRepairVerificationTip,
@@ -3166,6 +3167,7 @@ export function createNativePublicFilterSourceBinding(
         covered: retained.covered,
         execution: retained.execution,
         cut,
+        custodyReceipt: retained,
         cost,
       };
     });
@@ -3177,7 +3179,7 @@ export function createNativePublicFilterSourceBinding(
   ): ReturnType<PublicFilterSourceBinding['join']> {
     const joined = await joinNativeCut(request, context, mode);
     if (joined.status !== 'joined') return joined;
-    const { cut: _cut, ...result } = joined;
+    const { cut: _cut, custodyReceipt: _custodyReceipt, ...result } = joined;
     return result;
   }
   function ownsSource(source: PublicFilterSource) {
@@ -3418,33 +3420,44 @@ export function createNativePublicFilterSourceBinding(
           );
           if (plans) return plans;
         }
-        // An installed definition resolves from the current Source owner and its exact retained input.
-        // First-time registration still reconciles a concurrent writer under the unique keys.
-        const [retained] = await nativeSourceQuery(db, lookupDefinition, definitionInput);
-        // The lookup checked current base custody; its already verified immutable body is reusable.
-        // Cold, copied and composite meanings still go through the release owner.
+        const [observed] = await nativeSourceQuery(db, lookupDefinition, definitionInput);
+        // An active Source can witness base custody even for a new capture. Copied
+        // releases and composite meanings still go through the release owner.
         const release =
-          retained?.base_present && hasVerifiedReleaseDigest(meaning.release, meaning.digest)
+          observed?.base_present && hasVerifiedReleaseDigest(meaning.release, meaning.digest)
             ? meaning.release
             : await readRelease(db, meaning.digest);
         if (!release || !isDeepStrictEqual(release, meaning.release) || Object.keys(release.types).length === 0)
           throw new BindingError('definition_missing');
-        if (retained) {
-          const definition = restoreDefinition(retained.read_definition, retained, release, ports.search);
+        if (observed?.read_definition != null) {
+          const { capture: storedCapture, dependency_keys: storedKeys } = observed;
+          if (storedCapture === null || storedKeys === null) throw new BindingError('binding_mismatch');
+          const definition = restoreDefinition(
+            observed.read_definition,
+            {
+              ...observed,
+              release_digest: meaning.digest,
+              capture: storedCapture,
+              dependency_keys: storedKeys,
+            },
+            release,
+            ports.search,
+          );
           freeze(definition);
           if (!readOnly) resolvedDefinitions.add(definition);
           return { status: 'resolved' as const, definition, cost };
         }
         if (readOnly) throw new BindingError('definition_missing');
-        const source = (await nativeSourceQuery(db, registerSource, { route_digest: routeDigest }))[0];
-        if (!source) throw new BindingError('owner_unavailable');
-        const definition = (
-          await nativeSourceQuery(db, defineSource, {
-            ...definitionInput,
-            source_id: source.source_id,
-            configuration: source.configuration,
-          })
-        )[0];
+        const define = async ({ source_id, configuration }: { source_id: string; configuration: string }) =>
+          (await nativeSourceQuery(db, defineSource, { ...definitionInput, source_id, configuration }))[0];
+        let definition = observed && (await define(observed));
+        if (!definition) {
+          // The guarded define can refuse a moved owner. Resolve it through the
+          // original native registration path only after a definite miss.
+          const source = (await nativeSourceQuery(db, registerSource, { route_digest: routeDigest }))[0];
+          if (!source) throw new BindingError('owner_unavailable');
+          definition = await define(source);
+        }
         if (!definition) throw new BindingError('configuration_changed');
         const native = await loadDefinition(definition.read_definition, db);
         freeze(native);
@@ -4141,8 +4154,9 @@ export function createNativePublicFilterSourceBinding(
   ) {
     const input = structuredClone(request),
       deadline = context.deadline;
-    const joined = await joinNative({ queried: input.queried, execution: input.execution }, { deadline }, 'repair');
-    if (joined.status !== 'joined') return joined;
+    const exact = await joinNativeCut({ queried: input.queried, execution: input.execution }, { deadline }, 'repair');
+    if (exact.status !== 'joined') return exact;
+    const { cut: _cut, custodyReceipt, ...joined } = exact;
     let ackAttempted = false;
     const result = await run({ deadline }, async (cost, db) => {
       addCost(cost, joined.cost);
@@ -4350,8 +4364,32 @@ export function createNativePublicFilterSourceBinding(
       let count = gap === -1 ? windows.length : gap;
       if (windows.length > 0 && count === 0) throw new BindingError('configuration_changed');
       if (batched) cost.candidates += before.length;
+      const originalTerminal =
+        mixedMaintenance && terminal.predecessor !== null && terminal.root !== null
+          ? { step: terminal.step, predecessor: terminal.predecessor, root: terminal.root }
+          : undefined;
       const readSettlement = () =>
-        ports.search.readRepairSettlement(pool, { queried: input.queried, execution: input.execution }, { deadline });
+        ports.search.readRepairSettlement(
+          pool,
+          {
+            queried: input.queried,
+            execution: input.execution,
+            ...(originalTerminal && {
+              retainedSourceTerminal: {
+                bootstrap: input.bootstrap,
+                step: originalTerminal.step,
+                predecessor: originalTerminal.predecessor,
+                initialCustody: custodyReceipt,
+                confirm: (client: Pick<Pool, 'query'>) =>
+                  confirmPublicFilterRepairTerminal(client, chain, originalTerminal, {
+                    ...cut.row,
+                    queried: input.queried.snapshot.observation,
+                  }),
+              },
+            }),
+          },
+          { deadline },
+        );
       const spent = publicationCost ? { ...publicationCost } : undefined;
       if (spent) {
         addCost(spent, cost);

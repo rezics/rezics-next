@@ -141,6 +141,22 @@ extra storage. Preserve each generation's code and asset identity.
 
 ### Falsifiable phone acceptance for the existing verifier
 
+Observe three independent facts: the usable incumbent, the update candidate and the worker actually controlling
+the reopened shell. Workbox Window maintains the compatible incumbent separately from a waiting candidate and
+reports candidate redundancy independently of a controller change. The Service Worker install algorithm leaves
+an existing registration in place when a candidate install rejects. A surviving active worker can still have
+an incomplete cache. [Workbox registration](https://github.com/GoogleChrome/workbox/blob/v7.4.0/packages/workbox-window/src/Workbox.ts#L126-L164) ·
+[Workbox lifecycle and controller events](https://github.com/GoogleChrome/workbox/blob/v7.4.0/packages/workbox-window/src/Workbox.ts#L454-L577) ·
+[Service Worker install algorithm](https://w3c.github.io/ServiceWorker/#installation-algorithm)
+
+The ordinary Studio page is outside `/studio-offline/`. In that visit, confirm the scoped active generation
+and its required cache. Open the actual bookmark in a fresh page under the worker scope and verify its worker
+response and controller. Switch the A and B scripts at the fixture HTTP origin and fail a required B asset
+there. Playwright cannot route requests for an updated service worker's main script. Keep an open A client
+as a separate successful-replacement control because premature `skipWaiting()` can interrupt its pending asset
+reads. [Playwright routing limitation](https://playwright.dev/docs/service-workers#routing-service-worker-requests-only) ·
+[Service worker lifecycle guidance](https://developer.chrome.com/docs/workbox/service-worker-lifecycle/)
+
 1. **Cold preparation and retry.** Use one ordinary eligible Studio draft and an isolated mobile browser
    profile. Under a slow link, unlock, edit a distinctive paragraph and wait for the actual local write
    acknowledgement. Hold one required shell asset during preparation. Interrupt the network on that asset

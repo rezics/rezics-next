@@ -600,7 +600,8 @@ export function knowledgeJourneyCopy() {
     publicationObserved: m.knowledge_publication_observed(),
     publicationLinks: m.knowledge_publication_links(),
     publicationHeading: m.knowledge_publication_heading(),
-    publicationSelected: m.knowledge_workspace_publication_selected(),
+    publishedRevision: m.knowledge_publication_revision(),
+    newerPrivateDraft: m.knowledge_publication_new_draft(),
     reviewWithdrawal: m.knowledge_publication_withdraw_review(),
     confirmWithdrawal: m.knowledge_publication_confirm_withdraw(),
     withdrawn: m.knowledge_publication_withdrawn(),
@@ -618,6 +619,5 @@ export function knowledgeJourneyCopy() {
     exactKind: m.knowledge_exact_kind(),
     notFound: m.knowledge_not_found(),
     privateDenied: m.knowledge_private_denied(),
-    privateNotFound: m.knowledge_private_not_found(),
   };
 }

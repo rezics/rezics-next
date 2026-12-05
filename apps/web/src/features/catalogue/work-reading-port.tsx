@@ -1,6 +1,7 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
 import { quantityPresentation } from '../../subject/quantity-presentation';
+import { timePresentation } from '../../subject/time-presentation';
 import { subjectHref } from '../../subject/load-subject';
 import { m } from '../../paraglide/messages.js';
 
@@ -87,7 +88,7 @@ function IsolatedWorkValue({ snak, related, locale, link: Link }: WorkReadingVal
     );
   }
   if (snak.property.data_type === 'time') {
-    return <span>{typeof content === 'string' ? content : m.candidate_value_unavailable({}, o)}</span>;
+    return <span>{typeof content === 'string' ? content : timePresentation(content, locale).text}</span>;
   }
   if (
     snak.property.data_type === 'monolingualtext' &&

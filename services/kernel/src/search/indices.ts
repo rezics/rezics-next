@@ -153,6 +153,7 @@ export type DiscoveryPhysicalIdentity = Readonly<{
   incarnation: string | null;
   calendarFormat: number | null;
   searchTextMapping?: unknown;
+  oneServingCopy?: true;
 }>;
 
 /** Read both native identity components from one physical index observation. */
@@ -160,20 +161,24 @@ async function readPhysicalSearchIdentity(
   search: OpenSearch,
   index: string,
   alias?: string,
-  options?: { work: SearchRequestWork; lexical?: boolean },
+  options?: { work?: SearchRequestWork; lexical?: boolean; servingCopies?: true },
 ): Promise<DiscoveryPhysicalIdentity | null> {
   let response: { status: number; body: unknown };
   try {
     // The alias, its sole physical target and both identity witnesses are observed together.
     const identity =
       '*.settings.index.uuid,*.mappings._meta.incarnation,*.mappings._meta.calendar_range_format,error,status';
-    const fields = options?.lexical
+    const identityFields = options?.lexical
       ? identity +
         ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'
       : identity;
+    const fields = options?.servingCopies
+      ? identityFields +
+        ',*.settings.index.number_of_shards,*.settings.index.number_of_replicas,*.settings.index.auto_expand_replicas'
+      : identityFields;
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
       query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
-      ...(options && { work: options.work }),
+      ...(options?.work && { work: options.work }),
     });
   } catch (error) {
     if (error instanceof OpenSearchError && error.status === 404) return null;
@@ -198,6 +203,12 @@ async function readPhysicalSearchIdentity(
   const properties = record(entry.mappings) ? entry.mappings.properties : undefined;
   return {
     ...(options?.lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
+    ...(options?.servingCopies &&
+      (settings.number_of_shards === '1' || settings.number_of_shards === 1) &&
+      (settings.number_of_replicas === '0' || settings.number_of_replicas === 0) &&
+      (settings.auto_expand_replicas === undefined ||
+        settings.auto_expand_replicas === 'false' ||
+        settings.auto_expand_replicas === false) && { oneServingCopy: true as const }),
     uuid: settings.uuid,
     incarnation: record(mapping) && typeof mapping.incarnation === 'string' ? mapping.incarnation : null,
     calendarFormat:
@@ -220,13 +231,27 @@ export async function discoveryPhysicalTargetMatches(
   target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>,
   mode: 'current' | 'historical' = 'current',
 ): Promise<boolean> {
-  const physical = await readDiscoveryPhysicalIdentity(search, discoveryIndexName(target.prefix, target.generation));
-  return (
-    physical?.uuid === target.uuid &&
+  return (await matchDiscoveryPhysicalTarget(search, target, mode)) !== null;
+}
+
+export async function matchDiscoveryPhysicalTarget(
+  search: OpenSearch,
+  target: Readonly<{ prefix: string; generation: number; uuid: string; incarnation: string }>,
+  mode: 'current' | 'historical' = 'current',
+  servingCopies?: true,
+): Promise<DiscoveryPhysicalIdentity | null> {
+  const physical = await readDiscoveryPhysicalIdentity(
+    search,
+    discoveryIndexName(target.prefix, target.generation),
+    undefined,
+    servingCopies && { servingCopies },
+  );
+  return physical?.uuid === target.uuid &&
     physical.incarnation === target.incarnation &&
     (physical.calendarFormat === CALENDAR_INDEX_FORMAT ||
       (mode === 'historical' && physical.calendarFormat === LEGACY_CALENDAR_INDEX_FORMAT))
-  );
+    ? physical
+    : null;
 }
 
 async function createIndex(

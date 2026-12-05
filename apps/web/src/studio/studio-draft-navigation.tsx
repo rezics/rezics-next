@@ -69,8 +69,7 @@ function DraftEntry({
         variant="ghost"
         className="studio-navigation-row min-w-0 max-w-full"
         aria-current={active ? 'page' : undefined}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-status`}
+        aria-labelledby={`${id}-title ${id}-status`}
         disabled={disabled || document.openable === false}
         onClick={() => onOpen(document.postId)}
       >
@@ -78,7 +77,7 @@ function DraftEntry({
         <span className="studio-navigation-document-copy min-w-0">
           <span id={`${id}-title`} className="min-w-0 [overflow-wrap:anywhere]">
             {title}
-          </span>
+          </span>{' '}
           <span id={`${id}-status`} className="studio-navigation-document-state min-w-0 [overflow-wrap:anywhere]">
             {status}
           </span>

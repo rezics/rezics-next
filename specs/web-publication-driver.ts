@@ -74,6 +74,8 @@ export interface PublicationFixture {
    * At least one eligible and each applicable privacy control per kind, beyond one feed page.
    */
   sitemap: Record<SitemapKind, { eligible: { url: string; lastmod: string | null }[]; excluded: string[] }>;
+  /** The seeded Book's ordinary overview in each locale and complete sitemap URL family. */
+  sitemapBook: { overviews: Record<string, string>; urls: string[] };
 }
 
 export interface WebPublicationDriver {
@@ -84,6 +86,10 @@ export interface WebPublicationDriver {
    * No direct mutation of projections, rendered documents, feeds or cache entries.
    */
   settle(): Promise<void>;
+  /** Use the real governor command on the same seeded Book that the first sitemap lists. */
+  withdrawSitemapBook(): Promise<void>;
+  /** Re-export the current native feeds in the same Worker without waiting for withdrawn fixture entries. */
+  exportSitemap(): Promise<void>;
   /** Editor proposes the fixture's competing sourced date via kernel API. */
   proposeCompetingDate(): Promise<void>;
   /** Revoke Alice's personal-read authority through production account/resource

@@ -256,7 +256,7 @@ function OwnDraftStory(args: StoryArgs) {
   );
   const localWritingReader = useMemo(() => browserReaderFor(args.scenario), [args.scenario]);
   return (
-    <>
+    <main>
       {args.scenario === 'structured-save' || args.scenario === 'structured-publish' ? (
         <aside role="note" className="border-b border-border bg-muted p-4 text-sm">
           Illustrative successful command and current read using installed contracts. This fixture does not establish
@@ -270,7 +270,7 @@ function OwnDraftStory(args: StoryArgs) {
         {...(commands ? { commands } : {})}
         {...(localWritingReader ? { localWritingReader } : {})}
       />
-    </>
+    </main>
   );
 }
 
@@ -419,7 +419,8 @@ const returnFromUnknownErase: NonNullable<Story['play']> = async ({ canvasElemen
 export const EraseRecovery: Story = { play: returnFromUnknownErase };
 
 const inspectStructured: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
-  const view = within(canvasElement);
+  const main = within(canvasElement).getByRole('main');
+  const view = within(main);
   await userEvent.click(
     (await view.findAllByRole('button', { name: m.own_drafts_inspect({}, { locale: args.locale }) }))[0]!,
   );

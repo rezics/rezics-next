@@ -23,11 +23,17 @@ export type AccountProfile = {
   publicViews: { posts: boolean; reviews: boolean; collections: boolean; realms: boolean };
 };
 
-/** The profile in an account read's body, when the read returned an active account with its presentation. */
-export function accountOf(body: unknown): AccountProfile | undefined {
+function activeAccountRow(body: unknown): (Record<string, unknown> & { id: string }) | undefined {
   const accounts = isRecord(body) ? body.accounts : undefined;
   const account = Array.isArray(accounts) ? accounts[0] : undefined;
   if (!isRecord(account) || typeof account.id !== 'string' || account.state !== 'active') return;
+  return { ...account, id: account.id };
+}
+
+/** The profile in an account read's body, when the read returned an active account with its presentation. */
+export function accountOf(body: unknown): AccountProfile | undefined {
+  const account = activeAccountRow(body);
+  if (!account) return;
   const views = isRecord(account.publicViews) ? account.publicViews : {};
   return {
     id: account.id,
@@ -84,18 +90,27 @@ export function viewIsPublic(profile: AccountProfile | undefined, view: string):
     : true;
 }
 
-/** The successful public projection of the resolved page account, regardless of descriptor order. */
-export function pageProfile(page: SubjectPageData) {
+/** The active resolved account from the identity read the native document planned. */
+export function plannedAccountProfileSource(page: SubjectPageData) {
+  if (!page.account) return;
   const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
   for (const [key, read] of Object.entries(plan.reads)) {
-    if (read.kind !== 'account' || page.reads[key]?.status !== 200) continue;
-    const profile = accountOf(page.reads[key]?.body);
-    if (profile?.id === page.account?.id) return profile;
+    const result = page.reads[key];
+    if (read.kind !== 'account' || result?.status !== 200) continue;
+    const source = activeAccountRow(result.body);
+    if (source?.id === page.account.id) return source;
   }
+}
+
+/** Named account views can use the same account's public overview identity. */
+export function pageProfile(page: SubjectPageData) {
+  const source = page.accountProfileSource ?? plannedAccountProfileSource(page);
+  if (source && source.id === page.account?.id) return accountOf({ accounts: [source] });
 }
 
 /** Keep the exact native publication object used by the contribution receipt lifetime. */
 export function accountPublicationSource(page: SubjectPageData, accountId: string): object | null {
+  if (page.accountProfileSource?.id === accountId) return page.accountProfileSource;
   for (const result of Object.values(page.reads)) {
     if (result.status !== 200 || !isRecord(result.body)) continue;
     const accounts = result.body.accounts;

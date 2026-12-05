@@ -1,1 +1,50 @@
 <link rel="canonical" href="http://rezics.local/" />
+<script>
+  (() => {
+    const entry = new URL(location.href);
+    if (!/^\/iframe(?:\.html)?$/.test(entry.pathname) || !entry.searchParams.has('id')) return;
+
+    function previewModule(root) {
+      for (const script of root.querySelectorAll('script[type="module"][src]')) {
+        const asset = new URL(script.getAttribute('src'), entry);
+        if (asset.origin === entry.origin && /^\/assets\/iframe-[\w-]+\.js$/.test(asset.pathname)) return asset.href;
+      }
+    }
+
+    let checked = false;
+    async function recoverPreview() {
+      const current = previewModule(document);
+      if (checked || !current) return;
+      checked = true;
+
+      try {
+        const response = await fetch(entry, { cache: 'reload' });
+        if (!response.ok) return;
+        const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const available = previewModule(fresh);
+        if (!available || available === current || location.href !== entry.href) return;
+
+        // One retry for a released module, with a cooldown if different edges advertise different versions.
+        const key = 'rezics-storybook-preview-reload';
+        const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+        const now = Date.now();
+        if (previous?.entry === entry.href && (previous.module === available || now - previous.at < 30000)) return;
+        sessionStorage.setItem(key, JSON.stringify({ entry: entry.href, module: available, at: now }));
+        location.reload();
+      } catch {
+        // The preview can still show the original import error when recovery is unavailable.
+      }
+    }
+
+    addEventListener('vite:preloadError', recoverPreview);
+    addEventListener(
+      'error',
+      (event) => {
+        if (event.target instanceof HTMLScriptElement && event.target.src === previewModule(document)) {
+          void recoverPreview();
+        }
+      },
+      true,
+    );
+  })();
+</script>

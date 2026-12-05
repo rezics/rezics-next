@@ -222,10 +222,15 @@ nativeTest(
     await knowledgeJourneyClick(peerEditor, copy.save);
     await expect(peerEditor.getByText(copy.privateDenied, { exact: true })).toBeVisible();
     await fixture.open(peerEditor, privateHref);
-    await expect(peerEditor.getByText(copy.privateNotFound, { exact: true })).toBeVisible();
-    await expect(peerEditor.locator('.ProseMirror')).toHaveCount(0);
+    const reopenedMain = peerEditor.getByRole('main');
+    const privateDenial = reopenedMain
+      .getByRole('region', { name: m.knowledge_lifecycle_heading(), exact: true })
+      .getByRole('alert');
+    await expect(privateDenial).toBeVisible();
+    await expect(privateDenial).toHaveText(m.knowledge_lifecycle_missing());
+    await expect(reopenedMain.locator('.ProseMirror')).toHaveCount(0);
     for (const privateText of [baseBody, ownerBody, peerBody, revokedBody, documentTitle])
-      await expect(peerEditor.getByRole('main')).not.toContainText(privateText);
+      await expect(reopenedMain).not.toContainText(privateText);
     const denied = (await kernelRequests()).filter(
       (request) =>
         !request.fixtureRequest &&

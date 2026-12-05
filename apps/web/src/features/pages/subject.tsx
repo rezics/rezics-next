@@ -64,6 +64,7 @@ import {
   planReads,
   platformRegistry,
   pickText,
+  walkStructuralContent,
   type CompositionDocument,
   type View,
   type PageContinuation,
@@ -203,6 +204,7 @@ function pageComponents(framed: boolean) {
 }
 
 import type { SubjectPageData } from './page-model';
+import { pageProfile } from './account-profile-reading';
 export type { SubjectPageData } from './page-model';
 import { pageContext } from './page-model';
 export { pageContext } from './page-model';
@@ -1298,6 +1300,12 @@ export function SubjectPage({
     viewNavigation?.tabs.some(({ view: offered }) => offered === destination)
       ? viewNavigationHref(viewNavigation, destination)
       : undefined;
+  const bookReviewNode =
+    readingDomain === 'book'
+      ? Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
+          (node) => node.type === 'ReviewList',
+        )?.props.id
+      : undefined;
   const readingCommunity = (
     <>
       {read && readingDomain && (
@@ -1307,6 +1315,7 @@ export function SubjectPage({
               subjectId={read.subject.id}
               subjectTitle={subjectPageTitle(page, locale)}
               locale={locale}
+              reviewNode={typeof bookReviewNode === 'string' ? bookReviewNode : undefined}
               returnTo={
                 currentHref ??
                 workAddress?.href ??
@@ -1681,6 +1690,7 @@ export function SubjectPage({
                 {...(subjectLabel !== undefined ? { subjectLabel } : {})}
                 {...(read ? { subjectLabel: subjectPageTitle(page, locale) } : {})}
                 {...(page.account ? { account: page.account } : {})}
+                accountProfile={page.accountProfileSource ? pageProfile(page) : undefined}
                 {...(operator ? { operator } : {})}
                 {...(base ? { base } : {})}
                 document={page.document}

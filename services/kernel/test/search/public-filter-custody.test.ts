@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { drainReleasedPublicationPit } from '../../src/search/publication-proof-copy.ts';
+import { encodePageWork, tree } from '../../src/search/public-filter-codec.ts';
 import { pageControls } from '../../src/search/book-page-controls.ts';
 import { readPopulationTerminals } from '../../src/search/public-filter-preparation-segment.ts';
 import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
@@ -1509,6 +1510,23 @@ test('a committed native page reservation grants one external dispatch only afte
     const obs = queried.snapshot.observation;
     const page = crypto.randomUUID();
     const execution = crypto.randomUUID();
+    const work = {
+      inputKeys: 18,
+      candidates: 0,
+      accessPoints: 0,
+      dependencyPoints: 8,
+      engineSearches: 0,
+      engineIteratorSteps: 0,
+      outputSlots: 0,
+      resultWrites: 0,
+      frontierWrites: 1,
+      statements: 1,
+      rows: 8,
+      bytes: 2048,
+      engineRequests: 0,
+    };
+    const legacyWork = JSON.stringify(tree(work, 'value'));
+    const compactWork = encodePageWork({ ...work, inputKeys: 49, statements: 2 });
     const conn = await pool.connect();
     const read = () =>
       pool.query(
@@ -1531,7 +1549,7 @@ test('a committed native page reservation grants one external dispatch only afte
         0,
         null,
         100,
-        '{}',
+        legacyWork,
       ]);
       expect(planned.rowCount).toBe(1);
       await conn.query(
@@ -1549,7 +1567,7 @@ test('a committed native page reservation grants one external dispatch only afte
         0,
         20,
         '{}',
-        '{}',
+        compactWork,
         scenario === 'stale' ? 'other work' : lease.consumerWork,
         'funded',
         obs,
@@ -1562,6 +1580,18 @@ test('a committed native page reservation grants one external dispatch only afte
       expect((await read()).rowCount).toBe(0);
       await conn.query('COMMIT');
       expect((await read()).rows).toEqual([{ charged: 20, page_engine_started: scenario === 'engine' }]);
+      const persisted = await conn.query(
+        'SELECT work FROM search.public_filter_coverage_page WHERE (partition_no,id)=(7,$1)',
+        [page],
+      );
+      expect(persisted.rows).toEqual([{ work: compactWork }]);
+      await expect(
+        conn.query(
+          `UPDATE search.public_filter_coverage_page SET state='failed',revision=revision+1,work=$2
+           WHERE (partition_no,id)=(7,$1)`,
+          [page, encodePageWork(work)],
+        ),
+      ).rejects.toThrow('Native page work cannot refund reservations');
       expect((await conn.query(pageControls.reserve(1), params)).rowCount).toBe(0);
       expect((await read()).rows).toEqual([{ charged: 20, page_engine_started: scenario === 'engine' }]);
     } finally {

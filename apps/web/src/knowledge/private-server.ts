@@ -77,6 +77,7 @@ import {
   selectKnowledgePublication,
   type KnowledgePublicationPreviewResult,
 } from './publication';
+import { parseKnowledgeReadRequest, readKnowledgePublicDocument } from './public-read';
 import {
   changeKnowledgeLifecycle,
   readKnowledgeLifecycle,
@@ -615,6 +616,28 @@ export const reviseKnowledgePrivateDocumentRequest = createServerFn({ method: 'P
       return await reviseKnowledgePrivateDocument(kernelClient(), { ...data, authorization: identity.authorization });
     } catch (error) {
       return isPlatformClosedError(error) ? { state: 'unavailable', status: 503 } : { state: 'uncertain' };
+    }
+  });
+
+export const readKnowledgePublishedRevisionVisit = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.selection)) throw new Error('Invalid Knowledge publication selection');
+    const { documentId, publicationId, locale } = value.selection;
+    const request = parseKnowledgeReadRequest({ documentId, locale });
+    if (!request || !isKnowledgeId(publicationId)) throw new Error('Invalid Knowledge publication selection');
+    return { request, publicationId, expected: expectedSession(value.expected) };
+  })
+  .handler(async ({ data }): Promise<string | null> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data.expected, await currentIdentity());
+    if ('state' in identity) return null;
+    try {
+      const result = await readKnowledgePublicDocument(kernelClient(data.request.locale), data.request);
+      return result.state === 'ready' && result.document.publicationId === data.publicationId
+        ? result.document.revisionId
+        : null;
+    } catch {
+      return null;
     }
   });
 

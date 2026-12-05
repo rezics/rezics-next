@@ -53,12 +53,17 @@ Browser acceptance is pending.
   (`pages-knowledge-public-document-route--withdrawn-publication`) reads the withdrawn exact publication with
   synthetic copy grants and checks that the source and its copy controls are withheld.
 
-## Private fixed-price seller
+## Private fixed-price Item Market
 
 `apps/web/src/stories/commerce/economy/item-seller.stories.tsx` mounts the Item Market at `/economy/market?panel=items`.
 `SellerLifecycle` covers lookup, listing retry and cancellation. `SellerReceipt` opens a sale receipt.
 `SellerDenied` and `SellerItemMissing` cover an account without admission and an admitted account without the item.
 All four use test fixtures and run in the phone and desktop story projects.
+
+`apps/web/src/stories/commerce/economy/private-economy.stories.tsx#ItemPurchaseReview` mounts the same Item Market
+for a buyer. The fixture gives an active listing and a stale expired listing opposite offsets from one visit time.
+The play checks the expired listing's unavailable state, then confirms exactly one purchase request for the active
+listing and opens its receipt.
 
 See [Storybook for web and UI](storybook.md) for review catalogue rules and the meaning of ledger statuses.
 
@@ -134,6 +139,12 @@ The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acc
 
 These stories use synthetic account responses. The published catalogue at `30ea08f445ef` indexed all ten
 new entries and retained the seven Check-in IDs. Browser acceptance is pending.
+
+The [Knowledge Notebook Directory story](https://storybook.rezics.com/?path=/story/pages-knowledge-notebook-directory--open-notebook-and-retry)
+starts a synthetic owner at the installed Web `/knowledge` route. Open the owned notebook at
+`/knowledge/notebooks/$notebookId`, then choose **Retry this page** after the initial outline read fails.
+The recovered outline links to the exact document in that notebook.
+The CSF export is `OpenNotebookAndRetry` in `apps/web/src/stories/content/knowledge/knowledge-notebook-directory.stories.tsx`.
 
 ## Exact Collection sharing and installed Settings recovery
 

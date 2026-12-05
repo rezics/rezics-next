@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -20,7 +20,7 @@ import { ViewHeading } from '../pages/view-heading';
 import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import { createTypes, type CreateTransport, type CreatedReader, type InitialSubject } from './create-subject';
-import { CreateSubjectForm } from './create-subject-form';
+import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { PublicationEditorEntry } from './publication-editor-entry';
 import { BookRealmPublication } from './book-realm-publication';
 import { applyReuse, captureReuse, cloneReferenceGroup } from './reference-reuse';
@@ -56,7 +56,7 @@ import {
   type LiteraryRead,
 } from './literary-profile';
 
-export type LiteraryTransport = Pick<CreateTransport, 'submit' | 'read'> & {
+export type LiteraryTransport = Pick<CreateFormTransport, 'submit' | 'read'> & {
   load: () => Promise<LiteraryRead>;
   eligibility: NonNullable<CreateTransport['eligibility']>;
 };
@@ -723,9 +723,7 @@ function LiteraryProfileLive({
         <CreateSubjectForm
           locale={locale}
           session={session}
-          onCreated={(result) => {
-            if (lifetime.active()) setCreatedId(result.id);
-          }}
+          onAcknowledged={setCreatedId}
           onNavigate={() => {
             /* Keep the exact current-reader link visible. */
           }}
@@ -752,7 +750,11 @@ function LiteraryProfileLive({
               const result = await transport.submit(command);
               if (!lifetime.active()) return { ok: false as const, reason: 'denied' as const };
               if (!result.ok) return result;
-              return { ...result, reader: admitReader(result.id, result.reader, command.item.type) };
+              const expectedType = command.item.type;
+              const reader = result.reader;
+              return 'then' in reader
+                ? { ...result, reader: reader.then((value) => admitReader(result.id, value, expectedType)) }
+                : { ...result, reader: admitReader(result.id, reader, expectedType) };
             },
             read: async (created) => {
               const expectedType = expectedCreateType.current;

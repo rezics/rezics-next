@@ -8,6 +8,8 @@ import {
   knowledgeSubjectId,
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
+import { m } from '../src/paraglide/messages.js';
+import type { KnowledgeLifecycleRead } from '../src/knowledge/lifecycle';
 import type {
   KnowledgePrivateOperations,
   KnowledgePrivatePageAccess,
@@ -113,6 +115,91 @@ test('creation retains the acknowledged notebook, then retries only the frozen r
     await page.close();
   }
 });
+
+test.each([false, true])(
+  'creating a document reads its head only after the new lifecycle is active (retry %s)',
+  async (retry) => {
+    const page = await harness();
+    const binding = { viewer, csrfToken, credential };
+    const lifecycle = Promise.withResolvers<KnowledgeLifecycleRead>();
+    const currentHead = head(knowledgeDocumentId, nextRevisionId);
+    const readHead = Promise.withResolvers<Awaited<ReturnType<KnowledgePrivateOperations['read']>>>();
+    const reads: string[] = [];
+    const createDocument = mock<KnowledgePrivateOperations['createDocument']>(async () => ({
+      state: 'acknowledged',
+      receipt: {
+        notebookId,
+        documentId: knowledgeDocumentId,
+        placementId: savedRevisionId,
+        revisionId: nextRevisionId,
+        structureRevisionId: savedRevisionId,
+      },
+    }));
+    const unavailable = async () => ({ state: 'unavailable' as const, status: 503 });
+    const operations: KnowledgePrivateOperations = {
+      lifecycle: {
+        read: async () => {
+          reads.push('lifecycle');
+          if (retry && reads.length === 1) return unavailable();
+          return lifecycle.promise;
+        },
+        change: unavailable,
+      },
+      prepare: async () => ({ state: 'ready', ...binding }),
+      read: async () => {
+        reads.push('head');
+        return readHead.promise;
+      },
+      createNotebook: async () => ({
+        state: 'acknowledged',
+        receipt: { notebookId, structureRevisionId: knowledgeRevisionId },
+      }),
+      createDocument,
+      selectPublication: unavailable,
+      listNotebooks: unavailable,
+      readOutline: unavailable,
+      revise: unavailable,
+    };
+    try {
+      const view = await page.mount({ kind: 'create', subjectId: knowledgeSubjectId }, operations, {
+        ...access,
+        lifecycleRead: 'available',
+      });
+      await view.click(view.button(m.knowledge_private_create_notebook()));
+      await view.findText(m.knowledge_private_notebook_acknowledged());
+      await view.click(view.button(m.knowledge_private_create_document()));
+      await view.findText(m.knowledge_private_document_acknowledged());
+      if (retry) {
+        await view.findText(m.knowledge_lifecycle_unavailable());
+        await view.click(view.button(m.knowledge_lifecycle_reread()));
+      }
+      const readsBeforeAdmission = [...reads];
+      lifecycle.resolve({
+        state: 'ready',
+        binding,
+        lifecycle: {
+          notebookId,
+          documentId: knowledgeDocumentId,
+          structureRevisionId: savedRevisionId,
+          generation: '0',
+          state: 'active',
+          restoreUntil: null,
+          restoreProgress: null,
+        },
+      });
+      await page.flush();
+      readHead.resolve({ state: 'ready', ...binding, head: currentHead });
+      await view.findText(m.knowledge_private_current_head());
+      const expectedAdmission = retry ? ['lifecycle', 'lifecycle'] : ['lifecycle'];
+      expect(readsBeforeAdmission).toEqual(expectedAdmission);
+      expect(reads).toEqual([...expectedAdmission, 'head']);
+      expect(createDocument).toHaveBeenCalledTimes(1);
+      expect((await view.findInput(m.knowledge_private_document_title())).value).toBe(currentHead.title);
+    } finally {
+      await page.close();
+    }
+  },
+);
 
 test('conflict keeps the draft, explicit reread supplies the next CAS head, and uncertain retry is exact', async () => {
   const page = await harness();

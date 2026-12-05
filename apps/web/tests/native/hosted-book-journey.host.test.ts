@@ -11,9 +11,11 @@ import { m } from '../../src/paraglide/messages.js';
 import type { Locale } from '../../src/paraglide/runtime.js';
 import { subjectViewHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { waitForSuggestion } from './catalogue-relations-fixture.ts';
 import {
   createHostedBookJourneySeed,
   createPrepublishedReaderControl,
+  createUnlinkedHostedBookJourneySeed,
   lanternFerryCoverPng,
   readNativePost,
   type HostedBookJourneySeed,
@@ -21,6 +23,7 @@ import {
   type JourneyPost,
 } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
+import { prepareNativeWebSearch } from './search-fixture.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 setDefaultTimeout(900_000);
@@ -30,6 +33,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
+  await prepareNativeWebSearch('hosted-book-journey');
   stack = await startNativeWebStack({ localShowcaseBoardCreation: true, observePersonalAccess: true });
   const progress = await stack.kernel(
     '/v1/platform/exposure/reading_progress:open',
@@ -240,17 +244,16 @@ async function saveBookAndOpenChooser(
   await hydrate(page);
 
   const options = { locale };
-  const library = page.locator('[data-slot="subject-library"]');
+  const library = page.getByRole('region', { name: m.library_subject_heading({}, options), exact: true });
   await library.getByRole('combobox', { name: m.library_subject_entry({}, options), exact: true }).click();
   await page.getByRole('option', { name: plannedLabel, exact: true }).click();
   const review = library.getByRole('region', { name: m.library_entry_review_heading({}, options), exact: true });
   await review.getByText(control.subjectId, { exact: true }).waitFor({ state: 'visible' });
   await review.getByText(m.library_entry_review_absent({}, options), { exact: true }).waitFor({ state: 'visible' });
   await review.getByRole('button', { name: m.library_entry_review_save({}, options), exact: true }).click();
-  await library
-    .getByRole('alert')
-    .filter({ hasText: m.library_subject_saved({}, options) })
-    .waitFor();
+  const receipt = library.locator('[data-slot="book-library-save-result"]').getByRole('status');
+  await receipt.waitFor({ state: 'visible' });
+  expect(await receipt.innerText()).toBe(m.library_subject_state_saved({ state: plannedLabel }, options));
 
   const query = { view: 'FULL' as const };
   const [memberEntry, authorEntry] = await Promise.all([
@@ -261,12 +264,16 @@ async function saveBookAndOpenChooser(
   expect(memberEntry.data?.libraryEntry).toMatchObject({ subjectId: control.subjectId, state: planned.id });
   expect(authorEntry.status).toBe(404);
 
+  await followHostedBooksLink(page, control.subjectId, locale);
+}
+
+async function followHostedBooksLink(page: Page, subjectId: string, locale: Locale) {
   const reader = page
     .locator('[data-slot="literary-overview-destinations"]')
-    .getByRole('link', { name: m.book_reader_open_books({}, options), exact: true });
+    .getByRole('link', { name: m.book_reader_open_books({}, { locale }), exact: true });
   const chooser = new URL((await reader.getAttribute('href')) ?? '', page.url());
   expect(chooser.origin).toBe(new URL(stack.web).origin);
-  expect(chooser.pathname).toBe(`/${locale}/books/${control.subjectId}/read`);
+  expect(chooser.pathname).toBe(`/${locale}/books/${subjectId}/read`);
   expect(chooser.searchParams.get('view')).toBe('catalogues');
   await reader.click();
   await page.waitForURL(chooser.href, { waitUntil: 'domcontentloaded' });
@@ -1014,7 +1021,13 @@ async function readOwnedBook(client: KernelClient, accountId: string, catalogueI
     throw new Error(`Generated exact Book owner read returned ${result.status}`);
   const owner = result.data as {
     viewer: { accountId: string; authnEpoch: number };
-    item: { catalogueId: string; headRevisionId: string; publicationId: string | null };
+    item: {
+      catalogueId: string;
+      threadId: string;
+      postRevisionId: string;
+      headRevisionId: string;
+      publicationId: string | null;
+    };
   };
   if (owner.viewer.accountId !== accountId || owner.item.catalogueId !== catalogueId)
     throw new Error('Generated exact Book owner read changed its account or catalogue identity');
@@ -1132,6 +1145,249 @@ async function assertPublishedBody(
 function nativeStatus(result: { status: number }) {
   return result.status;
 }
+
+nativeTest(
+  'Studio binds an unlinked Book across Subject homes and opens its exact published chapter',
+  480_000,
+  async () => {
+    const commandHeaders = () => ({ 'idempotency-key': JSON.stringify(crypto.randomUUID()) });
+    const search = await stack.kernel(
+      '/v1/platform/exposure/search:open',
+      { method: 'POST', headers: commandHeaders() },
+      'governor',
+    );
+    expect(search.status).toBe(200);
+    const { author, authorAccountId, anonymous, subjectId, subjectTitle, opening, chapter } =
+      await createUnlinkedHostedBookJourneySeed(stack);
+    const catalogueId = opening.postId;
+    const chapterTitle = 'Where the channel turns';
+    const locale = 'en';
+    const options = { locale } as const;
+    await waitForSuggestion(stack, { id: subjectId, label: subjectTitle, type: 'schema:Book' });
+    expect(await readNativePost(author, catalogueId)).toMatchObject({
+      id: catalogueId,
+      threadId: opening.threadId,
+      revisionId: opening.revisionId,
+      subjectIds: [],
+      visibility: 'draft',
+    });
+
+    const owner = await hostedSignIn('alice', studioDraftPath(opening));
+    const page = pageFrom(owner);
+    const readerContext = await auth.newContext('anonymous');
+    try {
+      await hydrate(page);
+      await page.getByRole('button', { name: 'Start a Book', exact: true }).click();
+      await page.waitForURL((url) => url.searchParams.get('catalogueId') === catalogueId, { timeout: 90_000 });
+      await page.getByRole('region', { name: 'Book table of contents', exact: true }).waitFor({ state: 'visible' });
+      const unlinkedBook = await readOwnedBook(author, authorAccountId, catalogueId);
+      expect(unlinkedBook.item.publicationId).toBeNull();
+
+      const write = page.getByRole('region', { name: m.studio_workspace_write_region({}, options), exact: true });
+      const subjectLabel = m.own_drafts_subjects({}, options);
+      const subjectField = write.getByRole('group', { name: subjectLabel, exact: true });
+      await subjectField.getByRole('combobox', { name: subjectLabel, exact: true }).fill(subjectTitle);
+      await page
+        .getByRole('listbox', { name: subjectLabel, exact: true })
+        .getByRole('option')
+        .filter({ has: page.getByText(subjectTitle, { exact: true }) })
+        .click();
+      const saveSubjects = subjectField.getByRole('button', {
+        name: m.studio_book_catalogue_subjects_save({}, options),
+        exact: true,
+      });
+      const nativeWrites = async () =>
+        (await stack.sampleKernelRequests())
+          .filter(
+            ({ fixtureRequest, method, url }) =>
+              !fixtureRequest &&
+              method === 'POST' &&
+              new URL(url, stack.kernelOrigin).pathname === `/v1/posts/${catalogueId}/revisions`,
+          )
+          .map(({ responseStatus, ifMatch, idempotencyKey }) => ({
+            status: responseStatus,
+            ifMatch,
+            hasIdempotencyKey: Boolean(idempotencyKey),
+          }));
+      let bound: Awaited<ReturnType<typeof readNativePost>>;
+      try {
+        const [response] = await Promise.all([
+          page.waitForResponse((response) => {
+            const request = response.request();
+            const data = request.postData();
+            return (
+              request.method() === 'POST' &&
+              new URL(request.url()).pathname.startsWith('/_serverFn/') &&
+              data?.includes(catalogueId) === true &&
+              data.includes(opening.revisionId) &&
+              data.includes(subjectId)
+            );
+          }),
+          saveSubjects.click(),
+        ]);
+        console.info(`Studio Subject save browser response HTTP ${response.status()}`);
+        expect(await nativeWrites()).toEqual([
+          { status: 200, ifMatch: JSON.stringify(opening.revisionId), hasIdempotencyKey: true },
+        ]);
+        bound = await readNativePost(author, catalogueId);
+        expect(bound).toMatchObject({
+          id: catalogueId,
+          threadId: opening.threadId,
+          subjectIds: [subjectId],
+          visibility: 'draft',
+          sha256: opening.sha256,
+        });
+        expect(bound.revisionId).not.toBe(opening.revisionId);
+        expect(serializeDocument(bound.body)).toBe(serializeDocument(opening.body));
+        expect(await readOwnedBook(author, authorAccountId, catalogueId)).toMatchObject({
+          viewer: unlinkedBook.viewer,
+          item: {
+            catalogueId,
+            threadId: opening.threadId,
+            postRevisionId: bound.revisionId,
+            headRevisionId: unlinkedBook.item.headRevisionId,
+            publicationId: null,
+          },
+        });
+
+        await subjectField.and(page.locator('[aria-busy="false"]')).waitFor({ state: 'visible' });
+        await saveSubjects.waitFor({ state: 'hidden' });
+        await subjectField.getByRole('button', { name: `Remove ${subjectTitle}`, exact: true }).waitFor({
+          state: 'visible',
+        });
+        const draftActions = write.getByRole('region', { name: 'Draft actions', exact: true });
+        const actionsToggle = draftActions.getByRole('button', { name: 'Draft actions', exact: true });
+        if ((await actionsToggle.getAttribute('aria-expanded')) === 'false') await actionsToggle.click();
+        await revealExactVersion(draftActions, bound);
+      } catch (cause) {
+        const [browser, writes, head] = await Promise.all([
+          pageObservation(page),
+          settledWithin(nativeWrites(), 1_200).catch(() => undefined),
+          settledWithin(readNativePost(author, catalogueId), 3_000).catch(() => undefined),
+        ]);
+        const saved = head && { revisionId: head.revisionId, subjectIds: head.subjectIds, sha256: head.sha256 };
+        throw new Error(
+          `Studio Subject save ${browser}; native writes=${JSON.stringify(writes)} head=${JSON.stringify(saved)}: ${errorText(cause)}`,
+          { cause },
+        );
+      }
+
+      const removeSubject = (revisionId: string) =>
+        author
+          .posts({ id: catalogueId })
+          .revisions.post(
+            { body: bound.body, subjectIds: [] },
+            { headers: { ...commandHeaders(), 'if-match': JSON.stringify(revisionId) } },
+          );
+      expect((await removeSubject(opening.revisionId)).status, 'a stale opening cannot remove the saved Subject').toBe(
+        412,
+      );
+
+      const reader = await readerContext.newPage();
+      reader.setDefaultTimeout(30_000);
+      const openSubjectBooks = async () => {
+        const href = subjectViewHref({ id: subjectId, label: subjectTitle }, locale, 'overview');
+        await reader.goto(new URL(href, stack.web).href, { waitUntil: 'domcontentloaded' });
+        await hydrate(reader);
+        await followHostedBooksLink(reader, subjectId, locale);
+        await hydrate(reader);
+      };
+      const listing = () => anonymous.subjects({ id: subjectId }).hostedCatalogues.get({ query: { limit: '20' } });
+      const assertUnlisted = async () => {
+        const result = await listing();
+        expect(result.status).toBe(200);
+        expect(result.data).toMatchObject({ items: [], nextCursor: null });
+        expect((await anonymous.hostedCatalogues({ id: catalogueId }).get()).status).toBe(404);
+      };
+      await assertUnlisted();
+      expect((await anonymous.posts({ id: catalogueId }).get()).status).toBe(404);
+      await openSubjectBooks();
+      await reader
+        .getByRole('heading', { name: m.book_reader_catalogues_heading({}, options), exact: true })
+        .waitFor({ state: 'visible' });
+      await reader
+        .getByRole('status')
+        .filter({ hasText: m.book_reader_catalogues_empty({}, options) })
+        .waitFor({ state: 'visible' });
+
+      await addChapterFromPicker(page, chapterTitle, chapter.title);
+      const structure = await readStructure(author, catalogueId);
+      const placement = structure.items.find(
+        (item) => item.kind === 'chapter' && item.target?.postId === chapter.postId,
+      );
+      if (!placement) throw new Error('The Book draft omitted its selected chapter');
+      const { occurrenceId } = placement;
+      const { threadId, postId, revisionId, sha256 } = chapter;
+      const target = { threadId, postId, revisionId, sha256 };
+      expect(placement.target).toMatchObject(target);
+      const consent = await author
+        .posts({ id: postId })
+        .$issueRevisionDisclosure.post({ catalogueId, target }, { headers: commandHeaders() });
+      expect(consent.status).toBe(200);
+      expect(consent.data).toMatchObject({ catalogueId, state: 'issued' });
+
+      await publishCatalogueOpening(page, { ...opening, revisionId: bound.revisionId });
+      const publishedOpening = await readNativePost(anonymous, catalogueId);
+      expect(publishedOpening).toMatchObject({
+        threadId: opening.threadId,
+        visibility: 'published',
+        subjectIds: [subjectId],
+        sha256: opening.sha256,
+      });
+      expect(publishedOpening.revisionId).not.toBe(bound.revisionId);
+      await assertUnlisted();
+
+      await openBookStudio(page, catalogueId);
+      const book = await readOwnedBook(author, authorAccountId, catalogueId);
+      expect(book.item.publicationId).toBeNull();
+      await startSelectedBookPreparation(page, book);
+      await acknowledgeSelectedChapter(selectedPlacements(page), { title: chapterTitle, occurrenceId, revisionId });
+      await sealSelectedBookPreparation(page);
+      await (await checkPreparedBook(page)).click();
+      await verifyActivatedBook(page);
+      const release = (await readOwnedBook(author, authorAccountId, catalogueId)).item.publicationId;
+      if (!release) throw new Error('Studio did not activate the selected Book release');
+
+      expect((await removeSubject(publishedOpening.revisionId)).status, 'a published opening keeps its Subject').toBe(
+        412,
+      );
+      expect(await readNativePost(anonymous, catalogueId)).toEqual(publishedOpening);
+      const { title } = await findCurrentCatalogue(anonymous, subjectId, catalogueId, release);
+      expect(title).toBe(opening.title);
+      await assertPublishedBody(anonymous, catalogueId, release, occurrenceId, chapter);
+
+      await openSubjectBooks();
+      await reader
+        .getByRole('link', { name: title, exact: true })
+        .and(reader.locator(`[data-book-catalogue="${catalogueId}"]`))
+        .click();
+      await reader
+        .locator(`[data-occurrence="${occurrenceId}"]`)
+        .getByRole('link', { name: `Read chapter · ${chapterTitle}`, exact: true })
+        .click();
+      await reader.waitForURL((url) => url.searchParams.get('bodyRevision') === revisionId);
+      await reader.getByRole('heading', { name: chapterTitle, exact: true }).waitFor({ state: 'visible' });
+      await reader
+        .locator('article.book-reading-display')
+        .getByText(documentText(chapter.body), { exact: true })
+        .waitFor({ state: 'visible' });
+      const exact = new URL(reader.url());
+      expect(exact.pathname).toBe(`/${locale}/books/${catalogueId}/read`);
+      expect(exact.searchParams.get('subject')).toBe(subjectId);
+      expect(exact.searchParams.get('catalogueReturn')).toBe('1');
+      expect(exact.searchParams.get('release')).toBe(release);
+      expect(exact.searchParams.get('occurrence')).toBe(occurrenceId);
+      expect(exact.searchParams.get('bodyPost')).toBe(postId);
+      expect(exact.searchParams.get('bodySha256')).toBe(sha256);
+      console.info(
+        `Book catalogue binding subject=${subjectId} book=${catalogueId} bound=${bound.revisionId} release=${release} occurrence=${occurrenceId} chapter=${revisionId} sha256=${sha256}`,
+      );
+    } finally {
+      await readerContext.close();
+      await owner.context.close();
+    }
+  },
+);
 
 nativeTest(
   'grant-bound Studio imports ordered chapter drafts and publishes their original exact revisions',
@@ -1948,6 +2204,8 @@ nativeTest(
             await hydrate(page);
             const stale = activationOperands!;
             const secondVisit = await hostedSignIn('alice');
+            const activation = preparedActivation(page);
+            const refusal = activation.getByRole('alert');
             let current: Awaited<ReturnType<typeof readOwnedBook>>;
             try {
               const secondPage = pageFrom(secondVisit);
@@ -1973,14 +2231,7 @@ nativeTest(
               expect(current.item.publicationId).toBeNull();
 
               await confirm.click();
-              const activation = preparedActivation(page);
-              await activation
-                .getByRole('alert')
-                .filter({
-                  hasText:
-                    'This command was not accepted. Reopen the Book and review its native preparation before continuing.',
-                })
-                .waitFor({ state: 'visible' });
+              await refusal.waitFor({ state: 'visible' });
               expect(await confirm.count()).toBe(0);
               expect(await activation.getByText('Acknowledged release', { exact: true }).count()).toBe(0);
             } finally {
@@ -1993,12 +2244,22 @@ nativeTest(
                   !fixtureRequest && method === 'POST' && new URL(url, stack.kernelOrigin).pathname === stalePath,
               )
               .map(({ responseStatus }) => responseStatus);
-            expect(statuses).toEqual([412]);
-            expect((await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!)).item).toMatchObject({
-              headRevisionId: current.item.headRevisionId,
-              publicationId: null,
+            const after = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
+            const anonymous = await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get();
+            expect({
+              statuses,
+              ownerHead: after.item.headRevisionId,
+              publication: after.item.publicationId,
+              anonymousStatus: anonymous.status,
+              studioAlert: await refusal.innerText(),
+            }).toEqual({
+              statuses: [412],
+              ownerHead: current.item.headRevisionId,
+              publication: null,
+              anonymousStatus: 404,
+              studioAlert:
+                'This command was not accepted. Reopen the Book and review its native preparation before continuing.',
             });
-            expect((await seed!.anonymous.hostedCatalogues({ id: catalogueId! }).get()).status).toBe(404);
             return {
               value: current,
               observation: `staleStage=${stale.stageId} reviewedHead=${stale.expectedDraftHeadRevisionId} currentHead=${current.item.headRevisionId} nativeActivation=412 currentRelease=null anonymous=404`,
@@ -2025,7 +2286,11 @@ nativeTest(
             });
             await sealSelectedBookPreparation(page);
             const activation = preparedActivation(page);
-            await activation.getByText(newStageId, { exact: true }).waitFor({ state: 'visible' });
+            await activation
+              .getByText('Preparation stage', { exact: true })
+              .locator('xpath=following-sibling::dd[1]')
+              .filter({ hasText: new RegExp(`^${newStageId}$`, 'u') })
+              .waitFor({ state: 'visible' });
             await activation
               .getByText(currentOwner!.item.headRevisionId, { exact: true })
               .waitFor({ state: 'visible' });
@@ -2282,13 +2547,10 @@ nativeTest(
                   authorRelease!,
                 );
                 expect(title).toBe(seed!.opening.title);
-                const discoveryPath = `/en/books/${encodeURIComponent(seed!.subjectId)}/read?view=catalogues`;
                 const member = await hostedSignIn('bob');
                 const reader = pageFrom(member);
                 await saveBookAndOpenChooser(reader, seed!, 'en');
                 await hydrate(reader);
-                const chooserUrl = new URL(reader.url());
-                expect(chooserUrl.pathname + chooserUrl.search).toBe(discoveryPath);
                 await reader.getByRole('link', { name: title, exact: true }).click();
                 await reader.getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true }).click();
                 await reader

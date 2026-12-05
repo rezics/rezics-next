@@ -1,8 +1,12 @@
 import { expect as bunExpect } from 'bun:test';
+import { relative, resolve } from 'node:path';
 import type { Locator, Page, Request, Response as BrowserResponse } from 'playwright';
-import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { releaseWebOutputEnv } from '../../scripts/bundled-web-startup.ts';
+import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import {
   nativeReportTurnstileSiteKey,
+  nativeReportTurnstileToken,
+  routeNativeReportVerification,
   startNativeModerationFixture,
   type NativeModerationFixture,
 } from './native-moderation-fixture.ts';
@@ -535,6 +539,147 @@ nativeTest(
   },
 );
 
+const reportActionSource = 'src/report/actions.ts';
+const reportActionHandler = 'sendReport_createServerFn_handler';
+
+function reportActionIds(): ReadonlySet<string> {
+  const files = [reportActionSource];
+  const bundleRoot =
+    process.env[releaseWebOutputEnv] ?? resolve(import.meta.dir, '../../../../.temp/native-web-state/compiled-web');
+  files.push(relative(bundleRoot, resolve(import.meta.dir, '../..', reportActionSource)));
+  // TanStack Start hashes the Vite-root-relative file and handler name in a build.
+  return new Set(
+    files.map((file) => new Bun.CryptoHasher('sha256').update(`${file}--${reportActionHandler}`).digest('hex')),
+  );
+}
+
+function isReportAction(id: string, builtIds: ReadonlySet<string>): boolean {
+  if (builtIds.has(id)) return true;
+  // Development encodes the extracted file locator and the export instead.
+  if (!/^[a-zA-Z0-9_-]{1,1024}$/.test(id)) return false;
+  try {
+    const { file, export: name } = JSON.parse(Buffer.from(id, 'base64url').toString()) as {
+      file?: unknown;
+      export?: unknown;
+    };
+    if (name !== reportActionHandler || typeof file !== 'string') return false;
+    const source = file.split('?')[0];
+    return source === reportActionSource || source?.endsWith(`/${reportActionSource}`) === true;
+  } catch {
+    return false;
+  }
+}
+
+async function submitPostReport(
+  fixture: NativeModerationFixture,
+  page: Page,
+  dialog: Locator,
+  evidence: string,
+): Promise<void> {
+  const website = new URL(fixture.stack.web).origin;
+  const builtIds = reportActionIds();
+  const serverPrefix = '/_serverFn/';
+  const route = (request: Request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'POST' && url.origin === website && url.pathname.startsWith(serverPrefix))
+      return url.pathname;
+  };
+  const exactAction = (path: string) => isReportAction(path.slice(serverPrefix.length), builtIds);
+  const requests = new Map<
+    Request,
+    {
+      path: string;
+      reportAction: boolean;
+      bodyAvailable: boolean;
+      evidencePresent: boolean;
+      fixtureTokenPresent: boolean;
+      status: number | 'pending' | 'failed';
+    }
+  >();
+  const requestStarted = (request: Request) => {
+    const path = route(request);
+    if (!path || requests.size >= 8) return;
+    const body = request.postData();
+    requests.set(request, {
+      path,
+      reportAction: exactAction(path),
+      bodyAvailable: body !== null,
+      evidencePresent: body?.includes(evidence) === true,
+      fixtureTokenPresent: body?.includes(nativeReportTurnstileToken) === true,
+      status: 'pending',
+    });
+  };
+  const updateStatus = (request: Request, status: number | 'failed') => {
+    const observed = requests.get(request);
+    if (observed) observed.status = status;
+  };
+  const responseReceived = (response: BrowserResponse) => updateStatus(response.request(), response.status());
+  const requestFailed = (request: Request) => updateStatus(request, 'failed');
+
+  const beforeReport = (await fixture.stack.sampleKernelRequests()).length;
+  const widget = dialog.getByRole('group', { name: 'Verification', exact: true });
+  const rendered = widget.locator('[data-native-report-widget]');
+  const delivered = rendered.and(page.locator('[data-native-report-token="delivered"]'));
+  const submit = dialog.getByRole('button', { name: 'Submit report', exact: true }).and(page.locator(':enabled'));
+  let stage = 'verification widget';
+  let widgetKey: string | null = null;
+  let tokenDelivered = false;
+  let submitEnabled = false;
+  let kernel: { status: number | 'pending'; failed: boolean }[] | undefined;
+  page.on('request', requestStarted);
+  page.on('response', responseReceived);
+  page.on('requestfailed', requestFailed);
+  try {
+    await rendered.waitFor({ state: 'attached', timeout: 15_000 });
+    widgetKey = await rendered.getAttribute('data-native-report-widget', { timeout: 15_000 });
+    bunExpect(widgetKey).toBe('expected-key');
+    stage = 'verification token';
+    await delivered.waitFor({ state: 'attached', timeout: 15_000 });
+    tokenDelivered = true;
+    stage = 'enabled Submit report';
+    await submit.waitFor({ state: 'visible', timeout: 15_000 });
+    submitEnabled = true;
+    stage = 'report action response';
+    const [receipt] = await Promise.all([
+      page.waitForResponse(
+        (response) => {
+          const path = route(response.request());
+          return path !== undefined && exactAction(path);
+        },
+        { timeout: 15_000 },
+      ),
+      submit.press('Enter', { timeout: 15_000 }),
+    ]);
+    bunExpect(receipt.status()).toBe(200);
+    stage = 'report action settled';
+  } finally {
+    try {
+      // Sample independently even when the browser never sees a response. Keep pending and unavailable distinct.
+      const snapshot = await settledWithin(fixture.stack.sampleKernelRequests(), 5_000).catch(() => undefined);
+      kernel = snapshot
+        ?.slice(beforeReport)
+        .filter((request) => !request.fixtureRequest && request.method === 'POST' && request.url === '/v1/reports')
+        .map((request) => ({ status: request.responseStatus ?? 'pending', failed: request.failure !== undefined }));
+      console.info(
+        'W32 served Post report submission',
+        JSON.stringify({
+          stage,
+          widgetKey,
+          tokenDelivered,
+          submitEnabled,
+          website: [...requests.values()],
+          kernel: kernel ?? 'unavailable',
+        }),
+      );
+    } finally {
+      page.off('request', requestStarted);
+      page.off('response', responseReceived);
+      page.off('requestfailed', requestFailed);
+    }
+  }
+  bunExpect(kernel).toEqual([{ status: 201, failed: false }]);
+}
+
 nativeTest(
   'native moderation reports, decisions and appeals stay private, scoped and receipt-backed through served pages',
   300_000,
@@ -548,6 +693,7 @@ nativeTest(
 
     const alice = await current.auth.signIn('moderation-alice');
     const alicePage = pageFor(alice);
+    await routeNativeReportVerification(alicePage);
     const threadUrl = `${current.stack.web}/en/threads/${current.threadId}`;
     await visit(alicePage, threadUrl);
     await expect(alicePage.locator(`#post-${current.postId}`)).toContainText('A visible reply that Alice can report.');
@@ -561,55 +707,42 @@ nativeTest(
     const postActions = alicePage.locator(`#post-${current.postId}`).getByRole('button', { name: 'More actions' });
     await postActions.click();
     await alicePage.getByRole('menuitem', { name: 'Report', exact: true }).click();
-    await alicePage.getByRole('radio', { name: 'Other', exact: true }).check();
-    await alicePage.getByLabel('Additional details').fill(reportEvidence);
-    const reportSubmission = alicePage.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' && new URL(response.url()).origin === new URL(current.stack.web).origin,
-    );
-    const reportSuccess = alicePage
-      .getByRole('status', { name: 'Thank you for your report.', exact: true })
-      .waitFor({ timeout: 15_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    const submitReport = alicePage.getByRole('button', { name: 'Submit report', exact: true });
-    await submitReport.focus();
-    await submitReport.press('Enter');
-    const reportReceipt = await reportSubmission;
-    const reportReceiptBody = await reportReceipt.text();
-    expect(reportReceipt.status()).toBe(200);
-    expect(await reportSuccess).toBe(true);
+    const reportDialog = alicePage.getByRole('dialog', { name: 'Report this content', exact: true });
+    await reportDialog.getByRole('radio', { name: 'Other', exact: true }).check();
+    await reportDialog.getByRole('textbox', { name: 'Additional details', exact: true }).fill(reportEvidence);
+    await submitPostReport(current, alicePage, reportDialog, reportEvidence);
+    const reportLink = alicePage.locator(`#post-${current.postId}`).getByRole('link', {
+      name: 'View report status',
+      exact: true,
+    });
+    try {
+      await reportLink.waitFor({ state: 'visible', timeout: 15_000 });
+    } catch (cause) {
+      const alerts = await reportDialog.getByRole('alert').allTextContents();
+      throw new Error(`No visible report receipt after submission. Report dialog alerts: ${JSON.stringify(alerts)}`, {
+        cause,
+      });
+    }
     const preModerationPost = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-alice');
     expect(preModerationPost.status).toBe(200);
-    const reportRequests = current.stack
-      .kernelRequests()
-      .filter((request) => request.method === 'POST' && request.url === '/v1/reports');
-    console.info(
-      'served report response',
-      JSON.stringify({
-        url: reportReceipt.url(),
-        status: reportReceipt.status(),
-        body: reportReceiptBody,
-        nativeRequests: reportRequests.map(({ method, url, failure }) => ({
-          method,
-          url,
-          ...(failure ? { failure } : {}),
-        })),
-      }),
-    );
-    expect(reportReceipt.status()).toBe(200);
     const reportPath = `/v1/posts/${current.postId}/reports?limit=20`;
     const reportPage = await waitForReport(current.postId);
     const report = reportPage.reports.find((item) => item.target.id === current.postId);
-    console.info('native moderation report recording', JSON.stringify(report));
     expect(report).toMatchObject({
       target: { kind: 'post', id: current.postId },
       reason: 'other',
       evidence: reportEvidence,
     });
     if (!report) throw new Error('The native report queue omitted Alice’s report');
+    const receiptPath = `/en/moderation/reports/${report.id}`;
+    bunExpect(await reportLink.getAttribute('href')).toBe(receiptPath);
+    if (await reportDialog.isVisible()) {
+      await alicePage.keyboard.press('Escape');
+      await reportDialog.waitFor({ state: 'hidden', timeout: 15_000 });
+    }
+    const reporterReceipt = alicePage.getByRole('article', { name: 'Your report', exact: true });
+    await visitReportRoute(alicePage, current.stack.web + receiptPath, reporterReceipt, { link: reportLink });
+    await expect(reporterReceipt).toContainText(reportEvidence);
     await alicePage.close();
 
     const ordinaryQueue = await current.stack.kernel(reportPath, {}, 'outsider');

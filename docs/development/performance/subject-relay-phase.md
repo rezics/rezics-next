@@ -64,3 +64,48 @@ The external step occupied 58% and 79% of these two intervals; this favors measu
 before tuning the PostgreSQL pool in this shape. `bulk` does not separate indexing execution, network
 and refresh. Do not extrapolate two low-load fixture observations to the prior 350/s cohort. The timers
 remain an isolated candidate rather than an integrated implementation or an end-to-end speed-up.
+
+## Current singleton before first submit
+
+A signed title-only Book on `36bb3af083a5d` used the ordinary Subject relay,
+a scheduler with one slot, PostgreSQL 19 and an in-process substitute for engine
+responses. The writer produced one versioned bulk and covered the original
+Create checkpoint. The first grant to that bulk occupied 41.67 grant-ms.
+The outbox checkout took 9.79 ms, writer enrollment 12.11 ms, the two Source
+snapshots together 5.82 ms, and the durable dispatch checkout 8.12 ms. The
+listing read overlapped engine name analysis. These are one low-contention
+sample and nested intervals. Checkout time includes SQL responses and
+the command fence or commit where applicable.
+
+The outbox read submitted explicit BEGIN and COMMIT commands even when the
+captured batch needed ordinary publication. Read the outbox in autocommit and
+certify unaffected batches with the existing nonblocking compare-and-set on
+the same checkout. This removes two transaction commands before a Book
+writer can start. The independent enrollment, dispatch, receipt and post-apply
+checkpoint obligations still apply. A competing advance of an unaffected
+range causes the obsolete reader to report busy.
+The candidate replay retained the covering checkpoint and one bulk. The
+outbox checkout submitted two statements where the reference submitted four,
+including the same catalogue lookup in both arms. Total time to first bulk on
+an occupied grant was 42.25 ms in the candidate replay. These single samples
+price the removed statements and leave installed publication latency open.
+[Baseline and candidate logs](../../../.temp/book-publication-first-submit/) ·
+[Projection tests](../../../services/kernel/test/relays-order.test.ts)
+
+## Settle the writer's maintenance positions in the same checkpoint
+
+The signed Host A singleton recorded the Book birth at position 1 and
+Subject writer enrollment through settlement at 2–5. The Subject checkpoint
+from that turn stopped at 1. The latter positions carried only the writer's
+empty maintenance event and caused another read and checkpoint on that home.
+[Clean writer chain and archived receipt](single-a-work-bounds.md#what-a-same-home-publication-batch-actually-shares)
+
+The ordinary guarded Subject writer now uses its post-apply checkpoint
+statement to inspect up to four successors within its original envelope
+budget. The same snapshot certifies the exact contiguous prefix of present,
+empty, singleton writer events on the active home and same epoch. A missing
+position, named event, extra event in an envelope or changed epoch ends
+the prefix. A failed apply exposes no new checkpoint. Consumers with a
+separate apply guard and Discovery keep their own checkpoint obligations.
+The projection trace records an extended committed position separately from
+the original validated batch.

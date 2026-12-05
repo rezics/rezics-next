@@ -20049,6 +20049,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         postId: string;
                                         revisionId: string;
                                     } | null;
+                                    canClear?: true;
                                 };
                                 400: Response | {
                                     type: unknown;

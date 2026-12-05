@@ -1,3 +1,5 @@
+import type { CustodyCost } from './public-filter-custody-contract.ts';
+
 // A tagged canonical tree preserves bigint/undefined without collisions with user JSON objects.
 type Tree = [string, unknown?];
 type ScalarTag = 'scalar' | 'value';
@@ -63,6 +65,9 @@ export const encode = (value: unknown) => JSON.stringify(tree(value));
 
 /** Page readers in both JavaScript and PostgreSQL consume a JSON subtree directly under a value tag. */
 export const encodeRetainedWindow = (value: unknown) => JSON.stringify(pack(value, 'value', undefined, true));
+
+/** Coverage work is a flat set of numeric counters read under the existing value tag. */
+export const encodePageWork = (cost: CustodyCost): string => JSON.stringify(['value', cost]);
 
 /** Opt-in sharing preserves the full canonical content, including values decoded separately from legacy rows. */
 export function encodeWithReferences(

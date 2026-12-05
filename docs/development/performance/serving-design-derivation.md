@@ -89,6 +89,17 @@ and publisher. Record per-generation Book visibility, exact family proof, time t
 full body. Check ties across the real cursor and coverage for a verified empty or final page. Inject a relevant
 edit making a predecessor eligible between START and FINAL and a withdrawal before disclosure. The allowed
 result is the exact page under its owner observation or the corresponding typed readiness/restart outcome.
+
+Mounted anonymous Book requests for the same published allocation can share a
+fresh opening observation when that allocation includes the native Review reader.
+The idle request reads immediately. Later arrivals hand back their normal permits
+while they wait for the next observation. One normally admitted job performs the
+shared read. Each request retains its own deadline and reacquires admission before
+ranking. The observation runs the existing producer readiness checks. Content
+must still run its complete Review check for populated roots, where anonymous
+candidate authority can be unavailable even when the native homes are active.
+Installed sharing frequency, individual wait and permit residence remain unmeasured.
+[Opening admission](../../../services/kernel/src/search/book-owner-readiness.ts)
 A fresh traversal after publication must see the eligible predecessor. A lost alias response or worker restart
 must preserve exact physical identity and avoid dispatching on a superseded target. An already successful
 ordinary title request, a quick 503, and a low call count on one hit supply no evidence for this compound journey.

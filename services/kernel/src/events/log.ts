@@ -6,11 +6,17 @@ import advanceCheckpoint from './advance-checkpoint.sql';
 import compareAdvanceCheckpoint from './compare-advance-checkpoint.sql';
 import ensureCheckpoint from './ensure-checkpoint.sql';
 import readLog from './read-log.sql';
-import { advanceScheduledCheckpoint } from './scheduled-checkpoints.ts';
+import {
+  advanceProjectedCheckpoint,
+  advanceScheduledCheckpoint,
+  tryAdvanceCheckpoint,
+} from './scheduled-checkpoints.ts';
 
 export { EVENT_TYPES } from './catalogue.ts';
 
 export const BATCH_ENVELOPES = 64;
+const MAX_MAINTENANCE_ENVELOPES = 4;
+const MAX_OUTBOX_POSITION = 9223372036854775807n;
 
 export type CloudEvent = {
   specversion: '1.0';
@@ -66,15 +72,9 @@ export type ProjectionProgress =
 /** Observe the normal projection path without selecting the diagnostic read path. */
 export type ProjectionTrace =
   | {
-      phase:
-        | 'read'
-        | 'read_busy'
-        | 'apply'
-        | 'apply_complete'
-        | 'checkpoint'
-        | 'checkpoint_busy'
-        | 'checkpoint_advanced';
+      phase: 'read' | 'read_busy' | 'apply' | 'apply_complete' | 'checkpoint' | 'checkpoint_busy';
     }
+  | { phase: 'checkpoint_advanced'; committedThrough?: string }
   | {
       phase: 'read_complete';
       checkpointBefore: string;
@@ -248,30 +248,17 @@ async function readSnapshot(
 ) {
   const limit = validateOptions(options);
   return withConnection(pool, async (client) => {
-    const read = () => readCheckpointLog(client, options.consumer, options.partition, limit);
-    if (!options.noEffects || options.observe) {
-      const snapshot = await read();
-      return snapshot && { ...snapshot, advanced: false, rows: options.observe ? snapshot.rows : undefined };
+    const { consumer, partition } = options;
+    const snapshot = await readCheckpointLog(client, consumer, partition, limit);
+    if (!snapshot) return undefined;
+    const last = snapshot.envelopes.at(-1);
+    let advanced = false;
+    if (last && !options.observe && options.noEffects?.(snapshot.envelopes)) {
+      // The outbox read released its checkpoint lock. Commit only from the observed epoch and position.
+      advanced = await tryAdvanceCheckpoint(client, { partition, consumer, previous: snapshot.checkpoint, next: last });
+      if (!advanced) return undefined;
     }
-    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-    try {
-      const snapshot = await read();
-      const last = snapshot?.envelopes.at(-1);
-      let advanced = false;
-      if (snapshot && last && options.noEffects(snapshot.envelopes)) {
-        await advanceCheckpoint.run(client, {
-          partition_no: options.partition,
-          consumer: options.consumer,
-          epoch: last.epoch,
-          position: last.position,
-        });
-        advanced = true;
-      }
-      await client.query('COMMIT');
-      return snapshot && { ...snapshot, advanced, rows: undefined };
-    } catch (error) {
-      return rollbackEventTransaction(client, error);
-    }
+    return { ...snapshot, advanced, rows: options.observe ? snapshot.rows : undefined };
   });
 }
 
@@ -351,6 +338,8 @@ export async function projectBatch(
     trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** An empty singleton event owned by this consumer that can extend a successful checkpoint. */
+    checkpointMaintenanceEvent?: string;
   },
 ): Promise<BatchResult> {
   const { trace } = options;
@@ -398,30 +387,54 @@ export async function projectBatch(
     const last = envelopes.at(-1)!;
     options.observe?.({ stage: 'checkpoint' });
     trace?.({ phase: 'checkpoint' });
-    const scheduled = advanceScheduledCheckpoint(pool, {
-      partition: options.partition,
-      consumer: options.consumer,
-      previous: checkpoint,
-      next: last,
-    });
-    const advanced = scheduled
-      ? await scheduled
-      : (
-          await withConnection(pool, async (client) =>
-            compareAdvanceCheckpoint.run(client, {
-              partition_no: options.partition,
-              consumer: options.consumer,
-              expected_epoch: checkpoint.epoch ?? 0,
-              expected_epoch_is_null: checkpoint.epoch === null,
-              expected_position: checkpoint.position,
-              next_epoch: last.epoch,
-              next_position: last.position,
-            }),
-          )
-        ).length > 0;
+    const advance = { partition: options.partition, consumer: options.consumer, previous: checkpoint, next: last };
+    const maintenanceLimit = Math.min(
+      MAX_MAINTENANCE_ENVELOPES,
+      (options.envelopes ?? BATCH_ENVELOPES) - envelopes.length,
+    );
+    const maintenanceEvent = options.checkpointMaintenanceEvent;
+    let committed: bigint | undefined;
+    // An invalid captured envelope already establishes where to stop.
+    if (
+      maintenanceEvent &&
+      !reason &&
+      maintenanceLimit > 0 &&
+      last.position + BigInt(maintenanceLimit) <= MAX_OUTBOX_POSITION
+    ) {
+      committed = await advanceProjectedCheckpoint(pool, {
+        ...advance,
+        maintenance: { event: maintenanceEvent, limit: maintenanceLimit },
+      });
+    } else {
+      const scheduled = advanceScheduledCheckpoint(pool, advance);
+      const advanced = scheduled
+        ? await scheduled
+        : (
+            await withConnection(pool, async (client) =>
+              compareAdvanceCheckpoint.run(client, {
+                partition_no: options.partition,
+                consumer: options.consumer,
+                expected_epoch: checkpoint.epoch ?? 0,
+                expected_epoch_is_null: checkpoint.epoch === null,
+                expected_position: checkpoint.position,
+                next_epoch: last.epoch,
+                next_position: last.position,
+              }),
+            )
+          ).length > 0;
+      if (advanced) committed = last.position;
+    }
+    const advanced = committed !== undefined;
     options.observe?.({ stage: advanced ? 'checkpoint_advanced' : 'checkpoint_busy' });
-    trace?.({ phase: advanced ? 'checkpoint_advanced' : 'checkpoint_busy' });
-    if (!advanced) return { status: 'busy' };
+    if (committed === undefined) {
+      trace?.({ phase: 'checkpoint_busy' });
+      return { status: 'busy' };
+    }
+    if (committed > position) {
+      trace?.({ phase: 'checkpoint_advanced', committedThrough: String(committed) });
+      return { status: 'read', envelopes: envelopes.length + Number(committed - position), position: committed };
+    }
+    trace?.({ phase: 'checkpoint_advanced' });
   }
   if (reason) return stop(reason, envelopes.length, position);
   return { status: 'read', envelopes: envelopes.length, position };

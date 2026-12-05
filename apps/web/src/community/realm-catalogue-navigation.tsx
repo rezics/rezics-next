@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { searchOverlayHref } from '../search/search-overlay-address';
 import { realmCatalogueEntry } from './realm-catalogue-entry';
+import { realmCatalogueOverlayHost } from './realm-community/views';
 
 const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:justify-start';
 
@@ -27,7 +28,9 @@ export function RealmCatalogueNavigation({
   const id = useId();
   const navigate = useNavigate();
   const entry = realmCatalogueEntry(realm?.id, locale);
-  const browseHref = entry ? searchOverlayHref(hostHref, new URLSearchParams({ filter: entry.filter })) : undefined;
+  const browseHref = entry
+    ? searchOverlayHref(realmCatalogueOverlayHost(hostHref), new URLSearchParams({ filter: entry.filter }))
+    : undefined;
   const options = { locale };
   const heading = headingId ?? `${id}-heading`;
   const context = `${id}-context`;

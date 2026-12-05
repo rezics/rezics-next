@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { personalRead } from '../../kernel/query';
@@ -8,7 +8,14 @@ import { browserObservation, type BrowserReader } from '../../session/observatio
 import { PageHeading } from '../../shell/page-heading';
 import { checkInSubjectFromInput, checkInSubjectInputLimit } from './address';
 import { CheckInXpHistory, checkInXpHistoryKey } from './history';
-import { readCheckIn, readCheckInSpaces, submitCheckIn, type CheckInAction, type CheckInScope } from './server';
+import {
+  readCheckIn,
+  readCheckInSpace,
+  readCheckInSpaces,
+  submitCheckIn,
+  type CheckInAction,
+  type CheckInScope,
+} from './server';
 
 type Viewer = { observation: BrowserReader; csrfToken: string | null; current: () => boolean };
 
@@ -200,10 +207,10 @@ function ScopePanel({
   );
 }
 
-function CheckInScopes({ viewer }: { viewer: Viewer }) {
+function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; preselectedSpaceId: string | undefined }) {
   const heading = useId();
   const selectId = useId();
-  const [selected, select] = useState('');
+  const [selected, select] = useState(preselectedSpaceId ?? '');
   const [historyScope, setHistoryScope] = useState<string | null>(null);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
@@ -218,8 +225,31 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
   });
   const page =
     viewer.current() && !query.isFetching && !query.isError && query.data?.kind === 'ready' ? query.data : null;
+  const preselection = useQuery({
+    ...personalRead,
+    queryKey: ['check-in-space', viewer.observation.subject, viewer.observation.id, preselectedSpaceId],
+    queryFn: preselectedSpaceId
+      ? ({ signal }) =>
+          readCheckInSpace({ data: { subject: viewer.observation.subject, spaceId: preselectedSpaceId }, signal })
+      : skipToken,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+  });
+  const preselected =
+    preselectedSpaceId &&
+    viewer.current() &&
+    !preselection.isFetching &&
+    !preselection.isError &&
+    preselection.data?.kind === 'ready' &&
+    preselection.data.space.id === preselectedSpaceId
+      ? preselection.data.space
+      : null;
+  const pageSpaces = page?.spaces.filter((space) => space.id !== preselectedSpaceId) ?? [];
+  const spaces = preselected ? [preselected, ...pageSpaces] : pageSpaces;
   const next = page?.next;
-  const currentSpace = page?.spaces.find((space) => space.id === selected);
+  const currentSpace = spaces.find((space) => space.id === selected);
   function selectSpace(spaceId: string) {
     select(spaceId);
     setHistoryScope((active) => (active === 'global' ? active : null));
@@ -245,7 +275,23 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
           <h2 id={heading} className="text-lg font-semibold">
             {m.checkin_space()}
           </h2>
-          {page?.spaces.length ? (
+          {selected === preselectedSpaceId && !preselected && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p role="status">
+                {preselection.isPending || preselection.isFetching
+                  ? m.checkin_scope_loading()
+                  : preselection.data?.kind === 'denied'
+                    ? m.checkin_denied()
+                    : m.checkin_unavailable()}
+              </p>
+              {!preselection.isPending && !preselection.isFetching && preselection.data?.kind !== 'denied' && (
+                <Button size="sm" type="button" variant="outline" onClick={() => void preselection.refetch()}>
+                  {m.checkin_retry()}
+                </Button>
+              )}
+            </div>
+          )}
+          {spaces.length ? (
             <div className="space-y-2">
               <label htmlFor={selectId} className="block text-sm font-medium">
                 {m.checkin_space_label()}
@@ -257,7 +303,7 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
                 className="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
               >
                 <option value="">{m.checkin_space_choose()}</option>
-                {page.spaces.map((space) => (
+                {spaces.map((space) => (
                   <option key={space.id} value={space.id}>
                     {space.name}
                   </option>
@@ -318,7 +364,7 @@ function CheckInScopes({ viewer }: { viewer: Viewer }) {
   );
 }
 
-export function CheckInCurrent() {
+export function CheckInCurrent({ preselectedSpaceId }: { preselectedSpaceId?: string | undefined }) {
   const queryClient = useQueryClient();
   const owner = browserObservation(queryClient);
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
@@ -333,7 +379,8 @@ export function CheckInCurrent() {
       </header>
       {observation ? (
         <CheckInScopes
-          key={`${observation.subject}:${observation.id}`}
+          key={`${observation.subject}:${observation.id}:${preselectedSpaceId ?? ''}`}
+          preselectedSpaceId={preselectedSpaceId}
           viewer={{ observation, csrfToken: session.csrfToken, current: () => owner.getSnapshot() === snapshot }}
         />
       ) : (

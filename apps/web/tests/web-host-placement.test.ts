@@ -8,7 +8,7 @@ import {
   selectedWebTestFiles,
   webTestNamePatterns,
 } from '../scripts/selection.ts';
-import { releaseWebOutputEnv } from '../scripts/bundled-web-startup.ts';
+import { prebuiltSitemapFixtureEnv, releaseWebOutputEnv } from '../scripts/bundled-web-startup.ts';
 import { testCommand } from '../../../scripts/test-lanes.ts';
 
 const app = resolve(import.meta.dir, '..');
@@ -54,9 +54,20 @@ test('release qualification reaches admission with a closed native HTTP selectio
   }
 });
 
-test('selected bundled host checks build and retain their production output before starting the fixture', async () => {
-  const file = 'tests/native/first-public-personal.host.test.ts';
-  const pattern = '^W17 ';
+test.each([
+  ['tests/native/first-public-personal.host.test.ts', '^W17 ', undefined],
+  ['tests/native/first-public-community.host.test.ts', '^CI-QA-02 ', undefined],
+  [
+    'tests/native/web-publication-outcomes.host.test.ts',
+    'public-discovery-and-cache: robots and every sitemap shard publish exactly eligible native feed URLs$',
+    '1',
+  ],
+  [
+    'tests/native/web-publication-outcomes.host.test.ts',
+    'stale slug redirects to the canonical localized slug$',
+    undefined,
+  ],
+] as const)('prebuilds %s with selector %s before starting the fixture', async (file, pattern, sitemap) => {
   const selection = resolveWebTestSelection(['--host', file, '--test-name-pattern', pattern], {
     rootDirectory: root,
     appDirectory: app,
@@ -73,6 +84,8 @@ test('selected bundled host checks build and retain their production output befo
         commands.push(label);
         expect(cwd).toBe(app);
         expect(env.NATIVE_WEB_BUNDLED_CLIENT).toBe('1');
+        expect(env[prebuiltSitemapFixtureEnv]).toBe(sitemap);
+        expect(env.NATIVE_WEB_SITEMAP_EXPORT_TOKEN).toBeUndefined();
         if (label === 'production Worker build') {
           expect([command, ...args]).toEqual(['bun', 'run', 'dev', '--build-bundled']);
           expect(env.REZICS_TEST_RUNTIME).toBe('1');

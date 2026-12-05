@@ -1424,6 +1424,71 @@ test('the default production route reads native contents and exact chapters, the
   }
 });
 
+test('a localized exact Book visit keeps its original work window after chapter admission', async () => {
+  const { HostedBookVisitView, hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/route');
+  const { observeHostedBookVisit } = await import('../src/books/reader/visit');
+  const actualRead = { ...(await import('../src/books/reader/native-read')) };
+  const book = createIllustrativeHostedBook();
+  const { api } = await book.ready;
+  const address = await book.chapter();
+  const workReturn = `/en/subjects/${ids.author}/the-observatory/contents?node=series-works&cursor=volumes%2Fpage%3D2&focus=series-works%3A${ids.release}#literary-reader`;
+  const input = {
+    catalogueId: ids.catalogue,
+    locale: 'ja',
+    search: parseHostedBookSearch({ ...hostedBookSearch(address), workReturn }),
+  } as const;
+  const viewer = { kind: 'anonymous' } as const;
+  const sourceRead = mock(async ({ data }: Parameters<typeof actualRead.readNativeHostedBook>[0]) =>
+    readHostedBook(api, data.request, data.publicationTitle, new AbortController().signal),
+  );
+  mock.module('../src/books/reader/native-read', () => ({ ...actualRead, readNativeHostedBook: sourceRead }));
+  try {
+    window.history.replaceState(null, '', 'https://reader.test/ja/');
+    setLocale('ja', { reload: false });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+    host = document.createElement('main');
+    document.body.append(host);
+    root = createRoot(host);
+    const renderVisit = async (visit: Awaited<ReturnType<typeof observeHostedBookVisit>>) => {
+      await act(async () =>
+        root!.render(
+          <QueryClientProvider client={client}>
+            <HostedBookVisitView visit={visit} location={input} locale="ja" navigate={() => {}} reload={() => {}} />
+          </QueryClientProvider>,
+        ),
+      );
+    };
+    const options = { locale: 'ja' } as const;
+    const backLink = () =>
+      [...host.querySelectorAll('a')].find((link) => link.textContent === m.publication_back({}, options));
+    const metadata = mock(async () => ({ state: 'denied' as const }));
+    const denied = await observeHostedBookVisit({ ...api, metadata }, input, viewer, m.book_reader_title({}, options));
+    await renderVisit(denied);
+    expect(metadata).toHaveBeenCalledWith(ids.catalogue, address.selection.occurrenceId, {
+      kind: 'publication',
+      revisionId: address.publication.releaseRevisionId,
+      targetPostId: address.selection.body.postId,
+      targetRevisionId: address.selection.body.revisionId,
+      targetSha256: address.selection.body.sha256,
+    });
+    expect(host.textContent).toContain(m.book_reader_denied({}, options));
+    expect(host.querySelector('article')).toBeNull();
+    expect(backLink()).toBeUndefined();
+    expect(sourceRead).not.toHaveBeenCalled();
+
+    const admitted = await observeHostedBookVisit(api, input, viewer, m.book_reader_title({}, options));
+    await renderVisit(admitted);
+    await waitForChapter('The keeper opened the eastern shutters.');
+    expect(sourceRead.mock.calls[0]?.[0].data.request.address).toEqual(address);
+    expect(backLink()?.getAttribute('href')).toBe(workReturn);
+  } finally {
+    mock.module('../src/books/reader/native-read', () => actualRead);
+    window.history.replaceState(null, '', 'https://reader.test/en/');
+    setLocale('en', { reload: false });
+  }
+});
+
 test('Contents recovery retains the selected body and language preferences', async () => {
   const { HostedBookVisitView, parseHostedBookSearch } = await import('../src/books/reader/route');
   const selection = {

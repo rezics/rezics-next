@@ -241,8 +241,8 @@ type CommonPage = {
 type ZonePageResponse = CommonPage & { zone: ZonePublic };
 type ZoneList = { zones: ZoneOwned[]; next: string | null };
 type PublishZone = { visibility: Visibility };
-type Takedown = { notice: { complaint: string; received_at: Instant }; fields: string[] };
-type ReleaseTakedown = { fields: string[] };
+type Takedown = { pointers: string[] };
+type ReleaseTakedown = Takedown;
 type Purge = { reason: string; order?: string };
 ```
 

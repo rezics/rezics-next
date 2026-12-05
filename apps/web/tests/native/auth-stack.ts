@@ -1,7 +1,14 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { type Browser, type BrowserContext, type Page, type Response as PlaywrightResponse } from 'playwright';
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+  type Response as PlaywrightResponse,
+} from 'playwright';
 import { SESSION_COOKIE } from '../../src/session/cookies.ts';
+import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
 import type { NativeWebStack } from './stack.ts';
 import { launchPrivateBrowser, type PrivateBrowser } from './private-browser.ts';
 import { moduleContentType } from './web-document-modules.ts';
@@ -47,6 +54,19 @@ export type AuthJourney = {
     }[]
   >;
 };
+type NativeSignInStage =
+  | 'start-page-app'
+  | 'create-page'
+  | 'read-fixture-account'
+  | 'open-sign-in'
+  | 'hydrate-sign-in'
+  | 'fill-sign-in'
+  | 'submit-sign-in'
+  | 'await-callback'
+  | 'confirm-session-cookie'
+  | 'hydrate-website'
+  | 'confirm-signed-in-menu'
+  | 'await-website-document';
 type NativeSignInOptions = {
   returnTo?: string;
   context?: BrowserContext;
@@ -55,8 +75,11 @@ type NativeSignInOptions = {
   observePage?: (page: Page) => Promise<void>;
   /** Start the same sign-in transaction from a guarded page. */
   openSignIn?: (page: Page) => Promise<void>;
+  /** Receive fixed operation names without request details or credentials. */
+  onStage?: (stage: NativeSignInStage) => void;
 };
 type NativeSignup = { accountId: string; handle: string };
+type NativeBrowserInput = Pick<BrowserContextOptions, 'viewport' | 'isMobile' | 'hasTouch'>;
 type AuthPageModuleDelivery = { category: string; mime: string; delivery: string };
 
 export type NativeAuthStack = {
@@ -74,7 +97,7 @@ export type NativeAuthStack = {
   settlePageApp(options?: { requestRetirement?: boolean }): Promise<void>;
   browserMemoryObservation(): { sampledAt: number; rssBytes: number; peakRssBytes: number } | null;
   context(persona: AuthPersona): Promise<BrowserContext>;
-  newContext(persona: AuthPersona): Promise<BrowserContext>;
+  newContext(persona: AuthPersona, input?: NativeBrowserInput): Promise<BrowserContext>;
   submitSignIn(page: Page, persona: 'alice' | 'bob'): Promise<void>;
   signIn(persona: Exclude<AuthPersona, 'newcomer' | 'anonymous'>, options?: NativeSignInOptions): Promise<AuthJourney>;
   signUp(
@@ -174,6 +197,7 @@ export async function startAuthStack(
     nativeFixtureKey?: string;
     preparedMessages?: boolean;
     useHeadlessShell?: boolean;
+    enableBackForwardCache?: boolean;
     traceModules?: boolean;
     webTurnstileOrigin?: string;
   } = {},
@@ -347,6 +371,7 @@ export async function startAuthStack(
       [stack.web, origin, turnstile.url.origin, ...(options.webTurnstileOrigin ? [options.webTurnstileOrigin] : [])],
       moduleFailureTrace,
       options.useHeadlessShell,
+      options.enableBackForwardCache,
     );
     lifecycle.assertOpen('finish private Auth browser startup');
     browser = privateBrowser.browser;
@@ -397,13 +422,14 @@ export async function startAuthStack(
     await sampleMemory();
     // The Worker already uses this issuer; page routing needs no restart.
     console.info(`Native Auth app startup: ${Math.round(performance.now() - startupStarted)}ms`);
-    const createContext = async (): Promise<BrowserContext> => {
+    const createContext = async (input?: NativeBrowserInput): Promise<BrowserContext> => {
       const context = await browser!.newContext({
         viewport: { width: 1280, height: 860 },
         reducedMotion: 'reduce',
         locale: 'en',
         javaScriptEnabled: true,
         ignoreHTTPSErrors: nativeIssuer.hostname === 'auth.native.rezics.com',
+        ...input,
       });
       observeContext(context);
       return context;
@@ -444,11 +470,13 @@ export async function startAuthStack(
       signup: boolean,
       options: NativeSignInOptions = {},
     ): Promise<AuthJourney & { registration?: NativeSignup }> {
+      options.onStage?.('start-page-app');
       assertActive(signup ? 'start native sign-up journey' : 'start native sign-in journey');
       const journeyStarted = performance.now();
       await pageApp.ensure();
       const browserContext = options.context ?? (await context(persona));
       observeContext(browserContext);
+      options.onStage?.('create-page');
       assertActive('create Auth journey page');
       const page = await browserContext.newPage();
       const pageOwner = currentNativeLifecycle() ?? lifecycle;
@@ -500,9 +528,11 @@ export async function startAuthStack(
       page.on('request', recordRequest);
       page.on('response', recordResponse);
       page.on('requestfailed', recordFailure);
+      options.onStage?.('read-fixture-account');
       assertActive('read native Auth account for browser sign-in');
       const email = signup ? `${crypto.randomUUID()}@example.test` : (await stack.authPersona(persona)).email;
       const formPassword = signup ? `newcomer-${crypto.randomUUID()}` : password;
+      options.onStage?.('open-sign-in');
       assertActive('open native Auth sign-in page');
       if (options.openSignIn) await options.openSignIn(page);
       else {
@@ -510,6 +540,7 @@ export async function startAuthStack(
         if (options.returnTo !== undefined) signInUrl.searchParams.set('return_to', options.returnTo);
         await page.goto(signInUrl.href, { waitUntil: 'domcontentloaded' });
       }
+      options.onStage?.('hydrate-sign-in');
       await hydrate(page);
       let callbackResponse: Promise<PlaywrightResponse> | undefined;
       let registration: NativeSignup | undefined;
@@ -550,7 +581,9 @@ export async function startAuthStack(
           throw new Error('Native Auth sign-up returned no account ID');
         registration = { accountId: receipt.accountId, handle };
       } else {
+        options.onStage?.('fill-sign-in');
         await fillNativeSignIn(page, email);
+        options.onStage?.('submit-sign-in');
         assertActive('submit native Auth sign-in form');
         await pageApp.ensure();
         if (persona !== 'suspended')
@@ -567,11 +600,13 @@ export async function startAuthStack(
         ]);
       }
       if (persona !== 'suspended') {
+        options.onStage?.('await-callback');
         assertActive('finish native Auth callback');
         const callback = await callbackResponse;
         let stage = options.sessionOnly ? 'Web session cookie' : 'Web hydration';
         try {
           if (options.sessionOnly) {
+            options.onStage?.('confirm-session-cookie');
             // Script-free journeys transfer the session established by the real callback.
             if (callback?.status() !== 303) throw new Error('The signed-in callback did not complete');
             const failure = await callback.finished();
@@ -580,6 +615,7 @@ export async function startAuthStack(
             if (!cookies.some(({ name, httpOnly, value }) => name === SESSION_COOKIE && httpOnly && value))
               throw new Error('The signed-in callback did not set a website session cookie');
           } else {
+            options.onStage?.('hydrate-website');
             // Public SSR can reach DOMContentLoaded before the client mounts its session observer.
             // Use the return navigation budget for hydration and reserve the account wait for the mounted shell.
             await page.waitForFunction(
@@ -591,7 +627,8 @@ export async function startAuthStack(
               { timeout: 30_000 },
             );
             stage = 'Web account menu';
-            await page.locator('#account-menu-button').waitFor({ state: 'visible' });
+            options.onStage?.('confirm-signed-in-menu');
+            await waitForSignedInAccountMenu(page);
           }
         } catch (cause) {
           const path = new URL(page.url()).pathname;
@@ -602,7 +639,10 @@ export async function startAuthStack(
           );
         }
       }
-      if (!options.sessionOnly) await page.waitForLoadState('domcontentloaded');
+      if (!options.sessionOnly) {
+        options.onStage?.('await-website-document');
+        await page.waitForLoadState('domcontentloaded');
+      }
       await sampleMemory();
       if (!signup)
         console.info(
@@ -773,10 +813,10 @@ export async function startAuthStack(
       },
       browserMemoryObservation: () => browserMemory,
       context,
-      async newContext(_persona) {
+      async newContext(_persona, input) {
         const owner = currentNativeLifecycle() ?? lifecycle;
         owner.assertOpen('create native Auth browser context');
-        const value = await createContext();
+        const value = await createContext(input);
         allContexts.add(Promise.resolve(value));
         ownContext(value, owner, 'native Auth temporary context');
         return value;

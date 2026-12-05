@@ -14,15 +14,19 @@ events, focus and Retry can start a new check. While a check is pending or Web c
 keeps local edits and pauses server saves. It preserves the original read, the saved base, the authored working
 copy and the newly observed head. A newer native head enters the existing comparison flow. Observed denial
 quarantines the device copy. Another account or authorization epoch cannot inherit an unlock.
-An offline page can only act on the device copy and closes it when connectivity returns. A remote revocation first
-becomes observable when a current server check is possible.
+The standalone offline page offers explicit passphrase recovery when the browser reports offline. It acts on the
+device copy and closes it when the browser next reports online. When the hint remains online through a transport
+cut, the standalone page shows the Open Studio action. A remote revocation first becomes observable when a current
+server check is possible.
 
 The offline shell has a standalone client build. The Website publishes its JavaScript, styles and other assets at
 `/studio-offline/assets/` without adding a client entry to the Start manifest. The standalone Editor's picker uses
 the full English dataset, matching the offline interface. Authored text keeps its original Unicode content.
 The scoped worker fetches up to three assets at a time and caches only the offline graph and public shell. Its
 generation binds the emitted HTML and the worker's instructions, including the asset paths. Studio observes worker
-activation for the life of the current draft visit and offers a retry if registration or installation fails.
+activation for the life of the current draft visit. An activated shell keeps the saved draft bookmark available
+while its replacement downloads or fails. An interrupted update can be retried from Studio and only an activated
+replacement takes over the bookmark. First-time preparation exposes the bookmark after activation.
 [Asset packaging check](../../scripts/studio-offline-assets.test.ts)
 
 [Protected-vault cases](device-draft-vault.test.ts) cover the storage boundary. The shared verifier owns native
@@ -179,7 +183,8 @@ creation and Book organization canvases.
 Book parts retain their native nested order. The draft inventory lists only documents not already placed in that
 outline, avoiding repeated chapter navigation. Column series context stays distinct from independent articles.
 Both inventories use `studio-draft-navigation.tsx` for document rows, current-document highlighting and compact
-visibility descriptions; their existing opening guard remains with the workspace.
+visibility descriptions. Each draft button's accessible name includes its visible title and status. Choosing
+the current draft uses Shell's focus handoff to restore the existing editor's focus and selection after dismissal.
 The original `pages-studio-workbench--book` story renders this same workspace and controller in AppShell.
 
 Apply the shared [navigation and working-context rules](../../../../packages/ui/README.md#navigation-selection-and-working-context).

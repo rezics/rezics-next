@@ -1,7 +1,14 @@
 import { expect } from 'bun:test';
 import { resolve } from 'node:path';
 import type { AuthJourney, NativeAuthStack } from './auth-stack.ts';
-import { createLibraryEntry, createLibraryNavigationFixture } from './library-navigation-fixture.ts';
+import { readLibraryNavigationEverythingMembers } from './library-everything-members-evidence.ts';
+import {
+  createLibraryEntry,
+  createLibraryNavigationFixture,
+  libraryNavigationCollectionsPath,
+  prepareLibraryNavigationDirectory,
+  readLibraryNavigationOwnerCollections,
+} from './library-navigation-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 
 export const nativeLibraryNavigationResponseScenarioManifest = [
@@ -382,6 +389,7 @@ async function pageDestinations(
 export async function createNativeLibraryNavigationResponsesFixture(
   stack: NativeWebStack,
   auth: NativeAuthStack,
+  signal: AbortSignal,
 ): Promise<NativeLibraryNavigationResponseFixture> {
   const binding = sourceBinding(stack, auth);
   const commands: NativeLibraryNavigationCommandInput[] = [];
@@ -391,7 +399,6 @@ export async function createNativeLibraryNavigationResponsesFixture(
 
   const fixture = await createLibraryNavigationFixture(native);
   const aliceSubject = await createLibraryEntry(native, 'alice', fixture.owner.authorization);
-  const privateKey = crypto.randomUUID();
   const privateCollectionResponse = await native.kernel(
     '/v1/collections',
     {
@@ -399,7 +406,7 @@ export async function createNativeLibraryNavigationResponsesFixture(
       headers: {
         authorization: fixture.owner.authorization,
         'content-type': 'application/json',
-        'idempotency-key': privateKey,
+        'idempotency-key': JSON.stringify(crypto.randomUUID()),
       },
       body: JSON.stringify({ title: 'Native private navigation list', visibility: 'private' }),
     },
@@ -409,24 +416,22 @@ export async function createNativeLibraryNavigationResponsesFixture(
   const privateCollectionBody = (await privateCollectionResponse.json()) as { collection: { id: string } };
   const privateCollectionId = privateCollectionBody.collection.id;
 
-  const collectionPath = (accountId: string) =>
-    `/v1/collections?curatorAccountId=${encodeURIComponent(accountId)}&limit=100`;
-  const aliceCollectionsPath = collectionPath(fixture.owner.accountId);
-  const bobCollectionsPath = collectionPath(fixture.reader.accountId);
+  await prepareLibraryNavigationDirectory(stack, fixture.owner, 'alice', signal);
+  await prepareLibraryNavigationDirectory(stack, fixture.reader, 'bob', signal);
+  const aliceCollectionsPath = libraryNavigationCollectionsPath(fixture.owner.accountId);
+  const bobCollectionsPath = libraryNavigationCollectionsPath(fixture.reader.accountId);
   const pinsPath = '/v1/libraryPins?limit=100';
   const aliceEntryPath = `/v1/libraryEntries/${encodeURIComponent(aliceSubject.id)}`;
 
   const getAs = async (path: string, persona: 'alice' | 'bob', authorization: string) =>
     native.kernel(path, { headers: { authorization } }, persona);
 
-  const collectionReads = await Promise.all([
-    getAs(aliceCollectionsPath, 'alice', fixture.owner.authorization),
+  await Promise.all([
+    readLibraryNavigationOwnerCollections(native, fixture.owner, 'alice'),
     getAs(aliceCollectionsPath, 'bob', fixture.reader.authorization),
-    getAs(bobCollectionsPath, 'bob', fixture.reader.authorization),
+    readLibraryNavigationOwnerCollections(native, fixture.reader, 'bob'),
     getAs(bobCollectionsPath, 'alice', fixture.owner.authorization),
   ]);
-  expect(collectionReads[0]!.status).toBe(200);
-  expect(collectionReads[2]!.status).toBe(200);
 
   const pinReads = await Promise.all([
     getAs(pinsPath, 'alice', fixture.owner.authorization),
@@ -447,8 +452,11 @@ export async function createNativeLibraryNavigationResponsesFixture(
   const everything = listRows(bobCollectionsBody, 'collections').find((row) => row.builtinKind === 'everything');
   let memberResponse: NativeLibraryNavigationRawResponse | undefined;
   if (typeof everything?.id === 'string') {
-    const memberPath = `/v1/collections/${encodeURIComponent(everything.id)}/members?limit=20`;
-    await native.kernel(memberPath, { headers: { authorization: fixture.reader.authorization } }, 'bob');
+    const { path: memberPath } = await readLibraryNavigationEverythingMembers(
+      stack,
+      { owner: fixture.reader, collectionId: everything.id, subjectId: fixture.memberSubject.id, signal },
+      native.kernel,
+    );
     memberResponse = responseFor(responses, 'GET', memberPath, 'bob');
   }
 

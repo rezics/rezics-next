@@ -94,8 +94,11 @@ keeps owner labels and never treats a stored profile URL as admitted media.
 **Decision:** Inbox decodes Content’s closed actor including that additive avatar summary, keeps presentation on owner
 labels, coalesces one count per viewer episode, and records installed `thread_watch` for phone and desktop return.
 
-**Decision:** After return, a notice absent from the freshly admitted selected page is reported at the Inbox heading;
-only a deliberate first-page refresh recovers, and no neighbor receives restored focus or acknowledgement.
+Back reads the original selection and opaque cursor again. If the notice is absent from the fresh window, Inbox
+announces the changed result at the heading and offers a deliberate first-page refresh. This also covers an
+ordinary reply that Content has withdrawn. Reopening its saved Notice Details address makes a fresh exact read.
+A native 404 leaves the unavailable message and Back link to that same window. Opening either surface sends
+no acknowledgement.
 
 **Decision:** Inbox consumes Content's public `threadLocation`; destination cases stay on the existing inbox-read,
 inbox-native-triage, inbox-notice-detail and notifications-inbox suites.

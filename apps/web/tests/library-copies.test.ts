@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import {
   article,
   calls,
+  copyLoans,
   copies,
   edition,
   hiddenSubjectId,
-  id,
   lists,
   make,
   newSubject,
@@ -20,6 +20,7 @@ import {
 import { slug } from '@rezics/definitions/slug';
 import { browserSessionToken } from './session-token';
 import type { Page } from 'playwright';
+import { illustrativeLoanPage } from '../src/kernel/fake/loans';
 
 const timeout = 300_000;
 function decodedKey(value: string | null): string {
@@ -203,19 +204,30 @@ test(
       note: 'Same edition, another copy',
     });
     copies.push(sibling);
+    const [otherLoan, selectedLoan] = illustrativeLoanPage('open').items;
+    copyLoans.push(
+      { copy: { ...otherLoan!.copy, id: original.id }, loan: { ...otherLoan!.loan, copyId: original.id } },
+      { copy: { ...selectedLoan!.copy, id: sibling.id }, loan: { ...selectedLoan!.loan, copyId: sibling.id } },
+    );
 
-    const { page: inventory } = await open('/en/library/copies');
+    const { page: inventory } = await open(`/en/library/copies?subjectId=${edition}`);
     const path = `/en/library/copies/${sibling.id}`;
     let phone: Page | undefined;
     try {
+      expect(
+        await article(inventory, sibling.note!).getByRole('link', { name: 'Open exact copy' }).getAttribute('href'),
+      ).toBe(path);
+      // The updated note can only come from a fresh read after the inventory loaded.
+      sibling.note = 'Updated note on the selected copy';
       calls.length = 0;
       await inventory.getByRole('textbox', { name: 'Copy ID' }).fill(sibling.id);
       await inventory.getByRole('button', { name: 'Open exact copy' }).click();
       await inventory.waitForURL(`**${path}`);
-      await article(inventory, sibling.note!).waitFor();
+      await inventory.getByRole('heading', { name: 'Copy details', exact: true, level: 1 }).waitFor();
+      await article(inventory, sibling.note).getByText(sibling.id, { exact: true }).waitFor();
+      expect(calls.filter((call) => call.path === `/v1/copies/${sibling.id}` && call.method === 'GET')).toHaveLength(1);
       expect(await article(inventory, original.note!).count()).toBe(0);
       expect(lists()).toHaveLength(0);
-      expect(calls.filter((call) => call.path === `/v1/copies/${sibling.id}` && call.method === 'GET')).toHaveLength(1);
 
       calls.length = 0;
       phone = (await open(path, { width: 390, height: 844 })).page;
@@ -235,6 +247,26 @@ test(
       ]);
       expect(new URLSearchParams(copyCalls[0]!.search).get('presentation')).toBe('FULL');
       expect(original.location).toBe('Study');
+
+      await phone.getByRole('button', { name: 'Edit copy' }).click();
+      const openLoan = phone.getByRole('dialog').getByRole('link', { name: 'Loan details' });
+      const loanPath = `/en/library/loans/${selectedLoan!.loan.id}`;
+      expect(await openLoan.getAttribute('href')).toBe(loanPath);
+      const recorded = copyLoans[1]!;
+      copyLoans[1] = {
+        ...recorded,
+        loan: { ...recorded.loan, revision: recorded.loan.revision + 1, dueOn: '2030-02-01' },
+      };
+      await openLoan.click();
+      await phone.waitForURL(`**${loanPath}`);
+      await phone.getByText('2030-02-01', { exact: true }).waitFor();
+      expect(await phone.locator('main').getByText(sibling.id, { exact: true }).count()).toBe(1);
+      expect(await phone.locator('main').getByText(original.id, { exact: true }).count()).toBe(0);
+      expect(
+        calls
+          .filter(({ method, path }) => method === 'GET' && /^\/v1\/copy-loans\//.test(path))
+          .map(({ path }) => path),
+      ).toEqual([`/v1/copy-loans/${selectedLoan!.loan.id}`]);
     } finally {
       await phone?.context().close();
       await inventory.context().close();

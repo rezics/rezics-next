@@ -1,0 +1,44 @@
+import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
+import { validateRefreshResponse } from './write-actions.ts';
+
+// The installed Discovery index refreshes every 100 ms. Avoid a new explicit
+// refresh per Book while still letting an idle publisher make immediate progress.
+const refreshSpacingMs = 100;
+
+export function createDiscoveryBookRefresh(search: OpenSearch, index: string) {
+  let next: PromiseWithResolvers<void> | undefined;
+  let running = false;
+  let nextStart = 0;
+
+  function schedule() {
+    if (!next || running) return;
+    running = true;
+    const delay = Math.ceil(nextStart - performance.now());
+    if (delay > 0) setTimeout(dispatch, delay);
+    else queueMicrotask(dispatch);
+  }
+
+  function dispatch() {
+    const current = next!;
+    next = undefined;
+    nextStart = performance.now() + refreshSpacingMs;
+    const refresh = async () => {
+      const { status, body } = await search.request<{ _shards?: { total?: number } }>('POST', `/${index}/_refresh`);
+      validateRefreshResponse(status, body);
+      if (body._shards?.total !== 1) throw new SearchUnavailableError('Discovery refresh serving copy changed');
+    };
+    // Freeze the set before dispatch. A later mutation needs another barrier.
+    void refresh()
+      .then(current.resolve, current.reject)
+      .finally(() => {
+        running = false;
+        schedule();
+      });
+  }
+
+  return () => {
+    const wait = (next ??= Promise.withResolvers<void>()).promise;
+    schedule();
+    return wait;
+  };
+}

@@ -28,6 +28,7 @@ export type BookCatalogueIdentity = {
   label: string;
   text: string;
 };
+type BookSearchIdentity = Pick<BookCatalogueIdentity, 'id' | 'label' | 'type'>;
 
 type NativeSearchRequest = Parameters<KernelClient['subjects']['$search']['post']>[0];
 type NativeSearchPage = Extract<
@@ -97,7 +98,7 @@ function docker(args: string[]): string {
   return result.stdout.toString().trim();
 }
 
-async function prepareSearch(): Promise<{ container?: string }> {
+export async function prepareBookCatalogueSearch(): Promise<{ container?: string }> {
   const lifecycle = currentNativeLifecycle();
   if (!lifecycle) throw new Error('Book catalogue Search setup requires an active native test lifecycle');
   lifecycle.assertOpen('prepare Book catalogue Search');
@@ -259,6 +260,22 @@ async function createSubject(
   return { id: body.subject.id, type, label, text };
 }
 
+export function createBookCatalogueEdition(
+  stack: NativeWebStack,
+  workId: string,
+  label: string,
+  description: string,
+  marker = workId,
+): Promise<BookCatalogueIdentity> {
+  return createSubject(stack, marker, 'bf:Instance', label, description, {
+    relations: {
+      'schema:exampleOfWork': [
+        relation('schema:exampleOfWork', workId, `https://example.org/native-book-catalogue/${marker}/work`),
+      ],
+    },
+  });
+}
+
 export async function readCreatedSubject(
   stack: Pick<NativeWebStack, 'kernel'>,
   expected: BookCatalogueIdentity,
@@ -409,7 +426,7 @@ function searchSubjectMap(page: NativeSearchPage): Map<string, NativeSearchSubje
   return new Map(page.subjects.map((subject) => [subject.id, subject]));
 }
 
-async function readSearchFailureSnapshot(stack: NativeWebStack, expected: readonly BookCatalogueIdentity[]) {
+async function readSearchFailureSnapshot(stack: NativeWebStack, expected: readonly BookSearchIdentity[]) {
   const ownership = stack.searchWorker;
   const url = process.env.OPENSEARCH_URL;
   if (!ownership || !url) throw new Error('Catalogue Search ownership is unavailable');
@@ -568,7 +585,7 @@ async function readSearchFailureSnapshot(stack: NativeWebStack, expected: readon
 async function readNativeSearch(
   stack: NativeWebStack,
   input: NativeSearchRequest,
-  expected: readonly BookCatalogueIdentity[],
+  expected: readonly BookSearchIdentity[],
 ): Promise<{ page?: NativeSearchPage; last: string }> {
   const response = await stack.kernel('/v1/subjects:search', {
     method: 'POST',
@@ -599,10 +616,10 @@ async function readNativeSearch(
   return { last };
 }
 
-async function waitForNativeSearch(
+export async function waitForNativeSearch(
   stack: NativeWebStack,
   marker: string,
-  expected: readonly BookCatalogueIdentity[],
+  expected: readonly BookSearchIdentity[],
 ): Promise<NativeSearchPage> {
   const input = { text: marker, languages: ['en'] } satisfies NativeSearchRequest;
   const deadline = performance.now() + 90_000;
@@ -726,7 +743,7 @@ export async function startBookCatalogueJourneyFixture(
   const shelfOnly = typeof scope === 'string';
   const observeShelfReturn = scope !== 'shelf-boundary';
   if (observeShelfReturn) await prepareNativeAuthMessages();
-  const searchContainer = shelfOnly ? undefined : await prepareSearch();
+  const searchContainer = shelfOnly ? undefined : await prepareBookCatalogueSearch();
   const stack = await startNativeWebStack({
     writeRateOverrides,
     observeBookSearchPreparation: !shelfOnly,
@@ -779,19 +796,12 @@ export async function startBookCatalogueJourneyFixture(
       auth = await startAuthStack(stack, observeShelfReturn ? { preparedMessages: true, useHeadlessShell: true } : {});
       return { stack, auth, book, bookPlanned, nativeShelf };
     }
-    const edition = await createSubject(
+    const edition = await createBookCatalogueEdition(
       stack,
-      marker,
-      'bf:Instance',
+      book.id,
       `${prefix}: The Last Ferry, first edition`,
       "A blue paper jacket preserves the author's first printed arrangement of The Last Ferry.",
-      {
-        relations: {
-          'schema:exampleOfWork': [
-            relation('schema:exampleOfWork', book.id, `https://example.org/native-book-catalogue/${marker}/work`),
-          ],
-        },
-      },
+      marker,
     );
     const expected = [series, book, edition];
     await readCreatedSubject(stack, series);

@@ -1,0 +1,426 @@
+import { expect } from 'playwright/test';
+import type { Locator, Page, Response } from 'playwright';
+import { communityKernel } from '../../scripts/first-public-scope-walk.ts';
+import type { Json } from '../../scripts/semantic-first-public-native.ts';
+import { settledWithin } from './lifecycle.ts';
+import { readInbox } from './native-notifications-fixture.ts';
+import {
+  canonicalQuestionUrl,
+  findAnsweredThread,
+  openAnsweredThread,
+  type AnsweredThreadEntry,
+  type AnsweredWindowGap,
+} from './question-answered-board.ts';
+import type { ThreadRowActivate } from './question-thread-tap-observation.ts';
+import type { NativeWebStack } from './stack.ts';
+
+export type QuestionJourneyInput = {
+  activate: ThreadRowActivate;
+  touch: boolean;
+  typeText: (locator: Locator, text: string) => Promise<void>;
+};
+type Question = {
+  threadId: string;
+  openingPostId: string;
+  title: string;
+  threadUrl: string;
+  boardUrl: string;
+};
+type Reply = { id: string; revisionId: string };
+
+const hydrated = (page: Page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+const replyRow = (page: Page, id: string) => page.locator(`[id="post-${id}"]`);
+const acceptedCard = (page: Page) => page.locator('[data-slot="thread-accepted-answer"]');
+
+async function waitForReplySubmission(
+  stack: NativeWebStack,
+  path: string,
+  offset: number,
+  stage: (operation: string) => void,
+) {
+  const deadline = performance.now() + 30_000;
+  let sampled = false;
+  let observedPost = false;
+  do {
+    const requests = await settledWithin(stack.sampleKernelRequests(), 2_000);
+    if (requests) {
+      sampled = true;
+      const writes = requests
+        .slice(offset)
+        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === path);
+      if (writes.length > 1) {
+        stage('native-post-duplicated');
+        throw new Error('The reply dispatched more than one native POST');
+      }
+      const [write] = writes;
+      observedPost ||= write !== undefined;
+      if (write?.responseStatus !== undefined) {
+        stage(`native-post-http-${write.responseStatus}`);
+        if (write.responseStatus !== 201) throw new Error('Kernel did not accept the mounted reply');
+        return;
+      }
+    }
+    await Bun.sleep(250);
+  } while (performance.now() < deadline);
+  stage(observedPost ? 'native-post-pending' : sampled ? 'native-post-unobserved' : 'native-observation-unavailable');
+  throw new Error('The mounted reply did not return a native receipt before the deadline');
+}
+
+async function readAnsweredBoardEvidence(
+  stack: NativeWebStack,
+  window: URL,
+  boardId: string,
+  threadId: string,
+  reply: Reply,
+) {
+  async function read(path: string, persona?: 'alice') {
+    try {
+      const response = await stack.kernel(path, { signal: AbortSignal.timeout(8_000) }, persona);
+      if (!response.ok) {
+        await response.body?.cancel();
+        return { status: response.status };
+      }
+      return { status: response.status, value: (await response.json()) as Json };
+    } catch {
+      return { status: null };
+    }
+  }
+
+  const sort = window.searchParams.get('sort');
+  const firstPage = new URLSearchParams({ sort: sort === 'hot' || sort === 'new' ? sort : 'active' });
+  const filteredPage = new URLSearchParams(firstPage);
+  filteredPage.set('questionStatus', 'answered');
+  const cursor = window.searchParams.get('cursor');
+  if (cursor) filteredPage.set('cursor', cursor);
+  const path = `/v1/boards/${boardId}/page`;
+  const [filtered, unfiltered, selection] = await Promise.all([
+    read(`${path}?${filteredPage}`, 'alice'),
+    read(`${path}?${firstPage}`, 'alice'),
+    read(`/v1/threads/${threadId}/accepted-answer`),
+  ]);
+  const describeWindow = ({ status, value }: Awaited<ReturnType<typeof read>>) => {
+    const rows =
+      Array.isArray(value?.threads) && Array.isArray(value?.pinnedThreads)
+        ? [...value.threads, ...value.pinnedThreads]
+        : undefined;
+    const question = Array.isArray(value?.questions)
+      ? (value.questions as Json[]).find((item) => item?.threadId === threadId)?.status
+      : undefined;
+    return {
+      status,
+      exactRow: rows?.some((card: { thread?: { id?: string } }) => card?.thread?.id === threadId) ?? null,
+      question:
+        question === 'answered' || question === 'unaccepted' || question === 'no-public-replies' ? question : null,
+      hasNext: typeof value?.next === 'string' ? true : value?.next === null ? false : null,
+    };
+  };
+  const answer = selection.value?.answer as Json | null | undefined;
+  return {
+    filtered: describeWindow(filtered),
+    unfilteredFirstPage: describeWindow(unfiltered),
+    publicSelection: {
+      status: selection.status,
+      exactHistoricalAnswer: answer?.postId === reply.id && answer.revisionId === reply.revisionId,
+    },
+  };
+}
+
+export type AnsweredBoardEntry = {
+  gaps: AnsweredWindowGap[];
+  documentStatuses: number[];
+  native?: Awaited<ReturnType<typeof readAnsweredBoardEvidence>>;
+};
+
+export async function answerQuestionAndReturn({
+  stack,
+  origins,
+  asker,
+  responder,
+  aliceId,
+  bobId,
+  boardId,
+  question,
+  input,
+  stage,
+  recordAnsweredThreadEntry,
+  recordAnsweredBoardEntry,
+}: {
+  stack: NativeWebStack;
+  origins: Parameters<typeof communityKernel>[0];
+  asker: Page;
+  responder: Page;
+  aliceId: string;
+  bobId: string;
+  boardId: string;
+  question: Question;
+  input: QuestionJourneyInput;
+  stage: (name: string) => void;
+  recordAnsweredThreadEntry: (entry: AnsweredThreadEntry) => void;
+  recordAnsweredBoardEntry: (entry: AnsweredBoardEntry) => void;
+}) {
+  const { threadId, openingPostId, title, threadUrl, boardUrl } = question;
+  const { activate, typeText } = input;
+  const marker = crypto.randomUUID().slice(0, 8);
+  const original = `Original answer ${marker}`;
+  const neighbor = `Another answer ${marker}`;
+  const edited = `Edited answer ${marker}`;
+  const postsPath = `/v1/threads/${threadId}/posts`;
+  const readReply = async (text: string, observeStatus?: (status: number) => void) => {
+    const { status, value } = await communityKernel(origins, 'GET', postsPath);
+    observeStatus?.(status);
+    const matches = Array.isArray(value.posts)
+      ? (value.posts as Json[]).filter(
+          (post) =>
+            post.threadId === threadId &&
+            post.boardId === boardId &&
+            post.parentId === openingPostId &&
+            post.authorId === bobId &&
+            post.visibility === 'published' &&
+            post.availability === 'available' &&
+            JSON.stringify(post.body)?.includes(JSON.stringify(text)),
+        )
+      : [];
+    const [match] = matches;
+    if (status !== 200 || matches.length !== 1 || typeof match?.id !== 'string' || typeof match.revisionId !== 'string')
+      throw new Error(`Expected one current native reply on the question (HTTP ${status})`);
+    return { id: match.id, revisionId: match.revisionId } satisfies Reply;
+  };
+  const publishReply = async (reply: 'first' | 'second', text: string) => {
+    const mark = (operation: string) => stage(`reply-${reply}-${operation}`);
+    mark('open-exact-parent');
+    await activate(replyRow(responder, openingPostId).getByRole('button', { name: 'Reply to this post', exact: true }));
+    const composer = responder.getByRole('region', { name: 'Reply', exact: true });
+    await composer
+      .getByText(`Board, thread, or reply: ${openingPostId}`, { exact: true })
+      .waitFor({ state: 'visible' });
+    mark('type-in-mounted-editor');
+    const editor = composer.locator(
+      '.thread-post-editor:not(.thread-editor-pending) .ProseMirror[contenteditable="true"]',
+    );
+    await typeText(editor, text);
+    await expect(editor).toHaveText(text);
+    mark('capture-native-baseline');
+    const offset = (await stack.sampleKernelRequests()).length;
+    mark('activate-send');
+    await activate(composer.getByRole('button', { name: 'Send', exact: true }));
+    mark('await-native-post');
+    await waitForReplySubmission(stack, postsPath, offset, mark);
+    mark('read-current-native-post');
+    const current = await readReply(text, (status) => mark(`read-current-native-post-http-${status}`));
+    mark('show-exact-post');
+    const row = replyRow(responder, current.id);
+    try {
+      await row.locator('.post-reading-body').getByText(text, { exact: true }).waitFor({ state: 'visible' });
+    } catch (error) {
+      if (await composer.getByRole('button', { name: 'Complete and return', exact: true }).isVisible())
+        mark('show-exact-post-composer-awaiting-completion');
+      else if (await composer.getByRole('alert').first().isVisible()) mark('show-exact-post-composer-alert');
+      else if ((await row.count()) === 0) mark('show-exact-post-row-missing');
+      else if (!(await row.isVisible())) mark('show-exact-post-row-hidden');
+      else mark('show-exact-post-row-body-not-visible');
+      throw error;
+    }
+    return current;
+  };
+
+  stage('B opens the exact question before replying');
+  await responder.goto(threadUrl, { waitUntil: 'domcontentloaded' });
+  await hydrated(responder);
+  await expect(responder.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  const reply = await publishReply('first', original);
+  const other = await publishReply('second', neighbor);
+  if (reply.id === other.id) throw new Error('The two published replies had the same Post ID');
+
+  stage('A accepts the first exact reply revision');
+  await asker.reload({ waitUntil: 'domcontentloaded' });
+  await hydrated(asker);
+  await expect(replyRow(asker, other.id)).toContainText(neighbor);
+  await activate(replyRow(asker, reply.id).getByRole('button', { name: 'Accept as answer', exact: true }));
+  await expect(asker.locator('[data-slot="thread-answer-confirmation"]')).toHaveText('Answer accepted.');
+  const exactRevisionPath = `/en/posts/${reply.id}/revisions/${reply.revisionId}`;
+  const chosenLink = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
+  const chosen = new URL((await chosenLink.getAttribute('href')) ?? '/', asker.url());
+  if (chosen.pathname !== exactRevisionPath) throw new Error('The accepted card pointed to a different revision');
+
+  stage('B edits the selected Post without changing its Post ID');
+  const originalRow = replyRow(responder, reply.id);
+  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }));
+  const editMenuItem = responder.getByRole('menuitem', { name: 'Edit', exact: true });
+  const editSheetButton = responder
+    .getByRole('dialog', { name: 'More actions', exact: true })
+    .getByRole('button', { name: 'Edit', exact: true });
+  await activate(editMenuItem.or(editSheetButton));
+  await typeText(originalRow.locator('.ProseMirror[contenteditable="true"]'), edited);
+  await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }));
+  const renderedEdit = originalRow.locator('.post-reading-body').getByText(edited, { exact: true });
+  const completeEdit = originalRow.getByRole('button', { name: 'Complete and return', exact: true });
+  await renderedEdit.or(completeEdit).first().waitFor();
+  if (!(await renderedEdit.isVisible())) await activate(completeEdit);
+  await renderedEdit.waitFor();
+  const current = await readReply(edited);
+  if (current.id !== reply.id || current.revisionId === reply.revisionId)
+    throw new Error('The edit did not produce a new revision on the selected Post');
+
+  stage('A enters the ordinary Inbox and opens the exact reply notice');
+  await activate(asker.locator('a[href="/en/inbox"]:visible').first());
+  await asker.waitForURL((url) => url.pathname === '/en/inbox');
+  await hydrated(asker);
+  const inboxFilter = asker.getByRole('button', { name: 'Unread notifications', exact: true });
+  await activate(inboxFilter);
+  await expect(inboxFilter).toHaveAttribute('aria-pressed', 'true');
+  const inboxWindow = asker.url();
+  let noticeId: string | undefined;
+  const deadline = performance.now() + 30_000;
+  while (!noticeId && performance.now() < deadline) {
+    const page = await readInbox(stack, aliceId, 'alice', { selection: 'unread' });
+    noticeId = page.items.find(
+      (item) => item.kind === 'reply' && item.threadId === threadId && item.postId === reply.id,
+    )?.id;
+    if (!noticeId) await Bun.sleep(250);
+  }
+  if (!noticeId) throw new Error('The native Inbox did not deliver the exact reply notice to the asker');
+  const notice = asker.locator(`[data-notice-id="${noticeId}"]`);
+  // Arrival may race the worker. Reread the same ordinary Inbox window after the native notice is observed.
+  if (!(await notice.count())) {
+    await asker.reload({ waitUntil: 'domcontentloaded' });
+    await hydrated(asker);
+    if ((await inboxFilter.getAttribute('aria-pressed')) !== 'true') await activate(inboxFilter);
+  }
+  await notice.waitFor({ state: 'attached' });
+  await expect(inboxFilter).toHaveAttribute('aria-pressed', 'true');
+  const summary = notice.locator('xpath=ancestor::details[@data-inbox-conversation and not(@open)]/summary');
+  if (await summary.count()) await activate(summary);
+  const noticeLink = notice.locator('[data-content-item-slot="title"] a');
+  const noticeTarget = new URL((await noticeLink.getAttribute('href')) ?? '/', asker.url());
+  if (
+    noticeTarget.origin !== new URL(threadUrl).origin ||
+    !noticeTarget.pathname.split('/').includes(threadId) ||
+    noticeTarget.searchParams.get('post') !== reply.id ||
+    noticeTarget.hash !== `#post-${reply.id}`
+  )
+    throw new Error('The mounted notice did not target the exact current Post');
+  await activate(noticeLink);
+  await asker.waitForURL(
+    (url) => url.pathname.split('/').includes(threadId) && url.searchParams.get('post') === reply.id,
+  );
+  await expect(replyRow(asker, reply.id).getByText(edited, { exact: true })).toBeVisible();
+  const openedFromNotice = asker.url();
+  await asker.goBack({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(inboxWindow));
+  await expect(inboxFilter).toHaveAttribute('aria-pressed', 'true');
+  await expect(notice).toHaveCount(1);
+
+  stage('answered-board-admission');
+  const originalBoard = new URL(boardUrl);
+  const boardDocument = await asker.goto(boardUrl, { waitUntil: 'domcontentloaded' });
+  if (!boardDocument || boardDocument.status() !== 200) throw new Error('The original Board document was not admitted');
+  const landedBoard = new URL(boardDocument.url());
+  if (landedBoard.origin !== originalBoard.origin || landedBoard.pathname !== originalBoard.pathname)
+    throw new Error('The document did not open the original Board');
+  await hydrated(asker);
+  const gaps: AnsweredWindowGap[] = [];
+  const documentStatuses: number[] = [];
+  const readBoardDocument = (response: Response) => {
+    const url = new URL(response.url());
+    const request = response.request();
+    if (
+      url.origin === originalBoard.origin &&
+      url.pathname === originalBoard.pathname &&
+      request.isNavigationRequest() &&
+      request.method() === 'GET' &&
+      documentStatuses.length < 8
+    )
+      documentStatuses.push(response.status());
+  };
+  asker.on('response', readBoardDocument);
+  const { answered, row, result, boardWindow, pagesVisited } = await findAnsweredThread(
+    asker,
+    { id: threadId, title },
+    activate,
+    stage,
+    { member: true, recordGap: (gap) => gaps.push(gap) },
+  )
+    .catch(async (error: unknown) => {
+      const window = new URL(asker.url());
+      const matchedBoard =
+        window.origin === originalBoard.origin &&
+        window.pathname === originalBoard.pathname &&
+        window.searchParams.get('questionStatus') === 'answered';
+      recordAnsweredBoardEntry({
+        gaps,
+        documentStatuses,
+        ...(matchedBoard ? { native: await readAnsweredBoardEvidence(stack, window, boardId, threadId, reply) } : {}),
+      });
+      throw error;
+    })
+    .finally(() => asker.off('response', readBoardDocument));
+  stage('answered-row-return-link');
+  const resultTarget = new URL((await result.getAttribute('href')) ?? '/', boardWindow);
+  const boardReturn = resultTarget.searchParams.get('boardReturn');
+  const rowAnchor = await row.getAttribute('id');
+  const returnUrl = boardReturn && new URL(boardReturn, boardWindow);
+  if (
+    resultTarget.origin !== originalBoard.origin ||
+    !resultTarget.pathname.split('/').includes(threadId) ||
+    !returnUrl ||
+    !rowAnchor ||
+    returnUrl.hash !== `#${rowAnchor}`
+  )
+    throw new Error('The Answered result did not retain the exact Thread and Board row');
+  const returnWindow = new URL(returnUrl);
+  returnWindow.hash = '';
+  if (canonicalQuestionUrl(returnWindow.href) !== canonicalQuestionUrl(boardWindow))
+    throw new Error('The Answered result did not retain the caller’s Board window');
+  const answeredThreadEntry = await openAnsweredThread({
+    result,
+    target: resultTarget,
+    threadId,
+    title,
+    activate,
+    touch: input.touch,
+    stage,
+    record: recordAnsweredThreadEntry,
+  });
+  stage('answered-selected-revision-link');
+  const answer = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
+  await expect(answer).toBeVisible();
+  const exact = new URL((await answer.getAttribute('href')) ?? '/', asker.url());
+  if (
+    exact.origin !== originalBoard.origin ||
+    exact.pathname !== exactRevisionPath ||
+    exact.searchParams.get('boardReturn') !== boardReturn
+  )
+    throw new Error('The accepted card did not retain the selected historical revision and original Board window');
+  stage('answered-revision-admission');
+  await activate(answer);
+  await asker.waitForURL((url) => url.pathname === exactRevisionPath);
+  stage('answered-immutable-body');
+  const revisionPage = asker.getByRole('main');
+  await revisionPage.getByRole('heading', { name: 'Recorded revision', level: 1, exact: true }).waitFor();
+  const revisionBody = revisionPage.locator('[data-slot="post-reading-body"]');
+  await revisionBody.getByText(original, { exact: true }).waitFor();
+  await expect(revisionBody.getByText(edited, { exact: true })).toHaveCount(0);
+  stage('answered-exact-reply-return');
+  await activate(asker.getByRole('link', { name: 'Back to thread', exact: true }));
+  await asker.waitForURL((url) => url.searchParams.get('post') === reply.id);
+  stage('answered-board-window-return');
+  await activate(asker.getByRole('link', { name: 'Back to this board', exact: true }));
+  await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(returnUrl.href));
+  await expect(answered).toHaveAttribute('aria-current', 'page');
+  await expect(result).toBeVisible();
+  return {
+    threadId,
+    openingPostId,
+    reply,
+    neighborPostId: other.id,
+    currentRevisionId: current.revisionId,
+    noticeId,
+    openedFromNotice,
+    inboxWindow,
+    exactRevision: exact.href,
+    boardWindow,
+    answeredPagesVisited: pagesVisited,
+    ...(gaps.length ? { answeredWindowGaps: gaps } : {}),
+    answeredThreadEntry,
+  };
+}

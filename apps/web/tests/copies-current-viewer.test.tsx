@@ -1,4 +1,3 @@
-import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useLayoutEffect, useRef, type ReactNode, type ComponentProps } from 'react';
@@ -7,10 +6,8 @@ import * as start from '../.storybook/react-start';
 import type { CopiesCurrentRead, CopyDetailCurrentRead, CopySubjectCurrentRead } from '../src/library/copies-actions';
 import type { CopiesPageData, CopyItem, CopyWriteResult, CopyRemoveResult } from '../src/library/copies-read';
 import type { SessionEnv } from '../src/session/client';
-import { SessionRecoveryPage } from '../src/session';
 
-// UNRUN at this source boundary. Installed DOM, real route, CopyForm and UndoNotice;
-// native services and visual/browser acceptance remain the controller's later proof.
+// Mounted routes and controls use the DOM fixture. Native and browser acceptance use separate checks.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -87,6 +84,8 @@ const env = {
     }),
   },
 };
+const originalStoryKernelOrigin = process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = env.KERNEL_ORIGIN;
 const request = () =>
   new Request('https://site.test/en/library/copies', {
     headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
@@ -94,12 +93,8 @@ const request = () =>
 let currentRequest = request();
 const responseHeaders = new Headers();
 mock.module('cloudflare:workers', () => ({ env }));
-mock.module('@tanstack/react-start', () => ({
-  ...start,
-  createIsomorphicFn: () => ({
-    server: (handler: (...args: never[]) => unknown) => ({ client: () => handler }),
-  }),
-}));
+mock.module('@tanstack/react-start', () => start);
+const { SessionRecoveryPage } = await import('../src/session');
 
 test('Copies session recovery uses the public prompt and locale-safe sign-in without a router', () => {
   const html = renderToStaticMarkup(
@@ -253,6 +248,7 @@ mock.module('../src/library/copy-edition-picker', () => ({
   },
 }));
 const actions = await import('../src/library/copies-actions');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const definitions = await import('../src/subject/definitions');
 const names = spyOn(definitions, 'nameSubjectTypes').mockResolvedValue(undefined);
 const released = spyOn(definitions, 'readRelease').mockResolvedValue(release);
@@ -261,6 +257,8 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
+  if (originalStoryKernelOrigin === undefined) delete process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+  else process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = originalStoryKernelOrigin;
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -539,6 +537,134 @@ test('Actual server exports certify only the exact native preparation, preserve 
     preparedViewer = 'A';
     preparation = 'active';
     currentRequest = request();
+  }
+});
+
+test('an empty fixed Edition names the first Copy and withholds unbound receipts and withdrawn Editions', async () => {
+  const { createRoot } = await import('react-dom/client');
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterContextProvider } =
+    await import('@tanstack/react-router');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { CopiesCurrent } = await import('../src/library/copies-current');
+  const search = { subjectId: id(10) };
+  const title = 'Selected readable edition';
+  const note = 'First physical holding';
+  const reads: string[] = [];
+  const writes: unknown[] = [];
+  let withdrawn = false;
+  let storedSubjectId = search.subjectId;
+  const native = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const call = new Request(input, init);
+    const { pathname } = new URL(call.url);
+    expect(call.headers.get('authorization')).toBe('Bearer credential-A');
+    if (pathname === '/v1/copies' && call.method === 'POST') {
+      writes.push(await call.json());
+      return Response.json({ copy: { ...copy('A', 8), subjectId: storedSubjectId, note } }, { status: 201 });
+    }
+    reads.push(pathname);
+    if (pathname === '/v1/copies') return Response.json({ copies: [], next: null });
+    if (pathname === `/v1/subjects/${search.subjectId}`)
+      return withdrawn
+        ? Response.json({ code: 'not_found' }, { status: 404 })
+        : Response.json({ subject: { id: search.subjectId, type: 'Book', labels: { en: title } } });
+    throw new Error(`Unexpected native read: ${pathname}`);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const exposure = viewerExposureLifetime(client);
+  const stopExposure = exposure.subscribe(() => {});
+  client.setQueryData(['session'], { state: 'signed-in', subject: 'A', csrfToken: 'csrf-A' });
+  const observation = exposure.getSnapshot();
+  if (observation.state !== 'signed-in') throw new Error('Fixture session unavailable');
+  client.setQueryData(viewerExposureQuery(observation.observation).queryKey, {
+    subject: 'A',
+    admitted: ['personal_library'],
+  });
+  const rootRoute = createRootRoute();
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([
+      createRoute({ getParentRoute: () => rootRoute, path: '/library/copies' }),
+      createRoute({ getParentRoute: () => rootRoute, path: '/library/copies/$id' }),
+      createRoute({ getParentRoute: () => rootRoute, path: '/library/loans' }),
+    ]),
+    history: createMemoryHistory({ initialEntries: [`/library/copies?subjectId=${search.subjectId}`] }),
+  });
+  const host = document.createElement('main');
+  document.body.append(host);
+  const root = createRoot(host);
+  await router.load();
+  const show = async (initial: CopiesCurrentRead, key: string) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LibraryApplicationBoundary>
+            <RouterContextProvider router={router}>
+              <CopiesCurrent key={key} initial={initial} search={search} locale="en" />
+            </RouterContextProvider>
+          </LibraryApplicationBoundary>
+        </QueryClientProvider>,
+      ),
+    );
+  };
+  const add = () =>
+    [...host.querySelectorAll('button')].find(
+      (button) => !button.closest('noscript') && button.textContent === m.library_copy_add(),
+    );
+  const draft = () => host.querySelector<HTMLFormElement>('[role="dialog"] form');
+  const submit = async () => {
+    expect(add()).toBeDefined();
+    await act(async () => add()!.click());
+    expect(draft()?.textContent).toContain(title);
+    await act(async () => draft()!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  };
+  try {
+    preparation = 'active';
+    preparedViewer = 'A';
+    currentRequest = request();
+    const empty = await actions.readCopiesCurrent({ data: search });
+    expect(empty.page.copies).toEqual([]);
+    await show(empty, 'readable');
+    expect(host.textContent).toContain(m.library_copy_filtered_heading({ title }));
+    await submit();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ subjectId: search.subjectId, kind: 'print' });
+    const row = host.querySelector('li[data-slot="list-row"]');
+    expect(row?.textContent).toContain(note);
+    const editionLink = [...(row?.querySelectorAll('a') ?? [])].find((link) => link.textContent === title);
+    const destination = new URL(editionLink!.href);
+    expect(destination.pathname).toBe(`/en/subjects/${search.subjectId}/selected-readable-edition`);
+    expect(destination.searchParams.get('via')).toBe(`/en/library/copies?subjectId=${search.subjectId}`);
+    expect(reads).toEqual(['/v1/copies', `/v1/subjects/${search.subjectId}`]);
+
+    storedSubjectId = id(11);
+    await show(empty, 'canonical-move');
+    await submit();
+    expect(writes).toHaveLength(2);
+    expect(draft()).toBeNull();
+    expect(host.textContent).toContain(m.library_copy_exact_saved());
+    expect(host.textContent).not.toContain(note);
+    expect(host.querySelector('li[data-slot="list-row"]')).toBeNull();
+
+    withdrawn = true;
+    const refused = await actions.readCopiesCurrent({ data: search });
+    await show(refused, 'withdrawn');
+    expect(host.textContent).not.toContain(title);
+    expect(add()).toBeUndefined();
+    expect(draft()).toBeNull();
+    expect(writes).toHaveLength(2);
+    expect(reads).toEqual([
+      '/v1/copies',
+      `/v1/subjects/${search.subjectId}`,
+      '/v1/copies',
+      `/v1/subjects/${search.subjectId}`,
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    stopExposure();
+    client.clear();
+    router.history.destroy();
+    native.mockRestore();
   }
 });
 
@@ -1389,7 +1515,9 @@ test('The actual Copies route retires retained private rows and editor state on 
     await show(viewer('B', 'rotated-undo-csrf'));
     await click(m.editor_undo());
     expect(restores.at(-1)!.input.data).toEqual(newRestore.input.data);
-    expect(new Headers(restores.at(-1)!.input.headers).get('x-csrf-token')).toBe('rotated-undo-csrf');
+    expect(new Headers(restores.at(-1)!.input.headers).get('x-csrf-token')).toBe(
+      new Headers(newRestore.input.headers).get('x-csrf-token'),
+    );
     await act(async () => restores.at(-1)!.resolve({ ok: true, copy: { ...copy('B'), revision: 9 } }));
     expect(host.textContent).toContain('Private note B');
     await inspect('B');

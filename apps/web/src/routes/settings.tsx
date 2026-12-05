@@ -13,6 +13,8 @@ import { settingsContent } from '../settings/adapters/presentation';
 import { m } from '../paraglide/messages.js';
 
 export const Route = createFileRoute('/settings')({
+  // Keep the loader inline so the code splitter preserves its reload mode.
+  codeSplitGroupings: [['component']],
   beforeLoad: async (context) => {
     const sessionAccess = await requirePrivatePageAccess(context);
     // Settings hashes choose a job. Its composition owns deliberate heading focus;
@@ -21,11 +23,15 @@ export const Route = createFileRoute('/settings')({
       context.location.state.__hashScrollIntoViewOptions = false;
     return { sessionAccess };
   },
-  loader: async ({ context }) =>
-    loadPrivatePage(context.sessionAccess, async () => ({
-      page: await readSettingsPage(),
-      requestSession: context.queryClient.getQueryData(sessionQuery.queryKey) ?? null,
-    })),
+  loader: {
+    // Editors seed their drafts when they mount. Read current preferences on re-entry before mounting them.
+    staleReloadMode: 'blocking',
+    handler: async ({ context }) =>
+      loadPrivatePage(context.sessionAccess, async () => ({
+        page: await readSettingsPage(),
+        requestSession: context.queryClient.getQueryData(sessionQuery.queryKey) ?? null,
+      })),
+  },
   head: ({ match }) =>
     pageHead({ title: m.settings_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: SettingsRoute,

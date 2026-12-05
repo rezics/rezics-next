@@ -2001,6 +2001,106 @@ test('a reply completing under a retired caller cannot invalidate or navigate th
   }
 });
 
+test.each([
+  ['the current session', false],
+  ['a replaced session', true],
+] as const)('a second accepted reply settles against %s after a page refresh', async (_label, replaceSession) => {
+  const threadId = id(999);
+  const seed = pageFor(threadId, { privateRead: true });
+  const opening = seed.posts.posts[0]!;
+  const first = {
+    ...opening,
+    id: id(1001),
+    revisionId: id(1002),
+    parentId: opening.id,
+    body: fromPlainText('First mounted reply', 'blocks'),
+    mediaIds: [],
+  };
+  const second = {
+    ...opening,
+    id: id(1003),
+    revisionId: id(1004),
+    parentId: opening.id,
+    body: fromPlainText('Second mounted reply', 'blocks'),
+    mediaIds: [],
+  };
+  const secondReceipt = deferred<{ ok: true; post: typeof second }>();
+  const commands: { idempotencyKey: string; parentId?: string }[] = [];
+  const reply = spyOn(actions, 'replyToThread').mockImplementation(async ({ data }) => {
+    commands.push({ idempotencyKey: data.idempotencyKey, parentId: data.parentId });
+    return (commands.length === 1 ? { ok: true, post: first } : await secondReceipt.promise) as never;
+  });
+  const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
+  const storyRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
+  const { default: user } = await import(storyRequire.resolve('@testing-library/user-event'));
+  const userSession = user.setup({ document: window.document });
+  const row = (postId: string) => page.host.querySelector(`#post-${postId}`);
+  const readingBody = (postId: string) => row(postId)?.querySelector('.post-reading-body')?.textContent;
+  const composer = () => page.host.querySelector<HTMLElement>(`section[aria-label="${m.thread_reply_label()}"]`);
+  const replyToOpening = () =>
+    row(opening.id)?.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
+
+  async function submitReply(text: string) {
+    await until(() => replyToOpening()?.disabled === false && composer()?.hidden === false, 'reply controls');
+    await act(() => userSession.click(replyToOpening()!));
+    await until(() => !!composer()?.querySelector('.ProseMirror[contenteditable="true"]'), 'the reply editor');
+    const editor = composer()!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]')!;
+    await act(async () => {
+      await userSession.click(editor);
+      await userSession.type(editor, text, { skipClick: true });
+      await userSession.tab();
+    });
+    const send = await enabledSendButton(page.host);
+    await act(() => userSession.click(send));
+  }
+
+  try {
+    await page.settlePage(0, seed);
+    await page.settlePersonal(0, personalFor(threadId, opening.id));
+    await submitReply('First mounted reply');
+    await until(() => pageReads.length === 2 && personalReads.length === 2, 'the first reply refresh');
+    expect(readingBody(first.id)).toContain('First mounted reply');
+
+    // Hold the first page read until the second reply is already in flight.
+    await page.settlePersonal(1, personalFor(threadId, first.id));
+    await submitReply('Second mounted reply');
+    expect(commands.map((command) => command.parentId)).toEqual([opening.id, opening.id]);
+    expect(commands[0]!.idempotencyKey).not.toBe(commands[1]!.idempotencyKey);
+
+    await page.settlePage(1, { ...seed, posts: { ...seed.posts, posts: [opening, first] } });
+    await until(() => personalReads.length === 3, 'the personalized replacement read');
+    await page.settlePersonal(2, personalFor(threadId, first.id));
+    expect(composer()?.hidden).toBe(false);
+    expect(row(second.id)).toBeNull();
+    if (replaceSession) {
+      await act(async () => page.client.setQueryData(sessionQuery.queryKey, signedIn('replacement-csrf')));
+      expectPrivatePageHidden(page.host);
+    }
+    await act(async () => {
+      secondReceipt.resolve({
+        ok: true,
+        post: { ...second, body: fromPlainText('Body from the retired write receipt', 'blocks') },
+      });
+    });
+    if (replaceSession) {
+      await flush();
+      expect(pageReads).toHaveLength(2);
+      expect(row(second.id)).toBeNull();
+      return;
+    }
+    await until(() => pageReads.length === 3, 'the second reply refresh');
+    expect(pageReads[2]!.data).toMatchObject({ id: threadId, credentialMode: 'session' });
+    expect(row(second.id)).toBeNull();
+    expect(page.host.textContent).not.toContain('Body from the retired write receipt');
+    await page.settlePage(2, { ...seed, posts: { ...seed.posts, posts: [opening, first, second] } });
+    expect(readingBody(first.id)).toContain('First mounted reply');
+    expect(readingBody(second.id)).toContain('Second mounted reply');
+  } finally {
+    reply.mockRestore();
+    await page.dispose();
+  }
+});
+
 test('a restore callback cannot start its old page refresh after the reader retires', async () => {
   const threadId = id(156);
   const response = deferred<unknown>();

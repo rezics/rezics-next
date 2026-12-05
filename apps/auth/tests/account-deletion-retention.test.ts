@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -112,6 +112,44 @@ async function open(
   } catch (error) {
     await context.close();
     throw error;
+  }
+}
+
+async function contactHref(page: Page, contact: string) {
+  const link = page.getByRole('link', { name: contact, exact: true });
+  await link.waitFor({ state: 'visible' });
+  return link.getAttribute('href');
+}
+
+async function followPrivacyEntry(page: Page, origin: string, entry: '/login' | '/') {
+  const response = await page.goto(origin + entry, { waitUntil: 'domcontentloaded' });
+  expect(response?.status()).toBe(200);
+  if (entry === '/login') {
+    await page.getByRole('textbox', { name: 'Email', exact: true }).waitFor({ state: 'visible' });
+  }
+  const link = page.getByRole('link', { name: 'Privacy contact', exact: true });
+  await link.waitFor({ state: 'visible' });
+  expect(await link.getAttribute('href')).toBe('/privacy-contact');
+  await Promise.all([page.waitForURL(origin + '/privacy-contact'), link.click()]);
+}
+
+async function readPublicPrivacyContact(contact: string) {
+  const before = calls.length;
+  const { page, origin } = await open('/privacy-contact', {}, false);
+  try {
+    expect(page.url()).toBe(origin + '/privacy-contact');
+    const href = await contactHref(page, contact);
+    expect(href).toBe(contact);
+    expect(calls.slice(before)).toEqual([]);
+
+    for (const entry of ['/login', '/'] as const) {
+      await followPrivacyEntry(page, origin, entry);
+      expect(await contactHref(page, contact)).toBe(href);
+    }
+    expect(calls.slice(before).filter((call) => call.url.startsWith('/account-operations/'))).toEqual([]);
+    return href;
+  } finally {
+    await page.context().close();
   }
 }
 
@@ -248,11 +286,6 @@ const copy = {
   },
 };
 
-beforeAll(async () => {
-  await site();
-  browser = await chromium.launch();
-}, timeout);
-
 afterAll(async () => {
   await browser?.close();
   fake.stop(true);
@@ -348,16 +381,80 @@ test('configuration loads without validating PRIVACY_CONTACT_URL so dev, route g
 });
 
 test(
-  'a configured https privacy contact is named and linked on the deletion page',
+  'public privacy contact HTTP document uses the configured binding without issuer access',
   async () => {
+    try {
+      for (const contact of [
+        'mailto:privacy@example.test',
+        'https://example.test/privacy',
+        null,
+        'mailto:not-an-address',
+      ]) {
+        await stopSite();
+        const origin = await site(contact);
+        const before = calls.length;
+        for (const headers of [{}, { cookie: `auth_session=${session}` }]) {
+          const response = await fetch(origin + '/privacy-contact', { headers, redirect: 'manual' });
+          expect(response.status).toBe(200);
+          const html = await response.text();
+          const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
+          expect(main).toContain('Privacy contact');
+          if (contact && contact !== 'mailto:not-an-address') {
+            expect(main).toContain(`href="${contact}"`);
+          } else {
+            expect(main).toContain('The privacy contact is currently unavailable.');
+            expect(main).not.toContain('href=');
+          }
+        }
+        expect(calls.slice(before)).toEqual([]);
+      }
+    } finally {
+      await stopSite();
+    }
+  },
+  timeout,
+);
+
+test(
+  'public privacy contact uses the same mailto address before and after account deletion',
+  async () => {
+    const contact = 'mailto:privacy@example.test';
+    const href = await readPublicPrivacyContact(contact);
+    const { page, origin } = await open('/account/delete');
+    try {
+      expect(await contactHref(page, contact)).toBe(href);
+      expect((await page.context().cookies(origin)).some((cookie) => cookie.name === 'auth_session')).toBe(true);
+      const before = calls.length;
+      await page.getByRole('textbox').fill('delete my account');
+      await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'Your account has been deleted.' }).waitFor();
+      expect(state.signedOut).toBe(true);
+      expect((await page.context().cookies(origin)).some((cookie) => cookie.name === 'auth_session')).toBe(false);
+      expect(calls.slice(before).filter((call) => call.url === '/account-operations/execute')).toHaveLength(1);
+
+      const afterDeletion = calls.length;
+      await followPrivacyEntry(page, origin, '/login');
+      expect(await contactHref(page, contact)).toBe(href);
+      expect(calls.slice(afterDeletion).filter((call) => call.url.startsWith('/account-operations/'))).toEqual([]);
+    } finally {
+      state.signedOut = false;
+      await page.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
+  'public privacy contact and the signed-in deletion review use the same HTTPS address',
+  async () => {
+    const contact = 'https://example.test/privacy';
     await stopSite();
-    await site('https://example.test/privacy');
+    await site(contact);
+    const href = await readPublicPrivacyContact(contact);
     const { page } = await open('/account/delete');
     try {
       await page.getByRole('textbox').waitFor({ state: 'visible' });
-      const link = page.getByRole('link', { name: 'https://example.test/privacy', exact: true });
-      expect(await link.isVisible()).toBe(true);
-      expect(await link.getAttribute('href')).toBe('https://example.test/privacy');
+      expect(await contactHref(page, contact)).toBe(href);
       expect(
         await page
           .getByText('To get a copy of your data, before or after deletion, contact https://example.test/privacy.', {
@@ -376,10 +473,22 @@ test(
 
 for (const contact of [null, 'http://example.test/privacy', 'mailto:', 'mailto:not-an-address']) {
   test(
-    `without a valid privacy contact (${JSON.stringify(contact)}), deletion fails closed at request time`,
+    `public privacy contact is unavailable and deletion fails closed for ${JSON.stringify(contact)}`,
     async () => {
       await stopSite();
       await site(contact);
+      const before = calls.length;
+      const { page: publicPage, origin } = await open('/privacy-contact', {}, false);
+      try {
+        expect(publicPage.url()).toBe(origin + '/privacy-contact');
+        await publicPage.getByText('The privacy contact is currently unavailable.', { exact: true }).waitFor();
+        expect(
+          await publicPage.locator('main a[href^="http:"], main a[href^="https:"], main a[href^="mailto:"]').count(),
+        ).toBe(0);
+        expect(calls.slice(before)).toEqual([]);
+      } finally {
+        await publicPage.context().close();
+      }
       const { page } = await open('/account/delete');
       try {
         await page.getByRole('textbox').waitFor({ state: 'visible' });

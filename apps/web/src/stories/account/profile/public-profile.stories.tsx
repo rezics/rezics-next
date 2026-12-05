@@ -45,7 +45,10 @@ function Example({
       ? { profile: { automated: true, operatorId: 'public-operator', displayName: 'Reading Assistant' } }
       : {}),
     ...(mode === 'private'
-      ? { profile: { publicViews: { posts: false, reviews: false, collections: false, realms: false } } }
+      ? {
+          accountOnly: true,
+          profile: { publicViews: { posts: false, reviews: false, collections: false, realms: false } },
+        }
       : {}),
     ...(mode === 'long'
       ? {
@@ -60,7 +63,7 @@ function Example({
           },
         }
       : {}),
-    empty: mode === 'empty',
+    empty: mode === 'empty' || mode === 'private',
     ...(mode === 'denied' ? { activityStatus: 403 } : {}),
   });
   if (mode === 'long' && page.account) page.account = { ...page.account, handle: longHandle };
@@ -157,17 +160,22 @@ export const ReportProfile: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: m.account_menu() });
     const view = await profileShellReady(canvasElement, 'Mira Okabe');
     const trigger = await view.findByRole('button', { name: m.report_profile_more() });
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toBeEnabled();
     await userEvent.click(trigger);
     const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     const actions = sheet
       ? await screen.findByRole('dialog', { name: m.report_profile_more() })
       : await screen.findByRole('menu');
-    await userEvent.click(
-      await within(actions).findByRole(sheet ? 'button' : 'menuitem', { name: m.report_profile_action() }),
-    );
+    const report = await waitFor(async () => {
+      const action = within(actions).getByRole(sheet ? 'button' : 'menuitem', { name: m.report_profile_action() });
+      await expect(action).toBeEnabled();
+      await expect(action).not.toHaveAttribute('aria-disabled', 'true');
+      return action;
+    });
+    await userEvent.click(report);
     const dialog = await screen.findByRole('dialog', { name: m.report_profile_action() });
     await userEvent.click(within(dialog).getByRole('radio', { name: m.report_spam() }));
     await userEvent.click(await within(dialog).findByRole('button', { name: profileReportChallenge }));
@@ -192,7 +200,7 @@ export const ReportProfile: Story = {
     await userEvent.click(receipt);
     await canvas.findByRole('heading', { level: 1, name: m.reporter_status_heading() });
     const status = within(canvas.getByRole('main'));
-    await expect(status.getByText(m.reporter_status_pending(), { exact: true })).toBeVisible();
+    await expect(await status.findByText(m.reporter_status_pending(), { exact: true })).toBeVisible();
     await expect(status.getByText(m.public_account_heading(), { exact: true })).toBeVisible();
     await userEvent.click(status.getByText(m.reporter_status_reference(), { exact: true }));
     await expect(status.getByText(profileReportId, { exact: true })).toBeVisible();
@@ -231,8 +239,19 @@ export const HandlelessOperator: Story = {
 export const PrivateActivity: Story = {
   render: () => <Example mode="private" />,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('link', { name: m.public_account_realms() })).toBeNull();
-    await expect(canvasElement.querySelector('[data-slot="account-posts"]')).toBeNull();
+    const profile = await profileShellReady(canvasElement, 'Mira Okabe');
+    await expect(profile.queryByRole('link', { name: m.public_account_realms() })).toBeNull();
+    for (const name of [
+      m.subject_posts(),
+      m.subject_reviews(),
+      m.subject_discussion(),
+      m.subject_lists(),
+      m.subject_collections(),
+    ])
+      await expect(profile.queryByRole('heading', { level: 2, name, exact: true })).toBeNull();
+    await expect(canvasElement.querySelector('main [data-slot="count"]')).toBeNull();
+    await expect(profile.queryByText(m.subject_section_failed())).toBeNull();
+    await expect(profile.queryByRole('link', { name: m.subject_section_retry(), exact: true })).toBeNull();
   },
 };
 export const LongContent: Story = {

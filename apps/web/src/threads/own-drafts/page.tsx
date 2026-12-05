@@ -1062,9 +1062,11 @@ function BoundOwnDraftsPage({
                   ) : null}
                   <section
                     className="space-y-2 border-t border-border pt-4"
-                    aria-label={m.own_drafts_subjects({}, { locale })}
+                    aria-labelledby={`${controlId}-subject-references`}
                   >
-                    <h4 className="font-medium">{m.own_drafts_subjects({}, { locale })}</h4>
+                    <p id={`${controlId}-subject-references`} className="font-medium">
+                      {m.own_drafts_subjects({}, { locale })}
+                    </p>
                     {selection.entry.subjectIds.length ? (
                       <ul className="flex flex-wrap gap-2">
                         {selection.entry.subjectIds.map((id) => (
@@ -1084,8 +1086,10 @@ function BoundOwnDraftsPage({
                       <p>{m.own_drafts_no_references({}, { locale })}</p>
                     )}
                   </section>
-                  <section className="space-y-2" aria-label={m.own_drafts_media({}, { locale })}>
-                    <h4 className="font-medium">{m.own_drafts_media({}, { locale })}</h4>
+                  <section className="space-y-2" aria-labelledby={`${controlId}-media-references`}>
+                    <p id={`${controlId}-media-references`} className="font-medium">
+                      {m.own_drafts_media({}, { locale })}
+                    </p>
                     {selection.entry.mediaIds.length ? (
                       <ul className="flex flex-wrap gap-2">
                         {selection.entry.mediaIds.map((id) => (

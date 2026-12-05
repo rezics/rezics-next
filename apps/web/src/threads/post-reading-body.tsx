@@ -23,6 +23,8 @@ type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigatio
   isReaderCurrent?: () => boolean;
   /** Distinguishes a current post visit from an immutable revision visit with equal content. */
   wideVisitKey?: string;
+  /** A localized source name when multiple document previews share the page. */
+  tableContextLabel?: string;
   /** The hosted chapter can return from a footnote to its exact reference. */
   returnFromFootnotes?: boolean;
 };
@@ -65,6 +67,7 @@ function ReadingVisit({
   readerIdentity: _identity,
   isReaderCurrent: _current,
   wideVisitKey,
+  tableContextLabel,
   documentLanguage,
   documentDirection,
   pinDocumentTools = true,
@@ -149,6 +152,7 @@ function ReadingVisit({
       <WideDocumentReading
         {...bodyProps}
         visitKey={`${wideVisitKey}:${namespace}`}
+        tableContextLabel={tableContextLabel}
         disclosedSpoilers={disclosed}
         focusBoundaryRef={focusBoundaryRef}
         isReadingCurrent={isReadingCurrent}
@@ -171,6 +175,7 @@ function ReadingVisit({
     disclosure,
     className,
     wideVisitKey,
+    tableContextLabel,
     namespace,
     disclosed,
     isReadingCurrent,

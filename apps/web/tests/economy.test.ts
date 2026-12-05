@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { economyHref, marketSearch, walletSearch, walletStatementEntryHref } from '../src/economy/address';
 import { formatEconomyAmount } from '../src/economy/amount';
 import { pendingCommand, readCommand, type PlaceOrder } from '../src/economy/commands';
-import { readEconomy, runEconomyCommand } from '../src/economy/native';
+import { readEconomy, readEconomyMenuDestination, runEconomyCommand } from '../src/economy/native';
 import { walletStatementCsv } from '../src/economy/wallet-statement-csv';
 
 const subject = '0a300000-0000-4000-8000-000000000001';
@@ -22,6 +22,30 @@ function actionResponse(id: string, operations: string[]) {
     resources: [{ id, type: 'access.account', viewerActions: [{ action: 'wallet:read', operations }] }],
   });
 }
+
+test('the account menu chooses an admitted landing without reading wallets, orders or trades', async () => {
+  const cases = [
+    { operations: ['wallet.list', 'market.read_listings'], href: '/en/economy/wallet' },
+    { operations: ['spot.list_instruments', 'market.read_listings'], href: '/en/economy/market' },
+    { operations: ['market.read_listings'], href: '/en/economy/market?panel=items' },
+    { operations: ['market.read_auctions'], href: '/en/economy/market?panel=auctions' },
+    { operations: ['wallet.read_statement', 'market.read_trades', 'prediction.read_market'], href: null },
+    { operations: [], href: null },
+  ];
+  for (const { operations, href } of cases) {
+    const calls: string[] = [];
+    const client = clientWith(async (request) => {
+      calls.push(`${request.method} ${new URL(request.url).pathname}`);
+      expect(await request.json()).toEqual({ resources: [{ type: 'access.account', id: subject }] });
+      return actionResponse(subject, operations);
+    });
+    const target = await readEconomyMenuDestination(client, subject);
+    expect(target ? economyHref('en', target) : null).toBe(href);
+    expect(calls).toEqual(['POST /v1/viewerActions']);
+  }
+  const differentViewer = clientWith(() => actionResponse(other, ['wallet.list', 'market.read_listings']));
+  expect(await readEconomyMenuDestination(differentViewer, subject)).toBeNull();
+});
 
 test('private wallet only reads the current scope, then forwards exact balance and statement units', async () => {
   const calls: string[] = [];

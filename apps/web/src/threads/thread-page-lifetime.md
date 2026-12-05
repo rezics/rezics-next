@@ -97,8 +97,8 @@ the safe runtime behavior, but does not claim that private SSR and private hydra
 ### Thread refresh and recovery
 
 - Touches: existing bounded page and personal query invalidation, cancellation, read and local result publication.
-- Bound: unchanged native request count, page limits, personal targets and cursor ordering; constant local state per
-  active refresh, with no per-row reads or polling.
+- Bound: the existing page and personal read budget per refresh, with unchanged page limits, personal targets and
+  cursor ordering. Local state is constant per active refresh, without per-row reads or polling.
 - Growth check: retain original page and personal bounds, prevent obsolete queued reads and publication, and exercise
   first and repeated healthy refresh, recovery followed by refresh, private-cache discard, exact external successor
   retention and own-cancellation recovery. These paths add only constant per-read ownership and boundary state; they
@@ -116,6 +116,11 @@ the safe runtime behavior, but does not claim that private SSR and private hydra
   publish after credential replacement. Echo editor snapshots do not disable Send. Refresh navigation compares the
   de-localized thread path so a locale prefix does not leave the current page. An owned cancel settlement that
   rejects with CancelledError is still settlement.
+
+A reply can finish after a prior reply's refresh replaces its reader. An acknowledgement from the retired reader
+queues one ordinary bounded reread if the mounted write visit and session are still current. The replacement
+caller supplies the displayed row from its own admitted page. A change of visit or session discards the queued
+refresh.
 
 Decision: caller retirement, cancellation settlement and reply lifetime are one capability. The `thread-page-lifetime`
 suite is its acceptance; its assertions are repaired in that capability and are not weakened to pass.

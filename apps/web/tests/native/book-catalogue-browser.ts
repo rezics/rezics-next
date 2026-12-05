@@ -1,7 +1,43 @@
 import { expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
 import type { Locator, Page } from 'playwright';
+import { readSearchOverlay } from '../../src/search/search-overlay-address.ts';
 import type { BookCatalogueIdentity, BookCatalogueType } from './book-catalogue-journey-fixture.ts';
+
+export const searchResultsSelector = '#header-search-results';
+export const searchResultLinkSelector = 'a:is([data-slot="list-row-link"], [data-slot="cover-card-title"])[href]';
+
+export function subjectPathPrefix(id: string): string {
+  return `/en/subjects/${encodeURIComponent(id)}/`;
+}
+
+export function assertSearchAddress(href: string, web: string, type: BookCatalogueType, query?: string): string {
+  const address = new URL(href);
+  expect(address.origin).toBe(new URL(web).origin);
+  expect(address.pathname).toBe('/en');
+  expect(address.search).toBe('');
+  const overlay = readSearchOverlay(address.hash);
+  if (!overlay) throw new Error(`Expected a Home Search overlay at ${href}`);
+  expect(overlay.filters).toBe(false);
+  expect(overlay.zone).toBeUndefined();
+  const fields = new URLSearchParams(overlay.search);
+  expect(fields.getAll('q')).toEqual(query === undefined ? [] : [query]);
+  expect(fields.getAll('type')).toEqual([type]);
+  return `${address.pathname}${address.hash}`;
+}
+
+export function exactSearchLink(page: Page, id: string): Locator {
+  return page.locator(searchResultsSelector).locator(`${searchResultLinkSelector}[href^="${subjectPathPrefix(id)}"]`);
+}
+
+export async function assertAppliedSearch(page: Page, query: string, type: BookCatalogueType): Promise<void> {
+  await browserExpect(page.locator(searchResultsSelector)).toBeVisible();
+  const coverage = page.locator('[data-search-overlay-results] [data-search-coverage]');
+  // Search renders this disclosure from the completed response and retains the raw Type.
+  await browserExpect(coverage.locator('code'), 'executed Search query and Type').toHaveText([query, type], {
+    timeout: 20_000,
+  });
+}
 
 export function bookCatalogueStage(name: string, evidence: Record<string, unknown>): void {
   console.info('book-catalogue-journey-stage', JSON.stringify({ stage: name, ...evidence }));
@@ -49,6 +85,94 @@ export async function openNewTabFromLink(
   await opened.waitForLoadState('domcontentloaded');
   await pageReady(opened, label);
   return opened;
+}
+
+/** Follow the installed Books, Search and bibliography controls to the Work that owns the Reader visit. */
+export async function openBookThroughEdition(
+  books: Page,
+  web: string,
+  book: Pick<BookCatalogueIdentity, 'id' | 'label'>,
+  editions: readonly [BookCatalogueIdentity, BookCatalogueIdentity],
+): Promise<Page> {
+  const booksUrl = new URL('/en/books', web).href;
+  await browserExpect(books).toHaveURL(booksUrl);
+  const form = books.locator('form[data-slot="book-catalogue-search"]');
+  await form.locator('input[name="q"]').fill(book.label);
+  const [search] = await Promise.all([
+    books.context().waitForEvent('page'),
+    form.locator('button[type="submit"]').click(),
+  ]);
+  await search.waitForLoadState('domcontentloaded');
+  await pageReady(search, 'Books title search');
+  await browserExpect(books).toHaveURL(booksUrl);
+  const searchUrl = search.url();
+  const searchAddress = assertSearchAddress(searchUrl, web, 'schema:Book', book.label);
+  const result = exactSearchLink(search, book.id);
+  const checkResult = async () => {
+    await assertAppliedSearch(search, book.label, 'schema:Book');
+    await browserExpect(result).toHaveText(book.label);
+    await browserExpect(result).toBeVisible();
+    for (const edition of editions) await browserExpect(exactSearchLink(search, edition.id)).toHaveCount(0);
+  };
+  await checkResult();
+  const workHeading = search.getByRole('heading', { level: 1, name: book.label, exact: true });
+  await result.click();
+  await browserExpect(workHeading).toBeVisible();
+  const workUrl = search.url();
+  expect(new URL(workUrl).pathname.startsWith(subjectPathPrefix(book.id))).toBe(true);
+  await search.goBack({ waitUntil: 'domcontentloaded' });
+  await browserExpect(search).toHaveURL(searchUrl);
+  await checkResult();
+  await search.goForward({ waitUntil: 'domcontentloaded' });
+  await browserExpect(search).toHaveURL(workUrl);
+  await browserExpect(workHeading).toBeVisible();
+  await books.close();
+
+  await search.locator('[data-slot="literary-overview-destinations"] a[href*="/editions"]').click();
+  await search.waitForURL(
+    (url) => url.pathname.startsWith(subjectPathPrefix(book.id)) && url.pathname.endsWith('/editions'),
+  );
+  const editionsUrl = search.url();
+  const bibliography = search.locator('[data-slot="literary-window"][data-direction="inverse"]');
+  const choices = editions.map(({ id, label }) =>
+    bibliography
+      .getByRole('link', { name: label, exact: true })
+      .and(search.locator(`a[href^="${subjectPathPrefix(id)}"]`)),
+  );
+  for (const link of choices) await browserExpect(link).toBeVisible();
+  const selected = editions[1];
+  const selectedLink = choices[1]!;
+  await browserExpect(selectedLink).toHaveAttribute('target', '_blank');
+  const edition = await openNewTabFromLink(search, selectedLink, 'selected exact Edition');
+  await browserExpect(edition.getByRole('heading', { level: 1, name: selected.label, exact: true })).toBeVisible();
+  const editionUrl = new URL(edition.url());
+  expect(editionUrl.pathname.startsWith(subjectPathPrefix(selected.id))).toBe(true);
+  const via = editionUrl.searchParams.get('via');
+  expect(via).toBeTruthy();
+  expect(new URL(via!, web).pathname).toBe(new URL(editionsUrl).pathname);
+  await browserExpect(search).toHaveURL(editionsUrl);
+  await search.close();
+
+  const details = edition.getByRole('main').locator('details[data-slot="book-details-disclosure"]');
+  await details.locator(':scope > summary').getByText('More details', { exact: true }).click();
+  await browserExpect(details).toHaveJSProperty('open', true);
+  const workLink = details
+    .getByRole('link', { name: book.label, exact: true })
+    .and(edition.locator(`a[href^="${subjectPathPrefix(book.id)}"]`));
+  await browserExpect(workLink, 'The selected Edition discloses its exact Work link').toBeVisible();
+  await workLink.click();
+  await edition.waitForURL((url) => url.pathname === new URL(workUrl).pathname);
+  await browserExpect(edition.getByRole('heading', { level: 1, name: book.label, exact: true })).toBeVisible();
+  bookCatalogueStage('Book title and exact Edition returned to Work', {
+    search: searchAddress,
+    work: book.id,
+    editions: editions.map(({ id, type, label }) => ({ id, type, label })),
+    selectedEdition: selected.id,
+    editionAddress: editionUrl.pathname,
+    editionReturn: via,
+    workReturn: new URL(edition.url()).pathname,
+  });
+  return edition;
 }
 
 export async function assertShelfPage(page: Page, type: BookCatalogueType): Promise<void> {

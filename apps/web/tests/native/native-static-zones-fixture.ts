@@ -55,7 +55,12 @@ async function grant(stack: NativeWebStack, accountId: string, actions: string[]
   );
 }
 
-async function createZone(stack: NativeWebStack, configuration: ZoneStarter, visibility: 'private' | 'public') {
+async function createZone(
+  stack: NativeWebStack,
+  configuration: ZoneStarter,
+  visibility: 'private' | 'public',
+  signal?: AbortSignal,
+) {
   return json<{ zone: { id: string; revision: string } }>(
     await stack.kernel(
       '/v1/zones',
@@ -63,6 +68,7 @@ async function createZone(stack: NativeWebStack, configuration: ZoneStarter, vis
         method: 'POST',
         headers: commandHeaders(),
         body: JSON.stringify({ configuration, mounts: [], visibility }),
+        ...(signal ? { signal } : {}),
       },
       'alice',
     ),
@@ -339,11 +345,17 @@ export async function createNativeStaticZonesFixture(stack: NativeWebStack): Pro
 }
 
 /** Adds unrelated native Zones for the page-read request-count growth check. */
-export async function createNativeStaticZoneGrowthResources(stack: NativeWebStack, count: number): Promise<void> {
+export async function createNativeStaticZoneGrowthResources(
+  stack: NativeWebStack,
+  count: number,
+  signal: AbortSignal,
+): Promise<void> {
   const configuration = structuredClone(bookStarter) as ZoneStarter;
   configuration.scope = [];
-  for (let index = 0; index < count; index++) await createZone(stack, configuration, 'private');
+  for (let index = 0; index < count; index++) {
+    signal.throwIfAborted();
+    await createZone(stack, configuration, 'private', signal);
+  }
 }
 
-export const zoneDisclosureFieldPaths = ['/labels/en', '/pages/0/document/content/2/props/text'] as const;
-export const zoneDisclosureComplaint = 'A native fixture notice used to check current Zone disclosure.';
+export const zoneDisclosurePointers = ['/labels/en', '/pages/0/document/content/2/props/text'] as const;

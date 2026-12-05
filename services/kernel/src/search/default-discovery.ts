@@ -57,6 +57,7 @@ import { analyzeInstalledMany } from './engine-analysis.ts';
 import type { SearchDisclosureApplication } from './disclosure-application.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { createFreshness } from './freshness.ts';
+import { createBookOwnerReadiness } from './book-owner-readiness.ts';
 import { searchObservation } from './search-context.ts';
 import type {
   PublicDiscoveryConsumerOperations,
@@ -294,6 +295,7 @@ export function createDefaultDiscoverySearch(
     if (textDisclosures.size > 4) textDisclosures.delete(textDisclosures.keys().next().value!);
     return disclosure.matchesText(subject, query);
   };
+  const bookOwners = createBookOwnerReadiness((kinds) => resolveDiscoveryOwnerAdapters(producers, kinds, 'population'));
   let work: ReturnType<typeof createWorkClient> | undefined;
   const pending = new Set<Promise<unknown>>();
   const retained = new Set<RetainedDiscoveryRead>();
@@ -340,11 +342,22 @@ export function createDefaultDiscoverySearch(
       observe('allocation', book ? 'book-view' : enrollmentOnly ? 'no_active_generation' : 'active');
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-      const ownerAdapters = await resolveDiscoveryOwnerAdapters(
-        producers,
-        activeGeneration.metadataKinds,
-        enrollmentOnly || book ? 'population' : undefined,
-      );
+      const ownerAdmission = actor.kind === 'anonymous' ? context.bookOwnerAdmission : undefined;
+      const sharedOpening =
+        ownerAdmission &&
+        book?.metadataKinds.includes('review') &&
+        producers.metadataProducers.review?.pageCapabilityWitness === 'none';
+      const ownerAdapters = sharedOpening
+        ? await bookOwners.observe(
+            JSON.stringify([generation, book.uuid, book.incarnation, current.digest, current.head, book.metadataKinds]),
+            book.metadataKinds,
+            ownerAdmission,
+          )
+        : await resolveDiscoveryOwnerAdapters(
+            producers,
+            activeGeneration.metadataKinds,
+            enrollmentOnly || book ? 'population' : undefined,
+          );
       const missingKinds = activeGeneration.metadataKinds.filter((kind) => !ownerAdapters.metadataProducers[kind]);
       if (missingKinds.length) {
         observe('capability', missingKinds.includes('space') ? 'published_space_reader_missing' : 'capability_changed');
@@ -732,6 +745,7 @@ export function createDefaultDiscoverySearch(
       closed = true;
       return (closing ??= (async () => {
         await Promise.allSettled([...pending]);
+        await bookOwners.drain();
         try {
           await Promise.allSettled([...retained].map((read) => read.close()));
           await runtime.close();

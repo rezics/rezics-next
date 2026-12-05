@@ -98,15 +98,26 @@ export function literaryFixture(
   type: LiteraryType = 'schema:Book',
   editing = false,
 ) {
-  const calls: { method: string; path: string; body: unknown; key: string | null }[] = [];
+  const calls: {
+    method: string;
+    path: string;
+    body: unknown;
+    key: string | null;
+    authorization: string | null;
+    session: string | null;
+  }[] = [];
   const receipts = new Map<string, LiteraryItem>();
   let item = initial(type);
   let lost = false;
   let created = false;
+  let createdReadGate: Promise<unknown> | undefined;
   const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), {
       status,
-      headers: { 'content-type': 'application/json', 'rezics-session-token': 'literary-session' },
+      headers: {
+        'content-type': 'application/json',
+        'rezics-session-token': status === 201 ? 'literary-write-session' : 'literary-read-session',
+      },
     });
   const client = createKernelClient('https://kernel.invalid', {
     fetch: (async (input, init) => {
@@ -114,7 +125,14 @@ export function literaryFixture(
       const path = decodeURIComponent(new URL(request.url).pathname);
       const body: unknown = request.method === 'POST' ? await request.json() : null;
       const key = request.headers.get('idempotency-key');
-      calls.push({ method: request.method, path, body, key });
+      calls.push({
+        method: request.method,
+        path,
+        body,
+        key,
+        authorization: request.headers.get('authorization'),
+        session: request.headers.get('rezics-session-token'),
+      });
       if (path.startsWith('/v1/definitions/')) {
         if (scenario === 'loading') return new Promise<Response>(() => {});
         if (scenario === 'metadata-unavailable') return json({ code: 'semantic_not_ready' }, 503);
@@ -144,6 +162,11 @@ export function literaryFixture(
           return json({ candidate: literaryCandidateId, revision: 2 }, 201);
       }
       if (path === `/v1/subjects/${literaryWorkId}`) {
+        if (created && createdReadGate) {
+          const gate = createdReadGate;
+          createdReadGate = undefined;
+          await gate;
+        }
         if (created && scenario === 'reader-unavailable') return json({ code: 'semantic_not_ready' }, 503);
         if (scenario === 'concealed') return json({ code: 'not_found' }, 404);
         return json(subject(item));
@@ -174,7 +197,18 @@ export function literaryFixture(
     read: async () => ({ ok: false, reason: 'unavailable' }),
     confirm: async () => ({ ok: false, reason: 'unavailable' }),
   });
-  return { transport, facts, review, client, calls, receipts, publicRead: () => subject(item) };
+  return {
+    transport,
+    facts,
+    review,
+    client,
+    calls,
+    receipts,
+    publicRead: () => subject(item),
+    holdNextCreatedRead: (until: Promise<unknown>) => {
+      createdReadGate = until;
+    },
+  };
 }
 
 // A real route story reads the same identity through the application's ordinary fake HTTP dispatcher.

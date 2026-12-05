@@ -105,6 +105,47 @@ test('the native list final snapshot rechecks overlapping original, terminal and
   }
 }, 180_000);
 
+test('ordinary Book list facts close contributor and release evidence in one native statement', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const author = await f.create('schema:Person', {}, { en: 'Public author' });
+    const book = await f.create('schema:Book', {
+      'schema:author': author,
+      'schema:wordCount': quantity('+123'),
+    });
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const trace = observeSql(f.pool);
+    try {
+      const visit = await prepareListPresentationFacts(deps, [book], { languages: ['en'], workContext: true });
+      const beginning = trace.records.length;
+      const result = await visit.finish();
+      expect(result?.get(book)?.facts).toEqual({
+        'schema:author': [{ kind: 'item', id: author, labels: { en: 'Public author' } }],
+        'schema:wordCount': [{ kind: 'quantity', amount: 123, unit: '1' }],
+      });
+      const closing = trace.records.slice(beginning);
+      const accountRead = closing.find(({ statement }) => statement.includes('a.minimum_authn_epoch::text AS epoch'));
+      expect(accountRead?.parameters[1]).toContain(f.accounts.editor);
+      expect(accountRead?.statement).toContain('semantic.definition_activation');
+      expect(closing.filter(({ statement }) => statement.includes('semantic.definition_activation'))).toHaveLength(1);
+      expect(closing.filter(({ statement }) => statement === 'COMMIT')).toHaveLength(1);
+
+      const release = structuredClone(bundledRelease);
+      release.types['schema:Book']!.labels!.en = 'Book card contributor test';
+      await f.publish(release);
+      await f.publish(bundledRelease);
+      expect(await visit.finish()).toBeNull();
+      const nextVisit = await prepareListPresentationFacts(deps, [book], { languages: ['en'], workContext: true });
+      await f.hide(author);
+      expect(await nextVisit.finish()).toBeNull();
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
 test('native list header and Access observations stay page-bounded across 1, 8 and 100 homes', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
