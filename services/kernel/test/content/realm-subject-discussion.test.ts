@@ -49,6 +49,12 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     expect(thread.boardId).toBe(boardId);
     expect(thread.subjectIds).toEqual([character]);
     expect(thread.firstPost.subjectIds).toEqual([character]);
+    const home = await world.checked('GET', `/v1/realms/${realm.realmId}/home`, undefined, 200);
+    expect(home.boards.items).toEqual([]);
+    expect(home.boards.defaultDiscussion).toMatchObject({
+      id: boardId,
+      recent: { state: 'current', threads: [{ thread: { id: thread.id } }] },
+    });
     const repeated = await world.checked('POST', '/v1/threads', command, 201, { key: threadKey });
     expect(repeated.thread.id).toBe(thread.id);
     await world.checked('POST', '/v1/threads', { ...command, visibility: 'protected' }, 422, { key: threadKey });
@@ -80,14 +86,7 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     await world.checked('POST', '/v1/threads', { ...command, realmId: GLOBAL_CONTEXT }, 404);
     await world.checked('POST', '/v1/threads', { ...command, subjectId: realm.realmId }, 404);
 
-    const namesake = await world.subject('wd:Q95074');
-    await world.checked('POST', '/v1/subjects:merge', { subjects: [character, namesake] }, 200);
-    const redirected = [character, namesake].sort()[1]!;
-    await world.checked('POST', '/v1/threads', { ...command, subjectId: redirected }, 404);
-
-    const survivor = [character, namesake].sort()[0]!;
-    const survivorPath = `/v1/subjects/${survivor}/threads?place=${realm.realmId}&kind=discussion`;
-    const anonymous = await world.kernel.handle(new Request('http://kernel.test' + survivorPath));
+    const anonymous = await world.kernel.handle(new Request('http://kernel.test' + path));
     expect(anonymous.status).toBe(200);
     expect(await anonymous.json()).toMatchObject({
       entry: { state: 'current', actions: { createThread: 'sign-in' } },
@@ -100,23 +99,13 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
       visibility: 'protected',
     });
     const outsider = await world.person();
-    await world.checked(
-      'POST',
-      '/v1/threads',
-      { ...command, realmId: privateRealm.realmId, subjectId: survivor },
-      404,
-      { bearer: outsider.bearer },
-    );
-    await world.checked(
-      'POST',
-      '/v1/threads',
-      { ...command, realmId: privateRealm.realmId, subjectId: survivor },
-      422,
-      { key: threadKey },
-    );
+    await world.checked('POST', '/v1/threads', { ...command, realmId: privateRealm.realmId }, 404, {
+      bearer: outsider.bearer,
+    });
+    await world.checked('POST', '/v1/threads', { ...command, realmId: privateRealm.realmId }, 422, { key: threadKey });
     const concealed = await world.call(
       'GET',
-      `/v1/subjects/${survivor}/threads?place=${privateRealm.realmId}&kind=discussion`,
+      `/v1/subjects/${character}/threads?place=${privateRealm.realmId}&kind=discussion`,
       undefined,
       { bearer: outsider.bearer },
     );

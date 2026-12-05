@@ -68,9 +68,13 @@ export function bindNativeRealmHomeOperations(
 }
 
 function boards(page: NativeRealmBoardWindow, realmId: string): RealmBoard[] {
-  if (page.items.length > 20 || page.items.some((item) => item.realmId !== realmId))
+  const { defaultDiscussion } = page as NativeRealmBoardWindow & {
+    defaultDiscussion?: NativeRealmBoardWindow['items'][number];
+  };
+  const rows = defaultDiscussion ? [...page.items, defaultDiscussion] : page.items;
+  if (page.items.length > 20 || rows.some((item) => item.realmId !== realmId))
     throw new Error('Realm home board source changed');
-  return page.items.flatMap((item) =>
+  return rows.flatMap((item) =>
     item.availability === 'available' && item.visibility !== 'taken_down'
       ? [
           {
@@ -79,9 +83,7 @@ function boards(page: NativeRealmBoardWindow, realmId: string): RealmBoard[] {
             purpose: item.purpose,
             visibility: item.visibility,
             recent: presentRealmBoardRecent(item.recent, item.id),
-            ...('defaultDiscussion' in item && item.defaultDiscussion === true
-              ? { defaultDiscussion: true as const }
-              : {}),
+            ...(item === defaultDiscussion ? { defaultDiscussion: true as const } : {}),
           },
         ]
       : [],

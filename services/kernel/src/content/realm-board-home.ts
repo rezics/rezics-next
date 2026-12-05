@@ -23,11 +23,10 @@ import { BoardRecordSchema } from './schemas.ts';
 import { observeRealmCommunity, RealmCommunityRecentSchema, type RealmCommunityRecent } from './realm-community.ts';
 
 export const REALM_HOME_BOARD_LIMIT = 20;
+type RealmDiscussionPreview = BoardRecord & { recent: RealmCommunityRecent | { state: 'unavailable' } };
 export type RealmHomeBoardPage = Readonly<{
-  items: readonly (BoardRecord & {
-    recent: RealmCommunityRecent | { state: 'unavailable' };
-    defaultDiscussion?: true;
-  })[];
+  items: readonly RealmDiscussionPreview[];
+  defaultDiscussion?: RealmDiscussionPreview;
   next: string | null;
 }>;
 export type RealmHomeBoardObservation = Readonly<{
@@ -40,27 +39,25 @@ export const RealmHomeBoardQuerySchema = t.Object(
   closed,
 );
 export function RealmHomeBoardPageSchema() {
-  return memoizedValue(RealmHomeBoardPageSchema, () =>
-    t.Unsafe<RealmHomeBoardPage>(
+  return memoizedValue(RealmHomeBoardPageSchema, () => {
+    const preview = t.Object(
+      {
+        ...BoardRecordSchema.properties,
+        recent: t.Union([RealmCommunityRecentSchema(), t.Object({ state: t.Literal('unavailable') }, closed)]),
+      },
+      closed,
+    );
+    return t.Unsafe<RealmHomeBoardPage>(
       t.Object(
         {
-          items: t.Array(
-            t.Object(
-              {
-                ...BoardRecordSchema.properties,
-                defaultDiscussion: t.Optional(t.Literal(true)),
-                recent: t.Union([RealmCommunityRecentSchema(), t.Object({ state: t.Literal('unavailable') }, closed)]),
-              },
-              closed,
-            ),
-            { maxItems: REALM_HOME_BOARD_LIMIT },
-          ),
+          items: t.Array(preview, { maxItems: REALM_HOME_BOARD_LIMIT }),
+          defaultDiscussion: t.Optional(preview),
           next: t.Union([t.String(), t.Null()]),
         },
         closed,
       ),
-    ),
-  );
+    );
+  });
 }
 
 /** The ordinary raw board window and exact-key native disclosure, without a
@@ -77,7 +74,8 @@ export function createRealmHomeBoardObservationReader(
       ...query,
       limit: REALM_HOME_BOARD_LIMIT,
     });
-    const observation = await observeBoardRecords(deps, selected.ids, context);
+    const ids = selected.defaultDiscussionId ? [...selected.ids, selected.defaultDiscussionId] : selected.ids;
+    const observation = await observeBoardRecords(deps, ids, context);
     if (observation.records.some(({ anchor }) => anchor.epoch !== selected.anchor.epoch))
       throw new AccessUnavailableError('contention');
     const admitted = observation.records.flatMap(({ value }) => (value?.realmId === realmId ? [value] : []));
@@ -106,11 +104,10 @@ export function createRealmHomeBoardObservationReader(
       ? await readBoardInteractionProjection(deps, context.actor, threadIds, context.deadline)
       : undefined;
     const actions = projected ? await readActions() : undefined;
-    const items: RealmHomeBoardPage['items'] = admitted.map((board) => {
+    const previews: readonly RealmDiscussionPreview[] = admitted.map((board) => {
       const recent = community.recent.get(board.id);
       return {
         ...board,
-        ...(board.id === selected.defaultDiscussionId ? { defaultDiscussion: true as const } : {}),
         recent: recent
           ? {
               ...recent,
@@ -123,8 +120,13 @@ export function createRealmHomeBoardObservationReader(
           : { state: 'unavailable' },
       };
     });
+    const defaultDiscussion = previews.find(({ id }) => id === selected.defaultDiscussionId);
     return {
-      page: { items, next: selected.next },
+      page: {
+        items: previews.filter(({ id }) => id !== selected.defaultDiscussionId),
+        ...(defaultDiscussion ? { defaultDiscussion } : {}),
+        next: selected.next,
+      },
       async current() {
         if (projected) {
           // Aggregate totals already have a per-target watermark. Confirm the
@@ -155,15 +157,20 @@ export function createRealmHomeBoardObservationReader(
   };
 }
 
+function realmDiscussionPreview(board: RealmDiscussionPreview) {
+  return {
+    ...board,
+    recent:
+      board.recent.state === 'current'
+        ? { ...board.recent, threads: board.recent.threads.map((thread) => ({ ...thread })) }
+        : { ...board.recent },
+  };
+}
+
 export function realmHomeBoardResponse(page: RealmHomeBoardPage) {
   return {
-    items: page.items.map((board) => ({
-      ...board,
-      recent:
-        board.recent.state === 'current'
-          ? { ...board.recent, threads: board.recent.threads.map((thread) => ({ ...thread })) }
-          : { ...board.recent },
-    })),
+    items: page.items.map(realmDiscussionPreview),
+    ...(page.defaultDiscussion ? { defaultDiscussion: realmDiscussionPreview(page.defaultDiscussion) } : {}),
     next: page.next,
   };
 }

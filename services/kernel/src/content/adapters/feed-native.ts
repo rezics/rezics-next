@@ -827,8 +827,8 @@ export function createNativeFeedPorts(
             selectedFollowing.map(async (item) => ({
               id: item.id,
               current:
-                (await supported(activitySources.get(item.id)!, live, deadline)) &&
-                (await categoryCurrent(item, live, deadline)),
+                (await categoryCurrent(item, live, deadline)) &&
+                (await supported(activitySources.get(item.id)!, live, deadline)),
             })),
           );
           const withdrawn = new Set(currentFollowing.filter(({ current }) => !current).map(({ id }) => id));
@@ -871,8 +871,16 @@ export function createNativeFeedPorts(
             JSON.stringify({ thread: context.thread, post: context.post }) === contextWitnesses.get(item.id)
           );
         });
-        const categories = await Promise.all(current.map((item) => categoryCurrent(item, live, deadline)));
-        return current.filter((_, index) => categories[index]);
+        const stillFollowing = await Promise.all(
+          current.map(async (item) => {
+            const activity = activitySources.get(item.id);
+            return (
+              activity?.target.type !== 'realm_category' ||
+              ((await categoryCurrent(item, live, deadline)) && (await supported(activity, live, deadline)))
+            );
+          }),
+        );
+        return current.filter((_, index) => stillFollowing[index]);
       },
     },
     classifyFailure: (error) => sourceState(error, capabilities),

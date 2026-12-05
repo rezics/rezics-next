@@ -164,31 +164,29 @@ export async function selectRealmBoardPage(
     }
 
     const defaultDiscussion =
-      input.includeDefaultDiscussion && limit > 1 && after === null
+      input.includeDefaultDiscussion && after === null
         ? await readRealmDiscussion.run(client, { route: realmRoute, realm_id: realmId })
         : null;
-    const namedLimit = defaultDiscussion ? limit - 1 : limit;
     const rows = await pageRealmBoardIds.run(client, {
       route: realmRoute,
       realm_id: realmId,
       after_board: after,
-      limit: namedLimit + 1,
+      limit: limit + 1,
     });
     return {
       partition,
-      namedLimit,
       defaultDiscussionId: defaultDiscussion?.board_id,
       candidates: rows.map((row) => row.board_id),
     };
   });
 
-  const selected = result.candidates.slice(0, result.namedLimit);
+  const selected = result.candidates.slice(0, limit);
   const after = selected.at(-1);
   return {
-    ids: result.defaultDiscussionId ? [result.defaultDiscussionId, ...selected] : selected,
+    ids: selected,
     ...(result.defaultDiscussionId ? { defaultDiscussionId: result.defaultDiscussionId } : {}),
     next:
-      result.candidates.length > result.namedLimit && after
+      result.candidates.length > limit && after
         ? encodeCursor(dependencies.tokens, binding, { epoch: result.partition.epoch, after: [after] }, now)
         : null,
     anchor: { partition: result.partition, epoch: result.partition.epoch, position: result.partition.position },

@@ -13,7 +13,10 @@ import { bootstrapFollowCountOwner } from '../../src/library/adapters/follow-cou
 import { deliverFollowCount } from '../../src/library/adapters/follow-count-target.ts';
 import { FollowCountUnavailableError } from '../../src/library/contract/index.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
-import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
+import {
+  bindNativeLibraryFixture,
+  createNativeLibraryWorkClient,
+} from '../library/support/native-library-fixture-binding.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { startUserCasesWorker } from './support/user-cases-fixtures.ts';
 
@@ -21,6 +24,7 @@ test('Following delivers first-published discussions through current Subject and
   const world = await createReactionRelayBase();
   let worker: Awaited<ReturnType<typeof startUserCasesWorker>> | undefined;
   let countClient: Awaited<ReturnType<typeof createNativeLibraryWorkClient>> | undefined;
+  let restoreLibrary: (() => void) | undefined;
   try {
     const staff = { bearer: world.governance.bearer, expectedStatus: 200 };
     await world.command('POST', '/v1/platform/exposure/personal_library:open', undefined, staff);
@@ -31,6 +35,7 @@ test('Following delivers first-published discussions through current Subject and
     const concept = world.conceptId;
     const viewer = { bearer: world.other.bearer, expectedStatus: 200 };
     const pool = world.system.database.pool;
+    restoreLibrary = bindNativeLibraryFixture({ pool, routeKey: world.system.routeKey });
     countClient = await createNativeLibraryWorkClient(pool);
     const counts = { pool, client: countClient };
     await installIdentityEpochBootstrap(pool);
@@ -183,6 +188,7 @@ test('Following delivers first-published discussions through current Subject and
       try {
         await countClient?.close();
       } finally {
+        restoreLibrary?.();
         await world.system.close();
       }
     }

@@ -175,8 +175,8 @@ test('Realm Thread tags require their exact gate and count only current public o
     expect(afterRestriction.selection).toBeNull();
     expect(ids(afterRestriction.tags)).toEqual([unselectedTag]);
 
-    await world.checked('POST', '/v1/grants:revoke', grant, 200);
-    expect((await world.call('GET', filter(tag))).value.code).toBe('platform_closed');
+    await world.checked('POST', '/v1/grants:revoke', { ...grant, subject: readerSubject }, 200);
+    expect((await world.call('GET', filter(tag), undefined, readerCredentials)).value.code).toBe('platform_closed');
   } finally {
     await world.close();
   }
