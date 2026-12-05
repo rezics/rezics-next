@@ -31,6 +31,7 @@ import {
   canBatchSummaryDecisions,
   prepareSummaryDecisions,
   sameBookSummarySelections,
+  type SubjectSummaryBatchAuthorizer,
 } from './subject-reading-application.ts';
 import type { SubjectSummary, SummaryCoverState } from './summaries.ts';
 
@@ -119,10 +120,13 @@ export async function prepareBookCardMembership(
 
 type BookCardLookahead = Readonly<{ id: string; changed(): never }>;
 
+type PublishedBookSummary = Pick<BookCardPublication, 'original' | 'languages' | 'summary' | 'summaryInputs'>;
+
 async function prepareSummaryClose(
   deps: CopyWorkListPresentationDependencies,
-  cards: readonly BookCardPublication[],
+  cards: readonly PublishedBookSummary[],
   lookahead?: BookCardLookahead,
+  retainedSummary?: SubjectSummaryBatchAuthorizer,
 ) {
   const cover = nativeContentLifecycle();
   const ids = [
@@ -149,7 +153,7 @@ async function prepareSummaryClose(
   const partitions = [
     ...new Set(cards.flatMap(({ summaryInputs }) => summaryInputs.basis.homes.map(({ partition }) => partition))),
   ];
-  const decide = await prepareSummaryDecisions(deps);
+  const decide = retainedSummary ?? (await prepareSummaryDecisions(deps));
   const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
   const readKeys = summaryKeys(readIds);
   return async (client: AccessClient) => {
@@ -184,6 +188,7 @@ async function prepareSummaryClose(
         const old = basis.homes.find(({ partition }) => partition === home);
         return old?.revision == null || homes.get(old.partition)?.revision !== old.revision;
       };
+      if (retainedSummary && (advanced(original) || (edition && advanced(edition)))) return false;
       // A home clock observes unrelated subjects too. Reprove only a card's
       // actual selections on this same closing snapshot when its home changes.
       if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
@@ -215,6 +220,29 @@ async function prepareSummaryClose(
       const key = sources[index];
       return summaryInputs.sourceAllowed === (key ? admitted.get(key) === true : false);
     });
+  };
+}
+
+/** Admit the same published summary on the Detail snapshot using its exact selected edition and cover. */
+export async function preparePublishedBookSummary(
+  deps: CopyWorkListPresentationDependencies,
+  original: string,
+  languages: readonly string[],
+  digest: string,
+) {
+  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
+  const decide = await prepareSummaryDecisions(deps);
+  return async (client: AccessClient, card: PublishedBookSummary) => {
+    if (
+      card.original !== original ||
+      card.summary.id !== original ||
+      card.summary.type !== 'schema:Book' ||
+      card.summaryInputs.basis.release.digest !== digest ||
+      !isDeepStrictEqual(card.languages, languages)
+    )
+      return;
+    const close = await prepareSummaryClose(deps, [card], undefined, decide);
+    return (await close(client)) ? structuredClone(card.summary) : undefined;
   };
 }
 

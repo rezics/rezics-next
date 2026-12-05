@@ -9,6 +9,7 @@ import {
   bookCardPublicationVariant,
   encodeBookCardPublicationBundle,
   prepareBookCardPublicationBundle,
+  preparePublishedBookSummary,
   type BookCardPublication,
   type BookCardPublicationBundle,
   type BookCardVariant,
@@ -21,6 +22,7 @@ import {
   type BookListPublicationBasis,
 } from './list-presentation.ts';
 import { summaryKeys } from './book-summary-publication-inputs.ts';
+import { withReadTransaction } from './read.ts';
 
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
@@ -46,6 +48,39 @@ type StoredBookCardVersion = {
 const readVersions = new WeakMap<BookCardPublication, StoredBookCardVersion>();
 const supportsLanguages = (languages: readonly string[]) => profileKeys.has(languages.join(','));
 
+const currentBookCards = `FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
+  JOIN semantic.book_card_publication c ON (c.route,c.subject_id)=(requested.route,requested.id)
+  JOIN core.partition p ON (p.partition_no,p.epoch)=(c.route/16,c.source_epoch)
+  WHERE c.published IS NOT NULL AND p.write_state='active' AND c.lineage=${restoreLineage}
+    AND c.publication_release=${activeRelease} AND c.published->'variants' ? $3::text`;
+
+/** Read the common published Summary without fetching the Search-specific List payload. */
+export async function readPublishedBookSummary(
+  deps: CopyWorkListPresentationDependencies,
+  original: string,
+  languages: readonly string[],
+  digest: string,
+) {
+  const route = routeOf(original);
+  if (route === null || !supportsLanguages(languages)) return;
+  const confirm = await preparePublishedBookSummary(deps, original, languages, digest);
+  if (!confirm) return;
+  return withReadTransaction(
+    deps.pool,
+    async (client) => {
+      const {
+        rows: [row],
+      } = await client.query<{ variant: Omit<BookCardVariant, 'result'> }>({
+        name: 'semantic_book_card_summary_v1',
+        text: `SELECT (c.published->'variants'->$3::text) - 'result' AS variant ${currentBookCards}`,
+        values: [[route], [original], languages.join(',')],
+      });
+      return row?.variant ? confirm(client, { original, ...row.variant }) : undefined;
+    },
+    deps.deadline,
+  );
+}
+
 /** Load one exact language profile from each private Book packet. */
 async function loadPublishedBookCards(
   client: AccessClient,
@@ -60,11 +95,7 @@ async function loadPublishedBookCards(
     text: `SELECT c.route,c.subject_id::text AS id,c.lineage,c.source_epoch AS epoch,
                   c.source_position::text AS position,c.incarnation::text,
                   c.published->>'list' AS list,c.published->'variants'->$3::text AS variant
-      FROM unnest($1::integer[], $2::uuid[]) requested(route,id)
-      JOIN semantic.book_card_publication c ON (c.route,c.subject_id)=(requested.route,requested.id)
-      JOIN core.partition p ON (p.partition_no,p.epoch)=(c.route/16,c.source_epoch)
-      WHERE c.published IS NOT NULL AND p.write_state='active' AND c.lineage=${restoreLineage}
-        AND c.publication_release=${activeRelease} AND c.published->'variants' ? $3::text`,
+      ${currentBookCards}`,
     values: [keys.map(({ route }) => route), originals, languages.join(',')],
   });
   const publications = new Map<string, BookCardPublication>();

@@ -129,13 +129,22 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
   ContentCoverRef,
   SubjectFenceTuple,
   SubjectFence
->;
+> &
+  Readonly<{
+    readPublishedBookSummary?(
+      runtime: SubjectReadingRuntime,
+      original: string,
+      languages: readonly string[],
+      digest: string,
+    ): Promise<SubjectSummary | undefined>;
+  }>;
 
 type SubjectFenceTuple = SubjectReadingFenceTuple & { field_group: ContentImportedFieldGroup };
 type SubjectFence = SubjectReadingFenceTuple & { field_group: ContentImportedFieldGroup } & SubjectReadingFence;
 
 export type SubjectReadOptions = {
   anonymousDetail?: boolean;
+  readPublishedBookSummary?: (original: string, digest: string) => Promise<SubjectSummary | undefined>;
   reviewIdentity?: ReviewedPersonSource;
   selectedSynopsis?: { input: SelectedSynopsisInput; admit: () => Promise<boolean> };
   languages?: readonly string[];
@@ -1874,24 +1883,30 @@ async function readSubjectNative(
         row.source && 'source' in row.source && typeof row.source.source === 'string' ? [row.source] : [],
       ),
     );
-  const summary = active
-    ? ((
-        await readSummaries(
-          {
-            client: { query: pool.query.bind(pool) },
-            pool,
-            routeKey,
-            deadline,
-            release: active.release,
-            authorize:
-              summaries.authorize ??
-              (async (connection, subject) => subject === id && authorize(connection as PoolClient)),
-          },
-          [id],
-          { languages: summaries.languages ?? [] },
-        )
-      ).get(id) ?? null)
-    : null;
+  const publishedSummary =
+    active && rows[0]!.type === 'schema:Book' && !snapshot.members.length
+      ? await summaries.readPublishedBookSummary?.(id, active.digest)
+      : undefined;
+  const summary =
+    publishedSummary ??
+    (active
+      ? ((
+          await readSummaries(
+            {
+              client: { query: pool.query.bind(pool) },
+              pool,
+              routeKey,
+              deadline,
+              release: active.release,
+              authorize:
+                summaries.authorize ??
+                (async (connection, subject) => subject === id && authorize(connection as PoolClient)),
+            },
+            [id],
+            { languages: summaries.languages ?? [] },
+          )
+        ).get(id) ?? null)
+      : null);
   // The display projection is independent of the fenced statement view. Recheck
   // its selected media's exact source home before disclosing the cover metadata.
   if (summary?.cover && routeKey) {
@@ -2122,6 +2137,13 @@ async function readSubjectPage(
       application.readSubject(pool, input.subject, async () => false, input.context, routeKey, {
         languages: input.languages,
         ...(actor.kind === 'anonymous' ? { anonymousDetail: true } : {}),
+        ...(actor.kind === 'anonymous' &&
+          input.context === GLOBAL_SUBJECT_CONTEXT &&
+          !runtime.work &&
+          ports.readPublishedBookSummary && {
+            readPublishedBookSummary: (original, digest) =>
+              ports.readPublishedBookSummary!(runtime, original, input.languages, digest),
+          }),
         ...(input.reviewIdentity ? { reviewIdentity: input.reviewIdentity } : {}),
         ...(input.selectedSynopsis
           ? {

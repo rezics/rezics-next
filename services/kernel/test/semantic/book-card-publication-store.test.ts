@@ -20,6 +20,9 @@ import {
 } from '../../src/semantic/book-card-publication-store.ts';
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
+import fullSummaries from '../../src/semantic/summaries-read.sql';
+import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 
 test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
@@ -60,8 +63,45 @@ test('native Book card delivery warms locale changes and statement visibility be
     };
     const created = 'com.rezics.subject.created.v1';
     const original = await event(book, created);
+    const detail = async () => {
+      const trace = observeSql(fixture.pool);
+      try {
+        const response = await fixture.call('GET', `/v1/subjects/${book}?language=en`, undefined, 'anonymous');
+        const records = trace.records;
+        const nativeBookRead = records.filter(
+          ({ statement, parameters }) =>
+            [fullSummaries, requestedLanguageSummaries].some(
+              (query) => query.sql === statement || query['~standard'].query.text === statement,
+            ) && parameters.some((value) => typeof value === 'string' && value.includes(book)),
+        );
+        return {
+          response,
+          statements: records.length,
+          reconstructed: nativeBookRead.length,
+          published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
+        };
+      } finally {
+        await trace.close();
+      }
+    };
+    const stockDetail = await detail();
+    expect(stockDetail.response.status).toBe(200);
+    expect(stockDetail.reconstructed).toBeGreaterThan(0);
     expect((await read([book, retained])).size).toBe(0);
     await effect.run(original);
+    const publishedDetail = await detail();
+    expect(publishedDetail.response).toEqual(stockDetail.response);
+    expect(publishedDetail.published).toBe(1);
+    expect(publishedDetail.reconstructed).toBe(0);
+    console.info(
+      'Ordinary Book Detail shared summary',
+      JSON.stringify({
+        stockStatements: stockDetail.statements,
+        publishedStatements: publishedDetail.statements,
+        stockReconstructed: stockDetail.reconstructed,
+        publishedReconstructed: publishedDetail.reconstructed,
+      }),
+    );
     expect((await read(historical)).size).toBe(0);
     await warm();
     expect((await read(historical)).size).toBe(4);
@@ -151,6 +191,10 @@ test('native Book card delivery warms locale changes and statement visibility be
       { 'if-match': '"1"' },
     );
     expect(edited.status).toBe(200);
+    const changedDetail = await detail();
+    expect(changedDetail.response.status).toBe(200);
+    expect(changedDetail.response.body.summary.label.value).toBe('Revised native Book');
+    expect(changedDetail.reconstructed).toBeGreaterThan(0);
     const revision = await event(book, 'com.rezics.subject.revised.v1');
     await effect.run(revision);
     await effect.run(original);
@@ -162,6 +206,7 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect((await read([book])).size).toBe(0);
 
     await fixture.hide(book);
+    expect((await detail()).response.status).toBe(404);
     await effect.run(await event(book, 'com.rezics.subject.visibility_changed.v1'));
     await effect.run(original);
     await warm();
