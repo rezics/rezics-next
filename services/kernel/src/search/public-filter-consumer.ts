@@ -4696,7 +4696,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
 
       let resumed:
-        | { execution: string; encoded: string; scope: NonNullable<typeof config.discoveryTarget>; use: CustodyUse }
+        | {
+            execution: string;
+            encoded: string;
+            rankedScope: typeof config.discoveryTarget;
+            use: CustodyUse;
+          }
         | undefined;
       const planned =
         resumePage &&
@@ -4708,7 +4713,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               'READ COMMITTED',
               async () => {
                 const current = await planWindow(restored, resumePage.roleClient);
-                if ('status' in current || !current.reserveAtStart || !current.rankedBook) return current;
+                if ('status' in current || (current.engine && !current.reserveAtStart)) return current;
+                // A retained suffix needs the same commit-outcome custody as a
+                // ranked window. It reserves a child without an engine dispatch.
                 const execution = randomUUID();
                 const encoded = await beginPage(
                   resumePage,
@@ -4734,13 +4741,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   },
                 );
                 if (!encoded) throw new ConsumerFailure('observation_lost');
-                resumed = { execution, encoded, scope: current.rankedBook, use: current.use };
+                resumed = { execution, encoded, rankedScope: current.rankedBook, use: current.use };
                 return current;
               },
               async (client) => {
                 delete resumePage.unconfirmedContinuation;
-                if (resumed)
-                  await confirmBookFirstWindow(resumed.scope, resumePage, q, resumed.use, resumed.execution, client);
+                if (resumed?.rankedScope)
+                  await confirmBookFirstWindow(resumed.rankedScope, resumePage, q, resumed.use, resumed.execution, client);
               },
             )
           : await planWindow(restored);
@@ -4766,7 +4773,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         firstBookReservation,
         preparedMixed,
       } = planned;
-      if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart) {
+      if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart && !resumed) {
         await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, restoring);
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
