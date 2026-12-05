@@ -32,6 +32,7 @@ import { readDiscoveryBookRankDelta } from '../../src/search/discovery-book-rank
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
 import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
+import { lockDiscoveryGenerationTransaction } from '../../src/search/discovery-physical-admission.ts';
 import type {
   DiscoveryConsumerCaptureInput,
   DiscoveryEngineHit,
@@ -938,6 +939,7 @@ test('published Book recovers the committed grant and refills from authenticated
   const db = await openIsolatedDatabase();
   const pool = new Pool({ connectionString: db.url, max: 4 });
   let maintenance: ReturnType<typeof createBookRankPublisher> | undefined;
+  let writer: PoolClient | undefined;
   try {
     const selection = await publishedBook(pool, 'rank-discovery-g7-publisher-', 'ready', false);
     const { target, named, published } = selection;
@@ -1006,6 +1008,7 @@ test('published Book recovers the committed grant and refills from authenticated
 
     let loseCommit = true;
     let fullChecks = 0;
+    let writerMisses = 0;
     // Script the enrolled Source witness while retaining real Postgres transactions and grant custody.
     const publisherPool = {
       async connect() {
@@ -1022,6 +1025,8 @@ test('published Book recovers the committed grant and refills from authenticated
             }
             if (text === 'SAVEPOINT book_rank_reservation') issuing = true;
             const result = await connection.query(text, typeof sql === 'string' ? parameters : sql.values);
+            if (text.includes('pg_try_advisory_xact_lock(hashtextextended($1,0))') && result.rows[0]?.locked === false)
+              writerMisses++;
             if (text.includes('FROM search.discovery_book_view b WHERE b.prefix'))
               return { ...result, rows: result.rows.map((row) => ({ ...row, original: true })) };
             if (text === 'COMMIT' && issuing && loseCommit) {
@@ -1128,8 +1133,19 @@ test('published Book recovers the committed grant and refills from authenticated
     expect(captures).toBe(1);
     captureAvailable = true;
     inFlight = 0;
+    writer = await pool.connect();
+    await writer.query('BEGIN');
+    await writer.query(lockDiscoveryGenerationTransaction, [index]);
     maintenance = start();
     maintenance.resume();
+    const writerDeadline = Date.now() + 2_000;
+    while (!writerMisses && Date.now() < writerDeadline) await Bun.sleep(10);
+    expect(writerMisses).toBeGreaterThan(0);
+    expect(await rows()).toEqual([{ ...original, state: 'retired' }]);
+    expect(await pointer()).toEqual(before);
+    await writer.query('ROLLBACK');
+    writer.release();
+    writer = undefined;
     const activationDeadline = Date.now() + 5_000;
     while (
       !(await rows()).some((row) => row.state === 'active' && row.epoch === '2') &&
@@ -1175,6 +1191,10 @@ test('published Book recovers the committed grant and refills from authenticated
     expect(await pointer()).toEqual(before);
   } finally {
     await maintenance?.pause();
+    if (writer) {
+      await writer.query('ROLLBACK');
+      writer.release();
+    }
     await pool.end();
     await db.close();
   }

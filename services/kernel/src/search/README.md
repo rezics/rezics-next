@@ -2328,6 +2328,9 @@ The worker reopens the current durable Book pointer when it starts and refreshes
 of ordinary publication. It reuses the prior certified checkpoint for a drained grant when the same live
 rank cut, writer, engine history and physical checkpoint still qualify. A changed checkpoint can request
 the original Search repair. Pause and shutdown close the timer and drain its admitted work.
+After retiring a grant, contention on the same physical generation's writer lock triggers 100 ms retries
+for up to one second, followed by the normal backoff. Each attempt rechecks current publication and grant
+custody before it can reserve a successor.
 The anonymous HTTP opener can use a current published grant for relevance-ordered Book title search
 with one tag and a word-count range. The receiver proves a complete raw window of at most 32 hits.
 The normal PIT path remains available when the grant is unavailable or the receiver confirms a

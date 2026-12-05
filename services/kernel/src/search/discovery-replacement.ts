@@ -20,7 +20,7 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
 type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
-type BookViewWrite = 'waiting' | 'superseded' | 'current' | 'changed';
+type BookViewWrite = 'waiting' | 'rank-writer-busy' | 'superseded' | 'current' | 'changed';
 type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
 export type BookRankPublicationProof = Pick<
   BookViewPublishedProof,
@@ -263,7 +263,7 @@ export async function publishDiscoveryBookView(
   } else if (original && !rankOnly) return 'current';
 
   const index = discoveryIndexName(target.prefix, target.generation);
-  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return 'waiting';
+  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return rankOnly ? 'rank-writer-busy' : 'waiting';
   const check = await openCheckpoint(target);
   await lockDefinitionActivation(client, 'read');
   if (
@@ -445,6 +445,7 @@ export function publishBookViewAtCheckpoint<Rank = never>(
           published: result === 'changed' || result === 'current',
           changed: result === 'changed',
           superseded: result === 'superseded',
+          rankWriterBusy: result === 'rank-writer-busy',
           repair,
           rank,
         };

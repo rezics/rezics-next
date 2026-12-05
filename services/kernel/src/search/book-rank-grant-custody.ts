@@ -148,7 +148,10 @@ export async function readPublishedBookRankCustody(
              jsonb_build_object('registration',v.registration,'definition',v.definition,'consumer',r.consumer) AS named,
              row_to_json(owned) AS grant,
              CASE WHEN owned.id IS NULL THEN
-               (SELECT CASE WHEN latest.state='retired' THEN latest.id END
+               (SELECT CASE WHEN latest.state='retired'
+                   AND (latest.physical_target,latest.index_uuid,latest.allocation)=
+                     (v.prefix||'discovery-g'||v.generation::text,v.index_uuid,v.incarnation)
+                 THEN latest.id END
                 FROM search.book_rank_grant latest ORDER BY epoch DESC LIMIT 1)
              END AS "priorGrant",
              (a.erasure_revision=0 OR a.birth_tracking AND EXISTS (

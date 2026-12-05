@@ -14,6 +14,8 @@ import type { OpenSearch } from './opensearch.ts';
 import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
 
 type RefillOutcome = 'ready' | 'busy' | 'waiting';
+const rankWriterRetryWindowMs = 1_000;
+const busyPollMs = 100;
 
 export type BookRankPublisher = Readonly<{
   prepare(
@@ -45,18 +47,29 @@ export function createBookRankPublisher(options: {
   const reserve = (scorer: NonNullable<Awaited<ReturnType<typeof capture>>>) =>
     reserveBookRankGrant(scorer, { slots: 64, active: 4, expires: Date.now() + 60_000 });
   const activate = (id: string, context: BookRankReceiverContext) => activateBookRankGrant(pool, receiver, id, context);
-  const refill: BookRankPublisher['refill'] = async (context) => {
+  let retired: { id: string; index: string; uuid: string; allocation: string } | undefined;
+  const refill = async (
+    context: BookRankReceiverContext,
+    observeBusyWriter?: (retiredGrant: string) => void,
+  ): Promise<RefillOutcome> => {
     if (context.signal?.aborted) return 'waiting';
     const selected = await readPublishedBookRankCustody(pool, prefix, lifetime, context);
     if (!selected || context.signal?.aborted) return 'waiting';
 
     const { target, named, grant: previous } = selected;
-    let retiredId = selected.priorGrant;
+    const index = discoveryIndexName(target.prefix, target.generation);
+    const retiredForTarget =
+      retired?.index === index && retired.uuid === target.uuid && retired.allocation === target.incarnation
+        ? retired.id
+        : null;
+    let retiredId = selected.priorGrant ?? retiredForTarget;
     const current = previous?.matches && previous.state !== 'fencing' ? previous : undefined;
     if (current && !current.lifetimeMatches) return 'waiting';
     if (previous && !current) {
       if ((await retireBookRankGrant(pool, receiver, context, previous.id)) !== 'retired') return 'busy';
-      retiredId = previous.id;
+      const sameTarget =
+        previous.index === index && previous.index_uuid === target.uuid && previous.allocation === target.incarnation;
+      retiredId = sameTarget ? previous.id : null;
     }
     if (!selected.canIssue || context.signal?.aborted) return 'waiting';
 
@@ -83,9 +96,10 @@ export function createBookRankPublisher(options: {
       retiredId = current.id;
     }
     if (context.signal?.aborted) return 'waiting';
+    if (retiredId) retired = { id: retiredId, index, uuid: target.uuid, allocation: target.incarnation };
 
     const reserveRank = reserve(scorer);
-    const { rank, repair } = await reservePublishedBookRankAtCheckpoint(
+    const { rank, repair, rankWriterBusy } = await reservePublishedBookRankAtCheckpoint(
       pool,
       search,
       target,
@@ -97,6 +111,7 @@ export function createBookRankPublisher(options: {
       retiredId ? (client) => readRetiredBookRankProof(client, target, retiredId, scorer.history) : undefined,
     );
     if (rank && !context.signal?.aborted && (await activate(rank.id, context))) return 'ready';
+    if (rankWriterBusy && retiredId) observeBusyWriter?.(retiredId);
     if (repair && !context.signal?.aborted) await options.repair?.(repair, context.deadline);
     return 'waiting';
   };
@@ -107,6 +122,17 @@ export function createBookRankPublisher(options: {
   let preparing: Promise<ReserveBookRank<BookRankGrant> | undefined> | undefined;
   let queued = false;
   let retries = 0;
+  let writerRetry: { retiredGrant: string; until: number } | undefined;
+
+  function retryBusyWriter(retiredGrant: string | undefined) {
+    if (!retiredGrant) return false;
+    if (writerRetry?.retiredGrant !== retiredGrant) {
+      // A retired grant has no signed serving path. Give its exact writer a short chance to yield.
+      writerRetry = { retiredGrant, until: Date.now() + rankWriterRetryWindowMs };
+    }
+    return Date.now() < writerRetry.until;
+  }
+
   function schedule(delay: number) {
     if (!admission || timer !== undefined) return;
     timer = setTimeout(() => {
@@ -114,11 +140,14 @@ export function createBookRankPublisher(options: {
       const controller = admission;
       if (!controller || turn) return;
       if (preparing) {
-        schedule(100);
+        schedule(busyPollMs);
         return;
       }
       const context = { deadline: Date.now() + 5_000, signal: controller.signal };
-      turn = refill(context)
+      let busyWriterAfterGrant: string | undefined;
+      turn = refill(context, (retiredGrant) => {
+        busyWriterAfterGrant = retiredGrant;
+      })
         .catch((): RefillOutcome => 'waiting')
         .then((outcome) => {
           turn = undefined;
@@ -128,8 +157,9 @@ export function createBookRankPublisher(options: {
           }
           const immediate = queued;
           queued = false;
-          retries = outcome === 'waiting' ? Math.min(retries + 1, 4) : 0;
-          schedule(immediate ? 0 : outcome === 'busy' ? 100 : outcome === 'ready' ? 250 : 250 * 2 ** retries);
+          const busy = outcome === 'busy' || retryBusyWriter(busyWriterAfterGrant);
+          retries = outcome === 'waiting' && !busy ? Math.min(retries + 1, 4) : 0;
+          schedule(immediate ? 0 : busy ? busyPollMs : outcome === 'ready' ? 250 : 250 * 2 ** retries);
         });
     }, delay);
   }
