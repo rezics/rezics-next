@@ -61,6 +61,7 @@ import { identityScopeAddress } from '../semantic/identity-scoped-observations.t
 import {
   PublicFilterSourceDefinitionError,
   advanceNativePublicFilterPreparation,
+  hasNativePublicFilterRepair,
   joinNativePublicFilterRepair,
   nativePublicFilterRepairEvidence,
   withNativePublicFilterRepairReadBatch,
@@ -149,6 +150,7 @@ export function composeSearchNativePorts(): SearchNativePorts {
     hasVerifiedReleaseDigest,
     identityEpochStore,
     identityScopeAddress,
+    hasNativePublicFilterRepair,
     joinNativePublicFilterRepair,
     leafProvider,
     publicFilterSource,

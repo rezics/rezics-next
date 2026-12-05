@@ -33,6 +33,7 @@ export let currentReadSnapshot: SearchNativePorts['currentReadSnapshot'];
 export let deadlineClient: SearchNativePorts['deadlineClient'];
 export let identityEpochStore: SearchNativePorts['identityEpochStore'];
 export let identityScopeAddress: SearchNativePorts['identityScopeAddress'];
+export let hasNativePublicFilterRepair: SearchNativePorts['hasNativePublicFilterRepair'];
 export let joinNativePublicFilterRepair: SearchNativePorts['joinNativePublicFilterRepair'];
 export let leafProvider: SearchNativePorts['leafProvider'];
 export let publicFilterSource: SearchNativePorts['publicFilterSource'];
@@ -112,6 +113,7 @@ export function bindSearchNativePorts(port: SearchNativePorts): SearchNativePort
   deadlineClient = port.deadlineClient;
   identityEpochStore = port.identityEpochStore;
   identityScopeAddress = port.identityScopeAddress;
+  hasNativePublicFilterRepair = port.hasNativePublicFilterRepair;
   joinNativePublicFilterRepair = port.joinNativePublicFilterRepair;
   leafProvider = port.leafProvider;
   publicFilterSource = port.publicFilterSource;

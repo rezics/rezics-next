@@ -22,6 +22,7 @@ import type {
   NativePublicFilterPublicationCompletion,
 } from '../semantic/public-filter-source-binding.ts';
 import {
+  hasNativePublicFilterRepair,
   joinNativePublicFilterRepair,
   readNativePublicFilterPublicationCompletion,
   readNativePublicFilterRepairStart,
@@ -5303,11 +5304,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // Its page producer and independent verifier each reopen Source with the
       // exact execution. A third join without that execution adds no evidence.
       const originalSubject = publication !== undefined && config.discoveryTarget === undefined;
-      const nativeJoin = originalSubject ? null : await joinNativePublicFilterRepair(binding, { queried: q }, context);
-      if (!originalSubject) {
-        const joined = nativeJoin ? m.take(nativeJoin) : await join(q, undefined, m, context);
+      const deferredSourceJoin =
+        !originalSubject &&
+        Boolean(work.execution) &&
+        config.discoveryPreparation === 'repair' &&
+        binding.settleMixed !== undefined &&
+        hasNativePublicFilterRepair(binding);
+      let joinedNative = false;
+      const joinOriginal = async () => {
+        const native = await joinNativePublicFilterRepair(binding, { queried: q }, context);
+        joinedNative = native !== null;
+        const joined = native ? m.take(native) : await join(q, undefined, m, context);
         if (joined.status !== 'joined') return m.unavailable('source_pending');
         if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
+      };
+      if (!originalSubject && !deferredSourceJoin) {
+        const unavailable = await joinOriginal();
+        if (unavailable) return unavailable;
       }
       if (!work.execution) {
         // Original native preparation must be repairable while its same-row
@@ -5348,6 +5361,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       });
       if (!current) return m.unavailable('observation_lost');
       let previous = current.repair_settlement;
+      const mixedPreparation =
+        config.discoveryPreparation === 'repair' && 'representation' in retained.definition.capture;
+      if (deferredSourceJoin) {
+        if (!mixedPreparation || !previous) {
+          const unavailable = await joinOriginal();
+          if (unavailable) return unavailable;
+        } else if (
+          retained.execution.id !== work.execution ||
+          !isDeepStrictEqual(retained.covered, work.bootstrap.covered)
+        ) {
+          return m.unavailable('observation_lost');
+        }
+        // A resumed native mixed page or settlement reopens this exact execution.
+        // Starting a settlement still needs the original join before its write.
+      }
       let state: RetainedRepairSettlement = previous
         ? decodeNative(previous)
         : {
@@ -5371,8 +5399,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         previous = encodeNative(state);
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
-      const mixedPreparation =
-        config.discoveryPreparation === 'repair' && 'representation' in retained.definition.capture;
       const repairCoverage = { capture: retained.definition.capture, subjectPublication, mixedPreparation };
       const progress = () => ({ status: 'progress' as const, job, cost: m.cost });
       let advanced = 0;
@@ -5634,7 +5660,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const original = { bootstrap: work.bootstrap.id, queried: q, execution: work.execution };
       // The native Source brackets its own receiver settlement with current Source reads.
       // Other bindings still require Search's independent physical guard.
-      if (!nativeJoin) {
+      if (!joinedNative) {
         const guarded = m.take(
           await withPublicFilterRepairAllowance(
             spent(),
@@ -5648,7 +5674,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       // Reserve the final population read and original lease release before funding the receiver.
       const allowance = spent();
-      if (nativeJoin) {
+      if (joinedNative) {
         allowance.inputKeys += PUBLIC_FILTER_PREPARATION_INPUT_RESERVE;
         allowance.bytes += 32 * 1024;
       }
@@ -5656,9 +5682,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const settled = m.take(
         await withPublicFilterRepairAllowance(
           allowance,
-          () => binding.settle(original, context, nativeJoin ? allowance : undefined),
+          () => binding.settle(original, context, joinedNative ? allowance : undefined),
           m.maintenance,
-          nativeJoin
+          joinedNative
             ? (pool, proof) => {
                 if (
                   pool === config.pool &&
@@ -5671,14 +5697,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         ),
       );
       if (settled.status !== 'joined') return settled.advanced ? progress() : m.unavailable('source_pending');
-      if (nativeJoin && (!receiver || !('settlement' in settled) || settled.settlement !== receiver))
+      if (joinedNative && (!receiver || !('settlement' in settled) || settled.settlement !== receiver))
         return m.unavailable('observation_lost');
       if (!isDeepStrictEqual(settled.covered, work.bootstrap.covered) || settled.execution?.id !== work.execution)
         return m.unavailable('observation_lost');
       // settle verifies canonical Source receipts AND Search dispatch/copy/visibility, including FOREIGN work.
       // After native settlement a fresh population START checks current readiness.
       // A finished serving page has already returned its lease and cannot replay a public FINAL.
-      const final = nativeJoin
+      const final = joinedNative
         ? await observe(q, null, undefined, m, context)
         : await observe(q, settled.execution.start, work.execution, m, context);
       if (final.blocking.length || final.unacknowledged.length) return m.unavailable('source_pending');

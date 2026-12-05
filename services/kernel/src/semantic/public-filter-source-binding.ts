@@ -939,6 +939,10 @@ export function withNativePublicFilterRepairReadBatch<T>(
   return nativeRepairReadBatches.get(binding)?.(input, context, read, accounts) ?? read();
 }
 
+export function hasNativePublicFilterRepair(binding: PublicFilterSourceBinding): boolean {
+  return nativeRepairJoins.has(binding);
+}
+
 export async function joinNativePublicFilterRepair(
   binding: PublicFilterSourceBinding,
   request: Parameters<PublicFilterSourceBinding['join']>[0],
