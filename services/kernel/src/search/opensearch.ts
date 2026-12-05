@@ -14,6 +14,10 @@ export type SearchRequestOptions = {
   query?: SearchQuery;
   timeoutMs?: number;
   work?: SearchRequestWork;
+  /** Lower the native response byte ceiling for a contract with a smaller reply. */
+  maxResponseBytes?: number;
+  /** Check the exact successful bytes before the native response is parsed. */
+  verifySuccessfulResponse?: (headers: Headers, body: Uint8Array) => void;
   /** Internal owner cancellation; callers still await the request's terminal result. */
   signal?: AbortSignal;
 };
@@ -140,9 +144,13 @@ async function readResponse(
   controller: AbortController,
   limit: number,
   work?: SearchRequestWork,
+  verify?: SearchRequestOptions['verifySuccessfulResponse'],
 ): Promise<string> {
   // HEAD may advertise the GET representation's length without containing any response bytes.
-  if (!response.body) return '';
+  if (!response.body) {
+    if (response.ok && verify) verify(response.headers, new Uint8Array());
+    return '';
+  }
   const reader = response.body.getReader();
   try {
     const length = response.headers.get('content-length');
@@ -177,7 +185,9 @@ async function readResponse(
       used += value.byteLength;
     }
     work?.settle(used);
-    return bytes ? new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used)) : '';
+    const content = bytes?.subarray(0, used);
+    if (response.ok && verify) verify(response.headers, content ?? new Uint8Array());
+    return content ? new TextDecoder('utf-8', { fatal: true }).decode(content) : '';
   } catch (error) {
     // Abort the native producer as well as cancelling the stream before relinquishing reader ownership.
     controller.abort();
@@ -226,7 +236,13 @@ export function createOpenSearch(
     )
       throw new SearchUnavailableError();
     work?.settle(inputBytes);
-    const limit = work ? Math.min(responseLimit, work.bytes - inputBytes) : responseLimit;
+    let limit = work ? Math.min(responseLimit, work.bytes - inputBytes) : responseLimit;
+    const maximum = requestOptions.maxResponseBytes;
+    if (maximum !== undefined) {
+      if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > MAX_RESPONSE_BYTES)
+        throw new RangeError('OpenSearch response limit must be a positive integer at most 4 MiB');
+      limit = Math.min(limit, maximum);
+    }
     const timeoutMs = Math.min(
       requestOptions.timeoutMs ?? defaultTimeoutMs,
       work ? Math.max(1, work.deadline - Date.now()) : Infinity,
@@ -261,7 +277,7 @@ export function createOpenSearch(
         await verifyDocumentStream(response, controller, proof);
         return { status: 200, body: undefined as T };
       }
-      responseText = await readResponse(response, controller, limit, work);
+      responseText = await readResponse(response, controller, limit, work, requestOptions.verifySuccessfulResponse);
     } catch (error) {
       // Fetch/parser errors can carry configured credentials or response excerpts. Do not retain them as causes.
       if (error instanceof OpenSearchResponseTooLargeError) throw new OpenSearchResponseTooLargeError();
