@@ -89,6 +89,18 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
           return { status: 200, body: { [index]: { mappings: mapping } } as T };
         if (method === 'POST' && path === '/' + index + '/_refresh') {
           refreshes++;
+          const locks = await q(
+            `SELECT pg_try_advisory_xact_lock(hashtext($1),home) AS clear
+            FROM unnest($2::integer[]) h(home)`,
+            index,
+            books.map(({ home }) => home),
+          );
+          assert.deepEqual(
+            locks.rows.map(({ clear }) => clear),
+            [true, true, true],
+          );
+          const generation = await q('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS clear', index);
+          assert.equal(generation.rows[0]?.clear, true);
           await refresh.promise;
           return { status: 200, body: { _shards: { total: 1, successful: 1, failed: 0 } } as T };
         }
@@ -141,6 +153,26 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
         assert.equal(stored.has(metadata._id), false);
         const hit = { _index: index, _id: metadata._id, _version: String(metadata.version), _source: document };
         stored.set(metadata._id, hit);
+        if (document.id === books[0]!.id)
+          return {
+            errors: true,
+            items: [
+              {
+                index: {
+                  _index: index,
+                  _id: hit._id,
+                  status: 409,
+                  error: {
+                    type: 'version_conflict_engine_exception',
+                    reason: 'same version already applied',
+                    index,
+                    index_uuid: target.uuid,
+                    shard: '0',
+                  },
+                },
+              },
+            ],
+          } as T;
         return {
           errors: false,
           items: [

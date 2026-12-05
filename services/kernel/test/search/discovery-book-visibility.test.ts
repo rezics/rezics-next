@@ -306,12 +306,19 @@ test('a wide home batch proves exact Book winners after the same refresh on publ
     replay = true;
     searches.length = 0;
     const receipt = await writeDiscoveryActions(engine, registry, index, actions, true);
-    assert.ok(receipt?.recoveryRefresh);
+    assert.ok(receipt?.visibilityPending);
+    assert.equal(refreshes, 1);
+    assert.deepEqual(searches, []);
+    await createDiscoveryBookRefresh(engine, index)();
+    await verifyDiscoveryBookBirthVisibility(engine, index, actions);
     assert.deepEqual(searches, split);
 
     stale = true;
     searches.length = 0;
-    await assert.rejects(writeDiscoveryActions(engine, registry, index, actions, true), /winner changed/);
+    assert.ok((await writeDiscoveryActions(engine, registry, index, actions, true))?.visibilityPending);
+    assert.deepEqual(searches, []);
+    await createDiscoveryBookRefresh(engine, index)();
+    await assert.rejects(verifyDiscoveryBookBirthVisibility(engine, index, actions), /winner changed/);
     assert.deepEqual(searches, split);
     assert.deepEqual([writes, refreshes], [2, 3]);
   } finally {
@@ -439,7 +446,10 @@ test('a single oversized Book proves the complete refreshed source on publicatio
     await verifyDiscoveryBookBirthVisibility(engine, index, [action]);
     assert.deepEqual(calls.splice(0), ['refresh', 'search', 'source']);
 
-    assert.ok((await writeDiscoveryActions(engine, registry, index, [action], true))?.recoveryRefresh);
+    assert.ok((await writeDiscoveryActions(engine, registry, index, [action], true))?.visibilityPending);
+    assert.deepEqual(calls, ['bulk']);
+    await createDiscoveryBookRefresh(engine, index)();
+    await verifyDiscoveryBookBirthVisibility(engine, index, [action]);
     assert.deepEqual(calls.splice(0), ['bulk', 'refresh', 'search', 'source']);
 
     for (const changed of ['version', 'id', 'index', 'source', 'truncated', 'trailing'] as const) {
