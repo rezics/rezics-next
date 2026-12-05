@@ -30,6 +30,8 @@ import {
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { readDiscoveryBookRankDelta } from '../../src/search/discovery-book-rank-delta.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
+import { compileDiscoveryCapture } from '../../src/search/discovery-filter.ts';
 import type {
   DiscoveryConsumerCaptureInput,
   DiscoveryEngineHit,
@@ -340,8 +342,6 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
       size: 3,
       pageSize: 1,
       text: { kind: 'term', value: 'test title' },
-      query: { match: { search_text: { _name: 't0', operator: 'and', query: 'test title' } } },
-      filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
       filterDocument: {
         and: [
           { type: { in: ['schema:Book'] } },
@@ -350,16 +350,21 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
         ],
       },
       overflowProperties: ['schema:keywords', 'schema:wordCount'],
-    } satisfies DiscoveryConsumerCaptureInput & { query: unknown; filter: unknown; overflowProperties: unknown };
-    const requestCapture = encode(capture);
+    } satisfies DiscoveryConsumerCaptureInput;
+    const registry = {
+      entries: [{ owner: 'semantic', kind: 'schema:Book' }],
+      key: (value: unknown) => value,
+    } as unknown as DiscoveryRegistry;
+    const requestCapture = encode(compileDiscoveryCapture(capture, registry, bundledRelease));
     const deltaCalls: string[] = [];
+    let matching: string | undefined;
     const delta = (scoped = false) =>
       readDiscoveryBookRankDelta({
         queried: cursor.queried,
         target,
         capture,
         requestCapture,
-        registry: { entries: [{ owner: 'semantic', kind: 'schema:Book' }] } as unknown as DiscoveryRegistry,
+        registry,
         meaning: { digest: consumer.meaningDigest, release: bundledRelease },
         remainingInputs: 160,
         retainedWindow: true,
@@ -370,8 +375,22 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
         },
         reserve() {},
         search: {
-          async request() {
-            throw new Error('A disjoint Book does not require an engine comparison');
+          async request<T>(_method: string, _path: string, body?: unknown) {
+            if (!matching) throw new Error('A disjoint Book does not require an engine comparison');
+            expect(body).toMatchObject({
+              query: { bool: { filter: [{ ids: { values: [matching] } }, expect.anything()] } },
+              version: true,
+            });
+            return {
+              status: 200,
+              body: {
+                _shards: { total: 1, successful: 1, skipped: 0, failed: 0 },
+                timed_out: false,
+                hits: {
+                  hits: [{ _index: scorer.index, _id: matching, _version: 1, matched_queries: ['book_rank_possible'] }],
+                },
+              } as T,
+            };
           },
           async bulk() {
             throw new Error('A cursor cannot write engine state');
@@ -419,7 +438,7 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     const pendingDelta = await delta(duringIntent!.globalCutUnavailable);
     if (pendingDelta.status !== 'disjoint') throw new Error('Known disjoint Book edit was unproven');
     expect(pendingDelta.cuts.current.scope).toBe(true);
-    expect(deltaCalls).toEqual(['search_discovery_book_window_rank_delta_scoped_v1']);
+    expect(deltaCalls).toEqual(['search_discovery_book_window_rank_delta_scoped_v2']);
     expect(await disclosure(settled.cuts.current)).toBe(false);
     expect(await disclosure(pendingDelta.cuts.current)).toBe(true);
 
@@ -435,7 +454,7 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect(settledBeforeProbe.cuts.current.scope).toBeUndefined();
     expect(await disclosure(settledBeforeProbe.cuts.current)).toBe(true);
 
-    // The existing history guard charges every changed copy before filtering them.
+    // A burst outside both facets leaves the saved Book order usable without engine verification.
     for (let index = 0; index < 24; index++) {
       const id = newId(accountRoute);
       const copy = { id, route: accountRoute, kind: 'schema:Book' };
@@ -443,9 +462,27 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
         (await retainDiscoveryCopyIntent(tx, copy, target, { ...edit, position: 1n, revision: 1n }))?.retained,
       ).toBe(true);
       await settle(id);
-      if (index === 22) expect((await delta()).status).toBe('disjoint');
     }
-    expect((await delta()).status).toBe('unproven');
+    const burst = await delta();
+    if (burst.status !== 'disjoint') throw new Error('Disjoint Book burst was unproven');
+    expect(await disclosure(burst.cuts.current)).toBe(true);
+    expect(await readBookRankWindowHits(tx, cursor, saved!)).toEqual(hits);
+
+    const inside = { id: newId(accountRoute), route: accountRoute, kind: 'schema:Book' as const };
+    expect(
+      (
+        await retainDiscoveryCopyIntent(tx, inside, target, {
+          ...edit,
+          position: 1n,
+          revision: 1n,
+          bookRankFilter: { keywords: [keyword], wordCount: [150, 300] },
+        })
+      )?.retained,
+    ).toBe(true);
+    await settle(inside.id);
+    matching = discoveryDocumentId(registry, { ...inside, owner: 'semantic' });
+    expect((await delta()).status).toBe('changed');
+    expect(await disclosure(burst.cuts.current)).toBe(false);
     await tx.query('ROLLBACK');
 
     const expiry = {

@@ -18,13 +18,13 @@ import { encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 
 const statement = {
-  name: 'search_discovery_book_rank_delta_v5',
+  name: 'search_discovery_book_rank_delta_v6',
   text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
 };
 const globalCut = 'search.discovery_book_rank_copy_cut(i.physical,i.index_uuid)';
 const scopedCut = 'search.discovery_book_rank_registered_cut(i.physical,i.index_uuid,r.consumer,';
 const scopedStatement = {
-  name: 'search_discovery_book_rank_delta_scoped_v2',
+  name: 'search_discovery_book_rank_delta_scoped_v3',
   text: statement.text.replace(globalCut, scopedCut + 'b.book_request_capture)'),
 };
 
@@ -34,7 +34,7 @@ const windowDelta =
   `WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
   VALUES ($3::text,$4::text,$5::text,$6::bigint,$7::integer)
 ), retained AS MATERIALIZED (
-  SELECT g.publication->'cut' AS original,r.consumer,$8::text AS request_capture,
+  SELECT g.publication->'cut' AS original,r.consumer,$8::text AS request_capture,true AS index_settled,
     ${globalCut} AS current
   FROM search.book_rank_window w
   JOIN search.public_filter_observation o USING (partition_no,observation)
@@ -49,9 +49,9 @@ const windowDelta =
     AND o.consumer_bootstrap IS NULL AND o.prepared_build IS NOT NULL
     AND r.physical_target=i.physical AND r.state='active'
 ` + statement.text.slice(windowScope);
-const windowStatement = { name: 'search_discovery_book_window_rank_delta_v1', text: windowDelta };
+const windowStatement = { name: 'search_discovery_book_window_rank_delta_v2', text: windowDelta };
 const scopedWindowStatement = {
-  name: 'search_discovery_book_window_rank_delta_scoped_v1',
+  name: 'search_discovery_book_window_rank_delta_scoped_v2',
   text: windowDelta.replace(globalCut, scopedCut + '$8::text)'),
 };
 
