@@ -35,7 +35,14 @@ export type PreparationLocator =
       bookView?: { target: DiscoveryTarget; retryUntil: number };
     });
 
-type CloseLocator = { kind: 'close'; key: string; observation: string; book?: true };
+export type BookRankWindowExpiry = Readonly<{
+  registration: string;
+  incarnation: string;
+  build: string;
+  generation: string;
+  expiresAt: number;
+}>;
+type CloseLocator = { kind: 'close'; key: string; observation: string; book?: true; bookWindow?: BookRankWindowExpiry };
 export type PreparationRecord = {
   id: string;
   revision: string;
@@ -52,6 +59,73 @@ const lifetimeOptions = {
 // ':' cannot occur in a configured Search prefix. Released scanners and workflow
 // handlers both scope claims to that configured prefix.
 const closePrefix = (prefix: string) => `close:${prefix}`;
+
+/** Enroll the exact private raw window on the same client that adopted it. */
+export async function retainBookRankWindowExpiry(
+  client: Pick<PoolClient, 'query'>,
+  prefix: string,
+  queried: PublicFilterQueriedObservation,
+  registration: string,
+  expiresAt: number,
+): Promise<boolean> {
+  const { snapshot, consumer } = queried;
+  if (
+    snapshot.kind !== 'prepared' ||
+    snapshot.observation !== `0:${snapshot.build}` ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(snapshot.build) ||
+    !/^[0-9a-f]{64}$/.test(registration) ||
+    !consumer.physicalTarget.startsWith(prefix) ||
+    !/^discovery-g[1-9][0-9]*$/.test(consumer.physicalTarget.slice(prefix.length)) ||
+    !Number.isSafeInteger(expiresAt)
+  )
+    return false;
+  const encoded = encode(queried);
+  const { observation, build, generation } = snapshot;
+  const locator: CloseLocator = {
+    kind: 'close',
+    key: createHash('sha256').update(encoded).digest('hex'),
+    observation,
+    bookWindow: {
+      registration,
+      incarnation: consumer.incarnation,
+      build,
+      generation: generation.toString(),
+      expiresAt,
+    },
+  };
+  const result = await client.query(
+    `INSERT INTO search.public_preparation AS stored
+       (partition_no,prefix,id,kind,locator,due_at,expires_at)
+     SELECT 0,$1,$2,'close',$3,o.expires_at,$4 FROM search.public_filter_observation o
+     JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
+       (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
+     JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
+     JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+     WHERE (o.partition_no,o.observation,o.queried,o.registration,o.expires_at)=(0,$5,$6,$7,$8)
+       AND (p.build,p.generation,r.physical_target,t.incarnation)=($9,$10,$11,$12)
+       AND o.state='open' AND o.consumer_bootstrap IS NULL
+       AND o.expires_at>floor(extract(epoch FROM clock_timestamp())*1000)
+       AND p.state='active' AND p.segment_state='complete' AND p.raw_exhausted AND p.population_job IS NULL
+     ON CONFLICT (partition_no,prefix,kind,(locator ->> 'key')) DO UPDATE SET id=stored.id
+       WHERE stored.locator=EXCLUDED.locator
+     RETURNING id`,
+    [
+      closePrefix(prefix),
+      randomUUID(),
+      JSON.stringify(locator),
+      Number.MAX_SAFE_INTEGER,
+      observation,
+      encoded,
+      registration,
+      expiresAt,
+      build,
+      generation.toString(),
+      consumer.physicalTarget,
+      consumer.incarnation,
+    ],
+  );
+  return result.rowCount === 1;
+}
 
 function publicCloseLease(pool: Pool, prefix: string, id: string, revision: string, deadline: number) {
   return {
@@ -178,6 +252,40 @@ export async function readPublicClose(pool: Pool, locator: CloseLocator, deadlin
   return encoded && createHash('sha256').update(encoded).digest('hex') === locator.key
     ? decode<PublicFilterQueriedObservation>(encoded)
     : null;
+}
+
+/** Retire only the empty header of the due, independently owned Book window. */
+export async function retireScrubbedBookRankWindow(
+  pool: Pool,
+  locator: BookRankWindowExpiry,
+  deadline: number,
+): Promise<boolean> {
+  const result = await withBoundedReadConnection(
+    pool,
+    deadline,
+    (client) =>
+      client.query<{ retired: boolean }>(
+        `WITH removed AS (
+           DELETE FROM search.public_filter_prepared p
+           WHERE (p.partition_no,p.registration,p.build,p.generation)=(0,$1,$2,$3)
+             AND p.state='erasing' AND p.segment_state='erasing' AND p.rows=$4
+             AND p.population_job IS NULL AND p.raw_count=0 AND p.output_count=0
+             AND NOT p.raw_exhausted AND p.source_cursor IS NULL
+             AND NOT EXISTS (SELECT FROM search.public_filter_observation o
+               WHERE (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)=
+                 (p.partition_no,p.registration,p.build,p.generation))
+             AND NOT EXISTS (SELECT FROM search.public_filter_preparation_segment s
+               WHERE (s.partition_no,s.registration,s.build,s.generation)=
+                 (p.partition_no,p.registration,p.build,p.generation))
+           RETURNING 1
+         ) SELECT EXISTS(SELECT FROM removed) OR NOT EXISTS(
+           SELECT FROM search.public_filter_prepared WHERE (partition_no,registration,build,generation)=(0,$1,$2,$3)
+         ) AS retired`,
+        [locator.registration, locator.build, locator.generation, encode([])],
+      ),
+    lifetimeOptions,
+  );
+  return result.rows[0]?.retired === true;
 }
 
 /** Resolve exact expired serving custody. A completed unadopted abort has no remaining copies to close. */

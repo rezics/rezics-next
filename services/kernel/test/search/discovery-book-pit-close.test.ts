@@ -7,7 +7,14 @@ import {
   createPublicFilterCustody,
   stepRetainedObservationErasure,
 } from '../../src/search/public-filter-custody.ts';
-import { claimDuePublicClose, readPublicClose, retainPublicClose } from '../../src/search/public-preparation-store.ts';
+import {
+  claimDuePublicClose,
+  readPublicClose,
+  retainBookRankWindowExpiry,
+  retainPublicClose,
+} from '../../src/search/public-preparation-store.ts';
+import { createPublicPreparation, type PublicPreparationOptions } from '../../src/search/public-preparation.ts';
+import { insertSegmentRows } from '../../src/search/public-filter-preparation-segment.ts';
 import { encode, tree } from '../../src/search/public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from '../../src/search/public-filter-consumer-contract.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -19,6 +26,81 @@ const custody = createPublicFilterCustody(pool);
 afterAll(async () => {
   await custody.close();
   await pool.end();
+});
+
+test('a restarted Book expiry worker scrubs only its independently adopted prepared window', async () => {
+  const f = await seed();
+  const build = crypto.randomUUID();
+  const observation = `0:${build}`;
+  const queried: PublicFilterQueriedObservation = {
+    consumer: f.first.consumer,
+    snapshot: { kind: 'prepared', observation, build, generation: 1n },
+  };
+  const client = await pool.connect();
+  const expires = Date.now() + 2000;
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO search.public_filter_prepared
+       (partition_no,registration,build,generation,rows,segment_state,raw_count,output_count,raw_exhausted)
+       VALUES(0,$1,$2,1,$3,'complete',1,1,true)`,
+      [f.registration, build, encode([])],
+    );
+    await client.query(
+      `INSERT INTO search.public_filter_observation
+       (partition_no,observation,registration,queried,covered,expires_at,state,prepared_build,prepared_generation)
+       VALUES(0,$1,$2,$3,$4,$5,'open',$6,1)`,
+      [observation, f.registration, encode(queried), encode({ observation }), expires, build],
+    );
+    expect(
+      await insertSegmentRows(
+        (statement, values) => client.query(statement, values),
+        { partition: 0, registration: f.registration, build, generation: 1n },
+        [
+          {
+            rawOrdinal: 0,
+            outputOrdinal: 0,
+            payload: { hit: { rank: 1 }, owner: { original: 'book', terminal: 'book' } },
+          },
+        ],
+      ),
+    ).toBe(1);
+    expect(await retainBookRankWindowExpiry(client, f.prefix, queried, f.registration, expires + 1)).toBe(false);
+    expect(await retainBookRankWindowExpiry(client, f.prefix, queried, f.registration, expires)).toBe(true);
+    expect(await retainBookRankWindowExpiry(client, f.prefix, queried, f.registration, expires)).toBe(true);
+    expect((await client.query('COMMIT')).command).toBe('COMMIT');
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+  expect(await claimDuePublicClose(pool, f.prefix, f.context.deadline)).toBeUndefined();
+  const worker = createPublicPreparation({
+    pool,
+    prefix: f.prefix,
+    work: {} as PublicPreparationOptions['work'],
+    search: {} as OpenSearch,
+    source: {} as PublicPreparationOptions['source'],
+    listing: {} as PublicPreparationOptions['listing'],
+    runtime: {} as PublicPreparationOptions['runtime'],
+  });
+  try {
+    await Bun.sleep(Math.max(0, expires - Date.now() + 20));
+    await worker.discover();
+    const pending = () => pool.query('SELECT 1 FROM search.public_preparation WHERE prefix=$1', ['close:' + f.prefix]);
+    const wait = Date.now() + 3000;
+    while ((await pending()).rowCount && Date.now() < wait) await Bun.sleep(20);
+    expect((await pending()).rowCount).toBe(0);
+    expect(
+      (await pool.query('SELECT 1 FROM search.public_filter_observation WHERE observation=$1', [observation])).rowCount,
+    ).toBe(0);
+    expect((await pool.query('SELECT 1 FROM search.public_filter_prepared WHERE build=$1', [build])).rowCount).toBe(0);
+    expect(
+      (await pool.query('SELECT 1 FROM search.public_filter_preparation_segment WHERE build=$1', [build])).rowCount,
+    ).toBe(0);
+    expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+  } finally {
+    await worker.stop();
+  }
 });
 
 async function seed(hasClaim = false) {

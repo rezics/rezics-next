@@ -4035,6 +4035,7 @@ export type RetainedErasureCopy = Readonly<{
   registration: string;
   observation: string;
   incarnation: string;
+  expiry?: Readonly<{ queriedDigest: string; expiresAt: number }>;
 }>;
 export type RetainedErasureProgress = Readonly<{
   state: 'more' | 'removed' | 'pending';
@@ -4069,7 +4070,7 @@ export async function stepRetainedObservationErasure(
       const found = await sql(
         tx,
         meter,
-        `SELECT registration,queried FROM search.public_filter_observation
+        `SELECT registration,queried,expires_at::text FROM search.public_filter_observation
            WHERE (partition_no,observation)=($1,$2) FOR UPDATE`,
         keys,
       );
@@ -4080,7 +4081,11 @@ export async function stepRetainedObservationErasure(
       if (
         row.registration !== copy.registration ||
         q.snapshot.observation !== copy.observation ||
-        q.consumer.incarnation !== copy.incarnation
+        q.consumer.incarnation !== copy.incarnation ||
+        (copy.expiry !== undefined &&
+          (String(copy.expiry.expiresAt) !== row.expires_at ||
+            copy.expiry.expiresAt > Date.now() ||
+            createHash('sha256').update(row.queried).digest('hex') !== copy.expiry.queriedDigest))
       )
         return 'mismatch';
       await sql(

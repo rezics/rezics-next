@@ -7,6 +7,7 @@ import type { SubjectSourceKeyTraversal as SubjectSourceKeyPages } from '../sema
 import type { PublicFilterConsumerJob, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
 import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
+import { stepRetainedObservationErasure } from './public-filter-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { INDEX_UUID_QUERY, SearchUnavailableError } from './opensearch.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -18,6 +19,7 @@ import {
   createPublicPreparationStore,
   readPublicClose,
   readExpiredPreparedRepair,
+  retireScrubbedBookRankWindow,
   PUBLIC_PREPARATION_BUDGET_MS,
   type PopulationFrontier,
   type PreparationLocator,
@@ -508,6 +510,30 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
           while (!paused && !stopped && Date.now() < closeDeadline) {
             const receipt = await claimDuePublicClose(options.pool, options.prefix, closeDeadline);
             if (!receipt) break;
+            const window = receipt.locator.bookWindow;
+            if (window) {
+              let removed = false;
+              while (!paused && !stopped && Date.now() < closeDeadline) {
+                const result = await stepRetainedObservationErasure(
+                  options.pool,
+                  {
+                    partition: 0,
+                    observation: receipt.locator.observation,
+                    registration: window.registration,
+                    incarnation: window.incarnation,
+                    expiry: { queriedDigest: receipt.locator.key, expiresAt: window.expiresAt },
+                  },
+                  undefined,
+                  { deadline: closeDeadline },
+                );
+                if (result.state === 'more') continue;
+                removed = result.state === 'removed';
+                break;
+              }
+              if (removed && (await retireScrubbedBookRankWindow(options.pool, window, closeDeadline)))
+                await receipt.complete();
+              continue;
+            }
             const queried = await readPublicClose(options.pool, receipt.locator, closeDeadline);
             if (queried) {
               await options.runtime.closeRetainedObservation(
