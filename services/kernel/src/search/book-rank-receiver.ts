@@ -15,7 +15,7 @@ export class BookRankCapacityError extends Error {
 /** The exact guarded reader refused this window before releasing the scoring query. */
 export class BookRankWindowError extends Error {
   constructor() {
-    super('Book rank window exceeds the proven bound');
+    super('Book rank window refused before scoring');
     this.name = 'BookRankWindowError';
   }
 }

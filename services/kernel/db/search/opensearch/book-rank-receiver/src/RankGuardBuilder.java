@@ -206,8 +206,12 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
         public Query rewrite(IndexSearcher searcher) throws IOException {
             IndexReader reader = searcher.getIndexReader();
             var helper = reader.getReaderCacheHelper();
-            if (helper == null || !readerStamp.equals(BookRankReceiver.capturedStamp(helper)))
+            if (helper == null || !readerStamp.equals(BookRankReceiver.capturedStamp(helper))) {
+                // A refresh can replace the reader between grant admission and rewrite.
+                // Refuse only while no rewrite has released this attempt's rank.
+                boundary.refuse();
                 throw RankGrantGate.refuse("scoring_reader_changed", RestStatus.CONFLICT);
+            }
             if (reader.leaves().size() > 64 || new PostingBound(reader, limit + 1).of(rank) > limit) {
                 boundary.refuse();
                 throw new IllegalArgumentException("rezics_rank_guard_refused");

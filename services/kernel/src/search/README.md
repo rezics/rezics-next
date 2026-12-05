@@ -2301,9 +2301,9 @@ window adoption, and retirement of the published entitlement.
 A fresh attempt rejected at the slot or concurrency limit receives a signed capacity receipt for that
 exact request. It authorizes ordinary Search fallback before native dispatch. A replay of a consumed
 attempt or an unverified error supplies no such authority.
-A signed window refusal also permits fallback when the pinned native guard refused to release its
-scoring query. The decision stays bound to the one admitted native lease. Later failure, missing proof
-or an unacknowledged result keeps that attempt charged.
+A signed window refusal also permits fallback when the native guard detects a changed scoring reader
+or cannot prove the window bound before releasing the scoring query. The receipt binds to the original
+native lease and the attempt remains charged.
 
 The Book rank grant ledger binds a reservation to the published Book copy, current writer revision,
 scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
