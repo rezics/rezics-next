@@ -18,9 +18,9 @@ import type {
 import { fenceKey } from './fences.ts';
 import {
   bookListPublicationView,
+  captureBookListPublications,
   openPublishedBookListPage,
   prepareBookListPublication,
-  prepareBookListPublications,
   serializedBookListBasis,
   type BookListPublication,
   type BookListPublicationBasis,
@@ -234,7 +234,7 @@ export async function prepareBookCardPublicationBundle(
   if (!displays.length) return;
   const languages = displays[0]!.languages;
   const options = { languages, workContext: true } as const;
-  const list = await prepareBookListPublications(
+  const list = await captureBookListPublications(
     deps,
     [original],
     options,
@@ -269,6 +269,7 @@ export async function prepareBookCardPublicationBundle(
   return {
     bundle,
     listBasis: basis,
+    // The publisher closes this exact List packet on the native write client.
     async prepare() {
       const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards), listCheck.prepare()]);
       return async (client: AccessClient) => (await summary(client)) && (await facts(client));

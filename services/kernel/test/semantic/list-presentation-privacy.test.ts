@@ -498,8 +498,12 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(statements).not.toContain(fullSummaries['~standard'].query.text);
       expect(statements).not.toContain(requestedLanguageSummaries['~standard'].query.text);
       const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']];
+      const bundleOpeningStart = trace.records.length;
       const bundle = await prepareBookCardPublicationBundle(deps, localized, profiles, evidence);
       expect(bundle).toBeDefined();
+      expect(trace.records.slice(bundleOpeningStart).map(({ statement }) => statement)).not.toContain(
+        identityConfirmation.sql,
+      );
       const validateBundle = await bundle!.prepare();
       const localizedCloseStart = trace.records.length;
       expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(true);
@@ -724,6 +728,10 @@ test('a Book list opens on the successful summary snapshot and independently clo
         { 'if-match': '"1"' },
       );
       expect(rename.status).toBe(200);
+      expect((await readSubjectSummaries(deps, [localized], options)).get(localized)).toEqual(
+        bundle!.bundle.variants.en!.summary,
+      );
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(false);
       const oldBook = { originals: [book], payload: storedByOriginal.get(book)!.list };
       const updatedLookahead = await prepareBookListPublication(deps, [lookahead], options, evidence);
       expect(updatedLookahead).toBeDefined();

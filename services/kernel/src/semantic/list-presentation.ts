@@ -1118,8 +1118,8 @@ export async function prepareBookListPublication(
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
 ): Promise<string | undefined> {
-  const prepared = await prepareBookListPublications(deps, originals, options, evidence, []);
-  if (!prepared) return;
+  const prepared = await captureBookListPublications(deps, originals, options, evidence, []);
+  if (!prepared || !(await prepared.finish())) return;
   const { languages, result } = prepared.variants[0]!;
   return serializeBookListPacket(bookListPublicationView(prepared.basis, languages, result), true);
 }
@@ -1156,8 +1156,8 @@ export function readBookListPublicationBasis(payload: string): BookListPublicati
   } catch {}
 }
 
-/** Capture authority and related labels once, then render the requested profiles from it. */
-export async function prepareBookListPublications(
+/** Capture provisional List inputs for a caller that owns the current closing check. */
+export async function captureBookListPublications(
   deps: Dependencies,
   originals: readonly string[],
   options: CopyWorkListPresentationOptions,
@@ -1213,7 +1213,7 @@ export async function prepareBookListPublications(
       for (const languages of additionalProfiles) variants.push({ languages, result: [...render(languages)] });
     },
   );
-  if (basis && variants.length && (await visit.finish())) return { basis, variants };
+  if (basis && variants.length) return { basis, variants, finish: visit.finish };
 }
 
 function decodePublishedBookList(
