@@ -2715,6 +2715,7 @@ CREATE FUNCTION semantic.discovery_book_view_capture(value text) RETURNS boolean
 SELECT semantic.discovery_book_view_domain(value) IS NOT NULL
 $$;
 
+
 --
 -- Name: discovery_book_view_domain(text); Type: FUNCTION; Schema: semantic; Owner: -
 --
@@ -2805,6 +2806,7 @@ CREATE FUNCTION semantic.discovery_read_domain(value text) RETURNS jsonb
     AS $$
 SELECT shape.domain FROM semantic.discovery_read_shape(value) shape
 $$;
+
 
 --
 -- Name: discovery_read_shape(text); Type: FUNCTION; Schema: semantic; Owner: -
