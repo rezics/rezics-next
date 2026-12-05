@@ -228,6 +228,8 @@ export type BookCopySettlement = {
   key: Pick<CopyKey, 'route' | 'id'>;
   version: bigint;
   bookWriteAttempt: string | null;
+  /** Present only when the acknowledged write is also the exact search-visible winner. */
+  visibleWrite?: { sequence: number; primaryTerm: number; indexUuid: string; allocation: string };
 };
 
 /** Settle each home only when all of its copies still have their original attempts.
@@ -238,26 +240,34 @@ export async function settleDiscoveryBookCopyGroups(
   groups: readonly (readonly BookCopySettlement[])[],
 ): Promise<ReadonlySet<number>> {
   const input = groups.flatMap((entries, group_no) =>
-    entries.map(({ key, version, bookWriteAttempt }) => ({
+    entries.map(({ key, version, bookWriteAttempt, visibleWrite }) => ({
       group_no,
       route: key.route,
       source_id: key.id,
       position: String(version),
       attempt: bookWriteAttempt,
+      ...(visibleWrite && {
+        write_sequence: visibleWrite.sequence,
+        write_term: visibleWrite.primaryTerm,
+        write_index_uuid: visibleWrite.indexUuid,
+        write_allocation: visibleWrite.allocation,
+      }),
     })),
   );
   if (input.length === 0) return new Set();
   // Copy triggers update shared rank lanes. Lock participating lanes in order before updating
   // any copies across homes, while a single-home command keeps the original trigger lock path.
   const { rows } = await client.query<{ group_no: number }>({
-    name: 'search_settle_discovery_book_copy_groups_v1',
+    name: 'search_settle_discovery_book_copy_groups_v2',
     text: `WITH requested AS MATERIALIZED (
       SELECT * FROM jsonb_to_recordset($3::jsonb) AS i(
-        group_no integer,route integer,source_id uuid,position bigint,attempt uuid)
+        group_no integer,route integer,source_id uuid,position bigint,attempt uuid,
+        write_sequence bigint,write_term bigint,write_index_uuid text,write_allocation uuid)
     ), unique_keys AS (
       SELECT route,source_id FROM requested GROUP BY route,source_id HAVING count(*)=1
     ), locked AS MATERIALIZED (
-      SELECT i.group_no,c.route,c.source_id FROM requested i JOIN unique_keys u USING (route,source_id)
+      SELECT i.group_no,c.route,c.source_id,i.write_sequence,i.write_term,i.write_index_uuid,i.write_allocation
+      FROM requested i JOIN unique_keys u USING (route,source_id)
       JOIN search.discovery_copy c
         ON (c.route,c.source_id,c.prefix,c.generation,c.kind)=(i.route,i.source_id,$1,$2,'schema:Book')
       WHERE NOT c.deleted AND NOT c.settled AND (c.position,c.book_write_attempt)=(i.position,i.attempt)
@@ -275,7 +285,9 @@ export async function settleDiscoveryBookCopyGroups(
       WHERE a.physical_target=$1||'discovery-g'||$2::bigint
       ORDER BY a.lane FOR NO KEY UPDATE OF a
     ), applied AS (
-      UPDATE search.discovery_copy c SET settled=true FROM eligible e
+      UPDATE search.discovery_copy c SET settled=true,
+        (book_write_sequence,book_write_primary_term,book_write_index_uuid,book_write_allocation)=
+        (e.write_sequence,e.write_term,e.write_index_uuid,e.write_allocation) FROM eligible e
       WHERE (c.route,c.source_id,c.prefix,c.generation,c.kind)=(e.route,e.source_id,$1,$2,'schema:Book')
         AND (SELECT count(*) FROM authority)=(SELECT count(*) FROM lanes)
       RETURNING e.group_no

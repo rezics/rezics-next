@@ -62,6 +62,8 @@ import { createDiscoveryBookRefresh } from './discovery-book-visibility.ts';
 import {
   writeDiscoveryActions,
   writeDiscoveryBookBirthItems,
+  IndexWriteError,
+  type BookWriteCoordinates,
   validateRefreshResponse,
   validateDiscoveryWriteReceipt,
   verifyDiscoveryBookBirthGroups,
@@ -655,17 +657,29 @@ export function createDiscoveryProjection(options: {
 }) {
   const { pool, search, registry, listing, target } = options;
   const awaitBookRefresh = createDiscoveryBookRefresh(search, discoveryIndexName(target.prefix, target.generation));
+  type BookWrites = ReadonlyMap<string, BookWriteCoordinates>;
   type RefreshMember = {
     home: number;
     actions: readonly AnyDiscoveryIndexAction[];
     copies: readonly BookCopySettlement[];
+    writes?: BookWrites;
   };
   type RefreshGroup = {
     members: RefreshMember[];
-    readback?: Promise<PromiseSettledResult<void>[] | undefined>;
-    settlement?: Promise<PromiseSettledResult<void>[] | undefined>;
+    readback?: Promise<PromiseSettledResult<BookWrites>[] | undefined>;
+    settlement?: Promise<PromiseSettledResult<BookWrites>[] | undefined>;
   };
   const bookRefreshGroups = new WeakMap<Promise<void>, RefreshGroup>();
+
+  function withVisibleBookWrites(copies: readonly BookCopySettlement[], writes?: BookWrites) {
+    if (!writes?.size) return copies;
+    return copies.map((copy) => {
+      const write = writes.get(discoveryDocumentId(registry, { ...copy.key, owner: 'semantic', kind: 'schema:Book' }));
+      return write
+        ? { ...copy, visibleWrite: { ...write, indexUuid: target.uuid, allocation: target.incarnation } }
+        : copy;
+    });
+  }
 
   async function readBookRefreshGroup(members: readonly RefreshMember[]) {
     const homes = members.map(({ home }) => home);
@@ -674,17 +688,13 @@ export function createDiscoveryProjection(options: {
     const physical = await matchDiscoveryPhysicalTarget(search, target, 'current', true);
     if (!physical?.oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
     return Promise.allSettled(
-      verifyDiscoveryBookBirthGroups(
-        search,
-        discoveryIndexName(target.prefix, target.generation),
-        members.map(({ actions }) => actions),
-      ),
+      verifyDiscoveryBookBirthGroups(search, discoveryIndexName(target.prefix, target.generation), members),
     );
   }
 
   async function settleBookRefreshGroup(
     members: readonly RefreshMember[],
-    readback: readonly PromiseSettledResult<void>[] | undefined,
+    readback: readonly PromiseSettledResult<BookWrites>[] | undefined,
   ) {
     if (!readback) return undefined;
     try {
@@ -705,7 +715,10 @@ export function createDiscoveryProjection(options: {
           const settled = await settleDiscoveryBookCopyGroups(
             client,
             target,
-            members.map(({ copies }, i) => (results[i]?.status === 'fulfilled' ? copies : [])),
+            members.map(({ copies }, i) => {
+              const result = results[i];
+              return result?.status === 'fulfilled' ? withVisibleBookWrites(copies, result.value) : [];
+            }),
           );
           for (const [i, result] of results.entries()) {
             if (result.status === 'fulfilled' && !settled.has(i))
@@ -760,15 +773,18 @@ export function createDiscoveryProjection(options: {
             }
           }
           if (pending.length) {
-            const failed = await writeDiscoveryBookBirthItems(
+            const outcomes = await writeDiscoveryBookBirthItems(
               search,
               index,
               target.uuid,
               pending.map(({ write }) => write),
             );
             for (const [i, { offset }] of pending.entries()) {
-              const reason = failed[i];
-              results[offset] = reason ? { status: 'rejected', reason } : { status: 'fulfilled', value: 'refresh' };
+              const outcome = outcomes[i];
+              results[offset] =
+                outcome instanceof IndexWriteError
+                  ? { status: 'rejected', reason: outcome }
+                  : { status: 'fulfilled', value: { refresh: outcome } };
             }
           }
           return results;
@@ -1024,7 +1040,11 @@ export function createDiscoveryProjection(options: {
       );
       if (birthOnly && oneServingCopy && pending.length) {
         if (!receipt) throw new SearchUnavailableError('Discovery Book bulk receipt is missing');
-        return { pending, needsRefresh: receipt.visibilityPending === true };
+        return {
+          pending,
+          needsRefresh: receipt.visibilityPending === true,
+          ...(receipt.bookWrites && { writes: receipt.bookWrites }),
+        };
       }
       if (captureKey && pending.length > 0) {
         const bulk = receipt?.bulk;
@@ -1092,7 +1112,7 @@ export function createDiscoveryProjection(options: {
     };
     if (held) await apply(held.client, held.index);
     else {
-      let deferred: { pending: Pending[]; needsRefresh: boolean } | void = undefined;
+      let deferred: { pending: Pending[]; needsRefresh: boolean; writes?: BookWrites } | void = undefined;
       const action = actions.length === 1 ? actions[0] : undefined;
       if (
         birthOnly &&
@@ -1124,7 +1144,10 @@ export function createDiscoveryProjection(options: {
             },
           });
           if (result === 'covered') return effects;
-          if (result === 'refresh') deferred = { pending: retained, needsRefresh: true };
+          if (typeof result === 'object') {
+            const writes = result.refresh ? new Map([[action.id, result.refresh]]) : undefined;
+            deferred = { pending: retained, needsRefresh: true, ...(writes && { writes }) };
+          }
         }
       }
       custody.admission?.skip();
@@ -1139,7 +1162,8 @@ export function createDiscoveryProjection(options: {
         birthOnly ? true : undefined,
         ordinaryHome !== undefined
           ? async (client, batch) => {
-              if (batch && !batch.needsRefresh) await settleBooks(client, bookCopies(batch.pending));
+              if (batch && !batch.needsRefresh)
+                await settleBooks(client, withVisibleBookWrites(bookCopies(batch.pending), batch.writes));
             }
           : undefined,
       );
@@ -1149,6 +1173,7 @@ export function createDiscoveryProjection(options: {
           home: ordinaryHome,
           actions: deferred.pending.map(({ action }) => action),
           copies: bookCopies(deferred.pending),
+          ...(deferred.writes && { writes: deferred.writes }),
         };
         const { group, readback } = await awaitRelayTransport(
           pool,
@@ -1175,13 +1200,13 @@ export function createDiscoveryProjection(options: {
           target,
           async (_client, index, oneServingCopy) => {
             if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
-            await verifyDiscoveryBookBirthVisibility(transport, index, member.actions);
+            return verifyDiscoveryBookBirthVisibility(transport, index, member.actions, member.writes);
           },
           false,
           undefined,
           ordinaryHome,
           true,
-          (client) => settleBooks(client, member.copies),
+          (client, writes) => settleBooks(client, withVisibleBookWrites(member.copies, writes)),
         );
       }
     }

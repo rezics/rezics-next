@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { DISCOVERY_BOOK_REFRESH_SPACING_MS } from './discovery-book-visibility.ts';
 import type { BookBirthIntent } from './discovery-copy-intent.ts';
 import type { AnyDiscoveryIndexAction } from './discovery-documents.ts';
+import type { BookWriteCoordinates } from './write-actions.ts';
 
 export type BookBirthWrite = {
   home: number;
@@ -11,7 +12,7 @@ export type BookBirthWrite = {
   /** Retain this original's attempt under the physical session. False means its copy already covers it. */
   retain(client: PoolClient, index: string, freshAttempt?: string): Promise<boolean>;
 };
-export type BookBirthDisposition = 'ordinary' | 'covered' | 'refresh';
+export type BookBirthDisposition = 'ordinary' | 'covered' | { refresh: BookWriteCoordinates | undefined };
 type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;
 
 export const MAX_BOOK_BIRTH_ITEM_BYTES = 64 * 1024;

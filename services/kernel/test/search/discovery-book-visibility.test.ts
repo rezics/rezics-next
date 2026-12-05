@@ -83,7 +83,9 @@ test.each(['present', 'missing', 'changed', 'oversized'] as const)(
       async request<T>(method: string, path: string, body?: unknown) {
         assert.equal(method, 'POST');
         assert.equal(path, `/${index}/_search`);
-        const ids = (body as { query: { ids: { values: string[] } } }).query.ids.values;
+        const request = body as { seq_no_primary_term?: boolean; query: { ids: { values: string[] } } };
+        const ids = request.query.ids.values;
+        assert.equal(request.seq_no_primary_term, ids.includes(first.id) ? true : undefined);
         calls.push(ids);
         if (calls.length === 1 && peer === 'oversized')
           throw new OpenSearchResponseTooLargeError('Combined Book source is too large');
@@ -94,6 +96,8 @@ test.each(['present', 'missing', 'changed', 'oversized'] as const)(
             _index: index,
             _id: id,
             _version: 501,
+            _seq_no: id === first.id ? 7 : 101,
+            _primary_term: 2,
             _source: { id: peer === 'changed' && id === peerAction.id ? 'replacement' : id },
           }));
         return {
@@ -105,9 +109,15 @@ test.each(['present', 'missing', 'changed', 'oversized'] as const)(
         assert.fail('A visibility readback does not write documents');
       },
     };
+    const firstWrite = { sequence: 7, primaryTerm: 2 };
+    const writes = new Map([
+      [first.id, firstWrite],
+      [second.id, { sequence: 8, primaryTerm: 2 }],
+    ]);
     const outcomes = await Promise.allSettled(
-      verifyDiscoveryBookBirthGroups(search, index, [[first, second], [peerAction]]),
+      verifyDiscoveryBookBirthGroups(search, index, [{ actions: [first, second], writes }, { actions: [peerAction] }]),
     );
+    assert.deepEqual(outcomes[0], { status: 'fulfilled', value: new Map([[first.id, firstWrite]]) });
     const peerVisible = peer === 'present' || peer === 'oversized';
     assert.deepEqual(
       outcomes.map(({ status }) => status),

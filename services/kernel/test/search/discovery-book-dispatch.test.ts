@@ -26,7 +26,7 @@ test('freeze four already-admitted homes, skip withdrawn members and immediately
   const batches: number[][] = [];
   const admit = createBookBirthAdmission(async (writes) => {
     batches.push(writes.map(({ home }) => home));
-    return writes.map(() => ({ status: 'fulfilled', value: 'refresh' }));
+    return writes.map(() => ({ status: 'fulfilled', value: { refresh: undefined } }));
   });
   const enrolled = [0, 1, 2, 3, 4].map(admit);
   await Promise.resolve();
@@ -42,7 +42,7 @@ test('freeze four already-admitted homes, skip withdrawn members and immediately
       enrolled[4]!.dispatch(write(4)),
       later.dispatch(write(5)),
     ]),
-    ['refresh', 'refresh', 'ordinary', 'ordinary'],
+    [{ refresh: undefined }, { refresh: undefined }, 'ordinary', 'ordinary'],
   );
   assert.deepEqual(batches, [[0, 2]]);
 });
@@ -52,12 +52,12 @@ test.each([1, 2])('the admission cutoff releases %i ready Books while one peer r
   const batches: number[][] = [];
   const admit = createBookBirthAdmission(async (writes) => {
     batches.push(writes.map(({ home }) => home));
-    return writes.map(() => ({ status: 'fulfilled', value: 'refresh' }));
+    return writes.map(() => ({ status: 'fulfilled', value: { refresh: undefined } }));
   });
   const ready = Array.from({ length: count }, (_, home) => ({ home, admitted: admit(home) }));
   const held = admit(count);
   const dispositions = await Promise.all(ready.map(({ home, admitted }) => admitted.dispatch(write(home))));
-  assert.deepEqual(dispositions, count === 1 ? ['ordinary'] : ['refresh', 'refresh']);
+  assert.deepEqual(dispositions, count === 1 ? ['ordinary'] : [{ refresh: undefined }, { refresh: undefined }]);
   assert.equal(await held.dispatch(write(count)), 'ordinary');
   assert.deepEqual(batches, count === 1 ? [] : [[0, 1]]);
 });
@@ -117,12 +117,15 @@ const send = (reply: unknown) =>
   );
 
 test('exact successes, native conflicts and identified item failures yield positional outcomes', async () => {
-  assert.deepEqual(await send({ errors: false, items: normal }), [undefined, undefined, undefined]);
+  const coordinates = { sequence: 1, primaryTerm: 1 };
+  assert.deepEqual(await send({ errors: false, items: normal }), [coordinates, coordinates, coordinates]);
   const outcomes = await send({ errors: true, items: mixed });
   assert.deepEqual(
     outcomes.map((v) => v instanceof IndexWriteError),
     [false, true, false],
   );
+  assert.deepEqual(outcomes[0], coordinates);
+  assert.equal(outcomes[2], undefined);
 });
 
 test('lost, misplaced, inconsistent and contradictory group replies release no outcomes', async () => {

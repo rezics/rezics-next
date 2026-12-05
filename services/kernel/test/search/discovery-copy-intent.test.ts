@@ -105,6 +105,12 @@ test('Book copy settlement commits complete homes independently of moves and dup
     kind: 'schema:Book',
   }));
   const version = 9007199254740993n;
+  const visibleWrite = {
+    sequence: 31,
+    primaryTerm: 4,
+    indexUuid: 'opaque-discovery-id',
+    allocation: crypto.randomUUID(),
+  };
   const retain = (key: (typeof keys)[number]) =>
     retainDiscoveryCopyIntent(client, key, target, { position: version, revision: 0n, deleted: false, repair: false });
   const pending = async () =>
@@ -123,19 +129,43 @@ test('Book copy settlement commits complete homes independently of moves and dup
     }
     const successor = await retain(keys[1]!);
     const [first, moved, sibling, other] = entries;
-    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, moved!])).toBe(false);
+    expect(await settleDiscoveryBookCopyIntents(client, target, [{ ...first!, visibleWrite }, moved!])).toBe(false);
     expect(await pending()).toBe(4);
     expect(await settleDiscoveryBookCopyIntents(client, target, [first!, first!])).toBe(false);
     expect(await pending()).toBe(4);
-    expect(await settleDiscoveryBookCopyGroups(client, target, [[first!, moved!], [sibling!], [other!]])).toEqual(
-      new Set([1, 2]),
-    );
+    expect(
+      await settleDiscoveryBookCopyGroups(client, target, [
+        [first!, moved!],
+        [{ ...sibling!, visibleWrite }],
+        [other!],
+      ]),
+    ).toEqual(new Set([1, 2]));
+    const receipt = async (key: (typeof keys)[number]) =>
+      (
+        await client.query(
+          `SELECT book_write_sequence::int AS sequence,book_write_primary_term::int AS "primaryTerm",
+             book_write_index_uuid AS "indexUuid",book_write_allocation AS allocation
+           FROM search.discovery_copy WHERE route=$1 AND source_id=$2 AND prefix=$3`,
+          [key.route, key.id, target.prefix],
+        )
+      ).rows[0];
+    const absent = { sequence: null, primaryTerm: null, indexUuid: null, allocation: null };
+    expect(await receipt(first!.key)).toEqual(absent);
+    expect(await receipt(sibling!.key)).toEqual(visibleWrite);
+    expect(await receipt(other!.key)).toEqual(absent);
     expect(await pending()).toBe(2);
     const updated = { ...moved!, bookWriteAttempt: successor!.bookWriteAttempt };
     expect(await settleDiscoveryBookCopyGroups(client, target, [[first!, updated], [first!]])).toEqual(new Set());
     expect(await pending()).toBe(2);
     expect(await settleDiscoveryBookCopyIntents(client, target, [first!, updated])).toBe(true);
     expect(await pending()).toBe(0);
+    await retainDiscoveryCopyIntent(client, sibling!.key, target, {
+      position: version,
+      revision: 0n,
+      deleted: false,
+      repair: true,
+    });
+    expect(await receipt(sibling!.key)).toEqual(absent);
   } finally {
     await client.query('ROLLBACK');
     await client.end();
@@ -145,11 +175,11 @@ test('Book copy settlement commits complete homes independently of moves and dup
 test('reserves a physically settled Discovery replacement without named coverage', async () => {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-  const client = new pg.Client({ connectionString: url });
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  const client = await pool.connect();
   const prefix = `copy-reservation-${crypto.randomUUID().slice(0, 16)}-`;
   const previous = { prefix, generation: 1, uuid: 'previous-index', incarnation: crypto.randomUUID() };
   const target = { prefix, generation: 2, uuid: 'target-index', incarnation: crypto.randomUUID() };
-  await client.connect();
   try {
     await client.query('BEGIN');
     await client.query(
@@ -163,7 +193,8 @@ test('reserves a physically settled Discovery replacement without named coverage
     expect(await reserveDiscoveryReplacement(client, target, previous, true, undefined)).toEqual(attempt);
   } finally {
     await client.query('ROLLBACK');
-    await client.end();
+    client.release();
+    await pool.end();
   }
 });
 

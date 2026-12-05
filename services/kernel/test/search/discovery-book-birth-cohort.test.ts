@@ -36,7 +36,7 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
   const running: Promise<unknown>[] = [];
   try {
     const homes = new Set<number>();
-    const books = [];
+    const books: { home: number; id: string; before: string; through: string }[] = [];
     for (let i = 0; i < 3; i++) {
       let receipt: string;
       let home: number;
@@ -73,11 +73,14 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
       target.incarnation,
     );
     const readbacks: string[][] = [];
-    const stored = new Map<string, { _id: string; _index: string; _version: string; _source: unknown }>();
+    const stored = new Map<
+      string,
+      { _id: string; _index: string; _version: string; _source: { id: string }; _seq_no: number; _primary_term: number }
+    >();
     let refreshes = 0;
     const search: OpenSearch = {
       bulk: noRead,
-      async request<T>(method, path, body) {
+      async request<T>(method: string, path: string, body?: unknown) {
         if (method === 'GET' && path === '/' + index)
           return {
             status: 200,
@@ -111,9 +114,14 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
           return { status: 200, body: { tokens } as T };
         }
         if (method === 'POST' && path === '/' + index + '/_search') {
-          const ids = (body as { query: { ids?: { values: string[] } } }).query.ids?.values;
-          const hits = (ids ?? []).toReversed().map((id) => stored.get(id)!);
+          const request = body as { seq_no_primary_term?: boolean; query: { ids?: { values: string[] } } };
+          const ids = request.query.ids?.values;
+          const hits = (ids ?? []).toReversed().map((id) => {
+            const hit = stored.get(id)!;
+            return hit._source.id === books[2]!.id ? { ...hit, _seq_no: 50 } : hit;
+          });
           if (ids) {
+            assert.equal(request.seq_no_primary_term, true);
             readbacks.push(ids);
             assert.equal(parkedHomes.size, books.length);
             const homeLocks = await q(
@@ -147,7 +155,14 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
           .split('\n')
           .map((line) => JSON.parse(line));
         assert.equal(stored.has(metadata._id), false);
-        const hit = { _index: index, _id: metadata._id, _version: String(metadata.version), _source: document };
+        const hit = {
+          _index: index,
+          _id: metadata._id,
+          _version: String(metadata.version),
+          _source: document,
+          _seq_no: stored.size,
+          _primary_term: 1,
+        };
         stored.set(metadata._id, hit);
         return {
           errors: false,
@@ -159,8 +174,8 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
                 _version: hit._version,
                 status: 201,
                 result: 'created',
-                _seq_no: 1,
-                _primary_term: 1,
+                _seq_no: hit._seq_no,
+                _primary_term: hit._primary_term,
                 _shards: { total: 1, successful: 1, failed: 0 },
               },
             },
@@ -228,7 +243,12 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
     await Promise.race([parked.promise, settled.then((value) => assert.fail(JSON.stringify(value)))]);
     assert.equal(stored.size, 3);
     const copies = () =>
-      q('SELECT source_id::text,settled,book_write_attempt FROM search.discovery_copy WHERE prefix=$1', target.prefix);
+      q(
+        `SELECT source_id::text,settled,book_write_attempt,book_write_sequence::int AS sequence,
+           book_write_primary_term::int AS term,book_write_index_uuid AS uuid,book_write_allocation AS allocation
+         FROM search.discovery_copy WHERE prefix=$1`,
+        target.prefix,
+      );
     assert.equal((await copies()).rows.filter((copy) => !copy.settled && copy.book_write_attempt).length, 3);
     refresh.resolve();
     await Promise.race([readingBack.promise, settled.then((value) => assert.fail(JSON.stringify(value)))]);
@@ -265,11 +285,18 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
       );
       assert.equal(checkpoint.rows[0]?.position, book === rotated ? book.before : book.through);
     }
-    const finalCopies = new Map((await copies()).rows.map((copy) => [copy.source_id, copy.settled]));
+    const finalCopies = new Map((await copies()).rows.map((copy) => [copy.source_id, copy]));
     assert.deepEqual(
-      books.map(({ id }) => finalCopies.get(id)),
+      books.map(({ id }) => finalCopies.get(id)?.settled),
       [false, true, true],
     );
+    const persisted = finalCopies.get(books[1]!.id)!;
+    const matching = [...stored.values()].find((hit) => hit._source.id === books[1]!.id)!;
+    assert.deepEqual(
+      [persisted.sequence, persisted.term, persisted.uuid, persisted.allocation],
+      [matching._seq_no, matching._primary_term, target.uuid, target.incarnation],
+    );
+    assert.deepEqual([finalCopies.get(books[0]!.id)?.sequence, finalCopies.get(books[2]!.id)?.sequence], [null, null]);
     assert.equal(refreshes, 1);
     assert.deepEqual(
       readbacks.map((ids) => ids.length),

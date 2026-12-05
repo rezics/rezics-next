@@ -24,6 +24,11 @@ type BulkItem = Record<string, unknown>;
 type BulkResponse = { errors?: unknown; items?: unknown };
 type RefreshResponse = { _shards?: unknown };
 
+export type BookWriteCoordinates = Readonly<{ sequence: number; primaryTerm: number }>;
+type BookWrites = ReadonlyMap<string, BookWriteCoordinates>;
+
+const noBookWrites: BookWrites = new Map();
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -197,36 +202,45 @@ export async function verifyDiscoveryBookBirthVisibility(
   search: OpenSearch,
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
-): Promise<void> {
+  writes: BookWrites = noBookWrites,
+): Promise<BookWrites> {
   let winners: Awaited<ReturnType<typeof readDiscoveryBookWinners>>;
   try {
-    winners = await readDiscoveryBookWinners(search, index, actions);
+    winners = await readDiscoveryBookWinners(search, index, actions, writes.size > 0);
   } catch (error) {
     if (!(error instanceof OpenSearchResponseTooLargeError) || !actions.length) throw error;
-    if (actions.length === 1) return verifyOriginalBookSource(search, index, actions[0]!);
+    if (actions.length === 1) {
+      await verifyOriginalBookSource(search, index, actions[0]!);
+      return noBookWrites;
+    }
     // All subsets read after the same refresh. The caller settles only after
     // the complete batch has proved its winners.
     const middle = Math.floor(actions.length / 2);
-    await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(0, middle));
-    await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(middle));
-    return;
+    const left = await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(0, middle), writes);
+    const right = await verifyDiscoveryBookBirthVisibility(search, index, actions.slice(middle), writes);
+    return new Map([...left, ...right]);
   }
-  await verifyDiscoveryBookWinners(search, index, actions, winners);
+  return verifyDiscoveryBookWinners(search, index, actions, winners, writes);
 }
 
 /** Share an exact physical read. Each home still needs native settlement of its own attempt. */
 export function verifyDiscoveryBookBirthGroups(
   search: OpenSearch,
   index: string,
-  groups: readonly (readonly AnyDiscoveryIndexAction[])[],
-): Promise<void>[] {
-  const winners = readDiscoveryBookWinners(search, index, groups.flat());
-  return groups.map((actions) =>
+  groups: readonly { actions: readonly AnyDiscoveryIndexAction[]; writes?: BookWrites }[],
+): Promise<BookWrites>[] {
+  const winners = readDiscoveryBookWinners(
+    search,
+    index,
+    groups.flatMap(({ actions }) => actions),
+    groups.some(({ writes }) => (writes?.size ?? 0) > 0),
+  );
+  return groups.map(({ actions, writes }) =>
     winners.then(
-      (hits) => verifyDiscoveryBookWinners(search, index, actions, hits),
+      (hits) => verifyDiscoveryBookWinners(search, index, actions, hits, writes),
       (error: unknown) => {
         if (error instanceof OpenSearchResponseTooLargeError)
-          return verifyDiscoveryBookBirthVisibility(search, index, actions);
+          return verifyDiscoveryBookBirthVisibility(search, index, actions, writes);
         throw error;
       },
     ),
@@ -237,6 +251,7 @@ async function readDiscoveryBookWinners(
   search: OpenSearch,
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
+  coordinates: boolean,
 ) {
   type Reply = { _shards?: { total?: number }; hits?: { hits?: unknown[] } };
   const ids = new Set(actions.map(({ id }) => id));
@@ -247,6 +262,7 @@ async function readDiscoveryBookWinners(
     {
       size: actions.length,
       version: true,
+      ...(coordinates && { seq_no_primary_term: true }),
       track_total_hits: false,
       query: { ids: { values: [...ids] } },
     },
@@ -270,19 +286,44 @@ async function verifyDiscoveryBookWinners(
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
   byId: ReadonlyMap<string, Record<string, unknown>>,
-) {
+  writes: BookWrites = noBookWrites,
+): Promise<BookWrites> {
   if (actions.some(({ id }) => !byId.has(id)))
     throw new SearchUnavailableError('Discovery Book publication is not search-visible');
+  const qualified = new Map<string, BookWriteCoordinates>();
   for (const action of actions) {
     const hit = byId.get(action.id);
     if (action.op !== 'index' || !hit || String(hit._version) !== action.version.toString())
       throw new SearchUnavailableError('Discovery Book publication winner changed');
     // The general transport normalizes unsafe wire integers to strings.
     // Compare the stored bytes wherever that could conceal a source type change.
-    if (needsWireSourceProof(action.document)) await verifyOriginalBookSource(search, index, action);
-    else if (!isDeepStrictEqual(hit._source, action.document))
+    if (needsWireSourceProof(action.document)) {
+      await verifyOriginalBookSource(search, index, action);
+      continue;
+    }
+    if (!isDeepStrictEqual(hit._source, action.document))
       throw new SearchUnavailableError('Discovery Book publication winner changed');
+    const write = writes.get(action.id);
+    if (write && write.sequence === hit._seq_no && write.primaryTerm === hit._primary_term)
+      qualified.set(action.id, write);
   }
+  return qualified;
+}
+
+function bookWriteCoordinates(item: BulkItem): BookWriteCoordinates {
+  const { _seq_no: sequence, _primary_term: primaryTerm } = item;
+  if (!safeInteger(sequence, 0) || !safeInteger(primaryTerm, 1)) return writeError([item]);
+  return { sequence, primaryTerm };
+}
+
+function discoveryBookWrites(response: unknown, actions: readonly AnyDiscoveryIndexAction[]): BookWrites {
+  const items = (response as { items: Record<IndexAction['op'], BulkItem>[] }).items;
+  const writes = new Map<string, BookWriteCoordinates>();
+  for (const [offset, { id, op }] of actions.entries()) {
+    const item = items[offset]![op];
+    if (item.status !== 409) writes.set(id, bookWriteCoordinates(item));
+  }
+  return writes;
 }
 
 /** Validate the entire positional reply before releasing any home to its refresh.
@@ -292,7 +333,7 @@ export async function writeDiscoveryBookBirthItems(
   index: string,
   uuid: string,
   entries: readonly { action: AnyDiscoveryIndexAction; body: string }[],
-): Promise<(IndexWriteError | undefined)[]> {
+): Promise<(BookWriteCoordinates | IndexWriteError | undefined)[]> {
   if (!search.bulkRaw) throw new TypeError('Discovery requires the native exact-version transport');
   const response = await search.bulkRaw<unknown>(entries.map(({ body }) => body).join(''), {
     query: { refresh: 'false', require_alias: true, wait_for_active_shards: 'all' },
@@ -302,14 +343,14 @@ export async function writeDiscoveryBookBirthItems(
   const items: unknown[] = response.items;
   if (items.length !== entries.length) return writeError(items);
   let hasErrors = false;
-  const failures = entries.map(({ action }, i) => {
+  const results = entries.map(({ action }, i) => {
     const item = items[i];
     if (!isRecord(item) || Object.keys(item).length !== 1 || !isRecord(item.index)) return writeError(items);
     const result = item.index;
     if (action.op !== 'index' || result._id !== action.id || result._index !== index) return writeError(items);
     if (result.error === undefined) {
       validateBulkResponse({ errors: false, items: [item] }, index, [action], true);
-      return;
+      return bookWriteCoordinates(result);
     }
     hasErrors = true;
     if (
@@ -339,7 +380,7 @@ export async function writeDiscoveryBookBirthItems(
     return new IndexWriteError([item]);
   });
   if (response.errors !== hasErrors) return writeError(items);
-  return failures;
+  return results;
 }
 
 /** Native mixed writer. Only the original Book birth relay can defer the visibility proof. */
@@ -349,15 +390,19 @@ export async function writeDiscoveryActions(
   index: string,
   actions: readonly AnyDiscoveryIndexAction[],
   deferVisibility?: true,
-): Promise<{ bulk: unknown; recoveryRefresh?: RefreshResponse; visibilityPending?: true } | undefined> {
+): Promise<
+  { bulk: unknown; recoveryRefresh?: RefreshResponse; visibilityPending?: true; bookWrites?: BookWrites } | undefined
+> {
   if (actions.length === 0) return;
   if (!search.bulkRaw) throw new TypeError('Discovery requires the native exact-version transport');
   const response = await search.bulkRaw<unknown>(
     discoveryBulkBody(registry, index, actions, { writeAlias: `${index}-write`, replayDeletes: true }),
     { query: { refresh: deferVisibility ? 'false' : 'wait_for', require_alias: true, wait_for_active_shards: 'all' } },
   );
-  if (!validateBulkResponse(response, index, actions, true)) {
-    if (deferVisibility) return { bulk: response, visibilityPending: true };
+  const hasConflicts = validateBulkResponse(response, index, actions, true);
+  if (!hasConflicts) {
+    if (deferVisibility)
+      return { bulk: response, visibilityPending: true, bookWrites: discoveryBookWrites(response, actions) };
     return { bulk: response };
   }
   const refreshed = await search.request<RefreshResponse>('POST', `/${index}/_refresh`);
@@ -365,8 +410,13 @@ export async function writeDiscoveryActions(
   if (deferVisibility) {
     if (!isRecord(refreshed.body._shards) || refreshed.body._shards.total !== 1) return writeError([refreshed.body]);
     // A bare bulk also needs to qualify its successful siblings.
-    await verifyDiscoveryBookBirthVisibility(search, index, actions);
-    return { bulk: response, recoveryRefresh: refreshed.body };
+    const bookWrites = await verifyDiscoveryBookBirthVisibility(
+      search,
+      index,
+      actions,
+      discoveryBookWrites(response, actions),
+    );
+    return { bulk: response, recoveryRefresh: refreshed.body, bookWrites };
   }
   if (!isRecord(response) || !Array.isArray(response.items)) return writeError([response]);
   const receiptItems: unknown[] = response.items;

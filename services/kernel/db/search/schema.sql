@@ -621,6 +621,22 @@ END $$;
 
 
 --
+-- Name: clear_inherited_discovery_book_write_receipt(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.clear_inherited_discovery_book_write_receipt() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.book_write_sequence := NULL;
+  NEW.book_write_primary_term := NULL;
+  NEW.book_write_index_uuid := NULL;
+  NEW.book_write_allocation := NULL;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: clear_settled_relay_intent(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -3399,9 +3415,14 @@ CREATE TABLE search.discovery_copy (
     book_rank_revision bigint,
     book_rank_filter jsonb,
     book_rank_previous_filter jsonb,
+    book_write_sequence bigint,
+    book_write_primary_term bigint,
+    book_write_index_uuid text,
+    book_write_allocation uuid,
     CONSTRAINT discovery_copy_book_rank_filter_check CHECK ((((book_rank_filter IS NULL) OR ((kind = 'schema:Book'::text) AND (jsonb_typeof(book_rank_filter) = 'object'::text) AND (octet_length((book_rank_filter)::text) <= 6000))) AND ((book_rank_previous_filter IS NULL) OR ((kind = 'schema:Book'::text) AND (NOT settled) AND (jsonb_typeof(book_rank_previous_filter) = 'object'::text) AND (octet_length((book_rank_previous_filter)::text) <= 6000))))),
     CONSTRAINT discovery_copy_book_rank_revision_check CHECK (((book_rank_revision IS NULL) OR ((kind = 'schema:Book'::text) AND (book_rank_revision > 0)))),
     CONSTRAINT discovery_copy_book_withdrawal_check CHECK (((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 0) OR ((num_nonnulls(book_withdrawal_epoch, book_withdrawal_position, book_withdrawal_revision, book_withdrawal_command) = 4) AND (kind = 'schema:Book'::text) AND deleted AND settled AND (book_withdrawal_epoch > 0) AND (book_withdrawal_position > 0) AND (book_withdrawal_revision > 0) AND (book_withdrawal_command > 0) AND (book_withdrawal_command <= "position")))),
+    CONSTRAINT discovery_copy_book_write_receipt_check CHECK (((num_nonnulls(book_write_sequence, book_write_primary_term, book_write_index_uuid, book_write_allocation) = 0) OR ((num_nonnulls(book_write_sequence, book_write_primary_term, book_write_index_uuid, book_write_allocation) = 4) AND (kind = 'schema:Book'::text) AND settled AND (NOT deleted) AND (book_write_attempt IS NOT NULL) AND (book_write_sequence >= 0) AND (book_write_primary_term > 0) AND (book_write_index_uuid <> ''::text)))),
     CONSTRAINT discovery_copy_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT discovery_copy_position_check CHECK (("position" >= 0)),
     CONSTRAINT discovery_copy_revision_check CHECK ((revision >= 0)),
@@ -6492,6 +6513,13 @@ CREATE TRIGGER discovery_book_rank_unknown_writer AFTER INSERT OR DELETE OR UPDA
 --
 
 CREATE TRIGGER discovery_book_write_attempt_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((new.kind = 'schema:Book'::text) AND (NOT new.settled) AND (new.book_write_attempt = old.book_write_attempt))) EXECUTE FUNCTION search.clear_inherited_discovery_book_write_attempt();
+
+
+--
+-- Name: discovery_copy discovery_book_write_receipt_update; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_write_receipt_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((old.book_write_sequence IS NOT NULL) AND ((NOT new.settled) OR new.deleted OR (((((((old.route IS DISTINCT FROM new.route) OR (old.source_id IS DISTINCT FROM new.source_id)) OR (old.prefix IS DISTINCT FROM new.prefix)) OR (old.generation IS DISTINCT FROM new.generation)) OR (old.kind IS DISTINCT FROM new.kind)) OR (old."position" IS DISTINCT FROM new."position")) OR (old.book_write_attempt IS DISTINCT FROM new.book_write_attempt))))) EXECUTE FUNCTION search.clear_inherited_discovery_book_write_receipt();
 
 
 --
