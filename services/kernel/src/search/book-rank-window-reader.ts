@@ -33,29 +33,36 @@ import { matchesSourceAnchorPosition, validateRequestSourceAnchors } from './req
 import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 
-const readParent = `SELECT to_jsonb(p)::text AS parent,
+export const readBookRankParentSql = `WITH shape AS MATERIALIZED (
+  SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
+  WHERE octet_length($7)<=1048576
+)
+SELECT to_jsonb(p)::text AS parent,
   jsonb_build_array(p.job,p.bootstrap,p.registration,p.definition,p.consumer)::text AS identity,
-  p.registration,p.definition::text,p.consumer,p.rank_predicate AS predicate
-FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) p
+  p.registration,p.definition::text,p.consumer,s.domain::text AS domain,p.rank_predicate::text AS predicate
+FROM shape s
+CROSS JOIN LATERAL semantic.discovery_book_bound_request_parent(
+  $1,$2,$3,$4,$5,$6,s.domain,s.rank_predicate,$8,$9
+) p
 WHERE (SELECT (a.digest,a.head)=($6::text,$10::integer)
        FROM semantic.definition_activation a WHERE a.route=0 ORDER BY a.head DESC LIMIT 1)
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)`;
 
-const closeParent = `WITH parent AS MATERIALIZED (
+export const closeBookRankParentSql = `WITH parent AS MATERIALIZED (
   SELECT p.registration,p.bootstrap
-  FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) p
-  WHERE (SELECT (a.digest,a.head)=($6::text,$11::integer)
+  FROM semantic.discovery_book_bound_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) p
+  WHERE (SELECT (a.digest,a.head)=($6::text,$12::integer)
          FROM semantic.definition_activation a WHERE a.route=0 ORDER BY a.head DESC LIMIT 1)
-  AND to_jsonb(p)=$12::jsonb
+  AND to_jsonb(p)=$13::jsonb
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)
 ), input AS MATERIALIZED (
   SELECT id,route,route/16 AS home
-  FROM jsonb_to_recordset($10::jsonb) AS raw(id uuid,route integer)
-  WHERE jsonb_array_length($10::jsonb)<=100
+  FROM jsonb_to_recordset($11::jsonb) AS raw(id uuid,route integer)
+  WHERE jsonb_array_length($11::jsonb)<=100
 ), bound AS MATERIALIZED (
   SELECT i.*,(get_byte(uuid_send(i.id),10)*256+get_byte(uuid_send(i.id),11)=i.route) AS routed,
     base.source_epoch,base.source_position,h.owner_epoch,h.population_fenced,
@@ -68,7 +75,7 @@ const closeParent = `WITH parent AS MATERIALIZED (
     ON (current.partition_no,current.subject_id,current.route)=(i.home,i.id,i.route)
 )
 SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count(*)::integer FROM bound) AS examined,
-  jsonb_array_length($10::jsonb)=(SELECT count(DISTINCT id) FROM bound)
+  jsonb_array_length($11::jsonb)=(SELECT count(DISTINCT id) FROM bound)
   AND NOT EXISTS (
     SELECT FROM bound r
     WHERE NOT r.routed OR r.source_epoch IS NULL OR r.source_position IS NULL
@@ -124,14 +131,8 @@ export function createBookRankWindowReader(
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
     const dependencies = derive(projection, plan);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
-    const args = [
-      target.prefix,
-      target.generation,
-      target.uuid,
-      target.incarnation,
-      routeDigest,
-      meaning.digest,
-      requestCapture,
+    const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
+    const coverageArgs = [
       JSON.stringify(dependencies),
       [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
     ];
@@ -154,13 +155,19 @@ export function createBookRankWindowReader(
         registration: string;
         definition: string;
         consumer: string;
-        predicate: { keywords: string[] };
-      }>({ name: 'book_rank_first_parent_v1', text: readParent, values: [...args, meaning.head] });
+        domain: string;
+        predicate: string;
+      }>({
+        name: 'book_rank_first_parent_v2',
+        text: readBookRankParentSql,
+        values: [...targetArgs, requestCapture, ...coverageArgs, meaning.head],
+      });
       if (!binding) {
         if (resume) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return;
       }
-      if (binding.predicate.keywords.length !== 1 || binding.predicate.keywords[0] !== keyword) return;
+      const predicate = JSON.parse(binding.predicate) as { keywords: string[] };
+      if (predicate.keywords.length !== 1 || predicate.keywords[0] !== keyword) return;
       if (resume && saved) {
         if (
           binding.registration !== saved.registration ||
@@ -339,9 +346,18 @@ export function createBookRankWindowReader(
           const {
             rows: [proof],
           } = await client.query<{ covered: boolean; read_only: boolean; examined: number }>({
-            name: 'book_rank_first_final_v1',
-            text: closeParent,
-            values: [...args, JSON.stringify(raw), meaning.head, binding.parent],
+            name: 'book_rank_first_final_v2',
+            text: closeBookRankParentSql,
+            // PostgreSQL produced these exact typed JSON values when it validated this request.
+            values: [
+              ...targetArgs,
+              binding.domain,
+              binding.predicate,
+              ...coverageArgs,
+              JSON.stringify(raw),
+              meaning.head,
+              binding.parent,
+            ],
           });
           if (!proof?.covered || !proof.read_only || proof.examined !== ids.length)
             throw new ProblemError('search_restart_required');

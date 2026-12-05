@@ -22,6 +22,7 @@ import {
 } from '../../src/search/public-filter-coverage-page.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import { readDiscoveryBookRankDelta } from '../../src/search/discovery-book-rank-delta.ts';
+import { closeBookRankParentSql, readBookRankParentSql } from '../../src/search/book-rank-window-reader.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryRegistry } from '../../src/search/discovery.ts';
 import type { PublicFilterProjectionMeaning } from '../../src/semantic/index.ts';
 import {
@@ -601,6 +602,48 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     const {
       rows: [owner],
     } = await q('UPDATE core.partition SET position=position+1 WHERE partition_no=0 RETURNING epoch,position::text');
+    const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, 'fixture', release];
+    const openParent = (capture: string) => q(readBookRankParentSql, ...targetArgs, capture, '[]', keys, releaseHead);
+    const controlParent = (capture: string) =>
+      q(
+        'SELECT to_jsonb(p)::text AS parent FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) p',
+        ...targetArgs,
+        capture,
+        '[]',
+        keys,
+      );
+    const closeParent = (proof: { domain: string; predicate: string; parent: string }, raw: unknown[] = []) =>
+      q(
+        closeBookRankParentSql,
+        ...targetArgs,
+        proof.domain,
+        proof.predicate,
+        '[]',
+        keys,
+        JSON.stringify(raw),
+        releaseHead,
+        proof.parent,
+      );
+    for (const capture of [visitorCapture, define('another shore title', true, 1, [unrelatedTag])]) {
+      const { rows: [opened] } = await openParent(capture);
+      assert.ok(opened);
+      assert.deepEqual((await controlParent(capture)).rows, [{ parent: opened.parent }]);
+      assert.deepEqual((await closeParent(opened)).rows, [{ covered: true, examined: 0, read_only: false }]);
+      assert.deepEqual((await closeParent({ ...opened, domain: '{}' })).rows, []);
+      assert.deepEqual((await closeParent(opened, [{ id: newId(0), route: 0 }])).rows, [
+        { covered: false, examined: 1, read_only: false },
+      ]);
+      await q('SAVEPOINT unrelated_population_fence');
+      assert.equal(
+        (await q('UPDATE semantic.public_filter_privacy_head SET population_fenced=true WHERE partition_no=4095'))
+          .rowCount,
+        1,
+      );
+      assert.deepEqual((await controlParent(capture)).rows, []);
+      assert.deepEqual((await closeParent(opened)).rows, []);
+      await q('ROLLBACK TO unrelated_population_fence');
+      await q('RELEASE unrelated_population_fence');
+    }
     const attachVisitor = (attempt: string, route = 'fixture', dependencies: unknown[] = []) =>
       q(
         'SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
