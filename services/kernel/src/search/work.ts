@@ -1,7 +1,9 @@
 import { knowledgeDiscoveryEffect } from './knowledge-discovery-native.ts';
 import { collectionPublicationScopeRuntimes } from './scope-runtime.ts';
 import { startServingPitRetirement } from './public-filter-custody.ts';
-import { readSearchConfig } from './config.ts';
+import { readBookRankReceiverKeys, readSearchConfig } from './config.ts';
+import { createBookRankReceiver } from './book-rank-receiver.ts';
+import { retireBookRankGrant } from './book-rank-grant-custody.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import type { WorkClient } from '../work/client.ts';
@@ -360,11 +362,24 @@ export function createSearchWorkModule(
           },
         };
       });
-      const bindErasureAccess = registerSearchErasure(context, config, composeCreditSearch, nativePorts);
-      if (!preparedSearch) return;
+      const search = config && createOpenSearch(config.url);
+      const rankKeys = config?.provisionBookRank && readBookRankReceiverKeys(context.env);
+      const rankReceiver = search && rankKeys && createBookRankReceiver(search, rankKeys);
+      const bindErasureAccess = registerSearchErasure(
+        context,
+        config && rankReceiver
+          ? {
+              ...config,
+              retireBookRankAtAcknowledgement: (turn) =>
+                retireBookRankGrant(context.pool, rankReceiver, turn, { erasurePrefix: config.prefix }),
+            }
+          : config,
+        composeCreditSearch,
+        nativePorts,
+      );
+      if (!preparedSearch || !search) return;
       const { config: searchConfig, routeKey } = preparedSearch;
       const creditSearch = composeCreditSearch?.(context.pool, routeKey);
-      const search = createOpenSearch(searchConfig.url);
       context.addService(() => startServingPitRetirement(context.pool, search, searchConfig.prefix));
       const source = createRatedSubjectSource(context.pool, routeKey, creditSearch, nativePorts).source;
       collectionPublicationScopeRuntimes.set(context.pool, {

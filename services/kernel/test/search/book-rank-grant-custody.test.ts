@@ -206,6 +206,8 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect(activationIds).toEqual([grant!.id, grant!.id]);
     expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(true);
     expect(activationIds).toHaveLength(2);
+    expect(await retireBookRankGrant(pool, receiver, turn(), { erasurePrefix: selection.target.prefix })).toBe('clear');
+    expect(fenceTokens).toEqual([]);
     const [, down] = (await Bun.file(grantMigration).text()).split('-- migrate:down');
     await tx.query('BEGIN');
     await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
@@ -228,8 +230,12 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
     expect((await ack(pool, account, 'auth')).rowCount).toBe(1);
     await expect(reserve(tx, selection)).rejects.toBeInstanceOf(SearchUnavailableError);
+    expect(await retireBookRankGrant(pool, receiver, turn(), { erasurePrefix: 'custody-' })).toBe('clear');
+    expect(fenceTokens).toEqual([]);
     expect(await retireBookRankGrant(pool, undefined, turn())).toBe('pending');
-    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('pending');
+    expect(await retireBookRankGrant(pool, receiver, turn(), { erasurePrefix: selection.target.prefix })).toBe(
+      'pending',
+    );
     await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
     expect(fenceTokens).toHaveLength(1);
     const {
@@ -243,7 +249,9 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     ).rejects.toMatchObject({ code: '23514' });
 
     allowDrain = true;
-    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('retired');
+    expect(await retireBookRankGrant(pool, receiver, turn(), { erasurePrefix: selection.target.prefix })).toBe(
+      'retired',
+    );
     expect(fenceTokens).toEqual([pending!.fence, pending!.fence]);
     expect(await retireBookRankGrant(pool, receiver, turn())).toBe('clear');
     expect((await ack(pool, account)).rowCount).toBe(1);

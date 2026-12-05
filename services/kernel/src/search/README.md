@@ -2304,6 +2304,9 @@ of worker progress, including reservations whose activation response was lost. T
 original signed fence token and drained receipt settle custody. A verified process-termination receipt
 can settle the same fence. Expiry prevents new admissions. The default worker serves Book through
 the ordinary PIT path.
+After ordinary Search erasure finishes, an acknowledgement refused for unsettled rank custody wakes
+one stale grant for the configured prefix. A keyed worker can settle that grant even in drain mode.
+The durable acknowledgement gate still waits for all stale grants before accepting Search completion.
 The trusted Search receiver client verifies receipt signatures before handing them to the ledger.
 After the first grant, schema changes preserve the ledger and issuer epoch through forward migrations.
 Enabling shared grants requires affinity to the exact receiver, recovery of old-process custody and

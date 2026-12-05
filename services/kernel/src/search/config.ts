@@ -1,6 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import { ConfigError } from '../commerce/config.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
+import type { BookRankReceiverKeys } from './book-rank-receiver.ts';
+
+type SearchEnvironment = { readonly [name: string]: string | undefined };
 
 export type SearchConfig = {
   url: string;
@@ -12,7 +15,7 @@ export type SearchConfig = {
 };
 
 /** `undefined` when search is not configured. The URL and prefix are refused by name. */
-export function readSearchConfig(env: { readonly [name: string]: string | undefined }): SearchConfig | undefined {
+export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefined {
   const url = env.OPENSEARCH_URL;
   if (!url) return undefined;
   let parsed: URL;
@@ -29,22 +32,23 @@ export function readSearchConfig(env: { readonly [name: string]: string | undefi
     if (value !== undefined && value !== '0' && value !== '1') throw new ConfigError(name);
     return value === '1';
   }
-  // Match the packaged receiver's two distinct 32-byte hex keys.
-  const requestKey = env.REZICS_BOOK_RANK_REQUEST_KEY;
-  const receiptKey = env.REZICS_BOOK_RANK_RECEIPT_KEY;
-  const hexKey = /^[0-9a-f]{64}$/i;
-  const provisionBookRank =
-    requestKey &&
-    receiptKey &&
-    hexKey.test(requestKey) &&
-    hexKey.test(receiptKey) &&
-    !timingSafeEqual(Buffer.from(requestKey, 'hex'), Buffer.from(receiptKey, 'hex'));
   return {
     url,
     prefix,
-    ...(provisionBookRank && { provisionBookRank: true }),
+    ...(readBookRankReceiverKeys(env) && { provisionBookRank: true }),
     ...(enabled('KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL') ? { subjectAckProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL') ? { subjectSubscriptionProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT') ? { discoveryShardCheckpoint: true } : {}),
   };
+}
+
+/** Match the packaged receiver and keep key material out of the general Search configuration. */
+export function readBookRankReceiverKeys(env: SearchEnvironment): BookRankReceiverKeys | undefined {
+  const requestKey = env.REZICS_BOOK_RANK_REQUEST_KEY;
+  const receiptKey = env.REZICS_BOOK_RANK_RECEIPT_KEY;
+  const hexKey = /^[0-9a-f]{64}$/i;
+  if (!requestKey || !receiptKey || !hexKey.test(requestKey) || !hexKey.test(receiptKey)) return;
+  const request = Buffer.from(requestKey, 'hex');
+  const receipt = Buffer.from(receiptKey, 'hex');
+  if (!timingSafeEqual(request, receipt)) return { request, receipt };
 }

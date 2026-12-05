@@ -6,6 +6,7 @@ import type { DiscoveryTarget } from './account-discovery.ts';
 import type { DiscoveryCandidateRegistration } from './discovery-candidate-coverage.ts';
 import type { ReserveBookRank } from './discovery-replacement.ts';
 import { discoveryIndexName } from './indices.ts';
+import { isAdmittedSearchPrefix } from './consumer-name.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 
 const grantColumns = `g.id,g.epoch::float8,g.physical_target AS index,g.index_uuid,g.allocation,
@@ -236,8 +237,11 @@ export async function retireBookRankGrant(
   pool: Pool,
   receiver: Pick<BookRankReceiver, 'fence' | 'fenceTerminated'> | undefined,
   context: BookRankReceiverContext,
-  grantId?: string,
+  selection?: string | Readonly<{ erasurePrefix: string }>,
 ): Promise<'clear' | 'pending' | 'retired'> {
+  const grantId = typeof selection === 'string' ? selection : null;
+  const erasurePrefix = typeof selection === 'object' ? selection.erasurePrefix : null;
+  if (erasurePrefix !== null && !isAdmittedSearchPrefix(erasurePrefix)) throw new TypeError('Invalid Search prefix');
   const outstanding = await durableWrite(pool, context, async (client) => {
     const {
       rows: [grant],
@@ -245,9 +249,11 @@ export async function retireBookRankGrant(
       `SELECT ${grantColumns},g.fence,g.publication->'scorerReceipt' AS capture FROM search.book_rank_grant g
        JOIN search.book_rank_admission a ON a.singleton
        WHERE g.state<>'retired' AND ($2::uuid IS NULL OR g.id=$2::uuid)
-         AND ($2::uuid IS NOT NULL OR g.erasure_revision<a.erasure_revision OR g.expires<=$1 OR g.fence IS NOT NULL)
+         AND ($3::text IS NULL OR g.physical_target ~ ('^'||$3||'discovery-g[1-9][0-9]*$'))
+         AND ($2::uuid IS NOT NULL OR g.erasure_revision<a.erasure_revision
+           OR ($3::text IS NULL AND (g.expires<=$1 OR g.fence IS NOT NULL)))
        ORDER BY g.epoch LIMIT 1 FOR UPDATE OF g`,
-      [Date.now(), grantId ?? null],
+      [Date.now(), grantId, erasurePrefix],
     );
     if (!grant) return;
     if (grant.fence) return { ...grant, fence: grant.fence };
