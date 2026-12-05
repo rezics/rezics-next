@@ -483,6 +483,7 @@ test('a shared Book keyword opening removes the provisional match read and still
         cursors: 0,
         cursorBatches: 0,
         keywordBases: 0,
+        standaloneKeywordBases: 0,
         keywordMappingPage: 0,
         mappingSources: 0,
         prefix: 0,
@@ -523,9 +524,12 @@ test('a shared Book keyword opening removes the provisional match read and still
               reads.cursors++;
               if (values[0] === null) reads.cursorBatches++;
             }
-            if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text'))
+            const directScope = sql.startsWith('WITH mapping AS MATERIALIZED (') && sql.includes('AS direct_scope');
+            if (sql.includes('FROM semantic.identity_epoch_group g') && sql.includes('g.observed_count::text')) {
               reads.keywordBases++;
-            if (sql === identityMappingPage.sql) reads.keywordMappingPage++;
+              if (!directScope) reads.standaloneKeywordBases++;
+            }
+            if (sql === identityMappingPage.sql || directScope) reads.keywordMappingPage++;
             if (sql === identityMappingSources.sql) reads.mappingSources++;
             if (sql === readBookKeywordPrefix['~standard'].query.text) reads.prefix++;
             if (sql === writeSelectedProgress['~standard'].query.text) reads.progress++;
@@ -608,6 +612,7 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(mixedOpening.result.matches).toEqual(mixedControl.result.matches);
     expect(mixedOpening.reads.definitions).toBe(2);
     expect(mixedOpening.reads.keywordBases).toBe(2);
+    expect(mixedOpening.reads.standaloneKeywordBases).toBe(0);
     expect(mixedOpening.reads.keywordMappingPage).toBe(2);
     expect(mixedOpening.reads.mappingSources).toBe(0);
     expect(mixedOpening.reads.subjectBatches).toBe(2);
@@ -691,6 +696,8 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(sameSnapshot.reads.selectedBatches).toBe(1);
     expect(sameSnapshot.reads.cursorBatches).toBe(1);
     expect(sameSnapshot.reads.keywordMappingPage).toBe(1);
+    expect(sameSnapshot.reads.keywordBases).toBe(1);
+    expect(sameSnapshot.reads.standaloneKeywordBases).toBe(0);
     expect(sameSnapshot.reads.mappingSources).toBe(0);
 
     const filtered = await f.create('schema:Book', {

@@ -37,6 +37,12 @@ import pending from '../identity-epoch-read-pending.sql';
 import current from '../identity-terminal-closure-current.sql';
 import homeMappings from '../identity-epoch-home-mappings.sql';
 import pageMappings from '../identity-epoch-page-mappings.sql';
+import {
+  identityScopeGroup,
+  identityScopeSubjects,
+  type IdentityScopeGroup,
+  type IdentityScopeSubject,
+} from '../identity-subject-scope-queries.ts';
 import disclosure from '../identity-epoch-read-review-disclosure.sql';
 import { identitySourceSupportJob } from '../identity-source-support-scope.ts';
 
@@ -684,9 +690,13 @@ export async function readReleasedIdentityMappingsInSnapshot(
 }
 
 /** The caller owns one snapshot of the physical pool that serves the source and control homes. */
-export async function readReleasedIdentityMappingPointInSnapshot(client: Pick<PoolClient, 'query'>, original: string) {
+export async function readReleasedIdentityMappingPointInSnapshot(
+  client: Pick<PoolClient, 'query'>,
+  original: string,
+  withDirectScope = false,
+) {
   const routes = mappingRoutes([original]);
-  return readReleasedMappingPage(client, [original], routes, new Set(routes.map(partitionOf)));
+  return readReleasedMappingPage(client, [original], routes, new Set(routes.map(partitionOf)), withDirectScope);
 }
 
 /** Recheck the exact admitted job on the caller's same-Pool support snapshot. */
@@ -754,12 +764,26 @@ async function readIdentityMappingsInSnapshot(
   };
 }
 
+function directIdentityScopePage() {
+  const subjects = identityScopeSubjects('$1', '$2');
+  const group = identityScopeGroup('source.control_partition', 'source.terminal', 'source.epoch::bigint', '$1');
+  return `WITH mapping AS MATERIALIZED (${pageMappings.sql.trim().replace(/;$/, '')})
+    SELECT mapping.*, (SELECT json_build_object(
+      'subjects', (SELECT COALESCE(json_agg(s ORDER BY s.id),'[]'::json) FROM (${subjects}) s),
+      'group', (SELECT row_to_json(g) FROM (${group}) g)
+    )
+    FROM json_to_recordset(mapping.sources) AS source(original uuid,terminal uuid,control_partition integer,epoch text)
+    WHERE source.original=($1::uuid[])[1] AND source.terminal=source.original AND source.control_partition IS NOT NULL
+    LIMIT 1) AS direct_scope FROM mapping`;
+}
+
 /** Each invocation observes one independent, bounded PostgreSQL statement snapshot. */
 async function readReleasedMappingPage(
   client: Pick<PoolClient, 'query'>,
   keys: string[],
   exactRoutes: number[],
   sourceHomes: ReadonlySet<number>,
+  withDirectScope = false,
 ) {
   const {
     rows: [row],
@@ -767,9 +791,10 @@ async function readReleasedMappingPage(
     sources: Record<string, unknown>[];
     owners: IdentityOwnerEvidence[];
     groups: Record<string, unknown>[];
+    direct_scope?: { subjects: IdentityScopeSubject[]; group: IdentityScopeGroup | null } | null;
   }>({
-    name: 'semantic_identity_page_mappings_v3',
-    text: pageMappings.sql,
+    name: withDirectScope ? 'semantic_identity_subject_scope_point_v1' : 'semantic_identity_page_mappings_v3',
+    text: withDirectScope ? directIdentityScopePage() : pageMappings.sql,
     values: [keys, exactRoutes, [...sourceHomes]],
   });
   if (!row) throw new Error('Missing native identity page observation');
@@ -780,7 +805,11 @@ async function readReleasedMappingPage(
     ),
   );
   const evidence = mappingPageEvidence(sourceRows, sourceHomes, controlHomes, row.owners, row.groups);
-  return { evidence, mappings: classifyIdentityMappings(requestsFor(keys, exactRoutes), evidence) };
+  return {
+    evidence,
+    mappings: classifyIdentityMappings(requestsFor(keys, exactRoutes), evidence),
+    ...(row.direct_scope && { directScope: row.direct_scope }),
+  };
 }
 
 function mappingPageEvidence(
