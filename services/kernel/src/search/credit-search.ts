@@ -60,7 +60,7 @@ export interface CreditSearchSource {
   /** Recheck each admitted work independently on one fresh native owner snapshot. */
   confirmEmptyBookIndexCohort?(
     pool: Pool,
-    openings: ReadonlyMap<string, string>,
+    openings: ReadonlyMap<string, object>,
   ): Promise<ReadonlySet<string> | undefined>;
   /** Confirm the native Source's singleton Book opening. An unbound producer declines reuse. */
   confirmEmptyBookForIndex?(

@@ -1,8 +1,8 @@
 WITH input AS NOT MATERIALIZED (
-  SELECT :partition_no::integer AS home, :route::integer AS route, :subject_id::uuid AS id,
-         :properties::text[] AS properties
+  SELECT home,route,id,properties
+  FROM jsonb_to_recordset(:books::jsonb) AS book(home integer,route integer,id uuid,properties text[])
 )
-SELECT p.epoch, s.subject_id::text AS id, s.route, s.type, s.visibility,
+SELECT p.epoch, p.write_state='active' AS active_home, s.subject_id::text AS id, s.route, s.type, s.visibility,
        s.security_revision::text AS "securityRevision", s.current_release AS "currentRelease",
        redirect.target::text AS redirect, COALESCE(state.ready, false) AS selection_ready,
        revision.revision AS current_revision,
@@ -31,5 +31,4 @@ LEFT JOIN LATERAL (
   WHERE (route, subject_id) = (s.route, s.subject_id)
     AND route >= input.home * 16 AND route < (input.home + 1) * 16
   ORDER BY revision DESC LIMIT 1
-) revision ON true
-LIMIT 1;
+) revision ON true;

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { jsonParameter } from '../database/json.ts';
-import { emptyBookCreditOpening, emptyCreditSelections, loadReleases } from './credit-search-selection.ts';
+import { emptyBookCreditCohortOpenings, emptyBookCreditOpening, loadReleases } from './credit-search-selection.ts';
 import type { ConceptStatementReader } from '../search/concept-browse-statements.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 export { indexedStatement } from './scope-leaf-selection.ts';
@@ -205,7 +205,7 @@ const BOOK_INDEX_COHORT_STATEMENTS = 65;
 const RETAINED_BOOK_TERMS = 256;
 const RETAINED_BOOK_TERM_LENGTH = 8192;
 
-type BookIndexSourceRow = Readonly<{ snapshot: SubjectSnapshot; emptyCredit: string }>;
+type BookIndexSourceRow = Readonly<{ snapshot: SubjectSnapshot; emptyCredit: object }>;
 type BookTerms = ReturnType<typeof currentTerms>;
 type RetainedBookTerms = Readonly<{ node: string; epoch: number; revision: string; terms: string }>;
 
@@ -465,7 +465,7 @@ export function subjectSource(
             cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
           );
           // A Book with active credit keys needs its own rated and credited read.
-          const credits = await emptyCreditSelections(client, null, cuts, releases);
+          const credits = await emptyBookCreditCohortOpenings(pool, client, cuts, releases);
           if (!credits.size) return;
           const content = await readSearchSourceContent(
             client,

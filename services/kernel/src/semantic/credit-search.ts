@@ -22,7 +22,6 @@ import {
   type PublicCreator,
 } from './credit-search-creators.ts';
 import { currentReadSnapshot, withIndependentReadSnapshots, withReadTransaction } from './read.ts';
-import { readBookIndexCohortHeaders } from './search-source.ts';
 import {
   digestOf,
   emptySelectionObservationOf,
@@ -35,12 +34,11 @@ import {
 } from './credit-search-cut.ts';
 import {
   confirmEmptyBookCredit,
+  confirmEmptyBookCreditCohort,
   creditPlan,
   currentObservation,
   discloseCredits,
   emptyCreditObservations,
-  emptyCreditSelections,
-  loadReleases,
   exactCredit,
   observationOf,
   parseCredit,
@@ -310,18 +308,7 @@ export function createCreditSearchSource(pool: Pool, routeKey?: Uint8Array): Cre
     },
     async confirmEmptyBookIndexCohort(origin, openings) {
       if (this !== source || origin !== pool || currentReadSnapshot(pool)) return;
-      return withReadTransaction(pool, async (client) => {
-        const accepted = new Set<string>();
-        const selection = await readBookIndexCohortHeaders(client, [...openings.keys()]);
-        if (!selection?.cuts.length) return accepted;
-        const releases = await loadReleases(
-          client,
-          selection.cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
-        );
-        const current = await emptyCreditSelections(client, null, selection.cuts, releases);
-        for (const [id, opening] of openings) if (current.get(id) === opening) accepted.add(id);
-        return accepted;
-      });
+      return confirmEmptyBookCreditCohort(pool, openings);
     },
     async projectEmptyForIndex(partition, workIds) {
       const projections = new Map<string, CreditSearchIndexProjection>();

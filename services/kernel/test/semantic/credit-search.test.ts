@@ -589,10 +589,14 @@ test('native Book index cohort keeps a rated sibling when a credit changes after
 
   const slot = randomUUID();
   let checkouts = 0;
+  const queries: { sql: string; operands: readonly unknown[] }[] = [];
   try {
     const current = await withQueryAccounting(
       {
-        query: (_text, _parameters, dispatch) => dispatch(),
+        query(sql, operands, dispatch) {
+          queries.push({ sql, operands });
+          return dispatch();
+        },
         async connection(dispatch) {
           const opening = ++checkouts === 1;
           const result = await dispatch();
@@ -615,6 +619,24 @@ test('native Book index cohort keeps a rated sibling when a credit changes after
       () => source.readBookIndexCohort!([first, second]),
     );
     expect(current).toEqual(new Map([[second, stock]]));
+    const close = queries.findIndex(
+      ({ sql }) => sql.includes('AS no_credit_keys') && sql.includes('AS has_base_release'),
+    );
+    expect(close).toBeGreaterThanOrEqual(0);
+    const opening = queries.slice(0, close).findLastIndex(({ sql }) => sql.startsWith('BEGIN'));
+    expect(opening).toBeGreaterThanOrEqual(0);
+    expect(queries.slice(opening + 1).filter(({ sql }) => !/^(SET LOCAL|COMMIT)\b/.test(sql))).toEqual([
+      queries[close]!,
+    ]);
+    expect(JSON.parse(String(queries[close]!.operands[0]))).toEqual(
+      [first, second].map((id) => ({
+        id,
+        route: routeOf(id),
+        home: subjectPartition(id),
+        properties: expect.arrayContaining(['schema:author']),
+      })),
+    );
+    expect(await adapter.confirmEmptyBookIndexCohort!(pool, new Map([[second, {}]]))).toEqual(new Set());
   } finally {
     await admin.query('DELETE FROM semantic.search_selected WHERE (route,subject_id,slot_id)=($1,$2,$3)', [
       route,
