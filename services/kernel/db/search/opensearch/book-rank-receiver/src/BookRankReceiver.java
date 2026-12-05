@@ -509,44 +509,60 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                     source = SearchSourceBuilder.fromXContent(parser);
                 }
             }
-            source.query(new RankGuardBuilder(source.query(), limit, indexUuid, reader));
-            var query = new SearchRequest(index).source(source).allowPartialSearchResults(false)
-                .requestCache(false).searchType(SearchType.DFS_QUERY_THEN_FETCH).preference("_only_local");
+            RankGuardBuilder.checkInput(source.query(), limit, indexUuid, reader);
             return channel -> {
                 var shard = localPrimaries.get(indexUuid);
                 if (shard == null || !shard.shardId().getIndex().getName().equals(index) || !qualified(shard))
                     throw refuse("unqualified_live_reader", RestStatus.CONFLICT);
                 var lease = gate.admit(id, epoch, attempt, expires, index, indexUuid, reader, System.currentTimeMillis());
                 if (lease == null) {
-                    try (var body = JsonXContent.contentBuilder()) {
-                        body.startObject().field("request", requestDigest).endObject();
-                        sendSigned(channel, "rank_capacity_receipt", body, RestStatus.TOO_MANY_REQUESTS);
-                    }
+                    sendRankRefusal(channel, requestDigest, "rank_capacity_receipt", RestStatus.TOO_MANY_REQUESTS);
                     return;
                 }
                 var downstream = new RestStatusToXContentListener<SearchResponse>(channel);
-                try (var ignored = context.stashContext()) {
-                    context.putHeader(OPAQUE, lease.ingress);
-                    client.search(query, ActionListener.wrap(
-                        result -> {
-                            boolean known = result.getTotalShards() == 1 && result.getSkippedShards() == 0
-                                && result.getSuccessfulShards() == 1 && result.getFailedShards() == 0
-                                && !result.isTimedOut();
-                            boolean confirmed = gate.rootFinished(lease, known);
-                            if (!confirmed || result.status() != RestStatus.OK || Boolean.TRUE.equals(result.isTerminatedEarly()))
-                                throw refuse("rank_response_incomplete", RestStatus.CONFLICT);
-                            sendSignedRank(channel, requestDigest, result);
-                        },
-                        error -> {
-                            gate.rootFinished(lease, false);
+                var listener = ActionListener.<SearchResponse>wrap(
+                    result -> {
+                        RankGuardBuilder.closeBoundary(lease.ingress);
+                        boolean known = result.getTotalShards() == 1 && result.getSkippedShards() == 0
+                            && result.getSuccessfulShards() == 1 && result.getFailedShards() == 0
+                            && !result.isTimedOut();
+                        boolean confirmed = gate.rootFinished(lease, known);
+                        if (!confirmed || result.status() != RestStatus.OK || Boolean.TRUE.equals(result.isTerminatedEarly()))
+                            throw refuse("rank_response_incomplete", RestStatus.CONFLICT);
+                        sendSignedRank(channel, requestDigest, result);
+                    },
+                    error -> {
+                        gate.rootFinished(lease, false);
+                        if (!RankGuardBuilder.closeBoundary(lease.ingress)) {
                             downstream.onFailure(error);
+                            return;
                         }
-                    ));
+                        try {
+                            sendRankRefusal(channel, requestDigest, "rank_window_receipt", RestStatus.CONFLICT);
+                        } catch (IOException sendFailure) {
+                            downstream.onFailure(sendFailure);
+                        }
+                    }
+                );
+                try (var ignored = context.stashContext()) {
+                    RankGuardBuilder.openBoundary(lease.ingress);
+                    source.query(new RankGuardBuilder(source.query(), limit, indexUuid, reader, lease.ingress));
+                    var query = new SearchRequest(index).source(source).allowPartialSearchResults(false)
+                        .requestCache(false).searchType(SearchType.DFS_QUERY_THEN_FETCH).preference("_only_local");
+                    context.putHeader(OPAQUE, lease.ingress);
+                    client.search(query, listener);
                 } catch (RuntimeException error) {
-                    gate.rootFinished(lease, false);
-                    downstream.onFailure(error);
+                    listener.onFailure(error);
                 }
             };
+        }
+    }
+
+    private void sendRankRefusal(RestChannel channel, String requestDigest, String kind, RestStatus status)
+            throws IOException {
+        try (var body = JsonXContent.contentBuilder()) {
+            body.startObject().field("request", requestDigest).endObject();
+            sendSigned(channel, kind, body, status);
         }
     }
 

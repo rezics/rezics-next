@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.BooleanClause;
@@ -33,16 +34,49 @@ import org.opensearch.index.query.QueryShardContext;
 
 public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilder> {
     static final String NAME = "rezics_rank_guard";
+    private static final Map<String, ScoringBoundary> boundaries = new ConcurrentHashMap<>();
+
+    private static final class ScoringBoundary {
+        private enum State { OPEN, RELEASED, REFUSED }
+        private State state = State.OPEN;
+
+        synchronized void refuse() {
+            if (state == State.OPEN) state = State.REFUSED;
+        }
+
+        synchronized boolean release() {
+            if (state == State.REFUSED) return false;
+            state = State.RELEASED;
+            return true;
+        }
+
+        synchronized boolean refused() {
+            return state == State.REFUSED;
+        }
+    }
+
+    static void openBoundary(String ingress) {
+        if (boundaries.putIfAbsent(ingress, new ScoringBoundary()) != null)
+            throw new IllegalStateException("Duplicate native rank ingress");
+    }
+
+    static boolean closeBoundary(String ingress) {
+        var previous = boundaries.remove(ingress);
+        return previous != null && previous.refused();
+    }
+
     private final QueryBuilder rank;
     private final int limit;
     private final String indexUuid;
     private final String readerStamp;
+    private final String ingress;
 
-    RankGuardBuilder(QueryBuilder rank, int limit, String indexUuid, String readerStamp) {
+    RankGuardBuilder(QueryBuilder rank, int limit, String indexUuid, String readerStamp, String ingress) {
         this.rank = Objects.requireNonNull(rank);
         this.limit = checkedLimit(limit);
         this.indexUuid = checkedUuid(indexUuid);
         this.readerStamp = checkedReader(readerStamp);
+        this.ingress = Objects.requireNonNull(ingress);
     }
 
     public RankGuardBuilder(StreamInput in) throws IOException {
@@ -51,6 +85,7 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
         limit = checkedLimit(in.readVInt());
         indexUuid = checkedUuid(in.readString());
         readerStamp = checkedReader(in.readString());
+        ingress = in.readString();
     }
 
     private static int checkedLimit(int limit) {
@@ -58,6 +93,13 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
             throw new IllegalArgumentException("invalid rank guard limit");
         }
         return limit;
+    }
+
+    static void checkInput(QueryBuilder rank, int limit, String indexUuid, String readerStamp) {
+        Objects.requireNonNull(rank);
+        checkedLimit(limit);
+        checkedUuid(indexUuid);
+        checkedReader(readerStamp);
     }
 
     private static String checkedUuid(String indexUuid) {
@@ -83,6 +125,7 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
         out.writeVInt(limit);
         out.writeString(indexUuid);
         out.writeString(readerStamp);
+        out.writeString(ingress);
     }
 
     @Override
@@ -99,7 +142,7 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
     @Override
     protected QueryBuilder doRewrite(QueryRewriteContext context) throws IOException {
         QueryBuilder rewritten = rank.rewrite(context);
-        return rewritten == rank ? this : new RankGuardBuilder(rewritten, limit, indexUuid, readerStamp);
+        return rewritten == rank ? this : new RankGuardBuilder(rewritten, limit, indexUuid, readerStamp, ingress);
     }
 
     @Override
@@ -114,7 +157,9 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
         if (context.getIndexSettings().getNumberOfReplicas() != 0
                 || !"none".equals(context.getIndexSettings().getSettings().get("index.search.concurrent_segment_search.mode")))
             throw RankGrantGate.refuse("unqualified_live_reader", RestStatus.CONFLICT);
-        return new RankGuard(compiledRank, limit, readerStamp);
+        var boundary = boundaries.get(ingress);
+        if (boundary == null) throw RankGrantGate.refuse("unbound_rank", RestStatus.CONFLICT);
+        return new RankGuard(compiledRank, limit, readerStamp, boundary);
     }
 
     @Override
@@ -136,23 +181,25 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
     @Override
     protected boolean doEquals(RankGuardBuilder other) {
         return limit == other.limit && rank.equals(other.rank) && indexUuid.equals(other.indexUuid)
-            && readerStamp.equals(other.readerStamp);
+            && readerStamp.equals(other.readerStamp) && ingress.equals(other.ingress);
     }
 
     @Override
     protected int doHashCode() {
-        return Objects.hash(rank, limit, indexUuid, readerStamp);
+        return Objects.hash(rank, limit, indexUuid, readerStamp, ingress);
     }
 
     private static final class RankGuard extends Query {
         private final Query rank;
         private final int limit;
         private final String readerStamp;
+        private final ScoringBoundary boundary;
 
-        private RankGuard(Query rank, int limit, String readerStamp) {
+        private RankGuard(Query rank, int limit, String readerStamp, ScoringBoundary boundary) {
             this.rank = rank;
             this.limit = limit;
             this.readerStamp = readerStamp;
+            this.boundary = boundary;
         }
 
         @Override
@@ -162,8 +209,10 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
             if (helper == null || !readerStamp.equals(BookRankReceiver.capturedStamp(helper)))
                 throw RankGrantGate.refuse("scoring_reader_changed", RestStatus.CONFLICT);
             if (reader.leaves().size() > 64 || new PostingBound(reader, limit + 1).of(rank) > limit) {
+                boundary.refuse();
                 throw new IllegalArgumentException("rezics_rank_guard_refused");
             }
+            if (!boundary.release()) throw RankGrantGate.refuse("closed_rank", RestStatus.CONFLICT);
             return rank;
         }
 
@@ -183,12 +232,13 @@ public final class RankGuardBuilder extends AbstractQueryBuilder<RankGuardBuilde
                 return false;
             }
             RankGuard guard = (RankGuard) other;
-            return limit == guard.limit && rank.equals(guard.rank) && readerStamp.equals(guard.readerStamp);
+            return limit == guard.limit && rank.equals(guard.rank) && readerStamp.equals(guard.readerStamp)
+                && boundary == guard.boundary;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(classHash(), rank, limit, readerStamp);
+            return Objects.hash(classHash(), rank, limit, readerStamp, boundary);
         }
     }
 

@@ -11,6 +11,14 @@ export class BookRankCapacityError extends Error {
     this.name = 'BookRankCapacityError';
   }
 }
+
+/** The exact guarded reader refused this window before releasing the scoring query. */
+export class BookRankWindowError extends Error {
+  constructor() {
+    super('Book rank window exceeds the proven bound');
+    this.name = 'BookRankWindowError';
+  }
+}
 export type BookRankGrant = Readonly<{
   id: string;
   epoch: number;
@@ -74,6 +82,10 @@ const indexName = /^[a-z0-9][a-z0-9-]{0,124}-discovery-g[1-9][0-9]{0,14}$/;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const historyUuid = /^[A-Za-z0-9_-]{1,128}$/;
 const lifetimeDomain = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:(?:0|[1-9][0-9]{0,19}):[1-9][0-9]{0,19}$/;
+
+export function isBookRankLifetime(value: unknown): value is string {
+  return typeof value === 'string' && lifetimeDomain.test(value);
+}
 const captureFields = ['boot', 'index', 'index_uuid', 'nonce', 'reader', 'history_uuid'] as const;
 const boundCaptureFields = [...captureFields, 'lifetime'] as const;
 const maxControlBytes = 32 * 1024;
@@ -247,8 +259,7 @@ export function createBookRankReceiver(
           uuid.test(captured.reader) &&
           typeof captured.history_uuid === 'string' &&
           historyUuid.test(captured.history_uuid) &&
-          (!('lifetime' in captured) ||
-            (typeof captured.lifetime === 'string' && lifetimeDomain.test(captured.lifetime)))
+          (!('lifetime' in captured) || isBookRankLifetime(captured.lifetime))
         )
           return {
             boot,
@@ -303,8 +314,7 @@ export function createBookRankReceiver(
           previous.index !== grant.index ||
           previous.index_uuid !== grant.index_uuid ||
           previous.reader !== grant.reader ||
-          typeof previous.lifetime !== 'string' ||
-          !lifetimeDomain.test(previous.lifetime)
+          !isBookRankLifetime(previous.lifetime)
         )
           return;
         const boot = await receiverBoot(context);
@@ -391,6 +401,13 @@ export function createBookRankReceiver(
             if (fields(refusal, ['request']) && refusal.request === requestDigest) {
               timeLeft(context);
               throw new BookRankCapacityError();
+            }
+          }
+          if (error instanceof OpenSearchError && error.status === 409) {
+            const refusal = verifyEnvelope(error.body, 'rank_window_receipt')?.parsed;
+            if (fields(refusal, ['request']) && refusal.request === requestDigest) {
+              timeLeft(context);
+              throw new BookRankWindowError();
             }
           }
           throw error;

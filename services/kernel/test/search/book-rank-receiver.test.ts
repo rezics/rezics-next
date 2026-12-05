@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import {
   BookRankCapacityError,
+  BookRankWindowError,
   createBookRankReceiver,
   type BookRankGrant,
 } from '../../src/search/book-rank-receiver.ts';
@@ -268,7 +269,7 @@ test('the rank receipt authenticates the original request and native UTF-8 bytes
   }
 });
 
-test('only a capacity refusal signed for the exact attempt can authorize fallback', async () => {
+test('only a pre-score refusal signed for the exact attempt can authorize fallback', async () => {
   const permit = {
     boot,
     id: randomUUID(),
@@ -278,7 +279,7 @@ test('only a capacity refusal signed for the exact attempt can authorize fallbac
     expires: Date.now() + 14000,
     payload: '{"query":{"match_all":{}}}',
   };
-  let mode: 'valid' | 'cross-request' | 'wrong-key' | 'unsigned' | 'wrong-status' = 'valid';
+  let mode: 'valid' | 'window' | 'cross-request' | 'wrong-key' | 'unsigned' | 'wrong-status' = 'valid';
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -288,16 +289,18 @@ test('only a capacity refusal signed for the exact attempt can authorize fallbac
         mode === 'cross-request' ? JSON.stringify({ ...original.fields, attempt: randomUUID() }) : original.claims;
       const claims = JSON.stringify({ request: createHash('sha256').update(wire).digest('hex') });
       const mac = createHmac('sha256', mode === 'wrong-key' ? keys.request : keys.receipt)
-        .update('rank_capacity_receipt\n' + claims)
+        .update((mode === 'window' ? 'rank_window_receipt\n' : 'rank_capacity_receipt\n') + claims)
         .digest('hex');
       return Response.json(mode === 'unsigned' ? { error: { reason: 'spent_or_outside_grant' } } : { claims, mac }, {
-        status: mode === 'wrong-status' ? 409 : 429,
+        status: mode === 'wrong-status' || mode === 'window' ? 409 : 429,
       });
     },
   });
   try {
     const client = createBookRankReceiver(createOpenSearch(server.url.href), keys);
     await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankCapacityError);
+    mode = 'window';
+    await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankWindowError);
     for (mode of ['cross-request', 'wrong-key', 'unsigned', 'wrong-status'] as const) {
       await expect(client.rank(permit, context())).rejects.toBeInstanceOf(OpenSearchError);
     }
