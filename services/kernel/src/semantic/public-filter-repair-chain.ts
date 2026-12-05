@@ -60,6 +60,67 @@ export async function readPublicFilterRepairVerification(pool: Pool, chain: Chai
   return row;
 }
 
+/** Reconfirm the adopted cut in Search's closing transaction. The retained terminal is immutable. */
+export async function confirmPublicFilterRepairTerminal(
+  db: Pick<Pool, 'query'>,
+  chain: Chain,
+  terminal: { step: string; predecessor: string; root: string },
+  cut: Readonly<{
+    queried: string;
+    read_definition: string;
+    consumer: string;
+    snapshot_kind: string;
+    owner_epoch: number;
+    source_position: string;
+    coverage_generation: string | null;
+    coverage_publication: string | null;
+    coverage_after: number;
+    coverage_root: string | null;
+    coverage_sealed: boolean;
+    withdrawal_digest: string | null;
+  }>,
+) {
+  const result = await db.query(
+    `SELECT true FROM semantic.public_filter_bootstrap b
+     JOIN core.partition o ON o.partition_no=b.partition_no
+     JOIN semantic.public_filter_repair_step c ON (c.partition_no,c.bootstrap)=(b.partition_no,b.bootstrap)
+     JOIN semantic.public_filter_repair_step p
+       ON (p.partition_no,p.bootstrap,p.execution,p.step)=(c.partition_no,c.bootstrap,c.execution,c.predecessor)
+     WHERE (b.partition_no,b.bootstrap)=(0,$1) AND b.state='adopted'
+       AND (b.queried,b.read_definition,b.consumer,b.snapshot_kind,b.owner_epoch,b.source_position)=($4,$8,$9,$10,$11,$12)
+       AND (b.coverage_generation,b.coverage_publication,b.coverage_after,b.coverage_root,b.coverage_sealed)
+         IS NOT DISTINCT FROM ($13::bigint,$14::uuid,$15::integer,$16::text,$17::boolean)
+       AND encode(sha256(convert_to(b.book_withdrawals::text,'UTF8')),'hex') IS NOT DISTINCT FROM $18::text
+       AND b.owner_epoch=o.epoch AND o.write_state='active'
+       AND (c.execution,c.step,c.predecessor,c.verified_binding,c.verified_root)=($2,$3,$5,$6,$7)
+       AND c.complete AND c.verified_next IS NULL AND c.receipt_protocol=1 AND p.receipt_protocol=1 AND NOT p.complete
+       AND p.verified_binding=c.verified_binding AND p.verified_root IS NOT NULL
+       AND p.verified_ordinal+1=c.verified_ordinal AND p.verified_next=c.step
+     FOR SHARE OF b`,
+    [
+      chain.bootstrap,
+      chain.execution,
+      terminal.step,
+      cut.queried,
+      terminal.predecessor,
+      chain.binding,
+      terminal.root,
+      cut.read_definition,
+      cut.consumer,
+      cut.snapshot_kind,
+      cut.owner_epoch,
+      cut.source_position,
+      cut.coverage_generation,
+      cut.coverage_publication,
+      cut.coverage_after,
+      cut.coverage_root,
+      cut.coverage_sealed,
+      cut.withdrawal_digest,
+    ],
+  );
+  return result.rowCount === 1;
+}
+
 export function publicFilterRepairPageRoot(parentRoot: string, page: Page) {
   return hash([parentRoot, page.step, page.predecessor, page.state, page.complete, page.inputLimit, page.digests]);
 }

@@ -321,7 +321,9 @@ export function publishBookViewAtCheckpoint(
           },
           renewal,
         );
-        await client.query('COMMIT');
+        const committed = await client.query('COMMIT');
+        if (committed.command !== 'COMMIT')
+          throw new SearchUnavailableError('Discovery Book view publication did not commit');
         return { published, repair };
       } catch (error) {
         await client.query('ROLLBACK');

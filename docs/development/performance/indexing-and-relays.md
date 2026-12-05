@@ -401,3 +401,27 @@ standard 4 MiB transport limit. The projected 16,700-byte response returned all 
 A native publication test with 48 wide Subject rows also reached the current home check and
 withheld publication when that source was unavailable. The previous implementation stopped at
 the transport limit before reaching the source.
+
+### Close ordinary Book copies under the current index allocation
+
+For an ordinary Discovery home, the versioned, refresh-visible write is followed by the
+closing physical UUID and incarnation observation under the same generation and home
+locks. Settle all new Book positions in that write together after this observation. A
+changed physical identity or missing matching copy leaves the batch pending. A newer
+pending Book copy cannot cover an original write until the newer copy is settled.
+[Ordinary Discovery projection](../../../services/kernel/src/search/account-discovery.ts) ·
+[Physical and grouped settlement control](../../../services/kernel/test/search/discovery-projection-custody.test.ts)
+
+For an ordinary batch consisting of newly created Books on a single serving copy, the
+writer can release its PostgreSQL connection, advisory locks and relay slot while waiting
+for a shared refresh. The indexer nominates Books only from validated same-home creation
+events. The current source still determines the written version and document. After the
+refresh, the writer reacquires original home and generation custody and checks the full
+source, external version, UUID and serving copy. Settlement requires every original
+attempt to remain current. Other batches use the refresh-visible write path.
+
+Only this refresh wait has its own bounded relay admission. Normal source reads, bulk
+writes and settlements retain the ordinary limit. A failed or ambiguous effect leaves
+the checkpoint behind the original work so the normal retry can finish it.
+[Visibility control](../../../services/kernel/test/search/discovery-projection-custody.test.ts) ·
+[Relay admission control](../../../services/kernel/test/relays-order.test.ts)

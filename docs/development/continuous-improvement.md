@@ -148,12 +148,12 @@ was exercised, Back after the owner's change withheld that listing, and the sepa
 opened at its original URL. Its journal and cleanup were verified. Profile Web owns the separate persisted Back
 witness on the published fix.
 
-B `mx7b7lnv-97d82378` reached both anonymous views, the exact row and the named continuation.
-Withdrawal and direct reopening passed. Both Back navigations made new documents. Chromium reported
-no-store on the overview and on a script-initiated network response, which block the persisted restore
-in this configuration. The named Back went through the current redirect to the overview. This is a
-verified cold-return result with an inconclusive persisted-document witness.
-[Chrome history caching with no-store](https://developer.chrome.com/docs/web-platform/bfcache-ccns#sensitive-data)
+Host B `mx7b7lnv-97d82378` on published `1d45f4fb59e8` opened both anonymous views and the exact cursor before
+withdrawal. Back made two new documents. The named view redirected to the overview, which hid the former row and
+Next. The original public Collection URL still returned HTTP 200. Chromium reported no-store on the overview and
+on a script-initiated network response. The returned journal and cleanup were verified. The cold-return result
+passed those observations. The persisted-document case was inconclusive because Chromium restored neither original
+document. Profile Web owns the remaining persisted Back witness.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
@@ -440,7 +440,7 @@ conversation's level-one heading. In focused 390-pixel Chromium controls, the ea
 a canceled tap by matching the Board row heading, and timed out after a committed document whose
 Thread heading arrived after five seconds. The corrected witness rejected the canceled navigation and
 admitted the delayed exact heading. Published Storybook touch controls also reached the Thread in
-anonymous and recorded signed-in sessions. The installed phone walk remains pending.
+anonymous and recorded signed-in sessions.
 
 B `mx78rcn2-449a5782` on `e4822d369e14` passed both desktop reply writes and readbacks, acceptance, the edit
 and exact Inbox return. It stopped at the first Answered window, before attempting Next or entering
@@ -454,7 +454,6 @@ the same filter and sort. On a miss, a bounded native comparison records whether
 window and the unfiltered starting page contain the question, whether the filter has a continuation,
 and whether the original selected revision is still public. Six browser controls covered immediate and
 delayed windows, member admission, sparse continuation, an invalid Next and a settled empty window.
-The managed journey remains pending.
 
 B `mx7a0lnw-9dbbc4d2` completed the desktop keyboard walk on `7f1118243768`, including the selected
 revision and exact Board return. On phone the native replies, Inbox return, settled Answered window and exact
@@ -462,14 +461,15 @@ row link all passed. The locator tap timed out before any recorded trusted touch
 the Board with no Thread document request. The witness keeps the original tap and records the active phase,
 fixed Playwright reasons, and before/after hit tests for the row midpoint and visible title. In 390-pixel Chromium
 controls, interception by a row control or the shell, viewport and ancestor clipping, movement, and row
-replacement each stopped input. The ordinary touch and keyboard controls reached the exact Thread. These
-controls distinguished the possible failure modes ahead of the installed replay.
+replacement each stopped input. The ordinary touch and keyboard controls reached the exact Thread.
 
-B `mx7b6lts-70613cbf` passed the complete desktop keyboard and phone touch walks on `d75563d96536`.
-The same phone interaction recorded trusted touch and click on the exact Answered result. Its one Thread
-document request returned 200 and rendered the expected heading. Both readers reached the exact selected
-answer revision and returned to the original Board window. The returned journal and managed cleanup
-were verified. The previous tap timeout did not recur and has no confirmed cause.
+Host B `mx7b6lts-70613cbf` on `d75563d96536` completed the native walk on desktop with keyboard and on
+a 390-pixel phone viewport with touch. The phone's original tap recorded trusted touch and click on the exact
+Thread link, one Thread document response with HTTP 200, and the exact conversation heading. Both walks
+opened the originally selected historical revision and returned to the same Answered window and row. They
+also returned through Inbox to the exact edited Post. Controller `38e837a8-b52c-4fb8-8b28-a776876739b2`
+settled at exit 0. The returned journal matched the settlement digest, and source and remote cleanup were
+verified. The earlier phone tap timeout remains unattributed.
 
 ### CI-REALM-CATALOGUE-RETURN · Preserve a shared Catalogue when returning from a Book · routed verified
 

@@ -1,3 +1,6 @@
+import lookupDefinition from '../../src/semantic/public-filter-source-binding-lookup.sql';
+import { admitText } from '../../src/search/text.ts';
+import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery-api.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../../src/access/adapters/index.ts';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
@@ -303,6 +306,85 @@ async function prepareSource(
   if (result.status !== 'begun') throw new Error(`Native Source preparation: ${JSON.stringify(result)}`);
   return result;
 }
+
+test('new compound Book definitions reuse the current Source and recover an owner change', async () => {
+  const { publicFilterSource } = await nativeProducer();
+  const f = await fixture({ isolated: true });
+  try {
+    const binding = createPublicFilterSourceBinding(f.db.pool, f.config.routeKey, f.config.access);
+    const source = publicFilterSource(f.config);
+    const tag = newId(160);
+    const capture: DiscoveryConsumerCaptureInput = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      text: admitText('catalogue book'),
+      sort: 'relevance',
+      size: 21,
+      pageSize: 10,
+      filterDocument: {
+        and: [{ type: { in: ['schema:Book'] } }, { statement: { property: 'schema:author', in: [tag] } }],
+      },
+    };
+    const stored = await binding.resolve({ source, meaning: f.meaning, capture }, readContext());
+    if (stored.status !== 'resolved') throw new Error(stored.reason);
+
+    const request = { source, meaning: stored.definition.meaning, capture, readOnly: true };
+    const hit = await binding.resolve(request, readContext());
+    if (hit.status !== 'resolved') throw new Error(hit.reason);
+    expect(hit.cost).toMatchObject({ statements: 1, inputKeys: 12, resultWrites: 0 });
+    expect(hit.definition).toEqual(stored.definition);
+
+    const independent = await binding.readDefinition!({ source, id: hit.definition.readDefinition }, readContext());
+    expect(independent).toMatchObject({ status: 'resolved', definition: hit.definition });
+    const novel = { ...request, capture: { ...capture, text: admitText('another book') } };
+    const missing = await binding.resolve(novel, readContext());
+    expect(missing).toMatchObject({
+      status: 'unready',
+      reason: 'definition_missing',
+      cost: { statements: 1, resultWrites: 0 },
+    });
+    const added = await binding.resolve({ ...novel, readOnly: false }, readContext());
+    if (added.status !== 'resolved') throw new Error(added.reason);
+    expect(added.cost).toMatchObject({ statements: 3, resultWrites: 1 });
+    expect(added.definition.source).toEqual(hit.definition.source);
+    expect(added.definition.dependencyKeys).toEqual(hit.definition.dependencyKeys);
+    expect(added.definition.readDefinition).not.toBe(hit.definition.readDefinition);
+    expect(await binding.resolve(novel, readContext())).toMatchObject({
+      status: 'resolved',
+      definition: added.definition,
+      cost: { statements: 1, resultWrites: 0 },
+    });
+
+    const epoch = added.definition.source.epoch;
+    const query = f.db.pool.query;
+    let rotated = false;
+    f.db.pool.query = ((...args: Parameters<typeof query>) => {
+      const result = Reflect.apply(query, f.db.pool, args) as Promise<unknown>;
+      const statement = args[0] as { text?: string } | string;
+      if (rotated || typeof statement === 'string' || statement.text !== lookupDefinition.sql) return result;
+      return result.then(async (reply) => {
+        rotated = true;
+        await setNativePartitionEpochForFixture(f.db, 0, epoch + 1);
+        return reply;
+      });
+    }) as typeof query;
+    try {
+      const moved = await binding.resolve(
+        { ...request, readOnly: false, capture: { ...capture, text: admitText('a new owner') } },
+        readContext(),
+      );
+      expect(rotated).toBe(true);
+      if (moved.status !== 'resolved') throw new Error(moved.reason);
+      expect(moved.definition.source.epoch).toBe(epoch + 1);
+      expect(moved.definition.source.id).not.toBe(added.definition.source.id);
+      expect(moved.cost).toMatchObject({ statements: 5, resultWrites: 2 });
+    } finally {
+      f.db.pool.query = query;
+    }
+  } finally {
+    await f.close();
+  }
+});
 
 test('native public Source configuration and immutable meaning/read definition resolve without trusting caller identity', async () => {
   const { publicFilterSource } = await nativeProducer();

@@ -993,10 +993,15 @@ requires an allowed observation for fresh creation; guest, refusal and unavailab
 released Book and BookSeries descriptors remain readable. It rechecks before the write, and native execution
 reauthorizes the command. Decision: Literary initial entry remains scalar-only; relation qualifiers stay in the existing
 post-creation relation editor. The form retains independent drafts across Type choices. Native rejection refreshes
-metadata while retaining the draft; uncertain delivery retains the exact command and key. The returned subject ID is
-reread before offering its canonical current-reader link, and the read must match the submitted ID and Type. A created
-identity with an unavailable reader is shown as created, with a separate read retry of that UUID, never another create.
-The existing publication entry after create is navigation only; it does not confer publication authority.
+metadata while retaining the draft. Uncertain delivery retains the exact command and key. A valid native 201
+acknowledges the exact identity and unlocks the publication entry while the first public read is still in flight.
+The same private response streams the result of that anonymous read with the native write session carried only to
+Kernel. The canonical reader link requires the exact returned ID and submitted Type. If the reader is unavailable
+or its response is interrupted, the form keeps the acknowledged ID and offers a separate read retry of that UUID.
+The publication entry is navigation only and its destination admits the selected work independently.
+The form load and each submission observe the active Definitions pointer independently. A Web isolate can reuse
+the last decoded immutable release body when its configured Kernel origin and the freshly observed digest match.
+A new release or a cold isolate reads the exact published body before validating the submitted item.
 
 Standalone Book and BookSeries creation reviews the exact prepared item before sealing: chosen Book versus BookSeries
 and its label language, every multilingual term and alias, and every admitted initial assertion with its qualifiers,

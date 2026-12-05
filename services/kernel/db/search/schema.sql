@@ -448,6 +448,19 @@ END $$;
 
 
 --
+-- Name: clear_inherited_discovery_book_write_attempt(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.clear_inherited_discovery_book_write_attempt() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.book_write_attempt := NULL;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: clear_settled_relay_intent(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2692,6 +2705,7 @@ CREATE TABLE search.discovery_copy (
     revision bigint DEFAULT 0 NOT NULL,
     deleted boolean DEFAULT false NOT NULL,
     settled boolean DEFAULT false NOT NULL,
+    book_write_attempt uuid,
     CONSTRAINT discovery_copy_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT discovery_copy_position_check CHECK (("position" >= 0)),
     CONSTRAINT discovery_copy_revision_check CHECK ((revision >= 0)),
@@ -5725,6 +5739,13 @@ CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_di
 --
 
 CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
+
+
+--
+-- Name: discovery_copy discovery_book_write_attempt_update; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER discovery_book_write_attempt_update BEFORE UPDATE ON search.discovery_copy FOR EACH ROW WHEN (((new.kind = 'schema:Book'::text) AND (NOT new.settled) AND (new.book_write_attempt = old.book_write_attempt))) EXECUTE FUNCTION search.clear_inherited_discovery_book_write_attempt();
 
 
 --

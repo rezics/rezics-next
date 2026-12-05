@@ -100,6 +100,79 @@ async function mounted(
   }
 }
 
+for (const readerInterrupted of [false, true]) {
+  test(`Book form confirms the exact write while its anonymous public read is pending (interrupted ${readerInterrupted})`, async () => {
+    await mounted(async ({ host, render, click, input, until }) => {
+      const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
+      const { createTypes } = await import('../src/features/catalogue/create-subject');
+      const { literaryInitialItem } = await import('../src/features/catalogue/literary-profile');
+      const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
+      const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
+      const { literaryFixture, literaryWorkId, literaryRelease } =
+        await import('../src/kernel/fake/catalogue-literary-profile');
+      const { m } = await import('../src/paraglide/messages.js');
+      const fixture = literaryFixture();
+      const gate = Promise.withResolvers<void>();
+      fixture.holdNextCreatedRead(gate.promise);
+      const acknowledged: string[] = [];
+      const viewer = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
+      await render(
+        <PageVisitBinding>
+          <CandidateReaderBoundary
+            observed={{ state: 'signed-in', subject: viewer, csrfToken: 'token' }}
+            address="book-create-ack"
+          >
+            <CreateSubjectForm
+              locale="en"
+              session="signed-in"
+              transport={fixture.transport}
+              profile={{
+                title: 'Book',
+                scope: 'literary',
+                type: 'schema:Book',
+                readOnlyType: true,
+                initialLanguage: 'en',
+                metadata: { ready: true, pending: false, failure: null, types: createTypes(literaryRelease, 'en') },
+                fields: () => null,
+                prepare: (item) => literaryInitialItem(literaryRelease, item, [], 'en'),
+              }}
+              onAcknowledged={(id) => acknowledged.push(id)}
+              onNavigate={() => {}}
+            />
+          </CandidateReaderBoundary>
+        </PageVisitBinding>,
+      );
+      try {
+        await input(host.querySelector<HTMLInputElement>('#create-label-0')!, 'A book with a delayed reader');
+        await click(m.catalogue_create_submit());
+        await until(() => host.textContent!.includes(m.catalogue_create_created()));
+        expect(host.textContent).toContain(literaryWorkId);
+        expect(acknowledged).toEqual([literaryWorkId]);
+        expect(button(host, m.catalogue_create_open())).toHaveProperty('disabled', true);
+        expect(host.querySelector(`a[href^="/en/subjects/${literaryWorkId}/"]`)).toBeNull();
+        expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+
+        if (readerInterrupted) {
+          await act(async () => gate.reject(new Error('Reader connection closed')));
+          await until(() => host.textContent!.includes(m.catalogue_create_reader_unavailable()));
+          expect(host.textContent).not.toContain(m.catalogue_create_uncertain());
+          await click(m.catalogue_create_retry());
+        } else await act(async () => gate.resolve());
+        await until(
+          () => !!host.querySelector(`a[href="/en/subjects/${literaryWorkId}/a-book-with-a-delayed-reader"]`),
+        );
+        const reads = fixture.calls.filter((call) => call.path === `/v1/subjects/${literaryWorkId}`);
+        expect(reads).toHaveLength(readerInterrupted ? 2 : 1);
+        expect(reads[0]).toMatchObject({ method: 'GET', authorization: null, session: 'literary-write-session' });
+        expect(fixture.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+        expect(acknowledged).toEqual([literaryWorkId]);
+      } finally {
+        gate.resolve();
+      }
+    });
+  });
+}
+
 function button(scope: ParentNode, name: string) {
   const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
     (element) => element.textContent?.trim() === name,
@@ -348,8 +421,7 @@ function queuedInput(input: HTMLInputElement) {
 test('mounted Literary creation keeps the complete initial bibliography family and native command journey', async () => {
   await mounted(async ({ host, client, render, click, change, input, until }) => {
     const { LiteraryProfile } = await import('../src/features/catalogue/literary-profile-view');
-    const { literaryFixture, literaryWorkId, literaryRelease } =
-      await import('../src/kernel/fake/catalogue-literary-profile');
+    const { literaryFixture, literaryWorkId } = await import('../src/kernel/fake/catalogue-literary-profile');
     const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
     const { m } = await import('../src/paraglide/messages.js');
     const panel = (scope: ParentNode = host) => initialPanel(scope, m.literary_bibliography());

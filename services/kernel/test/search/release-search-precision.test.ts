@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { isDeepStrictEqual } from 'node:util';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { normalizeSourceStatement } from '../../src/semantic/scope-leaf-selection.ts';
 import { admitWikidataValue } from '../../src/semantic/wikidata-value-admission.ts';
@@ -161,6 +162,20 @@ test('only round-trippable point quantities prove a range or enter its numeric i
     { property: measure, amount: 1, unit: '1', qualifiers: [] },
   ]);
   expect(pendingFacts(subject, [measure]).get(measure)).toEqual([{ kind: 'quantity', amount: 1, unit: '1' }]);
+});
+
+test('signed word-count zero keeps its source text and its numeric facet survives Search JSON', () => {
+  const property = 'schema:wordCount';
+  for (const amount of ['+0', '-0']) {
+    const body = { value: { type: 'value', content: { amount, unit: '1' } } };
+    const statement = normalizeSourceStatement(property, body, bundledRelease.properties)!;
+    expect(statement.value).toBe(amount);
+    expect(isDeepStrictEqual(JSON.parse(JSON.stringify(statement.facet)), statement.facet)).toBe(true);
+    expect(statement.facet).toEqual({ kind: 'quantity', amount: 0, unit: '1' });
+    expect(
+      holdsCurrentStatements([statement], { facet: 'statement', property, range: { unit: '1', gte: 0, lte: 0 } }),
+    ).toBe(true);
+  }
 });
 
 test('uncertain quantity qualifiers preserve negation only for the matching statement and unit', () => {
