@@ -1,5 +1,6 @@
 import { checkMediaImportRequest, type MediaImportRequest } from '@rezics/definitions/media-import';
 import type { PoolClient } from 'pg';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { ImportedSource, Rights } from './imported-contract.ts';
 import readCoverReference from './read-cover-reference.sql';
@@ -62,22 +63,39 @@ export async function checkMediaObject(
 }
 
 /** Read up to 256 available source-backed cover references with one statement per media partition. */
-export async function checkMediaObjects(
+export function checkMediaObjects(
   client: Pick<PoolClient, 'query'>,
   ids: readonly string[],
   role: 'cover',
+): Promise<Map<string, CoverReference | null>> {
+  return readCoverReferences(client, ids, role, false);
+}
+
+/** The caller owns one snapshot covering every requested media partition. */
+export function checkMediaObjectsInSnapshot(
+  client: Pick<PoolClient, 'query'>,
+  ids: readonly string[],
+): Promise<Map<string, CoverReference | null>> {
+  return readCoverReferences(client, ids, 'cover', true);
+}
+
+async function readCoverReferences(
+  client: Pick<PoolClient, 'query'>,
+  ids: readonly string[],
+  role: 'cover',
+  sharedSnapshot: boolean,
 ): Promise<Map<string, CoverReference | null>> {
   const uniqueIds = [...new Set(ids)];
   if (uniqueIds.length < 1 || uniqueIds.length > 256)
     throw new RangeError('Cover reference batches must contain 1 to 256 ids');
 
   const results = new Map<string, CoverReference | null>();
-  const groups = new Map<number, { routes: number[]; mediaIds: string[] }>();
+  const groups = new Map<number | null, { routes: number[]; mediaIds: string[] }>();
   for (const id of uniqueIds) {
     results.set(id, null);
     const route = routeOf(id);
     if (role !== 'cover' || route === null) continue;
-    const partition = partitionOf(route);
+    const partition = sharedSnapshot ? null : partitionOf(route);
     let group = groups.get(partition);
     if (!group) {
       group = { routes: [], mediaIds: [] };
@@ -88,7 +106,11 @@ export async function checkMediaObjects(
   }
 
   for (const [partition, { routes, mediaIds }] of groups) {
-    const rows = await readCoverReference.run(client, { partition, routes, media_ids: mediaIds });
+    const values = { partition, routes, media_ids: mediaIds };
+    const rows =
+      partition === null
+        ? await nativeSourceQuery(client, readCoverReference, values, 'compiled', 'content_cover_reference_snapshot_v1')
+        : await readCoverReference.run(client, values);
     for (const row of rows) results.set(row.mediaId, coverReferenceWithMetadata(row));
   }
   return results;

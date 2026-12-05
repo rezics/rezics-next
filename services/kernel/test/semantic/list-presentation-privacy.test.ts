@@ -642,6 +642,12 @@ test('a Book list opens on the successful summary snapshot and independently clo
         currentCardStatements.filter((statement) => statement === anonymousPermission['~standard'].query.text),
       ).toHaveLength(2);
       expect(currentCardStatements.filter(closingBasis)).toHaveLength(1);
+      expect(
+        currentCardStatements.filter(
+          (statement) =>
+            statement.includes('CROSS JOIN LATERAL') && statement.includes('FROM content.media AS candidate'),
+        ),
+      ).toHaveLength(1);
       expect(currentCardStatements).not.toContain(relatedStates['~standard'].query.text);
       expect(currentCardStatements).not.toContain(relatedStates.sql);
       expect(

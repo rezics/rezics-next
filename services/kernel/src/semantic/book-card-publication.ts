@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { readFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
 import type { AccessClient, ReadDecisionEligibility } from '../request/access.ts';
-import { nativeContentLifecycle } from './adapters/content-lifecycle.ts';
+import { checkBookCardCoversInSnapshot, nativeContentLifecycle } from './adapters/content-lifecycle.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import {
   readBookSummaryClosingInputs,
@@ -200,7 +200,7 @@ async function prepareSummaryClose(
     )
       return false;
     if (!(await sameBookSummarySelections(client, selected, changedBooks, changedEditions))) return false;
-    const references = await cover.checkCovers(client, media);
+    const references = await checkBookCardCoversInSnapshot(client, media);
     if (
       cards.some(
         ({ summaryInputs: { media: id, reference } }) =>

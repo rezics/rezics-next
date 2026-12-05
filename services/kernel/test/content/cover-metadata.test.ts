@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
+import type { PoolClient, QueryConfig } from 'pg';
 import { checkMediaObject, checkMediaObjects } from '../../src/content/cover-reference.ts';
+import { checkMediaObjectsInSnapshot } from '../../src/content/cover-reference-read.ts';
+import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
@@ -255,16 +258,42 @@ test('a cover batch deduplicates ids, preserves single-read answers and uses one
   const routes = [42000, 42001, 42016] as const;
   const ids = routes.map((route) => newId(route)) as [string, string, string];
   for (const id of ids) await insertCover(id);
+  const takenDown = newId(routes[2]);
+  await insertCover(takenDown);
+  await db.admin.query('UPDATE content.media SET taken_down=true, security_revision=1 WHERE (route,media_id)=($1,$2)', [
+    routes[2],
+    takenDown,
+  ]);
   const invalid = 'not-an-id';
-  const client = await db.pool.connect();
-  try {
-    const answers = await checkMediaObjects(client, [ids[0]!, ids[1]!, ids[0]!, ids[2]!, invalid], 'cover');
-    expect([...answers.keys()]).toEqual([ids[0], ids[1], ids[2], invalid]);
-    expect(answers.get(invalid)).toBeNull();
-    for (const id of ids) expect(answers.get(id)).toEqual(await checkMediaObject(client, id, 'cover'));
-  } finally {
-    client.release();
-  }
+  const requested = [ids[0], ids[1], ids[0], ids[2], takenDown, invalid];
+  const closing = () =>
+    withBoundedReadOnlyTransaction(db.pool, Date.now() + 15_000, async (client) => {
+      const partitioned = await checkMediaObjects(client, requested, 'cover');
+      expect([...partitioned.keys()]).toEqual([ids[0], ids[1], ids[2], takenDown, invalid]);
+      expect(partitioned.get(invalid)).toBeNull();
+      expect(partitioned.get(takenDown)).toBeNull();
+      for (const id of ids) expect(partitioned.get(id)).toEqual(await checkMediaObject(client, id, 'cover'));
+      const statements: QueryConfig[] = [];
+      const transport = {
+        query(config: QueryConfig) {
+          statements.push(config);
+          return client.query(config);
+        },
+      } as Pick<PoolClient, 'query'>;
+      const batch = await checkMediaObjectsInSnapshot(transport, requested);
+      expect(batch).toEqual(partitioned);
+      expect(statements.map(({ name }) => name)).toEqual(['content_cover_reference_snapshot_v1']);
+      return batch;
+    });
+  const initial = await closing();
+  const removed = await db.admin.query(
+    "DELETE FROM content.media_variant WHERE (route,media_id,format,width)=($1,$2,'webp',640)",
+    [routes[2], ids[2]],
+  );
+  expect(removed.rowCount).toBe(1);
+  const changed = await closing();
+  expect(initial.get(ids[2])?.variants).toContainEqual({ format: 'webp', width: 640 });
+  expect(changed.get(ids[2])?.variants).not.toContainEqual({ format: 'webp', width: 640 });
 });
 
 test('cover batches touch one statement per partition and rows grow linearly with ids', async () => {
