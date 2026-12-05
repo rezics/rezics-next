@@ -41,6 +41,7 @@ import type { SubjectListingSource } from './source.ts';
 import { SearchUnavailableError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
 import { createNativeDiscoveryRegistry } from './discovery-hydration.ts';
 import {
+  DISCOVERY_FORMAT_MAPPING_FIELDS,
   discoveryBulkBody,
   discoveryDocumentActions,
   discoveryDocumentId,
@@ -416,12 +417,17 @@ export async function readDiscoveryWriterPhysicalTarget(pool: Pick<Pool, 'query'
       [match[1], match[2]],
     )
   ).rows[0];
-  const response = await search.request('GET', `/${index}`);
+  const writeAlias = `${index}-write`;
+  const response = await search.request('GET', `/${index}`, undefined, {
+    query: {
+      filter_path: `*.settings.index.uuid,${DISCOVERY_FORMAT_MAPPING_FIELDS},*.aliases.${writeAlias},error,status`,
+    },
+  });
   const native = record(response.body) ? response.body[index] : undefined;
   const settings = record(native) && record(native.settings) ? native.settings.index : undefined;
   const mapping = record(native) && record(native.mappings) ? native.mappings : undefined;
   const mappings = record(mapping) ? mapping._meta : undefined;
-  const alias = record(native) && record(native.aliases) ? native.aliases[`${index}-write`] : undefined;
+  const alias = record(native) && record(native.aliases) ? native.aliases[writeAlias] : undefined;
   if (
     !row?.index_uuid ||
     response.status !== 200 ||
@@ -437,7 +443,7 @@ export async function readDiscoveryWriterPhysicalTarget(pool: Pick<Pool, 'query'
     Object.keys(alias).length !== 1
   )
     throw new Error('Native discovery repair allocation is unavailable');
-  return { incarnation: row.index_uuid, allocation: row.incarnation, writeAlias: `${index}-write` };
+  return { incarnation: row.index_uuid, allocation: row.incarnation, writeAlias };
 }
 
 type DiscoveryWriteEffect<Action extends AnyDiscoveryIndexAction, Key extends DiscoveryDocumentKey> = Readonly<{
