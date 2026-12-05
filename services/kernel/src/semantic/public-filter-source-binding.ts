@@ -1627,6 +1627,8 @@ export function createNativePublicFilterSourceBinding(
       digest: string;
       source: PublicFilterProjectionObservation;
       frontier: PublicFilterProjectionFrontier;
+      /** Original native command position when this step also advances the Subject. */
+      advancedVersion?: bigint;
       request: {
         inputLimit: number;
         frontier: PublicFilterProjectionFrontier | null;
@@ -2484,6 +2486,37 @@ export function createNativePublicFilterSourceBinding(
       receipt,
     };
   }
+  function ordinaryMixedAdvance(state: RepairState): boolean {
+    return (
+      state.phase === 'advance' &&
+      state.owner !== 'accounts' &&
+      state.subject !== null &&
+      state.after?.id === state.subject &&
+      state.epoch !== null &&
+      state.version === null &&
+      state.projection === null &&
+      state.heldBirth === undefined &&
+      state.heldPageStart === undefined &&
+      state.detailedHeldScan === undefined &&
+      state.bridge === undefined &&
+      state.resumeBridge === undefined &&
+      state.bridgeThrough === undefined &&
+      state.resumeAccountScan === undefined
+    );
+  }
+
+  function repairProjectionState(record: RepairRecord, mixed: boolean): RepairState {
+    const { input } = record;
+    const version = record.output?.advancedVersion;
+    if (version === undefined) {
+      if (input.phase !== 'project') throw new BindingError('binding_mismatch');
+      return input;
+    }
+    if (!mixed || !ordinaryMixedAdvance(input) || typeof version !== 'bigint')
+      throw new BindingError('binding_mismatch');
+    return { ...input, phase: 'project', version };
+  }
+
   async function currentRepairHome(
     bootstrap: string,
     execution: string,
@@ -3111,6 +3144,9 @@ export function createNativePublicFilterSourceBinding(
             projection: null,
           };
         }
+      } else if (state.phase === 'advance' && replay?.output?.advancedVersion !== undefined) {
+        // The projection's final native home check reopens the exact committed command.
+        next = repairProjectionState(replay, mixed);
       } else if (state.phase === 'advance') {
         const route = routeOf(state.subject!);
         if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
@@ -3179,7 +3215,15 @@ export function createNativePublicFilterSourceBinding(
           version: position,
           phase: 'project',
         };
-      } else {
+      }
+      const advanceAndProject =
+        mixed &&
+        ordinaryMixedAdvance(state) &&
+        (replay
+          ? replay.output?.advancedVersion !== undefined
+          : request.homeLimit === repairHomeBatchLimit && request.inputLimit === 64);
+      const project = state.phase === 'project' ? state : advanceAndProject ? next : undefined;
+      if (project) {
         const source = sourceReader(bootstrap.definition);
         const origin = ports.sourceOrigin(source);
         if (!origin) throw new BindingError('source_missing');
@@ -3187,16 +3231,16 @@ export function createNativePublicFilterSourceBinding(
           replay?.output &&
           (!replay.output.request ||
             replay.output.request.inputLimit !== inputLimit ||
-            encode(replay.output.request.frontier) !== encode(state.projection))
+            encode(replay.output.request.frontier) !== encode(project.projection))
         )
           throw new BindingError('binding_mismatch');
         const page = await readOriginalPublicFilterProjectionPage(
           origin,
           {
-            subject: state.subject!,
+            subject: project.subject!,
             meaning: bootstrap.definition.meaning,
             inputLimit,
-            frontier: state.projection,
+            frontier: project.projection,
             context,
           },
           {
@@ -3207,7 +3251,68 @@ export function createNativePublicFilterSourceBinding(
           ports.access,
         );
         addCost(cost, page.cost);
-        if (page.status !== 'progress' && page.status !== 'complete') {
+        if (page.status === 'progress' || page.status === 'complete') {
+          if (
+            page.source.partition !== project.partition ||
+            page.source.subject !== project.subject ||
+            page.source.epoch !== owner.epoch ||
+            project.version === null ||
+            page.source.position < project.version
+          )
+            throw new BindingError('binding_mismatch');
+          await currentRepairHome(bootstrap.id, request.execution, project, page.source, db);
+          const digest = projectionDigest(page);
+          if (
+            retainedLocatorDigests &&
+            !isDeepStrictEqual(
+              page.repairLocators.map((locator) => hash(encode(locator))),
+              retainedLocatorDigests,
+            )
+          )
+            throw new BindingError('binding_mismatch');
+          if (replay?.output && replay.output.digest !== digest) throw new BindingError('binding_mismatch');
+          output = replay?.output ?? {
+            digest,
+            source: page.source,
+            frontier: page.frontier,
+            ...(advanceAndProject && { advancedVersion: project.version }),
+            request: {
+              inputLimit,
+              frontier: project.projection,
+            },
+          };
+          // This frontier was emitted by the real Source. Replays revalidate the exact source/version/content.
+          const projection = { ...page, frontier: output.frontier };
+          repairs = page.repairLocators.map((locator) => ({
+            kind: locator.dependencies.some(
+              (dependency) => 'route' in dependency && partitionOf(dependency.route) !== project.partition,
+            )
+              ? ('foreign' as const)
+              : ('local' as const),
+            locator,
+            source: page.source,
+            projection,
+            receipt: Object.freeze({
+              [nativeSourceRepairReceipt]: true as const,
+              bootstrap: bootstrap.id,
+              execution: request.execution,
+              step,
+              locatorDigest: hash(encode(locator)),
+            }),
+          }));
+          next =
+            page.status === 'complete'
+              ? project.resumeBridge
+                ? resumeCreationBridge(next)
+                : {
+                    ...next,
+                    subject: null,
+                    phase: 'scan',
+                    projection: null,
+                    version: null,
+                  }
+              : { ...next, projection: output.frontier };
+        } else if (!advanceAndProject || replay || page.status === 'changed') {
           if (page.status === 'changed') throw new BindingError('binding_mismatch');
           throw new BindingError(
             page.reason === 'identity_pending'
@@ -3217,65 +3322,7 @@ export function createNativePublicFilterSourceBinding(
                 : 'owner_unavailable',
           );
         }
-        if (
-          page.source.partition !== state.partition ||
-          page.source.subject !== state.subject ||
-          page.source.epoch !== owner.epoch ||
-          state.version === null ||
-          page.source.position < state.version
-        )
-          throw new BindingError('binding_mismatch');
-        await currentRepairHome(bootstrap.id, request.execution, state, page.source, db);
-        const digest = projectionDigest(page);
-        if (
-          retainedLocatorDigests &&
-          !isDeepStrictEqual(
-            page.repairLocators.map((locator) => hash(encode(locator))),
-            retainedLocatorDigests,
-          )
-        )
-          throw new BindingError('binding_mismatch');
-        if (replay?.output && replay.output.digest !== digest) throw new BindingError('binding_mismatch');
-        output = replay?.output ?? {
-          digest,
-          source: page.source,
-          frontier: page.frontier,
-          request: {
-            inputLimit,
-            frontier: state.projection,
-          },
-        };
-        // This frontier was emitted by the real Source. Replays revalidate the exact source/version/content.
-        const projection = { ...page, frontier: output.frontier };
-        repairs = page.repairLocators.map((locator) => ({
-          kind: locator.dependencies.some(
-            (dependency) => 'route' in dependency && partitionOf(dependency.route) !== state.partition,
-          )
-            ? ('foreign' as const)
-            : ('local' as const),
-          locator,
-          source: page.source,
-          projection,
-          receipt: Object.freeze({
-            [nativeSourceRepairReceipt]: true as const,
-            bootstrap: bootstrap.id,
-            execution: request.execution,
-            step,
-            locatorDigest: hash(encode(locator)),
-          }),
-        }));
-        next =
-          page.status === 'complete'
-            ? state.resumeBridge
-              ? resumeCreationBridge(next)
-              : {
-                  ...next,
-                  subject: null,
-                  phase: 'scan',
-                  projection: null,
-                  version: null,
-                }
-            : { ...next, projection: output.frontier };
+        // A fresh advance can still checkpoint on its own while projection is pending.
       }
     }
     checkDeadline(context);
@@ -5457,12 +5504,12 @@ export function createNativePublicFilterSourceBinding(
           if (record.output || record.account || receiptDigests.length) throw new BindingError('binding_mismatch');
           expected = { ...record.input, heldPageStart: record.input.partition, phase: 'scan' };
         } else if (record.output) {
+          const project = repairProjectionState(record, mixed);
           if (
-            record.input.phase !== 'project' ||
-            record.input.subject === null ||
+            project.subject === null ||
             !record.output.request ||
             record.output.request.inputLimit !== row.input_limit ||
-            encode(record.output.request.frontier) !== encode(record.input.projection)
+            encode(record.output.request.frontier) !== encode(project.projection)
           )
             throw new BindingError('owner_unavailable');
           const page = await readRetainedPublicFilterProjectionPage(
@@ -5473,10 +5520,10 @@ export function createNativePublicFilterSourceBinding(
                 execution: input.execution,
                 predecessor: input.predecessor,
               },
-              subject: record.input.subject,
+              subject: project.subject,
               meaning: { digest: cut.definition.meaning.digest },
               inputLimit: row.input_limit,
-              frontier: record.input.projection,
+              frontier: project.projection,
             },
             { deadline },
           );
@@ -5506,23 +5553,23 @@ export function createNativePublicFilterSourceBinding(
             ))
           )
             throw new BindingError('owner_unavailable');
-          await currentRepairHome(input.bootstrap, input.execution, record.input, page.source, db);
+          await currentRepairHome(input.bootstrap, input.execution, project, page.source, db);
           // Every locator shares this verified page and its currentness checks.
           repairs = page.repairLocators.map((locator) =>
             producedRepair(input.bootstrap, input.execution, step, page, locator),
           );
           expected =
             page.status === 'complete'
-              ? record.input.resumeBridge
-                ? resumeCreationBridge(record.input)
+              ? project.resumeBridge
+                ? resumeCreationBridge(project)
                 : {
-                    ...record.input,
+                    ...project,
                     subject: null,
                     phase: 'scan',
                     projection: null,
                     version: null,
                   }
-              : { ...record.input, projection: record.output.frontier };
+              : { ...project, projection: record.output.frontier };
         } else if (record.account) {
           if (
             !('representation' in cut.definition.capture) ||
@@ -5879,8 +5926,8 @@ export function createNativePublicFilterSourceBinding(
         if (!row || row.receipt_protocol !== 1 || row.input_limit === null) throw new BindingError('owner_unavailable');
         const receiptDigests = unpackRepairLocatorDigests(row.repair_locator_digests, row.input_limit);
         const record = decode<RepairRecord>(row.state);
-        if (!record.output || record.input.phase !== 'project' || row.complete)
-          throw new BindingError('binding_mismatch');
+        if (!record.output || row.complete) throw new BindingError('binding_mismatch');
+        const project = repairProjectionState(record, 'representation' in cut.definition.capture);
         // Resolve the exact original native projection input and allowance. A freshly generated build,
         // changed continuation, newer Source position or equivalent caller body fails the digest check.
         const page = await readRetainedPublicFilterProjectionPage(
@@ -5891,10 +5938,10 @@ export function createNativePublicFilterSourceBinding(
               execution: execution,
               predecessor: row.predecessor,
             },
-            subject: record.input.subject!,
+            subject: project.subject!,
             meaning: { digest: cut.definition.meaning.digest },
             inputLimit: row.input_limit,
-            frontier: record.input.projection,
+            frontier: project.projection,
           },
           { deadline },
         );
@@ -5928,7 +5975,7 @@ export function createNativePublicFilterSourceBinding(
           ))
         )
           throw new BindingError('owner_unavailable');
-        await currentRepairHome(receipt.bootstrap, execution, record.input, page.source, db);
+        await currentRepairHome(receipt.bootstrap, execution, project, page.source, db);
         const current = await loadBootstrap(receipt.bootstrap, db);
         if (
           current.row.state !== 'adopted' ||
