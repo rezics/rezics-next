@@ -69,6 +69,7 @@ export type SubjectErasureSourcePage =
       error: SubjectErasureSourceOverflow['error'] | null;
       funding: number;
     }>
+  | Readonly<{ status: 'restart'; cost: PublicFilterCost }>
   | Readonly<{ status: 'unavailable'; cost: PublicFilterCost }>;
 export type SubjectErasureSource = Readonly<{
   readPage(input: SubjectErasureSourceRequest): Promise<SubjectErasureSourcePage>;

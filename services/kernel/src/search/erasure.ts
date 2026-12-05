@@ -460,16 +460,24 @@ async function advanceSearchErasure(
     // while Semantic advances the independent terminal chain.
     if (runtime.prefix && !isAdmittedSearchPrefix(runtime.prefix)) throw new TypeError('Invalid Search erasure prefix');
     const source = runtime.source;
-    const page =
+    let frontier = header.frontier;
+    let page =
       search && runtime.prefix && source
         ? await receive(() =>
-            source.readPage({ barrier, frontier: header.frontier, inputLimit: 100, coalesceEmptyHomes: true, context }),
+            source.readPage({ barrier, frontier, inputLimit: 100, coalesceEmptyHomes: true, context }),
           )
         : undefined;
+    if (source && page?.status === 'restart' && page.cost.inputKeys < 100) {
+      // Keep the old Search revision until the replacement Source receipt
+      // is consumed by the same native account-home command as any page.
+      frontier = null;
+      const inputLimit = 100 - page.cost.inputKeys;
+      page = await receive(() => source.readPage({ barrier, frontier, inputLimit, coalesceEmptyHomes: true, context }));
+    }
     if (page && (page.status === 'progress' || page.status === 'complete')) {
       if (
         page.records.length > 1 ||
-        (page.frontier !== null && (Buffer.byteLength(page.frontier) > 2048 || page.frontier === header.frontier))
+        (page.frontier !== null && (Buffer.byteLength(page.frontier) > 2048 || page.frontier === frontier))
       )
         throw new TypeError('Invalid bounded Subject erasure page');
       if (page.status === 'progress' && page.records.length === 0)
