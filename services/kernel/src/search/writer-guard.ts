@@ -2057,7 +2057,10 @@ export function createSearchWriterGuard(options: {
         submitSubjectRelay(transport, options.index, writeAlias, actions, {
           previousOutcomeUncertain: retryAction !== null,
         });
-      const outcomes = initialIntents ? await awaitRelayTransport(options.pool, send) : await send();
+      // The initial Book dispatch is durable before the bulk waits for refresh.
+      const outcomes = initialIntents
+        ? await awaitRelayTransport(options.pool, send, settleBook ? 'visibility' : undefined)
+        : await send();
       const retained = outcomes.items.flatMap((item, offset) =>
         item === null ? [] : [{ id: actions[offset]!.id, item, intent: initialIntents?.[offset] ?? null }],
       );

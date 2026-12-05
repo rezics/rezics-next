@@ -358,7 +358,12 @@ export async function startSearchIndexing(options: {
                   ...(options.intervalMs === undefined ? {} : { intervalMs: options.intervalMs }),
                   ...(observeSubjectSchedule ? { observeSchedule: observeSubjectSchedule } : {}),
                   ...(observeSubjectProjection ? { observeProjection: observeSubjectProjection } : {}),
-                  ...(maxSubjectTransportHomes === undefined ? {} : { maxTransportHomes: maxSubjectTransportHomes }),
+                  ...(maxSubjectTransportHomes === undefined
+                    ? {}
+                    : {
+                        maxTransportHomes: maxSubjectTransportHomes,
+                        maxParkedVisibilityHomes: subjectConcurrency,
+                      }),
                   concurrency: subjectConcurrency,
                 }),
               );
