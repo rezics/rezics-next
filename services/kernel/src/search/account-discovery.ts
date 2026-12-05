@@ -676,7 +676,10 @@ export function createDiscoveryProjection(options: {
   type RefreshGroup = {
     members: RefreshMember[];
     readback?: Promise<PromiseSettledResult<BookWrites>[] | undefined>;
-    settlement?: Promise<(PromiseSettledResult<BookWrites> | undefined)[] | undefined>;
+    settlement?: {
+      pending: boolean;
+      completion: Promise<(PromiseSettledResult<BookWrites> | undefined)[] | undefined>;
+    };
   };
   const bookRefreshGroups = new WeakMap<Promise<void>, RefreshGroup>();
 
@@ -751,6 +754,26 @@ export function createDiscoveryProjection(options: {
       throw error;
     }
   }
+
+  function awaitBookRefreshSettlement(
+    group: RefreshGroup,
+    readback: readonly PromiseSettledResult<BookWrites>[] | undefined,
+  ) {
+    const settlement = group.settlement;
+    if (settlement) {
+      return settlement.pending
+        ? awaitRelayTransport(pool, () => settlement.completion, 'visibility')
+        : settlement.completion;
+    }
+    // The first resumed home owns the native work. Waiting peers hold no writer custody.
+    const completion = settleBookRefreshGroup(group.members, readback).finally(() => {
+      started.pending = false;
+    });
+    const started = { pending: true, completion };
+    group.settlement = started;
+    return completion;
+  }
+
   async function dispatchBookBirths(writes: BookBirthWrite[]): Promise<PromiseSettledResult<BookBirthDisposition>[]> {
     const ordinary = writes.map(() => ({ status: 'fulfilled', value: 'ordinary' }) as const);
     if (new Set(writes.map(({ action }) => action.id)).size !== writes.length) return ordinary;
@@ -1205,8 +1228,7 @@ export function createDiscoveryProjection(options: {
           },
           'visibility',
         );
-        // The first resumption binds the readback to independently unchanged native attempts.
-        const results = await (group.settlement ??= settleBookRefreshGroup(group.members, readback));
+        const results = await awaitBookRefreshSettlement(group, readback);
         const result = results?.[group.members.indexOf(member)];
         if (result?.status === 'rejected') throw result.reason;
         if (result?.status === 'fulfilled') return effects;

@@ -33,7 +33,12 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
   const refresh = Promise.withResolvers<void>();
   const readingBack = Promise.withResolvers<void>();
   const finishReadback = Promise.withResolvers<void>();
+  const settling = Promise.withResolvers<void>();
+  const finishSettlement = Promise.withResolvers<void>();
+  const peersParked = Promise.withResolvers<void>();
   const parkedHomes = new Set<number>();
+  const visibilityHomes = new Set<number>();
+  const settlementWaiters = new Set<number>();
   const noRead = async (): Promise<never> => assert.fail('Unexpected owner read');
   const running: Promise<unknown>[] = [];
   let busyOwner: PoolClient | undefined;
@@ -247,8 +252,11 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
           {
             connection: (dispatch) => dispatch(),
             query(sql, _operands, dispatch) {
-              if (sql.includes('UPDATE search.discovery_copy c SET settled=true')) copySettlements++;
-              return dispatch();
+              if (!sql.includes('UPDATE search.discovery_copy c SET settled=true') || ++copySettlements !== 1)
+                return dispatch();
+              assert.equal(settlementWaiters.has(book.home), false);
+              settling.resolve();
+              return finishSettlement.promise.then(dispatch);
             },
           },
           () =>
@@ -256,6 +264,12 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
               pool,
               async (send, phase) => {
                 if (phase !== 'visibility') return send();
+                if (visibilityHomes.has(book.home)) {
+                  settlementWaiters.add(book.home);
+                  if (settlementWaiters.size === books.length - 1) peersParked.resolve();
+                  return send();
+                }
+                visibilityHomes.add(book.home);
                 parkedHomes.add(book.home);
                 if (parkedHomes.size === books.length) parked.resolve();
                 try {
@@ -295,15 +309,27 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
       busyOwner = await f.db.admin.connect();
       await busyOwner.query('SELECT pg_advisory_lock(hashtext($1),$2::integer)', [index, delayed.home]);
     }
-    const waiting = await q(
-      'SELECT partition_no,position::text FROM core.consumer_checkpoint WHERE consumer=$1 ORDER BY partition_no',
-      consumer,
-    );
-    assert.deepEqual(
-      new Map(waiting.rows.map(({ partition_no, position }) => [partition_no, position])),
-      new Map(books.map(({ home, before }) => [home, before])),
-    );
     finishReadback.resolve();
+    const settlementTimeout = new AbortController();
+    try {
+      await Promise.race([
+        Promise.all([settling.promise, peersParked.promise]),
+        delay(5_000, undefined, { signal: settlementTimeout.signal }).then(() =>
+          assert.fail('Discovery peers did not park while shared native settlement was held'),
+        ),
+      ]);
+      const waiting = await q(
+        'SELECT partition_no,position::text FROM core.consumer_checkpoint WHERE consumer=$1',
+        consumer,
+      );
+      assert.deepEqual(
+        new Map(waiting.rows.map(({ partition_no, position }) => [partition_no, position])),
+        new Map(books.map(({ home, before }) => [home, before])),
+      );
+    } finally {
+      settlementTimeout.abort();
+      finishSettlement.resolve();
+    }
     if (busyOwner) {
       const timeout = new AbortController();
       try {
@@ -374,6 +400,7 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
     parked.resolve();
     refresh.resolve();
     finishReadback.resolve();
+    finishSettlement.resolve();
     await Promise.allSettled(running);
     await f.close();
   }
