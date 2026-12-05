@@ -15,7 +15,7 @@ import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermInSetQuery;
 import org.apache.lucene.search.TermQuery;
 
-/** Upper bound on parents in a positive title posting and the required tag union. */
+/** Upper bound on parents in a positive title posting and a required Book facet. */
 final class BookTagPostingBound {
     private static final int MAX_POSTINGS = 256;
     private static final String KEYWORDS = "schema:keywords";
@@ -23,14 +23,22 @@ final class BookTagPostingBound {
     private Term title;
     private Term exact;
     private Term overflow;
+    private BookWordCountBound wordCount;
 
     static boolean within(IndexReader reader, Query query, int limit) throws IOException {
         var bound = new BookTagPostingBound();
         bound.findRequired(query);
-        if (bound.title == null || bound.exact == null || bound.overflow == null) return false;
+        if (bound.title == null || (bound.exact == null && bound.wordCount == null)) return false;
 
         int titleCount = reader.docFreq(bound.title);
-        long tagCount = (long) reader.docFreq(bound.exact) + reader.docFreq(bound.overflow);
+        return bound.withinTag(reader, titleCount, limit)
+                || (bound.wordCount != null && titleCount <= MAX_POSTINGS
+                    && bound.wordCount.within(reader, bound.title, titleCount - limit));
+    }
+
+    private boolean withinTag(IndexReader reader, int titleCount, int limit) throws IOException {
+        if (exact == null) return false;
+        long tagCount = (long) reader.docFreq(exact) + reader.docFreq(overflow);
         // Limit the positive title and tag streams before seeking any document IDs.
         if (titleCount + tagCount > MAX_POSTINGS) return false;
         if (Math.min(titleCount, tagCount) <= limit) return true;
@@ -38,25 +46,25 @@ final class BookTagPostingBound {
         int matches = 0;
         for (var context : reader.leaves()) {
             var leaf = context.reader();
-            var titles = leaf.postings(bound.title, PostingsEnum.NONE);
+            var titles = leaf.postings(title, PostingsEnum.NONE);
             if (titles == null) continue;
-            var exact = leaf.postings(bound.exact, PostingsEnum.NONE);
-            var overflow = leaf.postings(bound.overflow, PostingsEnum.NONE);
+            var exactTags = leaf.postings(exact, PostingsEnum.NONE);
+            var unknownTags = leaf.postings(overflow, PostingsEnum.NONE);
             for (int doc = titles.nextDoc(); doc != DocIdSetIterator.NO_MORE_DOCS; doc = titles.nextDoc()) {
-                if ((at(exact, doc) || at(overflow, doc)) && ++matches > limit) return false;
+                if ((at(exactTags, doc) || at(unknownTags, doc)) && ++matches > limit) return false;
             }
         }
         return true;
     }
 
-    private static boolean at(PostingsEnum docs, int target) throws IOException {
+    static boolean at(PostingsEnum docs, int target) throws IOException {
         if (docs == null) return false;
         int current = docs.docID();
         return (current < target ? docs.advance(target) : current) == target;
     }
 
     private void findRequired(Query query) throws IOException {
-        if (remaining-- <= 0 || (title != null && exact != null)) return;
+        if (remaining-- <= 0 || (title != null && exact != null && wordCount != null)) return;
         switch (query) {
             case BoostQuery boost -> findRequired(boost.getQuery());
             case ConstantScoreQuery constant -> findRequired(constant.getQuery());
@@ -65,6 +73,7 @@ final class BookTagPostingBound {
             }
             case BooleanQuery bool -> {
                 if (exact == null) findTagUnion(bool);
+                if (wordCount == null) wordCount = BookWordCountBound.from(bool);
                 for (var clause : bool.clauses()) {
                     if (remaining-- <= 0) return;
                     if (clause.isRequired()) findRequired(clause.query());
@@ -98,7 +107,7 @@ final class BookTagPostingBound {
         return term != null && term.field().equals("relation_facet_overflow") && term.text().equals(KEYWORDS);
     }
 
-    private static Term postingTerm(Query query, int wrappers) throws IOException {
+    static Term postingTerm(Query query, int wrappers) throws IOException {
         if (wrappers == 0) return null;
         return switch (query) {
             case TermQuery term -> term.getTerm();
