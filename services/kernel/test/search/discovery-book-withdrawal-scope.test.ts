@@ -599,28 +599,66 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     const visitorCapture = define('shore atlas', true, 1, [unrelatedTag]);
     const requestDeadline = Date.now() + 30_000;
     const {
-      rows: [shared],
-    } = await q(
-      `SELECT bootstrap,registration,read_definition,book_request_capture
-       FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      target.prefix,
-      target.generation,
-      target.uuid,
-      target.incarnation,
-      'fixture',
-      release,
-      visitorCapture,
-      JSON.stringify([]),
-      keys,
-      requestAttempt,
-      requestDeadline,
+      rows: [owner],
+    } = await q('UPDATE core.partition SET position=position+1 WHERE partition_no=0 RETURNING epoch,position::text');
+    const attachVisitor = (attempt: string, route = 'fixture', dependencies: unknown[] = []) =>
+      q(
+        'SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+        target.prefix,
+        target.generation,
+        target.uuid,
+        target.incarnation,
+        route,
+        release,
+        visitorCapture,
+        JSON.stringify(dependencies),
+        keys,
+        attempt,
+        requestDeadline,
+      );
+    const refusedAttempt = uid();
+    assert.equal((await attachVisitor(refusedAttempt, 'other-source')).rowCount, 0);
+    assert.equal(
+      (await attachVisitor(refusedAttempt, 'fixture', [{ kind: 'field', field: 'not-enrolled' }])).rowCount,
+      0,
     );
+    assert.equal(
+      (await q('SELECT 1 FROM semantic.public_filter_bootstrap WHERE partition_no=0 AND bootstrap=$1', refusedAttempt))
+        .rowCount,
+      0,
+    );
+    const {
+      rows: [shared],
+    } = await attachVisitor(requestAttempt);
     assert.deepEqual(shared, {
       bootstrap: requestAttempt,
-      registration,
       read_definition: namedId,
+      consumer: clauses(namedId),
+      snapshot_kind: 'pit',
+      owner_epoch: owner.epoch,
+      state: 'begun',
+      queried: null,
+      coverage_publication: parent,
+      coverage_generation: '3',
+      withdrawal_digest: null,
       book_request_capture: visitorCapture,
+      registration,
+      registered_definition: 'fixture',
+      source_id: source,
+      configuration,
+      release_digest: release,
+      capture: define('book', false),
+      dependency_keys: [],
     });
+    assert.equal(
+      (
+        await q(
+          'SELECT source_position::text FROM semantic.public_filter_bootstrap WHERE partition_no=0 AND bootstrap=$1',
+          requestAttempt,
+        )
+      ).rows[0]?.source_position,
+      owner.position,
+    );
     assert.equal(
       (
         await q(

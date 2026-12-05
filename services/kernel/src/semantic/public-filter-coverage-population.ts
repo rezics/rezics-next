@@ -167,7 +167,7 @@ const populationPreparationBinding =
 const namedDiscoveryPopulation = cleanDiscoveryPopulation
   .replace(
     mixedAttachment,
-    `FROM semantic.discovery_book_original_settlement(
+    `FROM semantic.discovery_book_original_binding(
         r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication
       ) proof WHERE b.book_request_capture IS NOT NULL`,
   )
@@ -200,16 +200,10 @@ const cleanStableBookPopulationFinal = discoveryRankFinal(
 const namedStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
-  // Retained windows still need the clock to select their per-original
-  // privacy proof. The named settlement has already bound this exact row.
-  namedDiscoveryPopulation.replace(
-    populationOriginal,
-    `JOIN LATERAL (
-    SELECT c.legacy_population_clock FROM search.public_filter_coverage_preparation c
-    WHERE (c.partition_no,c.registration,c.bootstrap)=(o.partition_no,attached.registration,attached.bootstrap)
-    LIMIT 1
-  ) c ON true`,
-  ),
+  // Use the clock of the same preparation that proved the original tail.
+  namedDiscoveryPopulation
+    .replace('c.legacy_population_clock,', 'attached.legacy_population_clock,')
+    .replace(populationOriginal, ''),
 );
 const cleanDiscoveryResumes = new WeakMap<
   PublicFilterConsumerContext,
@@ -892,7 +886,7 @@ async function readPopulations(
               ? stableBook
                 ? cleanStableBook
                   ? namedStableBook
-                    ? 'semantic_privacy_discovery_named_book_final_v1'
+                    ? 'semantic_privacy_discovery_named_book_final_v2'
                     : 'semantic_privacy_discovery_clean_book_final_v1'
                   : 'semantic_privacy_discovery_stable_book_final_v2'
                 : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
