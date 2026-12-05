@@ -2334,6 +2334,11 @@ The normal PIT path remains available when the grant is unavailable or the recei
 refusal before scoring. A fresh read-only disclosure snapshot rechecks the Source parent, erasure
 revision, every raw candidate, current Access, and the presentation being published.
 
+During grant turnover the receiver signs a request-bound refusal for an unspent permit on the
+sealed grant or its exact drained predecessor. It retains the charged attempts for that one
+predecessor so a replay cannot acquire fallback authority. HTTP can use independent stock serving
+on that refusal and skip repeat signed opens on the same grant for up to five seconds.
+
 A complete window with a visible successor retains the original ordered raw hits in the existing
 prepared segments. Search commits the exact original grant, attempt, request digest and expiry
 locator before returning the authenticated cursor. Erasure admission and the physical publication

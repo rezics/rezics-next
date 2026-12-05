@@ -514,7 +514,13 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 var shard = localPrimaries.get(indexUuid);
                 if (shard == null || !shard.shardId().getIndex().getName().equals(index) || !qualified(shard))
                     throw refuse("unqualified_live_reader", RestStatus.CONFLICT);
-                var lease = gate.admit(id, epoch, attempt, expires, index, indexUuid, reader, System.currentTimeMillis());
+                RankGrantGate.Lease lease;
+                try {
+                    lease = gate.admit(id, epoch, attempt, expires, index, indexUuid, reader, System.currentTimeMillis());
+                } catch (RankGrantGate.GrantChanged error) {
+                    sendRankRefusal(channel, requestDigest, "rank_grant_changed_receipt", RestStatus.CONFLICT);
+                    return;
+                }
                 if (lease == null) {
                     sendRankRefusal(channel, requestDigest, "rank_capacity_receipt", RestStatus.TOO_MANY_REQUESTS);
                     return;

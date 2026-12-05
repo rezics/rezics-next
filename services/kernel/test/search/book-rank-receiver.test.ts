@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import {
   BookRankCapacityError,
+  BookRankGrantChangedError,
   BookRankReaderChangedError,
   BookRankWindowError,
   createBookRankReceiver,
@@ -293,7 +294,11 @@ test('only a pre-score refusal signed for the exact attempt can authorize fallba
     | 'reader'
     | 'reader-cross-request'
     | 'reader-wrong-key'
-    | 'reader-wrong-status' = 'valid';
+    | 'reader-wrong-status'
+    | 'grant'
+    | 'grant-cross-request'
+    | 'grant-wrong-key'
+    | 'grant-wrong-status' = 'valid';
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -304,17 +309,18 @@ test('only a pre-score refusal signed for the exact attempt can authorize fallba
         : original.claims;
       const claims = JSON.stringify({ request: createHash('sha256').update(wire).digest('hex') });
       const readerRefusal = mode.startsWith('reader');
-      const receipt = readerRefusal
-        ? 'rank_reader_refusal_receipt'
-        : mode === 'window'
-          ? 'rank_window_receipt'
-          : 'rank_capacity_receipt';
+      const grantRefusal = mode.startsWith('grant');
+      let receipt = 'rank_capacity_receipt';
+      if (readerRefusal) receipt = 'rank_reader_refusal_receipt';
+      if (grantRefusal) receipt = 'rank_grant_changed_receipt';
+      if (mode === 'window') receipt = 'rank_window_receipt';
       const mac = createHmac('sha256', mode.endsWith('wrong-key') ? keys.request : keys.receipt)
         .update(`${receipt}\n${claims}`)
         .digest('hex');
+      const conflict = readerRefusal || grantRefusal || mode === 'window';
+      const status = conflict !== mode.endsWith('wrong-status') ? 409 : 429;
       return Response.json(mode === 'unsigned' ? { error: { reason: 'spent_or_outside_grant' } } : { claims, mac }, {
-        status:
-          (readerRefusal && mode !== 'reader-wrong-status') || mode === 'wrong-status' || mode === 'window' ? 409 : 429,
+        status,
       });
     },
   });
@@ -325,6 +331,8 @@ test('only a pre-score refusal signed for the exact attempt can authorize fallba
     await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankWindowError);
     mode = 'reader';
     await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankReaderChangedError);
+    mode = 'grant';
+    await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankGrantChangedError);
     for (mode of [
       'cross-request',
       'wrong-key',
@@ -333,6 +341,9 @@ test('only a pre-score refusal signed for the exact attempt can authorize fallba
       'reader-cross-request',
       'reader-wrong-key',
       'reader-wrong-status',
+      'grant-cross-request',
+      'grant-wrong-key',
+      'grant-wrong-status',
     ] as const) {
       await expect(client.rank(permit, context())).rejects.toBeInstanceOf(OpenSearchError);
     }

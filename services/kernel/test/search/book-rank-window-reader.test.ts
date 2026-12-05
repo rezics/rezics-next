@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import {
   BookRankCapacityError,
+  BookRankGrantChangedError,
   BookRankReaderChangedError,
   BookRankWindowError,
 } from '../../src/search/book-rank-receiver.ts';
@@ -170,9 +171,12 @@ test('a repeated first-page window refusal skips parent and rank until the reque
   expect(f.calls).toEqual({ grant: 4, parent: 3, rank: 3, retained: 1 });
 });
 
-test('a replaced reader skips fresh ranks for different queries until its exact allocation or grant changes', async () => {
+test.each([
+  ['a replaced reader', new BookRankReaderChangedError()],
+  ['a closed grant', new BookRankGrantChangedError()],
+])('%s skips fresh ranks for different queries until its exact allocation or grant changes', async (_name, refusal) => {
   const f = fixture();
-  f.refuse(new BookRankReaderChangedError());
+  f.refuse(refusal);
   const anotherTitle = { ...f.plan, text: { kind: 'term' as const, value: 'other book' } };
   expect(await f.visit()).toBeUndefined();
   expect(await f.visit({ plan: anotherTitle })).toBeUndefined();

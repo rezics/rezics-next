@@ -12,6 +12,14 @@ export class BookRankCapacityError extends Error {
   }
 }
 
+/** A sealed grant or its drained predecessor refused this unspent attempt before dispatch. */
+export class BookRankGrantChangedError extends Error {
+  constructor() {
+    super('Book rank grant changed before dispatch');
+    this.name = 'BookRankGrantChangedError';
+  }
+}
+
 /** The exact guarded reader refused this window before releasing the scoring query. */
 export class BookRankWindowError extends Error {
   constructor() {
@@ -416,6 +424,11 @@ export function createBookRankReceiver(
             }
           }
           if (error instanceof OpenSearchError && error.status === 409) {
+            const grant = verifyEnvelope(error.body, 'rank_grant_changed_receipt')?.parsed;
+            if (fields(grant, ['request']) && grant.request === requestDigest) {
+              timeLeft(context);
+              throw new BookRankGrantChangedError();
+            }
             const reader = verifyEnvelope(error.body, 'rank_reader_refusal_receipt')?.parsed;
             if (fields(reader, ['request']) && reader.request === requestDigest) {
               timeLeft(context);

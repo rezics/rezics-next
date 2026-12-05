@@ -10,6 +10,7 @@ import type { PublicFilterConsumer } from '../semantic/public-filter-source-cont
 import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
 import {
   BookRankCapacityError,
+  BookRankGrantChangedError,
   BookRankReaderChangedError,
   BookRankWindowError,
   type BookRankReceiver,
@@ -168,7 +169,7 @@ export function createBookRankWindowReader(
       if (resume ? !saved : !fresh || fresh.expires <= deadline) return;
       let rank: { payload: string; key: string; readerKey: string } | undefined;
       if (fresh) {
-        // A replaced scoring reader defeats every guarded query on this exact grant.
+        // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
         // The hint only selects the independent stock path for fresh visitors.
         const readerKey = JSON.stringify([
           index,
@@ -318,9 +319,11 @@ export function createBookRankWindowReader(
         body = response.body as BookRankHitBody;
         verification = { attempt, requestDigest: response.requestDigest };
       } catch (error) {
-        if (error instanceof BookRankWindowError) {
+        if (error instanceof BookRankWindowError || error instanceof BookRankGrantChangedError) {
           // A request-bound pre-score refusal can only select the independent stock path.
-          rememberRefusal(error instanceof BookRankReaderChangedError ? rank.readerKey : rank.key, fresh.expires);
+          const sameGrantRefused =
+            error instanceof BookRankReaderChangedError || error instanceof BookRankGrantChangedError;
+          rememberRefusal(sameGrantRefused ? rank.readerKey : rank.key, fresh.expires);
           return;
         }
         if (error instanceof BookRankCapacityError) return;

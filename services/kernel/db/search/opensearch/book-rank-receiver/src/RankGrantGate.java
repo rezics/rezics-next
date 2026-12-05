@@ -12,6 +12,9 @@ final class RankGrantGate {
     record Grant(String id, long epoch, String index, String indexUuid, String allocation, String cut, String reader,
                  int slots, int activeLimit, long expires) {}
     record State(String mode, int spent, int active, int readers, int waiting, int uncertain) {}
+    private record RetiredGrant(Grant grant, Set<String> spent) {}
+
+    static final class GrantChanged extends RuntimeException {}
 
     static final String INGRESS_PREFIX = "rezics-book-rank-";
 
@@ -32,6 +35,7 @@ final class RankGrantGate {
     }
 
     private Grant grant;
+    private RetiredGrant retired;
     private String fence;
     private boolean sealed = true;
     private final Set<String> spent = new HashSet<>();
@@ -56,10 +60,8 @@ final class RankGrantGate {
             throw refuse("invalid_grant_expiry", RestStatus.BAD_REQUEST);
         }
         verifyScorer.run();
-        grant = next;
-        fence = null;
+        replace(next);
         sealed = false;
-        spent.clear();
         return snapshot();
     }
 
@@ -69,9 +71,7 @@ final class RankGrantGate {
                 throw refuse("old_epoch_or_not_drained", RestStatus.CONFLICT);
             }
             // The issuer may already have sent activation. Remember the unopened grant.
-            grant = expected;
-            fence = null;
-            spent.clear();
+            replace(expected);
         }
         if (fence != null && !fence.equals(operation)) {
             throw refuse("wrong_fence_operation", RestStatus.CONFLICT);
@@ -83,8 +83,24 @@ final class RankGrantGate {
 
     synchronized Lease admit(String id, long epoch, String attempt, long expires, String index,
                              String indexUuid, String reader, long now) {
+        if (retired != null && epoch == retired.grant().epoch() && id.equals(retired.grant().id())) {
+            validatePermit(retired.grant(), retired.spent(), attempt, expires, index, indexUuid, reader, now);
+            throw new GrantChanged();
+        }
         own(id, epoch);
-        if (sealed) throw refuse("grant_closed", RestStatus.CONFLICT);
+        validatePermit(grant, spent, attempt, expires, index, indexUuid, reader, now);
+        if (sealed) throw new GrantChanged();
+        if (spent.size() >= grant.slots()) return null;
+        spent.add(attempt);
+        // An attempt refused at the concurrency limit still owns this charge.
+        if (active.size() >= grant.activeLimit()) return null;
+        Lease lease = new Lease(grant);
+        active.put(lease.ingress, lease);
+        return lease;
+    }
+
+    private static void validatePermit(Grant grant, Set<String> spent, String attempt, long expires, String index,
+                                       String indexUuid, String reader, long now) {
         if (!grant.index().equals(index) || !grant.indexUuid().equals(indexUuid)) {
             throw refuse("wrong_physical_target", RestStatus.CONFLICT);
         }
@@ -95,13 +111,14 @@ final class RankGrantGate {
         if (spent.contains(attempt)) {
             throw refuse("spent_or_outside_grant", RestStatus.TOO_MANY_REQUESTS);
         }
-        if (spent.size() >= grant.slots()) return null;
-        spent.add(attempt);
-        // An attempt refused at the concurrency limit still owns this charge.
-        if (active.size() >= grant.activeLimit()) return null;
-        Lease lease = new Lease(grant);
-        active.put(lease.ingress, lease);
-        return lease;
+    }
+
+    private void replace(Grant next) {
+        // Retain just the drained predecessor so a delayed permit and a replay stay distinct.
+        retired = grant == null ? null : new RetiredGrant(grant, Set.copyOf(spent));
+        grant = next;
+        fence = null;
+        spent.clear();
     }
 
     synchronized Lease admitShard(String ingress, String uuid) {
