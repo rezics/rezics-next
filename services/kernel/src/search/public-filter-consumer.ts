@@ -1546,7 +1546,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     exhausted: boolean;
   }>;
   type FirstWindowClaim = Readonly<{ registration: string; bootstrap: string; previous: string; encoded: string }>;
-  type DeferredBookWindow = Readonly<{ completion: WindowCompletion; claim: FirstWindowClaim }>;
+  type DeferredBookContinuation = Readonly<{
+    completion: WindowCompletion;
+    continuation: Readonly<{ work: ConsumerWork; previous: string; encoded: string }>;
+  }>;
+  type DeferredBookWindow =
+    | Readonly<{ completion: WindowCompletion; claim: FirstWindowClaim }>
+    | DeferredBookContinuation;
   type FirstBookReservation = Readonly<{ execution: string; size: number; encoded: string; registration: string }>;
   type Page = {
     context: PublicFilterConsumerContext;
@@ -1955,32 +1961,50 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // A missing claim or stale work cannot undo the completed, paid execution or grant a continuation.
     if (firstWindow && !completed.saved) throw new ConsumerFailure('source_pending');
   }
+  async function writeBookContinuation(
+    page: Page,
+    window: DeferredBookContinuation,
+    measured: Pick<Page, 'm' | 'roleClient'> = page,
+    encodeCost = () => encodePageWork(measured.m.cost),
+  ) {
+    const {
+      completion,
+      continuation: { work, previous, encoded },
+    } = window;
+    const completed = (
+      await pageSql<ControlRow & { owner_busy: boolean }>(
+        measured,
+        { points: 7, keys: 14, writes: 3 },
+        completeBookContinuationWindow,
+        () => [
+          ...completionValues(page, completion, encodeCost()),
+          page.queried!.snapshot.observation,
+          previous,
+          encoded,
+          work.bootstrap.id,
+        ],
+      )
+    ).rows[0];
+    if (completed?.id !== page.id) throw new ConsumerFailure('observation_lost');
+    return completed;
+  }
   async function completeBookContinuation(
     page: Page,
     completion: WindowCompletion,
     work: ConsumerWork,
     previous: string,
+    defer = false,
   ) {
-    const observation = page.queried!.snapshot.observation;
     const before = { ...page.m.cost };
     const fundedBefore = page.m.fundedStatements;
     try {
       const encoded = boundedWork(work);
-      const completed = (
-        await pageSql<ControlRow & { owner_busy: boolean }>(
-          page,
-          { points: 7, keys: 14, writes: 3 },
-          completeBookContinuationWindow,
-          () => [
-            ...completionValues(page, completion, encodePageWork(page.m.cost)),
-            observation,
-            previous,
-            encoded,
-            work.bootstrap.id,
-          ],
-        )
-      ).rows[0];
-      if (completed?.id !== page.id) throw new ConsumerFailure('observation_lost');
+      const window = { completion, continuation: { work, previous, encoded } };
+      if (defer) {
+        page.deferredBookWindow = window;
+        return encoded;
+      }
+      const completed = await writeBookContinuation(page, window);
       if (completed.owner_busy) {
         // Complete the paid child before the ordinary save can wait for the observation.
         await completePage(page, completion);
@@ -2002,7 +2026,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   }
   async function completeDeferredBookWindow(page: Page) {
     const window = page.deferredBookWindow;
-    if (window) await completePage(page, window.completion, window.claim);
+    if (!window) return;
+    if ('claim' in window) await completePage(page, window.completion, window.claim);
+    else
+      await completeBookContinuation(page, window.completion, window.continuation.work, window.continuation.previous);
   }
   async function abandonDeferredBookWindow(page: Page, window: DeferredBookWindow) {
     const q = page.queried!;
@@ -2016,9 +2043,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // The known engine result may drain after the serving deadline. The exact pending
     // child is still the CAS, and a completion receipt cannot authorize a response here.
     try {
-      await pageSql(cleanup, { points: 7, keys: 15, writes: 4 }, singlePageControls.completeFirstWindow, () =>
-        completionValues(page, window.completion, work(), window.claim),
-      );
+      const claim = 'claim' in window ? window.claim : undefined;
+      const settled =
+        'continuation' in window
+          ? await writeBookContinuation(page, window, cleanup, work).catch(() => undefined)
+          : undefined;
+      if (!settled || settled.owner_busy)
+        await pageSql(
+          cleanup,
+          claim ? { points: 7, keys: 15, writes: 4 } : { points: 4, keys: 8, writes: 2 },
+          claim ? singlePageControls.completeFirstWindow : singlePageControls.complete,
+          () => completionValues(page, window.completion, work(), claim),
+        );
       await pageSql(
         cleanup,
         { points: 1, keys: 2, writes: 1 },
@@ -2026,8 +2062,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
          WHERE (partition_no,id)=($1,$2) AND state IN ('open','sealed') RETURNING id`,
         () => [locatorHome(q.snapshot.observation), page.id, work()],
       );
-      await closeExact(q, context, true, page.use ?? undefined, cleanup.m, true);
-      page.use = null;
+      if (claim) {
+        await closeExact(q, context, true, page.use ?? undefined, cleanup.m, true);
+        page.use = null;
+      }
     } finally {
       if (page.use) {
         try {
@@ -5055,7 +5093,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             throw error;
           }
         } else if (page.bookRankContinuation && cut.bookRequest && publishedBookWindow) {
-          completedWork = await completeBookContinuation(page, completion, work, encoded);
+          // A retained child has no uncertain external dispatch if this process stops before FINAL.
+          const defer = resumed !== undefined && !engine && page.rounds === 1;
+          completedWork = await completeBookContinuation(page, completion, work, encoded, defer);
         } else {
           await completePage(page, completion);
         }
@@ -6219,6 +6259,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             rank?: BookRankDelta,
             requireStableRank = false,
             checkBookPresentation?: BookPageDisclosureCheck,
+            writeContinuation?: () => Promise<boolean>,
           ) => {
             // The former qualification read also charged its allocation row.
             if (bookScope) page.m.cost.rows++;
@@ -6233,7 +6274,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 writes: 0,
               });
             }
-            const firstWindow = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
+            if (writeContinuation && !(await writeContinuation())) return 'first-window-unsealed';
+            const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
+            const firstWindow = deferred && 'claim' in deferred ? deferred : undefined;
             const deferWork = Boolean(
               fenceUse && firstWindow?.completion.exhausted && page.finalPrefix?.consumed === firstWindow.completion.raw,
             );
@@ -6416,9 +6459,23 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ) => {
               const checkBookPresentation = await prepareFinal(checkTarget);
               try {
-                return await commitPageTransaction(page, 'REPEATABLE READ', () =>
-                  sealAndObserve(rank, requireStableRank, checkBookPresentation),
+                const deferred = requireStableRank && page.finalPrefix ? page.deferredBookWindow : undefined;
+                const continuation = deferred && 'continuation' in deferred ? deferred : undefined;
+                let written = false;
+                const write =
+                  continuation &&
+                  (async () => {
+                    const result = await writeBookContinuation(page, continuation);
+                    if (result.owner_busy) return false;
+                    if (!result.saved) throw new LostWorkUpdate();
+                    written = true;
+                    return true;
+                  });
+                const result = await commitPageTransaction(page, 'REPEATABLE READ', () =>
+                  sealAndObserve(rank, requireStableRank, checkBookPresentation, write),
                 );
+                if (written && continuation) completedPage(page, continuation.completion);
+                return result;
               } catch (error) {
                 if (error instanceof BookAnchorSelectionPending) return error.repair();
                 throw error;
