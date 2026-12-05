@@ -1500,7 +1500,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (abortSource && bootstrapBinding(binding) && result.consumerWork && !result.sourceRetired) {
       const aborted = await binding.abort({ bootstrap: decodeWork(result.consumerWork).bootstrap.id }, context);
       m?.add(aborted.cost);
+      return aborted.status === 'aborted';
     }
+    return result.sourceRetired === true;
   }
 
   const undelivered = new Map<string, { q: PublicFilterQueriedObservation; abortSource: boolean }>();
@@ -1567,6 +1569,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     /** Known private reference to reconcile if resumed START's commit reply is lost. */
     unconfirmedContinuation?: CustodyUse;
     continuationNotClaimed?: true;
+    observationClosedOnFailure?: boolean;
     firstBookHandoff?: Readonly<{ transfer: FreshPitTransfer; previous: string }>;
     firstBookReservation?: FirstBookReservation;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'> & {
@@ -2071,7 +2074,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         () => [locatorHome(q.snapshot.observation), page.id, work()],
       );
       if (claim) {
-        await closeExact(q, context, true, page.use ?? undefined, cleanup.m, true);
+        // Require the Source retirement receipt before skipping the outer close.
+        page.observationClosedOnFailure = await closeExact(q, context, true, page.use ?? undefined, cleanup.m, true);
         page.use = null;
       }
     } finally {
@@ -6201,7 +6205,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     return {
       failure: (error: unknown) => failure(error, page.m),
-      mayCloseObservationOnFailure: () => page.continuationNotClaimed !== true && page.bookCloseLease === undefined,
+      mayCloseObservationOnFailure: () =>
+        !page.continuationNotClaimed && !page.observationClosedOnFailure && page.bookCloseLease === undefined,
       captureWitness: () => page.captureWitness,
       capture: capturePage,
       captureBookFirstWindow: (plan: PublicCanonicalCaptureInput) => capturePage(plan, 'pit', true),
@@ -6602,7 +6607,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (exhaustion) return exhaustion;
         const q = page.queried;
         const lease = page.bookCloseLease;
-        if (disposal) return (exhaustion = lease ? disposal : disposal.then(() => closeExact(q, context, true)));
+        if (disposal)
+          return (exhaustion = lease
+            ? disposal
+            : disposal.then(async () => {
+                await closeExact(q, context, true);
+              }));
         page.disposed = true;
         const use = page.bookCloseFence ?? page.use;
         page.use = null;
@@ -6626,18 +6636,22 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return (exhaustion = disposal = Promise.resolve());
         }
         return (exhaustion = disposal =
-          closeExact(
-            q,
-            context,
-            true,
-            use ?? undefined,
-            page.m,
-            config.discoveryBookView,
-            page.bookCloseFence ? true : undefined,
-          ).catch(async (error) => {
-            if (use && !page.bookCloseFence) await releaseUse(use, context, page.m);
-            throw error;
-          }));
+          (async () => {
+            try {
+              await closeExact(
+                q,
+                context,
+                true,
+                use ?? undefined,
+                page.m,
+                config.discoveryBookView,
+                page.bookCloseFence ? true : undefined,
+              );
+            } catch (error) {
+              if (use && !page.bookCloseFence) await releaseUse(use, context, page.m);
+              throw error;
+            }
+          })());
       },
       dispose() {
         if (page.busy) return Promise.reject(new ConsumerFailure('observation_lost'));
