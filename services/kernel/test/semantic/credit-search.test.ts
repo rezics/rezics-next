@@ -13,7 +13,7 @@ import { subjectListingSource } from '../../src/library/listing-counts.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
-import { readCreditIndexSnapshot } from '../../src/search/credit-index.ts';
+import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from '../../src/search/credit-index.ts';
 import { assertNativeGenerationActionsVisible } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import type { SearchNativePorts } from '../../src/search/native-ports.ts';
@@ -491,6 +491,67 @@ test.each([
     }
   },
 );
+
+test('native Book index cohort reads fallback credits without projecting that Book twice', async () => {
+  const author = await person('Author outside the empty-credit cohort');
+  const tag = (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Cohort admission tag' } }, 201)).subject
+    .id;
+  const book = {
+    type: 'schema:Book',
+    labels: { en: 'Book with exact cohort facets' },
+    statements: {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+    },
+  };
+  const credited: string = (
+    await ok(
+      '/v1/subjects',
+      {
+        ...book,
+        statements: { ...book.statements, 'schema:author': [statement('schema:author', author.id)] },
+      },
+      201,
+    )
+  ).subject.id;
+  let key = randomUUID();
+  while (subjectTarget(routeKey, accounts.editor, key).route >> 4 === subjectPartition(credited)) key = randomUUID();
+  const clean: string = (await ok('/v1/subjects', book, 201, { 'idempotency-key': `"${key}"` })).subject.id;
+  const ports = composeSearchNativePorts();
+  const independent = createRatedSubjectSource(pool, routeKey, adapter, ports).source;
+  const creditedStock = await readCreditIndexSnapshot(independent, subjectPartition(credited), [credited]);
+  const cleanStock = await readCreditIndexSnapshot(independent, subjectPartition(clean), [clean]);
+  expect(creditedStock.creditSearch?.get(credited)).toMatchObject({
+    state: 'complete',
+    names: [expect.objectContaining({ targetId: author.id })],
+  });
+  const { source } = createRatedSubjectSource(pool, routeKey, adapter, ports);
+  const admit = createBookIndexSourceAdmission(source);
+  const termRequests: { partition: unknown; ids: string[] }[] = [];
+  const snapshots = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, operands, dispatch) {
+        if (sql.includes("'term'::text AS entry_kind")) {
+          const [partition, , requested] = operands;
+          const ids = [credited, clean].filter((id) => String(requested).includes(id));
+          termRequests.push({ partition, ids });
+        }
+        return dispatch();
+      },
+    },
+    async () => {
+      const withCredit = admit(subjectPartition(credited), credited);
+      const withoutCredit = admit(subjectPartition(clean), clean);
+      return Promise.all([withCredit.read(creditedStock.position), withoutCredit.read(cleanStock.position)]);
+    },
+  );
+  expect(snapshots).toEqual([creditedStock, cleanStock]);
+  expect(termRequests).toEqual([
+    { partition: null, ids: [clean] },
+    { partition: subjectPartition(credited), ids: [credited] },
+  ]);
+});
 
 test('native Book index cohort keeps a rated sibling when a credit changes after opening', async () => {
   const tag = (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Cohort tag' } }, 201)).subject.id;

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { jsonParameter } from '../database/json.ts';
-import { emptyBookCreditOpening, emptyCreditSelections } from './credit-search-selection.ts';
+import { emptyBookCreditOpening, emptyCreditSelections, loadReleases } from './credit-search-selection.ts';
 import type { ConceptStatementReader } from '../search/concept-browse-statements.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 export { indexedStatement } from './scope-leaf-selection.ts';
@@ -12,7 +12,6 @@ import {
 } from './subject-source-key-pages.ts';
 import type { Release } from '@rezics/definitions';
 import { relationSource } from './search-relations.ts';
-import { readBaseReleases, readRelease } from './definition-release-read.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   AccessUnavailableError,
@@ -258,8 +257,9 @@ async function readSearchSourceContent(
   rows: readonly SubjectRow[],
   noActiveStatements: boolean,
   statementLimit: number,
-  retainedTerms?: BookTerms,
+  retained?: { terms?: BookTerms; releases?: ReadonlyMap<string, Release> },
 ) {
+  const retainedTerms = retained?.terms;
   const present = rows.map(({ id, route }) => ({ id, route }));
   const factRows = retainedTerms
     ? []
@@ -338,13 +338,9 @@ async function readSearchSourceContent(
   const digests = new Set<string>();
   for (const row of rows) if (row.currentRelease) digests.add(row.currentRelease);
   for (const row of statements) digests.add(row.release);
-  const storedReleases = await readBaseReleases(client, [...digests]);
-  const releases = new Map<string, Release>();
-  // A statement of a Context's own relation type was written with a composed release.
-  for (const digest of digests) {
-    const release = storedReleases.has(digest) ? storedReleases.get(digest) : await readRelease(client, digest);
-    if (release) releases.set(digest, release);
-  }
+  const releases = new Map(retained?.releases);
+  const missingReleases = [...digests].filter((digest) => !releases.has(digest));
+  for (const [digest, release] of await loadReleases(client, missingReleases)) releases.set(digest, release);
 
   const termRows = new Map<string, FactRow[]>();
   for (const row of factRows) {
@@ -464,26 +460,28 @@ export function subjectSource(
           const selected = await readBookIndexCohortHeaders(client, ids);
           if (!selected?.cuts.length) return;
           const { keys, homes, cuts } = selected;
+          const releases = await loadReleases(
+            client,
+            cuts.flatMap(({ work }) => (work.currentRelease ? [work.currentRelease] : [])),
+          );
+          // A Book with active credit keys needs its own rated and credited read.
+          const credits = await emptyCreditSelections(client, null, cuts, releases);
+          if (!credits.size) return;
           const content = await readSearchSourceContent(
             client,
             routeKey,
             null,
-            keys,
-            cuts.map(({ work }) => work),
+            keys.filter(({ id }) => credits.has(id)),
+            cuts.filter(({ work }) => credits.has(work.id)).map(({ work }) => work),
             false,
             BOOK_INDEX_COHORT_STATEMENTS,
+            { releases },
           );
           if ('pending' in content || 'ambiguous' in content) return;
           const visible = new Set(content.subjects.map(({ id }) => id));
-          const credits = await emptyCreditSelections(
-            client,
-            null,
-            cuts.filter(({ work }) => visible.has(work.id)),
-            content.releases,
-          );
+          for (const id of credits.keys()) if (!visible.has(id)) credits.delete(id);
           if (!credits.size) return;
-          const accepted = content.headers.filter(({ id }) => credits.has(id));
-          const relation = await relations.prepare(client, accepted, content.releases, null, false);
+          const relation = await relations.prepare(client, content.headers, content.releases, null, false);
           if (!relation.complete) return;
           // An original that also names a cohort peer needs its independent target check.
           // Another member's source revision must not narrow that target's public identity.
@@ -607,7 +605,7 @@ export function subjectSource(
             rows,
             noActiveStatements,
             CURRENT_STATEMENT_LIMIT,
-            retainedTerms,
+            retainedTerms && { terms: retainedTerms },
           );
           if ('ambiguous' in content) throw new Error('A native Subject home cannot return cohort ambiguity');
           if ('pending' in content)
