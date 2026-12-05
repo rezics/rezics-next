@@ -127,6 +127,7 @@ async function prepareSummaryClose(
   cards: readonly PublishedBookSummary[],
   lookahead?: BookCardLookahead,
   retainedSummary?: SubjectSummaryBatchAuthorizer,
+  onStaleCover?: (original: string) => void,
 ) {
   const cover = nativeContentLifecycle();
   const ids = [
@@ -206,13 +207,17 @@ async function prepareSummaryClose(
       return false;
     if (!(await sameBookSummarySelections(client, selected, changedBooks, changedEditions))) return false;
     const references = await checkBookCardCoversInSnapshot(client, media);
-    if (
-      cards.some(
-        ({ summaryInputs: { media: id, reference } }) =>
-          id && !isDeepStrictEqual(references.get(id) ?? null, reference),
-      )
-    )
-      return false;
+    let coversMatch = true;
+    for (const {
+      original,
+      summaryInputs: { media: id, reference },
+    } of cards) {
+      if (!id || isDeepStrictEqual(references.get(id) ?? null, reference)) continue;
+      if (!onStaleCover) return false;
+      onStaleCover(original);
+      coversMatch = false;
+    }
+    if (!coversMatch) return false;
     const fences = await readFencesInSnapshot(client, [...tuples.values()]);
     const admitted = new Map(fences.map((fence) => [fenceKey(fence), !fence.takenDown]));
     requireAccessDeadline(deps.deadline);
@@ -370,8 +375,11 @@ export function openPublishedBookCards(
   return {
     summaries,
     facts: list.provisional,
-    async prepare(lookahead?: BookCardLookahead) {
-      const [summary, facts] = await Promise.allSettled([prepareSummaryClose(deps, cards, lookahead), list.prepare()]);
+    async prepare(lookahead?: BookCardLookahead, onStaleCover?: (original: string) => void) {
+      const [summary, facts] = await Promise.allSettled([
+        prepareSummaryClose(deps, cards, lookahead, undefined, onStaleCover),
+        list.prepare(),
+      ]);
       if (summary.status === 'rejected') throw summary.reason;
       if (facts.status === 'rejected') throw facts.reason;
       return async (client: AccessClient) => (await summary.value(client)) && (await facts.value(client));

@@ -114,13 +114,24 @@ export async function openPreparedBookCardPage(input: {
       let current: StagedCardPage = prepared.opening;
       let recovered = false;
       let figures: Awaited<ReturnType<typeof readPublicFigureViews>> | undefined;
+      let staleCards: Map<string, BookCardPublication> | undefined;
+      const discard = read.discard;
+      const markStaleCover = discard
+        ? (original: string) => {
+            const publication = prepared.publications.get(original);
+            if (publication) (staleCards ??= new Map()).set(original, publication);
+          }
+        : undefined;
       const close: BookPagePresentationClose = async () => {
         figures = undefined;
+        staleCards = undefined;
         // The rebuilt Summary checks the complete prefix and lookahead on FINAL.
-        const check =
-          lookahead !== undefined && !recovered
-            ? await prepared.opening.prepare({ id: lookahead, changed: restart })
-            : await current.prepare();
+        const check = recovered
+          ? await current.prepare()
+          : await prepared.opening.prepare(
+              lookahead === undefined ? undefined : { id: lookahead, changed: restart },
+              markStaleCover,
+            );
         return async (client, confirmOriginalAnchors, activation) => {
           if (alreadyAdmitted && !candidateClose) return restart();
           await candidateClose?.(client, confirmOriginalAnchors, activation);
@@ -135,19 +146,25 @@ export async function openPreparedBookCardPage(input: {
         };
       };
       close.recover = async () => {
-        const discard = read.discard;
-        // The lookup is optional. A failed cache eviction must leave live reassembly available.
+        // Cover evidence identifies the stale packets. Other failures still use page-wide eviction.
         const evict =
           discard &&
           withBoundedCommandConnection(deps.pool, Math.min(deps.deadline, Date.now() + 50), (client) =>
-            discard(client, prepared.publications),
+            discard(client, staleCards ?? prepared.publications),
           ).catch(() => {});
-        const [{ selection, list }] = await Promise.all([input.readStock(), evict]);
-        if (selection.lookahead !== lookahead || ids.some((id) => selection.summaries.get(id)?.type !== 'schema:Book'))
-          return restart();
-        const prepareSummary = selection.prepareClose;
-        const native = (await list(ids)).nativeClose?.();
-        if (!prepareSummary || !native || ids.some((id) => !native.provisional.get(id))) return restart();
+        const rebuild = async () => {
+          const { selection, list } = await input.readStock();
+          if (
+            selection.lookahead !== lookahead ||
+            ids.some((id) => selection.summaries.get(id)?.type !== 'schema:Book')
+          )
+            return restart();
+          const prepareSummary = selection.prepareClose;
+          const native = (await list(ids)).nativeClose?.();
+          if (!prepareSummary || !native || ids.some((id) => !native.provisional.get(id))) return restart();
+          return { selection, prepareSummary, native };
+        };
+        const [{ selection, prepareSummary, native }] = await Promise.all([rebuild(), evict]);
         current = {
           summaries: selection.summaries,
           facts: native.provisional,

@@ -13,6 +13,7 @@ import {
   prepareBookCardPublicationBundle,
   type BookCardPublication,
 } from '../../src/semantic/book-card-publication.ts';
+import { readPublishedBookCards, warmBookCardPublicationPage } from '../../src/semantic/book-card-publication-store.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';
@@ -619,6 +620,27 @@ test('a Book list opens on the successful summary snapshot and independently clo
       let stockRecovery = 0;
       let allowNativeListClose = true;
       let separateListReads = 0;
+      const readStock = async (limit: number) => {
+        stockRecovery++;
+        return {
+          selection: await readBookPageSummaries(deps, [lookahead, book], {
+            ...options,
+            limit,
+            retainClose: true,
+          }),
+          async list(ids: readonly string[]) {
+            const visit = await prepareListPresentationFacts(deps, ids, options);
+            return allowNativeListClose
+              ? visit
+              : {
+                  async finish() {
+                    separateListReads++;
+                    return visit.finish();
+                  },
+                };
+          },
+        };
+      };
       const openStart = trace.records.length;
       const mounted = await openPreparedBookCardPage({
         deps,
@@ -633,27 +655,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
           );
           return new Map(rows.map(({ original, payload }) => [original, JSON.parse(payload) as BookCardPublication]));
         },
-        async readStock() {
-          stockRecovery++;
-          return {
-            selection: await readBookPageSummaries(deps, [lookahead, book], {
-              ...options,
-              limit: 1,
-              retainClose: true,
-            }),
-            async list(ids) {
-              const visit = await prepareListPresentationFacts(deps, ids, options);
-              return allowNativeListClose
-                ? visit
-                : {
-                    async finish() {
-                      separateListReads++;
-                      return visit.finish();
-                    },
-                  };
-            },
-          };
-        },
+        readStock: () => readStock(1),
       });
       expect(mounted?.selection.lookahead).toBe(book);
       expect(mounted?.selection.summaries.get(book)).toBeNull();
@@ -711,6 +713,66 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect((await readSubjectSummaries(deps, [lookahead], options)).get(lookahead)?.cover?.variants).toEqual([
         { format: 'webp', width: 640 },
       ]);
+
+      const warm = () => warmBookCardPublicationPage(deps, evidence);
+      const both = [lookahead, book];
+      const readStored = () => readPublishedBookCards(f.pool, both, options.languages);
+      const incarnations = async () =>
+        (
+          await f.db.admin.query<{ id: string; incarnation: string }>(
+            `SELECT subject_id::text AS id, incarnation::text FROM semantic.book_card_publication
+             WHERE subject_id=ANY($1::uuid[]) AND published IS NOT NULL`,
+            [both],
+          )
+        ).rows.map(({ id, incarnation }) => [id, incarnation] as const);
+      await warm();
+      const beforeEdit = new Map(await incarnations());
+      expect(beforeEdit.size).toBe(2);
+      const fullRanked = {
+        ...ranked,
+        hits: [
+          ...ranked.hits,
+          {
+            key: { owner: 'semantic', kind: 'schema:Book', route: routeOf(book)!, id: book },
+            summary: { kind: 'subject', value: stockSummaries.get(book)! },
+            labels: { en: 'Native list subject' },
+          },
+        ],
+      } satisfies DiscoveryPage;
+      const mountedBoth = await openPreparedBookCardPage({
+        deps,
+        originals: both,
+        limit: 2,
+        languages: options.languages,
+        read: readPublishedBookCards,
+        readStock: () => readStock(2),
+      });
+      expect(mountedBoth).toBeDefined();
+      const bothStage = mountedBoth!.stage(fullRanked);
+      expect((await variantSize(960, 1440)).rowCount).toBe(1);
+      const staleCover = await bothStage.close();
+      await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, staleCover)).rejects.toBeInstanceOf(
+        BookCardPresentationStale,
+      );
+      await bothStage.close.recover!();
+      const repaired = await bothStage.close();
+      await withBoundedReadOnlyTransaction(f.pool, deps.deadline, repaired);
+      const repairedPage = bothStage.afterFinish(fullRanked);
+      expect(repairedPage.next).toBe(fullRanked.next);
+      expect(repairedPage.hits.map(({ key }) => key.id)).toEqual(both);
+      expect(repairedPage.hits[0]).toMatchObject({
+        summary: { value: { cover: { media: directCover, variants: [{ format: 'webp', width: 960 }] } } },
+      });
+      expect([...(await readStored()).keys()]).toEqual([book]);
+      expect(await incarnations()).toEqual([[book, beforeEdit.get(book)]]);
+      await warm(); // Wrap the sweep cursor.
+      await warm();
+      const afterRepair = new Map(await incarnations());
+      expect(afterRepair.size).toBe(2);
+      expect(afterRepair.get(book)).toBe(beforeEdit.get(book));
+      expect(afterRepair.get(lookahead)).not.toBe(beforeEdit.get(lookahead));
+      expect((await readStored()).get(lookahead)?.summary.cover?.variants).toEqual([{ format: 'webp', width: 960 }]);
+      expect((await variantSize(640, 960)).rowCount).toBe(1);
 
       const changedDuringRecovery = mounted!.stage(ranked);
       const beforeRecovery = await changedDuringRecovery.close();
