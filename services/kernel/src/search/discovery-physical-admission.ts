@@ -7,16 +7,21 @@ export const lockDiscoveryHomeSession = `WITH home AS MATERIALIZED (SELECT pg_ad
 export const lockDiscoveryGenerationTransaction = 'SELECT pg_advisory_xact_lock(hashtextextended($1,0))';
 
 /** Acquire the admitted homes without waiting for writers or expanding generation custody. */
-export async function tryLockDiscoveryHomeSessions(client: Pick<PoolClient, 'query'>, index: string, homes: number[]) {
+export async function tryLockDiscoveryHomeSessions(
+  client: Pick<PoolClient, 'query'>,
+  index: string,
+  homes: number[],
+  allowPartial = false,
+) {
   const { rows } = await client.query<{ homes: number[]; generation: boolean }>(
     `WITH homes AS MATERIALIZED (
        SELECT home,pg_try_advisory_lock(hashtext($1),home) AS locked FROM unnest($2::integer[]) h(home)
      ), admitted AS (
        SELECT ARRAY(SELECT home FROM homes WHERE locked) AS homes
      )
-     SELECT homes,CASE WHEN cardinality(homes)=cardinality($2::integer[])
+     SELECT homes,CASE WHEN cardinality(homes)>0 AND ($3::boolean OR cardinality(homes)=cardinality($2::integer[]))
        THEN pg_try_advisory_lock_shared(hashtextextended($1,0)) ELSE false END AS generation FROM admitted`,
-    [index, homes],
+    [index, homes, allowPartial],
   );
   const acquired = rows[0];
   if (!acquired) throw new Error('Discovery home custody was not observed');
@@ -31,7 +36,7 @@ export async function tryLockDiscoveryHomeSessions(client: Pick<PoolClient, 'que
     );
     return rows[0]?.unlocked === true;
   };
-  if (acquired.generation) return unlock;
+  if (acquired.generation) return { homes: acquired.homes, unlock };
   if (!(await unlock())) throw new Error('Discovery grouped home custody was not released');
   return undefined;
 }

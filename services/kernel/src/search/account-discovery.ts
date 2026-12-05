@@ -498,14 +498,16 @@ export function withDiscoveryTarget<T>(
 
 class DiscoveryBookHomesBusy extends Error {}
 
+type DiscoveryWriterHomes = number | { homes: number[]; allowPartial?: true };
+
 async function withPhysicalDiscoveryTarget<T>(
   pool: Pool,
   search: OpenSearch,
   target: DiscoveryTarget,
-  work: (client: PoolClient, index: string, oneServingCopy: boolean) => Promise<T>,
+  work: (client: PoolClient, index: string, oneServingCopy: boolean, heldHomes?: readonly number[]) => Promise<T>,
   purge: boolean,
   context?: DiscoveryProjectionContext,
-  writerHomes?: number | number[],
+  writerHomes?: DiscoveryWriterHomes,
   servingCopies?: true,
   afterPhysicalCheck?: (client: PoolClient, value: T) => Promise<void>,
 ): Promise<T> {
@@ -515,11 +517,12 @@ async function withPhysicalDiscoveryTarget<T>(
   return withConnection(pool, async (client) => {
     if (context) projectionRemaining(context);
     const values = ordinaryHome === undefined ? [index] : [index, ordinaryHome];
-    let unlockGroup: (() => Promise<boolean>) | undefined;
+    let group: Awaited<ReturnType<typeof tryLockDiscoveryHomeSessions>>;
     try {
       // Queue same-home writers before they acquire shared generation custody. The two-int home
       // keyspace is disjoint from the existing bigint generation fence used by erasure and retirement.
-      if (Array.isArray(writerHomes)) unlockGroup = await tryLockDiscoveryHomeSessions(client, index, writerHomes);
+      if (typeof writerHomes === 'object')
+        group = await tryLockDiscoveryHomeSessions(client, index, writerHomes.homes, writerHomes.allowPartial);
       else
         await client.query(
           ordinaryHome === undefined ? lockDiscoveryGenerationSession : lockDiscoveryHomeSession,
@@ -530,7 +533,7 @@ async function withPhysicalDiscoveryTarget<T>(
       discardConnection(client, error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
-    if (Array.isArray(writerHomes) && !unlockGroup) throw new DiscoveryBookHomesBusy();
+    if (typeof writerHomes === 'object' && !group) throw new DiscoveryBookHomesBusy();
     try {
       if (context) projectionRemaining(context);
       // Both owners observe the admitted allocation under writer custody.
@@ -565,7 +568,7 @@ async function withPhysicalDiscoveryTarget<T>(
         physical.value === undefined ? await matchDiscoveryPhysicalTarget(transport, target) : physical.value;
       if (!matched) throw new DiscoveryPhysicalTargetChangedError();
       if (context) projectionRemaining(context);
-      const value = await work(client, index, matched.oneServingCopy === true);
+      const value = await work(client, index, matched.oneServingCopy === true, group?.homes);
       const current = await matchDiscoveryPhysicalTarget(transport, target, 'current', matched.oneServingCopy);
       if (!current || (matched.oneServingCopy && !current.oneServingCopy))
         throw new DiscoveryPhysicalTargetChangedError();
@@ -574,8 +577,8 @@ async function withPhysicalDiscoveryTarget<T>(
     } finally {
       try {
         if (context) projectionRemaining(context);
-        const unlocked = unlockGroup
-          ? await unlockGroup()
+        const unlocked = group
+          ? await group.unlock()
           : (
               await client.query<{ unlocked: boolean }>(
                 ordinaryHome === undefined
@@ -667,7 +670,7 @@ export function createDiscoveryProjection(options: {
   type RefreshGroup = {
     members: RefreshMember[];
     readback?: Promise<PromiseSettledResult<BookWrites>[] | undefined>;
-    settlement?: Promise<PromiseSettledResult<BookWrites>[] | undefined>;
+    settlement?: Promise<(PromiseSettledResult<BookWrites> | undefined)[] | undefined>;
   };
   const bookRefreshGroups = new WeakMap<Promise<void>, RefreshGroup>();
 
@@ -697,18 +700,24 @@ export function createDiscoveryProjection(options: {
     readback: readonly PromiseSettledResult<BookWrites>[] | undefined,
   ) {
     if (!readback) return undefined;
+    const homes = members.filter((_, index) => readback[index]?.status === 'fulfilled').map(({ home }) => home);
+    if (!homes.length) return [...readback];
     try {
       return await withPhysicalDiscoveryTarget(
         pool,
         search,
         target,
-        async (_client, _index, oneServingCopy) => {
+        async (_client, _index, oneServingCopy, heldHomes) => {
           if (!oneServingCopy) throw new DiscoveryPhysicalTargetChangedError();
-          return [...readback];
+          const held = new Set(heldHomes);
+          return readback.map((result, index) => {
+            // A busy home will reacquire its own custody and read back again.
+            if (result.status === 'rejected' || held.has(members[index]!.home)) return result;
+          });
         },
         false,
         undefined,
-        members.map(({ home }) => home),
+        { homes, allowPartial: true },
         true,
         async (client, results) => {
           // Each original home needs all of its own attempts before advancing its checkpoint.
@@ -721,7 +730,7 @@ export function createDiscoveryProjection(options: {
             }),
           );
           for (const [i, result] of results.entries()) {
-            if (result.status === 'fulfilled' && !settled.has(i))
+            if (result?.status === 'fulfilled' && !settled.has(i))
               results[i] = {
                 status: 'rejected',
                 reason: new SearchUnavailableError('Discovery write intent changed before settlement'),
@@ -731,7 +740,8 @@ export function createDiscoveryProjection(options: {
       );
     } catch (error) {
       // These server errors prove the single settlement statement aborted.
-      if (error instanceof DiscoveryBookHomesBusy || isPostgresTransactionAbort(error)) return undefined;
+      if (error instanceof DiscoveryBookHomesBusy || isPostgresTransactionAbort(error))
+        return readback.map((result) => (result.status === 'rejected' ? result : undefined));
       throw error;
     }
   }
@@ -791,7 +801,7 @@ export function createDiscoveryProjection(options: {
         },
         false,
         undefined,
-        writes.map(({ home }) => home),
+        { homes: writes.map(({ home }) => home) },
         true,
       );
     } catch (error) {

@@ -1,5 +1,7 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { PoolClient } from 'pg';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { fixture } from '../semantic/support/public-filter-source.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -13,7 +15,7 @@ import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { discoveryIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
-test('a Book refresh cohort settles valid homes together and leaves a moved home pending', async () => {
+async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
   const f = await fixture({ isolated: true, bookSearchFacets: true });
   const pool = f.db.pool;
   const q = (statement: string, ...values: unknown[]) => f.db.admin.query(statement, values);
@@ -34,6 +36,7 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
   const parkedHomes = new Set<number>();
   const noRead = async (): Promise<never> => assert.fail('Unexpected owner read');
   const running: Promise<unknown>[] = [];
+  let busyOwner: PoolClient | undefined;
   try {
     const homes = new Set<number>();
     const books: { home: number; id: string; before: string; through: string }[] = [];
@@ -123,20 +126,28 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
           if (ids) {
             assert.equal(request.seq_no_primary_term, true);
             readbacks.push(ids);
-            assert.equal(parkedHomes.size, books.length);
-            const homeLocks = await q(
-              'SELECT home,pg_try_advisory_xact_lock(hashtext($1),home) AS clear FROM unnest($2::integer[]) h(home) ORDER BY home',
-              index,
-              books.map(({ home }) => home),
-            );
-            assert.deepEqual(
-              homeLocks.rows.map(({ clear }) => clear),
-              [true, true, true],
-            );
-            const generation = await q('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS clear', index);
-            assert.equal(generation.rows[0]?.clear, true);
-            readingBack.resolve();
-            await finishReadback.promise;
+            if (ids.length === books.length) {
+              assert.equal(parkedHomes.size, books.length);
+              const homeLocks = await q(
+                'SELECT home,pg_try_advisory_xact_lock(hashtext($1),home) AS clear FROM unnest($2::integer[]) h(home) ORDER BY home',
+                index,
+                books.map(({ home }) => home),
+              );
+              assert.deepEqual(
+                homeLocks.rows.map(({ clear }) => clear),
+                [true, true, true],
+              );
+              const generation = await q('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS clear', index);
+              assert.equal(generation.rows[0]?.clear, true);
+              readingBack.resolve();
+              await finishReadback.promise;
+            } else {
+              assert.equal(mode, 'busy');
+              assert.deepEqual(
+                hits.map(({ _source }) => _source.id),
+                [books[0]!.id],
+              );
+            }
           }
           return {
             status: 200,
@@ -252,13 +263,18 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
     assert.equal((await copies()).rows.filter((copy) => !copy.settled && copy.book_write_attempt).length, 3);
     refresh.resolve();
     await Promise.race([readingBack.promise, settled.then((value) => assert.fail(JSON.stringify(value)))]);
-    const rotated = books[0]!;
-    const updated = await q(
-      'UPDATE search.discovery_copy SET book_write_attempt=gen_random_uuid() WHERE prefix=$1 AND source_id=$2',
-      target.prefix,
-      rotated.id,
-    );
-    assert.equal(updated.rowCount, 1);
+    const delayed = books[0]!;
+    if (mode === 'moved') {
+      const updated = await q(
+        'UPDATE search.discovery_copy SET book_write_attempt=gen_random_uuid() WHERE prefix=$1 AND source_id=$2',
+        target.prefix,
+        delayed.id,
+      );
+      assert.equal(updated.rowCount, 1);
+    } else {
+      busyOwner = await f.db.admin.connect();
+      await busyOwner.query('SELECT pg_advisory_lock(hashtext($1),$2::integer)', [index, delayed.home]);
+    }
     const waiting = await q(
       'SELECT partition_no,position::text FROM core.consumer_checkpoint WHERE consumer=$1 ORDER BY partition_no',
       consumer,
@@ -268,27 +284,55 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
       new Map(books.map(({ home, before }) => [home, before])),
     );
     finishReadback.resolve();
+    if (busyOwner) {
+      const timeout = new AbortController();
+      try {
+        await Promise.race([
+          Promise.all(running.slice(1)),
+          delay(5_000, undefined, { signal: timeout.signal }).then(() =>
+            assert.fail('Independent homes stayed blocked'),
+          ),
+        ]);
+      } finally {
+        timeout.abort();
+      }
+      const pending = await q(
+        'SELECT position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
+        delayed.home,
+        consumer,
+      );
+      assert.equal(pending.rows[0]?.position, delayed.before);
+      assert.equal(copySettlements, 1);
+      assert.deepEqual(
+        readbacks.map((ids) => ids.length),
+        [3],
+      );
+      await busyOwner.query('SELECT pg_advisory_unlock(hashtext($1),$2::integer)', [index, delayed.home]);
+      busyOwner.release();
+      busyOwner = undefined;
+    }
     const outcomes = await settled;
     assert.deepEqual(
       outcomes.map(({ status }) => status),
-      ['rejected', 'fulfilled', 'fulfilled'],
+      [mode === 'moved' ? 'rejected' : 'fulfilled', 'fulfilled', 'fulfilled'],
     );
-    assert.match(
-      String((outcomes[0] as PromiseRejectedResult).reason),
-      /(?:intent|Book copy) changed before settlement/,
-    );
+    if (mode === 'moved')
+      assert.match(
+        String((outcomes[0] as PromiseRejectedResult).reason),
+        /(?:intent|Book copy) changed before settlement/,
+      );
     for (const book of books) {
       const checkpoint = await q(
         'SELECT position::text FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2',
         book.home,
         consumer,
       );
-      assert.equal(checkpoint.rows[0]?.position, book === rotated ? book.before : book.through);
+      assert.equal(checkpoint.rows[0]?.position, mode === 'moved' && book === delayed ? book.before : book.through);
     }
     const finalCopies = new Map((await copies()).rows.map((copy) => [copy.source_id, copy]));
     assert.deepEqual(
       books.map(({ id }) => finalCopies.get(id)?.settled),
-      [false, true, true],
+      [mode === 'busy', true, true],
     );
     const persisted = finalCopies.get(books[1]!.id)!;
     const matching = [...stored.values()].find((hit) => hit._source.id === books[1]!.id)!;
@@ -296,18 +340,26 @@ test('a Book refresh cohort settles valid homes together and leaves a moved home
       [persisted.sequence, persisted.term, persisted.uuid, persisted.allocation],
       [matching._seq_no, matching._primary_term, target.uuid, target.incarnation],
     );
-    assert.deepEqual([finalCopies.get(books[0]!.id)?.sequence, finalCopies.get(books[2]!.id)?.sequence], [null, null]);
+    if (mode === 'moved') assert.equal(finalCopies.get(delayed.id)?.sequence, null);
+    assert.equal(finalCopies.get(books[2]!.id)?.sequence, null);
     assert.equal(refreshes, 1);
     assert.deepEqual(
       readbacks.map((ids) => ids.length),
-      [3],
+      mode === 'moved' ? [3] : [3, 1],
     );
-    assert.equal(copySettlements, 1, 'verified homes use one native copy settlement statement');
+    assert.equal(copySettlements, mode === 'moved' ? 1 : 2, 'verified homes share the first native copy settlement');
   } finally {
+    // Release the writer even if the independent homes failed to move.
+    busyOwner?.release(true);
     parked.resolve();
     refresh.resolve();
     finishReadback.resolve();
     await Promise.allSettled(running);
     await f.close();
   }
-});
+}
+
+test.each(['moved', 'busy'] as const)(
+  'a Book refresh cohort settles valid homes together with a %s home',
+  exerciseBookRefreshCohort,
+);
