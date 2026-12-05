@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
+import { createHash } from 'node:crypto';
+import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
 import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
@@ -84,4 +86,58 @@ test('Book journey rejects generic pages, reopened cursors, stale evidence and s
   assert(!matchesBookJourneyPage({ ...lastPage, hits: [{ ...hit(second), matchEvidence: null }] }, [second], true));
   assert(!matchesBookJourneyPage({ ...lastPage, hits: [hit(second), hit(first)] }, [first, second], true));
   assert.equal(bookJourneyEvidenceText(firstPage.hits[0]), '[["title","en","The open book",[[4,8]]]]');
+});
+
+const expected = { cases: [{ tag, minimumWordCount: 100_000, text: bookCase.text, first: [first], second: [second] }] };
+
+test('reference capture follows the exact cursor and freezes presentation bytes against expected IDs', async () => {
+  const requests = [];
+  const responseBytes = JSON.stringify(
+    { subject: { id: second, type: 'schema:Book', labels: { en: 'A readable book' } }, summary: null, related: {} },
+    null,
+    2,
+  );
+  const replies = [
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'exact-next' }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
+    new Response(responseBytes),
+  ];
+  const frozen = await captureBookJourneyFixture('http://reference.test', expected, async (url, options) => {
+    requests.push({ path: url.pathname, ...options });
+    return replies.shift();
+  });
+  assert.deepEqual(
+    requests.map(({ path }) => path),
+    ['/v1/subjects:search', '/v1/subjects:search', '/v1/subjects/' + second],
+  );
+  assert.deepEqual(JSON.parse(requests[1].body), { ...JSON.parse(requests[0].body), cursor: 'exact-next' });
+  assert.deepEqual(requests[2].headers, { 'Accept-Language': 'zh-Hant,en' });
+  assert.equal(frozen.cases[0].detailSha256, createHash('sha256').update(responseBytes).digest('hex'));
+  const evidence = createHash('sha256')
+    .update(bookJourneyEvidenceText(hit(first)))
+    .digest('hex');
+  assert.deepEqual(frozen.cases[0].evidenceSha256, { [first]: evidence, [second]: evidence });
+  assert(!JSON.stringify(frozen).includes('exact-next'));
+});
+
+test('reference capture cannot bless a different order or a partial Detail representation', async () => {
+  let sent = 0;
+  await assert.rejects(
+    () =>
+      captureBookJourneyFixture('http://reference.test', expected, async () => {
+        sent++;
+        return Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: 'another' });
+      }),
+    /differs from its expected first page/,
+  );
+  assert.equal(sent, 1);
+  const replies = [
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'exact-next' }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
+    Response.json({ subject: { id: second, type: 'schema:Book', labels: { en: 'A readable book' } } }),
+  ];
+  await assert.rejects(
+    () => captureBookJourneyFixture('http://reference.test', expected, async () => replies.shift()),
+    /failed the readable representation check/,
+  );
 });

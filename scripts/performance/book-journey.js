@@ -6,10 +6,10 @@ const countProperty = 'schema:wordCount';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const sha256Hex = /^[0-9a-f]{64}$/;
 
-export function validateBookJourneyFixture(fixture) {
+export function validateBookJourneyCases(fixture) {
   if (!Array.isArray(fixture?.cases) || fixture.cases.length === 0) throw new Error('Book journey requires cases');
   for (const row of fixture.cases) {
-    const { tag, minimumWordCount, text, first, second, detailSha256, evidenceSha256 } = row ?? {};
+    const { tag, minimumWordCount, text, first, second } = row ?? {};
     if (typeof tag !== 'string' || !uuid.test(tag) || !Number.isSafeInteger(minimumWordCount) || minimumWordCount < 0)
       throw new Error('Book journey cases require a tag and a minimum word count');
     if (
@@ -20,14 +20,21 @@ export function validateBookJourneyFixture(fixture) {
       first.length < 1 ||
       first.length > 10 ||
       second.length < 1 ||
-      second.length > first.length ||
-      typeof detailSha256 !== 'string' ||
-      !sha256Hex.test(detailSha256)
+      second.length > first.length
     )
-      throw new Error('Book journey cases require title text, two nonempty pages and a full Detail digest');
+      throw new Error('Book journey cases require title text and two nonempty pages');
     const ids = [...first, ...second];
     if (ids.some((id) => typeof id !== 'string' || !uuid.test(id)) || new Set(ids).size !== ids.length)
       throw new Error('Book journey pages require distinct expected Book IDs');
+  }
+  return fixture.cases;
+}
+
+export function validateBookJourneyFixture(fixture) {
+  for (const { first, second, detailSha256, evidenceSha256 } of validateBookJourneyCases(fixture)) {
+    if (typeof detailSha256 !== 'string' || !sha256Hex.test(detailSha256))
+      throw new Error('Book journey requires a full Detail digest');
+    const ids = [...first, ...second];
     if (
       !evidenceSha256 ||
       Object.keys(evidenceSha256).length !== ids.length ||

@@ -264,6 +264,26 @@ The fixture contains a `cases` array. Each entry has the following fields:
   Use the compact JSON from `bookJourneyEvidenceText`, which preserves the order of fields,
   languages, text and highlight spans while excluding observational positions.
 
+For a controlled catalogue, establish the ordered IDs from the seed manifest before using Search.
+Within each case, use a title term that generated Create labels never use. Give eligible Books the
+same indexed scoring fields on one shard so changes in corpus statistics keep their scores tied.
+Place them in the serving ID tie order. Seed otherwise matching Books with a wrong tag, too few
+words and an absent count. A corpus with different scoring inputs needs an independent reference
+that covers its possible scoring changes during the mixed window.
+
+On the verified reference deployment, supply those cases with `tag`, `minimumWordCount`, `text`,
+`first` and `second`. Keep the reference catalogue quiet during this capture.
+
+```sh
+node scripts/performance/book-journey-fixture.mjs "$REFERENCE_ORIGIN" "$EXPECTED_BOOK_CASES" \
+  > "$FROZEN_BOOK_JOURNEY_FIXTURE.new" &&
+  mv -- "$FROZEN_BOOK_JOURNEY_FIXTURE.new" "$FROZEN_BOOK_JOURNEY_FIXTURE" &&
+  sha256sum "$FROZEN_BOOK_JOURNEY_FIXTURE"
+```
+
+The capture follows the real continuation, requires current Book disclosure and checks the full
+anonymous Detail representation. It exits on any order, membership or representation mismatch.
+
 This profile schedules fifteen Detail reads, three Search journeys and two Creates per twenty
 arrivals. A Search journey counts once after both ranked pages pass native Book disclosure,
 exact order and current match evidence, and the visitor can open the expected complete Detail.
