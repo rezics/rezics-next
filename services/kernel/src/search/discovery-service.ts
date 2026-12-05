@@ -520,6 +520,14 @@ function executeDiscoverySearch(
           observed: ReturnType<DiscoveryConfiguration['asOf']>;
         }>
       | undefined;
+    const observeBookFreshness = (
+      { physicalTarget, incarnation }: { physicalTarget: string; incarnation: string },
+      read: () => ReturnType<DiscoveryConfiguration['asOf']>,
+    ) => {
+      const observed = withRequestDeadline(context.deadline, async () => read());
+      bookFreshness = { physicalTarget, incarnation, observed };
+      void observed.catch(() => {});
+    };
     const knownOmissions = registry.omittedKinds ?? [];
     const omittedObservation =
       observeOmittedKinds && withRequestDeadline(context.deadline, async () => observeOmittedKinds());
@@ -873,6 +881,9 @@ function executeDiscoverySearch(
           exhausted = paged.exhausted;
         }
         if (terminal) {
+          // Freshness is presentation evidence for this physical window.
+          // Current native disclosure still closes the projected page.
+          if (terminalBook) observeBookFreshness(terminalBook, () => config.terminalAsOf!(terminalBook));
           if (resumeBook)
             for (const { key } of terminal.hits.slice(0, resumeBook.consumed)) seen.add(predicateIdentity(key));
           const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
@@ -931,10 +942,7 @@ function executeDiscoverySearch(
               // Presentation evidence can run during current owner work.
               // FINAL still authorizes the exact ranked window after projection.
               const ranked = queried;
-              const { physicalTarget, incarnation } = ranked.consumer;
-              const observed = withRequestDeadline(context.deadline, async () => config.asOf(ranked));
-              bookFreshness = { physicalTarget, incarnation, observed };
-              void observed.catch(() => {});
+              observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
             }
             const inSpace = new Set<string>();
             if (spacePopulation) {
@@ -1189,15 +1197,15 @@ function executeDiscoverySearch(
           });
           const omitted = omittedObservation ? await omittedObservation : knownOmissions;
           const registryDigest = checkedRegistryDigest ?? digestRegistry(omitted);
+          const physical = terminal ?? queried.consumer;
           if (
             bookFreshness &&
-            (bookFreshness.physicalTarget !== queried.consumer.physicalTarget ||
-              bookFreshness.incarnation !== queried.consumer.incarnation)
+            (bookFreshness.physicalTarget !== physical.physicalTarget ||
+              bookFreshness.incarnation !== physical.incarnation)
           )
             throw new ProblemError('search_restart_required');
-          const observed = terminal
-            ? await config.terminalAsOf!(terminal)
-            : await (bookFreshness?.observed ?? config.asOf(queried));
+          const observed = await (bookFreshness?.observed ??
+            (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({

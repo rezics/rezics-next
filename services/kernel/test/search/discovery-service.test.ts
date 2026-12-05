@@ -9,6 +9,7 @@ import type { PublicDiscoveryConsumerOperations } from '../../src/search/public-
 import { installPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
 import { admitDiscoveryPage, discoveryHttpPage } from '../../src/search/discovery-http.ts';
 import type { MixedDiscoveryRequest } from '../../src/search/discovery-request.ts';
+import type { SubjectSource } from '../../src/search/source.ts';
 
 // Lifecycle regressions, authored without running the deferred native campaign. The
 // installed opener is an explicit unit double; it is not Source population evidence.
@@ -30,7 +31,7 @@ const cost = {
   frontierWrites: 0,
 };
 
-function fixture(withCandidate = false, bookPit = false) {
+function fixture(withCandidate = false, bookPit = false, readBooks: SubjectSource['read'] = unused) {
   const calls: string[] = [];
   const finalDispositions: ('close-exhausted' | 'keep-cursor' | undefined)[] = [];
   const readActors: Array<DiscoveryReadContext['actor']> = [];
@@ -121,7 +122,7 @@ function fixture(withCandidate = false, bookPit = false) {
   const registry = createDiscoveryRegistry({
     release: bundledRelease,
     semantic: {
-      source: { read: unused, count: unused },
+      source: { read: readBooks, count: unused },
       hydrate: unused,
       icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
     },
@@ -209,6 +210,7 @@ function fixture(withCandidate = false, bookPit = false) {
   return {
     calls,
     finalDispositions,
+    consumer,
     readActors,
     context,
     config,
@@ -367,6 +369,88 @@ test('an early Book freshness failure withholds the page and drains the original
   expect(f.calls).toEqual(['open', 'capture', 'query', 'as-of', 'consume', 'dispose', 'close-observation']);
   expect(f.finalDispositions).toEqual([]);
 });
+
+test.each(['current', 'unavailable', 'replaced'] as const)(
+  'a ranked Book starts the pinned freshness read before owner selection when it is %s',
+  async (outcome) => {
+    const ownerStarted = Promise.withResolvers<void>();
+    const releaseOwner = Promise.withResolvers<void>();
+    const observation = Promise.withResolvers<string>();
+    const f = fixture(false, true, async (partition) => {
+      f.calls.push('book-owner-start');
+      ownerStarted.resolve();
+      await releaseOwner.promise;
+      f.calls.push('book-owner-end');
+      return { partition, position: 7n, subjects: [] };
+    });
+    const { physicalTarget, incarnation } = f.consumer;
+    let replaceIncarnation = () => {};
+    const search = createDiscoverySearch({
+      ...f.config,
+      currentTextMatches: async () => true,
+      async readBookRankWindow() {
+        f.calls.push('book-ranked');
+        const window = {
+          hits: [
+            {
+              key: { ...key, owner: 'semantic' as const, kind: 'schema:Book' },
+              index: physicalTarget,
+              sourcePosition: '7',
+              revision: '3',
+              matched: [],
+              sort: [],
+            },
+          ],
+          bookTerms: new Map(),
+          consumer: f.consumer,
+          physicalTarget,
+          incarnation,
+          retain() {
+            throw new Error('Unexpected continuation for an exhausted window');
+          },
+          async finishBook() {
+            f.calls.push('book-final');
+          },
+        };
+        replaceIncarnation = () => {
+          window.incarnation = 'replacement';
+        };
+        return window;
+      },
+      async terminalAsOf(target) {
+        expect(target).toMatchObject({ physicalTarget, incarnation });
+        f.calls.push('as-of');
+        return observation.promise;
+      },
+    });
+    const pending = search('anonymous', f.request, f.context);
+    try {
+      await Promise.race([ownerStarted.promise, pending]);
+      expect(f.calls.slice(0, 4)).toEqual(['open', 'book-ranked', 'as-of', 'book-owner-start']);
+      releaseOwner.resolve();
+      if (outcome === 'replaced') replaceIncarnation();
+      if (outcome === 'unavailable') {
+        observation.reject(new Error('Freshness observation unavailable'));
+        await expect(pending).rejects.toMatchObject({ code: 'index_not_ready' });
+        expect(f.calls).not.toContain('book-final');
+      } else if (outcome === 'current') {
+        observation.resolve('2026-11-02T00:00:00.000Z');
+        expect((await pending).as_of).toBe('2026-11-02T00:00:00.000Z');
+        expect(f.calls.indexOf('book-final')).toBeGreaterThan(f.calls.indexOf('book-owner-end'));
+      } else {
+        observation.resolve('2026-11-02T00:00:00.000Z');
+        await expect(pending).rejects.toMatchObject({ code: 'search_restart_required' });
+        expect(f.calls).not.toContain('book-final');
+      }
+      expect(f.calls.filter((call) => call === 'as-of')).toHaveLength(1);
+      expect(f.calls.at(-1)).toBe('dispose');
+    } finally {
+      releaseOwner.resolve();
+      observation.resolve('2026-11-02T00:00:00.000Z');
+      await Promise.allSettled([pending]);
+    }
+  },
+);
 
 test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {
   const f = fixture(false, true);
