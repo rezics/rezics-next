@@ -168,14 +168,14 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     return (proof, registration) => checkDiscoveryShardCheckpoint(copy, proof, registration, checkpoint).current;
   };
 
-  expect(await publishDiscoveryBookView(client, next, named, open)).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open)).toBe('waiting');
   expect(identitiesLocked).toEqual([discoveryIndexName(next.prefix, 2)]);
   expect(writes).toEqual([]);
   expect(stored.generation).toBe(1);
 
   position = 29;
   sourceHead = 10;
-  expect(await publishDiscoveryBookView(client, next, named, open)).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open)).toBe('waiting');
   expect(writes).toEqual([]);
 
   sourceHead = 11;
@@ -185,7 +185,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     'superseded',
   );
   expect(writes).toEqual([]);
-  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe('changed');
   expect(identitiesLocked.slice(-2)).toEqual([discoveryIndexName(next.prefix, 2), discoveryIndexName(old.prefix, 1)]);
   expect(writes).toEqual([
     [
@@ -206,15 +206,15 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
       sourceRanges,
     ],
   ]);
-  expect(await publishDiscoveryBookView(client, old, named, open)).toBe(false);
+  expect(await publishDiscoveryBookView(client, old, named, open)).toBe('waiting');
   expect(engineReads).toEqual([2, 2, 2, 2]);
 
   sourceReceipt = 'restored-receipt';
   // Model a settled write followed by a quiet reader interval on the same allocation.
   // Its checkpoint is newer than the original repair checkpoint.
   position++;
-  expect(await publishDiscoveryBookView(client, next, named, open)).toBe(true);
-  expect(await publishDiscoveryBookView(client, next, named, open, { ...renewal, bootstrap: 'other' })).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open)).toBe('current');
+  expect(await publishDiscoveryBookView(client, next, named, open, { ...renewal, bootstrap: 'other' })).toBe('waiting');
   expect(engineReads).toEqual([2, 2, 2, 2]);
   for (const stale of [
     { ...settled, bootstrap: 'sibling' },
@@ -225,8 +225,10 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(engineReads).toEqual([2, 2, 2, 2]);
   // A temporarily unavailable original cannot be reinstalled by an old or a newly settled sibling.
   original = false;
-  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(false);
-  expect(await publishDiscoveryBookView(client, next, named, open, { ...settled, bootstrap: 'sibling' })).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe('waiting');
+  expect(await publishDiscoveryBookView(client, next, named, open, { ...settled, bootstrap: 'sibling' })).toBe(
+    'waiting',
+  );
   expect(writes).toHaveLength(1);
   expect(renewals).toEqual([]);
   expect(engineReads).toEqual([2, 2, 2, 2]);
@@ -237,17 +239,17 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(await readTerminalPhysicalCut(engine, index, work, opening)).toEqual(opening);
   const advancedCheckpoint = await observeDiscoveryShardCheckpoint(engine, next);
   expect(checkDiscoveryShardCheckpoint(next, repairProof, named, advancedCheckpoint).current).toBe(false);
-  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe('waiting');
   expect(renewals).toEqual([]);
 
   position = 29;
-  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe('changed');
   expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt', ...writes[0]!.slice(10)]]);
-  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe('current');
   expect(renewals).toHaveLength(1);
 
   sourceRanges = Buffer.alloc(2048, 2);
-  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe('changed');
   expect(renewals).toHaveLength(2);
   expect(renewals[1]!.at(-1)).toEqual(sourceRanges);
   expect(writes).toHaveLength(1);
@@ -257,12 +259,14 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   let allowRank = true;
   const pool = {
     async connect() {
+      const before = { stored, storedReceipt, storedLineage, storedRanges };
       return {
         release() {},
         async query(query: string | QueryConfig, params?: unknown[]) {
           const sql = typeof query === 'string' ? query : query.text;
           if (sql === 'COMMIT') {
             rankOrder.push(commitTag);
+            if (commitTag === 'ROLLBACK') ({ stored, storedReceipt, storedLineage, storedRanges } = before);
             return { command: commitTag, rows: [] };
           }
           if (sql === 'BEGIN' || sql === 'ROLLBACK') return { command: sql, rows: [] };
@@ -287,6 +291,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   };
   const publish = (exact?: typeof renewal) =>
     publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, exact, reserve);
+  sourceRanges = Buffer.alloc(2048, 3);
   await expect(publish(renewal)).rejects.toThrow('Discovery Book view publication did not commit');
   expect(rankOrder.splice(0)).toEqual([
     'SAVEPOINT book_rank_reservation',
@@ -294,14 +299,15 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     'RELEASE SAVEPOINT book_rank_reservation',
     'ROLLBACK',
   ]);
+  expect(storedRanges).not.toEqual(sourceRanges);
   commitTag = 'COMMIT';
-  expect(await publish()).toMatchObject({ published: true, rank: undefined });
+  expect(await publish()).toMatchObject({ published: true, changed: false, rank: undefined });
   expect(rankOrder.splice(0)).toEqual(['COMMIT']);
   position++;
-  expect(await publish(renewal)).toMatchObject({ published: false, rank: undefined });
+  expect(await publish(renewal)).toMatchObject({ published: false, changed: false, rank: undefined });
   expect(rankOrder.splice(0)).toEqual(['COMMIT']);
   position--;
-  expect(await publish(renewal)).toMatchObject({ published: true, rank: 'original-book-grant' });
+  expect(await publish(renewal)).toMatchObject({ published: true, changed: true, rank: 'original-book-grant' });
   expect(rankOrder.splice(0)).toEqual([
     'SAVEPOINT book_rank_reservation',
     'reserve',
@@ -309,7 +315,16 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     'COMMIT',
   ]);
   allowRank = false;
-  expect(await publish(renewal)).toMatchObject({ published: true, rank: undefined });
+  expect(await publish(renewal)).toMatchObject({ published: true, changed: false, rank: undefined });
+  expect(rankOrder.splice(0)).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'reserve',
+    'ROLLBACK TO SAVEPOINT book_rank_reservation',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'COMMIT',
+  ]);
+  sourceRanges = Buffer.alloc(2048, 4);
+  expect(await publish(renewal)).toMatchObject({ published: true, changed: true, rank: undefined });
   expect(rankOrder.splice(0)).toEqual([
     'SAVEPOINT book_rank_reservation',
     'reserve',
@@ -325,7 +340,29 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
       allowRank = true;
       return reserve(...input);
     }),
-  ).toMatchObject({ published: true, rank: 'original-book-grant' });
+  ).toMatchObject({ published: true, changed: true, rank: 'original-book-grant' });
+  expect(rankOrder.splice(0)).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'reserve',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'COMMIT',
+  ]);
+  stored = { ...old, release_head: 10 };
+  expect(
+    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, async () => undefined),
+  ).toMatchObject({
+    published: true,
+    changed: true,
+    rank: undefined,
+  });
+  expect(rankOrder.splice(0)).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'COMMIT',
+  ]);
+  expect(
+    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, undefined, reserve, true),
+  ).toMatchObject({ published: true, changed: false, rank: 'original-book-grant' });
   expect(rankOrder).toEqual([
     'SAVEPOINT book_rank_reservation',
     'reserve',

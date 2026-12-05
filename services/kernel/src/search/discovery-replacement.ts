@@ -20,6 +20,7 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
 type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
+type BookViewWrite = 'waiting' | 'superseded' | 'current' | 'changed';
 type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
 export type BookRankPublicationProof = Pick<
   BookViewPublishedProof,
@@ -176,7 +177,7 @@ async function lockCurrentDiscoveryPhysicalWriter(
 
 const discoveryPrivacyRevision = '(SELECT coalesce(sum(revision),0)::text FROM search.discovery_privacy_revision)';
 
-/** Move only the Book pointer under the physical, release and receiver fences of the copy. */
+/** Report whether the Book pointer was written or confirmed under the live copy fences. */
 export async function publishDiscoveryBookView(
   client: PoolClient,
   target: ReplacementCopy,
@@ -186,8 +187,8 @@ export async function publishDiscoveryBookView(
   confirmRank?: ReserveBookRank<void>,
   rankOnly = false,
   readRankProof?: ReadBookRankProof,
-): Promise<boolean | 'superseded'> {
-  const obsolete = pin?.settledRegistration === undefined ? false : 'superseded';
+): Promise<BookViewWrite> {
+  const obsolete = pin?.settledRegistration === undefined ? 'waiting' : 'superseded';
   await lockDiscoveryReplacement(client, target.prefix);
   const {
     rows: [previous],
@@ -228,23 +229,23 @@ export async function publishDiscoveryBookView(
          search.discovery_book_view_bound(g.prefix,g.generation,g.index_uuid,g.incarnation))) FOR SHARE`,
     [target.prefix, target.generation, target.uuid, target.incarnation],
   );
-  if (eligible.rowCount !== 1) return false;
+  if (eligible.rowCount !== 1) return 'waiting';
   const {
     rows: [release],
   } = await client.query<{ head: number; digest: string }>(
     'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
   );
-  if (!release || (previous && previous.release_head > release.head)) return false;
+  if (!release || (previous && previous.release_head > release.head)) return 'waiting';
   const selected = previous?.generation === target.generation && previous.release_head === release.head;
   const original = selected && previous.definition === named.definition && previous.original;
-  if (rankOnly && (!original || previous.registration !== named.registration)) return false;
-  if (pin && release.head !== pin.releaseHead) return false;
+  if (rankOnly && (!original || previous.registration !== named.registration)) return 'waiting';
+  if (pin && release.head !== pin.releaseHead) return 'waiting';
   if (pin && release.digest !== pin.releaseDigest) return obsolete;
   if (pin?.settledRegistration !== undefined) {
     if (pin.settledRegistration !== named.registration) return 'superseded';
     // The ordinary publisher owns replacement of an unavailable same-release original.
     // A settlement may only renew it, preserving withdrawals while its proof is missing.
-    if (selected && !original) return previous.original ? 'superseded' : false;
+    if (selected && !original) return previous.original ? 'superseded' : 'waiting';
   }
   const renewal = pin?.settledRegistration !== undefined && !selected ? undefined : pin;
   if (renewal) {
@@ -256,10 +257,10 @@ export async function publishDiscoveryBookView(
       previous.bootstrap !== renewal.bootstrap
     )
       return obsolete;
-  } else if (original && !rankOnly) return true;
+  } else if (original && !rankOnly) return 'current';
 
   const index = discoveryIndexName(target.prefix, target.generation);
-  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
+  if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return 'waiting';
   const check = await openCheckpoint(target);
   await lockDefinitionActivation(client, 'read');
   if (
@@ -267,10 +268,10 @@ export async function publishDiscoveryBookView(
     !(await lockDiscoveryReceiverSnapshot(client, named.registration)) ||
     !(await lockDiscoveryPlacementSnapshot(client, target, named))
   )
-    return false;
-  const finish = async (published: boolean, proof: BookRankPublicationProof) => {
-    if (published && confirmRank) await confirmRank(client, { target, named, published: proof });
-    return published;
+    return 'waiting';
+  const finish = async (result: 'changed' | 'current', proof: BookRankPublicationProof) => {
+    await confirmRank?.(client, { target, named, published: proof });
+    return result;
   };
   const rankMatches = (proof: BookRankPublicationProof) =>
     previous?.release_digest === proof.release_digest &&
@@ -280,15 +281,15 @@ export async function publishDiscoveryBookView(
     previous.receiver_receipt === proof.receiver_receipt;
   if (rankOnly && readRankProof) {
     const retained = await readRankProof(client);
-    if (retained && rankMatches(retained) && check(retained, named)) return finish(true, retained);
+    if (retained && rankMatches(retained) && check(retained, named)) return finish('current', retained);
   }
 
   const proof = await readDiscoveryCandidateCoverage(client, target, named, 'publish-book-view');
-  if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? false : obsolete;
+  if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? 'waiting' : obsolete;
   if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
-    return false;
+    return 'waiting';
   // The supplemental rank turn cannot replace or renew the ordinary pointer.
-  if (rankOnly) return finish(rankMatches(proof), proof);
+  if (rankOnly) return rankMatches(proof) ? finish('current', proof) : 'waiting';
   const privacy = [
     proof.privacy_baseline_clock ?? null,
     proof.privacy_baseline_continuity ?? null,
@@ -301,7 +302,7 @@ export async function publishDiscoveryBookView(
       (previous.privacy_head_lineage ?? null) === privacy[2] &&
       isDeepStrictEqual(previous.privacy_head_ranges ?? null, privacy[3])
     )
-      return finish(true, proof);
+      return finish('current', proof);
     const renewed = await client.query(
       `UPDATE search.discovery_book_view v SET receiver_receipt=$10,
          withdrawal_generation=CASE WHEN v.receiver_receipt=$10 THEN v.withdrawal_generation END,
@@ -327,7 +328,7 @@ export async function publishDiscoveryBookView(
         ...privacy,
       ],
     );
-    return finish(renewed.rowCount === 1, proof);
+    return renewed.rowCount === 1 ? finish('changed', proof) : 'waiting';
   }
   // The previous copy can receive updates during the candidate check.
   if (
@@ -335,7 +336,7 @@ export async function publishDiscoveryBookView(
     previous.generation !== target.generation &&
     !(await tryLockDiscoveryPhysicalWriter(client, discoveryIndexName(target.prefix, previous.generation)))
   )
-    return false;
+    return 'waiting';
   const stored = await client.query(
     `INSERT INTO search.discovery_book_view
        (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt,
@@ -370,7 +371,7 @@ export async function publishDiscoveryBookView(
       ...privacy,
     ],
   );
-  return finish(stored.rowCount === 1, proof);
+  return stored.rowCount === 1 ? finish('changed', proof) : 'waiting';
 }
 
 /** Keep checkpoint repair and rank reservations private until publication commits. */
@@ -425,7 +426,13 @@ export function publishBookViewAtCheckpoint<Rank = never>(
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
           throw new SearchUnavailableError('Discovery Book view publication did not commit');
-        return { published: result === true, superseded: result === 'superseded', repair, rank };
+        return {
+          published: result === 'changed' || result === 'current',
+          changed: result === 'changed',
+          superseded: result === 'superseded',
+          repair,
+          rank,
+        };
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;

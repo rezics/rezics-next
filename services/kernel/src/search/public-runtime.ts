@@ -833,7 +833,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             () => {},
           );
         }
-        const { published, repair, superseded, rank } = await publishBookViewAtCheckpoint(
+        const { published, changed, repair, superseded, rank } = await publishBookViewAtCheckpoint(
           config.pool,
           requestSearch(context),
           scope,
@@ -849,8 +849,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         );
         if (superseded) return { status: 'superseded' };
         if (published) {
-          // Wake only for a newly committed reservation. Routine publication observations keep the backoff.
-          if (rank) publisher?.wake();
+          // A new view may have committed before receiver capture was ready.
+          if (changed || rank) publisher?.wake();
           return { status: 'published' };
         }
         if (repair) return { status: 'repair', job: repair };
