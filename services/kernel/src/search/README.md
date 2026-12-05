@@ -2297,6 +2297,17 @@ over the exact admitted request and native response bytes. Authenticated fencing
 original grant and its reader leases. Search still owns the current Source and disclosure proofs, durable
 window adoption, and retirement of the published entitlement.
 
+The Book rank grant ledger binds a reservation to the published Book copy, current writer revision,
+scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
+initial issuance path requires an empty erasure history. Search ACK checks the ledger independently
+of worker progress, including reservations whose activation response was lost. The receiver's
+original signed fence token and drained receipt settle custody. Expiry prevents new admissions but
+does not settle an existing reader. The default worker can serve Book through the ordinary PIT path.
+The trusted Search receiver client verifies receipt signatures before handing them to the ledger.
+After the first grant, schema changes preserve the ledger and issuer epoch through forward migrations.
+Enabling shared grants requires affinity to the exact receiver, recovery of old-process custody and
+an independently qualified scorer before issuing against a post-erasure Discovery copy.
+
 Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
 Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
 then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can

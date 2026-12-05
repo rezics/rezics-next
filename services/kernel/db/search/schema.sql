@@ -81,6 +81,23 @@ END $$;
 
 
 --
+-- Name: advance_book_rank_erasure_revision(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.advance_book_rank_erasure_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE search.book_rank_admission SET erasure_revision=erasure_revision+1
+    WHERE singleton AND (erasure_revision=0 OR epoch>0);
+  IF NOT FOUND AND NOT EXISTS (SELECT FROM search.book_rank_admission WHERE singleton) THEN
+    RAISE EXCEPTION 'Book rank admission is missing' USING ERRCODE='23514';
+  END IF;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: advance_discovery_book_rank(text, integer, boolean); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -404,6 +421,64 @@ SELECT search.book_rank_filter_excludes(value) OR coalesce(
     AND ((jsonb_typeof(predicate#>'{wordCount,gte}')='number' AND value#>'{wordCount,1}'<predicate#>'{wordCount,gte}')
       OR (jsonb_typeof(predicate#>'{wordCount,lte}')='number' AND value#>'{wordCount,0}'>predicate#>'{wordCount,lte}'))),
   false)
+$_$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: book_rank_grant; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.book_rank_grant (
+    id uuid NOT NULL,
+    epoch bigint NOT NULL,
+    erasure_revision bigint NOT NULL,
+    physical_target text NOT NULL,
+    index_uuid text NOT NULL,
+    allocation uuid NOT NULL,
+    boot uuid NOT NULL,
+    reader uuid NOT NULL,
+    cut text NOT NULL,
+    publication jsonb NOT NULL,
+    slots smallint NOT NULL,
+    active_limit smallint NOT NULL,
+    expires bigint NOT NULL,
+    state text DEFAULT 'reserved'::text NOT NULL,
+    activation_receipt jsonb,
+    fence uuid,
+    drain_receipt jsonb,
+    CONSTRAINT book_rank_grant_check CHECK ((((active_limit >= 1) AND (active_limit <= 4)) AND (active_limit <= slots))),
+    CONSTRAINT book_rank_grant_cut_check CHECK ((cut ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT book_rank_grant_epoch_check CHECK (((epoch >= 1) AND (epoch <= '9007199254740991'::bigint))),
+    CONSTRAINT book_rank_grant_erasure_revision_check CHECK ((erasure_revision >= 0)),
+    CONSTRAINT book_rank_grant_expires_check CHECK (((expires >= 1) AND (expires <= '9007199254740991'::bigint))),
+    CONSTRAINT book_rank_grant_index_uuid_check CHECK (((length(index_uuid) >= 1) AND (length(index_uuid) <= 160))),
+    CONSTRAINT book_rank_grant_physical_target_check CHECK ((physical_target ~ '^[a-z0-9][a-z0-9-]{0,124}-discovery-g[1-9][0-9]{0,14}$'::text)),
+    CONSTRAINT book_rank_grant_publication_check CHECK (((jsonb_typeof(publication) = 'object'::text) AND (octet_length((publication)::text) <= 8192))),
+    CONSTRAINT book_rank_grant_slots_check CHECK (((slots >= 1) AND (slots <= 64))),
+    CONSTRAINT book_rank_grant_state CHECK ((((state = 'reserved'::text) AND (activation_receipt IS NULL) AND (fence IS NULL) AND (drain_receipt IS NULL)) OR ((state = 'active'::text) AND (activation_receipt IS NOT NULL) AND (fence IS NULL) AND (drain_receipt IS NULL)) OR ((state = 'fencing'::text) AND (fence IS NOT NULL) AND (drain_receipt IS NULL)) OR ((state = 'retired'::text) AND (fence IS NOT NULL) AND (drain_receipt IS NOT NULL))))
+);
+
+
+--
+-- Name: book_rank_grant_receipt(search.book_rank_grant, jsonb, text, uuid); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_grant_receipt(grant_row search.book_rank_grant, receipt jsonb, mode text, token uuid) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $_$
+SELECT CASE WHEN jsonb_typeof($2->'claims')='string'
+  AND octet_length($2->>'claims')<=32768 AND ($2->>'mac') ~ '^[0-9a-f]{64}$'
+THEN ($2->>'claims')::jsonb @> jsonb_build_object(
+  'id',$1.id,'epoch',$1.epoch,'index',$1.physical_target,'index_uuid',$1.index_uuid,
+  'allocation',$1.allocation,'boot',$1.boot,'cut',$1.cut,'reader',$1.reader,
+  'slots',$1.slots,'limit',$1.active_limit,'expires',$1.expires,'mode',$3,'fence',$4)
+  AND ($3<>'drained' OR ($2->>'claims')::jsonb @>
+    '{"active":0,"readers":0,"waiting":0,"uncertain":0}'::jsonb)
+ELSE false END
 $_$;
 
 
@@ -1251,6 +1326,55 @@ BEGIN
   RETURN NULL;
 END;
 $$;
+
+
+--
+-- Name: guard_book_rank_admission(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.guard_book_rank_admission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'UPDATE' THEN
+    RAISE EXCEPTION 'Book rank admission is retained' USING ERRCODE='23514';
+  END IF;
+  IF NOT (
+    (NEW.erasure_revision=OLD.erasure_revision+1 AND NEW.epoch=OLD.epoch)
+    OR (NEW.erasure_revision=0 AND OLD.erasure_revision=0 AND NEW.epoch=OLD.epoch+1)
+  ) THEN
+    RAISE EXCEPTION 'Book rank admission must advance one revision' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: guard_book_rank_grant(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.guard_book_rank_grant() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP IN ('DELETE','TRUNCATE') THEN
+    RAISE EXCEPTION 'Book rank custody is retained' USING ERRCODE='23514';
+  END IF;
+  IF (to_jsonb(NEW)-ARRAY['state','activation_receipt','fence','drain_receipt'])
+     IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['state','activation_receipt','fence','drain_receipt'])
+     OR NOT (
+       (OLD.state='reserved' AND NEW.state='active'
+         AND search.book_rank_grant_receipt(NEW,NEW.activation_receipt,'active',NULL) IS TRUE)
+       OR (OLD.state IN ('reserved','active') AND NEW.state='fencing'
+         AND OLD.activation_receipt IS NOT DISTINCT FROM NEW.activation_receipt)
+       OR (OLD.state='fencing' AND NEW.state='retired' AND OLD.fence IS NOT DISTINCT FROM NEW.fence
+         AND OLD.activation_receipt IS NOT DISTINCT FROM NEW.activation_receipt
+         AND search.book_rank_grant_receipt(NEW,NEW.drain_receipt,'drained',NEW.fence) IS TRUE)
+     ) THEN
+    RAISE EXCEPTION 'Book rank custody transition is invalid' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
 
 
 --
@@ -2383,10 +2507,6 @@ CREATE FUNCTION search.public_filter_legacy_baseline_interval(owner_partition in
 $$;
 
 
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: public_filter_coverage_baseline; Type: TABLE; Schema: search; Owner: -
 --
@@ -2699,6 +2819,31 @@ $$;
 
 
 --
+-- Name: require_book_rank_drain_for_search_ack(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.require_book_rank_drain_for_search_ack() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE cutoff bigint;
+BEGIN
+  IF NEW.participant <> 'search' THEN RETURN NEW; END IF;
+  -- A committed closed gate that has never issued a grant cannot acquire one.
+  IF EXISTS (SELECT FROM search.book_rank_admission WHERE singleton AND erasure_revision>0 AND epoch=0) THEN
+    RETURN NEW;
+  END IF;
+  -- Check on the current locked revision or fail serialization on an older snapshot.
+  SELECT erasure_revision INTO cutoff FROM search.book_rank_admission WHERE singleton FOR SHARE;
+  IF NOT FOUND OR cutoff=0 OR EXISTS (
+    SELECT FROM search.book_rank_grant WHERE erasure_revision<cutoff AND state<>'retired'
+  ) THEN
+    RAISE EXCEPTION 'Book rank readers are pending' USING ERRCODE='RX001';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: require_generation_population_batch(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -2790,6 +2935,29 @@ BEGIN
         AND NEW.coverage_sealed=(p.end_home=4096)
         AND search.verified_subject_page_v1(s.birth,p.first_home,p.end_home) IS NOT NULL) THEN
     RAISE EXCEPTION 'Source requires the committed original Subject receiver page' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: reserve_book_rank_epoch(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.reserve_book_rank_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE admission search.book_rank_admission%ROWTYPE;
+BEGIN
+  SELECT * INTO admission FROM search.book_rank_admission WHERE singleton FOR UPDATE NOWAIT;
+  -- Initial grants require an empty erasure history. Reopening requires a repaired-reader proof.
+  IF NOT FOUND OR admission.erasure_revision<>0 THEN
+    RAISE EXCEPTION 'Book rank admission is closed' USING ERRCODE='RX002';
+  END IF;
+  IF NEW.state <> 'reserved' THEN
+    RAISE EXCEPTION 'Book rank grant must start reserved' USING ERRCODE='23514';
+  END IF;
+  UPDATE search.book_rank_admission SET epoch=epoch+1 WHERE singleton
+    RETURNING epoch,erasure_revision INTO NEW.epoch,NEW.erasure_revision;
   RETURN NEW;
 END $$;
 
@@ -3357,6 +3525,20 @@ CREATE TABLE search.public_filter_coverage_home (
     CONSTRAINT public_filter_coverage_home_relevant_position_check CHECK ((relevant_position >= 0)),
     CONSTRAINT public_filter_coverage_home_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT public_filter_coverage_home_source_home_check CHECK (((source_home >= 0) AND (source_home <= 4095)))
+);
+
+
+--
+-- Name: book_rank_admission; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.book_rank_admission (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch bigint DEFAULT 0 NOT NULL,
+    erasure_revision bigint NOT NULL,
+    CONSTRAINT book_rank_admission_epoch_check CHECK (((epoch >= 0) AND (epoch <= '9007199254740991'::bigint))),
+    CONSTRAINT book_rank_admission_erasure_revision_check CHECK ((erasure_revision >= 0)),
+    CONSTRAINT book_rank_admission_singleton_check CHECK (singleton)
 );
 
 
@@ -5213,6 +5395,30 @@ ALTER TABLE ONLY search.type_collection_rank_publication ALTER COLUMN revision S
 
 
 --
+-- Name: book_rank_admission book_rank_admission_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_admission
+    ADD CONSTRAINT book_rank_admission_pkey PRIMARY KEY (singleton);
+
+
+--
+-- Name: book_rank_grant book_rank_grant_epoch_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_grant
+    ADD CONSTRAINT book_rank_grant_epoch_key UNIQUE (epoch);
+
+
+--
+-- Name: book_rank_grant book_rank_grant_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_grant
+    ADD CONSTRAINT book_rank_grant_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: discovery_book_view discovery_book_view_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -5949,6 +6155,27 @@ ALTER TABLE ONLY search.type_collection_rank_settlement
 
 
 --
+-- Name: book_rank_grant_open_boot; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX book_rank_grant_open_boot ON search.book_rank_grant USING btree (boot) WHERE (state <> 'retired'::text);
+
+
+--
+-- Name: book_rank_grant_open_cut; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX book_rank_grant_open_cut ON search.book_rank_grant USING btree (erasure_revision, epoch) WHERE (state <> 'retired'::text);
+
+
+--
+-- Name: book_rank_grant_open_target; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX book_rank_grant_open_target ON search.book_rank_grant USING btree (physical_target) WHERE (state <> 'retired'::text);
+
+
+--
 -- Name: discovery_book_rank_unproved_intent; Type: INDEX; Schema: search; Owner: -
 --
 
@@ -6485,6 +6712,51 @@ CREATE INDEX type_collection_rank_dirty_target ON search.type_collection_rank_di
 --
 
 CREATE INDEX type_collection_rank_page ON search.type_collection_rank_key USING btree (partition_no, physical_target, incarnation, subject_type, count_key, name_key, subject) INCLUDE (security_revision);
+
+
+--
+-- Name: book_rank_admission book_rank_admission_advance; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_admission_advance BEFORE DELETE OR UPDATE ON search.book_rank_admission FOR EACH ROW EXECUTE FUNCTION search.guard_book_rank_admission();
+
+ALTER TABLE search.book_rank_admission ENABLE ALWAYS TRIGGER book_rank_admission_advance;
+
+
+--
+-- Name: book_rank_admission book_rank_admission_retain; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_admission_retain BEFORE TRUNCATE ON search.book_rank_admission FOR EACH STATEMENT EXECUTE FUNCTION search.guard_book_rank_admission();
+
+ALTER TABLE search.book_rank_admission ENABLE ALWAYS TRIGGER book_rank_admission_retain;
+
+
+--
+-- Name: book_rank_grant book_rank_grant_reserve; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_grant_reserve BEFORE INSERT ON search.book_rank_grant FOR EACH ROW EXECUTE FUNCTION search.reserve_book_rank_epoch();
+
+ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_reserve;
+
+
+--
+-- Name: book_rank_grant book_rank_grant_retain; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_grant_retain BEFORE TRUNCATE ON search.book_rank_grant FOR EACH STATEMENT EXECUTE FUNCTION search.guard_book_rank_grant();
+
+ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_retain;
+
+
+--
+-- Name: book_rank_grant book_rank_grant_transition; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER book_rank_grant_transition BEFORE DELETE OR UPDATE ON search.book_rank_grant FOR EACH ROW EXECUTE FUNCTION search.guard_book_rank_grant();
+
+ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_transition;
 
 
 --

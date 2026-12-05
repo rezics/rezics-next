@@ -1,0 +1,272 @@
+import { expect, test } from 'bun:test';
+import { createHmac, randomUUID } from 'node:crypto';
+import { Pool, type PoolClient } from 'pg';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { newId } from '../../src/route/route.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import {
+  activateBookRankGrant,
+  reserveBookRankGrant,
+  retireBookRankGrant,
+} from '../../src/search/book-rank-grant-custody.ts';
+import { createBookRankReceiver } from '../../src/search/book-rank-receiver.ts';
+import { createOpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import { openIsolatedDatabase } from '../support/isolated-database.ts';
+
+const turn = () => ({ deadline: Date.now() + 5_000 });
+const accountRoute = 51;
+const keys = { request: Buffer.alloc(32, 1), receipt: Buffer.alloc(32, 2) };
+const grantMigration = new URL(
+  '../../db/search/migrations/20261205110000_book_rank_grant_custody.sql',
+  import.meta.url,
+);
+
+async function erasedAccount(pool: Pool) {
+  const id = newId(accountRoute);
+  await pool.query(
+    "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','deleted',$2)",
+    [accountRoute, id],
+  );
+  return id;
+}
+
+const tombstone = (client: PoolClient | Pool, id: string) =>
+  client.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [accountRoute, id]);
+const ack = (client: PoolClient | Pool, id: string, participant = 'search') =>
+  client.query(
+    "INSERT INTO access.erasure_acknowledgement(route,account_id,participant,outcome) VALUES($1,$2,$3,'none')",
+    [accountRoute, id, participant],
+  );
+
+async function publishedBook(pool: Pool, prefix: string) {
+  await bootstrapRelease(pool, bundledRelease);
+  const {
+    rows: [release],
+  } = await pool.query<{ head: number; digest: string }>(
+    'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
+  );
+  const target = { prefix, generation: 1, uuid: randomUUID(), incarnation: randomUUID() };
+  const index = prefix + 'discovery-g1';
+  const named = { registration: '0:' + randomUUID(), definition: randomUUID(), consumer: 'book-rank-test' };
+  const bootstrap = randomUUID();
+  const published = {
+    ...named,
+    bootstrap,
+    release_digest: release!.digest,
+    release_head: release!.head,
+    enrollment_root: 'book-enrollment',
+    receiver_generation: '1',
+    receiver_receipt: 'exact-book-receipt',
+    engine_checkpoint: 'exact-engine-checkpoint',
+    can_replay: true,
+    retention_current: true,
+  };
+  await pool.query(
+    `INSERT INTO search.discovery_generation (prefix,generation,index_uuid,incarnation,kinds,state)
+     VALUES ($1,1,$2,$3,ARRAY['schema:Book'],'ready')`,
+    [target.prefix, target.uuid, target.incarnation],
+  );
+  await pool.query('INSERT INTO search.generation_publication_lock(physical_target) VALUES($1)', [index]);
+  await pool.query(
+    `INSERT INTO search.discovery_book_view
+     (prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt)
+     VALUES ($1,1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      target.prefix,
+      target.uuid,
+      target.incarnation,
+      published.release_head,
+      published.release_digest,
+      published.registration,
+      published.definition,
+      bootstrap,
+      published.receiver_receipt,
+    ],
+  );
+  return { target, named, published };
+}
+
+test('a committed Book grant survives lost activation and blocks Search acknowledgement until its signed drain', async () => {
+  const isolated = await openIsolatedDatabase();
+  const pool = new Pool({ connectionString: isolated.url, max: 4 });
+  let allowActivation = false;
+  let allowDrain = false;
+  const activationIds: string[] = [];
+  const fenceTokens: string[] = [];
+  let nativeGrant: unknown;
+  const engine = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      const wire = (await request.json()) as { claims: string; mac: string };
+      const { active: limit, fence, ...tuple } = JSON.parse(wire.claims);
+      const fencing = path.endsWith('/fence_reserved');
+      if (fencing) {
+        fenceTokens.push(fence);
+        expect(tuple).toEqual(nativeGrant);
+      } else {
+        expect(path).toBe('/_rezics_book_rank/activate_reserved');
+        activationIds.push(tuple.id);
+        if (nativeGrant) expect(tuple).toEqual(nativeGrant);
+        nativeGrant = tuple;
+        if (!allowActivation) return Response.json({}, { status: 503 });
+      }
+      const pending = fencing && !allowDrain;
+      const claims = JSON.stringify({
+        ...tuple,
+        limit,
+        fence: fence ?? null,
+        mode: fencing ? (pending ? 'pending' : 'drained') : 'active',
+        spent: pending ? 1 : 0,
+        active: pending ? 1 : 0,
+        readers: pending ? 1 : 0,
+        waiting: 0,
+        uncertain: 0,
+      });
+      const domain = fencing ? 'fence_receipt' : 'activation_receipt';
+      const mac = createHmac('sha256', keys.receipt)
+        .update(domain + '\n' + claims)
+        .digest('hex');
+      return Response.json({ claims, mac });
+    },
+  });
+  const receiver = createBookRankReceiver(createOpenSearch(engine.url.toString()), keys);
+  const tx = await pool.connect();
+  try {
+    const selection = await publishedBook(pool, 'rank-custody-');
+    const scorer = { boot: randomUUID(), reader: randomUUID() };
+    const reserve = reserveBookRankGrant(scorer, { slots: 4, active: 1, expires: Date.now() + 60_000 });
+    await tx.query('BEGIN');
+    const grant = await reserve(tx, selection);
+    expect(grant?.epoch).toBe(1);
+    expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(false);
+    expect(activationIds).toEqual([]);
+    await tx.query('COMMIT');
+    expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(false);
+    allowActivation = true;
+    expect(await activateBookRankGrant(pool, receiver, undefined, turn())).toBe(true);
+    expect(activationIds).toEqual([grant!.id, grant!.id]);
+    expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(true);
+    expect(activationIds).toHaveLength(2);
+    const [, down] = (await Bun.file(grantMigration).text()).split('-- migrate:down');
+    await tx.query('BEGIN');
+    await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
+    await tx.query('ROLLBACK');
+
+    const account = await erasedAccount(pool);
+    await tombstone(pool, account);
+    await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await tx.query('SELECT erasure_revision FROM search.book_rank_admission');
+    expect(
+      (
+        await pool.query(
+          "INSERT INTO access.erasure_late_item(route,account_id,participant,locator) VALUES($1,$2,'search','book-rank-test')",
+          [accountRoute, account],
+        )
+      ).rowCount,
+    ).toBe(1);
+    await expect(ack(tx, account)).rejects.toMatchObject({ code: '40001' });
+    await tx.query('ROLLBACK');
+    await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
+    expect((await ack(pool, account, 'auth')).rowCount).toBe(1);
+    await expect(reserve(tx, selection)).rejects.toBeInstanceOf(SearchUnavailableError);
+    expect(await retireBookRankGrant(pool, undefined, turn())).toBe('pending');
+    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('pending');
+    await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
+    expect(fenceTokens).toHaveLength(1);
+    const {
+      rows: [pending],
+    } = await pool.query('SELECT state,fence,activation_receipt FROM search.book_rank_grant WHERE id=$1', [grant!.id]);
+    expect(pending).toMatchObject({ state: 'fencing', fence: fenceTokens[0] });
+    await expect(
+      pool.query("UPDATE search.book_rank_grant SET state='retired',drain_receipt=activation_receipt WHERE id=$1", [
+        grant!.id,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    allowDrain = true;
+    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('retired');
+    expect(fenceTokens).toEqual([pending!.fence, pending!.fence]);
+    expect(await retireBookRankGrant(pool, receiver, turn())).toBe('clear');
+    expect((await ack(pool, account)).rowCount).toBe(1);
+    expect(
+      (await pool.query('SELECT state,drain_receipt FROM search.book_rank_grant WHERE id=$1', [grant!.id])).rows[0],
+    ).toMatchObject({ state: 'retired', drain_receipt: { operation: 'fence', mode: 'drained' } });
+    await expect(pool.query('TRUNCATE search.book_rank_grant')).rejects.toMatchObject({ code: '23514' });
+    await tx.query('BEGIN');
+    await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
+    await tx.query('ROLLBACK');
+  } finally {
+    await tx.query('ROLLBACK').catch(() => {});
+    tx.release();
+    engine.stop(true);
+    await pool.end();
+    await isolated.close();
+  }
+}, 30_000);
+
+test('first deletion excludes an older reservation and remains closed after an actual late item', async () => {
+  const isolated = await openIsolatedDatabase();
+  const pool = new Pool({ connectionString: isolated.url, max: 3 });
+  const writer = await pool.connect();
+  const publisher = await pool.connect();
+  try {
+    const selection = await publishedBook(pool, 'rank-cut-');
+    const account = await erasedAccount(pool);
+    const reserve = reserveBookRankGrant(
+      { boot: randomUUID(), reader: randomUUID() },
+      {
+        slots: 1,
+        active: 1,
+        expires: Date.now() + 60_000,
+      },
+    );
+    await writer.query('BEGIN');
+    await tombstone(writer, account);
+    await publisher.query('BEGIN');
+    await expect(reserve(publisher, selection)).rejects.toBeInstanceOf(SearchUnavailableError);
+    await publisher.query('ROLLBACK');
+    await writer.query('COMMIT');
+    await expect(reserve(publisher, selection)).rejects.toBeInstanceOf(SearchUnavailableError);
+    const late = await pool.query(
+      "INSERT INTO access.erasure_late_item(route,account_id,participant,locator) VALUES($1,$2,'search','book-rank-test')",
+      [accountRoute, account],
+    );
+    expect(late.rowCount).toBe(1);
+    expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
+      { erasure_revision: '1' },
+    ]);
+    await expect(pool.query('UPDATE search.book_rank_admission SET erasure_revision=0')).rejects.toMatchObject({
+      code: '23514',
+    });
+    expect((await ack(pool, account)).rowCount).toBe(1);
+  } finally {
+    await publisher.query('ROLLBACK').catch(() => {});
+    await writer.query('ROLLBACK').catch(() => {});
+    publisher.release();
+    writer.release();
+    await pool.end();
+    await isolated.close();
+  }
+}, 30_000);
+
+test('migration backfills permanent erasure history before admitting a first grant', async () => {
+  const isolated = await openIsolatedDatabase();
+  const pool = new Pool({ connectionString: isolated.url });
+  try {
+    const migration = await Bun.file(grantMigration).text();
+    const [up, down] = migration.split('-- migrate:down');
+    await pool.query('BEGIN;\n' + down + '\nCOMMIT;');
+    const account = await erasedAccount(pool);
+    await tombstone(pool, account);
+    await pool.query('BEGIN;\n' + up + '\nCOMMIT;');
+    expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
+      { erasure_revision: '1' },
+    ]);
+    expect((await ack(pool, account)).rowCount).toBe(1);
+  } finally {
+    await pool.end();
+    await isolated.close();
+  }
+}, 30_000);

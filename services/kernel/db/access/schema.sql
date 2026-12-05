@@ -6931,6 +6931,33 @@ CREATE TRIGGER auth_receiving_witness BEFORE DELETE ON access.lifecycle_fence_re
 
 
 --
+-- Name: erasure_acknowledgement book_rank_erasure_ack; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER book_rank_erasure_ack BEFORE INSERT ON access.erasure_acknowledgement FOR EACH ROW EXECUTE FUNCTION search.require_book_rank_drain_for_search_ack();
+
+ALTER TABLE access.erasure_acknowledgement ENABLE ALWAYS TRIGGER book_rank_erasure_ack;
+
+
+--
+-- Name: erasure book_rank_erasure_cut; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER book_rank_erasure_cut AFTER INSERT ON access.erasure FOR EACH ROW EXECUTE FUNCTION search.advance_book_rank_erasure_revision();
+
+ALTER TABLE access.erasure ENABLE ALWAYS TRIGGER book_rank_erasure_cut;
+
+
+--
+-- Name: erasure_late_item book_rank_erasure_late_cut; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER book_rank_erasure_late_cut AFTER INSERT ON access.erasure_late_item FOR EACH ROW EXECUTE FUNCTION search.advance_book_rank_erasure_revision();
+
+ALTER TABLE access.erasure_late_item ENABLE ALWAYS TRIGGER book_rank_erasure_late_cut;
+
+
+--
 -- Name: committed_continuation_completion committed_continuation_completion_immutable; Type: TRIGGER; Schema: access; Owner: -
 --
 
