@@ -222,6 +222,8 @@ const namedStableBookPopulationFinal = discoveryRankFinal(
     .replace('c.legacy_population_clock,', 'attached.legacy_population_clock,')
     .replace(populationOriginal, '')
     .replace(populationOwnerBinding, namedBookOwnerBinding)
+    // The named binding already exposes attached.coverage_keys as d.coverage_keys.
+    .replace("d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])", 'd.coverage_keys')
     .replace(
       "AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation",
       'AND r.consumer=i.consumer',
@@ -908,7 +910,7 @@ async function readPopulations(
               ? stableBook
                 ? cleanStableBook
                   ? namedStableBook
-                    ? 'semantic_privacy_discovery_named_book_final_v3'
+                    ? 'semantic_privacy_discovery_named_book_final_v4'
                     : 'semantic_privacy_discovery_clean_book_final_v1'
                   : 'semantic_privacy_discovery_stable_book_final_v2'
                 : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`

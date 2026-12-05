@@ -861,7 +861,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       ).rows[0]?.id,
       page.pageId,
     );
-    const finish = (consumed: number, exhausted = false) =>
+    const finish = (consumed: number, exhausted = false, prefix = target.prefix) =>
       q(
         exhausted ? sealExhaustedBookFirstWindow.text : completeStableBookFirstWindow.text,
         0,
@@ -879,7 +879,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         page.now,
         page.context.deadline,
         consumed,
-        target.prefix,
+        prefix,
         target.generation,
         target.uuid,
         target.incarnation,
@@ -939,8 +939,70 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       { id: page.pageId, saved: true, owner_busy: false },
     ]);
     assert.deepEqual(await completionState(), { ...completed, consumer_work: 'completed' });
+    const sealNamedTail = () =>
+      q(
+        singlePageControls.sealStableBook.text,
+        0,
+        page.pageId,
+        execution,
+        page.context.deadline,
+        'fixture',
+        0,
+        target.prefix,
+        target.generation,
+        target.uuid,
+        target.incarnation,
+        release,
+        page.obs,
+        encode(page.queried),
+        physicalTarget,
+        true,
+      );
+    const completedFirstWindow = await state();
+    await q('SAVEPOINT mismatched_tail_parent');
+    await q('UPDATE search.discovery_book_view SET bootstrap=$2 WHERE prefix=$1', target.prefix, uid());
+    assert.equal((await sealNamedTail()).rowCount, 0);
+    assert.deepEqual(await state(), completedFirstWindow);
+    await q('ROLLBACK TO mismatched_tail_parent');
+    const tail = (await sealNamedTail()).rows[0];
+    assert.equal(tail?.book_bound, true);
+    assert.equal(tail?.rank_seal_execution, execution);
     await q('ROLLBACK TO book_continuation_completion');
     await q('RELEASE book_continuation_completion');
+    for (const column of ['registration', 'definition', 'bootstrap']) {
+      await q('SAVEPOINT mismatched_first_parent');
+      await q(`UPDATE search.discovery_book_view SET ${column}=$2 WHERE prefix=$1`, target.prefix, uid());
+      assert.equal((await finish(0)).rowCount, 0);
+      assert.equal((await finish(0, true)).rowCount, 0);
+      assert.deepEqual(await state(), reservedFirstWindow);
+      await q('ROLLBACK TO mismatched_first_parent');
+      await q('RELEASE mismatched_first_parent');
+    }
+    // The supplied publication prefix and physical target can identify two different live views.
+    await q('SAVEPOINT alternate_book_prefix');
+    const alternatePrefix = target.prefix + 'other-';
+    await q(
+      `INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds,capability)
+       SELECT $2,generation,index_uuid,incarnation,state,kinds,capability
+       FROM search.discovery_generation WHERE prefix=$1 AND generation=$3`,
+      target.prefix,
+      alternatePrefix,
+      target.generation,
+    );
+    await q(
+      `INSERT INTO search.discovery_book_view(prefix,generation,index_uuid,incarnation,release_head,
+         release_digest,registration,definition,bootstrap,receiver_receipt)
+       SELECT $2,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,$3,receiver_receipt
+       FROM search.discovery_book_view WHERE prefix=$1`,
+      target.prefix,
+      alternatePrefix,
+      uid(),
+    );
+    assert.equal((await finish(0, false, alternatePrefix)).rows[0]?.saved, true);
+    await q('ROLLBACK TO alternate_book_prefix');
+    await q('RELEASE alternate_book_prefix');
+    assert.deepEqual(await state(), reservedFirstWindow);
+
     assert.equal((await finish(1)).rowCount, 0);
     await q('SAVEPOINT moved_pending_rank');
     await q(
@@ -962,6 +1024,19 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       revision: (BigInt(reservedFirstWindow.revision) + 1n).toString(),
     });
     assert.equal((await finish(0)).rowCount, 0);
+    let checkedPendingKeys = false;
+    const countedFinalSearch: typeof page.search = {
+      ...page.search,
+      encodedStateByteLength(value) {
+        if (Array.isArray(value) && value.length === 1 && Array.isArray(value[0]?.pending_keys)) {
+          const row = value[0];
+          assert.deepEqual(row.coverage_keys, keys);
+          assert.deepEqual(row.pending_keys, keys);
+          checkedPendingKeys = true;
+        }
+        return page.search.encodedStateByteLength(value);
+      },
+    };
     const finishSealedPage = (start = page.shared.start, seal = sealed) =>
       withPublicFilterRoleClient(
         page.context,
@@ -984,7 +1059,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
                 pool,
                 routeKey,
                 { ...page.request, start, execution },
-                page.search,
+                start === page.shared.start ? countedFinalSearch : page.search,
                 page.access,
               ),
           ),
@@ -1014,6 +1089,22 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       assert.deepEqual(await state(), sealedState);
       await q('ROLLBACK TO named_final_authority');
     };
+    const addPending = (key: string) =>
+      q(
+        `INSERT INTO semantic.public_filter_privacy_pending
+          (partition_no,input_key,owner_epoch,first_position,through_position,enqueue_revision)
+         VALUES(0,$1,$2,1,1,1)`,
+        key,
+        epoch,
+      );
+    await addPending('["scope","subject"]');
+    await assertVisitorWithheld();
+    await addPending('["field","unrelated"]');
+    const unrelatedPending = await finishSealedPage();
+    assert.equal(unrelatedPending.status, 'observed');
+    assert.deepEqual({ ...unrelatedPending, cost: ordinaryFinal.cost }, ordinaryFinal);
+    assert.deepEqual(await state(), finishedState);
+    await q('ROLLBACK TO named_final_authority');
     // The parent can remain settled while the exact visitor or its route changes.
     await q(
       'UPDATE semantic.public_filter_bootstrap SET owner_epoch=owner_epoch+1 WHERE (partition_no,bootstrap)=(0,$1)',
@@ -1101,6 +1192,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     await q('RELEASE named_final_authority');
     const observed = await finishSealedPage();
     assert.equal(observed.status, 'observed');
+    assert.equal(checkedPendingKeys, true);
     assert.deepEqual({ ...observed, cost: ordinaryFinal.cost }, ordinaryFinal);
     assert.deepEqual(await state(), finishedState);
     await q('ROLLBACK TO before_fused_window');

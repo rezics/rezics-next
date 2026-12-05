@@ -149,13 +149,25 @@ export const bookReservedWindowDispatch = {
 
 // A missing current publication yields NULL. Only an admitted successor proves replacement.
 const qualifyBookSeal = `, qualified AS MATERIALIZED (
-      SELECT i.*,current_book.matches IS TRUE AS book_bound,current_book.matches IS FALSE AS book_replaced
+      SELECT i.*,current_book.matches IS TRUE AS book_bound,current_book.matches IS FALSE AS book_replaced,
+        current_book.registration AS book_registration,current_book.definition AS book_definition,
+        current_book.bootstrap AS book_bootstrap
       FROM input i LEFT JOIN LATERAL (
         SELECT (b.generation,b.index_uuid,b.incarnation,b.release_digest)=
-          (i.generation,i.index_uuid,i.allocation,i.digest) AS matches
+          (i.generation,i.index_uuid,i.allocation,i.digest) AS matches,b.registration,b.definition,b.bootstrap
         ${publishedBookView} WHERE b.prefix=i.prefix
       ) current_book ON true
     )`;
+
+// A bound canonical target has already resolved the same current publication.
+const qualifiedBookRequestParent = (registration: 'o.registration' | 'p.registration') =>
+  `CASE WHEN i.physical_target COLLATE "C"=i.prefix||'discovery-g'||i.generation::text
+         THEN (i.book_registration,i.book_definition,i.book_bootstrap)=
+           (${registration},request.read_definition,request.coverage_publication)
+         ELSE semantic.discovery_book_request_parent_current(
+           i.physical_target,i.index_uuid,${registration},request.read_definition,request.coverage_publication)
+       END`;
+
 export const pageControls = {
   previousWindow: control(
     { home: 'integer', observation: 'text', execution: 'text' },
@@ -301,8 +313,7 @@ export const pageControls = {
         LEFT JOIN semantic.public_filter_bootstrap request ON (request.partition_no,request.bootstrap)=
           (o.partition_no,CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END)
         WHERE i.book_bound AND (request.book_request_capture IS NULL OR (o.observation='0:'||request.bootstrap::text
-          AND semantic.discovery_book_request_parent_current(
-            i.physical_target,i.index_uuid,o.registration,request.read_definition,request.coverage_publication)))
+          AND ${qualifiedBookRequestParent('o.registration')}))
           AND (p.partition_no,p.id,p.observation,p.tail,p.deadline)=(i.home,i.page,i.observation,i.tail,i.deadline)
           AND p.state='open' AND p.pending IS NULL AND o.state='open' AND o.queried=i.queried
           AND o.book_rank_copy_cut IS NOT NULL
@@ -397,8 +408,7 @@ function stableBookFirstWindow(exhausted: boolean) {
       ) request ON true
       WHERE EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation,f.token)=
         (p.partition_no,p.observation,p.reference_token) AND f.expires_at>i.now)
-        AND semantic.discovery_book_request_parent_current(
-          i.physical_target,i.index_uuid,p.registration,request.read_definition,request.coverage_publication)
+        AND ${qualifiedBookRequestParent('p.registration')}
         AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
         AND o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
           i.physical_target,i.index_uuid,r.consumer,request.book_request_capture)
@@ -422,12 +432,12 @@ function stableBookFirstWindow(exhausted: boolean) {
 }
 
 export const completeStableBookFirstWindow = {
-  name: 'search_page_completeStableBookFirstWindow_1_v1',
+  name: 'search_page_completeStableBookFirstWindow_1_v2',
   text: stableBookFirstWindow(false),
 };
 
 export const sealExhaustedBookFirstWindow = {
-  name: 'search_page_seal_exhausted_book_first_window_v1',
+  name: 'search_page_seal_exhausted_book_first_window_v2',
   text: stableBookFirstWindow(true),
 };
 
@@ -483,7 +493,7 @@ export const singlePageControls = Object.fromEntries(
   Object.entries(pageControls).map(([phase, statement]) => [
     phase,
     {
-      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v7' : phase === 'seal' || phase === 'sealBook' || phase === 'reserve' ? 'v2' : 'v1'}`,
+      name: `search_page_${phase}_1_${phase === 'sealStableBook' ? 'v8' : phase === 'sealBook' ? 'v3' : phase === 'seal' || phase === 'reserve' ? 'v2' : 'v1'}`,
       text: statement(1),
     },
   ]),
