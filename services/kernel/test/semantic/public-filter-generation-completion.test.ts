@@ -531,8 +531,7 @@ test('native publication starts repair from the original adopted Source executio
             authorityReads = 0;
             prefix = undefined;
           }
-          if (sql.includes('WITH target AS MATERIALIZED') && sql.includes('SELECT registration.id FROM target'))
-            authorityReads++;
+          if (sql.includes('FOR SHARE OF p,e') || sql.includes('SELECT registration.id FROM target')) authorityReads++;
           if (sql.includes('acknowledged_settlement=$7')) prefix = structuredClone(args[0]) as unknown[];
         }
         const response = Reflect.apply(query, undefined, [sql, ...args]);

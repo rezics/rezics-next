@@ -204,38 +204,34 @@ async function acknowledgePublicFilterRepairBaseline(
     await client.query('BEGIN');
     try {
       await client.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
-      const owner = (
-        await client.query<{ write_state: string }>(
-          `/* semantic.native-keyed:2:3 */
-         SELECT p.write_state,p.epoch,e.owner_epoch,e.complete FROM core.partition p
-         JOIN semantic.public_filter_home_enrollment e ON
-           (e.partition_no,e.bootstrap)=(p.partition_no,$2::uuid)
-         WHERE p.partition_no=$1 AND e.complete AND e.owner_epoch=p.epoch
-         FOR SHARE OF p,e`,
-          [baseline.registrationPartition, baseline.bootstrap],
-        )
-      ).rows[0];
-      if (!owner || owner.write_state !== 'active')
-        throw new CommandUnavailableError('fenced', baseline.registrationPartition);
-      // The registration lock consumes the locked target key, matching the
-      // order in which registration installs the target and registration rows.
+      // Each lock consumes the preceding locked key: owner and enrollment,
+      // then target, then registration. The receiver update uses a fresh statement.
       const authority = await client.query(
-        `/* semantic.native-keyed:2:4 */
-         WITH target AS MATERIALIZED (
-           SELECT partition_no,physical_target FROM search.public_filter_target
-           WHERE (partition_no,physical_target)=($1,$2) AND incarnation=$3
-           FOR SHARE
+        `/* semantic.native-keyed:4:7 */
+         WITH owner AS MATERIALIZED (
+           SELECT p.partition_no FROM core.partition p
+           JOIN semantic.public_filter_home_enrollment e ON
+             (e.partition_no,e.bootstrap)=(p.partition_no,$2::uuid)
+           WHERE p.partition_no=$1 AND p.write_state='active' AND e.complete AND e.owner_epoch=p.epoch
+           FOR SHARE OF p,e
+         ), target AS MATERIALIZED (
+           SELECT locked.* FROM owner CROSS JOIN LATERAL (
+             SELECT t.partition_no,t.physical_target FROM search.public_filter_target t
+             WHERE (t.partition_no,t.physical_target)=(owner.partition_no,$3) AND t.incarnation=$4
+             FOR SHARE OF t
+           ) locked
          )
          SELECT registration.id FROM target
          CROSS JOIN LATERAL (
            SELECT r.id FROM search.public_filter_registration r
-           WHERE (r.partition_no,r.id)=(target.partition_no,$4)
+           WHERE (r.partition_no,r.id)=(target.partition_no,$5)
              AND r.physical_target=target.physical_target
-             AND r.state='active' AND r.consumer=$5
+             AND r.state='active' AND r.consumer=$6
            FOR UPDATE OF r
          ) registration`,
         [
           baseline.registrationPartition,
+          baseline.bootstrap,
           baseline.physicalTarget,
           baseline.incarnation,
           baseline.registration,
