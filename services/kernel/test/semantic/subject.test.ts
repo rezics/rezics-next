@@ -14,7 +14,9 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import type { DataType } from '@rezics/definitions';
 import { fromPlainText } from '@rezics/document';
 import { rejectContent } from '../../src/semantic/rules.ts';
+import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { readLinkTargetNames } from '../../src/semantic/public-subject-facts.ts';
 import { slotId } from '../../src/semantic/slots.ts';
 import {
   createSubject,
@@ -390,6 +392,39 @@ test('labels of referenced subjects are read in their own partitions', async () 
       [ids[2]!, { ja: '短編小説' }],
     ]),
   );
+});
+
+test('a Book keyword projection keeps the visible target type and name ordering', async () => {
+  const labels = { en: 'Night trains', ja: '夜行列車' };
+  const concept = await create({ type: 'skos:Concept', labels });
+  const hidden = await create({ type: 'skos:Concept', labels: { en: 'Hidden tag' } });
+  await admin.query(
+    "UPDATE semantic.subject SET visibility='hidden', security_revision=security_revision+1 WHERE (route, subject_id)=($1,$2)",
+    [routeOf(hidden.subject.id), hidden.subject.id],
+  );
+  const target = concept.subject.id;
+  expect(await readLinkTargetNames(pool, [target, newId(73), hidden.subject.id, target])).toEqual(
+    new Map([[target, { type: 'skos:Concept', labels }]]),
+  );
+
+  const created = await create({
+    type: 'schema:Book',
+    labels: { en: 'The Midnight Express' },
+    statements: {
+      'schema:keywords': [{ property: { id: 'schema:keywords' }, value: { type: 'value', content: target } }],
+    },
+  });
+  const holder = created.subject.id;
+  const route = routeOf(holder)!;
+  await catchUpLinks(partitionOf(route));
+  const projected = await admin.query(
+    `SELECT target_subject_id, target_type, order_key FROM semantic.outbound_link
+     WHERE (route, subject_id)=($1,$2) AND property='schema:keywords' AND present`,
+    [route, holder],
+  );
+  expect(projected.rows).toEqual([
+    { target_subject_id: target, target_type: 'skos:Concept', order_key: labelOrderKey(labels) },
+  ]);
 });
 
 test('an unknown or malformed id reads as nothing', async () => {

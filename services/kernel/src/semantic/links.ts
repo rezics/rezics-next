@@ -15,7 +15,7 @@ import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { activeRelease, readRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { readItemTypes, readLabels } from './subject.ts';
+import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
 import { readRelated } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import { holderFacts, labelOrderKey, readHolderKeys } from './link-keys.ts';
@@ -389,8 +389,12 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
       const typeTargets = page.flatMap((change) =>
         change.target && change.targetType === undefined ? [change.target] : [],
       );
-      const nameTargets = page.flatMap((change) =>
-        change.target && change.targetOrderKey === undefined && change.outboundOrder === 'name' ? [change.target] : [],
+      const nameTargets = new Set(
+        page.flatMap((change) =>
+          change.target && change.targetOrderKey === undefined && change.outboundOrder === 'name'
+            ? [change.target]
+            : [],
+        ),
       );
       const dateTargets = [
         ...new Set(
@@ -401,9 +405,9 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
           ),
         ),
       ];
-      const [types, labels] = await Promise.all([
-        readItemTypes(pool, [...new Set(typeTargets)]),
-        readLabels(pool, [...new Set(nameTargets)]),
+      const [types, namedTargets] = await Promise.all([
+        readItemTypes(pool, [...new Set(typeTargets.filter((target) => !nameTargets.has(target)))]),
+        readLinkTargetNames(pool, [...nameTargets]),
       ]);
       const dateKeys = new Map(
         await Promise.all(
@@ -420,6 +424,7 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
           transaction_id: transactionId,
           changes: page.map((change) => {
             const target = change.target;
+            const namedTarget = target === null ? undefined : namedTargets.get(target);
             const unresolved = target === null;
             const external = change.external;
             const targetOrder =
@@ -427,7 +432,7 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
               (unresolved
                 ? `Z${change.outboundOrderKey}\u0001${external ?? ''}`
                 : change.outboundOrder === 'name'
-                  ? labelOrderKey(labels.get(target) ?? {})
+                  ? labelOrderKey(namedTarget?.labels ?? {})
                   : change.outboundOrder === 'position'
                     ? change.outboundOrderKey
                     : change.outboundOrder === 'date'
@@ -451,7 +456,7 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
               source_revision: change.sourceRevision,
               source_security_revision: change.sourceSecurityRevision,
               target_revision: change.targetRevision ?? 0,
-              target_type: change.targetType ?? (target ? (types.get(target) ?? '') : ''),
+              target_type: change.targetType ?? namedTarget?.type ?? (target === null ? '' : (types.get(target) ?? '')),
               external,
               value: change.value,
               present: change.present,
