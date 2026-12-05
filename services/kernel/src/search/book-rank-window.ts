@@ -29,6 +29,7 @@ type SavedWindow = {
   rawDigest: string;
   rawCount: number;
   stableCut: Readonly<Record<string, unknown>> | null;
+  globalCutUnavailable: boolean;
 };
 
 export function bookRankParentDigest(parent: string): string {
@@ -160,8 +161,8 @@ export async function readCurrentBookRankWindow(
        writer.revision::text AS "writerRevision",
        w.parent_digest AS "parentDigest",w.request_digest AS "requestDigest",w.attempt,
        w.raw_digest AS "rawDigest",w.raw_count AS "rawCount",
-       CASE WHEN search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)=g.publication->'cut'
-         THEN g.publication->'cut' END AS "stableCut"
+       CASE WHEN rank_cut.unchanged THEN g.publication->'cut' END AS "stableCut",
+       rank_cut.unchanged IS NULL AS "globalCutUnavailable"
      FROM search.book_rank_window w
      JOIN search.public_filter_observation o USING (partition_no,observation)
      JOIN search.book_rank_grant g ON g.id=w.grant_id
@@ -171,6 +172,10 @@ export async function readCurrentBookRankWindow(
        (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
      JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
+     CROSS JOIN LATERAL (
+       SELECT search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)=g.publication->'cut' AS unchanged
+       OFFSET 0
+     ) rank_cut
      WHERE (w.partition_no,w.observation,o.prepared_build,o.queried,r.consumer)=(0,$1,$2,$3,$4)
        AND (r.physical_target,t.incarnation)=(g.physical_target,g.index_uuid)
        AND (r.physical_target,t.incarnation)=($5,$6)

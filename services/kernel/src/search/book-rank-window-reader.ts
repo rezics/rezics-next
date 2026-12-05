@@ -248,6 +248,7 @@ export function createBookRankWindowReader(
             meaning: projection,
             remainingInputs: 160,
             retainedWindow: true,
+            ...(saved?.globalCutUnavailable && { scoped: true }),
             reserve() {},
             read: (statement, values) =>
               withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),

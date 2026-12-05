@@ -324,7 +324,12 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect(await storedWindow(rejectedExpiry)).toEqual(absent);
     // The retained observation covers the cursor even beyond the original permit's expiry.
     const saved = await readCurrentBookRankWindow(tx, cursor, grant!.expires + 1);
-    expect(saved).toMatchObject({ id: grant!.id, rawCount: 2, requestDigest: adoption.requestDigest });
+    expect(saved).toMatchObject({
+      id: grant!.id,
+      rawCount: 2,
+      requestDigest: adoption.requestDigest,
+      globalCutUnavailable: false,
+    });
     expect(await readBookRankWindowHits(tx, cursor, saved!)).toEqual(hits);
 
     const keyword = newId(accountRoute);
@@ -347,7 +352,8 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
       overflowProperties: ['schema:keywords', 'schema:wordCount'],
     } satisfies DiscoveryConsumerCaptureInput & { query: unknown; filter: unknown; overflowProperties: unknown };
     const requestCapture = encode(capture);
-    const delta = () =>
+    const deltaCalls: string[] = [];
+    const delta = (scoped = false) =>
       readDiscoveryBookRankDelta({
         queried: cursor.queried,
         target,
@@ -357,7 +363,11 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
         meaning: { digest: consumer.meaningDigest, release: bundledRelease },
         remainingInputs: 160,
         retainedWindow: true,
-        read: (statement, values) => tx.query({ ...statement, values }),
+        scoped,
+        read: (statement, values) => {
+          deltaCalls.push(statement.name);
+          return tx.query({ ...statement, values });
+        },
         reserve() {},
         search: {
           async request() {
@@ -394,18 +404,48 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     );
     const settled = await delta();
     if (settled.status !== 'disjoint') throw new Error('Settled disjoint Book was unproven');
-    expect((await readCurrentBookRankWindow(tx, cursor, turn().deadline))?.stableCut).toBeNull();
+    expect(await readCurrentBookRankWindow(tx, cursor, turn().deadline)).toMatchObject({
+      stableCut: null,
+      globalCutUnavailable: false,
+    });
     expect(await disclosure(stable.cuts.current)).toBe(false);
     expect(await disclosure(settled.cuts.current)).toBe(true);
     expect(
       (await retainDiscoveryCopyIntent(tx, outside, target, { ...edit, position: 2n, revision: 2n }))?.retained,
     ).toBe(true);
-    const pendingDelta = await delta();
+    const duringIntent = await readCurrentBookRankWindow(tx, cursor, turn().deadline);
+    expect(duringIntent).toMatchObject({ stableCut: null, globalCutUnavailable: true });
+    deltaCalls.length = 0;
+    const pendingDelta = await delta(duringIntent!.globalCutUnavailable);
     if (pendingDelta.status !== 'disjoint') throw new Error('Known disjoint Book edit was unproven');
     expect(pendingDelta.cuts.current.scope).toBe(true);
-    expect((await readCurrentBookRankWindow(tx, cursor, turn().deadline))?.stableCut).toBeNull();
+    expect(deltaCalls).toEqual(['search_discovery_book_window_rank_delta_scoped_v1']);
     expect(await disclosure(settled.cuts.current)).toBe(false);
     expect(await disclosure(pendingDelta.cuts.current)).toBe(true);
+
+    const settle = (id: string) =>
+      tx.query(
+        `UPDATE search.discovery_copy SET settled=true
+         WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,'schema:Book')`,
+        [accountRoute, id, target.prefix, target.generation],
+      );
+    await settle(outside.id);
+    const settledBeforeProbe = await delta(duringIntent!.globalCutUnavailable);
+    if (settledBeforeProbe.status !== 'disjoint') throw new Error('Settled Book no longer proved disjoint');
+    expect(settledBeforeProbe.cuts.current.scope).toBeUndefined();
+    expect(await disclosure(settledBeforeProbe.cuts.current)).toBe(true);
+
+    // The existing history guard charges every changed copy before filtering them.
+    for (let index = 0; index < 24; index++) {
+      const id = newId(accountRoute);
+      const copy = { id, route: accountRoute, kind: 'schema:Book' };
+      expect(
+        (await retainDiscoveryCopyIntent(tx, copy, target, { ...edit, position: 1n, revision: 1n }))?.retained,
+      ).toBe(true);
+      await settle(id);
+      if (index === 22) expect((await delta()).status).toBe('disjoint');
+    }
+    expect((await delta()).status).toBe('unproven');
     await tx.query('ROLLBACK');
 
     const expiry = {
