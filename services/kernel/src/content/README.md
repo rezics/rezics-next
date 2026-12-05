@@ -2583,16 +2583,20 @@ continue to make reading-card reactions unavailable rather than certifying an ex
 
 Decision: Subject page identity uses Access `public-identity` `readPublicAccountByAgent`; live identity, unknown absence and evidence-backed deletion stay distinct, and contribution attribution is not command authority.
 
-Decision: The mounted Subject page accepts an optional `board` ContentId; omission returns `not_selected`, while a supplied Board is admitted only when its exact Subject, Global/Realm place, purpose, parent read and current `thread:create` advice remain stable through final observation.
+A supplied `board` ContentId is admitted only when its exact Subject, Global/Realm place, purpose, parent read
+and current `thread:create` advice remain stable through final observation. The ordinary Realm discussion route
+uses the Realm's default discussion destination on omission. Other Subject thread listings return
+`not_selected` on omission.
 
 ### Realm Subject discussion
 
 A Realm has one default discussion destination. Its creation and grants commit with the Realm in the same
 native command. It has no associated Semantic Concept. The Realm's current visibility and participation
 govern access. A direct Subject visit observes the current destination through the ordinary content access
-and posting evidence, including the second observation after card composition. The authoring request
-retains the exact selected Subject reference. The discussion's own visibility and moderation remain
-independent of the Subject and any navigation category.
+and posting evidence, including the second observation after card composition. The authoring request to `POST /v1/threads` supplies the Realm ID, primary Subject ID and any secondary
+references. Content resolves the default discussion destination and reauthorizes the Realm and canonical
+Subject before execute or replay. It retains the primary Subject on the thread and on every opening revision.
+The discussion's visibility and moderation follow the Realm and Content authority checks.
 
 An authenticated Realm member can open a readable Character or Concept, start a discussion, and follow
 the Subject. A published opening reaches that Subject's current followers through the existing Following
@@ -2609,9 +2613,9 @@ moderation, pins, watches and retained disclosure all use the replacement author
 
 The existing `/v1/subjects/{subjectId}/threads` read accepts the optional `board` query operand. It is an untrusted exact Board identity from an existing caller; it is never a work relationship, directory lookup, membership grant or command credential. `board` is included in the signed cursor scope only when supplied, preserving the previous cursor binding and expiry for callers that omit it.
 
-The closed `entry` response union reports `not_selected`, `concealed`, `unavailable` or `current`. Omission never selects a default. An unreadable Board, a different Subject, a different Global/Realm place or an incompatible discussion/review purpose is concealed while independently readable thread cards remain available. Missing native advice or a changed final witness is unavailable. A current entry carries the exact request, admitted Board record, current `createThread` advice and the Subject, place, Board and Access observations. `allowed`, `denied`, `sign-in` and `unavailable` remain distinct action advice. The current Board read and `readBoardPageActionEvidence` supply disclosure and `thread:create`; Realm participation is evaluated by the same installed participation callback used by the Board page. Thread commands still reauthorize in their existing writers.
+The closed `entry` response union reports `not_selected`, `concealed`, `unavailable` or `current`. An unreadable Board, a different explicit Subject, a different Global/Realm place or an incompatible discussion/review purpose is concealed while independently readable thread cards remain available. Missing native advice or a changed final witness is unavailable. A current entry carries the exact request, admitted Board record, current `createThread` advice and the Subject, place, Board and Access observations. `allowed`, `denied`, `sign-in` and `unavailable` remain distinct action advice. The current Board read and `readBoardPageActionEvidence` supply disclosure and `thread:create`; Realm participation is evaluated by the same installed participation callback used by the Board page. Thread commands still reauthorize in their existing writers.
 
-Entry work starts from the original Subject/place context and finishes after cards, citations, media and action work. It repeats exact Board identity/read and action observations, then the existing Subject/place finalizer runs. Any changed Board or authority witness withholds entry advice; no merged Subject, other Board or new cursor frontier is adopted. No-selection pages do not run Board entry reads.
+Entry work starts from the original Subject/place context and finishes after cards, citations, media and action work. It repeats exact Board identity/read and action observations, then the existing Subject/place finalizer runs. Any changed Board or authority witness withholds entry advice; no merged Subject, other Board or new cursor frontier is adopted. Global and review pages with no selection do not run Board entry reads.
 
 ### Cost: explicit Board entry
 

@@ -1,12 +1,11 @@
 import type { Pool } from 'pg';
-import { deadlineClient } from '../access/authenticate.ts';
 import { readRealmCategoryById, readRealmCategoryIdentity } from '../community/realm-category-identity.ts';
 import { REALM_CATEGORY_SUBJECT_TYPES, REALM_CHARACTERS_CATEGORY } from '../community/realm-categories.ts';
 import { readRealm } from '../community/realm-read.ts';
 import type { Access, Actor } from '../request/access.ts';
-import { routeOf } from '../route/route.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
-import { readItemTypes } from '../semantic/public-subject-facts.ts';
+import { readItemTypes, readSubjectPageStates } from '../semantic/public-subject-facts.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
 
 async function memberKeys(pool: Pool, realmId: string, refs: readonly string[], deadline: number) {
@@ -33,15 +32,29 @@ export async function readRealmCategoryCandidate(
   const category = await readRealmCategoryIdentity(pool, realmId, REALM_CHARACTERS_CATEGORY, deadline);
   if (!category) return null;
   const members = await memberKeys(pool, realmId, refs, deadline);
-  if (!members.length) return null;
-  const types = await readItemTypes(deadlineClient(pool, deadline), members);
-  return members.some((id) => types.get(id) === REALM_CATEGORY_SUBJECT_TYPES[category.key])
-    ? { categoryId: category.id, realmId }
-    : null;
+  const groups = new Map<number, string[]>();
+  for (const id of members) {
+    const route = routeOf(id);
+    if (route === null) continue;
+    const home = partitionOf(route);
+    const ids = groups.get(home) ?? [];
+    ids.push(id);
+    groups.set(home, ids);
+  }
+  for (const [home, ids] of groups) {
+    const match = await feedSnapshot(pool, routeOf(ids[0]!)!, deadline, async (client) => {
+      const states = await readSubjectPageStates(client, home, ids);
+      const terminal = states.filter((state) => state.visibility === 'visible' && !state.redirect).map(({ id }) => id);
+      const types = await readItemTypes(client, terminal);
+      return terminal.some((id) => types.get(id) === REALM_CATEGORY_SUBJECT_TYPES[category.key]);
+    });
+    if (match) return { categoryId: category.id, realmId };
+  }
+  return null;
 }
 
 export async function prepareRealmCategoryMatch(
-  dependencies: { pool: Pool; access: Access; clock: () => Date },
+  dependencies: { pool: Pool; access: Access; routeKey: Uint8Array; clock: () => Date },
   actor: Actor,
   target: { realmId: string } | { categoryId: string },
   refs: readonly string[],

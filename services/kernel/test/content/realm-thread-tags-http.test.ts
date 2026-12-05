@@ -52,7 +52,7 @@ test('Realm Thread tags require their exact gate and count only current public o
       }>(
         `SELECT id, partition_no, epoch, type, subject, position::text AS position, data, recorded_at
          FROM core.outbox WHERE subject=$1 AND type='com.rezics.content.thread.created.v1'`,
-        [thread.id],
+        [thread.firstPost.id],
       );
       const row = result.rows[0];
       if (!row) throw new Error('Missing native Thread creation event');

@@ -29,6 +29,7 @@ import {
 import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor, Resource } from '../request/access.ts';
 import { prepareRealmParticipationResult, type RealmParticipationCheck } from '../community/participation.ts';
+import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import membershipHistory from '../community/membership-history.sql';
 import { readPartition } from '../partition/partition.ts';
 import { withConnection } from '../database/pool.ts';
@@ -43,7 +44,7 @@ import { InvalidDocumentError, validateContentDocument, type ValidatedContentDoc
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
-import { prepareCommunityPollSubjects } from './community-poll-subjects.ts';
+import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import { claimMedia, InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import {
   mediaParentBoard,
@@ -55,12 +56,15 @@ import type {
   ContentCommandValue,
   PostBlockRevisionInput,
   PostInput,
+  RealmSubjectThreadInput,
   RequestContext,
   RevisionInput,
   ReviewVoteCitation,
   ThreadInput,
 } from './model.ts';
 import readBoard from './read-board.sql';
+import readDefaultDiscussion from './read-realm-discussion-destination.sql';
+import { readRealmDiscussionDestination } from './realm-discussion-destination.ts';
 import readThread from './read-thread.sql';
 import readPost from './read-post.sql';
 import readRevision from './read-revision.sql';
@@ -87,7 +91,7 @@ export type ContentCommandDependencies = Readonly<{
   clock: () => Date;
 }>;
 export type ThreadTarget = Resource;
-type ThreadCreationInput = ThreadInput & Readonly<{ mediaIds?: readonly string[] }>;
+type ThreadCreationInput = (ThreadInput | RealmSubjectThreadInput) & Readonly<{ mediaIds?: readonly string[] }>;
 const CREATE_THREAD = 'content.thread.create';
 const CREATE_POST = 'content.post.create';
 const REVISE_POST = 'content.post.revise';
@@ -784,6 +788,10 @@ function normalizeCommunityPoll(input: CommunityPollInput): CommunityPollInput {
   return { question, options, closesAt: end === null ? null : new Date(end).toISOString() };
 }
 
+function withPrimarySubject<T extends string | null>(subjectId: string, references: readonly T[]) {
+  return [subjectId, ...references.filter((id) => id !== subjectId)];
+}
+
 export async function createThread(
   dependencies: ContentCommandDependencies,
   actor: Actor,
@@ -792,7 +800,17 @@ export async function createThread(
 ): Promise<CommandOutcome<ContentCommandValue>> {
   ensureContentGrantTemplates(dependencies.access);
   const author = account(actor);
-  const body = request(input);
+  const original = request(input);
+  const scope = 'realmId' in original ? { realmId: original.realmId, subjectId: original.subjectId } : undefined;
+  let body: ThreadInput & Readonly<{ mediaIds?: readonly string[] }>;
+  if ('realmId' in original) {
+    const { realmId, subjectId, subjectIds = [], ...content } = original;
+    const boardId = await readRealmDiscussionDestination(dependencies.pool, realmId, context.deadline);
+    if (!boardId || routeOf(boardId) !== routeOf(realmId)) throw new ContentNotFoundError();
+    body = { ...content, boardId, subjectIds: withPrimarySubject(subjectId, subjectIds) };
+  } else {
+    body = original;
+  }
   const board = { route: route(body.boardId), id: body.boardId };
   const threadKind = body.kind ?? 'discussion';
   const target = threadTargetAtRoute(
@@ -803,7 +821,7 @@ export async function createThread(
   );
   const postTarget = { route: target.route, id: newId(target.route) };
   const value = { threadId: target.id, itemId: postTarget.id, revisionId: newId(target.route) };
-  const commandOptions = options(dependencies, actor, target.route, CREATE_THREAD, body, context);
+  const commandOptions = options(dependencies, actor, target.route, CREATE_THREAD, original, context);
   const inserted = new WeakMap<CommandTransaction, string>();
   const entries = creationEntries(
     actor,
@@ -818,8 +836,15 @@ export async function createThread(
   let threadPlaceId = GLOBAL_CONTEXT;
   const discovery = new WeakMap<AuthoritativeTime, { boardVersion: string; binding: RealmDiscoveryBinding }>();
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
+  const scopeChecks = new WeakMap<
+    AuthoritativeTime,
+    {
+      realm: Awaited<ReturnType<typeof accessCheck>>;
+      subject: Awaited<ReturnType<typeof prepareThreadSubjectReferences>>;
+    }
+  >();
   let poll: CommunityPollInput | undefined;
-  const pollSubjects = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareCommunityPollSubjects>>>();
+  const pollSubjects = new WeakMap<AuthoritativeTime, Awaited<ReturnType<typeof prepareThreadSubjectReferences>>>();
   const base = parentCreationAuthorization({
     access: dependencies.access,
     actor,
@@ -837,6 +862,17 @@ export async function createThread(
         )
           throw new ContentNotFoundError();
         const current = await mediaParentBoard(client, board.id);
+        if (scope) {
+          const checks = scopeChecks.get(time);
+          if (
+            !checks ||
+            current.realm_id !== scope.realmId ||
+            (await readDefaultDiscussion.run(client, { route: board.route, realm_id: scope.realmId }))?.board_id !==
+              board.id ||
+            !(await allowRealmRead(checks.realm, client, time))
+          )
+            throw new ContentNotFoundError();
+        }
         threadPlaceId = current.realm_id ?? GLOBAL_CONTEXT;
         const qualified = discovery.get(time);
         if (
@@ -866,6 +902,24 @@ export async function createThread(
     return {
       ...base,
       async prepare(attempt) {
+        if (scope) {
+          const realm = { route: board.route, id: scope.realmId };
+          const realmCheck = await accessCheck(
+            dependencies.access,
+            actor,
+            'realm:read',
+            { ...realm, eligibility: realmReadEligibility(realm) },
+            commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
+          );
+          const subject = await prepareThreadSubjectReferences(
+            dependencies,
+            actor,
+            [scope.subjectId],
+            context.deadline,
+            attempt,
+          );
+          scopeChecks.set(attempt.time, { realm: realmCheck, subject });
+        }
         boardCheck = await accessCheck(dependencies.access, actor, 'board:read', board, {
           pool: dependencies.pool,
           deadline: context.deadline,
@@ -921,7 +975,7 @@ export async function createThread(
             if (ids.length)
               pollSubjects.set(
                 attempt.time,
-                await prepareCommunityPollSubjects(dependencies, actor, ids, context.deadline, attempt),
+                await prepareThreadSubjectReferences(dependencies, actor, ids, context.deadline, attempt),
               );
           }
         }
@@ -929,7 +983,10 @@ export async function createThread(
       },
       async authorize(tx, attempt, evidence) {
         await actionCheck.authorize(tx, attempt);
-        return base.authorize(tx, attempt, evidence);
+        const decision = await base.authorize(tx, attempt, evidence);
+        if (scope && !(await scopeChecks.get(attempt.time)?.subject(tx, attempt.time)))
+          throw new ContentNotFoundError();
+        return decision;
       },
     };
   };
@@ -981,6 +1038,7 @@ export async function createThread(
         board_id: body.boardId,
         kind: threadKind,
         review_subject_id: isReview ? body.subjectIds[0]! : null,
+        discussion_subject_id: scope?.subjectId ?? null,
         title: body.title,
         visibility: body.visibility,
         transaction_id: command.transactionId,
@@ -1330,7 +1388,11 @@ async function writePostRevision(
         (container.current.thread.kind !== 'review' || !isFirstPost)
       )
         throw new InvalidDocumentError();
-      const revisedSubjectIdsInput = revision.subjectIds === undefined ? previous.subject_ids : revision.subjectIds;
+      const submittedReferences = revision.subjectIds ?? previous.subject_ids;
+      const primarySubject = isFirstPost ? container.current.thread.discussion_subject_id : null;
+      const revisedSubjectIdsInput = primarySubject
+        ? withPrimarySubject(primarySubject, submittedReferences)
+        : submittedReferences;
       if (
         container.current.thread.kind === 'review' &&
         isFirstPost &&

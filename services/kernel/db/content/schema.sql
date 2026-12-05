@@ -5981,9 +5981,11 @@ CREATE TABLE content.thread (
     answer_selection_id uuid,
     accepted_answer_post_id uuid,
     accepted_answer_revision_id uuid,
+    discussion_subject_id uuid,
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT thread_discussion_subject_check CHECK (((discussion_subject_id IS NULL) OR (kind = 'discussion'::text))),
     CONSTRAINT thread_kind_check CHECK ((kind = ANY (ARRAY['discussion'::text, 'review'::text]))),
     CONSTRAINT thread_review_route_check CHECK (((kind <> 'review'::text) OR (route = ((get_byte(uuid_send(author_account_id), 10) * 256) + get_byte(uuid_send(author_account_id), 11))))),
     CONSTRAINT thread_review_subject_check CHECK ((((kind = 'review'::text) AND (review_subject_id IS NOT NULL)) OR ((kind = 'discussion'::text) AND (review_subject_id IS NULL)))),
@@ -9493,7 +9495,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread F
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id');
 
 
 --

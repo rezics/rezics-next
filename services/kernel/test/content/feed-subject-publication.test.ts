@@ -4,12 +4,23 @@ import { fromPlainText } from '@rezics/document';
 import { readRealmCategoryIdentity } from '../../src/community/realm-category-identity.ts';
 import { createFeedActivityStore, type ActivityRef, type FeedActivityTarget } from '../../src/content/feed-activity.ts';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
+import { bootstrapFollowCountTargets } from '../../src/library/adapters/follow-count-bootstrap.ts';
+import {
+  requireFollowCountHealth,
+  sampleFollowCountHealthPage,
+} from '../../src/library/adapters/follow-count-health.ts';
+import { bootstrapFollowCountOwner } from '../../src/library/adapters/follow-count-source.ts';
+import { deliverFollowCount } from '../../src/library/adapters/follow-count-target.ts';
+import { FollowCountUnavailableError } from '../../src/library/contract/index.ts';
+import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
+import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { startUserCasesWorker } from './support/user-cases-fixtures.ts';
 
 test('Following delivers first-published discussions through current Subject and Realm category reasons', async () => {
   const world = await createReactionRelayBase();
   let worker: Awaited<ReturnType<typeof startUserCasesWorker>> | undefined;
+  let countClient: Awaited<ReturnType<typeof createNativeLibraryWorkClient>> | undefined;
   try {
     const staff = { bearer: world.governance.bearer, expectedStatus: 200 };
     await world.command('POST', '/v1/platform/exposure/personal_library:open', undefined, staff);
@@ -19,9 +30,33 @@ test('Following delivers first-published discussions through current Subject and
     });
     const concept = world.conceptId;
     const viewer = { bearer: world.other.bearer, expectedStatus: 200 };
-    for (const id of [character.id, concept]) await world.command('PUT', `/v1/follows/${id}`, undefined, viewer);
-
     const pool = world.system.database.pool;
+    countClient = await createNativeLibraryWorkClient(pool);
+    const counts = { pool, client: countClient };
+    await installIdentityEpochBootstrap(pool);
+    const follow = async (targetType: 'subject' | 'realm_category', targetId: string) => {
+      await world.command('PUT', `/v1/follows/${targetId}`, undefined, viewer);
+      await deliverFollowCount(counts, { accountId: world.other.accountId, targetType, targetId });
+    };
+    const accounts = await pool.query<{ account_id: string }>(
+      "SELECT account_id FROM access.account WHERE state <> 'deleted'",
+    );
+    for (const { account_id } of accounts.rows)
+      expect((await bootstrapFollowCountOwner(counts, account_id)).complete).toBe(true);
+    for (const id of [character.id, concept]) await follow('subject', id);
+
+    // Prepare the fresh fixture with the production coverage/health operations before any fanout is enqueued.
+    const homes = await pool.query<{ partition_no: number }>(
+      'SELECT partition_no FROM library.follow_count_partition ORDER BY partition_no',
+    );
+    for (let offset = 0; offset < homes.rows.length; offset += 128) {
+      const partitions = homes.rows.slice(offset, offset + 128).map(({ partition_no }) => partition_no);
+      const pending = await sampleFollowCountHealthPage(counts, partitions);
+      for (const partition of pending) {
+        while (!(await bootstrapFollowCountTargets(counts, partition)).complete) {}
+      }
+      if (pending.length) expect(await sampleFollowCountHealthPage(counts, pending)).toEqual([]);
+    }
     const store = createFeedActivityStore({ pool, tokens: world.system.tokenKeys, clock: () => new Date() });
     const inventory = (type: FeedActivityTarget['type'], id: string) =>
       store.pageTargetActivity({ type, id }, {}, Date.now() + 5_000).then(({ activities }) => activities);
@@ -37,6 +72,15 @@ test('Following delivers first-published discussions through current Subject and
     }
 
     worker = await startUserCasesWorker(world.system, 'feed-subject-publication');
+    await until(async () => {
+      try {
+        await requireFollowCountHealth(pool, Date.now() + 5_000);
+        return true;
+      } catch (error) {
+        if (error instanceof FollowCountUnavailableError) return false;
+        throw error;
+      }
+    }, Boolean);
     const { realm } = await world.command<{ realm: { spaceId: string } }>(
       'GET',
       `/v1/realms/${world.mainTarget.realmId}`,
@@ -112,7 +156,7 @@ test('Following delivers first-published discussions through current Subject and
     const category = await readRealmCategoryIdentity(pool, realmId, 'characters', Date.now() + 5_000);
     expect(category?.realmId).toBe(realmId);
     const categoryId = category!.id;
-    await world.command('PUT', `/v1/follows/${categoryId}`, undefined, viewer);
+    await follow('realm_category', categoryId);
     expect(await inventory('realm_category', categoryId)).toEqual([]);
     const { publication: adoption } = await world.command<{ publication: { publicationId: string } }>(
       'POST',
@@ -136,7 +180,11 @@ test('Following delivers first-published discussions through current Subject and
     try {
       await worker?.stop();
     } finally {
-      await world.system.close();
+      try {
+        await countClient?.close();
+      } finally {
+        await world.system.close();
+      }
     }
   }
 }, 180_000);

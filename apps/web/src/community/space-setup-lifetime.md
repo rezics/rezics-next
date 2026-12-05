@@ -1,5 +1,10 @@
 # Space setup caller lifetime
 
+Ordinary Realm setup saves the Space identity and address, then creates the Realm with a readable Context.
+The accepted Realm receipt supplies the **Open Realm** destination, and keyboard submission focuses the
+completed Realm heading. Opening an existing Realm's setup retains the settings, Board scheme and Board
+management controls.
+
 The setup page admits one mounted caller for its Space target, signed-in subject, command readiness, locale, and the
 current QueryClient session source and revision. Read readiness is separate from command readiness: a healthy
 authenticated session with no CSRF token may read the original setup, Context directory and exact Context, and Board
@@ -27,8 +32,8 @@ retry, refresh, finalization or cache insertion. A retired callback cannot clear
 
 Every admitted command closes over its caller and CSRF token. One immutable command and idempotency key remain in
 place after an uncertain result; a retry reuses the exact command. Definite refusals permit editing under the existing
-rules. Successful Space, Realm and Board identities are applied before the bounded follow-up read, so a failed read
-does not lose a confirmed result or replay the accepted command. Context/Subject resolution, the bounded twenty-item
+rules. Successful Space, Realm and Board identities are applied from their receipts. Steps that continue editing use
+a bounded follow-up read. A failed read preserves the confirmed result and its receipt. Context/Subject resolution, the bounded twenty-item
 Context directory, Board scheme/concept limits, native ordering/cursors, freshness and disclosure remain with their
 existing readers and command authorities.
 

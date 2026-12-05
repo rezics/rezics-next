@@ -49,9 +49,11 @@ receive `not_selected`. Subject review and discussion tabs follow the open compo
 The full Realm Discussion view presents its native posting action above the discussion list, including in an empty
 window. The same row mounts Library's existing Follow control for the canonical Subject. Discussion rows link
 directly to their threads. The Subject discussion URL retains its Realm, node and cursor. The composer opens with
-that regional return, keeps the originating Subject in `subjectIds`, and allows additional references up to the
-existing total limit. The composer checks that the return is for the same Subject's Discussion view and that its
-Realm matches the loaded destination.
+that regional return and displays its originating Subject separately from optional references. The composer
+checks that the return is for the same Subject's Discussion view and that its Realm matches the loaded
+destination. It publishes through `POST /v1/threads` with `realmId`, `subjectId` and optional additional
+`subjectIds`. The native command resolves the current Realm destination and includes the canonical Subject.
+The composer uses the loaded destination for existing attachment reservations and posting-interval advice.
 
 Each native state renders distinctly:
 

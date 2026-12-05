@@ -608,7 +608,7 @@ test.each(['discussion', 'reviews'] as const)(
   },
 );
 
-test('a Realm Subject discussion keeps the required Subject in the published command', async () => {
+test('a Realm Subject discussion publishes through its Realm and canonical Subject', async () => {
   const client = await queryClientWith(ownerA);
   const { page } = await preparePage(client, {
     boardId: id(8),
@@ -631,7 +631,8 @@ test('a Realm Subject discussion keeps the required Subject in the published com
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     const write = browser.writes[0]!;
-    expect(write.data).toMatchObject({ boardId: page.board.id, subjectIds: [subject] });
+    expect(write.data).toMatchObject({ realmId: page.board.realmId, subjectId: subject, subjectIds: [] });
+    expect(write.data).not.toHaveProperty('boardId');
     await act(async () => {
       write.work.resolve({
         ok: true,
@@ -648,6 +649,49 @@ test('a Realm Subject discussion keeps the required Subject in the published com
     client.clear();
   }
 }, 15_000);
+
+test('the scoped composer dispatches the installed thread command with only Realm and Subject destination operands', async () => {
+  const [{ startThreadRequest }, { fromPlainText }] = await Promise.all([
+    import('../src/threads/post-writes'),
+    import('@rezics/document'),
+  ]);
+  const session = preparedSession(ownerA.subject);
+  const seen: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      seen.push(request);
+      return Response.json({ thread: { id: id(51), title: 'Direct opening' } }, { status: 201 });
+    }) as typeof fetch,
+  });
+  const draft = {
+    realmId: id(1),
+    subjectId: id(2),
+    subjectIds: [id(3)],
+    title: 'Direct opening',
+    idempotencyKey: crypto.randomUUID(),
+    body: fromPlainText('A response in the same Realm.'),
+    mediaIds: [id(4)],
+  };
+  expect(
+    await startThreadRequest(draft, session.request, session.env, client, () => ({ ok: false, reason: 'unavailable' })),
+  ).toMatchObject({ ok: true, thread: { id: id(51) } });
+  expect(seen).toHaveLength(1);
+  const call = seen[0]!;
+  expect(call.method).toBe('POST');
+  expect(new URL(call.url).pathname).toBe('/v1/threads');
+  expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(draft.idempotencyKey));
+  const body = await call.json();
+  expect(body).toMatchObject({
+    realmId: draft.realmId,
+    subjectId: draft.subjectId,
+    subjectIds: draft.subjectIds,
+    mediaIds: draft.mediaIds,
+    body: draft.body,
+    visibility: 'published',
+  });
+  expect(body).not.toHaveProperty('boardId');
+});
 
 test('observer and fetch notifications keep the original visit; equal replacement fences delayed work from a fresh owner', async () => {
   const client = await queryClientWith(ownerA);

@@ -333,6 +333,7 @@ function SpaceSetupFormVisit({
   const [problem, setProblem] = useState<SetupFailure | null>(initial.kind === 'failure' ? initial : null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(initial.kind === 'ready');
+  const [managesExistingRealm, setManagesExistingRealm] = useState(initial.kind === 'ready' && initial.realm !== null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [pending, setPending] = useState<SetupCommand | null>(null);
   const [step, setStep] = useState(0);
@@ -440,6 +441,7 @@ function SpaceSetupFormVisit({
     focusIntent.current = null;
   }, [caller, callerRevision, focusCommit, step]);
   const { space, realm, permitted } = snapshot;
+  const launchedRealm = managesExistingRealm ? null : realm;
   const concept = currentBoardConcept(currentConceptSelection, realm?.schemeId ?? null)?.choice ?? null;
   // Each resource snapshot is its accepted baseline; another step's success cannot consume these local fields.
   const changed =
@@ -522,6 +524,7 @@ function SpaceSetupFormVisit({
       if (current.kind === 'failure') setProblem(current);
       else {
         if (!loaded) {
+          setManagesExistingRealm(current.realm !== null);
           setSpaceTitle(current.space?.title ?? '');
           setSpaceSummary(current.space?.summary ?? '');
           setAddress(current.space?.address ?? '');
@@ -594,6 +597,12 @@ function SpaceSetupFormVisit({
         setRealmSummary(result.realm.summary);
         setVisibility(result.realm.visibility);
         setContextReferenceBaseline(contextPicker.getSnapshot().reference);
+        if (command.step === 'realm' && !managesExistingRealm) {
+          const intent = focusIntent.current;
+          const handoff = intent && currentFocusIntent(intent) ? intent : undefined;
+          advance(1, handoff?.source, handoff);
+          return;
+        }
       }
       if (result.kind === 'board' && command.step === 'board') {
         setBoardId(result.id);
@@ -630,7 +639,8 @@ function SpaceSetupFormVisit({
       }
     }
   }
-  const steps = [m.space_setup_identity(), m.space_setup_realm(), m.space_setup_scheme(), m.space_setup_board()];
+  const steps = [m.space_setup_identity(), m.space_setup_realm()];
+  if (managesExistingRealm) steps.push(m.space_setup_scheme(), m.space_setup_board());
   const icons = [MapPin, Users, LayoutList, MessageSquare];
   const completed = [Boolean(space?.address), Boolean(realm), Boolean(realm?.schemeId), Boolean(boardId)];
   const reachable = [true, Boolean(space?.address), Boolean(realm), Boolean(realm?.schemeId)];
@@ -684,7 +694,7 @@ function SpaceSetupFormVisit({
           : m.space_setup_create_board();
   function submitStep(event: React.FormEvent) {
     event.preventDefault();
-    if (!canEdit || locked || !commandReady) return;
+    if (!canEdit || locked || !commandReady || launchedRealm) return;
     if (step === 0) {
       void submit(
         space
@@ -712,9 +722,9 @@ function SpaceSetupFormVisit({
               contextId: context.id,
             },
       );
-    } else if (step === 2 && realm && scheme) {
+    } else if (managesExistingRealm && step === 2 && realm && scheme) {
       void submit({ step: 'scheme', realmId: realm.id, head: realm.head, schemeId: scheme.id });
-    } else if (step === 3 && realm?.schemeId && concept && !boardId) {
+    } else if (managesExistingRealm && step === 3 && realm?.schemeId && concept && !boardId) {
       void submit({
         step: 'board',
         realmId: realm.id,
@@ -755,37 +765,44 @@ function SpaceSetupFormVisit({
       aria-busy={busy}
       onKeyDownCapture={noteKeyboardActivation}
     >
-      <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">{m.space_setup_journey_intro()}</p>
-      <nav aria-label={m.space_setup_steps()}>
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 [&>li]:min-w-0">
-          {steps.map((label, index) => {
-            const Icon = icons[index] ?? MapPin;
-            return (
-              <li key={label}>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={index === step ? 'secondary' : 'outline'}
-                  disabled={!reachable[index] || locked || paused || Boolean(boardId)}
-                  aria-current={index === step ? 'step' : undefined}
-                  onClick={(event) => advance(index, event.detail === 0 ? event.currentTarget : undefined)}
-                  className="h-auto min-h-6 w-full min-w-0 justify-start gap-3 whitespace-normal text-start"
-                >
-                  <span
-                    className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current/30 text-xs"
-                    aria-hidden="true"
-                  >
-                    {completed[index] ? <Check className="size-4" /> : <Icon className="size-4" />}
-                  </span>
-                  <span className="min-w-0 flex-1">{label}</span>
-                </Button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+      {!launchedRealm ? (
+        <>
+          <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">{m.space_setup_journey_intro()}</p>
+          <nav aria-label={m.space_setup_steps()}>
+            <ol className={`grid grid-cols-2 gap-2 [&>li]:min-w-0 ${managesExistingRealm ? 'sm:grid-cols-4' : ''}`}>
+              {steps.map((label, index) => {
+                const Icon = icons[index] ?? MapPin;
+                return (
+                  <li key={label}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={index === step ? 'secondary' : 'outline'}
+                      disabled={!reachable[index] || locked || paused || Boolean(boardId)}
+                      aria-current={index === step ? 'step' : undefined}
+                      onClick={(event) => advance(index, event.detail === 0 ? event.currentTarget : undefined)}
+                      className="h-auto min-h-6 w-full min-w-0 justify-start gap-3 whitespace-normal text-start"
+                    >
+                      <span
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current/30 text-xs"
+                        aria-hidden="true"
+                      >
+                        {completed[index] ? <Check className="size-4" /> : <Icon className="size-4" />}
+                      </span>
+                      <span className="min-w-0 flex-1">{label}</span>
+                    </Button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        </>
+      ) : null}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6">
-        <aside className="order-1 min-w-0 lg:order-2 lg:sticky lg:top-6" aria-label={m.space_setup_overview()}>
+        <aside
+          className={`min-w-0 lg:order-2 lg:sticky lg:top-6 ${launchedRealm ? 'order-2' : 'order-1'}`}
+          aria-label={m.space_setup_overview()}
+        >
           <ContentItemFrame as="div" className="min-w-0 space-y-4 py-3 sm:py-4">
             <ContentItemHeading className="text-lg font-semibold">{m.space_setup_overview()}</ContentItemHeading>
             <dl className="grid min-w-0 grid-cols-1 gap-4 text-sm">
@@ -801,12 +818,14 @@ function SpaceSetupFormVisit({
                   {space?.address ? `/spaces/${space.address}` : m.space_setup_not_saved()}
                 </dd>
               </div>
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">{m.space_setup_realm()}</dt>
-                <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">
-                  {realm?.title || m.space_setup_not_saved()}
-                </dd>
-              </div>
+              {!launchedRealm ? (
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground">{m.space_setup_realm()}</dt>
+                  <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">
+                    {realm?.title || m.space_setup_not_saved()}
+                  </dd>
+                </div>
+              ) : null}
               <div className="min-w-0">
                 <dt className="text-muted-foreground">{m.space_setup_visibility()}</dt>
                 <dd className="mt-1 font-medium">
@@ -821,14 +840,18 @@ function SpaceSetupFormVisit({
                 <dt className="text-muted-foreground">{m.space_setup_context_label()}</dt>
                 <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedContextLabel}</dd>
               </div>
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">{m.space_setup_scheme_label()}</dt>
-                <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedSchemeLabel}</dd>
-              </div>
+              {managesExistingRealm ? (
+                <div className="min-w-0">
+                  <dt className="text-muted-foreground">{m.space_setup_scheme_label()}</dt>
+                  <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedSchemeLabel}</dd>
+                </div>
+              ) : null}
             </dl>
-            <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-              {m.space_setup_saved_hint()}
-            </p>
+            {!launchedRealm ? (
+              <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+                {m.space_setup_saved_hint()}
+              </p>
+            ) : null}
             {space?.address ? (
               <Link
                 to="/spaces/$address"
@@ -841,28 +864,33 @@ function SpaceSetupFormVisit({
             ) : null}
           </ContentItemFrame>
         </aside>
-        <section className="order-2 min-w-0 lg:order-1" aria-labelledby={titleId}>
+        <section className={`min-w-0 lg:order-1 ${launchedRealm ? 'order-1' : 'order-2'}`} aria-labelledby={titleId}>
           <div className="mb-6 space-y-2">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground">
-              {m.space_setup_step_number({ current: step + 1, total: steps.length })}
-            </p>
+            {!launchedRealm ? (
+              <p className="text-xs font-medium tracking-wide text-muted-foreground">
+                {m.space_setup_step_number({ current: step + 1, total: steps.length })}
+              </p>
+            ) : null}
             <h2
               ref={heading}
               tabIndex={-1}
               id={titleId}
               className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] outline-none"
             >
-              {boardId ? m.space_setup_complete() : paused ? m.space_setup_paused() : steps[step]}
+              {launchedRealm?.title ??
+                (boardId ? m.space_setup_complete() : paused ? m.space_setup_paused() : steps[step])}
             </h2>
             <div className="text-sm leading-relaxed text-muted-foreground">
-              {boardId ? (
+              {launchedRealm ? null : boardId ? (
                 <p>{m.space_setup_created_hint()}</p>
               ) : paused ? (
                 <p>{m.space_setup_paused_hint()}</p>
               ) : step === 0 ? (
                 <SetupDetails>{m.space_setup_identity_hint()}</SetupDetails>
               ) : step === 1 ? (
-                <SetupDetails>{m.space_setup_realm_hint()}</SetupDetails>
+                managesExistingRealm ? (
+                  <SetupDetails>{m.space_setup_realm_hint()}</SetupDetails>
+                ) : null
               ) : step === 2 ? (
                 <p>{m.space_setup_scheme_hint()}</p>
               ) : (
@@ -888,7 +916,18 @@ function SpaceSetupFormVisit({
               )}
             </div>
           ) : null}
-          {boardId ? (
+          {launchedRealm ? (
+            <ListRowControl className="flex min-w-0 flex-wrap gap-2">
+              <Link
+                to="/realms/$id"
+                params={{ id: launchedRealm.id }}
+                className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 text-primary underline underline-offset-4"
+              >
+                {m.my_realms_open()}
+                <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            </ListRowControl>
+          ) : boardId ? (
             <div role="status" className="space-y-4">
               <ContentItemFrame
                 className="min-w-0 space-y-4 py-3 [overflow-wrap:anywhere] sm:py-4"

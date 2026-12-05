@@ -143,6 +143,7 @@ function NewThreadEditor({
     return {
       board: { id: board.id, title: board.title, purpose: board.purpose },
       boardId: board.id,
+      realmId: board.realmId,
       purpose: board.purpose,
       idempotencyKey,
       presetSubject: presetSubject ?? null,
@@ -248,6 +249,7 @@ function NewThreadEditor({
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? review
       ? {
+          boardId: origin.boardId,
           kind: 'review',
           subjectId: subjectId ?? '',
           ...(voteCitations.length === 1
@@ -257,7 +259,10 @@ function NewThreadEditor({
               : {}),
         }
       : {
-          subjectIds: discussionSubjectIds,
+          ...(origin.subjectRoot && origin.realmId
+            ? { realmId: origin.realmId, subjectId: origin.subjectRoot }
+            : { boardId: origin.boardId }),
+          subjectIds: discussionSubjects.map(({ id }) => id),
           ...(poll === null ? {} : { poll }),
         }
     : undefined;
@@ -401,7 +406,6 @@ function NewThreadEditor({
                   if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
                   const result = await startThread({
                     data: {
-                      boardId: origin.boardId,
                       title,
                       body,
                       idempotencyKey: key,
@@ -442,19 +446,24 @@ function NewThreadEditor({
 }
 
 type ThreadSubmissionContext =
-  | { kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
-  | { subjectIds: string[]; poll?: CommunityPollInput };
+  | { boardId: string; kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
+  | (({ boardId: string } | { realmId: string; subjectId: string }) & {
+      subjectIds: string[];
+      poll?: CommunityPollInput;
+    });
 
 function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
   if (!context) return undefined;
   if ('subjectIds' in context) {
     const poll = context.poll;
     return {
+      ...context,
       subjectIds: [...context.subjectIds],
       ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
     };
   }
   return {
+    boardId: context.boardId,
     kind: 'review',
     subjectId: context.subjectId,
     ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),

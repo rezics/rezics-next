@@ -19,6 +19,7 @@ import { FollowTargetControl } from '../../library/follow-target-control';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { subjectViewHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../space';
 import { useSpacePageLifetime } from '../space-page-lifetime';
@@ -219,7 +220,18 @@ function RealmTagPage({
         <section aria-labelledby={headingId} className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h2 id={headingId} className="text-lg font-semibold">
-              {selected.name}
+              <a
+                className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                href={subjectViewHref(
+                  { id: selected.id, label: selected.name },
+                  locale,
+                  'discussion',
+                  new URLSearchParams({ realm: page.realmId }).toString(),
+                )}
+                onClick={visit}
+              >
+                {selected.name}
+              </a>
             </h2>
             <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
           </div>

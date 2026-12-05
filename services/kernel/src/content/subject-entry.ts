@@ -11,7 +11,7 @@ import type { ContentCommandDependencies } from './commands.ts';
 import { ContentNotFoundError, readBoard, readBoardPageActionEvidence, type ContentReadDependencies } from './reads.ts';
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
 import type { SubjectThreadContext } from './subject-threads-context.ts';
-import readDefaultDiscussion from './read-realm-discussion-destination.sql';
+import { readRealmDiscussionDestination } from './realm-discussion-destination.ts';
 import readSelectedBoard from './subject-entry-board.sql';
 
 export type BoardEntryAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
@@ -183,23 +183,6 @@ async function readSelectedBoardSource(
     : null;
 }
 
-async function realmDiscussionDestination(
-  dependencies: SubjectThreadEntryDependencies,
-  placeId: string,
-  deadline: number,
-): Promise<string | undefined> {
-  const route = routeOf(placeId);
-  if (route === null) return;
-  return withSubjectDiscussionReadSnapshot(dependencies.pool, deadline, async (client) => {
-    const partitionNo = partitionOf(route);
-    const partition = await readPartition(client, partitionNo);
-    if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-    if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', partitionNo);
-    const row = await readDefaultDiscussion.run(client, { route, realm_id: placeId });
-    return row?.board_id;
-  });
-}
-
 function request(
   context: SubjectThreadContext,
   selectedBoardId: undefined,
@@ -287,7 +270,7 @@ export async function prepareSubjectThreadEntry(
   const useRealmDefault =
     selectedBoardId === undefined && subjectContext.place.kind === 'realm' && subjectContext.kind === 'discussion';
   const destination = useRealmDefault
-    ? await realmDiscussionDestination(dependencies, subjectContext.place.id, context.deadline)
+    ? await readRealmDiscussionDestination(dependencies.pool, subjectContext.place.id, context.deadline)
     : selectedBoardId;
   if (destination === undefined) {
     const selectedRequest = request(subjectContext, undefined);

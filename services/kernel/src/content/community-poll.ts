@@ -35,7 +35,7 @@ import {
   setCommunityPollBallot,
   type CommunityPoll,
 } from './community-poll-store.ts';
-import { prepareCommunityPollSubjects } from './community-poll-subjects.ts';
+import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import { COMMUNITY_POLL_BALLOT_CHANGED, COMMUNITY_POLL_CLOSED } from './events.ts';
 import { mediaParentBoard, mediaParentSnapshot } from './media-parent.ts';
 import type { Anchored, RequestContext } from './model.ts';
@@ -237,7 +237,7 @@ export async function mutateThreadCommunityPoll(
         change ? 'vote' : 'close',
         attempt,
       );
-      let subject: Awaited<ReturnType<typeof prepareCommunityPollSubjects>> | undefined;
+      let subject: Awaited<ReturnType<typeof prepareThreadSubjectReferences>> | undefined;
       if (change) {
         const observed = await snapshot(deps, id, readContext, async (client) => {
           const { rows } = await client.query<{ subject_id: string | null }>(
@@ -252,7 +252,7 @@ export async function mutateThreadCommunityPoll(
         });
         if (!observed.value) throw new ContentNotFoundError();
         if (observed.value.subject_id)
-          subject = await prepareCommunityPollSubjects(
+          subject = await prepareThreadSubjectReferences(
             deps,
             actor,
             [observed.value.subject_id],

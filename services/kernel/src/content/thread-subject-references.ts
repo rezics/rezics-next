@@ -8,7 +8,7 @@ import readVisibility from '../semantic/read-visibility.sql';
 import { accessCheck, commandAccessContext } from './access-port.ts';
 
 /** Prepare exact subject disclosure outside the command checkout and verify the original point in the command. */
-export async function prepareCommunityPollSubjects(
+export async function prepareThreadSubjectReferences(
   deps: { pool: Pool; access: Access },
   actor: Actor,
   ids: readonly string[],
