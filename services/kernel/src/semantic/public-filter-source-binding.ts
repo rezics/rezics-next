@@ -4886,10 +4886,7 @@ export function createNativePublicFilterSourceBinding(
       // complete flag, an exhausted enumeration or a clean serving probe.
       if (!seal || seal.after < 0 || seal.after > 4096 || (seal.after < 4096 && !seal.step))
         throw new BindingError('owner_unavailable');
-      const terminal = await readPublicFilterRepairVerification(db, chain, seal.terminal);
-      if (!terminal?.complete || terminal.root !== seal.root || terminal.next !== null)
-        throw new BindingError('binding_mismatch');
-      const predecessor = seal.after === 4096 ? terminal.predecessor : seal.predecessor;
+      const predecessor = seal.after === 4096 ? seal.terminal_predecessor : seal.predecessor;
       const original = seal.after === 4096 ? null : decode<RepairRecord>(seal.state);
       const windows: PublicFilterCreationWindow[] = [];
       const batched = publicationCost !== undefined && original?.windowBatch !== undefined;
@@ -5024,8 +5021,8 @@ export function createNativePublicFilterSourceBinding(
       if (windows.length > 0 && count === 0) throw new BindingError('configuration_changed');
       if (batched) cost.candidates += before.length;
       const originalTerminal =
-        mixedMaintenance && terminal.predecessor !== null && terminal.root !== null
-          ? { step: terminal.step, predecessor: terminal.predecessor, root: terminal.root }
+        mixedMaintenance && seal.terminal_predecessor !== null
+          ? { step: seal.terminal, predecessor: seal.terminal_predecessor, root: seal.root }
           : undefined;
       const readSettlement = () =>
         ports.search.readRepairSettlement(
