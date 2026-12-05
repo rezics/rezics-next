@@ -7,7 +7,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from '../semantic/public-filter-coverage-maintenance.ts';
 import { publicFilterCoverageKeys } from '../semantic/public-filter-coverage-pending.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
-import { readActiveBookRankGrant } from './book-rank-grant-custody.ts';
+import { bookRankGrantCurrentForDisclosure, readActiveBookRankGrant } from './book-rank-grant-custody.ts';
 import { BookRankCapacityError, BookRankWindowError, type BookRankReceiver } from './book-rank-receiver.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import type { DefaultDiscoverySearchConfig } from './default-discovery.ts';
@@ -239,8 +239,7 @@ export function createBookRankFirstPage(
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
           // In this snapshot the same immutable grant already pins the writer and exact global rank cut.
-          const current = await readActiveBookRankGrant(client, target, lifetime);
-          if (!current || current.id !== grant.id || current.erasureRevision !== grant.erasureRevision)
+          if (!(await bookRankGrantCurrentForDisclosure(client, grant, grant.erasureRevision)))
             throw new ProblemError('search_restart_required');
           const {
             rows: [proof],

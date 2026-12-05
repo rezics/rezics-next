@@ -7,6 +7,7 @@ import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import {
   activateBookRankGrant,
+  bookRankGrantCurrentForDisclosure,
   readActiveBookRankGrant,
   reserveBookRankGrant,
   retireBookRankGrant,
@@ -638,9 +639,25 @@ test('a successor may retire the exact earlier grant with same-lifetime terminat
 test('published Book recovers the committed grant and refills from authenticated receiver use', async () => {
   const db = await openIsolatedDatabase();
   const pool = new Pool({ connectionString: db.url, max: 4 });
+  let maintenance: ReturnType<typeof createBookRankPublisher> | undefined;
   try {
     const selection = await publishedBook(pool, 'rank-publisher-', 'ready', false);
     const { target, named, published } = selection;
+    const index = target.prefix + 'discovery-g1';
+    await pool.query(
+      'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES(0,$1,$2)',
+      [index, target.uuid],
+    );
+    await pool.query(
+      `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
+       VALUES (0,$1,$2,$3,$4,'active')`,
+      [named.registration, index, named.consumer, named.definition],
+    );
+    await pool.query(
+      `INSERT INTO search.discovery_population(partition_no,prefix,generation,owner)
+       SELECT 0,$1,1,owner FROM unnest(ARRAY['collection','review','space']) owner`,
+      [target.prefix],
+    );
     const lifetime = randomUUID() + ':812:9';
     let scorer = scorerFor(selection, 'native-history', lifetime);
     const pointer = async () =>
@@ -774,7 +791,7 @@ test('published Book recovers the committed grant and refills from authenticated
       createBookRankPublisher({ pool: publisherPool, search: stockEngine, receiver, prefix: target.prefix, lifetime });
     const rows = async () =>
       (await pool.query('SELECT id,state,epoch FROM search.book_rank_grant ORDER BY epoch')).rows;
-    const run = () => start().refill(target, named, turn());
+    const run = () => start().refill(turn());
     const serving = (pin = lifetime) =>
       withBoundedReadOnlyTransaction(pool, turn().deadline, (client) => readActiveBookRankGrant(client, target, pin));
 
@@ -793,7 +810,14 @@ test('published Book recovers the committed grant and refills from authenticated
     expect(await rows()).toEqual([{ ...original, state: 'active' }]);
     expect(activated).toEqual([original.id]);
     expect(await serving()).toMatchObject({ id: original.id, registration: named.registration, erasureRevision: '0' });
+    const admitted = (await serving())!;
+    const canDisclose = () =>
+      withBoundedReadOnlyTransaction(pool, turn().deadline, (client) =>
+        bookRankGrantCurrentForDisclosure(client, admitted, admitted.erasureRevision),
+      );
     expect(await serving(randomUUID() + ':812:9')).toBeUndefined();
+    expect(await run()).toBe('ready');
+    expect(fullChecks).toBe(1);
 
     spent = 64;
     inFlight = 1;
@@ -803,11 +827,24 @@ test('published Book recovers the committed grant and refills from authenticated
     expect(captures).toBe(1);
     captureAvailable = true;
     inFlight = 0;
-    await run();
+    maintenance = start();
+    maintenance.resume();
+    const activationDeadline = Date.now() + 5_000;
+    while (
+      !(await rows()).some((row) => row.state === 'active' && row.epoch === '2') &&
+      Date.now() < activationDeadline
+    )
+      await Bun.sleep(25);
+    await maintenance.pause();
     const afterRefill = await rows();
     expect(afterRefill.map((r) => r.state)).toEqual(['retired', 'active']);
     expect(fenced).toEqual([original.id]);
-    expect(fullChecks).toBe(2);
+    expect(fullChecks).toBe(1);
+    expect(await canDisclose()).toBe(true);
+    const pausedActivations = activated.length;
+    maintenance.wake();
+    await Bun.sleep(300);
+    expect(activated).toHaveLength(pausedActivations);
 
     // The scorer can change without advancing the physical sequence.
     const reader = randomUUID();
@@ -829,12 +866,14 @@ test('published Book recovers the committed grant and refills from authenticated
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
     expect(await serving()).toBeUndefined();
+    expect(await canDisclose()).toBe(false);
     await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
     await run();
     expect((await rows()).map((row) => row.state)).toEqual(['retired', 'retired', 'retired']);
     expect((await ack(pool, account)).rowCount).toBe(1);
     expect(await pointer()).toEqual(before);
   } finally {
+    await maintenance?.pause();
     await pool.end();
     await db.close();
   }

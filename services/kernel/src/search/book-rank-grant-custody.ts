@@ -4,9 +4,10 @@ import { withBoundedCommandConnection, withBoundedReadConnection } from '../data
 import type { BookRankGrant, BookRankReceiver, BookRankReceiverContext } from './book-rank-receiver.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import type { DiscoveryCandidateRegistration } from './discovery-candidate-coverage.ts';
-import type { ReserveBookRank } from './discovery-replacement.ts';
+import type { BookRankPublicationProof, ReserveBookRank } from './discovery-replacement.ts';
 import { discoveryIndexName } from './indices.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { insertWriterPublicationWitness } from './publication-admission.ts';
 
@@ -114,50 +115,76 @@ type PublishedRankGrant = BookRankGrant &
     lifetimeMatches: boolean;
   }>;
 
-/** Locate only the worker's currently published Book pointer and its own prefix's open custody. */
+/** Read the current durable pointer even when this worker did not publish it. */
 export async function readPublishedBookRankCustody(
   pool: Pool,
-  target: DiscoveryTarget,
-  named: DiscoveryCandidateRegistration,
+  prefix: string,
   lifetime: string,
   context: BookRankReceiverContext,
-): Promise<{ grant: PublishedRankGrant | null } | undefined> {
+): Promise<
+  | {
+      target: DiscoveryTarget;
+      named: DiscoveryCandidateRegistration;
+      grant: PublishedRankGrant | null;
+      priorGrant: string | null;
+      canIssue: boolean;
+    }
+  | undefined
+> {
   return withBoundedReadConnection(
     pool,
     context.deadline,
     async (client) =>
       (
-        await client.query<{ grant: PublishedRankGrant | null }>(
-          `SELECT row_to_json(owned) AS grant FROM search.discovery_book_view v
+        await client.query<{
+          target: DiscoveryTarget;
+          named: DiscoveryCandidateRegistration;
+          grant: PublishedRankGrant | null;
+          priorGrant: string | null;
+          canIssue: boolean;
+        }>(
+          `SELECT jsonb_build_object('prefix',v.prefix,'generation',v.generation,
+             'uuid',v.index_uuid,'incarnation',v.incarnation) AS target,
+             jsonb_build_object('registration',v.registration,'definition',v.definition,'consumer',r.consumer) AS named,
+             row_to_json(owned) AS grant,
+             CASE WHEN owned.id IS NULL THEN
+               (SELECT CASE WHEN latest.state='retired' THEN latest.id END
+                FROM search.book_rank_grant latest ORDER BY epoch DESC LIMIT 1)
+             END AS "priorGrant",
+             (a.erasure_revision=0 OR a.birth_tracking AND EXISTS (
+               SELECT FROM search.discovery_rank_birth b
+               JOIN dbos.workflow_writer_fence_domain f ON f.singleton
+                 AND b.lineage=core.subject_retention_store_v1()||'/'||f.restore_generation::text
+               WHERE (b.prefix,b.generation,b.allocation,b.erasure_revision)=
+                 (v.prefix,v.generation,v.incarnation,a.erasure_revision)
+                 AND b.index_uuid=v.index_uuid AND b.ready_witness IS NOT NULL
+             )) AS "canIssue"
+           FROM search.discovery_book_view v
            JOIN search.discovery_generation d USING(partition_no,prefix,generation,index_uuid,incarnation)
+           JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(v.partition_no,v.registration)
+             AND r.state='active' AND r.physical_target=v.prefix||'discovery-g'||v.generation::text
+           JOIN search.book_rank_admission a ON a.singleton
            JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1)
              terms ON (terms.head,terms.digest)=(v.release_head,v.release_digest)
            LEFT JOIN LATERAL (
              SELECT ${grantColumns},g.state,(
                (g.index_uuid,g.allocation)=(v.index_uuid,v.incarnation) AND g.erasure_revision=a.erasure_revision
-               AND g.expires>$7 AND g.publication->>'registration'=v.registration
+               AND g.expires>$2 AND g.publication->>'registration'=v.registration
                AND g.publication->>'definition'=v.definition::text AND g.publication->>'bootstrap'=v.bootstrap::text
                AND g.publication->>'receipt'=v.receiver_receipt AND g.publication->>'release'=v.release_digest
                AND g.publication->>'head'=v.release_head::text AND g.publication->>'writer'=w.revision::text
-             ) IS TRUE AS matches,(g.publication->>'scorerLifetime'=$8) IS TRUE AS "lifetimeMatches"
+             ) IS TRUE AS matches,(g.publication->>'scorerLifetime'=$3) IS TRUE AS "lifetimeMatches"
              FROM search.book_rank_grant g
-             JOIN search.book_rank_admission a ON a.singleton
              LEFT JOIN search.generation_publication_lock w ON w.physical_target=g.physical_target
              WHERE g.state<>'retired' AND g.physical_target ~ ('^'||$1::text||'discovery-g[1-9][0-9]*$')
              ORDER BY g.epoch LIMIT 1
            ) owned ON true
-           WHERE (v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation,v.registration,v.definition)
-             =(0,$1,$2,$3,$4::uuid,$5,$6::uuid) AND d.state IN ('ready','active','retiring')`,
-          [
-            target.prefix,
-            target.generation,
-            target.uuid,
-            target.incarnation,
-            named.registration,
-            named.definition,
-            Date.now(),
-            lifetime,
-          ],
+           WHERE (v.partition_no,v.prefix)=(0,$1) AND d.state IN ('ready','active','retiring')
+             AND NOT EXISTS (SELECT FROM unnest($4::text[]) AS required(owner)
+               WHERE NOT EXISTS (SELECT FROM search.discovery_population p
+                 WHERE (p.partition_no,p.prefix,p.generation,p.owner)=
+                   (v.partition_no,v.prefix,v.generation,required.owner)))`,
+          [prefix, Date.now(), lifetime, SECOND_SCOPE_PUBLIC_METADATA_KINDS],
         )
       ).rows[0],
     { deadlineError: () => new SearchUnavailableError() },
@@ -224,6 +251,43 @@ export async function readActiveBookRankGrant(client: PoolClient, target: Discov
     [discoveryIndexName(target.prefix, target.generation), target.uuid, target.incarnation, Date.now(), lifetime],
   );
   return grant;
+}
+
+/** A completed signed attempt can close after an ordinary grant rotation. */
+export async function bookRankGrantCurrentForDisclosure(
+  client: PoolClient,
+  grant: BookRankGrant,
+  erasureRevision: string,
+) {
+  const found = await client.query(
+    `SELECT 1 ${currentGrant} AND g.id=$1::uuid AND g.expires>$2
+       AND g.activation_receipt IS NOT NULL AND g.erasure_revision=$3`,
+    [grant.id, Date.now(), erasureRevision],
+  );
+  return found.rowCount === 1;
+}
+
+/** Reuse the exact original certification while the live pointer, rank cut and history still agree. */
+export async function readRetiredBookRankProof(
+  client: PoolClient,
+  target: DiscoveryTarget,
+  id: string,
+  history: string,
+) {
+  const {
+    rows: [proof],
+  } = await client.query<BookRankPublicationProof>(
+    `SELECT v.registration,v.definition,v.bootstrap,v.release_head,v.release_digest,v.receiver_receipt,
+       g.publication->>'checkpoint' AS engine_checkpoint,
+       false AS can_replay,true AS retention_current
+     ${currentGrant} AND g.id=$1::uuid AND g.state='retired'
+       AND g.activation_receipt IS NOT NULL
+       AND g.publication->>'scorerHistory'=$2 AND g.publication->>'checkpoint' IS NOT NULL
+       AND (g.physical_target,g.index_uuid,g.allocation)=($3,$4,$5::uuid)
+       AND jsonb_typeof(g.publication->'cut')='object'`,
+    [id, history, discoveryIndexName(target.prefix, target.generation), target.uuid, target.incarnation],
+  );
+  return proof;
 }
 
 /** Retry the original reservation after an uncertain activation or publication commit response. */

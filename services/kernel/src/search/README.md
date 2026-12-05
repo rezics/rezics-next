@@ -2321,12 +2321,17 @@ an independently qualified scorer before issuing against a post-erasure Discover
 
 The Search worker and HTTP server opt into shared rank using the receiver's exact lifetime domain and
 signing keys. The worker activates a grant after qualifying and committing ordinary Book publication.
+The worker reopens the current durable Book pointer when it starts and refreshes its grant independently
+of ordinary publication. It reuses the prior certified checkpoint for a drained grant when the same live
+rank cut, writer, engine history and physical checkpoint still qualify. A changed checkpoint can request
+the original Search repair. Pause and shutdown close the timer and drain its admitted work.
 The anonymous HTTP opener can use a current published grant for relevance-ordered Book title search
 with one tag and a word-count range. It serves a complete raw window only when that window fits within
 the requested page. The normal PIT path remains available before scoring when the grant or proof is
 unavailable, and handles the continuation cases. On the shared path a single fresh read-only snapshot
 rechecks the current Source parent, grant and erasure revision, every raw candidate, current Access,
-and the presentation being published.
+and the presentation being published. A signed rank that already completed can finish across ordinary
+grant rotation while its original grant's authority and the disclosure snapshot remain current.
 
 Same-host termination requires a single-node Linux x86-64 receiver. Its supervisor keeps one
 nonreplaceable host-local lock file mounted read-only at `/run/rezics-book-rank.lock` for the lifetime

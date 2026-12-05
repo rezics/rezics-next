@@ -21,12 +21,25 @@ type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
 type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
 type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
+export type BookRankPublicationProof = Pick<
+  BookViewPublishedProof,
+  | 'definition'
+  | 'registration'
+  | 'bootstrap'
+  | 'release_head'
+  | 'release_digest'
+  | 'receiver_receipt'
+  | 'engine_checkpoint'
+  | 'can_replay'
+  | 'retention_current'
+>;
+type ReadBookRankProof = (client: PoolClient) => Promise<BookRankPublicationProof | undefined>;
 export type ReserveBookRank<T> = (
   client: PoolClient,
   proof: Readonly<{
     target: ReplacementCopy;
     named: DiscoveryCandidateRegistration;
-    published: BookViewPublishedProof;
+    published: BookRankPublicationProof;
   }>,
 ) => Promise<T | undefined>;
 // Write the observed live range proof only alongside the same packed original.
@@ -172,6 +185,7 @@ export async function publishDiscoveryBookView(
   pin?: BookViewPublicationPin,
   confirmRank?: ReserveBookRank<void>,
   rankOnly = false,
+  readRankProof?: ReadBookRankProof,
 ): Promise<boolean | 'superseded'> {
   const obsolete = pin?.settledRegistration === undefined ? false : 'superseded';
   await lockDiscoveryReplacement(client, target.prefix);
@@ -254,24 +268,27 @@ export async function publishDiscoveryBookView(
     !(await lockDiscoveryPlacementSnapshot(client, target, named))
   )
     return false;
+  const finish = async (published: boolean, proof: BookRankPublicationProof) => {
+    if (published && confirmRank) await confirmRank(client, { target, named, published: proof });
+    return published;
+  };
+  const rankMatches = (proof: BookRankPublicationProof) =>
+    previous?.release_digest === proof.release_digest &&
+    previous.registration === proof.registration &&
+    previous.definition === proof.definition &&
+    previous.bootstrap === proof.bootstrap &&
+    previous.receiver_receipt === proof.receiver_receipt;
+  if (rankOnly && readRankProof) {
+    const retained = await readRankProof(client);
+    if (retained && rankMatches(retained) && check(retained, named)) return finish(true, retained);
+  }
+
   const proof = await readDiscoveryCandidateCoverage(client, target, named, 'publish-book-view');
   if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? false : obsolete;
   if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
     return false;
-  const finish = async (published: boolean) => {
-    if (published && confirmRank) await confirmRank(client, { target, named, published: proof });
-    return published;
-  };
   // The supplemental rank turn cannot replace or renew the ordinary pointer.
-  if (rankOnly) {
-    return finish(
-      previous?.release_digest === proof.release_digest &&
-        previous.registration === proof.registration &&
-        previous.definition === proof.definition &&
-        previous.bootstrap === proof.bootstrap &&
-        previous.receiver_receipt === proof.receiver_receipt,
-    );
-  }
+  if (rankOnly) return finish(rankMatches(proof), proof);
   const privacy = [
     proof.privacy_baseline_clock ?? null,
     proof.privacy_baseline_continuity ?? null,
@@ -284,7 +301,7 @@ export async function publishDiscoveryBookView(
       (previous.privacy_head_lineage ?? null) === privacy[2] &&
       isDeepStrictEqual(previous.privacy_head_ranges ?? null, privacy[3])
     )
-      return finish(true);
+      return finish(true, proof);
     const renewed = await client.query(
       `UPDATE search.discovery_book_view v SET receiver_receipt=$10,
          withdrawal_generation=CASE WHEN v.receiver_receipt=$10 THEN v.withdrawal_generation END,
@@ -310,7 +327,7 @@ export async function publishDiscoveryBookView(
         ...privacy,
       ],
     );
-    return finish(renewed.rowCount === 1);
+    return finish(renewed.rowCount === 1, proof);
   }
   // The previous copy can receive updates during the candidate check.
   if (
@@ -353,7 +370,7 @@ export async function publishDiscoveryBookView(
       ...privacy,
     ],
   );
-  return finish(stored.rowCount === 1);
+  return finish(stored.rowCount === 1, proof);
 }
 
 /** Keep checkpoint repair and rank reservations private until publication commits. */
@@ -366,6 +383,7 @@ export function publishBookViewAtCheckpoint<Rank = never>(
   pin?: BookViewPublicationPin,
   reserveRank?: ReserveBookRank<Rank>,
   rankOnly = false,
+  readRankProof?: ReadBookRankProof,
 ) {
   return withBoundedCommandConnection(
     pool,
@@ -402,6 +420,7 @@ export function publishBookViewAtCheckpoint<Rank = never>(
               await tx.query('RELEASE SAVEPOINT book_rank_reservation');
             }),
           rankOnly,
+          readRankProof,
         );
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
@@ -424,8 +443,9 @@ export function reservePublishedBookRankAtCheckpoint<Rank>(
   named: DiscoveryCandidateRegistration,
   deadline: number,
   reserve: ReserveBookRank<Rank>,
+  readRankProof?: ReadBookRankProof,
 ) {
-  return publishBookViewAtCheckpoint(pool, search, target, named, deadline, undefined, reserve, true);
+  return publishBookViewAtCheckpoint(pool, search, target, named, deadline, undefined, reserve, true, readRankProof);
 }
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */

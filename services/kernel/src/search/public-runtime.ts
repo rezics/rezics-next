@@ -328,7 +328,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     void promise.finally(() => pending.delete(promise)).catch(() => {});
     return promise;
   };
-  let bookRankTurn: Promise<void> | undefined;
   function retire(factory: Promise<Factory>, context: PublicFilterConsumerContext): void {
     // Factory cleanup can drain other requests. Keep it runtime-owned without
     // extending the request that observed a replacement or a failed capture.
@@ -807,7 +806,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           ? config.bookRankPublisher
           : undefined;
         let reserveRank: Awaited<ReturnType<BookRankPublisher['prepare']>>;
-        if (!bookRankTurn && publisher) {
+        if (publisher) {
           // The ordinary commit can use a ready capture without waiting for the receiver.
           void track(() => publisher.prepare(scope, { deadline: Date.now() + 2_000 })).then(
             (ready) => {
@@ -832,20 +831,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         );
         if (superseded) return { status: 'superseded' };
         if (published) {
-          if (publisher && rank) {
-            void track(() => publisher.activate(rank.id, { deadline: Date.now() + 5_000 })).catch(() => {});
-          } else if (!bookRankTurn && publisher) {
-            // The ordinary pointer already committed. Its acknowledgement does not depend on a receiver.
-            bookRankTurn = track(() => publisher.refill(scope, named, { deadline: Date.now() + 5_000 }));
-            void bookRankTurn.then(
-              () => {
-                bookRankTurn = undefined;
-              },
-              () => {
-                bookRankTurn = undefined;
-              },
-            );
-          }
+          // Wake only for a newly committed reservation. Routine publication observations keep the backoff.
+          if (rank) publisher?.wake();
           return { status: 'published' };
         }
         if (repair) return { status: 'repair', job: repair };

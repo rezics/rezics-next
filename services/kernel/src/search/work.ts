@@ -17,7 +17,7 @@ import { createDefaultPublicFilterRuntime } from './public-runtime.ts';
 import { createPublicPreparation, type PublicPreparation } from './public-preparation.ts';
 import { createScopePreparation } from './scope-preparation.ts';
 import { createScopePreparationStore, SCOPE_PREPARATION_WORKFLOW } from './scope-preparation-store.ts';
-import { PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
+import { createPublicPreparationStore, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
@@ -389,6 +389,14 @@ export function createSearchWorkModule(
               receiver: rankReceiver,
               prefix: searchConfig.prefix,
               lifetime: rankLifetime,
+              async repair(job, deadline) {
+                const store = createPublicPreparationStore(context.pool, context.client, searchConfig.prefix);
+                await store.retain(
+                  { kind: 'repair', key: JSON.stringify(job), job },
+                  Date.now() + 24 * 60 * 60 * 1000,
+                  deadline,
+                );
+              },
             })
           : undefined;
       const creditSearch = composeCreditSearch?.(context.pool, routeKey);
@@ -514,7 +522,7 @@ export function createSearchWorkModule(
         const halt = async () => {
           scopeStopped = true;
           if (scopeTimer) clearInterval(scopeTimer);
-          await scopeTick;
+          await Promise.all([scopeTick, bookRankPublisher?.pause()]);
         };
         const closeGates = () => {
           preparationGate.stop();
@@ -531,6 +539,7 @@ export function createSearchWorkModule(
         });
         try {
           preparationGate.offer(preparation);
+          bookRankPublisher?.resume();
         } catch (error) {
           await halt();
           closeGates();
@@ -566,7 +575,17 @@ export function createSearchWorkModule(
           throw error;
         }
         return {
-          ...(runner && { pause: runner.pause, resume: runner.resume, refresh: runner.refresh }),
+          ...(runner && {
+            async pause() {
+              await Promise.all([bookRankPublisher?.pause(), runner.pause()]);
+            },
+            resume() {
+              if (scopeStopped) return;
+              runner.resume();
+              bookRankPublisher?.resume();
+            },
+            refresh: runner.refresh,
+          }),
           async stopAdmission() {
             await Promise.all([halt(), runner?.stopPolling()]);
           },
