@@ -8,7 +8,11 @@ import { DBOS_SCHEMA, enqueueWorkIntent, WORK_APPLICATION, type WorkClient } fro
 import { TERMINAL_WORKFLOW_STATUSES } from '../work/contract/index.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
-import type { PublicFilterQueriedObservation, PublicFilterConsumerJob } from './public-filter-consumer-contract.ts';
+import type {
+  BookViewSettlement,
+  PublicFilterQueriedObservation,
+  PublicFilterConsumerJob,
+} from './public-filter-consumer-contract.ts';
 
 export const PUBLIC_PREPARATION_WORKFLOW = 'search.publicPreparation';
 type Retry = { retry?: { reason: string; delayMs: number } };
@@ -32,7 +36,7 @@ export type PreparationLocator =
       kind: 'repair';
       key: string;
       job: PublicFilterConsumerJob;
-      bookView?: { target: DiscoveryTarget; retryUntil: number };
+      bookView?: { target: DiscoveryTarget; settlement?: BookViewSettlement; retryUntil: number };
     });
 
 export type BookRankWindowExpiry = Readonly<{

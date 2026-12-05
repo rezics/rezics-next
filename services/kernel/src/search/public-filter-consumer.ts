@@ -5613,7 +5613,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           isBookFilterPopulationCapture(capture, config.registry, meaning.release)
         ) {
           const { prefix, generation, uuid, incarnation } = config.discoveryTarget;
-          return { status: 'settled' as const, job, cost: m.cost, bookView: { prefix, generation, uuid, incarnation } };
+          if (work.registration.partition !== 0 || !work.bootstrap.id.startsWith('0:'))
+            return m.unavailable('observation_lost');
+          return {
+            status: 'settled' as const,
+            job,
+            cost: m.cost,
+            bookView: {
+              target: { prefix, generation, uuid, incarnation },
+              settlement: {
+                registration: work.registration.id,
+                releaseDigest: result.definition.meaning.digest,
+                bootstrap: work.bootstrap.id.slice(2),
+              },
+            },
+          };
         }
         return { status: 'settled' as const, job, cost: m.cost };
       }

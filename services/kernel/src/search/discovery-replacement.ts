@@ -19,6 +19,7 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
+type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
 // Write the observed live range proof only alongside the same packed original.
 const bookViewPrivacySource = `FROM (SELECT 1) input
   LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
@@ -159,8 +160,9 @@ export async function publishDiscoveryBookView(
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
   openCheckpoint: OpenDiscoveryShardCheckpoint,
-  renewal?: BookViewRenewal,
-): Promise<boolean> {
+  pin?: BookViewPublicationPin,
+): Promise<boolean | 'superseded'> {
+  const obsolete = pin?.settledRegistration === undefined ? false : 'superseded';
   await lockDiscoveryReplacement(client, target.prefix);
   const {
     rows: [previous],
@@ -188,12 +190,12 @@ export async function publishDiscoveryBookView(
        FROM search.discovery_book_view b WHERE b.prefix=$1`,
     [target.prefix],
   );
-  if (!target.uuid || (previous && previous.generation > target.generation)) return false;
+  if (!target.uuid || (previous && previous.generation > target.generation)) return obsolete;
   if (
     previous?.generation === target.generation &&
     (previous.index_uuid !== target.uuid || previous.incarnation !== target.incarnation)
   )
-    return false;
+    return obsolete;
   const eligible = await client.query(
     `SELECT 1 FROM search.discovery_generation g
      WHERE (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=(0,$1,$2,$3,$4::uuid)
@@ -208,23 +210,26 @@ export async function publishDiscoveryBookView(
     'SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1',
   );
   if (!release || (previous && previous.release_head > release.head)) return false;
-  const original =
-    previous?.generation === target.generation &&
-    previous.release_head === release.head &&
-    previous.definition === named.definition &&
-    previous.original;
+  const selected = previous?.generation === target.generation && previous.release_head === release.head;
+  const original = selected && previous.definition === named.definition && previous.original;
+  if (pin && release.head !== pin.releaseHead) return false;
+  if (pin && release.digest !== pin.releaseDigest) return obsolete;
+  if (pin?.settledRegistration !== undefined) {
+    if (pin.settledRegistration !== named.registration) return 'superseded';
+    // The ordinary publisher owns replacement of an unavailable same-release original.
+    // A settlement may only renew it, preserving withdrawals while its proof is missing.
+    if (selected && !original) return previous.original ? 'superseded' : false;
+  }
+  const renewal = pin?.settledRegistration !== undefined && !selected ? undefined : pin;
   if (renewal) {
-    // An explicit recovery renews only the published original it observed.
     if (
       !previous ||
       !original ||
-      release.head !== renewal.releaseHead ||
-      release.digest !== renewal.releaseDigest ||
       previous.release_digest !== renewal.releaseDigest ||
       previous.registration !== named.registration ||
       previous.bootstrap !== renewal.bootstrap
     )
-      return false;
+      return obsolete;
   } else if (original) return true;
 
   const index = discoveryIndexName(target.prefix, target.generation);
@@ -238,13 +243,8 @@ export async function publishDiscoveryBookView(
   )
     return false;
   const proof = await readDiscoveryCandidateCoverage(client, target, named, 'publish-book-view');
-  if (
-    !proof ||
-    proof.release_head !== release.head ||
-    proof.release_digest !== release.digest ||
-    (renewal && proof.bootstrap !== renewal.bootstrap) ||
-    !check(proof, named)
-  )
+  if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? false : obsolete;
+  if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
     return false;
   const privacy = [
     proof.privacy_baseline_clock ?? null,
@@ -337,7 +337,7 @@ export function publishBookViewAtCheckpoint(
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
   deadline: number,
-  renewal?: BookViewRenewal,
+  pin?: BookViewPublicationPin,
 ) {
   return withBoundedCommandConnection(
     pool,
@@ -346,7 +346,7 @@ export function publishBookViewAtCheckpoint(
       await client.query('BEGIN');
       try {
         let repair: PublicFilterConsumerJob | undefined;
-        const published = await publishDiscoveryBookView(
+        const result = await publishDiscoveryBookView(
           client,
           target,
           named,
@@ -360,12 +360,12 @@ export function publishBookViewAtCheckpoint(
               return checked.current;
             };
           },
-          renewal,
+          pin,
         );
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
           throw new SearchUnavailableError('Discovery Book view publication did not commit');
-        return { published, repair };
+        return { published: result === true, superseded: result === 'superseded', repair };
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;

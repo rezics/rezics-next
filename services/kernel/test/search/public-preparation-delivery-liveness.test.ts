@@ -579,16 +579,18 @@ test('Book settlement retries publication and reopens its original repair under 
   };
   const store = createPublicPreparationStore(pool, work, owner);
   const id = track(await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 60_000));
+  const settlement = { releaseDigest: 'm', registration: 'book-registration', bootstrap: crypto.randomUUID() };
   const calls: string[] = [];
   let publications = 0;
   const runtime: Pick<DefaultPublicFilterRuntime, 'repair' | 'publishBookView'> = {
     async repair(original) {
       expect(original).toEqual(job);
       calls.push('repair');
-      return { status: 'settled', job, cost, bookView: target };
+      return { status: 'settled', job, cost, bookView: { target, settlement } };
     },
-    async publishBookView(current) {
+    async publishBookView(current, _context, original) {
       expect(current).toEqual(target);
+      expect(original).toEqual(settlement);
       calls.push('publish');
       publications++;
       if (publications === 1) return { status: 'waiting' };
@@ -616,7 +618,11 @@ test('Book settlement retries publication and reopens its original repair under 
     const waiting = (await read(owner, id))!;
     expect(waiting).toMatchObject({
       lease_until: '0',
-      locator: { job, bookView: { target }, retry: { reason: 'book-publication' } },
+      locator: {
+        job,
+        bookView: { target, settlement, retryUntil: Number(waiting.expires_at) },
+        retry: { reason: 'book-publication' },
+      },
     });
 
     await makeDue();

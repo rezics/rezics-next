@@ -4,7 +4,11 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { WorkClient } from '../work/client.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import type { SubjectSourceKeyTraversal as SubjectSourceKeyPages } from '../semantic/subject-source-key-pages.ts';
-import type { PublicFilterConsumerJob, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
+import type {
+  BookViewSettlement,
+  PublicFilterConsumerJob,
+  PublicFilterConsumerUnavailable,
+} from './public-filter-consumer-contract.ts';
 import type { GenerationPublicationJob } from './generation-publication.ts';
 import type { DefaultPublicFilterRuntime } from './public-runtime.ts';
 import { stepRetainedObservationErasure } from './public-filter-custody.ts';
@@ -41,8 +45,6 @@ export type PublicPreparationOptions = {
 const publicationTurnsPerDelivery = 4;
 // Reserve time inside the delivery for the frontier commit and successor enqueue.
 const preparationHandoffMs = 1000;
-// The ordinary Discovery supervisor revisits the allocation on a 30-second cadence.
-const bookPublicationRetryWindowMs = 30_000;
 
 const databaseLifetimeOptions = {
   deadlineError: () => new SearchUnavailableError('Public preparation database deadline expired'),
@@ -141,10 +143,10 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       error instanceof SearchUnavailableError || (error instanceof ProblemError && error.code === 'deadline_exceeded')
     );
   }
-  async function observeBookPublication(target: DiscoveryTarget, deadline: number) {
+  async function observeBookPublication(target: DiscoveryTarget, deadline: number, settlement?: BookViewSettlement) {
     if (paused || stopped || deadline <= Date.now()) return { status: 'waiting' } as const;
     try {
-      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }));
+      return await track(deadline, () => options.runtime.publishBookView(target, { deadline }, settlement));
     } catch (error) {
       if (bookPublicationUnavailable(error)) return { status: 'waiting' } as const;
       throw error;
@@ -175,9 +177,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     publication: NonNullable<typeof locator.bookView>,
     deadline: number,
   ) {
+    const verificationDeadline = deadline - preparationHandoffMs;
     const result = await observeBookPublication(
       publication.target,
-      Math.min(Date.now() + 3_000, deadline - preparationHandoffMs),
+      publication.settlement ? verificationDeadline : Math.min(Date.now() + 3_000, verificationDeadline),
+      publication.settlement,
     );
     if (result.status === 'waiting') {
       const retry = retryAfter(locator, 'book-publication');
@@ -476,7 +480,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 bookView
                   ? {
                       ...locator,
-                      bookView: { target: bookView, retryUntil: Date.now() + bookPublicationRetryWindowMs },
+                      bookView: { ...bookView, retryUntil: Number(record.expires_at) },
                     }
                   : completed
                     ? null

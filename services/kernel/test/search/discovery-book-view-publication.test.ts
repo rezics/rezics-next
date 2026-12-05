@@ -24,6 +24,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const identitiesLocked: string[] = [];
   let stored = { ...old, release_head: 10 };
   let storedReceipt = 'previous-receipt';
+  let original = true;
   let storedLineage: string | null = null;
   let storedRanges: Buffer | null = null;
   let sourceRanges = Buffer.alloc(2048, 1);
@@ -103,7 +104,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
               receiver_receipt: storedReceipt,
               privacy_head_lineage: storedLineage,
               privacy_head_ranges: storedRanges,
-              original: true,
+              original,
             },
           ],
         };
@@ -166,7 +167,13 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(writes).toEqual([]);
 
   sourceHead = 11;
-  expect(await publishDiscoveryBookView(client, next, named, open)).toBe(true);
+  const renewal = { releaseHead: 11, releaseDigest: 'release', bootstrap: 'book-origin' };
+  const settled = { ...renewal, settledRegistration: named.registration };
+  expect(await publishDiscoveryBookView(client, next, named, open, { ...settled, bootstrap: 'sibling' })).toBe(
+    'superseded',
+  );
+  expect(writes).toEqual([]);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(true);
   expect(identitiesLocked.slice(-2)).toEqual([discoveryIndexName(next.prefix, 2), discoveryIndexName(old.prefix, 1)]);
   expect(writes).toEqual([
     [
@@ -188,29 +195,43 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     ],
   ]);
   expect(await publishDiscoveryBookView(client, old, named, open)).toBe(false);
-  expect(engineReads).toEqual([2, 2, 2]);
+  expect(engineReads).toEqual([2, 2, 2, 2]);
 
-  const renewal = { releaseHead: 11, releaseDigest: 'release', bootstrap: 'book-origin' };
   sourceReceipt = 'restored-receipt';
   // Model a settled write followed by a quiet reader interval on the same allocation.
   // Its checkpoint is newer than the original repair checkpoint.
   position++;
   expect(await publishDiscoveryBookView(client, next, named, open)).toBe(true);
   expect(await publishDiscoveryBookView(client, next, named, open, { ...renewal, bootstrap: 'other' })).toBe(false);
-  expect(engineReads).toEqual([2, 2, 2]);
+  expect(engineReads).toEqual([2, 2, 2, 2]);
+  for (const stale of [
+    { ...settled, bootstrap: 'sibling' },
+    { ...settled, releaseDigest: 'other' },
+    { ...settled, settledRegistration: 'sibling' },
+  ])
+    expect(await publishDiscoveryBookView(client, next, named, open, stale)).toBe('superseded');
+  expect(engineReads).toEqual([2, 2, 2, 2]);
+  // A temporarily unavailable original cannot be reinstalled by an old or a newly settled sibling.
+  original = false;
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open, { ...settled, bootstrap: 'sibling' })).toBe(false);
+  expect(writes).toHaveLength(1);
+  expect(renewals).toEqual([]);
+  expect(engineReads).toEqual([2, 2, 2, 2]);
+  original = true;
   const work = { deadline: Date.now() + 1000, bytes: 64 * 1024, settle() {} };
   const opening = await readTerminalPhysicalCut(engine, index, work);
   expect(opening).toMatchObject({ uuid: next.uuid, refresh: 30 });
   expect(await readTerminalPhysicalCut(engine, index, work, opening)).toEqual(opening);
   const advancedCheckpoint = await observeDiscoveryShardCheckpoint(engine, next);
   expect(checkDiscoveryShardCheckpoint(next, repairProof, named, advancedCheckpoint).current).toBe(false);
-  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(false);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(false);
   expect(renewals).toEqual([]);
 
   position = 29;
-  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(true);
   expect(renewals).toEqual([[...writes[0]!.slice(0, 9), 'restored-receipt', ...writes[0]!.slice(10)]]);
-  expect(await publishDiscoveryBookView(client, next, named, open, renewal)).toBe(true);
+  expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe(true);
   expect(renewals).toHaveLength(1);
 
   sourceRanges = Buffer.alloc(2048, 2);

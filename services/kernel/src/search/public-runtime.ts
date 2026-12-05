@@ -37,6 +37,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { createPublicSuggestionOperations, type PublicSuggestionOperations } from './public-suggestion.ts';
 import { createPublicFilterConsumerOperations, finishPublicFilterPit } from './public-filter-consumer.ts';
 import type {
+  BookViewSettlement,
   PublicFilterConsumerCapture,
   PublicFilterConsumerCaptureInput,
   PublicFilterConsumerContext,
@@ -89,7 +90,9 @@ export type BoundPublicRequest = Readonly<{
 type DiscoveryPopulation = 'home' | 'book-filters';
 type DiscoveryOpenMode = 'shared' | 'enrollment' | 'book-view';
 type BookDiscoverySelection = NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>;
-type BookViewPublication = { status: 'published' | 'waiting' } | { status: 'repair'; job: PublicFilterConsumerJob };
+type BookViewPublication =
+  | { status: 'published' | 'waiting' | 'superseded' }
+  | { status: 'repair'; job: PublicFilterConsumerJob };
 export type DefaultPublicFilterRuntime = Readonly<{
   /** Pins the active mixed physical allocation; retained roots must still address that allocation. */
   openDiscovery(
@@ -116,7 +119,11 @@ export type DefaultPublicFilterRuntime = Readonly<{
     target: DiscoveryTarget,
     context: PublicFilterConsumerContext,
   ): Promise<BookCandidateCoverage>;
-  publishBookView(target: DiscoveryTarget, context: PublicFilterConsumerContext): Promise<BookViewPublication>;
+  publishBookView(
+    target: DiscoveryTarget,
+    context: PublicFilterConsumerContext,
+    settlement?: BookViewSettlement,
+  ): Promise<BookViewPublication>;
   publication: SearchGenerationPublication;
   enrollPublication(
     job: GenerationPublicationJob,
@@ -570,15 +577,20 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     const producers = config.discoveryProducers;
     if (!producers || target.prefix !== config.prefix) return;
     const scope = await readDiscoveryScope(config.pool, config.prefix, context.deadline, target.generation);
+    if (!scope) return;
+    // A known replaced or retired allocation ends its original repair. Missing evidence remains retryable.
     if (
-      !scope ||
       scope.state === 'retired' ||
-      (scope.state === 'retiring' && (!scope.bookRetained || population !== 'book-filters')) ||
-      (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
-      (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state)) ||
+      (scope.state === 'retiring' && !scope.bookRetained) ||
       scope.generation !== target.generation ||
       scope.uuid !== target.uuid ||
       scope.incarnation !== target.incarnation
+    )
+      return null;
+    if (
+      (scope.state === 'retiring' && population !== 'book-filters') ||
+      (role === 'candidate' && scope.state !== 'reconciling' && scope.state !== 'ready') ||
+      (role === 'book-view' && !['ready', 'active', 'retiring'].includes(scope.state))
     )
       return;
     const active = scope.state === 'active';
@@ -778,20 +790,28 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         return { status: 'verified', named, proof };
       });
     },
-    publishBookView(target, context) {
+    publishBookView(target, context, settlement) {
       return track(async (): Promise<BookViewPublication> => {
         const candidate = await discoveryPopulationTarget(target, context, 'book-filters', 'book-view');
-        if (!candidate) return { status: 'waiting' };
+        if (!candidate) return { status: settlement && candidate === null ? 'superseded' : 'waiting' };
         const { scope, release, registry, plan } = candidate;
+        if (settlement && settlement.releaseDigest !== release.digest) return { status: 'superseded' };
         const named = await resolveCandidateRegistration(scope, registry, release, plan, context);
         if (!named) return { status: 'waiting' };
-        const { published, repair } = await publishBookViewAtCheckpoint(
+        const { published, repair, superseded } = await publishBookViewAtCheckpoint(
           config.pool,
           requestSearch(context),
           scope,
           named,
           context.deadline,
+          settlement && {
+            releaseHead: release.head,
+            releaseDigest: settlement.releaseDigest,
+            bootstrap: settlement.bootstrap,
+            settledRegistration: settlement.registration,
+          },
         );
+        if (superseded) return { status: 'superseded' };
         if (published) return { status: 'published' };
         if (repair) return { status: 'repair', job: repair };
         return { status: 'waiting' };
