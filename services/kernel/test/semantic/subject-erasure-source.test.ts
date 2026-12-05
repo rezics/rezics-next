@@ -86,6 +86,7 @@ async function complete(
   b: HistoryBarrier,
   replayKeyPrefix?: string,
   afterConsume?: (frontier: string, records: readonly SubjectErasureSourceRecord[]) => Promise<void>,
+  coalesceEmptyHomes = false,
 ) {
   const records: SubjectErasureSourceRecord[] = [];
   let frontier: string | null = null;
@@ -101,6 +102,7 @@ async function complete(
       barrier: b,
       frontier,
       inputLimit: 100,
+      ...(coalesceEmptyHomes && { coalesceEmptyHomes: true }),
       context: context(),
     });
     expect(page.cost.inputKeys).toBeLessThanOrEqual(100);
@@ -119,6 +121,7 @@ async function complete(
         barrier: b,
         frontier,
         inputLimit: 100,
+        ...(coalesceEmptyHomes && { coalesceEmptyHomes: true }),
         context: context(),
       });
       if (!('receipt' in replay)) throw new Error('Expected the retained native Source receipt');
@@ -156,7 +159,16 @@ async function complete(
     proof = await readSubjectErasureSourceProof({ pool: f.db.pool }, b, context());
     if (!proof) await Bun.sleep(10);
   }
-  expect(pages).toBeGreaterThanOrEqual(4096);
+  if (coalesceEmptyHomes) {
+    const sealed = await f.db.admin.query<{ homes: number }>(
+      `SELECT count(*)::integer AS homes FROM semantic.erasure_source_seal
+       WHERE (account_id,version,at)=($1,$2,$3)`,
+      [b.accountId, b.version, b.at],
+    );
+    expect(sealed.rows[0]?.homes).toBe(4096);
+  } else {
+    expect(pages).toBeGreaterThanOrEqual(4096);
+  }
   expect(
     (
       await command(b, async (tx) => ({
@@ -587,7 +599,7 @@ test('changed native account custody rejects both serialized Source receipts and
   await f.tombstone(person);
   const b = await barrier(person.accountId);
   await local(b);
-  const result = await complete(b);
+  const result = await complete(b, undefined, undefined, true);
   const verifyReceivedTerminal = async () =>
     (
       await command(b, async (tx) => ({
@@ -598,19 +610,50 @@ test('changed native account custody rejects both serialized Source receipts and
   expect(await verifyReceivedTerminal()).toBe(true);
 
   // A previous binary persisted this receipt without a numeric traversal binding.
-  const removeBinding = (id: string) =>
-    f.db.admin.query(
+  const removeBinding = (id: string, db: Pick<PoolClient, 'query'> = f.db.admin) =>
+    db.query(
       'UPDATE semantic.erasure_source_page SET numeric_cursor_id=NULL WHERE route=$1 AND account_id=$2 AND id=$3',
       [b.accountRoute, b.accountId, id],
     );
-  expect((await removeBinding(result.receipt.id)).rowCount).toBe(1);
-  expect(await verifyReceivedTerminal()).toBe(false);
-  // A retained Search completion header can still name the consumed pre-upgrade page.
+  // A retained Search completion header still names the terminal after a late Source change.
   await f.db.admin.query(
     `UPDATE search.erasure_progress SET phase='done',source_complete=true,personal_complete=true,frontier=$3
      WHERE (partition_no,account_id)=($1,$2)`,
     [partitionOf(b.accountRoute), b.accountId, result.receipt.id],
   );
+  const held = await f.db.pool.connect();
+  let acknowledgement: Promise<unknown> | undefined;
+  try {
+    await held.query('BEGIN');
+    const holder = (await held.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+    await held.query('SELECT 1 FROM access.erasure WHERE (route,account_id)=($1,$2) FOR SHARE', [
+      b.accountRoute,
+      b.accountId,
+    ]);
+    acknowledgement = acknowledgeSearchErasure(f.db.pool, b.accountId, { deadline: Date.now() + 20_000 }).then(
+      () => 'acknowledged',
+      (error: unknown) => error,
+    );
+    const until = Date.now() + 10_000;
+    for (;;) {
+      const waiting = await f.db.admin.query(
+        `SELECT 1 FROM pg_stat_activity
+         WHERE $1::integer=ANY(pg_blocking_pids(pid)) AND query LIKE '%FROM access.erasure%FOR UPDATE%'`,
+        [holder],
+      );
+      if (waiting.rowCount) break;
+      if (Date.now() >= until) throw new Error('Access acknowledgement did not wait for the held obligation');
+      await Bun.sleep(20);
+    }
+    expect((await removeBinding(result.receipt.id, held)).rowCount).toBe(1);
+    await held.query('COMMIT');
+    expect(await acknowledgement).toMatchObject({ message: 'Search erasure Source proof changed' });
+  } finally {
+    await held.query('ROLLBACK');
+    held.release();
+    await acknowledgement;
+  }
+  expect(await verifyReceivedTerminal()).toBe(false);
   await expect(acknowledgeSearchErasure(f.db.pool, b.accountId, context())).rejects.toThrow(
     'Search erasure Source proof changed',
   );
@@ -644,9 +687,12 @@ test('changed native account custody rejects both serialized Source receipts and
   expect((await removeBinding(first.receipt.id)).rowCount).toBe(1);
   const replay = await readAfterTerminal();
   expect(replay).toMatchObject({ status: 'progress', receipt: first.receipt, frontier: first.frontier });
-  await f.db.admin.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [
-    partitionOf(b.accountRoute),
-  ]);
+  const invalidated = await f.db.admin.query(
+    `UPDATE semantic.erasure_source_terminal SET numeric_cursor_id=NULL
+     WHERE (route,account_id,id)=($1,$2,$3) AND numeric_cursor_id=id`,
+    [b.accountRoute, b.accountId, result.proof.id],
+  );
+  expect(invalidated.rowCount).toBe(1);
   expect(
     (
       await command(b, async (tx) => ({

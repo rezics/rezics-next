@@ -145,7 +145,13 @@ function exceptions(input: readonly RetentionException[], outcome: ErasureOutcom
  * The acknowledgement itself is the permanent idempotency record, independent of receipts and DBOS history.
  */
 export async function acknowledgeErasure(
-  deps: { pool: Pool; clock?: () => Date },
+  deps: {
+    pool: Pool;
+    clock?: () => Date;
+    deadline?: number;
+    /** The participant may lock its native completion evidence in the receiving transaction. */
+    verify?: (tx: CommandTransaction) => Promise<void>;
+  },
   input: { accountId: string; participant: string; outcome: ErasureOutcome; retained?: readonly RetentionException[] },
 ) {
   const { accountId, participant, outcome } = input;
@@ -157,6 +163,7 @@ export async function acknowledgeErasure(
     {
       partition: partitionOf(route),
       clock: deps.clock,
+      ...(deps.deadline === undefined ? {} : { deadline: deps.deadline }),
       ...(participant === 'shared-history'
         ? {}
         : {
@@ -193,6 +200,7 @@ export async function acknowledgeErasure(
         )
           throw new SharedHistoryIncompleteError();
       }
+      await deps.verify?.(tx);
       const rows = await acknowledge.run(tx, { ...key, participant, outcome, retained: jsonParameter(retained) });
       const row = rows[0];
       if (!row || row.outcome !== outcome || canonicalize(row.retained) !== canonicalize(retained))

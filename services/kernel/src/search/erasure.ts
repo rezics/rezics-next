@@ -887,13 +887,14 @@ export async function acknowledgeSearchErasure(pool: Pool, accountId: string, co
 async function acknowledgeSearchErasureTurn(pool: Pool, accountId: string, turn: ErasureTurn) {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Invalid Search erasure account');
+  const home = partitionOf(route);
   const record = (
     await erasureQuery<{ ever_applied: boolean; version: number; at: string; frontier: string | null }>(
       pool,
       turn,
       `SELECT ever_applied,version,at::text,frontier FROM search.erasure_progress WHERE (partition_no,account_id)=($1,$2)
      AND phase='done' AND source_complete AND personal_complete`,
-      [partitionOf(route), accountId],
+      [home, accountId],
     )
   ).rows[0];
   if (!record?.frontier) throw new Error('Search erasure is pending');
@@ -904,16 +905,23 @@ async function acknowledgeSearchErasureTurn(pool: Pool, accountId: string, turn:
   const proof = await readSubjectErasureSourceProof({ pool }, barrier, turn.context);
   turn.check();
   if (!proof) throw new Error('Search erasure Source proof is pending');
-  const verified = await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx) => {
-    turn.check();
-    const value = await verifySubjectErasureSourceProof(tx, barrier, proof, consumedPageId);
-    turn.check();
-    return noEffect(value);
-  });
-  turn.check();
-  if (!verified.value) throw new Error('Search erasure Source proof changed');
   await acknowledgeErasure(
-    { pool },
+    {
+      pool,
+      deadline,
+      async verify(tx) {
+        turn.check();
+        const current = await tx.query(
+          `SELECT 1 FROM search.erasure_progress WHERE (partition_no,account_id,version,at)=($1,$2,$3,$4)
+           AND phase='done' AND source_complete AND personal_complete AND frontier=$5 AND ever_applied=$6 FOR SHARE`,
+          [home, accountId, record.version, record.at, consumedPageId, record.ever_applied],
+        );
+        if (current.rowCount !== 1) throw new Error('Search erasure is pending');
+        if (!(await verifySubjectErasureSourceProof(tx, barrier, proof, consumedPageId)))
+          throw new Error('Search erasure Source proof changed');
+        turn.check();
+      },
+    },
     { accountId, participant: 'search', outcome: record.ever_applied ? 'erased' : 'none', retained: [] },
   );
   turn.check();
@@ -922,7 +930,7 @@ async function acknowledgeSearchErasureTurn(pool: Pool, accountId: string, turn:
     turn,
     `UPDATE search.erasure_progress SET acked=true
     WHERE (partition_no,account_id)=($1,$2) AND phase='done' AND source_complete AND personal_complete AND frontier=$3`,
-    [partitionOf(route), accountId, consumedPageId],
+    [home, accountId, consumedPageId],
   );
 }
 
