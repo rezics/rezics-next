@@ -256,7 +256,7 @@ export async function readActiveBookRankGrant(client: PoolClient, target: Discov
 /** A completed signed attempt can close after an ordinary grant rotation. */
 export async function bookRankGrantCurrentForDisclosure(
   client: PoolClient,
-  grant: BookRankGrant,
+  grant: Pick<BookRankGrant, 'id'>,
   erasureRevision: string,
 ) {
   const found = await client.query(

@@ -2326,12 +2326,21 @@ of ordinary publication. It reuses the prior certified checkpoint for a drained 
 rank cut, writer, engine history and physical checkpoint still qualify. A changed checkpoint can request
 the original Search repair. Pause and shutdown close the timer and drain its admitted work.
 The anonymous HTTP opener can use a current published grant for relevance-ordered Book title search
-with one tag and a word-count range. It serves a complete raw window only when that window fits within
-the requested page. The normal PIT path remains available before scoring when the grant or proof is
-unavailable, and handles the continuation cases. On the shared path a single fresh read-only snapshot
-rechecks the current Source parent, grant and erasure revision, every raw candidate, current Access,
-and the presentation being published. A signed rank that already completed can finish across ordinary
-grant rotation while its original grant's authority and the disclosure snapshot remain current.
+with one tag and a word-count range. The receiver proves a complete raw window of at most 32 hits.
+The normal PIT path remains available when the grant is unavailable or the receiver confirms a
+refusal before scoring. A fresh read-only disclosure snapshot rechecks the Source parent, erasure
+revision, every raw candidate, current Access, and the presentation being published.
+
+A complete window with a visible successor retains the original ordered raw hits in the existing
+prepared segments. Search commits the exact original grant, attempt, request digest and expiry
+locator before returning the authenticated cursor. Erasure admission and the physical publication
+lock cover adoption through commit. The saved window has its own expiry and can outlive the original
+grant. Its continuation reopens the same rank and exact request. The bounded Book change history
+allows disjoint writes while the fresh disclosure snapshot confirms the current cut and owners. Such
+a continuation preserves the original score order even when new ranking requests see a changed
+scoring corpus. A lost observation, moved Book view, or eligible changed candidate requires
+restart. An unproven change interval returns readiness while the original cursor stays in custody.
+Native retained-copy erasure and the expiry worker scrub the same segments and observation.
 
 Same-host termination requires a single-node Linux x86-64 receiver. Its supervisor keeps one
 nonreplaceable host-local lock file mounted read-only at `/run/rezics-book-rank.lock` for the lifetime

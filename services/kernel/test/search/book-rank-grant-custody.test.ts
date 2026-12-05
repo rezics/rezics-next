@@ -20,7 +20,24 @@ import {
   type BookRankGrant,
   type BookRankReceiver,
 } from '../../src/search/book-rank-receiver.ts';
+import {
+  adoptBookRankWindow,
+  bookRankWindowCutCurrent,
+  newBookRankWindowCursor,
+  readBookRankWindowHits,
+  readCurrentBookRankWindow,
+} from '../../src/search/book-rank-window.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
+import { readDiscoveryBookRankDelta } from '../../src/search/discovery-book-rank-delta.ts';
+import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import type {
+  DiscoveryConsumerCaptureInput,
+  DiscoveryEngineHit,
+  DiscoveryRegistry,
+} from '../../src/search/discovery.ts';
+import { encode } from '../../src/search/public-filter-codec.ts';
+import { stepRetainedObservationErasure } from '../../src/search/public-filter-custody.ts';
+import { retireScrubbedBookRankWindow } from '../../src/search/public-preparation-store.ts';
 import {
   advanceDiscoveryAllocationWithBirth,
   observeEmptyDiscoveryPrimary,
@@ -67,7 +84,11 @@ async function publishedBook(pool: Pool, prefix: string, state: 'ready' | 'alloc
   );
   const target = { prefix, generation: 1, uuid: randomUUID(), incarnation: randomUUID() };
   const index = prefix + 'discovery-g1';
-  const named = { registration: '0:' + randomUUID(), definition: randomUUID(), consumer: 'book-rank-test' };
+  const named = {
+    registration: randomUUID().replaceAll('-', '').repeat(2),
+    definition: randomUUID(),
+    consumer: 'book-rank-test',
+  };
   const bootstrap = randomUUID();
   const published = {
     ...named,
@@ -212,6 +233,144 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect(activationIds).toHaveLength(2);
     expect(await retireBookRankGrant(pool, receiver, turn(), { erasurePrefix: selection.target.prefix })).toBe('clear');
     expect(fenceTokens).toEqual([]);
+
+    const { target, named } = selection;
+    const consumer = {
+      catalogue: null,
+      physicalTarget: scorer.index,
+      incarnation: target.uuid,
+      consumerGeneration: named.registration,
+      projectionGeneration: named.definition,
+      meaningDigest: selection.published.release_digest,
+      readDefinition: named.definition,
+    };
+    await pool.query(
+      'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES(0,$1,$2)',
+      [consumer.physicalTarget, consumer.incarnation],
+    );
+    await pool.query(
+      `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state)
+       VALUES(0,$1,$2,$3,$4,'active')`,
+      [named.registration, consumer.physicalTarget, encode(consumer), named.definition],
+    );
+    const hits = Array.from({ length: 2 }, (_, ordinal): DiscoveryEngineHit => {
+      const id = newId(accountRoute);
+      return {
+        key: { owner: 'semantic', kind: 'schema:Book', route: accountRoute, id },
+        index: scorer.index,
+        sourcePosition: '1',
+        revision: '1',
+        matched: [],
+        sort: [2 - ordinal, id, 'schema:Book', id],
+      };
+    });
+    const cursor = newBookRankWindowCursor(consumer, 1);
+    const adoption = {
+      grant: { ...grant!, registration: named.registration, erasureRevision: '0' },
+      prefix: target.prefix,
+      attempt: randomUUID(),
+      requestDigest: 'a'.repeat(64),
+      parentDigest: 'b'.repeat(64),
+      hits,
+    };
+    await adoptBookRankWindow(pool, { ...adoption, cursor, ...turn() });
+    await expect(
+      adoptBookRankWindow(pool, { ...adoption, cursor: newBookRankWindowCursor(consumer, 1), ...turn() }),
+    ).rejects.toMatchObject({ code: 'search_restart_required' });
+    // The retained observation covers the cursor even beyond the original permit's expiry.
+    const saved = await readCurrentBookRankWindow(tx, cursor, grant!.expires + 1);
+    expect(saved).toMatchObject({ id: grant!.id, rawCount: 2, requestDigest: adoption.requestDigest });
+    expect(await readBookRankWindowHits(tx, cursor, saved!)).toEqual(hits);
+
+    const keyword = newId(accountRoute);
+    const capture = {
+      representation: 'discovery-v1',
+      comparator: 'mixed-public-v1',
+      sort: 'relevance',
+      size: 3,
+      pageSize: 1,
+      text: { kind: 'term', value: 'test title' },
+      query: { match: { search_text: { _name: 't0', operator: 'and', query: 'test title' } } },
+      filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { match_all: {} }] } },
+      filterDocument: {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: 'schema:keywords', in: [keyword] } },
+          { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
+        ],
+      },
+      overflowProperties: ['schema:keywords', 'schema:wordCount'],
+    } satisfies DiscoveryConsumerCaptureInput & { query: unknown; filter: unknown; overflowProperties: unknown };
+    const requestCapture = encode(capture);
+    const delta = () =>
+      readDiscoveryBookRankDelta({
+        queried: cursor.queried,
+        target,
+        capture,
+        requestCapture,
+        registry: { entries: [{ owner: 'semantic', kind: 'schema:Book' }] } as unknown as DiscoveryRegistry,
+        meaning: { digest: consumer.meaningDigest, release: bundledRelease },
+        remainingInputs: 160,
+        retainedWindow: true,
+        read: (statement, values) => tx.query({ ...statement, values }),
+        reserve() {},
+        search: {
+          async request() {
+            throw new Error('A disjoint Book does not require an engine comparison');
+          },
+          async bulk() {
+            throw new Error('A cursor cannot write engine state');
+          },
+        },
+      });
+    await tx.query('BEGIN');
+    const stable = await delta();
+    expect(stable.status).toBe('stable');
+    const outside = { id: newId(accountRoute), route: accountRoute, kind: 'schema:Book' };
+    const edit = {
+      deleted: false,
+      repair: false,
+      bookRankFilter: {
+        keywords: [newId(accountRoute)],
+        wordCount: [150, 300] as const,
+      },
+    };
+    expect(
+      (await retainDiscoveryCopyIntent(tx, outside, target, { ...edit, position: 1n, revision: 1n }))?.retained,
+    ).toBe(true);
+    await tx.query(
+      `UPDATE search.discovery_copy SET settled=true
+       WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,$4,'schema:Book')`,
+      [outside.route, outside.id, target.prefix, target.generation],
+    );
+    const settled = await delta();
+    if (settled.status !== 'disjoint') throw new Error('Settled disjoint Book was unproven');
+    expect(await bookRankWindowCutCurrent(tx, consumer, requestCapture, settled.cuts.current)).toBe(true);
+    expect(
+      (await retainDiscoveryCopyIntent(tx, outside, target, { ...edit, position: 2n, revision: 2n }))?.retained,
+    ).toBe(true);
+    const pendingDelta = await delta();
+    if (pendingDelta.status !== 'disjoint') throw new Error('Known disjoint Book edit was unproven');
+    expect(pendingDelta.cuts.current.scope).toBe(true);
+    expect(await bookRankWindowCutCurrent(tx, consumer, requestCapture, settled.cuts.current)).toBe(false);
+    expect(await bookRankWindowCutCurrent(tx, consumer, requestCapture, pendingDelta.cuts.current)).toBe(true);
+    await tx.query('ROLLBACK');
+
+    const expiry = {
+      registration: named.registration,
+      incarnation: consumer.incarnation,
+      build: cursor.execution,
+      generation: '1',
+    };
+    const copy = { ...expiry, partition: 0, observation: cursor.queried.snapshot.observation };
+    let removed = false;
+    for (let step = 0; step < 6 && !removed; step++)
+      removed = (await stepRetainedObservationErasure(pool, copy, undefined, turn())).state === 'removed';
+    expect(removed).toBe(true);
+    expect(await readCurrentBookRankWindow(tx, cursor, Date.now())).toBeUndefined();
+    expect((await pool.query('SELECT 1 FROM search.book_rank_window WHERE grant_id=$1', [grant!.id])).rowCount).toBe(0);
+    expect(await retireScrubbedBookRankWindow(pool, { ...expiry, expiresAt: 0 }, turn().deadline)).toBe(true);
+
     const [, down] = (await Bun.file(grantMigration).text()).split('-- migrate:down');
     await tx.query('BEGIN');
     await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
@@ -262,7 +421,7 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect(
       (await pool.query('SELECT state,drain_receipt FROM search.book_rank_grant WHERE id=$1', [grant!.id])).rows[0],
     ).toMatchObject({ state: 'retired', drain_receipt: { operation: 'fence', mode: 'drained' } });
-    await expect(pool.query('TRUNCATE search.book_rank_grant')).rejects.toMatchObject({ code: '23514' });
+    await expect(pool.query('TRUNCATE search.book_rank_grant CASCADE')).rejects.toMatchObject({ code: '23514' });
     await tx.query('BEGIN');
     await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
     await tx.query('ROLLBACK');

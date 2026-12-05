@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import {
+  decodeDiscoveryCursor,
   decodeSearchCursor,
+  encodeDiscoveryCursor,
   encodeSearchCursor,
   encodeTypeCollectionRankCursor,
   typeCollectionRankContinuation,
+  type DiscoveryCursorState,
   type SearchSortValue,
 } from '../../src/search/cursor.ts';
 import {
@@ -413,4 +416,64 @@ test('a direct Search continuation authenticates its physical UUID with the comp
   const scoped = await encodeRatingCursor(ring, binding, context, { ...position, indexUuid }, 1000);
   expect(await decodeSearchCursor(ring, binding, scoped, 1000)).toMatchObject({ ok: true, indexUuid });
   expect(await decodeRatingCursor(ring, binding, context, scoped, 1000)).toEqual({ ok: true, ...position });
+});
+
+test('a complete Book rank cursor authenticates its prepared window and raw offset', async () => {
+  const search = { ...binding, request: { text: 'title', limit: 1 } };
+  const consumer = {
+    catalogue: null,
+    physicalTarget: 'test-discovery-g1',
+    incarnation: 'index-uuid',
+    consumerGeneration: 'consumer',
+    projectionGeneration: 'projection',
+    meaningDigest: 'release',
+    readDefinition: 'definition',
+  };
+  const build = '5906166c-57d2-4983-97b3-41111f9c4200';
+  const queried = {
+    consumer,
+    snapshot: { kind: 'prepared', observation: `0:${build}`, build, generation: 1n },
+  } as const;
+  const retained = { kind: 'complete-book-window', execution: build, consumed: 2 } as const;
+  const state = {
+    release: 'release',
+    registry: 'registry',
+    queried,
+    retained,
+    after: [],
+  } satisfies DiscoveryCursorState;
+  const sealed = await encodeDiscoveryCursor(ring, search, state, 1000);
+  expect(await decodeDiscoveryCursor(ring, search, sealed, 1001)).toEqual({ ok: true, state });
+  expect(
+    await decodeDiscoveryCursor(
+      ring,
+      { ...search, principal: 'account:da860119-c895-45e7-a60f-fd1d92798487' },
+      sealed,
+      1001,
+    ),
+  ).toEqual(invalid);
+  expect(await decodeDiscoveryCursor(ring, { ...search, request: { text: 'other', limit: 1 } }, sealed, 1001)).toEqual(
+    invalid,
+  );
+
+  for (const invalidLocator of [{ execution: 'other-build' }, { consumed: 0 }, { consumed: 32 }]) {
+    const wrong = await encodeSearchCursor(
+      ring,
+      { ...search, operation: 'subjects.search.discovery-v1' },
+      {
+        generation: 1,
+        after: [
+          state.release,
+          state.registry,
+          'mixed-public-v1',
+          JSON.stringify({
+            queried: { consumer, snapshot: { ...queried.snapshot, generation: '1' } },
+            retained: { ...retained, ...invalidLocator },
+          }),
+        ],
+      },
+      1000,
+    );
+    expect(await decodeDiscoveryCursor(ring, search, wrong, 1001)).toEqual(invalid);
+  }
 });

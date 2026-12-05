@@ -73,7 +73,7 @@ import {
   taggedWorkRemainingHasConcept,
 } from './tagged-work-plan.ts';
 import { proveCurrentKindCounts } from './type-facet.ts';
-import { kindWitnessCounts, selectCurrentPredicatePage } from './current-predicate.ts';
+import { kindWitnessCounts, predicateIdentity, selectCurrentPredicatePage } from './current-predicate.ts';
 import { projectKindDirectoryCounts } from './kind-count-proof.ts';
 
 const ready = () => new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -145,12 +145,19 @@ export type RetainedDiscoverySearch = (
   context: DiscoveryReadContext,
 ) => Promise<RetainedDiscoveryRead>;
 
-export type ExhaustedBookWindow = Readonly<{
+export type BookRankWindowCursor = Readonly<{
+  queried: PublicFilterQueriedObservation;
+  execution: string;
+  consumed: number;
+}>;
+
+export type RankedBookWindow = Readonly<{
   hits: readonly DiscoveryEngineHit[];
   bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']>;
   consumer: import('../semantic/public-filter-source-contract.ts').PublicFilterConsumer;
   physicalTarget: string;
   incarnation: string;
+  retain(consumed: number): BookRankWindowCursor;
   finish(check: BookPageDisclosureCheck): Promise<void>;
 }>;
 
@@ -179,9 +186,10 @@ type DiscoveryConfiguration = {
       }
     | undefined
   >;
-  readExhaustedBook?(
+  readBookRankWindow?(
     plan: import('./discovery-api.ts').DiscoveryConsumerCaptureInput,
-  ): Promise<(Omit<ExhaustedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
+    resume?: BookRankWindowCursor,
+  ): Promise<(Omit<RankedBookWindow, 'finish'> & { finishBook(): Promise<void> }) | undefined>;
   terminalAsOf?(physical: { physicalTarget: string; incarnation: string }): ReturnType<DiscoveryConfiguration['asOf']>;
   now(): number;
   asOf(queried: PublicFilterQueriedObservation): Promise<string | import('./search-context.ts').SearchObservation>;
@@ -522,6 +530,7 @@ function executeDiscoverySearch(
       let observationOpened = false;
       let refill: PublicFilterConsumerRefill | undefined;
       let repair: PublicFilterConsumerJob | undefined;
+      let resumeBook: BookRankWindowCursor | undefined;
       let kindAfter = '';
       let kindPhysical: string | undefined;
       let terminalDirectory: { generation: number; scope: string } | undefined;
@@ -565,16 +574,22 @@ function executeDiscoverySearch(
         } else {
           if (!token.state.retained) throw new ProblemError('search_restart_required');
           queried = token.state.queried;
-          observationOpened = true;
-          repair = token.state.repair;
-          refill = {
-            ...token.state.retained,
-            size: taggedWorkEngineWindow({
-              prepared: queried.snapshot.kind === 'prepared',
-              remainingHits: admitted.limit,
-              remainingRaw: taggedWorkRawBound(queried.snapshot.kind === 'prepared', taggedWork, admitted.limit),
-            }),
-          };
+          const { execution, consumed, kind } = token.state.retained;
+          if (kind === 'complete-book-window') {
+            resumeBook = { queried, execution, consumed };
+          } else {
+            observationOpened = true;
+            repair = token.state.repair;
+            refill = {
+              execution,
+              consumed,
+              size: taggedWorkEngineWindow({
+                prepared: queried.snapshot.kind === 'prepared',
+                remainingHits: admitted.limit,
+                remainingRaw: taggedWorkRawBound(queried.snapshot.kind === 'prepared', taggedWork, admitted.limit),
+              }),
+            };
+          }
         }
       }
       const conceptFilter =
@@ -615,19 +630,20 @@ function executeDiscoverySearch(
       const bookView = isBookViewRequest(request);
       const terminalBook =
         bookView &&
-        config.readExhaustedBook &&
+        config.readBookRankWindow &&
         config.terminalAsOf &&
         !observationOpened &&
-        !request.cursor &&
-        !kindCursor &&
+        (!request.cursor || resumeBook !== undefined) &&
+        (!kindCursor || resumeBook !== undefined) &&
         !spacePopulation &&
         !admitted.collectionDirectory &&
         admitted.kindCountLeaf === undefined &&
         admitted.text &&
         !admitted.textField &&
         admitted.sort === 'relevance'
-          ? await config.readExhaustedBook(nativePlan)
+          ? await config.readBookRankWindow(nativePlan, resumeBook)
           : undefined;
+      if (resumeBook && !terminalBook) throw new ProblemError('search_restart_required');
       const terminal =
         terminalBook ??
         (!observationOpened &&
@@ -777,7 +793,7 @@ function executeDiscoverySearch(
       let retained = false;
       let failed = false;
       try {
-        if (kindPhysical !== undefined && kindPhysical !== canonicalize(queried.consumer))
+        if (kindPhysical !== undefined && kindPhysical !== canonicalize(terminalBook?.consumer ?? queried.consumer))
           throw new ProblemError('search_restart_required');
         if (admitted.collectionDirectory) {
           const identities: string[] = [];
@@ -857,10 +873,17 @@ function executeDiscoverySearch(
           exhausted = paged.exhausted;
         }
         if (terminal) {
+          if (resumeBook)
+            for (const { key } of terminal.hits.slice(0, resumeBook.consumed)) seen.add(predicateIdentity(key));
           const { selected, current } = await selectRows(terminal.hits, true, terminalBook?.bookTerms);
-          if (selected.consumed !== terminal.hits.length || !selected.exhausted) throw ready();
-          exhausted = true;
-          if (!terminalBook) finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+          consumed = selected.consumed;
+          exhausted = consumed === terminal.hits.length;
+          if (!terminalBook) {
+            if (!exhausted || !selected.exhausted) throw ready();
+            finalCurrent = async () => isDeepStrictEqual(current, await currentRows(terminal.hits));
+          }
+          if ((!exhausted && hits.length !== admitted.limit) || (resumeBook && consumed <= resumeBook.consumed))
+            throw ready();
         }
         let preparedTraversal = !terminal && queried.snapshot.kind === 'prepared';
         scan: while (!terminal) {
@@ -1193,6 +1216,7 @@ function executeDiscoverySearch(
           };
           // Owner replies and metadata must pass the actual transport contract before any token is signed.
           admitDiscoveryPage(projected);
+          const bookCursor = terminalBook && !exhausted ? terminalBook.retain(consumed) : undefined;
           projected.next = exhausted
             ? null
             : await encodeDiscoveryCursor(
@@ -1205,14 +1229,26 @@ function executeDiscoverySearch(
                       queried,
                       after: directoryNextAfter!,
                     }
-                  : {
-                      release: digest,
-                      registry: registryDigest,
-                      queried,
-                      after: [],
-                      retained: { execution: execution!.execution, consumed },
-                      ...(repair ? { repair } : {}),
-                    },
+                  : bookCursor
+                    ? {
+                        release: digest,
+                        registry: registryDigest,
+                        queried: bookCursor.queried,
+                        after: [],
+                        retained: {
+                          kind: 'complete-book-window',
+                          execution: bookCursor.execution,
+                          consumed: bookCursor.consumed,
+                        },
+                      }
+                    : {
+                        release: digest,
+                        registry: registryDigest,
+                        queried,
+                        after: [],
+                        retained: { execution: execution!.execution, consumed },
+                        ...(repair ? { repair } : {}),
+                      },
                 now,
               );
           projected.kinds.next =

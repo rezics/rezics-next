@@ -91,3 +91,17 @@ test('a filled page consumes trailing rejects and duplicates but not unused usef
   expect(page.consumed).toBe(4);
   expect(page.dropped).toBe(2);
 });
+
+test('a resumed complete window rechecks all candidates and excludes the consumed raw prefix', () => {
+  const first = hit('schema:Book', 1);
+  const reopened = hit('schema:Book', 2);
+  const next = hit('schema:Book', 3);
+  const tail = hit('schema:Book', 4);
+  const examined = [first, reopened, next, tail];
+  const disclosed = new Map(examined.map((hit) => [hit, hit]));
+  const seen = new Set(examined.slice(0, 2).map(({ key }) => predicateIdentity(key)));
+  const page = selectCurrentPredicatePage(examined, disclosed, { limit: 1, exhausted: true, seen, lookahead: tail });
+  expect(page.hits).toEqual([next]);
+  expect(page.consumed).toBe(3);
+  expect(page.dropped).toBe(2);
+});

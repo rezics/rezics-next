@@ -247,10 +247,13 @@ test('the rank receipt authenticates the original request and native UTF-8 bytes
       await expect(client.rank({ ...permit, attempt }, context())).rejects.toBeInstanceOf(SearchUnavailableError);
     }
     expect(await client.rank(permit, context())).toEqual({
-      hits: [
-        { id: '書', version: '9007199254740993' },
-        { id: '後', sort: ['-9223372036854775808'] },
-      ],
+      requestDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+      body: {
+        hits: [
+          { id: '書', version: '9007199254740993' },
+          { id: '後', sort: ['-9223372036854775808'] },
+        ],
+      },
     });
     for (mode of ['cross-request', 'changed-body', 'wrong-key', 'missing', 'oversize', 'other-status'] as const) {
       await expect(client.rank(permit, context())).rejects.toBeInstanceOf(SearchUnavailableError);

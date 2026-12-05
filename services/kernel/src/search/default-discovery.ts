@@ -46,7 +46,8 @@ import type { DiscoveryConsumerCaptureInput } from './discovery-api.ts';
 import {
   createRetainedDiscoverySearch,
   type DiscoverySearch,
-  type ExhaustedBookWindow,
+  type BookRankWindowCursor,
+  type RankedBookWindow,
   type RetainedDiscoveryRead,
   type RetainedDiscoverySearch,
 } from './discovery-service.ts';
@@ -123,7 +124,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
   spaceEntryActions?: SpaceEntryActionRuntime;
   spaceEntryFollow?: SpaceEntryFollowProducer;
   bookCardPublications?: BookCardPublicationReader;
-  readExhaustedBook?(
+  readBookRankWindow?(
     input: Readonly<{
       plan: DiscoveryConsumerCaptureInput;
       registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
@@ -132,8 +133,9 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       source: PublicFilterSource;
       subjects: DiscoveryProducerEntry['subjects'];
       deadline: number;
+      resume?: BookRankWindowCursor;
     }>,
-  ): Promise<ExhaustedBookWindow | undefined>;
+  ): Promise<RankedBookWindow | undefined>;
   observeServing?(observation: DiscoveryServingObservation): void;
 };
 export type DefaultDiscoverySearch = Readonly<{
@@ -777,9 +779,9 @@ export function createDefaultDiscoverySearch(
         ...(book &&
           bookSelection &&
           mountedBookDisclosure &&
-          config.readExhaustedBook && {
-            async readExhaustedBook(plan: DiscoveryConsumerCaptureInput) {
-              const result = await config.readExhaustedBook!({
+          config.readBookRankWindow && {
+            async readBookRankWindow(plan: DiscoveryConsumerCaptureInput, resume?: BookRankWindowCursor) {
+              const result = await config.readBookRankWindow!({
                 plan,
                 registry,
                 target: book,
@@ -787,6 +789,7 @@ export function createDefaultDiscoverySearch(
                 source,
                 subjects,
                 deadline,
+                ...(resume && { resume }),
               });
               if (!result) return;
               observe('query', 'queried');

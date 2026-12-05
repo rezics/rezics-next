@@ -60,7 +60,7 @@ import { createSearchService } from './search/service.ts';
 import { readSearchConfig, type SearchConfig } from './search/work.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
 import { createBookRankReceiver, type BookRankReceiverKeys } from './search/book-rank-receiver.ts';
-import { createBookRankFirstPage } from './search/book-rank-first-page.ts';
+import { createBookRankWindowReader } from './search/book-rank-window-reader.ts';
 import type { AuthenticationConfig } from './access/authenticate.ts';
 import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntime } from './search/public-runtime.ts';
 import { createPublicPreparationStore } from './search/public-preparation-store.ts';
@@ -256,13 +256,14 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
   const moneyPolicy = config.moneyPolicy ?? readCommerceMoneyPolicy(process.env);
   // One client for the process. The server enqueues no index work and runs no relay.
   const openSearch = searchConfig === undefined ? undefined : createOpenSearch(searchConfig.url);
-  const bookRankFirstPage =
+  const bookRankWindowReader =
     openSearch &&
     config.bookRank &&
-    createBookRankFirstPage(
+    createBookRankWindowReader(
       pool,
       config.routeKey,
       createBookRankReceiver(openSearch, config.bookRank.keys),
+      openSearch,
       config.bookRank.lifetime,
     );
   let app: ReturnType<typeof createKernel> | undefined;
@@ -460,7 +461,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
               disclosure: defaults.searchDisclosure(openSearch),
               spaceEntryActions: viewerActions,
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
-              ...(bookRankFirstPage && { readExhaustedBook: bookRankFirstPage }),
+              ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,
               routeKey: config.routeKey,

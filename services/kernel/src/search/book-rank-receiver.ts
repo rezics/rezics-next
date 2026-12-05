@@ -74,7 +74,10 @@ export type BookRankReceiver = Readonly<{
     context: BookRankReceiverContext,
   ): Promise<SignedBookRankReceipt<'termination', 'drained'> | undefined>;
   /** One signed operation. Retain the original grant and attempt after an uncertain response. */
-  rank(permit: RankPermit, context: BookRankReceiverContext): Promise<unknown>;
+  rank(
+    permit: RankPermit,
+    context: BookRankReceiverContext,
+  ): Promise<Readonly<{ body: unknown; requestDigest: string }>>;
 }>;
 
 const prefix = '/_rezics_book_rank/';
@@ -414,7 +417,7 @@ export function createBookRankReceiver(
         });
       timeLeft(context);
       if (!verified || response.status !== 200) throw new SearchUnavailableError();
-      return response.body;
+      return { body: response.body, requestDigest };
     },
   };
 }

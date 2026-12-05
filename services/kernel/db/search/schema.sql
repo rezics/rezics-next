@@ -3594,6 +3594,27 @@ CREATE TABLE search.book_rank_admission (
 
 
 --
+-- Name: book_rank_window; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.book_rank_window (
+    partition_no integer NOT NULL,
+    observation text NOT NULL COLLATE pg_catalog."C",
+    grant_id uuid NOT NULL,
+    attempt uuid NOT NULL,
+    request_digest text NOT NULL,
+    parent_digest text NOT NULL,
+    raw_digest text NOT NULL,
+    raw_count integer NOT NULL,
+    CONSTRAINT book_rank_window_parent_digest_check CHECK ((parent_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT book_rank_window_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT book_rank_window_raw_count_check CHECK (((raw_count >= 2) AND (raw_count <= 32))),
+    CONSTRAINT book_rank_window_raw_digest_check CHECK ((raw_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT book_rank_window_request_digest_check CHECK ((request_digest ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
 -- Name: discovery_book_view; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -5495,6 +5516,22 @@ ALTER TABLE ONLY search.book_rank_grant
 
 
 --
+-- Name: book_rank_window book_rank_window_grant_id_attempt_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_grant_id_attempt_key UNIQUE (grant_id, attempt);
+
+
+--
+-- Name: book_rank_window book_rank_window_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_pkey PRIMARY KEY (partition_no, observation);
+
+
+--
 -- Name: discovery_book_view discovery_book_view_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -7365,6 +7402,22 @@ ALTER TABLE search.subject_receiver_page_v1 ENABLE ALWAYS TRIGGER subject_receiv
 --
 
 CREATE TRIGGER subject_receiver_protocol BEFORE UPDATE OF subscription_protocol ON search.public_filter_coverage_preparation FOR EACH ROW WHEN ((new.subscription_protocol <> old.subscription_protocol)) EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: book_rank_window book_rank_window_grant_id_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_grant_id_fkey FOREIGN KEY (grant_id) REFERENCES search.book_rank_grant(id);
+
+
+--
+-- Name: book_rank_window book_rank_window_partition_no_observation_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.book_rank_window
+    ADD CONSTRAINT book_rank_window_partition_no_observation_fkey FOREIGN KEY (partition_no, observation) REFERENCES search.public_filter_observation(partition_no, observation) ON DELETE CASCADE;
 
 
 --

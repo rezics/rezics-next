@@ -21,20 +21,48 @@ const statement = {
   name: 'search_discovery_book_rank_delta_v5',
   text: readFileSync(new URL('./discovery-book-rank-delta.sql', import.meta.url), 'utf8'),
 };
+const globalCut = 'search.discovery_book_rank_copy_cut(i.physical,i.index_uuid)';
+const scopedCut = 'search.discovery_book_rank_registered_cut(i.physical,i.index_uuid,r.consumer,';
 const scopedStatement = {
   name: 'search_discovery_book_rank_delta_scoped_v2',
-  text: statement.text.replace(
-    'search.discovery_book_rank_copy_cut(i.physical,i.index_uuid)',
-    'search.discovery_book_rank_registered_cut(i.physical,i.index_uuid,r.consumer,b.book_request_capture)',
-  ),
+  text: statement.text.replace(globalCut, scopedCut + 'b.book_request_capture)'),
 };
+
+// Only the retained coordinates differ. Both readers classify the same bounded Book change history.
+const windowScope = statement.text.indexOf('), scope AS MATERIALIZED (');
+const windowDelta =
+  `WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
+  VALUES ($3::text,$4::text,$5::text,$6::bigint,$7::integer)
+), retained AS MATERIALIZED (
+  SELECT g.publication->'cut' AS original,r.consumer,$8::text AS request_capture,
+    ${globalCut} AS current
+  FROM search.book_rank_window w
+  JOIN search.public_filter_observation o USING (partition_no,observation)
+  JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
+  JOIN search.book_rank_grant g ON g.id=w.grant_id
+  JOIN search.book_rank_admission a ON a.singleton AND a.erasure_revision=g.erasure_revision
+  CROSS JOIN input i
+  WHERE (o.partition_no,o.observation,o.queried)=(0,$1,$2)
+    AND (g.physical_target,g.index_uuid)=(i.physical,i.index_uuid)
+    AND g.activation_receipt IS NOT NULL AND o.state='open'
+    AND o.expires_at>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
+    AND o.consumer_bootstrap IS NULL AND o.prepared_build IS NOT NULL
+    AND r.physical_target=i.physical AND r.state='active'
+` + statement.text.slice(windowScope);
+const windowStatement = { name: 'search_discovery_book_window_rank_delta_v1', text: windowDelta };
+const scopedWindowStatement = {
+  name: 'search_discovery_book_window_rank_delta_scoped_v1',
+  text: windowDelta.replace(globalCut, scopedCut + '$8::text)'),
+};
+
 const maximumChangedBooks = 24;
 const discoveryDeltaKeys = 16;
 const possible = 'book_rank_possible';
 const disjoint = 'book_rank_disjoint';
 
 export type BookRankDelta =
-  | Readonly<{ status: 'stable' | 'changed' | 'unproven' }>
+  | Readonly<{ status: 'stable'; cuts?: BookRankCopyCuts }>
+  | Readonly<{ status: 'changed' | 'unproven' }>
   | Readonly<{ status: 'disjoint'; cuts: BookRankCopyCuts }>;
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -63,6 +91,7 @@ export async function readDiscoveryBookRankDelta(
     meaning: PublicFilterProjectionMeaning;
     remainingInputs: number;
     scoped?: boolean;
+    retainedWindow?: boolean;
     reserve(keys: number): void;
     read(
       statement: Readonly<{ name: string; text: string }>,
@@ -74,7 +103,8 @@ export async function readDiscoveryBookRankDelta(
   const { queried, target, reserve } = input;
   const index = discoveryIndexName(target.prefix, target.generation);
   if (
-    queried.snapshot.kind !== 'pit' ||
+    queried.snapshot.kind !== (input.retainedWindow ? 'prepared' : 'pit') ||
+    (input.retainedWindow && input.requestCapture === undefined) ||
     queried.consumer.incarnation !== target.uuid ||
     queried.consumer.physicalTarget !== index
   )
@@ -93,10 +123,11 @@ export async function readDiscoveryBookRankDelta(
     target.uuid,
     target.generation,
   ];
+  const global = input.retainedWindow ? windowStatement : statement;
+  const scoped = input.retainedWindow ? scopedWindowStatement : scopedStatement;
   reserve(deltaKeys);
-  let delta = (
-    await input.read(input.scoped ? scopedStatement : statement, [...coordinates, limit, input.requestCapture ?? null])
-  ).rows[0];
+  let delta = (await input.read(input.scoped ? scoped : global, [...coordinates, limit, input.requestCapture ?? null]))
+    .rows[0];
   if (
     !input.scoped &&
     delta?.status === 'unproven' &&
@@ -110,7 +141,7 @@ export async function readDiscoveryBookRankDelta(
     limit = Math.min(maximumChangedBooks, input.remainingInputs - deltaKeys - finalKeys - 1);
     if (limit < 0) return { status: 'unproven' };
     reserve(scopedKeys);
-    delta = (await input.read(scopedStatement, [...coordinates, limit, input.requestCapture ?? null])).rows[0];
+    delta = (await input.read(scoped, [...coordinates, limit, input.requestCapture ?? null])).rows[0];
   }
   if (
     !delta ||
@@ -129,9 +160,11 @@ export async function readDiscoveryBookRankDelta(
     delta.live.length > delta.examined
   )
     return { status: 'unproven' };
-  if (isDeepStrictEqual(delta.original_cut, delta.copy_cut))
-    return { status: delta.examined === 0 ? 'stable' : 'unproven' };
   const cuts = { original: delta.original_cut, current: delta.copy_cut };
+  if (isDeepStrictEqual(cuts.original, cuts.current)) {
+    if (delta.examined !== 0) return { status: 'unproven' };
+    return { status: 'stable', ...(input.retainedWindow && { cuts }) };
+  }
   if (!delta.live.length) return { status: 'disjoint', cuts };
 
   const versions = new Map<string, string>();
