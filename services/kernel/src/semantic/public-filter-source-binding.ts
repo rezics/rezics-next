@@ -2790,8 +2790,14 @@ export function createNativePublicFilterSourceBinding(
       queried: joined.queried,
     });
     if (heldBirth !== undefined && !originalSubject) throw new BindingError('binding_mismatch');
+    const mixed = 'representation' in bootstrap.definition.capture;
     const keys = { bootstrap: id, execution: request.execution, predecessor: request.frontier ?? '' };
-    const link = originalSubject ? await nativeSourceQuery(db, repairLink, { ...keys, binding: chain.binding }) : null;
+    const retainedLink =
+      originalSubject || (mixed && request.frontier !== null)
+        ? await nativeSourceQuery(db, repairLink, { ...keys, binding: chain.binding })
+        : null;
+    // A mixed predecessor may still need recovery. Read its successor after recovery in that case.
+    const link = originalSubject || retainedLink?.predecessor_verified ? retainedLink : null;
     async function readVerifiedFrontier(step: string) {
       const row = await nativeSourceQuery(db, repairState, {
         bootstrap: id,
@@ -2871,7 +2877,6 @@ export function createNativePublicFilterSourceBinding(
         ...(heldBirth !== undefined && joined.cut.row.subscription_protocol === 1 && { heldPageStart: 0 }),
       };
     if (state.heldBirth !== heldBirth) throw new BindingError('binding_mismatch');
-    const mixed = 'representation' in bootstrap.definition.capture;
     const scansHomes =
       state.partition < 4096 &&
       ((state.phase === 'scan' && (mixed || state.owner !== 'accounts') && (!replay || replay.scan)) ||
@@ -2901,6 +2906,7 @@ export function createNativePublicFilterSourceBinding(
     // predecessor. Return that immutable intent and let the independent reader
     // reopen current Source authority and check the original range.
     if (
+      originalSubject &&
       heldBirth === undefined &&
       link &&
       old &&
@@ -5321,8 +5327,9 @@ export function createNativePublicFilterSourceBinding(
         // Settlement reopens a durable verification prefix. Resolve its original
         // page, predecessor and native link together before rechecking live evidence.
         const proof = scope ? await nativeSourceQuery(db, repairProof, { ...keys, binding: chain.binding }) : null;
+        const mixed = 'representation' in cut.definition.capture;
         const link =
-          !scope && originalSubject
+          !scope && (originalSubject || (mixed && input.predecessor !== null))
             ? await nativeSourceQuery(db, repairLink, { ...keys, binding: chain.binding })
             : null;
         const row = scope ? proof : (link ?? (await nativeSourceQuery(db, repairRead, keys)));
@@ -5756,7 +5763,11 @@ export function createNativePublicFilterSourceBinding(
             throw new BindingError('binding_mismatch');
         } else {
           const alreadyVerified =
-            link?.linked === true && !row.complete && subjectHomeScan(record.input) && record.scan?.kind === 'semantic';
+            originalSubject &&
+            link?.linked === true &&
+            !row.complete &&
+            subjectHomeScan(record.input) &&
+            record.scan?.kind === 'semantic';
           await retainPublicFilterRepairVerification(
             db,
             chain,
