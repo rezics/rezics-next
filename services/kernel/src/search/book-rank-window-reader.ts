@@ -185,33 +185,36 @@ export function createBookRankWindowReader(
     )
       return;
 
-    const currentCut = resume
-      ? await readDiscoveryBookRankDelta({
-          queried: resume.queried,
-          target,
-          registry,
-          capture: plan,
-          requestCapture,
-          meaning: projection,
-          remainingInputs: 160,
-          retainedWindow: true,
-          reserve() {},
-          read: (statement, values) =>
-            withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
-          search: {
-            ...search,
-            request: (method, path, body, options) =>
-              search.request(method, path, body, {
-                ...options,
-                timeoutMs: Math.max(1, deadline - Date.now()),
-              }),
-          },
-        })
-      : undefined;
+    // An unchanged exact copy already owns the saved rank. Inspect change history only after that cut moves.
+    const currentCut =
+      resume && !saved?.stableCut
+        ? await readDiscoveryBookRankDelta({
+            queried: resume.queried,
+            target,
+            registry,
+            capture: plan,
+            requestCapture,
+            meaning: projection,
+            remainingInputs: 160,
+            retainedWindow: true,
+            reserve() {},
+            read: (statement, values) =>
+              withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
+            search: {
+              ...search,
+              request: (method, path, body, options) =>
+                search.request(method, path, body, {
+                  ...options,
+                  timeoutMs: Math.max(1, deadline - Date.now()),
+                }),
+            },
+          })
+        : undefined;
     if (currentCut?.status === 'changed') throw new ProblemError('search_restart_required');
     if (currentCut?.status === 'unproven')
       throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
-    const confirmedCut = currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined;
+    const confirmedCut =
+      saved?.stableCut ?? (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined);
 
     // The pre-score guard bounds the title postings before Book predicates can narrow the hits.
     const size = BOOK_RANK_WINDOW_LIMIT + 1;

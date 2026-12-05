@@ -28,6 +28,7 @@ type SavedWindow = {
   attempt: string;
   rawDigest: string;
   rawCount: number;
+  stableCut: Readonly<Record<string, unknown>> | null;
 };
 
 export function bookRankParentDigest(parent: string): string {
@@ -163,7 +164,9 @@ export async function readCurrentBookRankWindow(
     `SELECT g.id,g.erasure_revision::text AS "erasureRevision",o.registration,
        writer.revision::text AS "writerRevision",
        w.parent_digest AS "parentDigest",w.request_digest AS "requestDigest",w.attempt,
-       w.raw_digest AS "rawDigest",w.raw_count AS "rawCount"
+       w.raw_digest AS "rawDigest",w.raw_count AS "rawCount",
+       CASE WHEN search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)=g.publication->'cut'
+         THEN g.publication->'cut' END AS "stableCut"
      FROM search.book_rank_window w
      JOIN search.public_filter_observation o USING (partition_no,observation)
      JOIN search.book_rank_grant g ON g.id=w.grant_id
