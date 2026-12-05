@@ -7,6 +7,7 @@ import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import {
   bookCardPublicationVariant,
+  encodeBookCardPublicationBundle,
   openPublishedBookCards,
   prepareBookCardPublication,
   prepareBookCardPublicationBundle,
@@ -47,13 +48,14 @@ import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/sem
 import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import summaryBasis from '../../src/semantic/book-summary-publication-basis.sql';
 import relatedStates from '../../src/semantic/read-subject-related-states.sql';
-import listInput from '../../src/semantic/list-input-opening.sql';
+import guardedListInput from '../../src/semantic/list-input-guarded.sql';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
 import requestedLanguageSummaries from '../../src/semantic/summaries-requested-language.sql';
 import {
   openPublishedBookList,
   openPublishedBookListPage,
   prepareBookListPublication,
+  serializedBookListBasis,
 } from '../../src/semantic/list-presentation.ts';
 import {
   observeListIdentityMappingGroupsInSnapshot,
@@ -247,7 +249,7 @@ test('ordinary Book list facts close contributor and release evidence in one nat
   }
 }, 180_000);
 
-test('published scalar Book facts reread Global heads only when their proof misses', async () => {
+test('published scalar Book facts reuse current identity and recheck it after a home change', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
     const book = await f.create('schema:Book', {
@@ -262,25 +264,30 @@ test('published scalar Book facts reread Global heads only when their proof miss
     const stock = await readListPresentationFacts(deps, [book], options);
     const trace = observeSql(f.pool);
     try {
-      const check = async (stored: string) => {
+      const check = async (stored: string, expectedMappings: number, includeScalarHeads = false) => {
         const list = openPublishedBookList(deps, [book], options, evidence, stored);
         expect(list?.provisional).toEqual(stock);
         const close = await list!.prepare();
         const start = trace.records.length;
         expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, close)).toBe(true);
         const records = trace.records.slice(start);
+        expect(records.filter(({ statement }) => statement === mappingPage.sql)).toHaveLength(expectedMappings);
         const packets = records.filter(({ statement }) => statement === listPacket.sql);
         expect(packets).toHaveLength(1);
-        expect(packets[0]!.parameters[4]).toBeNull();
+        expect(packets[0]!.parameters[4] !== null).toBe(includeScalarHeads);
         return records.filter(
           ({ statement }) => statement === globalHeads.sql || statement === globalHeads['~standard'].query.text,
         );
       };
-      expect(await check(payload!)).toHaveLength(0);
+      expect(await check(payload!, 0)).toHaveLength(0);
       const stale = JSON.parse(payload!);
       expect(stale.observation.factProof.selected.length).toBeGreaterThan(0);
       stale.observation.factProof.inputs = '0'.repeat(64);
-      expect(await check(JSON.stringify(stale))).toHaveLength(1);
+      expect(await check(JSON.stringify(stale), 0)).toHaveLength(1);
+      delete stale.observation.originalMappingGuard;
+      expect(await check(JSON.stringify(stale), 1)).toHaveLength(1);
+      await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
+      await check(payload!, 1, true);
     } finally {
       await trace.close();
     }
@@ -471,9 +478,15 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(statements.filter(closingBasis)).toHaveLength(1);
       expect(statements).not.toContain(relatedStates['~standard'].query.text);
       expect(statements).not.toContain(relatedStates.sql);
-      expect(statements.filter((statement) => statement === listInput.sql)).toHaveLength(1);
+      expect(statements.filter((statement) => statement === guardedListInput.sql)).toHaveLength(1);
       expect(statements.filter((statement) => statement === floors.sql)).toHaveLength(1);
-      expect(statements.filter((statement) => statement === mappingPage.sql)).toHaveLength(1);
+      const closedMapping = trace.records.slice(closeStart).filter(({ statement }) => statement === mappingPage.sql);
+      expect(closedMapping).toHaveLength(1);
+      const relatedMappings = new Set<string>(
+        [lookahead, book].flatMap((id) => JSON.parse(storedByOriginal.get(id)!.list as string).observation.itemIds),
+      );
+      expect(relatedMappings.has(author)).toBe(true);
+      expect(closedMapping[0]!.parameters[0]).toEqual([...relatedMappings]);
       expect(statements.filter((statement) => statement === provenance.sql)).toHaveLength(1);
       expect(statements.filter((statement) => statement.includes('AS release_matches'))).toHaveLength(1);
       const rereadSelectedFacts = (statements: readonly string[]) =>
@@ -501,6 +514,15 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const bundleOpeningStart = trace.records.length;
       const bundle = await prepareBookCardPublicationBundle(deps, localized, profiles, evidence);
       expect(bundle).toBeDefined();
+      const { originalMappingGuard, ...previousList } = bundle!.listBasis.observation;
+      expect(originalMappingGuard).toBeDefined();
+      const previousBasis = { ...bundle!.listBasis, observation: previousList };
+      const previousListPayload = serializedBookListBasis(previousBasis);
+      const previousBundle = JSON.stringify({ ...bundle!.bundle, list: previousListPayload });
+      expect(Buffer.byteLength(JSON.stringify(bundle!.bundle))).toBeGreaterThan(Buffer.byteLength(previousBundle));
+      expect(
+        encodeBookCardPublicationBundle(bundle!.bundle, bundle!.listBasis, Buffer.byteLength(previousBundle)),
+      ).toBe(previousBundle);
       expect(trace.records.slice(bundleOpeningStart).map(({ statement }) => statement)).not.toContain(
         identityConfirmation.sql,
       );
@@ -509,7 +531,7 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, validateBundle)).toBe(true);
       const localizedClose = trace.records.slice(localizedCloseStart).map(({ statement }) => statement);
       expect(localizedClose.filter(closingBasis)).toHaveLength(1);
-      expect(localizedClose.filter((statement) => statement === listInput.sql)).toHaveLength(1);
+      expect(localizedClose.filter((statement) => statement === guardedListInput.sql)).toHaveLength(1);
       for (const [index, languages] of profiles.entries()) {
         const card = bookCardPublicationVariant(
           localized,

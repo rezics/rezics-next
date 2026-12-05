@@ -7,6 +7,7 @@ import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
   bookCardPublicationVariant,
+  encodeBookCardPublicationBundle,
   prepareBookCardPublicationBundle,
   type BookCardPublication,
   type BookCardPublicationBundle,
@@ -17,7 +18,6 @@ import { SUBJECT_MERGED, SUBJECT_REVISED } from './events.ts';
 import {
   bookListPublicationOwners,
   readBookListPublicationBasis,
-  serializedBookListBasis,
   type BookListPublicationBasis,
 } from './list-presentation.ts';
 import { summaryKeys } from './book-summary-publication-inputs.ts';
@@ -287,17 +287,10 @@ async function publishAtWake(
   const candidate = observed.visible
     ? await prepareBookCardPublicationBundle(deps, wake.original, profiles, evidence)
     : undefined;
-  let payload = candidate ? JSON.stringify(candidate.bundle) : null;
-  if (
-    candidate &&
-    payload &&
-    Buffer.byteLength(payload) > maxPublicationBytes &&
-    candidate.listBasis.observation.factProof
-  ) {
-    const list = serializedBookListBasis(candidate.listBasis, false);
-    if (list) payload = JSON.stringify({ ...candidate.bundle, list });
-  }
-  if (observed.visible && (!payload || Buffer.byteLength(payload) > maxPublicationBytes)) return;
+  const payload = candidate
+    ? (encodeBookCardPublicationBundle(candidate.bundle, candidate.listBasis, maxPublicationBytes) ?? null)
+    : null;
+  if (observed.visible && !payload) return;
   const check = await candidate?.prepare();
   await withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');

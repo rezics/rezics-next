@@ -54,6 +54,26 @@ export type BookCardPublicationBundle = Readonly<{
   variants: Record<string, BookCardVariant>;
 }>;
 
+export function encodeBookCardPublicationBundle(
+  bundle: BookCardPublicationBundle,
+  basis: BookListPublicationBasis,
+  maxBytes: number,
+): string | undefined {
+  const bounded = (list: string | undefined) => {
+    if (!list) return;
+    const payload = JSON.stringify({ ...bundle, list });
+    return Buffer.byteLength(payload) <= maxBytes ? payload : undefined;
+  };
+  const full = bounded(bundle.list);
+  if (full) return full;
+  const { originalMappingGuard, ...observation } = basis.observation;
+  const withoutGuard = { ...basis, observation };
+  return (
+    (originalMappingGuard && bounded(serializedBookListBasis(withoutGuard))) ??
+    (observation.factProof && bounded(serializedBookListBasis(withoutGuard, false)))
+  );
+}
+
 export function bookCardPublicationVariant(
   original: string,
   basis: BookListPublicationBasis,

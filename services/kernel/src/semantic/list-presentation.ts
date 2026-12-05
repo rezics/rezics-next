@@ -1048,6 +1048,7 @@ export type BookListPublication = {
     authorStates: [string, string][];
     revisions: { id: string; revision: number }[];
     factProof?: PublishedFactProof;
+    originalMappingGuard?: MappingGuard;
     result: Parameters<CopyWorkListPresentationResult['set']>[];
   };
 };
@@ -1134,14 +1135,17 @@ export function bookListPublicationView(
 
 function serializeBookListPacket(packet: BookListPublicationBasis | BookListPublication, includeFactProof: boolean) {
   // Keep native mapping evidence in its observed field order through PostgreSQL JSONB.
-  if (includeFactProof || !packet.observation.factProof) {
-    const payload = json(packet);
-    if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
-  }
-  const { factProof, ...observation } = packet.observation;
-  if (!factProof) return;
-  const payload = json({ ...packet, observation });
-  if (Buffer.byteLength(payload) <= bookListPublicationBytes) return payload;
+  const { factProof, originalMappingGuard, ...observation } = packet.observation;
+  const withFacts = includeFactProof && factProof ? { ...observation, factProof } : observation;
+  const bounded = (body: typeof packet.observation) => {
+    const payload = json({ ...packet, observation: body });
+    return Buffer.byteLength(payload) <= bookListPublicationBytes ? payload : undefined;
+  };
+  return (
+    (originalMappingGuard && bounded({ ...withFacts, originalMappingGuard })) ??
+    bounded(withFacts) ??
+    (withFacts !== observation ? bounded(observation) : undefined)
+  );
 }
 
 export function serializedBookListBasis(basis: BookListPublicationBasis, includeFactProof = true) {
@@ -1177,7 +1181,7 @@ export async function captureBookListPublications(
     ({ digest, head }, languages, workContext, observation, render) => {
       const {
         admittedTerminals: _admittedTerminals,
-        guard: _guard,
+        guard,
         sources,
         subjects,
         related,
@@ -1202,6 +1206,7 @@ export async function captureBookListPublications(
         observation: {
           ...rest,
           ...(factProof && { factProof }),
+          ...(guard && { originalMappingGuard: guard }),
           sources: [...sources].map(([id, value]) => [id, publicationFingerprint(value?.header)]),
           subjects: [...subjects].map(([id, value]) => [id, publicationSubject(value)]),
           related: [...related].map(([id, value]) => [id, publicationRelated(value)]),
@@ -1303,10 +1308,22 @@ export function openPublishedBookListPage(
     )
       proofs.set(valid[0]!, factProof);
   }
-  const mappings = observations.flatMap(({ admitted, originalMapping, itemIds, itemObservations }) => [
-    { ids: admitted, expected: originalMapping },
-    ...(itemIds.length ? [{ ids: itemIds, expected: itemObservations[0] }] : []),
-  ]);
+  const originalMappings = observations.map(({ admitted, originalMapping }) => ({
+    ids: admitted,
+    expected: originalMapping,
+  }));
+  const itemMappings = observations.flatMap(({ itemIds, itemObservations }) =>
+    itemIds.length ? [{ ids: itemIds, expected: itemObservations[0] }] : [],
+  );
+  const guards = observations.flatMap(({ originalMappingGuard }) =>
+    originalMappingGuard?.homes.length ? [originalMappingGuard] : [],
+  );
+  const mappingHomes = guards.flatMap(({ homes }) => homes);
+  const mappingDirectories = guards.flatMap(({ directories }) => directories);
+  const mappingGuard =
+    guards.length === observations.length && mappingHomes.length <= 100 && mappingDirectories.length <= 100
+      ? { homes: mappingHomes, directories: mappingDirectories }
+      : undefined;
   if (ids.length > 100 || accounts.length > 100) return;
   return {
     provisional: structuredClone(provisional),
@@ -1316,6 +1333,7 @@ export function openPublishedBookListPage(
         withListPresentationRead(deps.deadline, async () => {
           const changed = Symbol('changed published Book List');
           let confirmedFacts = false;
+          let confirmedOriginalMappings = false;
           const current = await observeSubjects(deps, ids, release, terminals, {
             workPlan,
             labels,
@@ -1330,11 +1348,16 @@ export function openPublishedBookListPage(
               }),
             native: { ...prepared, client },
             async readInput(native, homes, routes, ids) {
-              const page = await readOpeningListInput(native, homes, routes, ids);
+              const page = mappingGuard
+                ? await readGuardedListInput(native, homes, routes, ids, mappingGuard)
+                : await readOpeningListInput(native, homes, routes, ids);
               if (page.lineage !== lineage) throw changed;
+              confirmedOriginalMappings = page.same;
               return page;
             },
             async beforeHeaders(native) {
+              const mappings = confirmedOriginalMappings ? itemMappings : [...originalMappings, ...itemMappings];
+              if (!mappings.length) return;
               const present = await observeListIdentityMappingGroupsInSnapshot(
                 native,
                 mappings.map((entry) => entry.ids),
