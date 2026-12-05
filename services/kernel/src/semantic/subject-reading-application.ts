@@ -280,6 +280,9 @@ export type SummaryReaderDependencies = {
   maySeeCover?: SummaryDependencies['maySeeCover'];
 };
 type SummaryAuthorize = SummaryDependencies['authorize'];
+type SummaryProjectionDependencies = Omit<SummaryDependencies, 'authorize' | 'deadline'> & {
+  deadline: number;
+} & (Pick<SummaryDependencies, 'authorize'> | { decideBook: SubjectSummaryBatchAuthorizer });
 type Batches = readonly (readonly string[])[];
 export type SubjectSummaryBatchAuthorizer = (
   client: AccessClient,
@@ -319,19 +322,6 @@ export async function prepareSummaryDecisions(deps: {
     return allowed;
   };
 }
-/** Use a prepared actor/action on each native read batch from one summary snapshot. */
-function authorizeSummarySnapshot(decide: SubjectSummaryBatchAuthorizer): SummaryAuthorize {
-  const batches = new Map<readonly string[], ReturnType<typeof decide>>();
-  return async (client, id, batch) => {
-    let reading = batches.get(batch);
-    if (!reading) {
-      reading = decide(client, batch);
-      batches.set(batch, reading);
-    }
-    return (await reading).get(id) === true;
-  };
-}
-
 type SummarySources = readonly Readonly<{ partition: number; epoch: number; position: bigint }>[];
 export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
@@ -602,7 +592,7 @@ async function readBookPageSummaries(
             ...(deps.maySeeCover ? { maySeeCover: deps.maySeeCover } : {}),
             client,
             release: active.release,
-            authorize: authorizeSummarySnapshot(decide),
+            decideBook: decide,
           },
           originals,
           requested,
@@ -875,7 +865,7 @@ async function readSummaryBatch(
               ...(deps.maySeeCover ? { maySeeCover: deps.maySeeCover } : {}),
               client,
               release,
-              authorize: decideBook ? authorizeSummarySnapshot(decideBook) : ready,
+              ...(decideBook ? { decideBook } : { authorize: ready }),
               deadline,
             },
             [...results.keys()],
@@ -931,7 +921,7 @@ function boundedLabelLanguages(languages: readonly string[]): string[] {
 
 async function projectSummaries(
   ports: SubjectReadingPorts,
-  storage: SummaryDependencies & { deadline: number },
+  storage: SummaryProjectionDependencies,
   ids: readonly string[],
   languages: readonly string[],
   expectedPlan: Map<string, string> | undefined,
@@ -978,9 +968,20 @@ async function projectSummaries(
       dateTypes,
       publicationDateFor,
     });
+    if (!byId.size) return rows;
+    // Both native Summary queries already establish exact routed visibility
+    // on this client. Book still decides subject:read for the full batch.
+    const allowed =
+      'decideBook' in deps
+        ? await deps.decideBook(deps.client, batch, async (_client, requested) =>
+            Object.fromEntries(requested.map((id) => [id, byId.has(id)])),
+          )
+        : undefined;
     for (const { id } of subjects) {
       const row = byId.get(id);
-      if (row && (await deps.authorize(deps.client, id, batch))) rows.set(id, row);
+      if (!row) continue;
+      if (allowed ? allowed.get(id) === true : 'authorize' in deps && (await deps.authorize(deps.client, id, batch)))
+        rows.set(id, row);
     }
     return rows;
   }

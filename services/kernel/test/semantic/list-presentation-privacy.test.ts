@@ -660,11 +660,14 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const recovered = await stage.close();
       const recoveryCloseStart = trace.records.length;
       await withBoundedReadOnlyTransaction(f.pool, deps.deadline, recovered);
-      const recoveryClose = trace.records.slice(recoveryCloseStart);
-      expect(recoveryClose.filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(1);
+      const recoveryClose = trace.records.slice(recoveryCloseStart).map(({ statement }) => statement);
+      expect(recoveryClose.filter((statement) => statement.startsWith('BEGIN'))).toHaveLength(1);
       expect(
-        recoveryClose.filter(({ statement }) => statement === requestedLanguageSummaries['~standard'].query.text),
+        recoveryClose.filter((statement) => statement === requestedLanguageSummaries['~standard'].query.text),
       ).toHaveLength(1);
+      expect(recoveryClose).not.toContain(relatedStates['~standard'].query.text);
+      expect(recoveryClose).not.toContain(relatedStates.sql);
+      expect(recoveryClose).toContain(anonymousPermission['~standard'].query.text);
       const accepted = stage.afterFinish(ranked);
       expect(stockRecovery).toBe(1);
       expect(accepted.next).toBe(ranked.next);
@@ -725,6 +728,10 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(prefix.lookahead).toBe(book);
       expect(prefix.summaries.get(lookahead)).toEqual(stockSummaries.get(lookahead));
       expect(prefix.summaries.get(book)).toBeNull();
+      const leanStatements = trace.records.slice(leanStart).map(({ statement }) => statement);
+      expect(leanStatements).not.toContain(relatedStates['~standard'].query.text);
+      expect(leanStatements).not.toContain(relatedStates.sql);
+      expect(leanStatements).toContain(anonymousPermission['~standard'].query.text);
       expect(trace.records.slice(leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(
         trace.records.slice(stockPrefixStart, leanStart).filter(({ statement }) => statement.startsWith('BEGIN'))
           .length - 1,
@@ -802,6 +809,14 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const currentCover = await retained!.prepare();
       expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, currentCover)).toBe(false);
       expect((await readSubjectSummaries(deps, [book], options)).get(book)?.cover?.media).toBe(replacement);
+      const stockEdition = await readBookPageSummaries(deps, [book], { ...options, limit: 1, retainClose: true });
+      expect(stockEdition.summaries.get(book)?.cover?.media).toBe(replacement);
+      const closeStockEdition = await stockEdition.prepareClose!();
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, closeStockEdition)).toBe(true);
+      await f.hide(edition);
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, closeStockEdition)).toBe(false);
+      const hiddenEdition = await readBookPageSummaries(deps, [book], { ...options, limit: 1 });
+      expect(hiddenEdition.summaries.get(book)?.cover).toBeNull();
       const withdrawnLookahead = await mounted!.stage(ranked).close();
       await f.hide(book);
       await expect(withBoundedReadOnlyTransaction(f.pool, deps.deadline, withdrawnLookahead)).rejects.toMatchObject({
