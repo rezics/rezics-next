@@ -823,16 +823,6 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         const publisher = SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => scope.metadataKinds.includes(kind))
           ? config.bookRankPublisher
           : undefined;
-        let reserveRank: Awaited<ReturnType<BookRankPublisher['prepare']>>;
-        if (publisher) {
-          // The ordinary commit can use a ready capture without waiting for the receiver.
-          void track(() => publisher.prepare(scope, { deadline: Date.now() + 2_000 })).then(
-            (ready) => {
-              reserveRank = ready;
-            },
-            () => {},
-          );
-        }
         const { published, changed, repair, superseded, rank } = await publishBookViewAtCheckpoint(
           config.pool,
           requestSearch(context),
@@ -845,7 +835,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             bootstrap: settlement.bootstrap,
             settledRegistration: settlement.registration,
           },
-          publisher && (async (client, proof) => reserveRank?.(client, proof)),
+          publisher && { prepare: () => track(() => publisher.prepare(scope, { deadline: Date.now() + 2_000 })) },
         );
         if (superseded) return { status: 'superseded' };
         if (published) {

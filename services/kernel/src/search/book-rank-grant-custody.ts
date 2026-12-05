@@ -29,7 +29,7 @@ const rankPublication = `SELECT jsonb_build_object(
   WHERE v.prefix||'discovery-g'||v.generation::text=$1 AND v.index_uuid=$2 AND v.incarnation=$3
     AND (r.cut->>'allocation')=v.incarnation::text`;
 
-/** The caller supplies a receiver capture made before borrowing the publication transaction. */
+/** Use a ready receiver capture without waiting on receiver transport in the publication transaction. */
 export function reserveBookRankGrant(
   scorer: Scorer,
   limit: Readonly<Pick<BookRankGrant, 'slots' | 'active' | 'expires'>>,

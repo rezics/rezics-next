@@ -43,6 +43,9 @@ export type ReserveBookRank<T> = (
     published: BookRankPublicationProof;
   }>,
 ) => Promise<T | undefined>;
+type BookViewRank<T> =
+  | Readonly<{ prepare: () => Promise<ReserveBookRank<T> | undefined> }>
+  | Readonly<{ reserve: ReserveBookRank<T>; reattest?: true; readProof?: ReadBookRankProof }>;
 // Write the observed live range proof only alongside the same packed original.
 const bookViewPrivacySource = `FROM (SELECT 1) input
   LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
@@ -382,9 +385,7 @@ export function publishBookViewAtCheckpoint<Rank = never>(
   named: DiscoveryCandidateRegistration,
   deadline: number,
   pin?: BookViewPublicationPin,
-  reserveRank?: ReserveBookRank<Rank>,
-  rankOnly = false,
-  readRankProof?: ReadBookRankProof,
+  rankRequest?: BookViewRank<Rank>,
 ) {
   return withBoundedCommandConnection(
     pool,
@@ -392,6 +393,9 @@ export function publishBookViewAtCheckpoint<Rank = never>(
     async (client) => {
       await client.query('BEGIN');
       try {
+        const direct = rankRequest && 'reserve' in rankRequest ? rankRequest : undefined;
+        const prepareRank = rankRequest && 'prepare' in rankRequest ? rankRequest.prepare : undefined;
+        let reserveRank = direct?.reserve;
         let repair: PublicFilterConsumerJob | undefined;
         let rank: Rank | undefined;
         const result = await publishDiscoveryBookView(
@@ -399,9 +403,18 @@ export function publishBookViewAtCheckpoint<Rank = never>(
           target,
           named,
           async () => {
-            const observed = (await discoveryPhysicalTargetMatches(search, target))
-              ? await observeDiscoveryShardCheckpoint(search, target)
-              : undefined;
+            const targetMatches = await discoveryPhysicalTargetMatches(search, target);
+            // Capture can overlap the checkpoint read without holding up ordinary publication.
+            if (targetMatches && prepareRank)
+              void Promise.resolve()
+                .then(prepareRank)
+                .then(
+                  (ready) => {
+                    reserveRank = ready;
+                  },
+                  () => {},
+                );
+            const observed = targetMatches ? await observeDiscoveryShardCheckpoint(search, target) : undefined;
             return (proof, registered) => {
               const checked = checkDiscoveryShardCheckpoint(target, proof, registered, observed);
               repair = checked.repair;
@@ -409,19 +422,21 @@ export function publishBookViewAtCheckpoint<Rank = never>(
             };
           },
           pin,
-          reserveRank &&
+          rankRequest &&
             (async (tx, proof) => {
+              const ready = reserveRank;
+              if (!ready) return;
               await tx.query('SAVEPOINT book_rank_reservation');
               try {
-                rank = await reserveRank(tx, proof);
+                rank = await ready(tx, proof);
               } catch (error) {
                 if (!(error instanceof SearchUnavailableError)) throw error;
                 await tx.query('ROLLBACK TO SAVEPOINT book_rank_reservation');
               }
               await tx.query('RELEASE SAVEPOINT book_rank_reservation');
             }),
-          rankOnly,
-          readRankProof,
+          direct?.reattest,
+          direct?.readProof,
         );
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
@@ -452,7 +467,11 @@ export function reservePublishedBookRankAtCheckpoint<Rank>(
   reserve: ReserveBookRank<Rank>,
   readRankProof?: ReadBookRankProof,
 ) {
-  return publishBookViewAtCheckpoint(pool, search, target, named, deadline, undefined, reserve, true, readRankProof);
+  return publishBookViewAtCheckpoint(pool, search, target, named, deadline, undefined, {
+    reserve,
+    reattest: true,
+    ...(readRankProof && { readProof: readRankProof }),
+  });
 }
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */

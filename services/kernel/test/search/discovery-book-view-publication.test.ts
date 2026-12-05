@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import type { Pool, PoolClient, QueryConfig } from 'pg';
 import { discoveryIndexName } from '../../src/search/indices.ts';
-import { publishBookViewAtCheckpoint, publishDiscoveryBookView } from '../../src/search/discovery-replacement.ts';
+import {
+  publishBookViewAtCheckpoint,
+  publishDiscoveryBookView,
+  type ReserveBookRank,
+} from '../../src/search/discovery-replacement.ts';
 import {
   checkDiscoveryShardCheckpoint,
   observeDiscoveryShardCheckpoint,
@@ -31,6 +35,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   let sourceRanges = Buffer.alloc(2048, 1);
   let sourceHead = 11;
   let sourceReceipt = 'book-receipt';
+  let physicalUuid = next.uuid;
   let position = 29;
   const engine: OpenSearch = {
     async request<T>(method: string, path: string) {
@@ -40,7 +45,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
           status: 200,
           body: {
             [index]: {
-              settings: { index: { uuid: next.uuid } },
+              settings: { index: { uuid: physicalUuid } },
               mappings: { _meta: { incarnation: next.incarnation, calendar_range_format: CALENDAR_INDEX_FORMAT } },
             },
           } as T,
@@ -279,7 +284,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
       };
     },
   } as unknown as Pool;
-  const reserve: NonNullable<Parameters<typeof publishBookViewAtCheckpoint<string>>[6]> = async (_tx, proof) => {
+  const reserve: ReserveBookRank<string> = async (_tx, proof) => {
     expect(proof).toMatchObject({
       target: next,
       named,
@@ -290,7 +295,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     return 'original-book-grant';
   };
   const publish = (exact?: typeof renewal) =>
-    publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, exact, reserve);
+    publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, exact, { reserve });
   sourceRanges = Buffer.alloc(2048, 3);
   await expect(publish(renewal)).rejects.toThrow('Discovery Book view publication did not commit');
   expect(rankOrder.splice(0)).toEqual([
@@ -335,10 +340,14 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   stored = { ...old, release_head: 10 };
   const writesBefore = writes.length;
   expect(
-    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, async (...input) => {
-      expect(writes).toHaveLength(writesBefore + 1);
-      allowRank = true;
-      return reserve(...input);
+    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, {
+      async prepare() {
+        return async (...input) => {
+          expect(writes).toHaveLength(writesBefore + 1);
+          allowRank = true;
+          return reserve(...input);
+        };
+      },
     }),
   ).toMatchObject({ published: true, changed: true, rank: 'original-book-grant' });
   expect(rankOrder.splice(0)).toEqual([
@@ -347,21 +356,40 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     'RELEASE SAVEPOINT book_rank_reservation',
     'COMMIT',
   ]);
+  const pendingCapture = Promise.withResolvers<ReserveBookRank<string> | undefined>();
+  let captures = 0;
+  const prepare = () => {
+    captures++;
+    return pendingCapture.promise;
+  };
+  expect(
+    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, undefined, { prepare }),
+  ).toMatchObject({ published: true, changed: false, rank: undefined });
+  expect(captures).toBe(0);
+  expect(rankOrder.splice(0)).toEqual(['COMMIT']);
   stored = { ...old, release_head: 10 };
+  try {
+    physicalUuid = 'replaced-engine';
+    expect(
+      await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, { prepare }),
+    ).toMatchObject({ published: false, changed: false, rank: undefined });
+    expect(captures).toBe(0);
+    expect(rankOrder.splice(0)).toEqual(['COMMIT']);
+    physicalUuid = next.uuid;
+    expect(
+      await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, { prepare }),
+    ).toMatchObject({ published: true, changed: true, rank: undefined });
+    expect(captures).toBe(1);
+    expect(rankOrder.splice(0)).toEqual(['COMMIT']);
+  } finally {
+    physicalUuid = next.uuid;
+    pendingCapture.resolve(undefined);
+  }
   expect(
-    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, async () => undefined),
-  ).toMatchObject({
-    published: true,
-    changed: true,
-    rank: undefined,
-  });
-  expect(rankOrder.splice(0)).toEqual([
-    'SAVEPOINT book_rank_reservation',
-    'RELEASE SAVEPOINT book_rank_reservation',
-    'COMMIT',
-  ]);
-  expect(
-    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, undefined, reserve, true),
+    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, undefined, {
+      reserve,
+      reattest: true,
+    }),
   ).toMatchObject({ published: true, changed: false, rank: 'original-book-grant' });
   expect(rankOrder).toEqual([
     'SAVEPOINT book_rank_reservation',
