@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHmac, randomUUID } from 'node:crypto';
 import { Pool, type PoolClient, type QueryConfig } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
+import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import {
@@ -273,10 +273,55 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
       parentDigest: 'b'.repeat(64),
       hits,
     };
-    await adoptBookRankWindow(pool, { ...adoption, cursor, ...turn() });
+    const submitted: string[] = [];
+    await withQueryAccounting(
+      {
+        query(sql, _values, dispatch) {
+          submitted.push(sql);
+          return dispatch();
+        },
+        connection: (dispatch) => dispatch(),
+      },
+      () => adoptBookRankWindow(pool, { ...adoption, cursor, ...turn() }),
+    );
+    expect(submitted).toHaveLength(7);
+    expect(submitted.filter((sql) => sql.includes('search.write_book_rank_window('))).toHaveLength(1);
+    expect(submitted.at(-1)).toBe('COMMIT');
+
+    const replay = newBookRankWindowCursor(consumer, 1);
+    await expect(adoptBookRankWindow(pool, { ...adoption, cursor: replay, ...turn() })).rejects.toMatchObject({
+      code: 'search_restart_required',
+    });
+    async function storedWindow(cursor: typeof replay) {
+      const {
+        rows: [window],
+      } = await tx.query<{
+        prepared: boolean;
+        observation: boolean;
+        segments: boolean;
+        receipt: boolean;
+      }>(
+        `SELECT EXISTS (SELECT FROM search.public_filter_prepared WHERE partition_no=0 AND build=$1) AS prepared,
+                EXISTS (SELECT FROM search.public_filter_observation WHERE partition_no=0 AND observation=$2) AS observation,
+                EXISTS (SELECT FROM search.public_filter_preparation_segment WHERE partition_no=0 AND build=$1) AS segments,
+                EXISTS (SELECT FROM search.book_rank_window WHERE partition_no=0 AND observation=$2) AS receipt`,
+        [cursor.execution, cursor.queried.snapshot.observation],
+      );
+      return window;
+    }
+    const absent = { prepared: false, observation: false, segments: false, receipt: false };
+    expect(await storedWindow(replay)).toEqual(absent);
+    const rejectedExpiry = newBookRankWindowCursor(consumer, 1);
     await expect(
-      adoptBookRankWindow(pool, { ...adoption, cursor: newBookRankWindowCursor(consumer, 1), ...turn() }),
+      adoptBookRankWindow(pool, {
+        ...adoption,
+        cursor: rejectedExpiry,
+        attempt: randomUUID(),
+        prefix: 'another-prefix-',
+        ...turn(),
+      }),
     ).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(await storedWindow(rejectedExpiry)).toEqual(absent);
     // The retained observation covers the cursor even beyond the original permit's expiry.
     const saved = await readCurrentBookRankWindow(tx, cursor, grant!.expires + 1);
     expect(saved).toMatchObject({ id: grant!.id, rawCount: 2, requestDigest: adoption.requestDigest });

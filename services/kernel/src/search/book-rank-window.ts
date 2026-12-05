@@ -8,7 +8,7 @@ import { bookRankGrantCurrentForDisclosure } from './book-rank-grant-custody.ts'
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
 import { encode } from './public-filter-codec.ts';
-import { insertSegmentRows, readSegmentReplay } from './public-filter-preparation-segment.ts';
+import { appendPayload, readSegmentReplay } from './public-filter-preparation-segment.ts';
 import { retainBookRankWindowExpiry } from './public-preparation-store.ts';
 import { lockPublicationAdmission } from './publication-admission.ts';
 
@@ -65,8 +65,14 @@ export async function adoptBookRankWindow(
   const { cursor, grant, prefix, attempt, requestDigest, parentDigest, hits, deadline } = input;
   const { queried, execution: build } = cursor;
   const { snapshot, consumer } = queried;
-  if (snapshot.kind !== 'prepared' || grant.index !== consumer.physicalTarget) throw restart();
-  const count = hits.length;
+  if (
+    snapshot.kind !== 'prepared' ||
+    snapshot.observation !== `0:${build}` ||
+    snapshot.build !== build ||
+    snapshot.generation !== 1n ||
+    grant.index !== consumer.physicalTarget
+  )
+    throw restart();
   const raw = hits.map((hit, rawOrdinal) => ({
     rawOrdinal,
     outputOrdinal: rawOrdinal,
@@ -89,51 +95,40 @@ export async function adoptBookRankWindow(
         );
         if (!admission.rowCount || !(await bookRankGrantCurrentForDisclosure(client, grant, grant.erasureRevision)))
           throw restart();
-        const registered = await client.query(
-          `SELECT 1 FROM search.public_filter_registration r
-         JOIN search.public_filter_target t USING (partition_no,physical_target)
-         WHERE (r.partition_no,r.id,r.physical_target,r.consumer,t.incarnation)=(0,$1,$2,$3,$4)
-           AND r.state='active'`,
-          [registration, grant.index, encode(consumer), consumer.incarnation],
-        );
-        if (!registered.rowCount) throw restart();
-        await client.query(
-          `INSERT INTO search.public_filter_prepared
-         (partition_no,registration,build,generation,rows,segment_state,raw_count,output_count,raw_exhausted)
-         VALUES(0,$1,$2,1,$3,'complete',$4,$4,true)`,
-          [registration, build, encode([]), count],
-        );
-        await client.query(
-          `INSERT INTO search.public_filter_observation
-         (partition_no,observation,registration,queried,covered,expires_at,state,prepared_build,prepared_generation)
-         VALUES(0,$1,$2,$3,$4,$5,'open',$6,1)`,
+        const {
+          rows: [window],
+        } = await client.query<{ written: boolean }>(
+          `SELECT search.write_book_rank_window($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) AS written`,
           [
-            snapshot.observation,
             registration,
+            grant.index,
+            consumer.incarnation,
+            encode(consumer),
+            build,
             encode(queried),
             encode({ observation: snapshot.observation }),
+            encode([]),
             expiresAt,
-            build,
+            grant.id,
+            attempt,
+            requestDigest,
+            parentDigest,
+            rawDigest(hits),
+            appendPayload(raw),
           ],
         );
-        const adopted = await client.query(
-          `INSERT INTO search.book_rank_window
-         (partition_no,observation,grant_id,attempt,request_digest,parent_digest,raw_digest,raw_count)
-         VALUES(0,$1,$2,$3,$4,$5,$6,$7) ON CONFLICT (grant_id,attempt) DO NOTHING`,
-          [snapshot.observation, grant.id, attempt, requestDigest, parentDigest, rawDigest(hits), count],
-        );
-        if (
-          adopted.rowCount !== 1 ||
-          (await insertSegmentRows(
-            (statement, values) => client.query(statement, values),
-            { partition: 0, registration, build, generation: 1n },
-            raw,
-          )) !== count ||
-          !(await retainBookRankWindowExpiry(client, prefix, queried, registration, expiresAt))
-        )
+        if (!window?.written || !(await retainBookRankWindowExpiry(client, prefix, queried, registration, expiresAt)))
           throw restart();
         if ((await client.query('COMMIT')).command !== 'COMMIT') throw restart();
         committed = true;
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          'constraint' in error &&
+          error.constraint === 'book_rank_window_grant_id_attempt_key'
+        )
+          throw restart();
+        throw error;
       } finally {
         if (!committed) await client.query('ROLLBACK').catch(() => undefined);
       }
