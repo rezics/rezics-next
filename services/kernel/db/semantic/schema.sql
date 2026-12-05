@@ -2875,10 +2875,13 @@ CROSS JOIN LATERAL semantic.discovery_book_original_binding(
 ) proof
 WHERE request.predicate IS NOT NULL
   AND coalesce(proof.book_domain,semantic.discovery_read_domain(proof.capture))=request.domain
-  AND proof.dependency_keys @> request.dependencies AND proof.coverage_keys @> request.coverage
+  AND proof.coverage_keys @> request.coverage
   AND proof.route_digest=$5 AND proof.source_family='global-subject-v1'
-  AND NOT EXISTS (SELECT FROM jsonb_array_elements(request.dependencies) required WHERE NOT EXISTS (
-    SELECT FROM jsonb_array_elements(proof.dependency_keys) enrolled WHERE enrolled=required))
+  AND NOT EXISTS (
+    SELECT value FROM jsonb_array_elements(request.dependencies)
+    EXCEPT
+    SELECT value FROM jsonb_array_elements(proof.dependency_keys)
+  )
   AND NOT EXISTS (SELECT FROM semantic.public_filter_effective_homes(proof.registration,proof.bootstrap,NULL,1))
   AND NOT EXISTS (SELECT FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(proof.coverage_keys))
   AND NOT EXISTS (SELECT FROM search.public_filter_first_change_v1(proof.registration,proof.generation))

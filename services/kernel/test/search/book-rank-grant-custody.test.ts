@@ -852,7 +852,7 @@ test('published Book recovers the committed grant and refills from authenticated
   const pool = new Pool({ connectionString: db.url, max: 4 });
   let maintenance: ReturnType<typeof createBookRankPublisher> | undefined;
   try {
-    const selection = await publishedBook(pool, 'rank-publisher-', 'ready', false);
+    const selection = await publishedBook(pool, 'rank-discovery-g7-publisher-', 'ready', false);
     const { target, named, published } = selection;
     const index = target.prefix + 'discovery-g1';
     await pool.query(
@@ -1026,6 +1026,9 @@ test('published Book recovers the committed grant and refills from authenticated
       withBoundedReadOnlyTransaction(pool, turn().deadline, (client) =>
         bookRankGrantCurrentForDisclosure(client, admitted, admitted.erasureRevision),
       );
+    await publishedBook(pool, 'rank-discovery-g7-unrelated-');
+    expect(await serving()).toMatchObject({ id: original.id });
+    expect(await canDisclose()).toBe(true);
     expect(await serving(randomUUID() + ':812:9')).toBeUndefined();
     expect(await run()).toBe('ready');
     expect(fullChecks).toBe(1);

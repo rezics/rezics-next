@@ -217,6 +217,7 @@ function durableWrite<T>(
 const currentGrant = `FROM search.book_rank_grant g
   JOIN search.book_rank_admission a ON a.singleton AND a.erasure_revision=g.erasure_revision
   JOIN search.discovery_book_view v ON (v.index_uuid,v.incarnation)=(g.index_uuid,g.allocation)
+    AND v.prefix=regexp_replace(g.physical_target,'discovery-g[1-9][0-9]*$','')
     AND v.prefix||'discovery-g'||v.generation::text=g.physical_target
   JOIN search.generation_publication_lock w ON w.physical_target=g.physical_target
   JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) active

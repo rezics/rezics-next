@@ -374,6 +374,9 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       configuration,
       epoch,
     );
+    const enrolledOrder = { kind: 'order', order: { key: 'title', direction: 'asc' } };
+    const enrolledType = { kind: 'type' };
+    const enrolledDependencies = isolation === 'READ COMMITTED' ? [enrolledOrder, enrolledType] : [];
     for (const [id, capture, n] of [
       [namedId, define('book', false), 'a'],
       [childId, define('sea log', true), 'b'],
@@ -381,13 +384,14 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     ]) {
       assert.equal((await q('SELECT semantic.discovery_book_view_capture($1) AS ok', capture)).rows[0].ok, true);
       await q(
-        "INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys) VALUES(0,$1,$2,$3,$4,$5,$6,'[]',$7)",
+        'INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys) VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)',
         id,
         source,
         configuration,
         release,
         String(n).repeat(64),
         capture,
+        JSON.stringify(id === namedId ? enrolledDependencies : []),
         keys,
       );
     }
@@ -604,7 +608,8 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       rows: [owner],
     } = await q('UPDATE core.partition SET position=position+1 WHERE partition_no=0 RETURNING epoch,position::text');
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, 'fixture', release];
-    const openParent = (capture: string) => q(readBookRankParentSql, ...targetArgs, capture, '[]', keys, releaseHead);
+    const openParent = (capture: string, dependencies: readonly unknown[] = []) =>
+      q(readBookRankParentSql, ...targetArgs, capture, JSON.stringify(dependencies), keys, releaseHead);
     const controlParent = (capture: string) =>
       q(
         'SELECT to_jsonb(p)::text AS parent FROM semantic.discovery_book_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9) p',
@@ -613,13 +618,17 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         '[]',
         keys,
       );
-    const closeParent = (proof: { domain: string; predicate: string; parent: string }, raw: unknown[] = []) =>
+    const closeParent = (
+      proof: { domain: string; predicate: string; parent: string },
+      raw: unknown[] = [],
+      dependencies: readonly unknown[] = [],
+    ) =>
       q(
         closeBookRankParentSql,
         ...targetArgs,
         proof.domain,
         proof.predicate,
-        '[]',
+        JSON.stringify(dependencies),
         keys,
         JSON.stringify(raw),
         releaseHead,
@@ -667,6 +676,16 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       assert.ok(opened);
       assert.deepEqual((await controlParent(capture)).rows, [{ parent: opened.parent }]);
       assert.deepEqual((await closeParent(opened)).rows, [{ covered: true, examined: 0, read_only: false }]);
+      if (enrolledDependencies.length) {
+        const reordered = [enrolledType, enrolledOrder, enrolledType];
+        assert.deepEqual((await openParent(capture, reordered)).rows, [opened]);
+        assert.deepEqual((await closeParent(opened, [], reordered)).rows, [
+          { covered: true, examined: 0, read_only: false },
+        ]);
+        const incomplete = [{ kind: 'order', order: { key: 'title' } }];
+        assert.deepEqual((await openParent(capture, incomplete)).rows, []);
+        assert.deepEqual((await closeParent(opened, [], incomplete)).rows, []);
+      }
       assert.deepEqual((await closeParent({ ...opened, domain: '{}' })).rows, []);
       assert.deepEqual((await closeParent(opened, [{ id: newId(0), route: 0 }])).rows, [
         { covered: false, examined: 1, read_only: false },
@@ -729,7 +748,7 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       configuration,
       release_digest: release,
       capture: define('book', false),
-      dependency_keys: [],
+      dependency_keys: enrolledDependencies,
     });
     assert.equal(
       (
@@ -1010,7 +1029,9 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal((await completeContinuation('reserved', uid())).rowCount, 0);
     assert.equal((await completeContinuation('reserved', execution, `0:${uid()}`)).rowCount, 0);
     assert.deepEqual(await state(), reservedFirstWindow);
-    assert.deepEqual((await completeContinuation('stale')).rows, [{ id: page.pageId, saved: false, owner_busy: false }]);
+    assert.deepEqual((await completeContinuation('stale')).rows, [
+      { id: page.pageId, saved: false, owner_busy: false },
+    ]);
     const completed = { pending: null, tail: execution, charged: 0, page_status: 'complete', consumer_window: window };
     assert.deepEqual(await completionState(), { ...completed, consumer_work: 'reserved' });
     assert.equal((await completeContinuation('reserved')).rowCount, 0);
@@ -1280,15 +1301,17 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.deepEqual(await state(), reservedFirstWindow);
 
     const custodyState = async () =>
-      (await q(
-        `SELECT o.state,o.consumer_work,
+      (
+        await q(
+          `SELECT o.state,o.consumer_work,
           EXISTS (SELECT FROM search.public_filter_pit_claim c
             WHERE (c.partition_no,c.bootstrap,c.registration)=(o.partition_no,substr(o.observation,3)::uuid,o.registration)) AS claim,
           ARRAY(SELECT token::text FROM search.public_filter_reference f
             WHERE (f.partition_no,f.observation)=(o.partition_no,o.observation) ORDER BY token) AS references
          FROM search.public_filter_observation o WHERE (o.partition_no,o.observation)=(0,$1)`,
-        page.obs,
-      )).rows[0];
+          page.obs,
+        )
+      ).rows[0];
     const sibling = uid();
     await q(
       'INSERT INTO search.public_filter_reference(partition_no,observation,token,expires_at) VALUES(0,$1,$2,$3)',
@@ -1326,7 +1349,10 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.deepEqual(await custodyState(), beforeExhausted);
     assert.deepEqual((await close(xid, xmin)).rows, [{ id: page.pageId }]);
     assert.deepEqual(await custodyState(), {
-      state: 'closing', consumer_work: 'completed', claim: false, references: [sibling],
+      state: 'closing',
+      consumer_work: 'completed',
+      claim: false,
+      references: [sibling],
     });
     assert.deepEqual((await close(xid, xmin)).rows, []);
     await q('ROLLBACK TO before_exhausted_close');
