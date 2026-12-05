@@ -47,7 +47,7 @@ import {
   prepareDiscoveryRankBirth,
 } from './discovery-rank-birth.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
-import { advanceDiscoveryRankReadiness } from './discovery-rank-readiness.ts';
+import { advanceDiscoveryRankReadiness, recordDiscoveryPopulationReady } from './discovery-rank-readiness.ts';
 import {
   checkDiscoveryShardCheckpoint,
   observeDiscoveryShardCheckpoint,
@@ -3239,21 +3239,10 @@ async function advanceDiscoveryTurn(
   await assertDiscoveryCapabilityBinding(pool, target, metadataProducers);
   const previous = generations.find((row) => row.state === 'active');
   trace?.step('ready-cas');
-  const ranked =
-    options.provisionBookRank &&
-    mixed &&
-    (await advanceDiscoveryRankReadiness(pool, search, target, options.deadline ?? Infinity));
-  if (!ranked) {
-    await withSearchConnection(pool, async (client) => {
-      const ready = await client.query(
-        `UPDATE search.discovery_generation SET state='ready'
-         WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state IN ('reconciling','ready')
-           AND index_uuid=$3 AND incarnation=$4::uuid RETURNING generation`,
-        [prefix, target.generation, target.uuid, target.incarnation],
-      );
-      if (ready.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
-    });
-  }
+  const rankPending = await withSearchConnection(pool, (client) =>
+    recordDiscoveryPopulationReady(client, target, options.provisionBookRank === true && mixed),
+  );
+  if (rankPending) await advanceDiscoveryRankReadiness(pool, search, target, options.deadline ?? Infinity);
   if (trace) await observeBookCandidate(target);
   await retainBookPredecessor(previous);
   trace?.step('alias-read');

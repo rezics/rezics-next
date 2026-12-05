@@ -16,7 +16,10 @@ import {
   observeEmptyDiscoveryPrimary,
   prepareDiscoveryRankBirth,
 } from '../../src/search/discovery-rank-birth.ts';
-import { advanceDiscoveryRankReadiness } from '../../src/search/discovery-rank-readiness.ts';
+import {
+  advanceDiscoveryRankReadiness,
+  recordDiscoveryPopulationReady,
+} from '../../src/search/discovery-rank-readiness.ts';
 import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 
@@ -296,10 +299,14 @@ test('migration backfills permanent erasure history before admitting a first gra
       new URL('../../db/search/migrations/20261205130000_discovery_rank_mixed_settlement.sql', import.meta.url),
     ).text();
     const [readinessUp, readinessDown] = readiness.split('-- migrate:down');
-    await pool.query('BEGIN;\n' + readinessDown + '\n' + birthDown + '\n' + down + '\nCOMMIT;');
+    const retry = await Bun.file(
+      new URL('../../db/search/migrations/20261205140000_retry_discovery_rank_readiness.sql', import.meta.url),
+    ).text();
+    const [retryUp, retryDown] = retry.split('-- migrate:down');
+    await pool.query(`BEGIN;\n${retryDown}\n${readinessDown}\n${birthDown}\n${down}\nCOMMIT;`);
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
-    await pool.query('BEGIN;\n' + up + '\n' + birthUp + '\n' + readinessUp + '\nCOMMIT;');
+    await pool.query(`BEGIN;\n${up}\n${birthUp}\n${readinessUp}\n${retryUp}\nCOMMIT;`);
     expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
       { erasure_revision: '1' },
     ]);
@@ -340,8 +347,10 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
 
     let history = 'native-history';
     let sequence = -1;
+    let observations = 0;
     const engine: OpenSearch = {
       async request<T>(_method: string, path: string) {
+        observations++;
         expect(path).toBe('/' + index + '/_stats/docs');
         return {
           status: 200,
@@ -391,26 +400,48 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
        FROM core.partition WHERE partition_no BETWEEN $2 AND 4095 ON CONFLICT DO NOTHING`,
         [consumer, first],
       );
-    const finish = (owners: string[]) =>
+    const finish = (owners: string[], last = 4095) =>
       pool.query(
         `INSERT INTO search.discovery_population(partition_no,prefix,generation,owner,complete,certified,
         reconcile_position,native_complete)
        SELECT h,$1,1,owner,true,true,0,owner NOT IN ('accounts','semantic')
-       FROM generate_series(0,4095) h CROSS JOIN unnest($2::text[]) owner`,
-        [target.prefix, owners],
+       FROM generate_series(0,$3::integer) h CROSS JOIN unnest($2::text[]) owner`,
+        [target.prefix, owners, last],
       );
     sequence = 4;
-    const ready = () =>
-      advanceDiscoveryRankReadiness(
-        pool,
-        engine,
-        { ...target, state: 'reconciling', kinds: ['schema:Book'], capability },
-        turn().deadline,
-      );
+    const generation = { ...target, state: 'reconciling', kinds: ['schema:Book'], capability };
+    const ready = () => advanceDiscoveryRankReadiness(pool, engine, generation, turn().deadline);
+    const state = (next: 'active' | 'reconciling') =>
+      pool.query('UPDATE search.discovery_generation SET state=$2 WHERE prefix=$1', [target.prefix, next]);
     await checkpoint(0);
-    await finish(['accounts', 'semantic', 'collection', 'review']);
+    await finish(['accounts', 'semantic', 'collection', 'review', 'space']);
+
+    // The alternate activator can make all checkpoint rows look ready without the ordinary native pass.
+    await state('active');
     expect(await ready()).toBe(false);
-    await finish(['space']);
+    expect(observations).toBe(1);
+    await state('reconciling');
+    expect(await recordDiscoveryPopulationReady(pool, generation, true)).toBe(true);
+    // A drift-triggered reopen invalidates the pending certificate before alternate activation.
+    await state('reconciling');
+    await state('active');
+    expect(await ready()).toBe(false);
+    expect(observations).toBe(1);
+    await state('reconciling');
+    expect(await recordDiscoveryPopulationReady(pool, generation, true)).toBe(true);
+
+    await olderWriter.query('BEGIN');
+    await olderWriter.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [index]);
+    expect(await ready()).toBe(false);
+    await olderWriter.query('ROLLBACK');
+    // Stock activation proceeds after the optional miss. Only the background retry certifies it.
+    await state('active');
+    await pool.query(
+      "DELETE FROM search.discovery_population WHERE (partition_no,prefix,generation,owner)=(0,$1,1,'space')",
+      [target.prefix],
+    );
+    expect(await ready()).toBe(false);
+    await finish(['space'], 0);
     await pool.query('DELETE FROM core.consumer_checkpoint WHERE (partition_no,consumer)=(0,$1)', [consumer]);
     expect(await ready()).toBe(false);
     await checkpoint(0);
@@ -418,12 +449,17 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
     expect(await ready()).toBe(false);
     history = 'native-history';
     expect(await ready()).toBe(true);
+    const admitted = observations;
+    expect(await ready()).toBe(false);
+    expect(observations).toBe(admitted);
     const {
       rows: [birth],
-    } = await pool.query('SELECT ready_witness FROM search.discovery_rank_birth WHERE (prefix,generation)=($1,1)', [
-      target.prefix,
-    ]);
-    expect(birth?.ready_witness).toMatchObject({ history, sequence });
+    } = await pool.query(
+      `SELECT g.state,b.ready_witness FROM search.discovery_rank_birth b
+       JOIN search.discovery_generation g USING(partition_no,prefix,generation) WHERE (b.prefix,b.generation)=($1,1)`,
+      [target.prefix],
+    );
+    expect(birth).toMatchObject({ state: 'active', ready_witness: { history, sequence } });
 
     const reserve = async (scorerHistory: string) => {
       const client = await pool.connect();

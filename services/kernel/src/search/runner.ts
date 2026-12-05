@@ -12,6 +12,7 @@ import {
 import {
   advanceDiscovery,
   createDiscoveryActiveCoverage,
+  discoveryCapabilityMatches,
   discoveryGenerations,
   discoveryConsumer,
   DiscoveryProducerCoverageError,
@@ -28,6 +29,8 @@ import {
 import { createDiscoveryIndexer } from './indexer.ts';
 import { CollectionDiscoveryReadinessError } from './collection-discovery.ts';
 import { resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
+import { advanceDiscoveryRankReadiness } from './discovery-rank-readiness.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches, readDiscoveryPhysicalIdentity } from './indices.ts';
 import type { PublicPreparation } from './public-preparation.ts';
 import {
@@ -716,6 +719,22 @@ export function startDiscoveryIndexing(options: {
     }
 
     const work: { key: string; interval: number; run(): Promise<unknown> }[] = [];
+    const rankWitnesses = options.provisionBookRank && ownerAdapters?.capabilityWitnesses;
+    const requiredKinds = options.requiredKinds ?? Object.keys(metadataProducers ?? {});
+    if (rankWitnesses && SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => requiredKinds.includes(kind))) {
+      for (const target of relayTargets) {
+        if (
+          (target.state !== 'active' && !(target.state === 'retiring' && target.bookRetained)) ||
+          !discoveryCapabilityMatches(target, target.capability, rankWitnesses)
+        )
+          continue;
+        work.push({
+          key: `book-rank-readiness:${target.generation}:${target.uuid}:${target.incarnation}`,
+          interval: 30_000,
+          run: () => advanceDiscoveryRankReadiness(options.pool, turn.search(search), target, turn.deadline),
+        });
+      }
+    }
     // Each live target can receive one finite current-Review page per turn.
     for (const target of relayTargets) {
       const receiver = installation?.receivers.get(target.generation);

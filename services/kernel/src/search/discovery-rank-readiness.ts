@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { PARTITIONS } from '../route/route.ts';
 import { discoveryConsumer } from './consumer-name.ts';
@@ -11,11 +11,45 @@ import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 
 const owners = ['accounts', 'semantic', ...SECOND_SCOPE_PUBLIC_METADATA_KINDS];
 const birth = `FROM search.discovery_rank_birth b
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
+    (b.partition_no,b.prefix,b.generation,b.index_uuid,b.allocation)
   JOIN search.book_rank_admission a ON a.singleton AND a.birth_tracking AND a.erasure_revision=b.erasure_revision
   JOIN dbos.workflow_writer_fence_domain d ON d.singleton AND b.lineage=${rankRestoreLineage}
-  WHERE (b.prefix,b.generation,b.index_uuid,b.allocation)=($1,$2,$3,$4::uuid)`;
+  WHERE (b.prefix,b.generation,b.index_uuid,b.allocation)=($1,$2,$3,$4::uuid)
+    AND b.population_finalized AND b.ready_witness IS NULL
+    AND g.state IN ('ready','active','retiring') AND g.capability=$5::jsonb`;
 
-/** Optional side effect of the ordinary all-owner ready decision. */
+const readyGeneration = `UPDATE search.discovery_generation SET state='ready'
+  WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
+    AND state IN ('reconciling','ready')`;
+
+/** Called only after the ordinary finalizer checks every native owner. */
+export async function recordDiscoveryPopulationReady(
+  client: Pick<PoolClient, 'query'>,
+  target: DiscoveryGeneration,
+  recordRank: boolean,
+): Promise<boolean> {
+  const values = [target.prefix, target.generation, target.uuid, target.incarnation];
+  const result = recordRank
+    ? await client.query<{ rankPending: boolean }>(
+        `WITH ready AS (
+           ${readyGeneration} RETURNING partition_no,prefix,generation,index_uuid,incarnation,capability
+         ), marked AS (
+           UPDATE search.discovery_rank_birth b SET population_finalized=true FROM ready g
+           WHERE (b.partition_no,b.prefix,b.generation,b.index_uuid,b.allocation)=
+             (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)
+             AND g.capability=$5::jsonb AND b.primary_witness IS NOT NULL AND NOT b.population_finalized
+           RETURNING b.attempt
+         )
+         SELECT EXISTS (SELECT FROM marked) AS "rankPending" FROM ready`,
+        [...values, JSON.stringify(target.capability)],
+      )
+    : await client.query<{ rankPending: false }>(`${readyGeneration} RETURNING false AS "rankPending"`, values);
+  if (result.rowCount !== 1) throw new SearchUnavailableError('Discovery activation target changed');
+  return result.rows[0]?.rankPending === true;
+}
+
+/** Recheck the exact scorer after population; safe to retry on the serving allocation. */
 export async function advanceDiscoveryRankReadiness(
   pool: Pool,
   search: OpenSearch,
@@ -23,7 +57,7 @@ export async function advanceDiscoveryRankReadiness(
   deadline: number,
 ): Promise<boolean> {
   const deadlineError = () => new SearchUnavailableError();
-  const values = [target.prefix, target.generation, target.uuid, target.incarnation];
+  const values = [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)];
   try {
     const attempt = await withBoundedReadConnection(
       pool,
@@ -31,8 +65,7 @@ export async function advanceDiscoveryRankReadiness(
       async (client) =>
         (
           await client.query<{ attempt: string; history: string }>(
-            `SELECT b.attempt,b.primary_witness->>'history' AS history ${birth}
-             AND b.primary_witness IS NOT NULL AND b.ready_witness IS NULL`,
+            `SELECT b.attempt,b.primary_witness->>'history' AS history ${birth}`,
             values,
           )
         ).rows[0],
@@ -54,31 +87,26 @@ export async function advanceDiscoveryRankReadiness(
           }
           const result = await client.query<{ advanced: boolean }>(
             `WITH proof AS MATERIALIZED (
-              SELECT b.attempt ${birth} AND b.attempt=$5::uuid AND b.ready_witness IS NULL
-              AND b.primary_witness->>'history'=$6::jsonb->>'history'
+              SELECT b.attempt ${birth} AND b.attempt=$6::uuid
+              AND b.primary_witness->>'history'=$7::jsonb->>'history'
               AND ${settledRankErasureHistory}
-              AND NOT search.discovery_replacement_physical_pending($1,$2,$7)
+              AND NOT search.discovery_replacement_physical_pending($1,$2,$8)
               AND (
                 SELECT count(*) FROM core.partition h
-                JOIN core.consumer_checkpoint c ON (c.partition_no,c.consumer)=(h.partition_no,$8)
+                JOIN core.consumer_checkpoint c ON (c.partition_no,c.consumer)=(h.partition_no,$9)
                 WHERE h.partition_no BETWEEN 0 AND ${PARTITIONS - 1} AND h.write_state='active'
                   AND c.position=h.position AND (c.epoch=h.epoch OR (c.epoch IS NULL AND h.position=0))
               )=${PARTITIONS}
               AND (
                 SELECT count(*) FROM search.discovery_population p
-                WHERE (p.prefix,p.generation)=($1,$2) AND p.owner=ANY($9::text[])
+                WHERE (p.prefix,p.generation)=($1,$2) AND p.owner=ANY($10::text[])
                   AND p.complete AND p.certified AND p.reconcile_position IS NOT NULL
                   AND (p.owner IN ('accounts','semantic') OR p.native_complete)
               )=${PARTITIONS * owners.length}
-              FOR SHARE OF a,d SKIP LOCKED
-            ), admitted AS (
-              UPDATE search.discovery_generation SET state='ready'
-              FROM proof WHERE partition_no=0 AND prefix=$1 AND generation=$2
-                AND (index_uuid,incarnation,capability)=($3,$4::uuid,$10::jsonb) AND state IN ('reconciling','ready')
-              RETURNING proof.attempt
+              FOR SHARE OF a,d,g SKIP LOCKED
             ), recorded AS (
-              UPDATE search.discovery_rank_birth b SET ready_witness=$6
-              FROM admitted WHERE b.attempt=admitted.attempt AND b.ready_witness IS NULL
+              UPDATE search.discovery_rank_birth b SET ready_witness=$7
+              FROM proof WHERE b.attempt=proof.attempt AND b.population_finalized AND b.ready_witness IS NULL
               RETURNING b.attempt
             )
             SELECT EXISTS (SELECT FROM recorded) AS advanced`,
@@ -89,7 +117,6 @@ export async function advanceDiscoveryRankReadiness(
               index,
               discoveryConsumer(target.prefix, target.generation),
               owners,
-              JSON.stringify(target.capability),
             ],
           );
           if ((await client.query('COMMIT')).command !== 'COMMIT') throw deadlineError();

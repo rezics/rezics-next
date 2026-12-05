@@ -2851,6 +2851,23 @@ $$;
 
 
 --
+-- Name: reopen_discovery_rank_population(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.reopen_discovery_rank_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- A pending qualification must follow a new all-owner finalization after repair.
+  UPDATE search.discovery_rank_birth SET population_finalized=false
+  WHERE (partition_no,prefix,generation,index_uuid,allocation)=
+    (OLD.partition_no,OLD.prefix,OLD.generation,OLD.index_uuid,OLD.incarnation)
+    AND population_finalized AND ready_witness IS NULL;
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: require_book_rank_drain_for_search_ack(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -3736,8 +3753,10 @@ CREATE TABLE search.discovery_rank_birth (
     index_uuid text COLLATE pg_catalog."C",
     primary_witness jsonb,
     ready_witness jsonb,
+    population_finalized boolean DEFAULT false NOT NULL,
     CONSTRAINT discovery_rank_birth_check CHECK (((index_uuid IS NULL) = (primary_witness IS NULL))),
     CONSTRAINT discovery_rank_birth_check1 CHECK (((ready_witness IS NULL) OR ((primary_witness IS NOT NULL) AND (jsonb_typeof(ready_witness) = 'object'::text) AND (octet_length((ready_witness)::text) <= 1024) AND ((jsonb_typeof((ready_witness -> 'history'::text)) = 'string'::text) IS TRUE) AND (NOT ((ready_witness ->> 'history'::text) IS DISTINCT FROM (primary_witness ->> 'history'::text)))))),
+    CONSTRAINT discovery_rank_birth_check2 CHECK ((((NOT population_finalized) OR (primary_witness IS NOT NULL)) AND ((ready_witness IS NULL) OR population_finalized))),
     CONSTRAINT discovery_rank_birth_erasure_revision_check CHECK ((erasure_revision > 0)),
     CONSTRAINT discovery_rank_birth_partition_no_check CHECK ((partition_no = 0)),
     CONSTRAINT discovery_rank_birth_primary_witness_check CHECK (((jsonb_typeof(primary_witness) = 'object'::text) AND (octet_length((primary_witness)::text) <= 1024)))
@@ -7218,6 +7237,15 @@ CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE ON se
 --
 
 CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)) OR ((new.writer_token IS NULL) AND (((old.dispatch_state = 'dispatched'::text) AND (old.relay_intent IS NOT NULL) AND (old.relay_receipt IS NOT NULL) AND (new.dispatch_state = 'settled'::text) AND (new.relay_intent IS NULL) AND (new.relay_receipt IS NULL) AND (ROW(old.repair_locator, old.repair_action, old.repair_receipt, old.repair_account) IS NULL) AND (ROW(new.repair_locator, new.repair_action, new.repair_receipt, new.repair_account) IS NULL) AND (NOT ((old.writer_transaction_id IS DISTINCT FROM new.writer_transaction_id) OR (old.writer_position IS DISTINCT FROM new.writer_position))) AND (new.source_position >= old.writer_position) AND (new.visible_transaction_id = new.settled_transaction_id) AND (new.visible_position = new.settled_position) AND (new.visible_position > new.source_position)) IS NOT TRUE)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+
+
+--
+-- Name: discovery_generation reopen_discovery_rank_population; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER reopen_discovery_rank_population AFTER UPDATE OF state, capability, index_uuid, incarnation ON search.discovery_generation FOR EACH ROW WHEN (((old.state = ANY (ARRAY['ready'::text, 'active'::text, 'retiring'::text])) AND ((new.state <> ALL (ARRAY['ready'::text, 'active'::text, 'retiring'::text])) OR (((new.capability IS DISTINCT FROM old.capability) OR (new.index_uuid IS DISTINCT FROM old.index_uuid)) OR (new.incarnation IS DISTINCT FROM old.incarnation))))) EXECUTE FUNCTION search.reopen_discovery_rank_population();
+
+ALTER TABLE search.discovery_generation ENABLE ALWAYS TRIGGER reopen_discovery_rank_population;
 
 
 --
