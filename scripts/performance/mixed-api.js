@@ -7,6 +7,13 @@ import http from 'k6/http';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
 import { checkPublicTypeLabels, hasCurrentSubjectEvidence, matchesPublicSearchPage } from './search-evidence.js';
 import { arrivalBudget, offeredByOperation } from './arrival-budget.js';
+import {
+  bookJourneyCreateStatements,
+  bookJourneyEvidenceText,
+  bookJourneySearchBody,
+  matchesBookJourneyPage,
+  validateBookJourneyFixture,
+} from './book-journey.js';
 
 function positiveInteger(name, fallback) {
   const value = Number(__ENV[name] ?? fallback);
@@ -30,6 +37,16 @@ if (rankBoundary !== undefined && (rankBoundary !== 'exhausted' || !rankFixture)
   throw new Error('MIXED_PUBLIC_RANK_BOUNDARY=exhausted requires a public rank fixture');
 const detailFixture = __ENV.MIXED_PUBLIC_DETAIL_FIXTURE;
 const typeLabelFixture = __ENV.MIXED_PUBLIC_TYPE_LABEL_FIXTURE;
+const bookJourneyFixture = __ENV.MIXED_BOOK_JOURNEY_FIXTURE;
+const bookJourney = bookJourneyFixture
+  ? new SharedArray('ordinary Book journeys', () => {
+      const text = open(bookJourneyFixture);
+      const fixture = validateBookJourneyFixture(JSON.parse(text));
+      const digest = sha256(text, 'hex');
+      if (digest !== __ENV.MIXED_BOOK_JOURNEY_SHA256) throw new Error('Book journey fixture digest does not match');
+      return [{ ...fixture, sha256: digest }];
+    })[0]
+  : undefined;
 if (typeLabelFixture && !rawCorpus)
   throw new Error('MIXED_PUBLIC_TYPE_LABEL_FIXTURE requires the public Discovery workload');
 const typeLabels = typeLabelFixture
@@ -104,16 +121,23 @@ if (ackCapture !== undefined && !/^[a-zA-Z0-9_-]{1,64}$/.test(ackCapture))
   throw new Error('MIXED_ACK_CAPTURE_ID must contain 1 to 64 letters, digits, underscores or hyphens');
 
 // One dispatch per slot. Count the occurrence of each operation in this cycle once, outside the measured loop.
+const capacitySlots =
+  'subject subject subject search subject subject create subject subject search subject subject subject subject search subject create subject subject subject';
 const profiles = {
   extended:
     'subject inbox subject search create inbox subject search subject inbox subject search replay subject inbox create search subject inbox subject',
-  capacity:
-    'subject subject subject search subject subject create subject subject search subject subject subject subject search subject create subject subject subject',
+  capacity: capacitySlots,
+  'book-journey': capacitySlots,
   'search-only': Array(20).fill('search').join(' '),
 };
 const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 const searchOnly = profile === 'search-only';
+const capacityProfile = profile === 'capacity' || profile === 'book-journey';
+if ((profile === 'book-journey') !== Boolean(bookJourney))
+  throw new Error('The book-journey profile requires MIXED_BOOK_JOURNEY_FIXTURE and its SHA-256');
+if (bookJourney && (rawCorpus || rankFixture || detailFixture || typeLabelFixture))
+  throw new Error('The Book journey fixture owns its Search and Detail references');
 if (profile === 'capacity' && !rawCorpus) throw new Error('Capacity acceptance requires MIXED_PUBLIC_READ_FIXTURE');
 if (profile === 'capacity' && target && (!rankFixture || !detailFixture))
   throw new Error('Scored capacity acceptance requires frozen Search orders and full public Detail digests');
@@ -153,6 +177,15 @@ const completedInWindow = new Counter('mixed_success_in_window');
 const valid = new Rate('mixed_valid');
 const latency = new Trend('mixed_ms', true);
 const setupVisibility = new Rate('mixed_setup_visible');
+const bookSteps = bookJourney
+  ? Object.fromEntries(
+      ['first', 'second', 'detail'].map((step) => [
+        step,
+        { valid: new Rate(`book_journey_${step}_valid`), latency: new Trend(`book_journey_${step}_ms`, true) },
+      ]),
+    )
+  : undefined;
+const bookReceiptReplay = bookJourney ? new Rate('book_journey_create_replay_exact') : undefined;
 const probeOk = new Rate('index_probe_visible');
 const probeCreates = new Rate('index_probe_created');
 const probeMs = new Trend('index_probe_ms', true);
@@ -163,7 +196,7 @@ const probeOutcomes = Object.fromEntries(
     new Counter(`index_probe_search_${name}`),
   ]),
 );
-const visibilityFamilies = searchOnly ? [] : profile === 'capacity' ? ['subject', 'discovery'] : ['subject'];
+const visibilityFamilies = searchOnly ? [] : capacityProfile ? ['subject', 'discovery'] : ['subject'];
 const familyMetrics = Object.fromEntries(
   visibilityFamilies.map((family) => [
     family,
@@ -196,7 +229,7 @@ export const options = {
       timeUnit: '1s',
       duration: `${seconds}s`,
       preAllocatedVUs: vus,
-      gracefulStop: `${timeout + 1000}ms`,
+      gracefulStop: `${timeout * (bookJourney ? 3 : 1) + 1000}ms`,
       exec: 'mixed',
     },
     ...(!searchOnly && {
@@ -204,7 +237,7 @@ export const options = {
         executor: 'constant-vus',
         vus: 1,
         duration: `${seconds}s`,
-        gracefulStop: `${probeLimit + timeout + 7000}ms`,
+        gracefulStop: `${probeLimit + timeout * (bookJourney ? 2 : 1) + 7000}ms`,
         exec: 'indexVisibility',
       },
     }),
@@ -223,7 +256,7 @@ export const options = {
       index_visible_samples: ['count>0'],
     }),
     ...(target ? { mixed_success_in_window: [`count>=${target * seconds}`] } : {}),
-    ...(target && profile === 'capacity'
+    ...(target && capacityProfile
       ? Object.fromEntries(
           Object.entries(mixCounts).map(([name, count]) => [
             `mixed_${name}_success_in_window`,
@@ -231,6 +264,7 @@ export const options = {
           ]),
         )
       : {}),
+    ...(bookJourney && { book_journey_create_replay_exact: ['rate==1'] }),
     ...(p95Budget
       ? Object.fromEntries(
           Object.keys(operations).flatMap((name) => [
@@ -244,7 +278,7 @@ export const options = {
 
 function requestArgs(name, path, method, account, body, key, limit = timeout) {
   const headers = {};
-  if (name === 'subject.read' && detailFixture) headers['Accept-Language'] = 'zh-Hant,en';
+  if (name === 'subject.read' && (detailFixture || bookJourney)) headers['Accept-Language'] = 'zh-Hant,en';
   if (account) headers.Authorization = `Bearer ${account.bearer}`;
   if (body) headers['Content-Type'] = 'application/json';
   if (key) headers['Idempotency-Key'] = JSON.stringify(key);
@@ -273,7 +307,7 @@ function value(response) {
   }
 }
 
-function createArgs(account, key) {
+function createArgs(account, key, bookCase) {
   return requestArgs(
     'subject.create',
     '/v1/subjects',
@@ -282,6 +316,7 @@ function createArgs(account, key) {
     {
       type: 'schema:Book',
       labels: { en: key },
+      ...(bookCase && { statements: bookJourneyCreateStatements(bookCase) }),
     },
     key,
   );
@@ -301,8 +336,8 @@ function created(response, key, acknowledgedAt = Date.now()) {
   return { response, id, acknowledgedAt };
 }
 
-function create(account, key) {
-  return created(http.request(...createArgs(account, key)), key);
+function create(account, key, bookCase) {
+  return created(http.request(...createArgs(account, key, bookCase)), key);
 }
 
 function prepareReplayReceipts() {
@@ -383,9 +418,49 @@ function search(account, subject, limit = timeout, languages) {
   };
 }
 
+function readBookJourney(row) {
+  const page = (step, expected, cursor) => {
+    const start = Date.now();
+    const response = request(
+      'book.search.' + step,
+      '/v1/subjects:search',
+      'POST',
+      undefined,
+      bookJourneySearchBody(row, row.text, row.first.length, cursor),
+    );
+    const body = value(response);
+    const found =
+      response.status === 200 &&
+      matchesBookJourneyPage(body, expected, step === 'second') &&
+      body.hits.every((hit) => sha256(bookJourneyEvidenceText(hit), 'hex') === row.evidenceSha256[hit.key.id]);
+    bookSteps[step].valid.add(found);
+    bookSteps[step].latency.add(Date.now() - start);
+    return { response, found, body };
+  };
+  const first = page('first', row.first);
+  if (!first.found) return first;
+  const second = page('second', row.second, first.body.next);
+  if (!second.found) return second;
+  const id = second.body.hits[0].key.id;
+  const start = Date.now();
+  const response = request('subject.read', `/v1/subjects/${id}`, 'GET');
+  const detail = value(response)?.subject;
+  const found =
+    response.status === 200 &&
+    detail?.id === id &&
+    detail.type === 'schema:Book' &&
+    sha256(response.body, 'hex') === row.detailSha256;
+  bookSteps.detail.valid.add(found);
+  bookSteps.detail.latency.add(Date.now() - start);
+  return { response, found };
+}
+
 async function observeFamily(family, account, book, ack, deadline, measured) {
   const discovery = family === 'discovery';
-  const body = searchBody(book, discovery ? ['en'] : undefined);
+  const namedBook = discovery && book.filterCase;
+  const body = namedBook
+    ? bookJourneySearchBody(namedBook, book.text, 10)
+    : searchBody(book, discovery ? ['en'] : undefined);
   let status;
   while (Date.now() < deadline) {
     const remaining = deadline - Date.now();
@@ -394,7 +469,7 @@ async function observeFamily(family, account, book, ack, deadline, measured) {
       'subject.search',
       '/v1/subjects:search',
       'POST',
-      account,
+      namedBook ? undefined : account,
       body,
       undefined,
       Math.min(timeout, remaining),
@@ -403,7 +478,9 @@ async function observeFamily(family, account, book, ack, deadline, measured) {
     const receivedAt = Date.now();
     status = response.status;
     const found =
-      receivedAt <= deadline && containsSubject(response, book, discovery, undefined, profile === 'capacity');
+      receivedAt <= deadline &&
+      (!namedBook || value(response)?.bookDisclosureChecked === true) &&
+      containsSubject(response, book, discovery, undefined, capacityProfile);
     if (measured) {
       probeSearches.add(1);
       const outcome = found
@@ -437,14 +514,15 @@ export async function setup() {
   const run = deterministicRunId ?? crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   if (searchOnly) return { run, seed: null, receipts };
   const key = `q${run}seed`;
-  const { id, response, acknowledgedAt } = create(accounts[0], key);
+  const filterCase = bookJourney?.cases[0];
+  const { id, response, acknowledgedAt } = create(accounts[0], key, filterCase);
   if (!id)
     throw new Error(
       `Setup subject creation failed (HTTP ${response.status}, ${value(response)?.code ?? 'invalid subject'})`,
     );
   const result = await observeIndex(
     accounts[0],
-    { id, text: key, kind: 'schema:Book' },
+    { id, text: key, kind: 'schema:Book', filterCase },
     acknowledgedAt,
     false,
     setupLimit,
@@ -452,7 +530,7 @@ export async function setup() {
   setupVisibility.add(result.ms !== null);
   if (result.ms === null) {
     const message = `Setup Book visibility failed ${JSON.stringify(result.observations)}`;
-    if (profile === 'capacity' || !subjects.length) throw new Error(message);
+    if (capacityProfile || !subjects.length) throw new Error(message);
     console.error(message);
   }
   return { run, seed: { id, key }, receipts };
@@ -470,7 +548,12 @@ export function mixed({ run, seed, receipts }) {
   const occurrence = Math.floor(index / slots.length) * mixCounts[name] + offset;
   const actor = occurrence % accounts.length;
   const account = accounts[actor];
-  const subject = subjects.length ? subjects[occurrence % subjects.length] : { id: seed.id, text: seed.key };
+  const bookCase = bookJourney?.cases[occurrence % bookJourney.cases.length];
+  const subject = bookCase
+    ? { id: bookCase.second[0], detailSha256: bookCase.detailSha256 }
+    : subjects.length
+      ? subjects[occurrence % subjects.length]
+      : { id: seed.id, text: seed.key };
   started.add(1);
   const start = Date.now();
   let response, ok, createAck;
@@ -479,7 +562,7 @@ export function mixed({ run, seed, receipts }) {
     ok =
       response.status === 200 &&
       value(response)?.subject?.id === subject.id &&
-      (!detailFixture || sha256(response.body, 'hex') === subject.detailSha256);
+      (!(detailFixture || bookJourney) || sha256(response.body, 'hex') === subject.detailSha256);
   } else if (name === 'inbox') {
     response = request('notifications.count', `/v1/accounts/${account.id}/notifications/count`, 'GET', account);
     const count = value(response);
@@ -494,12 +577,12 @@ export function mixed({ run, seed, receipts }) {
       Number.isFinite(Date.parse(count.witness.at));
   } else if (name === 'search') {
     const languages = rawCorpus ? (occurrence % 2 ? ['en'] : ['zh-Hant', 'en']) : undefined;
-    const result = search(account, subject, timeout, languages);
+    const result = bookCase ? readBookJourney(bookCase) : search(account, subject, timeout, languages);
     response = result.response;
     ok = result.found;
   } else if (name === 'create') {
     const key = `q${run}w${index.toString(36)}`;
-    const made = create(account, key);
+    const made = create(account, key, bookCase);
     response = made.response;
     ok = made.id !== null;
     if (ok) {
@@ -563,11 +646,18 @@ export async function indexVisibility({ run }) {
   const i = execution.scenario.iterationInTest;
   const account = accounts[i % accounts.length];
   const key = `q${run}p${i.toString(36)}`;
-  const { id, acknowledgedAt } = create(account, key);
+  const filterCase = bookJourney?.cases[i % bookJourney.cases.length];
+  const { id, acknowledgedAt, response } = create(account, key, filterCase);
   probeCreates.add(id !== null);
-  const sample = id
-    ? (await observeIndex(account, { id, text: key, kind: 'schema:Book' }, acknowledgedAt, true)).ms
+  let sample = id
+    ? (await observeIndex(account, { id, text: key, kind: 'schema:Book', filterCase }, acknowledgedAt, true)).ms
     : null;
+  if (bookReceiptReplay && id) {
+    const replay = create(account, key, filterCase);
+    const exact = replay.id === id && replay.response.body === response.body;
+    bookReceiptReplay.add(exact);
+    if (!exact) sample = null;
+  }
   probeOk.add(sample !== null);
   visible.add(sample === null ? 0 : 1);
   if (sample !== null) probeMs.add(sample);
@@ -606,11 +696,17 @@ export function handleSummary({ metrics }) {
   const failed = outcomes.fails ?? 0;
   const inWindow = values('mixed_success_in_window').count ?? 0;
   const probes = values('index_probe_visible');
+  const bookCases = bookJourney?.cases;
+  const fixtureCount = bookCases
+    ? new Set(bookCases.flatMap((row) => [...row.first, ...row.second])).size
+    : subjects.length || 1;
   const report = {
     actorAndSubjectSha256: sha256(
       JSON.stringify([
         Array.from(accounts, (actor) => actor.id),
-        Array.from(subjects, (subject) => [subject.id, subject.text]),
+        bookCases
+          ? Array.from(bookCases, (row) => [row.second[0], row.text])
+          : Array.from(subjects, (subject) => [subject.id, subject.text]),
       ]),
       'hex',
     ),
@@ -632,10 +728,10 @@ export function handleSummary({ metrics }) {
             'hex',
           ),
         }
-      : { fixtureBooks: subjects.length || 1 }),
-    fixtureSubjects: subjects.length || 1,
-    searchMode: rawCorpus ? 'original-title-discovery' : 'book',
-    detailBodyChecked: Boolean(detailFixture),
+      : { fixtureBooks: fixtureCount }),
+    fixtureSubjects: fixtureCount,
+    searchMode: bookJourney ? 'filtered-book-journey' : rawCorpus ? 'original-title-discovery' : 'book',
+    detailBodyChecked: Boolean(detailFixture || bookJourney),
     ...(detailFixture && {
       detailAcceptLanguage: 'zh-Hant,en',
       detailReferenceSha256: sha256(
@@ -643,8 +739,23 @@ export function handleSummary({ metrics }) {
         'hex',
       ),
     }),
-    searchOrderChecked: Boolean(rankFixture),
-    searchExhaustionChecked: rankBoundary === 'exhausted',
+    searchOrderChecked: Boolean(rankFixture || bookJourney),
+    searchExhaustionChecked: rankBoundary === 'exhausted' || Boolean(bookJourney),
+    ...(bookJourney && {
+      bookJourney: {
+        fixtureSha256: bookJourney.sha256,
+        queryCases: bookCases.length,
+        scoredUnit: 'complete-original-action',
+        detailAcceptLanguage: 'zh-Hant,en',
+        searchSteps: Object.fromEntries(
+          Object.keys(bookSteps).map((step) => [
+            step,
+            { valid: values(`book_journey_${step}_valid`), latencyMs: values(`book_journey_${step}_ms`) },
+          ]),
+        ),
+        publicationProbeReplay: values('book_journey_create_replay_exact'),
+      },
+    }),
     ...(typeLabels && {
       publicTypeLabelCheck: {
         release: typeLabels.release,

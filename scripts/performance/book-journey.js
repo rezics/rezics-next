@@ -1,0 +1,96 @@
+import { hasCurrentSubjectEvidence, matchesPublicSearchOrder } from './search-evidence.js';
+
+const bookKind = 'schema:Book';
+const tagProperty = 'schema:keywords';
+const countProperty = 'schema:wordCount';
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const sha256Hex = /^[0-9a-f]{64}$/;
+
+export function validateBookJourneyFixture(fixture) {
+  if (!Array.isArray(fixture?.cases) || fixture.cases.length === 0) throw new Error('Book journey requires cases');
+  for (const row of fixture.cases) {
+    const { tag, minimumWordCount, text, first, second, detailSha256, evidenceSha256 } = row ?? {};
+    if (typeof tag !== 'string' || !uuid.test(tag) || !Number.isSafeInteger(minimumWordCount) || minimumWordCount < 0)
+      throw new Error('Book journey cases require a tag and a minimum word count');
+    if (
+      typeof text !== 'string' ||
+      !text.trim() ||
+      !Array.isArray(first) ||
+      !Array.isArray(second) ||
+      first.length < 1 ||
+      first.length > 10 ||
+      second.length < 1 ||
+      second.length > first.length ||
+      typeof detailSha256 !== 'string' ||
+      !sha256Hex.test(detailSha256)
+    )
+      throw new Error('Book journey cases require title text, two nonempty pages and a full Detail digest');
+    const ids = [...first, ...second];
+    if (ids.some((id) => typeof id !== 'string' || !uuid.test(id)) || new Set(ids).size !== ids.length)
+      throw new Error('Book journey pages require distinct expected Book IDs');
+    if (
+      !evidenceSha256 ||
+      Object.keys(evidenceSha256).length !== ids.length ||
+      ids.some((id) => typeof evidenceSha256[id] !== 'string' || !sha256Hex.test(evidenceSha256[id]))
+    )
+      throw new Error('Book journey requires an exact match-evidence digest per expected Book');
+  }
+  return fixture;
+}
+
+/** Match the ordinary anonymous Web search with the two Book refinements. */
+export function bookJourneySearchBody(fixture, text, limit, cursor) {
+  return {
+    representation: 'discovery-v1',
+    text,
+    languages: ['zh-Hant', 'en'],
+    descriptions: true,
+    limit,
+    filter: {
+      and: [
+        { type: { in: [bookKind] } },
+        { statement: { property: tagProperty, in: [fixture.tag] } },
+        { statement: { property: countProperty, range: { gte: fixture.minimumWordCount, unit: '1' } } },
+      ],
+    },
+    emptyRecoveryActions: [
+      { kind: 'edit-query' },
+      { kind: 'remove-type' },
+      { kind: 'remove-facet', property: tagProperty, value: fixture.tag },
+      { kind: 'remove-range', property: countProperty },
+    ],
+    kindPage: { limit: 8 },
+    ...(cursor && { cursor }),
+  };
+}
+
+export function bookJourneyCreateStatements(fixture) {
+  const statement = (id, content) => ({ property: { id }, value: { type: 'value', content } });
+  return {
+    [tagProperty]: [statement(tagProperty, fixture.tag)],
+    [countProperty]: [statement(countProperty, { amount: `+${fixture.minimumWordCount}`, unit: '1' })],
+  };
+}
+
+export function matchesBookJourneyPage(page, ids, terminal) {
+  return (
+    page?.bookDisclosureChecked === true &&
+    (terminal ? page.next === null : typeof page.next === 'string' && page.next.length > 0) &&
+    matchesPublicSearchOrder(
+      page.hits,
+      ids.map((id) => ['semantic', bookKind, id]),
+    ) &&
+    page.hits.every((hit, index) => hasCurrentSubjectEvidence(hit, ids[index]))
+  );
+}
+
+export function bookJourneyEvidenceText(hit) {
+  return JSON.stringify(
+    hit.matchEvidence.reasons.map(({ field, language, text, spans }) => [
+      field,
+      language,
+      text,
+      spans.map(({ start, end }) => [start, end]),
+    ]),
+  );
+}
