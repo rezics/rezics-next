@@ -30,6 +30,7 @@ export type CommunityDomainPorts = Readonly<{
   handleHolder: typeof import('../access/handle-holder.ts').handleHolder;
   resourceAuthorization: typeof import('../access/index.ts').resourceAuthorization;
   createResourcePublicEligibility: typeof import('../access/index.ts').createResourcePublicEligibility;
+  createResourceCreationManifest: typeof import('../access/index.ts').createResourceCreationManifest;
   initializeResourceGrants: typeof import('../access/index.ts').initializeResourceGrants;
   parentCreationAuthorization: typeof import('../access/index.ts').parentCreationAuthorization;
   approveRealmClaim: typeof import('../access/index.ts').approveRealmClaim;
@@ -57,6 +58,7 @@ export type CommunityDomainPorts = Readonly<{
   grantGroupRole: typeof import('../access/resource-group-grant.ts').grantGroupRole;
   readViewerActions: typeof import('../access/viewer-actions.ts').readViewerActions;
   platformRootAnchor: typeof import('../commerce/catalogue.ts').platformRootAnchor;
+  prepareRealmDiscussionDestination: typeof import('../content/realm-discussion-destination.ts').prepareRealmDiscussionDestination;
   listRealmBoards: typeof import('../content/boards.ts').listRealmBoards;
   prepareRealmRulesSelection: typeof import('../content/community-presentation-rules.ts').prepareRealmRulesSelection;
   rulesKey: typeof import('../content/community-presentation-rules.ts').rulesKey;
@@ -116,6 +118,7 @@ export let resolveLateErasureItem: CommunityDomainPorts['resolveLateErasureItem'
 export let handleHolder: CommunityDomainPorts['handleHolder'];
 export let resourceAuthorization: CommunityDomainPorts['resourceAuthorization'];
 export let createResourcePublicEligibility: CommunityDomainPorts['createResourcePublicEligibility'];
+export let createResourceCreationManifest: CommunityDomainPorts['createResourceCreationManifest'];
 export let initializeResourceGrants: CommunityDomainPorts['initializeResourceGrants'];
 export let parentCreationAuthorization: CommunityDomainPorts['parentCreationAuthorization'];
 export let approveRealmClaim: CommunityDomainPorts['approveRealmClaim'];
@@ -143,6 +146,7 @@ export let ResourceAccessWriteDeniedError: CommunityDomainPorts['ResourceAccessW
 export let grantGroupRole: CommunityDomainPorts['grantGroupRole'];
 export let readViewerActions: CommunityDomainPorts['readViewerActions'];
 export let platformRootAnchor: CommunityDomainPorts['platformRootAnchor'];
+export let prepareRealmDiscussionDestination: CommunityDomainPorts['prepareRealmDiscussionDestination'];
 export let listRealmBoards: CommunityDomainPorts['listRealmBoards'];
 export let prepareRealmRulesSelection: CommunityDomainPorts['prepareRealmRulesSelection'];
 export let rulesKey: CommunityDomainPorts['rulesKey'];
@@ -204,6 +208,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     handleHolder,
     resourceAuthorization,
     createResourcePublicEligibility,
+    createResourceCreationManifest,
     initializeResourceGrants,
     parentCreationAuthorization,
     approveRealmClaim,
@@ -231,6 +236,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     grantGroupRole,
     readViewerActions,
     platformRootAnchor,
+    prepareRealmDiscussionDestination,
     listRealmBoards,
     prepareRealmRulesSelection,
     rulesKey,

@@ -3,7 +3,10 @@ import { subjectHref } from '../../subject/subject-href';
 import type { MineFollow } from '../mine-following';
 import type { SelectedSpace } from './space-reader';
 
-export type FollowingDestination = { href: string; kind: 'subject' | 'collection' | 'space' | 'realm' | 'zone' };
+export type FollowingDestination = {
+  href: string;
+  kind: 'subject' | 'collection' | 'space' | 'realm' | 'zone' | 'realm_category';
+};
 const uuid = v.pipe(v.string(), v.uuid());
 // The address reader accepts one nonempty path parameter, at most 128 characters.
 const address = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
@@ -25,6 +28,20 @@ export function suppliedDestination(follow: MineFollow, title: string, locale: s
     return supplied.kind === 'zone'
       ? { kind: 'zone', href: `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(supplied.zoneId)}` }
       : null;
+  if (follow.targetType === 'realm_category') {
+    if (
+      follow.target.type !== 'realm_category' ||
+      supplied.kind !== 'realm_category' ||
+      supplied.category !== 'characters' ||
+      supplied.realmId === follow.targetId ||
+      !v.is(uuid, supplied.realmId)
+    )
+      return null;
+    return {
+      kind: 'realm_category',
+      href: `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(supplied.realmId)}?node=characters#realm-characters-heading`,
+    };
+  }
   if (supplied.kind === 'space') {
     if (supplied.spaceId !== follow.targetId || !v.is(address, supplied.address)) return null;
     return { kind: 'space', href: `/${encodeURIComponent(locale)}/spaces/${encodeURIComponent(supplied.address)}` };

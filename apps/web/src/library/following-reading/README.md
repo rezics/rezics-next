@@ -38,6 +38,10 @@ All-kind and Zone-only pages share the existing bounded index, sparse removal, o
 and kind-bound return descriptor. A fresh native page retires selected identity and retained destination callbacks;
 browser return suspends opening until that page arrives. Account, locale and exposure retirement use the same owners.
 
+A Realm Characters follow uses its own native target ID and the Realm/category pair supplied by FULL.
+The row opens that Realm's Characters category, and the Characters filter uses the `realm_category` kind.
+A withheld destination retains the removable follow.
+
 Explicit inspection may make one typed `client.spaces({spaceId}).get` under the same prepared viewer and current
 exposure. The response names its reader, target and locale. The selected request checks those against its parent
 observation before using current title or summary, and confirms that the page's supplied address or Realm ID still

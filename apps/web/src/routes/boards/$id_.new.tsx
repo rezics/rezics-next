@@ -40,6 +40,7 @@ import {
   threadCreationEditorKey,
   threadCreationNavigationContext,
   threadCreationPreset,
+  threadCreationSubjectRealm,
   useThreadCreationLifetime,
   type ThreadCreationReaderAdmission,
 } from '../../threads/thread-creation-lifetime';
@@ -103,14 +104,21 @@ type NewThreadCompositionProps = {
 };
 
 export function NewThreadComposition(props: NewThreadCompositionProps) {
-  const context = threadCreationEditorKey(props.board.id, props.presetSubject);
+  const subjectRoot =
+    props.board.purpose === 'discussion' &&
+    props.board.realmId &&
+    !props.boardReturn &&
+    threadCreationSubjectRealm(props.presetSubject, props.returnTo) === props.board.realmId
+      ? props.presetSubject
+      : undefined;
+  const context = threadCreationEditorKey(props.board.id, props.presetSubject, subjectRoot);
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
     // Search navigation can reuse loader data. A replacement must never borrow the retired intent's key.
     setEditor({ context, key: crypto.randomUUID() });
     return null;
   }
-  return <NewThreadEditor key={editor.context} {...props} idempotencyKey={editor.key} />;
+  return <NewThreadEditor key={editor.context} {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />;
 }
 
 function NewThreadEditor({
@@ -121,7 +129,8 @@ function NewThreadEditor({
   boardReturn,
   presetSubject,
   presetSubjectTitle,
-}: NewThreadCompositionProps) {
+  subjectRoot,
+}: NewThreadCompositionProps & { subjectRoot: string | undefined }) {
   // Loader refreshes and display-hint changes keep the original draft and immutable command key.
   const [origin] = useState(() => {
     const locale = getLocale();
@@ -138,6 +147,7 @@ function NewThreadEditor({
       idempotencyKey,
       presetSubject: presetSubject ?? null,
       presetSubjectTitle: presetSubjectTitle ?? null,
+      subjectRoot,
       returnTo: boardSearch.returnTo,
       boardSearch,
       boardReturn: exactBoardReturn ?? (returnTo ? boardRequestHref(locale, board.id, boardSearch) : undefined),
@@ -192,10 +202,14 @@ function NewThreadEditor({
   const review = origin.purpose === 'reviews';
   const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
   const [discussionSubjects, setDiscussionSubjects] = useState(() =>
-    origin.presetSubject
+    origin.presetSubject && !origin.subjectRoot
       ? [contentSubjectPreset(origin.presetSubject, origin.presetSubjectTitle ?? m.thread_discussion_subject())]
       : [],
   );
+  const discussionSubjectIds = [
+    ...(origin.subjectRoot ? [origin.subjectRoot] : []),
+    ...discussionSubjects.map(({ id }) => id),
+  ];
   const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
   const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
@@ -243,7 +257,7 @@ function NewThreadEditor({
               : {}),
         }
       : {
-          subjectIds: discussionSubjects.map((subject) => subject.id),
+          subjectIds: discussionSubjectIds,
           ...(poll === null ? {} : { poll }),
         }
     : undefined;
@@ -295,6 +309,12 @@ function NewThreadEditor({
               </aside>
             ) : null}
             <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1" inert={!editable}>
+              {bound && origin.subjectRoot && (
+                <dl data-slot="discussion-root-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                  <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
+                  <dd className="font-semibold">{origin.presetSubjectTitle ?? m.subject_value_unlabelled()}</dd>
+                </dl>
+              )}
               {bound ? (
                 review ? (
                   <ReviewFields
@@ -312,8 +332,10 @@ function NewThreadEditor({
                     key={searchScope}
                     value={discussionSubjects}
                     onValueChange={(items) => {
-                      if (lifetime.isEditable(ticket)) setDiscussionSubjects(items);
+                      if (lifetime.isEditable(ticket))
+                        setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
                     }}
+                    {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
                     disabled={!editable}
                     searchScope={searchScope}
                   />
@@ -345,7 +367,7 @@ function NewThreadEditor({
                           key={searchScope}
                           boardId={origin.boardId}
                           title={title}
-                          topicIds={discussionSubjects.map((subject) => subject.id)}
+                          topicIds={discussionSubjectIds}
                           locale={getLocale()}
                           isCurrent={() => lifetime.isEditable(ticket)}
                           focusTitle={focusTitle}

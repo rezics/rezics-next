@@ -6,6 +6,7 @@ import { realmClaimSnapshot } from './realm-claim';
 import { presentRealmBoardRecent } from './realm-community/recent';
 import { readCommunity, type PublishedSubject, type RealmBoard, type ShelfPage, type SpacePageData } from './space';
 import { readReadingSchedule } from './reading-schedule';
+import type { RealmCategoryIdentity, RealmPublicationCategory } from './contract/visit';
 
 type RealmRoute = ReturnType<KernelClient['realms']>;
 type Result<T> = { status: number; data?: T | null; error?: unknown };
@@ -38,6 +39,7 @@ export type NativeRealmHomeOperations = {
     realmId: string;
     languages: string[];
     cursor?: string;
+    category?: RealmPublicationCategory;
   }): Promise<Result<NativeRealmPublicationPage>>;
 };
 
@@ -53,9 +55,13 @@ export function bindNativeRealmHomeOperations(
         query: cursor === undefined ? {} : { cursor },
         ...noStore,
       }),
-    publicationShelf: ({ realmId, languages, cursor }) =>
+    publicationShelf: ({ realmId, languages, cursor, category }) =>
       client.realms({ realmId }).publicationShelf.get({
-        query: { languages, ...(cursor === undefined ? {} : { cursor }) },
+        query: {
+          languages,
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(category === undefined ? {} : { category }),
+        },
         ...noStore,
       }),
   };
@@ -73,17 +79,27 @@ function boards(page: NativeRealmBoardWindow, realmId: string): RealmBoard[] {
             purpose: item.purpose,
             visibility: item.visibility,
             recent: presentRealmBoardRecent(item.recent, item.id),
+            ...('defaultDiscussion' in item && item.defaultDiscussion === true
+              ? { defaultDiscussion: true as const }
+              : {}),
           },
         ]
       : [],
   );
 }
 
-function publications(page: NativeRealmPublicationPage, realmId: string): PublishedSubject[] {
+function publications(
+  page: NativeRealmPublicationPage,
+  realmId: string,
+  category?: RealmPublicationCategory,
+): PublishedSubject[] {
   if (
     page.items.length > 12 ||
     page.items.some(
-      ({ publication, summary }) => publication.realmId !== realmId || publication.subjectId !== summary.id,
+      ({ publication, summary }) =>
+        publication.realmId !== realmId ||
+        publication.subjectId !== summary.id ||
+        (category === 'characters' && summary.type !== 'wd:Q95074'),
     )
   )
     throw new Error('Realm home publication source changed');
@@ -269,6 +285,25 @@ function failure(result: Result<unknown>): ShelfPage<never> | null {
   return null;
 }
 
+function categoryIdentity(
+  page: NativeRealmPublicationPage,
+  category: RealmPublicationCategory | undefined,
+): RealmCategoryIdentity | null {
+  const identity = 'category' in page ? page.category : undefined;
+  if (identity === undefined) return null;
+  if (
+    category === undefined ||
+    !identity ||
+    typeof identity !== 'object' ||
+    !('id' in identity) ||
+    typeof identity.id !== 'string' ||
+    !('key' in identity) ||
+    identity.key !== category
+  )
+    throw new Error('Realm publication category source changed');
+  return { id: identity.id, key: category };
+}
+
 /** Each continuation retains its exact cursor; a sparse native page is never refilled. */
 export function nativeRealmHomeShelves(
   operations: NativeRealmHomeOperations,
@@ -290,17 +325,23 @@ export function nativeRealmHomeShelves(
         return { kind: 'unavailable' };
       }
     },
-    async publications(input: { cursor?: string }): Promise<ShelfPage<PublishedSubject>> {
+    async publications(input: {
+      cursor?: string;
+      category?: RealmPublicationCategory;
+    }): Promise<ShelfPage<PublishedSubject>> {
       try {
         const result = await operations.publicationShelf({ ...source, ...input });
-        return (
-          failure(result) ?? {
-            kind: 'page',
-            items: publications(readCommunity(result), source.realmId),
-            next: result.data!.next,
-            unavailable: 0,
-          }
-        );
+        const refusal = failure(result);
+        if (refusal) return refusal;
+        const page = readCommunity(result);
+        const category = categoryIdentity(page, input.category);
+        return {
+          kind: 'page',
+          items: publications(page, source.realmId, input.category),
+          next: page.next,
+          unavailable: 0,
+          ...(category === null ? {} : { category }),
+        };
       } catch {
         return { kind: 'unavailable' };
       }

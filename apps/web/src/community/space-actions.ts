@@ -8,6 +8,7 @@ import { env } from 'cloudflare:workers';
 import { acceptLanguage, kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../kernel/credential';
+import type { RealmPublicationCategory } from './contract/visit';
 import * as v from 'valibot';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import {
@@ -377,6 +378,15 @@ function validateShelf(input: unknown) {
   return { ...validateRealm(input), ...validateCursor(input) };
 }
 
+function validatePublicationShelf(
+  input: unknown,
+): ReturnType<typeof validateShelf> & { category?: RealmPublicationCategory } {
+  const shelf = validateShelf(input);
+  if (!input || typeof input !== 'object' || !('category' in input) || input.category === undefined) return shelf;
+  if (input.category !== 'characters') throw new Error('Invalid Realm publication category');
+  return { ...shelf, category: input.category };
+}
+
 export const readRealmBoards = createServerFn({ method: 'GET' })
   .validator(validateShelf)
   .handler(async ({ data }): Promise<ShelfPage<RealmBoard> & { readerOrigin: ReaderOrigin }> => {
@@ -391,7 +401,7 @@ export const readRealmBoards = createServerFn({ method: 'GET' })
   });
 
 export const readRealmPublications = createServerFn({ method: 'GET' })
-  .validator(validateShelf)
+  .validator(validatePublicationShelf)
   .handler(async ({ data }): Promise<ShelfPage<PublishedSubject> & { readerOrigin: ReaderOrigin }> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();

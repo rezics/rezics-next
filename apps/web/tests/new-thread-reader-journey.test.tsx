@@ -29,6 +29,7 @@ type Entry = {
   page: LoadedPage;
   presetSubject?: string;
   presetSubjectTitle?: string;
+  returnTo?: string;
 };
 
 let Composition: typeof import('../src/routes/boards/$id_.new').NewThreadComposition | undefined;
@@ -45,6 +46,7 @@ function CompositionHost({ entries }: { entries: Entry[] }) {
           readerAdmission={entry.page.readerAdmission}
           {...(entry.presetSubject ? { presetSubject: entry.presetSubject } : {})}
           {...(entry.presetSubjectTitle ? { presetSubjectTitle: entry.presetSubjectTitle } : {})}
+          {...(entry.returnTo ? { returnTo: entry.returnTo } : {})}
         />
       ))}
     </>
@@ -605,6 +607,47 @@ test.each(['discussion', 'reviews'] as const)(
     }
   },
 );
+
+test('a Realm Subject discussion keeps the required Subject in the published command', async () => {
+  const client = await queryClientWith(ownerA);
+  const { page } = await preparePage(client, {
+    boardId: id(8),
+    purpose: 'discussion',
+    readerSubject: ownerA.subject,
+    preparedSubject: ownerA.subject,
+  });
+  const subject = id(30);
+  const returnTo = `/en/subjects/${subject}/faye-valentine/discussion?realm=${page.board.realmId}#subject-community-threads`;
+  const browser = await mountCompositions(client, [
+    { key: 'scoped-discussion', page, presetSubject: subject, presetSubjectTitle: 'Faye Valentine', returnTo },
+  ]);
+  try {
+    await browser.render();
+    await browser.settle(() => !!browser.title() && !!browser.editor());
+    expect(browser.host.querySelector('[data-slot="discussion-root-subject"] dd')?.textContent).toBe('Faye Valentine');
+    expect(browser.host.querySelector('[data-slot="thread-create-return"]')?.getAttribute('href')).toBe(returnTo);
+    expect(browser.host.querySelector('button[aria-label*="Faye Valentine"]')).toBeNull();
+    await browser.fill('A question about Faye', 'Where does her story begin?');
+    await browser.submit();
+    await browser.settle(() => browser.writes.length === 1);
+    const write = browser.writes[0]!;
+    expect(write.data).toMatchObject({ boardId: page.board.id, subjectIds: [subject] });
+    await act(async () => {
+      write.work.resolve({
+        ok: true,
+        thread: { id: id(50), title: 'A question about Faye' },
+      } as Awaited<ReturnType<typeof startThread>>);
+      await Promise.resolve();
+    });
+    await browser.settle(() => browser.navigation.length === 1);
+    const thread = new URL(browser.navigation[0]!, 'https://site.test');
+    const board = new URL(thread.searchParams.get('boardReturn')!, 'https://site.test');
+    expect(board.searchParams.get('returnTo')).toBe(returnTo);
+  } finally {
+    await browser.dispose();
+    client.clear();
+  }
+}, 15_000);
 
 test('observer and fetch notifications keep the original visit; equal replacement fences delayed work from a fresh owner', async () => {
   const client = await queryClientWith(ownerA);

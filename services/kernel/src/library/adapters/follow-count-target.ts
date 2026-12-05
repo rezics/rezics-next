@@ -49,7 +49,7 @@ export async function applyFollowCount(
       }
       const target = [destination.route, replacement.targetType, destination.targetId];
       // The single total lock also orders concurrent support changes for this target.
-      if (replacement.targetType === 'zone') {
+      if (replacement.targetType === 'zone' || replacement.targetType === 'realm_category') {
         await tx.query(
           'INSERT INTO library.follow_count_total(route,target_type,target_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
           target,

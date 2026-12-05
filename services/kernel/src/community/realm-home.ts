@@ -232,7 +232,7 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     if (!container) return null;
     const viewer = await observeViewer({ actor, realmId, deadline: boundContext.deadline });
     if (!viewer) return null;
-    const selectedBoards = await boards(realmId, boundContext);
+    const selectedBoards = await boards(realmId, boundContext, { includeDefaultDiscussion: true });
     const selectedPublications = await publications(realmId, boundContext, boundQuery);
     if (!selectedPublications) return null;
     const presentation = await readRealmHomePresentation(deps, realmId, boundContext);

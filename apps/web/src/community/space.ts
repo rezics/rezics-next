@@ -17,6 +17,7 @@ import {
   type NativeRealmHomeObservation,
   type NativeRealmHomePage,
 } from './realm-home-native';
+import type { RealmCategoryIdentity, RealmPublicationCategory } from './contract/visit';
 import type { RealmBoardRecent } from './realm-community/recent';
 
 export type { RealmBoardRecent, RealmBoardRecentThread } from './realm-community/recent';
@@ -36,6 +37,7 @@ export type RealmBoard = {
   visibility: 'published' | 'draft' | 'protected' | 'taken_down';
   /** Native home/shelf recent prefix. Absence means the older board list had none to admit. */
   recent?: RealmBoardRecent;
+  defaultDiscussion?: true;
 };
 
 export type PublishedSubject = {
@@ -292,7 +294,7 @@ function attachPublicationHeads(subjects: PublishedSubject[], items: { subjectId
 }
 
 export type ShelfPage<T> =
-  | { kind: 'page'; items: T[]; next: string | null; unavailable: number }
+  | { kind: 'page'; items: T[]; next: string | null; unavailable: number; category?: RealmCategoryIdentity }
   | { kind: 'denied' | 'unavailable' | 'stale' };
 
 function shelfFailure(result: Result<unknown>): { kind: 'denied' | 'unavailable' | 'stale' } | null {
@@ -423,7 +425,7 @@ export function loadRealmShelfPageWithOrigin(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'publications' },
+  input: ShelfReadInput & { list: 'publications'; category?: RealmPublicationCategory },
 ): Promise<PreparedRead<ShelfPage<PublishedSubject>>>;
 export function loadRealmShelfPageWithOrigin(
   client: KernelClient,
@@ -435,7 +437,7 @@ export async function loadRealmShelfPageWithOrigin(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' | 'publications'; languages?: string[] },
+  input: ShelfReadInput & { list: 'boards' | 'publications'; category?: RealmPublicationCategory },
 ): Promise<PreparedRead<ShelfPage<RealmBoard> | ShelfPage<PublishedSubject>>> {
   let readerOrigin: ReaderOrigin = { kind: 'unidentified', reason: 'session-preparation-failed' };
   try {
@@ -447,7 +449,10 @@ export async function loadRealmShelfPageWithOrigin(
       languages: input.languages ?? ['en'],
     });
     const cursor = input.cursor ? { cursor: input.cursor } : {};
-    const value = input.list === 'boards' ? await shelves.boards(cursor) : await shelves.publications(cursor);
+    const value =
+      input.list === 'boards'
+        ? await shelves.boards(cursor)
+        : await shelves.publications({ ...cursor, ...(input.category ? { category: input.category } : {}) });
     return { value, readerOrigin };
   } catch {
     return { value: { kind: 'unavailable' }, readerOrigin };

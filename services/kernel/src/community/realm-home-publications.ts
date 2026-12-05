@@ -4,6 +4,8 @@ import { AccessUnavailableError, requireAccessDeadline } from '../access/unavail
 import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
 import { readSubjectSummaryObservation } from './domain-ports.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
+import { REALM_CATEGORY_SUBJECT_TYPES, REALM_CHARACTERS_CATEGORY, type RealmCategory } from './realm-categories.ts';
+import { readRealmCategoryIdentity } from './realm-category-identity.ts';
 import {
   preparePublicationPage,
   type PublicationDependencies,
@@ -16,6 +18,7 @@ export type RealmHomePublication = Readonly<{ publication: PublicationHead; summ
 export type RealmHomePublicationPage = Readonly<{
   items: readonly RealmHomePublication[];
   next: string | null;
+  category?: Readonly<{ id: string; key: RealmCategory }>;
 }>;
 
 const closed = { additionalProperties: false } as const;
@@ -24,6 +27,7 @@ export const RealmHomePublicationQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ maxLength: 4096 })),
     languages: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 64 }), { maxItems: 16 })),
+    category: t.Optional(t.Literal(REALM_CHARACTERS_CATEGORY)),
   },
   closed,
 );
@@ -52,28 +56,46 @@ export function RealmHomePublicationPageSchema() {
           { maxItems: REALM_HOME_PUBLICATION_LIMIT },
         ),
         next: t.Union([t.String(), t.Null()]),
+        category: t.Optional(t.Object({ id, key: t.Literal(REALM_CHARACTERS_CATEGORY) }, closed)),
       },
       closed,
     ),
   );
 }
 
-/** The same bounded reader serves the initial home and its publication-only
- * continuation. Its cursor is the ordinary native publication cursor at limit12.
- * There is no refill, second raw page, Subject HTTP call or unavailable count.
+type RealmHomePublicationQuery = {
+  cursor?: string;
+  languages?: readonly string[];
+  category?: RealmCategory;
+};
+
+/** Home and category pages hydrate one indexed window of up to twelve adopted heads.
+ * Sparse windows advance by the final examined head so current Subject type and
+ * access can be applied without an unbounded scan or a copied type index.
  */
 export function createRealmHomePublicationObservationReader(deps: PublicationDependencies) {
   return async (
     realmId: string,
     context: PublicationReadContext,
-    query: { cursor?: string; languages?: readonly string[] } = {},
+    query: RealmHomePublicationQuery = {},
   ): Promise<RealmHomePublicationObservation | null> => {
     requireAccessDeadline(context.deadline);
-    const selection = await preparePublicationPage(deps, realmId, context, {
-      limit: REALM_HOME_PUBLICATION_LIMIT,
-      ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
-    });
+    const selection = await preparePublicationPage(
+      deps,
+      realmId,
+      context,
+      {
+        limit: REALM_HOME_PUBLICATION_LIMIT,
+        ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+      },
+      query.category,
+    );
     if (!selection) return null;
+    const categoryKey = query.category;
+    const category =
+      categoryKey === undefined
+        ? null
+        : await readRealmCategoryIdentity(deps.pool, realmId, categoryKey, context.deadline);
     const ids = [...new Set(selection.page.items.map((item) => item.subjectId))];
     const observation = await readSubjectSummaryObservation(
       { pool: deps.pool, access: deps.access, routeKey: deps.routeKey, ...context },
@@ -83,16 +105,26 @@ export function createRealmHomePublicationObservationReader(deps: PublicationDep
     // Semantic owns the source/label/media projection and each native home
     // witness. Publication owns exact selected heads and the container binding.
     // Both protocols release their connections before the other authority runs.
+    const subjectType = categoryKey === undefined ? undefined : REALM_CATEGORY_SUBJECT_TYPES[categoryKey];
     const items: RealmHomePublication[] = [];
     for (const publication of selection.page.items) {
       const summary = observation.summaries.get(publication.subjectId);
-      if (summary) items.push({ publication, summary });
+      if (summary && (subjectType === undefined || summary.type === subjectType)) items.push({ publication, summary });
     }
     return {
-      page: { items, next: selection.page.next },
+      page: {
+        items,
+        next: selection.page.next,
+        ...(category ? { category: { id: category.id, key: category.key } } : {}),
+      },
       async current() {
         requireAccessDeadline(context.deadline);
-        return (await observation.current()) && (await selection.current());
+        if (!(await observation.current())) return false;
+        if (categoryKey !== undefined) {
+          const latest = await readRealmCategoryIdentity(deps.pool, realmId, categoryKey, context.deadline);
+          if (latest?.id !== category?.id) return false;
+        }
+        return selection.current();
       },
     };
   };
@@ -108,7 +140,7 @@ export function createRealmHomePublicationReader(deps: PublicationDependencies) 
   return async (
     realmId: string,
     context: PublicationReadContext,
-    query: { cursor?: string; languages?: readonly string[] } = {},
+    query: RealmHomePublicationQuery = {},
   ): Promise<RealmHomePublicationPage | null> => {
     const observation = await observe(realmId, context, query);
     if (!observation) return null;
@@ -125,5 +157,6 @@ export function realmHomePublicationResponse(page: RealmHomePublicationPage) {
       summary,
     })),
     next: page.next,
+    ...(page.category === undefined ? {} : { category: page.category }),
   };
 }

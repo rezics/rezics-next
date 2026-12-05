@@ -1351,6 +1351,20 @@ CREATE TABLE community.realm_ban (
 
 
 --
+-- Name: realm_category; Type: TABLE; Schema: community; Owner: -
+--
+
+CREATE TABLE community.realm_category (
+    route integer NOT NULL,
+    category_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    category_key text NOT NULL,
+    CONSTRAINT realm_category_category_key_check CHECK ((category_key = 'characters'::text)),
+    CONSTRAINT realm_category_check CHECK ((route = ((get_byte(uuid_send(category_id), 10) * 256) + get_byte(uuid_send(category_id), 11))))
+);
+
+
+--
 -- Name: realm_claim_request; Type: TABLE; Schema: community; Owner: -
 --
 
@@ -2214,6 +2228,22 @@ ALTER TABLE ONLY community.publication_subject_reservation
 
 ALTER TABLE ONLY community.realm_ban
     ADD CONSTRAINT realm_ban_pkey PRIMARY KEY (route, realm_id, account_id, valid WITHOUT OVERLAPS);
+
+
+--
+-- Name: realm_category realm_category_pkey; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_category
+    ADD CONSTRAINT realm_category_pkey PRIMARY KEY (route, category_id);
+
+
+--
+-- Name: realm_category realm_category_route_realm_id_category_key_key; Type: CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_category
+    ADD CONSTRAINT realm_category_route_realm_id_category_key_key UNIQUE (route, realm_id, category_key);
 
 
 --
@@ -3111,6 +3141,14 @@ ALTER TABLE ONLY community.publication
 
 ALTER TABLE ONLY community.publication_subject_handoff
     ADD CONSTRAINT publication_subject_handoff_route_subject_id_intent_id_fkey FOREIGN KEY (route, subject_id, intent_id) REFERENCES community.publication_subject_reservation(route, subject_id, intent_id);
+
+
+--
+-- Name: realm_category realm_category_route_realm_id_fkey; Type: FK CONSTRAINT; Schema: community; Owner: -
+--
+
+ALTER TABLE ONLY community.realm_category
+    ADD CONSTRAINT realm_category_route_realm_id_fkey FOREIGN KEY (route, realm_id) REFERENCES community.realm(route, realm_id);
 
 
 --

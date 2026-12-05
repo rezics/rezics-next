@@ -1,3 +1,4 @@
+import { createRealmCategories } from './realm-category-identity.ts';
 import { realmRecord, voteMap } from './realm-record.ts';
 import { RealmInputError } from './contract/index.ts';
 export { RealmInputError } from './contract/index.ts';
@@ -12,7 +13,9 @@ import { bindRealmDiscoveryCommand } from './discovery-source.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import {
+  createResourceCreationManifest,
   initializeResourceGrants,
+  prepareRealmDiscussionDestination,
   parentCreationAuthorization,
   resourceAuthorization,
   accessCommandAttempt,
@@ -45,7 +48,11 @@ import type { RealmVotes } from './realm-votes.ts';
 import type { SpaceDependencies, SpaceContext } from './space.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
-import { realmReadingSchedule, requireReadingScheduleEditions, type RealmReadingScheduleEntry } from './reading-schedule.ts';
+import {
+  realmReadingSchedule,
+  requireReadingScheduleEditions,
+  type RealmReadingScheduleEntry,
+} from './reading-schedule.ts';
 import read from './realm-read.sql';
 import insert from './realm-insert.sql';
 import append from './realm-revision.sql';
@@ -260,6 +267,19 @@ export async function createRealm(
       return !!row;
     },
   );
+  const discussion = prepareRealmDiscussionDestination(resource, creator);
+  const creation = {
+    async validate(tx: CommandTransaction, target: Readonly<Resource>, time: AuthoritativeTime) {
+      if (!inserted.has(tx)) return false;
+      const row = await read.run(tx, { route: target.route, id: target.id, at: authoritativeTimeValue(time) });
+      return (
+        row?.inserted_here === true &&
+        row.creator === creator &&
+        row.space_id === body.spaceId &&
+        row.head_revision_id === revision
+      );
+    },
+  };
   const authorization = parentCreationAuthorization({
     access: combined.access,
     actor,
@@ -269,18 +289,11 @@ export async function createRealm(
       pool: deps.pool,
       deadline: context.deadline,
       resource,
-      creation: {
-        async validate(tx, target, time) {
-          if (!inserted.has(tx)) return false;
-          const row = await read.run(tx, { route: target.route, id: target.id, at: authoritativeTimeValue(time) });
-          return (
-            row?.inserted_here === true &&
-            row.creator === creator &&
-            row.space_id === body.spaceId &&
-            row.head_revision_id === revision
-          );
-        },
-      },
+      creation,
+      manifest: createResourceCreationManifest([
+        { resource, type: 'community.realm', creator, creation },
+        discussion.entry,
+      ]),
     },
   });
   return runCommand(
@@ -325,6 +338,8 @@ export async function createRealm(
       });
       inserted.add(tx);
       await initializeResourceGrants(tx, { resource, type: 'community.realm', creator });
+      await discussion.create(tx, body.title);
+      await createRealmCategories(tx, resource);
       return {
         value: { realmId: resource.id, revisionId: revision },
         events: [

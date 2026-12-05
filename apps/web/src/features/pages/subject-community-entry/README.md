@@ -40,25 +40,29 @@ Supplied immediate-parent context uses the existing public reply presenter. Miss
 
 ## Creation entry
 
-A supplied Board travels as one exact `board` operand: the Subject page URL, the page read target, the composition
-`subjectThreads` leaf and the native `/v1/subjects/{id}/threads` query all carry it. The native response answers with
-its closed `entry`, decoded against the exact request it answers.
+A supplied Board travels as one exact `board` operand through the Subject page URL, the page read target, the
+composition `subjectThreads` leaf and the native `/v1/subjects/{id}/threads` query. An ordinary Realm Discussion
+request carries the Realm and Subject. Its native `entry` can select the Realm's posting destination, whose identity,
+Realm and discussion purpose must agree with the response. Global discussion and review requests without a Board
+receive `not_selected`. Subject review and discussion tabs follow the open composition read.
 
-Decision: omission never selects a Board. Without one the entry is `not_selected`; the region offers no creation
-control and makes no unavailable claim. The composer query is withheld. A row's Board link proves navigation only,
-and no row, public link or empty region selects a creation Board. Subject review and discussion tabs follow the open
-composition read, not account publicViews.
+The full Realm Discussion view presents its native posting action above the discussion list, including in an empty
+window. The same row mounts Library's existing Follow control for the canonical Subject. Discussion rows link
+directly to their threads. The Subject discussion URL retains its Realm, node and cursor. The composer opens with
+that regional return, keeps the originating Subject in `subjectIds`, and allows additional references up to the
+existing total limit. The composer checks that the return is for the same Subject's Discussion view and that its
+Realm matches the loaded destination.
 
-With a supplied Board each native state renders distinctly:
+Each native state renders distinctly:
 
-- `concealed`: the Board is not available for discussions about this work; no creation control.
+- `concealed`: posting is unavailable and the region offers no creation control.
 - `unavailable`: the entry was not admitted; the region offers a retry of the same request.
-- `current` with `allowed`: a link opens the composer with the Subject preset and the regional return.
+- `current` with `allowed`: a link opens the composer with the Subject and the regional return.
 - `current` with `sign-in`: sign-in returns to that same composer link, so the preset and return survive.
 - `current` with `denied`: a denial notice and no control.
 
-A ready response that lacks the explicit `entry` for a supplied Board, or answers for another Board or Subject, is
-unavailable. Web keeps no Board, composer or thread authority: the composer and the thread command stay authoritative.
+A ready response that lacks the explicit `entry` for a supplied Board, or carries a mismatched identity, is
+unavailable. The composer and thread command check current authority.
 
 Preserve the complete originating Subject region URL, including its cursor and Realm/node context, as the return target through admitted Board entry and sign-in.
 

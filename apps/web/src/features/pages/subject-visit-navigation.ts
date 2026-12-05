@@ -34,7 +34,7 @@ export type {
   WorkTagReturn,
 } from './subject-visit-return';
 
-import { subjectHref } from '../../subject/subject-href';
+import { subjectViewHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from './subject-visit-return';
 
 /** Public handoff for a disclosed publication; the Realm operand and return address grant no authority. */
@@ -43,9 +43,10 @@ export function communityPublicationVisitHref(
   realmId: string,
   returnTo: string,
   locale: string,
+  view: 'overview' | 'discussion' = 'overview',
 ): string {
   return withSubjectVisitReturn(
-    `${subjectHref(subject, locale).href}?realm=${encodeURIComponent(realmId)}`,
+    subjectViewHref(subject, locale, view, `realm=${encodeURIComponent(realmId)}`),
     returnTo,
     locale,
   );

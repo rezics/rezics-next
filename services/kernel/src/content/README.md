@@ -2585,6 +2585,26 @@ Decision: Subject page identity uses Access `public-identity` `readPublicAccount
 
 Decision: The mounted Subject page accepts an optional `board` ContentId; omission returns `not_selected`, while a supplied Board is admitted only when its exact Subject, Global/Realm place, purpose, parent read and current `thread:create` advice remain stable through final observation.
 
+### Realm Subject discussion
+
+A Realm has one default discussion destination. Its creation and grants commit with the Realm in the same
+native command. It has no associated Semantic Concept. The Realm's current visibility and participation
+govern access. A direct Subject visit observes the current destination through the ordinary content access
+and posting evidence, including the second observation after card composition. The authoring request
+retains the exact selected Subject reference. The discussion's own visibility and moderation remain
+independent of the Subject and any navigation category.
+
+An authenticated Realm member can open a readable Character or Concept, start a discussion, and follow
+the Subject. A published opening reaches that Subject's current followers through the existing Following
+delivery and current disclosure. Tag and category navigation can point to the same Subject identity;
+a category subscription also needs an exact category scope and matching rule for current membership.
+
+Acceptance starts with a newly created Realm and a Character, before any administrator creates a forum
+section. Exercise first publication, direct follow, denied participation, and loss of read authority.
+Compare a Realm discussion to an explicit Subject review, Global thread, and protected Realm. Retire the
+native Board parent only when thread and revision reads, opening media, posting-frequency admission,
+moderation, pins, watches and retained disclosure all use the replacement authority.
+
 ### Explicit selected Board entry
 
 The existing `/v1/subjects/{subjectId}/threads` read accepts the optional `board` query operand. It is an untrusted exact Board identity from an existing caller; it is never a work relationship, directory lookup, membership grant or command credential. `board` is included in the signed cursor scope only when supplied, preserving the previous cursor binding and expiry for callers that omit it.

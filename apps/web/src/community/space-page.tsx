@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
 import { RealmCommunityBoards } from './realm-community/boards';
+import { RealmCharacters } from './realm-community/characters';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { CommunityFeedLayout } from '../features/feed/community-feed-layout';
 import { RealmCommunityTags } from './realm-community/tags';
@@ -51,7 +52,7 @@ import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CommunityManagementContext, type CommunityManagementOperation } from './community-management';
 import { CommunityQueueLinks, useCommunityModerationAdvice } from '../moderation/community/entry';
-import { realmReadingReturn, realmReadingSelection, realmShelfReturn } from './realm-reading-return';
+import { realmReadingSelection, realmShelfReturn } from './realm-reading-return';
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
@@ -216,7 +217,8 @@ export function RealmShelf({
   const { state, subject, csrfToken } = application.session;
   const lifetime = useSpacePageLifetime();
   const locale = application.locale;
-  const selection = realmReadingSelection(returnTo);
+  const coordinate = realmReadingSelection(returnTo);
+  const selection = coordinate.node === 'characters' ? {} : coordinate;
   const returnAddress = returnTo?.split('#', 1)[0];
   const visit = `${realm.id}:${returnAddress ?? ''}:${selection.node ?? ''}:${selection.cursor ?? ''}`;
   const lease = useMemo(() => ({ active: true, connected: false }), [visit, lifetime, locale, frozen]);
@@ -233,7 +235,7 @@ export function RealmShelf({
   const reading = useMemo(() => application.reading(realm.id, locale), [application.reading, realm.id, locale]);
   const boards = useShelfList(
     {
-      items: realm.boards,
+      items: realm.boards.filter((board) => !board.defaultDiscussion),
       next: realm.boardNext ?? null,
       unavailable: realm.unavailableBoards ?? 0,
       credentialMode: realm.credentialMode ?? 'anonymous',
@@ -255,10 +257,7 @@ export function RealmShelf({
     !transport?.publications && reading.requireReaderOrigin,
     shelfGeneration,
   );
-  const boardFocus = useShelfContinuationFocus(
-    boards,
-    shown === 'boards' ? m.realm_view_categories() : m.realm_boards_heading(),
-  );
+  const boardFocus = useShelfContinuationFocus(boards, m.realm_boards_heading());
   const publicationFocus = useShelfContinuationFocus(publications, m.realm_published_heading());
   const returnFor = (node: 'boards' | 'publications', id?: string) =>
     realmShelfReturn({
@@ -913,6 +912,15 @@ function SpaceHome({
             realmId={page.realm.id}
             admission={currentReader ? pollAdmission : 'denied'}
             current={() => !lifetime || lifetime.current()}
+          />
+        ) : null}
+        {page.realm && showViews && currentView === 'categories' && !frozen ? (
+          <RealmCharacters
+            key={`${page.realm.id}:${shelfGeneration}:${initialReturn}`}
+            application={application}
+            realm={page.realm}
+            returnTo={initialReturn}
+            onReadingChange={updateReadingReturn}
           />
         ) : null}
         {page.realm &&

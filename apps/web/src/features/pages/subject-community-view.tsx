@@ -15,6 +15,7 @@ import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
+import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
@@ -73,15 +74,14 @@ const isDomElement = (value: EventTarget | null | undefined): value is Element =
 };
 
 /**
- * The creation entry for the supplied Board. Each state keeps its own copy; only current allowed advice links
- * to the composer, and sign-in returns to that same composer with the Subject preset and regional return.
- * Without a supplied Board the region offers no creation affordance.
+ * Current creation advice opens the composer with the Subject and regional return.
  */
 function CommunityEntryPanel({
   entry,
   subject,
   locale,
   review,
+  direct = false,
   returnTo,
   retryHref,
 }: {
@@ -89,25 +89,29 @@ function CommunityEntryPanel({
   subject: { id: string; label: string };
   locale: string;
   review: boolean;
+  direct?: boolean;
   returnTo?: string;
   retryHref: string;
 }) {
   const options = { locale: locale as never };
   if (!entry || entry.state === 'not_selected') return null;
+  const unavailable = direct
+    ? m.my_realms_actions_unavailable({}, options)
+    : m.subject_community_board_unavailable({}, options);
   if (entry.state === 'concealed')
     return (
       <p data-slot="community-entry" data-state="concealed" role="status" className="text-sm text-muted-foreground">
-        {m.subject_community_entry_concealed({}, options)}
+        {direct ? unavailable : m.subject_community_entry_concealed({}, options)}
       </p>
     );
-  if (entry.state === 'unavailable')
+  if (entry.state === 'unavailable' || (direct && !returnTo))
     return (
       <div
         data-slot="community-entry"
         data-state="unavailable"
         className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground"
       >
-        <p role="status">{m.subject_community_board_unavailable({}, options)}</p>
+        <p role="status">{unavailable}</p>
         <a data-slot="retry" className={actionClass} href={retryHref}>
           {m.subject_section_retry({}, options)}
         </a>
@@ -127,8 +131,20 @@ function CommunityEntryPanel({
       className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground"
     >
       {entry.action === 'allowed' && (
-        <a data-slot="community-entry-start" className={actionClass} href={composer}>
-          {review ? m.subject_community_review({}, options) : m.subject_community_discuss({}, options)}
+        <a
+          data-slot="community-entry-start"
+          className={
+            direct
+              ? cn(buttonVariants(), 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]')
+              : actionClass
+          }
+          href={composer}
+        >
+          {direct
+            ? m.board_start_thread({}, options)
+            : review
+              ? m.subject_community_review({}, options)
+              : m.subject_community_discuss({}, options)}
         </a>
       )}
       {entry.action === 'sign-in' && (
@@ -136,12 +152,12 @@ function CommunityEntryPanel({
       )}
       {entry.action === 'denied' && (
         <p role="status" data-slot="community-entry-denied">
-          {m.subject_community_entry_denied({}, options)}
+          {direct ? m.thread_write_forbidden({}, options) : m.subject_community_entry_denied({}, options)}
         </p>
       )}
       {entry.action === 'unavailable' && (
         <>
-          <p role="status">{m.subject_community_board_unavailable({}, options)}</p>
+          <p role="status">{unavailable}</p>
           <a data-slot="retry" className={actionClass} href={retryHref}>
             {m.subject_section_retry({}, options)}
           </a>
@@ -416,6 +432,7 @@ export function SubjectCommunityRegion({
 }) {
   const options = { locale: locale as never };
   const community = useContext(SubjectCommunityContext);
+  const { FollowTarget } = useSearchLibraryActionHost();
   const verification = useContext(SubjectCommunityVerificationContext);
   const ratingSources = useBookReviewRatingSources();
   const audience = useBookAudience(subject.id);
@@ -456,7 +473,7 @@ export function SubjectCommunityRegion({
     queryKey: community?.queryKey,
     descriptor,
   });
-  if (!reading.available) region = { state: 'unavailable' };
+  if (!reading.available) region = { ...region, state: 'unavailable' };
   const viewerActionsCurrent = community?.reader == null || reading.privateActionsCurrent();
   if (!viewerActionsCurrent && region.state === 'ready') {
     region = {
@@ -517,6 +534,7 @@ export function SubjectCommunityRegion({
       : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
+  const realmDiscussion = !review && currentContext?.place.kind === 'realm' && region.request?.board === undefined;
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
   const currentPlace = currentContext
     ? currentContext.place.kind === 'global'
@@ -558,7 +576,9 @@ export function SubjectCommunityRegion({
       onClickCapture={(event) => {
         // A queued private command cannot outlive its observation; public body links remain usable.
         const target = event.target;
-        const privateControl = isDomElement(target) && target.closest('[data-slot="community-actions"]');
+        const element = isDomElement(target) ? target : null;
+        if (region.state === 'unavailable' && element?.closest('[data-slot="retry"]')) return;
+        const privateControl = element?.closest('[data-slot="community-actions"]');
         if (!reading.available || !reading.isCurrent() || (privateControl && !viewerActionsCurrent)) {
           event.preventDefault();
           event.stopPropagation();
@@ -621,6 +641,20 @@ export function SubjectCommunityRegion({
         >
           {m.subject_community_context_current({ subject: currentSubject, place: currentPlace }, options)}
         </p>
+      )}
+      {realmDiscussion && paged && region.state === 'ready' && (
+        <div key={reading.key} className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden">
+          <CommunityEntryPanel
+            entry={region.entry}
+            subject={subject}
+            locale={locale}
+            review={false}
+            direct
+            {...(returnTo ? { returnTo } : {})}
+            retryHref={retryHref}
+          />
+          <FollowTarget targetId={subject.id} />
+        </div>
       )}
       {region.state === 'loading' && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -772,7 +806,7 @@ export function SubjectCommunityRegion({
                 }
                 actions={interactions}
                 trailing={
-                  compact ? null : (
+                  compact || realmDiscussion ? null : (
                     <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
                       {m.subject_community_board({}, options)}
                     </a>
@@ -783,7 +817,7 @@ export function SubjectCommunityRegion({
           })}
         </FeedRows>
       )}
-      {region.state === 'ready' && (
+      {region.state === 'ready' && !realmDiscussion && (
         <CommunityEntryPanel
           entry={region.entry}
           subject={subject}

@@ -128,7 +128,7 @@ export function registerFollowActivityWork(context: WorkContext): void {
         const { targetId } = event.data as { targetId: string };
         const source = await feedEventSource(context.pool, event, accountId, workStepDeadline());
         const follow = await nativeFollow(accountId, targetId);
-        // Zones expose subscription destinations without an activity inventory.
+        // Realm category follows have the usual inventory. Zones expose only a destination.
         if (!follow || follow.targetType === 'zone') return;
         await enqueue({
           accountId,

@@ -51,16 +51,17 @@ async function publish(realmId: string, subjectId: string) {
     subjectId,
   });
 }
-async function shelf(realmId: string, cursor?: string, actor: Account | null = null) {
+async function shelf(realmId: string, cursor?: string, actor: Account | null = null, category?: string) {
   const query = new URLSearchParams([
     ['languages', 'en'],
     ['languages', 'zh-Hans'],
   ]);
   if (cursor) query.set('cursor', cursor);
+  if (category) query.set('category', category);
   return driver.request({ actor, method: 'GET', path: `/v1/realms/${realmId}/publicationShelf?${query}` });
 }
-async function page(realmId: string, cursor?: string) {
-  const response = await shelf(realmId, cursor);
+async function page(realmId: string, cursor?: string, category?: string) {
+  const response = await shelf(realmId, cursor, null, category);
   const value = await response.json();
   expect(response.status, JSON.stringify(value)).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -135,6 +136,59 @@ test('mounted shelves hydrate twelve native summaries in home batches and retain
     await fault.close();
   }
   expect(await page(realmId, first!.next!)).toEqual(second);
+});
+
+test('Characters pages traverse current Realm adoptions without requiring a discussion', async () => {
+  const realmId = await realm();
+  const otherRealm = await realm('protected');
+  const subject = async (type: string, label: string) =>
+    (await post<{ subject: Subject }>(people.subjectOwner, '/v1/subjects', { type, labels: { en: label } })).subject.id;
+  const wanted = await subject('wd:Q95074', 'Adopted character');
+  const toWithdraw = await subject('wd:Q95074', 'Character about to be withdrawn');
+  const outsider = await subject('wd:Q95074', 'Character of another Realm');
+  const hiddenBook = await subject('schema:Book', 'Hidden continuation anchor');
+  await publish(realmId, wanted);
+  const selected = await publish(realmId, toWithdraw);
+  await publish(otherRealm, outsider);
+  await publish(realmId, hiddenBook);
+  for (let index = 1; index < 12; index++) {
+    await publish(realmId, await subject('schema:Book', `Unrelated category book ${index}`));
+  }
+  const hidden = await driver.subjectCommand('takeDown', people.subjectOwner, hiddenBook, key());
+  expect(hidden.status).toBe(200);
+  await driver.settle();
+
+  const first = await page(realmId, undefined, 'characters');
+  expect(first.items).toEqual([]);
+  expect(first.category).toMatchObject({ id: expect.any(String), key: 'characters' });
+  expect(first.next).toBeString();
+  const next = first.next!;
+  expect(Buffer.from(next, 'base64url').includes(Buffer.from(hiddenBook))).toBe(false);
+  expect((await shelf(realmId, next)).status).toBe(400);
+  expect((await shelf(realmId, next, people.member, 'characters')).status).toBe(400);
+  expect((await shelf(otherRealm, next, null, 'characters')).status).toBe(400);
+  expect((await shelf(otherRealm, undefined, null, 'characters')).status).toBe(404);
+  expect((await shelf(realmId, undefined, null, 'unknown')).status).toBe(400);
+  const raw = await page(realmId);
+  expect((await shelf(realmId, raw.next!, null, 'characters')).status).toBe(400);
+
+  const second = await page(realmId, next, 'characters');
+  expect(second.category).toEqual(first.category);
+  expect(second.next).toBeNull();
+  expect(second.items.map(({ summary }) => [summary.id, summary.type])).toEqual([
+    [toWithdraw, 'wd:Q95074'],
+    [wanted, 'wd:Q95074'],
+  ]);
+  const withdrawn = await driver.request({
+    actor: people.owner,
+    method: 'POST',
+    path: `/v1/realms/${realmId}/publications/${toWithdraw}:withdraw`,
+    key: key(),
+    ifMatch: JSON.stringify(selected.publication.publicationId),
+    body: {},
+  });
+  expect(withdrawn.status).toBe(200);
+  expect((await page(realmId, next, 'characters')).items.map(({ summary }) => summary.id)).toEqual([wanted]);
 });
 
 test('current head association and native summary witnesses retire after publication replacement or source edits', async () => {

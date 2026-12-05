@@ -402,7 +402,13 @@ function copyListContextSchema() {
 const followSchema = t.Object(
   {
     targetId: id,
-    targetType: t.Union([t.Literal('subject'), t.Literal('collection'), t.Literal('space'), t.Literal('zone')]),
+    targetType: t.Union([
+      t.Literal('subject'),
+      t.Literal('collection'),
+      t.Literal('space'),
+      t.Literal('zone'),
+      t.Literal('realm_category'),
+    ]),
     state: t.Union([t.Literal('following'), t.Literal('unfollowed')]),
     reason: t.Union([t.Literal('explicit'), t.Literal('library'), t.Literal('membership')]),
     updatedAt: id,
@@ -749,6 +755,7 @@ const followDestinationSchema = t.Union([
   t.Object({ kind: t.Literal('space'), spaceId: id, address: t.String() }, closed),
   t.Object({ kind: t.Literal('realm'), realmId: id }, closed),
   t.Object({ kind: t.Literal('zone'), zoneId: id }, closed),
+  t.Object({ kind: t.Literal('realm_category'), realmId: id, category: t.Literal('characters') }, closed),
   t.Object({ kind: t.Literal('unavailable') }, closed),
 ]);
 const followActionsSchema = t.Union([
@@ -2444,7 +2451,13 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           {
             ...pageQuery(),
             targetType: t.Optional(
-              t.Enum({ subject: 'subject', collection: 'collection', space: 'space', zone: 'zone' } as const),
+              t.Enum({
+                subject: 'subject',
+                collection: 'collection',
+                space: 'space',
+                zone: 'zone',
+                realm_category: 'realm_category',
+              } as const),
             ),
           },
           closed,

@@ -24,7 +24,10 @@ import { observeRealmCommunity, RealmCommunityRecentSchema, type RealmCommunityR
 
 export const REALM_HOME_BOARD_LIMIT = 20;
 export type RealmHomeBoardPage = Readonly<{
-  items: readonly (BoardRecord & { recent: RealmCommunityRecent | { state: 'unavailable' } })[];
+  items: readonly (BoardRecord & {
+    recent: RealmCommunityRecent | { state: 'unavailable' };
+    defaultDiscussion?: true;
+  })[];
   next: string | null;
 }>;
 export type RealmHomeBoardObservation = Readonly<{
@@ -45,6 +48,7 @@ export function RealmHomeBoardPageSchema() {
             t.Object(
               {
                 ...BoardRecordSchema.properties,
+                defaultDiscussion: t.Optional(t.Literal(true)),
                 recent: t.Union([RealmCommunityRecentSchema(), t.Object({ state: t.Literal('unavailable') }, closed)]),
               },
               closed,
@@ -67,7 +71,7 @@ export function createRealmHomeBoardObservationReader(
   return async (
     realmId: string,
     context: ReadContext,
-    query: { cursor?: string } = {},
+    query: { cursor?: string; includeDefaultDiscussion?: boolean } = {},
   ): Promise<RealmHomeBoardObservation> => {
     const selected = await selectRealmBoardPage(deps, realmId, context, {
       ...query,
@@ -106,6 +110,7 @@ export function createRealmHomeBoardObservationReader(
       const recent = community.recent.get(board.id);
       return {
         ...board,
+        ...(board.id === selected.defaultDiscussionId ? { defaultDiscussion: true as const } : {}),
         recent: recent
           ? {
               ...recent,

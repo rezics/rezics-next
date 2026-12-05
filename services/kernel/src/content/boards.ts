@@ -33,6 +33,7 @@ import {
   type ThreadView,
 } from './reads.ts';
 import pageRealmBoardIds from './board-realm-page.sql';
+import readRealmDiscussion from './read-realm-discussion-destination.sql';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 import { readBoardQuestionStatus, type BoardQuestionStatus } from './board-question-status.ts';
 import type { ContentRuntime } from './runtime.ts';
@@ -128,8 +129,10 @@ export async function selectRealmBoardPage(
   dependencies: ContentBoardDependencies,
   realmId: string,
   context: ReadContext,
-  input: RealmBoardPageInput = {},
-): Promise<Readonly<{ ids: readonly string[]; next: string | null; anchor: AnchoredPosition }>> {
+  input: RealmBoardPageInput & { includeDefaultDiscussion?: boolean } = {},
+): Promise<
+  Readonly<{ ids: readonly string[]; defaultDiscussionId?: string; next: string | null; anchor: AnchoredPosition }>
+> {
   const realmRoute = routeOf(realmId);
   const limit = input.limit ?? 20;
   if (realmRoute === null) throw new ContentNotFoundError();
@@ -160,24 +163,32 @@ export async function selectRealmBoardPage(
       after = decoded.after[0];
     }
 
+    const defaultDiscussion =
+      input.includeDefaultDiscussion && limit > 1 && after === null
+        ? await readRealmDiscussion.run(client, { route: realmRoute, realm_id: realmId })
+        : null;
+    const namedLimit = defaultDiscussion ? limit - 1 : limit;
     const rows = await pageRealmBoardIds.run(client, {
       route: realmRoute,
       realm_id: realmId,
       after_board: after,
-      limit: limit + 1,
+      limit: namedLimit + 1,
     });
     return {
       partition,
+      namedLimit,
+      defaultDiscussionId: defaultDiscussion?.board_id,
       candidates: rows.map((row) => row.board_id),
     };
   });
 
-  const selected = result.candidates.slice(0, limit);
+  const selected = result.candidates.slice(0, result.namedLimit);
   const after = selected.at(-1);
   return {
-    ids: selected,
+    ids: result.defaultDiscussionId ? [result.defaultDiscussionId, ...selected] : selected,
+    ...(result.defaultDiscussionId ? { defaultDiscussionId: result.defaultDiscussionId } : {}),
     next:
-      result.candidates.length > limit && after
+      result.candidates.length > result.namedLimit && after
         ? encodeCursor(dependencies.tokens, binding, { epoch: result.partition.epoch, after: [after] }, now)
         : null,
     anchor: { partition: result.partition, epoch: result.partition.epoch, position: result.partition.position },

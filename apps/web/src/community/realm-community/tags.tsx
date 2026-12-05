@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { operationIsAdmitted, useOperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { FollowTargetControl } from '../../library/follow-target-control';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
@@ -216,9 +217,12 @@ function RealmTagPage({
       ) : null}
       {selected ? (
         <section aria-labelledby={headingId} className="min-w-0">
-          <h2 id={headingId} className="border-b border-border pb-3 text-lg font-semibold">
-            {selected.name}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <h2 id={headingId} className="text-lg font-semibold">
+              {selected.name}
+            </h2>
+            <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
+          </div>
           {selected.discussions.length ? (
             <ul role="list" className="divide-y divide-border">
               {selected.discussions.map((discussion) => {

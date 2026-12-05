@@ -9,9 +9,16 @@ import type { PublishedSubject, RealmBoard, ShelfPage } from '../space';
 /** Presentation never supplies native admission. These are the existing browser producer's states. */
 export type CommunitySession = BrowserSession;
 
+export type RealmPublicationCategory = 'characters';
+export type RealmCategoryIdentity = { id: string; key: RealmPublicationCategory };
+
 export type RealmShelfTransport = {
   boards(input: { cursor?: string; credentialMode: ReadCredentialMode }): Promise<ShelfPage<RealmBoard>>;
-  publications(input: { cursor?: string; credentialMode: ReadCredentialMode }): Promise<ShelfPage<PublishedSubject>>;
+  publications(input: {
+    cursor?: string;
+    credentialMode: ReadCredentialMode;
+    category?: RealmPublicationCategory;
+  }): Promise<ShelfPage<PublishedSubject>>;
   change?: PublicationSend;
   prepare?: PublicationPrepare;
 };
@@ -38,6 +45,7 @@ export type CommunityVisitApplication = {
     realmId: string,
     returnTo: string,
     locale: string,
+    view?: 'discussion',
   ) => string;
   readonly coverSrc: ComponentProps<typeof CoverCard>['cover']['src'];
   readonly Heading: ComponentType<{ className?: string; children: ReactNode }>;

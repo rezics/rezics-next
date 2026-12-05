@@ -23,13 +23,18 @@ import {
   type FeedActivityTarget,
 } from './feed-activity.ts';
 import readOutboxEvent from './read-outbox-event-index.sql';
+import readThread from './read-thread.sql';
 import nextFeedRetentionHome from './feed-retention-due.sql';
+import { readRealmCategoryCandidate } from './realm-category-match.ts';
 
 export const FEED_FANOUT_WORKFLOW = 'content.feedFanout';
 const cleanupWorkflow = 'content.feedRetention';
+const threadCreated = 'com.rezics.content.thread.created.v1';
+const postPublished = 'com.rezics.content.post.published.v1';
 const activityTypes = [
-  'com.rezics.content.thread.created.v1',
+  threadCreated,
   'com.rezics.content.post.created.v1',
+  postPublished,
   'com.rezics.community.publication.adopted.v1',
   'com.rezics.library.collection.updated.v1',
   'com.rezics.library.collection.member.changed.v1',
@@ -104,26 +109,49 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
   let occurredAt: string;
   if (isContent) {
     const threadId = data.threadId as string;
+    const itemId = data.itemId as string;
+    const threadRoute = feedRoute(threadId);
+    const subjectIds = data.subjectIds as string[];
     const post = event.type === 'com.rezics.content.post.created.v1';
-    const id = post ? (data.itemId as string) : threadId;
-    if (feedRoute(id) !== feedRoute(threadId) || feedRoute(data.revisionId as string) !== feedRoute(threadId))
+    const publication = event.type === postPublished;
+    const discussionCreated = event.type === threadCreated && data.kind === 'discussion';
+    if (feedRoute(itemId) !== threadRoute || feedRoute(data.revisionId as string) !== threadRoute)
       throw new TypeError('Invalid native feed content anchor');
-    targets.push(...(data.subjectIds as string[]).map((id) => ({ type: 'subject' as const, id })));
-    const realmId = data.placeId as string;
-    const realm = await feedSnapshot(
-      context.pool,
-      feedRoute(realmId),
-      deadline,
-      async (client) =>
-        (
-          await client.query<{ space_id: string }>(
-            "SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2 AND state='active'",
-            [feedRoute(realmId), realmId],
-          )
-        ).rows[0],
-    );
-    if (realm) targets.push({ type: 'space', id: realm.space_id });
-    object = { owner: 'content', kind: post ? 'post' : 'thread', route: feedRoute(id), id, threadId };
+    if (publication) {
+      if (data.kind !== 'discussion' || subjectIds.length === 0) return [];
+      // Replies carry the opening's Subject references too. Only the native opening creates a Thread activity.
+      const thread = await feedSnapshot(context.pool, threadRoute, deadline, (client) =>
+        readThread.run(client, { route: threadRoute, id: threadId }),
+      );
+      if (thread?.first_post_id !== itemId || thread.kind !== 'discussion') return [];
+      const category = await readRealmCategoryCandidate(context.pool, data.placeId as string, subjectIds, deadline);
+      if (category) targets.push({ type: 'realm_category', id: category.categoryId });
+    }
+    if (!discussionCreated) targets.push(...subjectIds.map((id) => ({ type: 'subject' as const, id })));
+    if (!publication) {
+      const realmId = data.placeId as string;
+      const realmRoute = feedRoute(realmId);
+      const realm = await feedSnapshot(
+        context.pool,
+        realmRoute,
+        deadline,
+        async (client) =>
+          (
+            await client.query<{ space_id: string }>(
+              "SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2 AND state='active'",
+              [realmRoute, realmId],
+            )
+          ).rows[0],
+      );
+      if (realm) targets.push({ type: 'space', id: realm.space_id });
+    }
+    object = {
+      owner: 'content',
+      kind: post ? 'post' : 'thread',
+      route: threadRoute,
+      id: post ? itemId : threadId,
+      threadId,
+    };
     occurredAt = data.activityAt as string;
   } else if (isPublication) {
     const realmId = data.realmId as string;
