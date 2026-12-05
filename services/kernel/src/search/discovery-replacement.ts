@@ -20,6 +20,15 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
 type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
+type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
+export type ReserveBookRank<T> = (
+  client: PoolClient,
+  proof: Readonly<{
+    target: ReplacementCopy;
+    named: DiscoveryCandidateRegistration;
+    published: BookViewPublishedProof;
+  }>,
+) => Promise<T | undefined>;
 // Write the observed live range proof only alongside the same packed original.
 const bookViewPrivacySource = `FROM (SELECT 1) input
   LEFT JOIN search.discovery_book_privacy_baseline($7,$9::uuid,$11) cut ON true
@@ -161,6 +170,7 @@ export async function publishDiscoveryBookView(
   named: DiscoveryCandidateRegistration,
   openCheckpoint: OpenDiscoveryShardCheckpoint,
   pin?: BookViewPublicationPin,
+  confirmRank?: ReserveBookRank<void>,
 ): Promise<boolean | 'superseded'> {
   const obsolete = pin?.settledRegistration === undefined ? false : 'superseded';
   await lockDiscoveryReplacement(client, target.prefix);
@@ -246,6 +256,10 @@ export async function publishDiscoveryBookView(
   if (proof && pin && proof.bootstrap !== pin.bootstrap) return renewal ? false : obsolete;
   if (!proof || proof.release_head !== release.head || proof.release_digest !== release.digest || !check(proof, named))
     return false;
+  const finish = async (published: boolean) => {
+    if (published && confirmRank) await confirmRank(client, { target, named, published: proof });
+    return published;
+  };
   const privacy = [
     proof.privacy_baseline_clock ?? null,
     proof.privacy_baseline_continuity ?? null,
@@ -258,7 +272,7 @@ export async function publishDiscoveryBookView(
       (previous.privacy_head_lineage ?? null) === privacy[2] &&
       isDeepStrictEqual(previous.privacy_head_ranges ?? null, privacy[3])
     )
-      return true;
+      return finish(true);
     const renewed = await client.query(
       `UPDATE search.discovery_book_view v SET receiver_receipt=$10,
          withdrawal_generation=CASE WHEN v.receiver_receipt=$10 THEN v.withdrawal_generation END,
@@ -284,7 +298,7 @@ export async function publishDiscoveryBookView(
         ...privacy,
       ],
     );
-    return renewed.rowCount === 1;
+    return finish(renewed.rowCount === 1);
   }
   // The previous copy can receive updates during the candidate check.
   if (
@@ -327,17 +341,18 @@ export async function publishDiscoveryBookView(
       ...privacy,
     ],
   );
-  return stored.rowCount === 1;
+  return finish(stored.rowCount === 1);
 }
 
-/** Keep a checkpoint repair locator private until the publication transaction releases its locks. */
-export function publishBookViewAtCheckpoint(
+/** Keep checkpoint repair and rank reservations private until publication commits. */
+export function publishBookViewAtCheckpoint<Rank = never>(
   pool: Pool,
   search: OpenSearch,
   target: ReplacementCopy,
   named: DiscoveryCandidateRegistration,
   deadline: number,
   pin?: BookViewPublicationPin,
+  reserveRank?: ReserveBookRank<Rank>,
 ) {
   return withBoundedCommandConnection(
     pool,
@@ -346,6 +361,7 @@ export function publishBookViewAtCheckpoint(
       await client.query('BEGIN');
       try {
         let repair: PublicFilterConsumerJob | undefined;
+        let rank: Rank | undefined;
         const result = await publishDiscoveryBookView(
           client,
           target,
@@ -361,11 +377,22 @@ export function publishBookViewAtCheckpoint(
             };
           },
           pin,
+          reserveRank &&
+            (async (tx, proof) => {
+              await tx.query('SAVEPOINT book_rank_reservation');
+              try {
+                rank = await reserveRank(tx, proof);
+              } catch (error) {
+                if (!(error instanceof SearchUnavailableError)) throw error;
+                await tx.query('ROLLBACK TO SAVEPOINT book_rank_reservation');
+              }
+              await tx.query('RELEASE SAVEPOINT book_rank_reservation');
+            }),
         );
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
           throw new SearchUnavailableError('Discovery Book view publication did not commit');
-        return { published: result === true, superseded: result === 'superseded', repair };
+        return { published: result === true, superseded: result === 'superseded', repair, rank };
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;

@@ -518,7 +518,11 @@ export function createSearchWorkModule(
               source,
               listing,
               prefix: searchConfig.prefix,
-              discovery: { routeKey, producers: discoveryProducers },
+              discovery: {
+                routeKey,
+                producers: discoveryProducers,
+                ...(searchConfig.provisionBookRank && { provisionBookRank: true }),
+              },
               publicPreparation: preparation,
               maxSubjectTransportHomes: 'concurrency',
               ...(searchConfig.discoveryShardCheckpoint && { discoveryShardCheckpoint: true }),

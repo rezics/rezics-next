@@ -8,7 +8,8 @@ import {
 } from '../../src/search/discovery-shard-custody.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import { readTerminalPhysicalCut } from '../../src/search/terminal-postings.ts';
-import type { OpenSearch } from '../../src/search/opensearch.ts';
+import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
+import { type OpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
 
 test('Book cutover keeps the predecessor until the named Source and engine receipts agree', async () => {
   const old = { prefix: 'book-', generation: 1, uuid: 'old-engine', incarnation: 'old-allocation' };
@@ -34,6 +35,17 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const engine: OpenSearch = {
     async request<T>(method: string, path: string) {
       expect(method).toBe('GET');
+      if (path === `/${index}`) {
+        return {
+          status: 200,
+          body: {
+            [index]: {
+              settings: { index: { uuid: next.uuid } },
+              mappings: { _meta: { incarnation: next.incarnation, calendar_range_format: CALENDAR_INDEX_FORMAT } },
+            },
+          } as T,
+        };
+      }
       expect([`/${index}/_stats/docs`, `/${index}/_stats/docs,refresh`]).toContain(path);
       return {
         status: 200,
@@ -241,21 +253,83 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(writes).toHaveLength(1);
 
   let commitTag = 'ROLLBACK';
+  const rankOrder: string[] = [];
+  let allowRank = true;
   const pool = {
     async connect() {
       return {
         release() {},
         async query(query: string | QueryConfig, params?: unknown[]) {
           const sql = typeof query === 'string' ? query : query.text;
-          if (sql === 'COMMIT') return { command: commitTag, rows: [] };
+          if (sql === 'COMMIT') {
+            rankOrder.push(commitTag);
+            return { command: commitTag, rows: [] };
+          }
           if (sql === 'BEGIN' || sql === 'ROLLBACK') return { command: sql, rows: [] };
+          if (sql.endsWith(' book_rank_reservation')) {
+            rankOrder.push(sql);
+            return { command: sql.split(' ', 1)[0], rows: [] };
+          }
           return client.query(sql, typeof query === 'string' ? params : query.values);
         },
       };
     },
   } as unknown as Pool;
-  const publish = () => publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000);
-  await expect(publish()).rejects.toThrow('Discovery Book view publication did not commit');
+  const reserve: NonNullable<Parameters<typeof publishBookViewAtCheckpoint<string>>[6]> = async (_tx, proof) => {
+    expect(proof).toMatchObject({
+      target: next,
+      named,
+      published: { bootstrap: 'book-origin', receiver_receipt: 'restored-receipt', release_head: 11 },
+    });
+    rankOrder.push('reserve');
+    if (!allowRank) throw new SearchUnavailableError();
+    return 'original-book-grant';
+  };
+  const publish = (exact?: typeof renewal) =>
+    publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, exact, reserve);
+  await expect(publish(renewal)).rejects.toThrow('Discovery Book view publication did not commit');
+  expect(rankOrder.splice(0)).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'reserve',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'ROLLBACK',
+  ]);
   commitTag = 'COMMIT';
-  expect(await publish()).toMatchObject({ published: true });
+  expect(await publish()).toMatchObject({ published: true, rank: undefined });
+  expect(rankOrder.splice(0)).toEqual(['COMMIT']);
+  position++;
+  expect(await publish(renewal)).toMatchObject({ published: false, rank: undefined });
+  expect(rankOrder.splice(0)).toEqual(['COMMIT']);
+  position--;
+  expect(await publish(renewal)).toMatchObject({ published: true, rank: 'original-book-grant' });
+  expect(rankOrder.splice(0)).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'reserve',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'COMMIT',
+  ]);
+  allowRank = false;
+  expect(await publish(renewal)).toMatchObject({ published: true, rank: undefined });
+  expect(rankOrder.splice(0)).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'reserve',
+    'ROLLBACK TO SAVEPOINT book_rank_reservation',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'COMMIT',
+  ]);
+  stored = { ...old, release_head: 10 };
+  const writesBefore = writes.length;
+  expect(
+    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, settled, async (...input) => {
+      expect(writes).toHaveLength(writesBefore + 1);
+      allowRank = true;
+      return reserve(...input);
+    }),
+  ).toMatchObject({ published: true, rank: 'original-book-grant' });
+  expect(rankOrder).toEqual([
+    'SAVEPOINT book_rank_reservation',
+    'reserve',
+    'RELEASE SAVEPOINT book_rank_reservation',
+    'COMMIT',
+  ]);
 });

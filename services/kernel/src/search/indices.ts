@@ -102,9 +102,11 @@ export async function createDiscoveryIndex(
   prefix: string,
   generation: number,
   incarnation?: string,
+  provisionBookRank = false,
 ): Promise<void> {
   const index = discoveryIndexName(prefix, generation);
   const definition = nativeDiscoveryDefinition();
+  if (provisionBookRank) definition.settings['index.search.concurrent_segment_search.mode'] = 'none';
   const response = await search.request<{ acknowledged?: boolean }>('PUT', `/${index}`, {
     ...definition,
     mappings: { ...definition.mappings, _meta: { ...definition.mappings._meta, incarnation } },

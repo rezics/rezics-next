@@ -149,6 +149,7 @@ export async function startSearchIndexing(options: {
   retireAfterMs?: number;
   discovery?: {
     routeKey: Uint8Array;
+    provisionBookRank?: true;
     requiredKinds?: readonly string[];
     producers: DiscoveryProducerEntry;
     relayObservers?: DiscoveryRelayObservers;
@@ -501,6 +502,7 @@ export function startDiscoveryIndexing(options: {
   listing: SubjectListingSource;
   prefix: string;
   routeKey: Uint8Array;
+  provisionBookRank?: true;
   intervalMs?: number;
   concurrency?: number;
   requiredKinds?: readonly string[];

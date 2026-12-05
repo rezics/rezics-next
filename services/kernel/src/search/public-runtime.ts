@@ -67,7 +67,7 @@ import {
 } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
-import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
+import { publishBookViewAtCheckpoint, type ReserveBookRank } from './discovery-replacement.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -82,6 +82,8 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
   discoveryProducers?: DiscoveryProducerEntry;
   /** Composition-bound Access observation; omitted fixtures keep throwing through. */
   facetAccess?: FacetAccessObservationPort;
+  /** Stage durable ranking work under the exact Book publication's own transaction. */
+  reserveBookRank?: (context: PublicFilterConsumerContext) => ReserveBookRank<void>;
 }>;
 export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
@@ -810,6 +812,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             bootstrap: settlement.bootstrap,
             settledRegistration: settlement.registration,
           },
+          config.reserveBookRank?.(context),
         );
         if (superseded) return { status: 'superseded' };
         if (published) return { status: 'published' };

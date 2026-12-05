@@ -2703,6 +2703,7 @@ async function recheckDiscoveryCutBatch(
 }
 
 type AdvanceDiscoveryOptions = SearchTurnContext & {
+  provisionBookRank?: true;
   pool: Pool;
   search: OpenSearch;
   prefix: string;
@@ -2932,7 +2933,7 @@ async function advanceDiscoveryTurn(
   if (target.state === 'allocated') {
     let allocationFailure: unknown;
     try {
-      await createDiscoveryIndex(search, prefix, target.generation, target.incarnation);
+      await createDiscoveryIndex(search, prefix, target.generation, target.incarnation, options.provisionBookRank);
     } catch (error) {
       allocationFailure = error;
     }
