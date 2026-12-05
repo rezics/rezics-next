@@ -223,12 +223,12 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
           readPublicFilterPopulation(pool, routeKey, request, search, access),
         ),
       );
-    const resumeStart = (bootstrap: string) => {
+    const resumeStart = (bootstrap: string, namedOpening = child === namedId) => {
       retainCleanDiscoveryResume(context, {
         pool,
         queried: encode(queried),
         bootstrap,
-        ...(child === namedId && { namedOpening: true as const }),
+        ...(namedOpening && { namedOpening: true as const }),
       });
       return ordinaryStart();
     };
@@ -283,6 +283,11 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       assert.equal(resumed.status, 'observed');
       assert.deepEqual({ ...resumed, cost: original.cost }, original);
       await q('ROLLBACK TO compare_page_start');
+      if (child === namedId) {
+        const generic = await resumeStart(lease, false);
+        assert.deepEqual({ ...generic, cost: resumed.cost }, resumed);
+        await q('ROLLBACK TO compare_page_start');
+      }
     }
     const shared = await sharedStart();
     assert.equal(original.status, 'observed');

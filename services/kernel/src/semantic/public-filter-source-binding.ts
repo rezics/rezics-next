@@ -3400,6 +3400,7 @@ export function createNativePublicFilterSourceBinding(
           pool,
           queried: ports.search.encodeState(retained.queried),
           bootstrap: cut.row.bootstrap,
+          ...(cut.bootstrap.bookRequest && { namedOpening: true as const }),
         });
       }
       return {
