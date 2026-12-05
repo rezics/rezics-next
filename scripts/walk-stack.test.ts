@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { acquireStackSlot } from './stack-lease.ts';
@@ -49,7 +49,33 @@ import {
   walkUsefulPageResponse,
 } from './walk-stack.ts';
 import { databaseRunArgs } from '../services/kernel/scripts/database.ts';
-import { searchRunArgs } from '../services/kernel/scripts/search.ts';
+import { searchImageTag, searchRunArgs } from '../services/kernel/scripts/search.ts';
+
+test('search image identity follows receiver sources and descriptor', async () => {
+  const context = await mkdtemp(join(import.meta.dir, '../.temp/search-image-'));
+  const receiver = join(context, 'book-rank-receiver');
+  const sources = join(receiver, 'src');
+  const descriptor = join(receiver, 'plugin-descriptor.properties');
+  const java = join(sources, 'Rank.java');
+  try {
+    await mkdir(sources, { recursive: true });
+    await writeFile(join(context, 'Dockerfile'), 'FROM fixed-base');
+    await writeFile(descriptor, 'version=1');
+    await writeFile(java, 'class Rank {}');
+    const first = searchImageTag(context);
+    expect(searchImageTag(context)).toBe(first);
+    await writeFile(java, 'class Rank { int active; }');
+    const afterSource = searchImageTag(context);
+    expect(afterSource).not.toBe(first);
+    await writeFile(descriptor, 'version=2');
+    const afterDescriptor = searchImageTag(context);
+    expect(afterDescriptor).not.toBe(afterSource);
+    await writeFile(join(sources, 'Reader.java'), 'class Reader {}');
+    expect(searchImageTag(context)).not.toBe(afterDescriptor);
+  } finally {
+    await rm(context, { recursive: true, force: true });
+  }
+});
 
 test('walk stacks cap OpenSearch, Postgres and bun heaps inside the host run slice', () => {
   const env = walkStackEnvironment('24256f23-7a74-4949-881c-7dbaea6b0207', 1);

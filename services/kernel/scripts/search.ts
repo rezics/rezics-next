@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -21,10 +21,28 @@ function docker(args: string[], cwd = directory): string {
   return runDocker(args, { cwd });
 }
 
+export function searchImageTag(context = imageDirectory): string {
+  const sources = 'book-rank-receiver/src';
+  const paths = [
+    'Dockerfile',
+    'book-rank-receiver/plugin-descriptor.properties',
+    ...readdirSync(resolve(context, sources))
+      .filter((name) => name.endsWith('.java'))
+      .sort()
+      .map((name) => `${sources}/${name}`),
+  ];
+  const fingerprint = createHash('sha256');
+  for (const path of paths) {
+    const content = createHash('sha256')
+      .update(readFileSync(resolve(context, path)))
+      .digest();
+    fingerprint.update(path).update('\0').update(content);
+  }
+  return `rezics-search:${fingerprint.digest('hex').slice(0, 12)}`;
+}
+
 export function buildSearchImage(): string {
-  const dockerfile = resolve(imageDirectory, 'Dockerfile');
-  const hash = createHash('sha256').update(readFileSync(dockerfile)).digest('hex').slice(0, 12);
-  const image = `rezics-search:${hash}`;
+  const image = searchImageTag();
   const existing = spawnSync('docker', ['image', 'inspect', image], {
     cwd: imageDirectory,
     encoding: 'utf8',

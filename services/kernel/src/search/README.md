@@ -2286,6 +2286,17 @@ under physical custody before deletion. A continuation can resume on its own cop
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
 
+The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver).
+It registers its native interfaces only when the engine process receives distinct 32-byte hex keys in
+`REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new
+receiver boot. Changing those keys requires a new process and grants bound to that boot.
+The receiver qualifies one started local primary with no replicas and concurrent segment search disabled.
+It binds each grant to an actual scoring reader and consumes the grant slot before dispatch. Ordinary
+OpenSearch query parsing refuses both internal guard builders. The signed rank endpoint returns a receipt
+over the exact admitted request and native response bytes. Authenticated fencing reports drain for the
+original grant and its reader leases. Search still owns the current Source and disclosure proofs, durable
+window adoption, and retirement of the published entitlement.
+
 Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
 Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
 then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can
