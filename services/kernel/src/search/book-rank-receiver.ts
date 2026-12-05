@@ -17,7 +17,13 @@ export type BookRankGrant = Readonly<{
   expires: number;
 }>;
 
-type Capture = Readonly<{ boot: string; reader: string }>;
+type Capture = Readonly<{
+  boot: string;
+  reader: string;
+  index: string;
+  indexUuid: string;
+  receipt: Readonly<{ claims: string; mac: string }>;
+}>;
 type RankPermit = Pick<BookRankGrant, 'boot' | 'id' | 'epoch' | 'index' | 'expires'> &
   Readonly<{ slot: number; payload: string }>;
 type SignedBookRankReceipt<Operation, Mode> = Readonly<{
@@ -197,6 +203,7 @@ export function createBookRankReceiver(
         );
         const captured = receipt?.parsed;
         if (
+          receipt &&
           fields(captured, ['boot', 'index', 'index_uuid', 'nonce', 'reader']) &&
           captured.boot === boot &&
           captured.index === index &&
@@ -205,7 +212,13 @@ export function createBookRankReceiver(
           typeof captured.reader === 'string' &&
           uuid.test(captured.reader)
         )
-          return { boot, reader: captured.reader };
+          return {
+            boot,
+            reader: captured.reader,
+            index,
+            indexUuid,
+            receipt: { claims: receipt.claims, mac: receipt.mac },
+          };
       } catch {
         return;
       }

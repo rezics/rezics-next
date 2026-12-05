@@ -2308,6 +2308,14 @@ After the first grant, schema changes preserve the ledger and issuer epoch throu
 Enabling shared grants requires affinity to the exact receiver, recovery of old-process custody and
 an independently qualified scorer before issuing against a post-erasure Discovery copy.
 
+An opt-in allocation after settled erasure records its attempt and restore lineage before the physical
+create. The index metadata echoes that attempt so the worker can recover an exact lost create reply.
+The allocated-to-populating transition can retain an untouched single-primary observation only for its
+own attempt and a current erasure cut. The witness retains the native history, node, primary term and
+checkpoint digest. Population can continue when the optional birth proof is unavailable. A recorded
+birth still requires the full mixed population, relay, ownership and scoring-reader qualification before
+any post-erasure grant can be issued.
+
 Native privacy heads and live pending entries advance a persistent per-home revision in the owner transaction.
 Account and Claim enqueues enter through the same pending table. Coverage admission takes the Terms lock and
 then a short Privacy snapshot lock. Alias dispatch compares the retained revision while Privacy writers can

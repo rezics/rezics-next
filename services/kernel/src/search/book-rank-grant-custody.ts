@@ -34,6 +34,7 @@ export function reserveBookRankGrant(
     const now = Date.now();
     if (!Number.isSafeInteger(limit.expires) || limit.expires <= now || limit.expires - now > 90_000) return;
     const index = discoveryIndexName(target.prefix, target.generation);
+    if (scorer.index !== index || scorer.indexUuid !== target.uuid) return;
     const {
       rows: [current],
     } = await client.query<{
@@ -58,7 +59,7 @@ export function reserveBookRankGrant(
     )
       return;
     const checkpoint = published.engine_checkpoint;
-    const wire = JSON.stringify({ ...proof, checkpoint });
+    const wire = JSON.stringify({ ...proof, checkpoint, scorerReceipt: scorer.receipt });
     const cut = createHash('sha256').update(wire).digest('hex');
     try {
       const {
@@ -121,7 +122,7 @@ const currentGrant = `FROM search.book_rank_grant g
   JOIN search.generation_publication_lock w ON w.physical_target=g.physical_target
   JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) active
     ON (active.head,active.digest)=(v.release_head,v.release_digest)
-  WHERE (g.publication-'checkpoint')=jsonb_build_object(
+  WHERE (g.publication-ARRAY['checkpoint','scorerReceipt'])=jsonb_build_object(
     'registration',v.registration,'definition',v.definition,'bootstrap',v.bootstrap,
     'release',v.release_digest,'head',v.release_head,'receipt',v.receiver_receipt,
     'writer',w.revision::text,'cut',search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)

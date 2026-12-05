@@ -103,13 +103,17 @@ export async function createDiscoveryIndex(
   generation: number,
   incarnation?: string,
   provisionBookRank = false,
+  birthAttempt?: string,
 ): Promise<void> {
   const index = discoveryIndexName(prefix, generation);
   const definition = nativeDiscoveryDefinition();
   if (provisionBookRank) definition.settings['index.search.concurrent_segment_search.mode'] = 'none';
   const response = await search.request<{ acknowledged?: boolean }>('PUT', `/${index}`, {
     ...definition,
-    mappings: { ...definition.mappings, _meta: { ...definition.mappings._meta, incarnation } },
+    mappings: {
+      ...definition.mappings,
+      _meta: { ...definition.mappings._meta, incarnation, ...(birthAttempt && { book_rank_birth: birthAttempt }) },
+    },
     aliases: { [`${index}-write`]: { is_write_index: true } },
   });
   if (response.body.acknowledged !== true)
@@ -157,6 +161,7 @@ export type DiscoveryPhysicalIdentity = Readonly<{
   calendarFormat: number | null;
   searchTextMapping?: unknown;
   oneServingCopy?: true;
+  bookRankBirth?: string;
 }>;
 
 /** Read both native identity components from one physical index observation. */
@@ -164,7 +169,13 @@ async function readPhysicalSearchIdentity(
   search: OpenSearch,
   index: string,
   alias?: string,
-  options?: { work?: SearchRequestWork; lexical?: boolean; requireDiscoveryFormat?: true; servingCopies?: true },
+  options?: {
+    work?: SearchRequestWork;
+    lexical?: boolean;
+    requireDiscoveryFormat?: true;
+    servingCopies?: true;
+    bookRankBirth?: true;
+  },
 ): Promise<DiscoveryPhysicalIdentity | null> {
   let response: { status: number; body: unknown };
   try {
@@ -178,10 +189,12 @@ async function readPhysicalSearchIdentity(
         ? identity +
           ',*.mappings.properties.search_text.type,*.mappings.properties.search_text.analyzer,*.mappings.properties.search_text.search_analyzer,*.mappings.properties.search_text.search_quote_analyzer'
         : identity;
-    const fields = options?.servingCopies
-      ? identityFields +
-        ',*.settings.index.number_of_shards,*.settings.index.number_of_replicas,*.settings.index.auto_expand_replicas'
-      : identityFields;
+    const fields =
+      identityFields +
+      (options?.servingCopies
+        ? ',*.settings.index.number_of_shards,*.settings.index.number_of_replicas,*.settings.index.auto_expand_replicas'
+        : '') +
+      (options?.bookRankBirth ? ',*.mappings._meta.book_rank_birth' : '');
     response = await search.request<unknown>('GET', `/${alias ?? index}`, undefined, {
       query: { filter_path: alias ? `*.aliases.${alias},${fields}` : fields },
       ...(options?.work && { work: options.work }),
@@ -210,6 +223,11 @@ async function readPhysicalSearchIdentity(
   const properties = record(entry.mappings) ? entry.mappings.properties : undefined;
   return {
     ...(options?.lexical && { searchTextMapping: record(properties) ? properties.search_text : undefined }),
+    ...(options?.bookRankBirth &&
+      record(mapping) &&
+      typeof mapping.book_rank_birth === 'string' && {
+        bookRankBirth: mapping.book_rank_birth,
+      }),
     ...(options?.servingCopies &&
       (settings.number_of_shards === '1' || settings.number_of_shards === 1) &&
       (settings.number_of_replicas === '0' || settings.number_of_replicas === 0) &&

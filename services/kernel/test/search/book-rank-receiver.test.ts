@@ -69,7 +69,19 @@ test('capture binds the fresh challenge, native boot and physical target', async
   });
   try {
     const client = createBookRankReceiver(createOpenSearch(server.url.toString()), keys);
-    expect(await client.capture(target, context())).toEqual({ boot, reader });
+    const accepted = await client.capture(target, context());
+    expect(accepted).toEqual({
+      boot,
+      reader,
+      ...target,
+      receipt: signed('reader_capture', {
+        boot,
+        index: target.index,
+        index_uuid: target.indexUuid,
+        nonce: challenges[0],
+        reader,
+      }),
+    });
     for (change of [
       { nonce: challenges[0] },
       { boot: randomUUID() },

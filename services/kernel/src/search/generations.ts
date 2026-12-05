@@ -40,6 +40,12 @@ import {
   validateDiscoveryDocument,
 } from './discovery-documents.ts';
 import { lockDiscoveryGenerationTransaction, tryLockDiscoveryPhysicalWriter } from './discovery-physical-admission.ts';
+import {
+  advanceDiscoveryAllocation,
+  advanceDiscoveryAllocationWithBirth,
+  observeEmptyDiscoveryPrimary,
+  prepareDiscoveryRankBirth,
+} from './discovery-rank-birth.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import {
   checkDiscoveryShardCheckpoint,
@@ -2931,29 +2937,48 @@ async function advanceDiscoveryTurn(
     throw new Error('Discovery registry changed during population');
   const index = discoveryIndexName(prefix, target.generation);
   if (target.state === 'allocated') {
+    const birth = options.provisionBookRank
+      ? await prepareDiscoveryRankBirth(pool, target, options.deadline ?? Infinity)
+      : undefined;
     let allocationFailure: unknown;
     try {
-      await createDiscoveryIndex(search, prefix, target.generation, target.incarnation, options.provisionBookRank);
+      await createDiscoveryIndex(
+        search,
+        prefix,
+        target.generation,
+        target.incarnation,
+        options.provisionBookRank,
+        birth?.attempt,
+      );
     } catch (error) {
       allocationFailure = error;
     }
     // A lost allocation response is recovered from one exact physical observation. Expiry leaves
     // the durable allocated row for a later turn; it cannot bind an unobserved UUID or incarnation.
-    const physical = await readDiscoveryPhysicalIdentity(search, index);
+    const physical = await readDiscoveryPhysicalIdentity(
+      search,
+      index,
+      undefined,
+      birth ? { servingCopies: true, bookRankBirth: true } : undefined,
+    );
     if (!physical || physical.incarnation !== target.incarnation || physical.calendarFormat !== CALENDAR_INDEX_FORMAT)
       throw allocationFailure ?? new SearchUnavailableError('Discovery allocation identity is unavailable');
     const uuid = physical.uuid;
+    const witness =
+      birth && physical.bookRankBirth === birth.attempt && physical.oneServingCopy
+        ? await observeEmptyDiscoveryPrimary(search, index, uuid)
+        : undefined;
+    const advance = [
+      prefix,
+      target.generation,
+      uuid,
+      JSON.stringify({ physicalTarget: index, uuid, incarnation: target.incarnation, witnesses }),
+      target.incarnation,
+    ];
     await withSearchConnection(pool, (client) =>
-      client.query(
-        "UPDATE search.discovery_generation SET index_uuid=$3,capability=$4::jsonb,state='populating' WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND state='allocated' AND incarnation=$5::uuid",
-        [
-          prefix,
-          target.generation,
-          uuid,
-          JSON.stringify({ physicalTarget: index, uuid, incarnation: target.incarnation, witnesses }),
-          target.incarnation,
-        ],
-      ),
+      birth && witness
+        ? client.query(advanceDiscoveryAllocationWithBirth, [...advance, birth.attempt, witness])
+        : client.query(advanceDiscoveryAllocation, advance),
     );
     return;
   }

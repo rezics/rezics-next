@@ -48,6 +48,9 @@ test.each([false, true])(
         return {
           async query(query: string | { text: string }) {
             const sql = typeof query === 'string' ? query : query.text;
+            if (enabled && (sql === 'BEGIN' || sql === 'COMMIT')) return { command: sql, rows: [], rowCount: 0 };
+            if (enabled && sql.startsWith('SELECT birth_tracking FROM search.book_rank_admission'))
+              return { rows: [], rowCount: 0 };
             if (sql !== DISCOVERY_LIVE_GENERATIONS_SQL) throw new Error('Unexpected generation query');
             const rows = [{ prefix, generation: 1, incarnation, uuid: null, kinds: [], state: 'allocated' }];
             return { rows, rowCount: rows.length };

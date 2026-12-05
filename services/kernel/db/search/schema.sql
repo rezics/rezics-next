@@ -89,7 +89,7 @@ CREATE FUNCTION search.advance_book_rank_erasure_revision() RETURNS trigger
     AS $$
 BEGIN
   UPDATE search.book_rank_admission SET erasure_revision=erasure_revision+1
-    WHERE singleton AND (erasure_revision=0 OR epoch>0);
+    WHERE singleton AND (erasure_revision=0 OR epoch>0 OR birth_tracking);
   IF NOT FOUND AND NOT EXISTS (SELECT FROM search.book_rank_admission WHERE singleton) THEN
     RAISE EXCEPTION 'Book rank admission is missing' USING ERRCODE='23514';
   END IF;
@@ -1340,8 +1340,12 @@ BEGIN
     RAISE EXCEPTION 'Book rank admission is retained' USING ERRCODE='23514';
   END IF;
   IF NOT (
-    (NEW.erasure_revision=OLD.erasure_revision+1 AND NEW.epoch=OLD.epoch)
-    OR (NEW.erasure_revision=0 AND OLD.erasure_revision=0 AND NEW.epoch=OLD.epoch+1)
+    (NEW.birth_tracking=OLD.birth_tracking AND (
+      (NEW.erasure_revision=OLD.erasure_revision+1 AND NEW.epoch=OLD.epoch)
+      OR (NEW.erasure_revision=0 AND OLD.erasure_revision=0 AND NEW.epoch=OLD.epoch+1)
+    ))
+    OR (NOT OLD.birth_tracking AND NEW.birth_tracking AND OLD.erasure_revision>0
+      AND NEW.erasure_revision=OLD.erasure_revision AND NEW.epoch=OLD.epoch)
   ) THEN
     RAISE EXCEPTION 'Book rank admission must advance one revision' USING ERRCODE='23514';
   END IF;
@@ -3536,6 +3540,7 @@ CREATE TABLE search.book_rank_admission (
     singleton boolean DEFAULT true NOT NULL,
     epoch bigint DEFAULT 0 NOT NULL,
     erasure_revision bigint NOT NULL,
+    birth_tracking boolean DEFAULT false NOT NULL,
     CONSTRAINT book_rank_admission_epoch_check CHECK (((epoch >= 0) AND (epoch <= '9007199254740991'::bigint))),
     CONSTRAINT book_rank_admission_erasure_revision_check CHECK ((erasure_revision >= 0)),
     CONSTRAINT book_rank_admission_singleton_check CHECK (singleton)
@@ -3684,6 +3689,27 @@ CREATE TABLE search.discovery_privacy_revision (
     revision bigint NOT NULL,
     CONSTRAINT discovery_privacy_revision_home_check CHECK (((home >= 0) AND (home <= 4095))),
     CONSTRAINT discovery_privacy_revision_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: discovery_rank_birth; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.discovery_rank_birth (
+    partition_no integer DEFAULT 0 NOT NULL,
+    prefix text NOT NULL COLLATE pg_catalog."C",
+    generation bigint NOT NULL,
+    allocation uuid NOT NULL,
+    attempt uuid NOT NULL,
+    erasure_revision bigint NOT NULL,
+    lineage text NOT NULL,
+    index_uuid text COLLATE pg_catalog."C",
+    primary_witness jsonb,
+    CONSTRAINT discovery_rank_birth_check CHECK (((index_uuid IS NULL) = (primary_witness IS NULL))),
+    CONSTRAINT discovery_rank_birth_erasure_revision_check CHECK ((erasure_revision > 0)),
+    CONSTRAINT discovery_rank_birth_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT discovery_rank_birth_primary_witness_check CHECK (((jsonb_typeof(primary_witness) = 'object'::text) AND (octet_length((primary_witness)::text) <= 1024)))
 );
 
 
@@ -5464,6 +5490,22 @@ ALTER TABLE ONLY search.discovery_population
 
 ALTER TABLE ONLY search.discovery_privacy_revision
     ADD CONSTRAINT discovery_privacy_revision_pkey PRIMARY KEY (home);
+
+
+--
+-- Name: discovery_rank_birth discovery_rank_birth_attempt_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_rank_birth
+    ADD CONSTRAINT discovery_rank_birth_attempt_key UNIQUE (attempt);
+
+
+--
+-- Name: discovery_rank_birth discovery_rank_birth_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_rank_birth
+    ADD CONSTRAINT discovery_rank_birth_pkey PRIMARY KEY (prefix, generation);
 
 
 --
@@ -7272,6 +7314,14 @@ CREATE TRIGGER subject_receiver_protocol BEFORE UPDATE OF subscription_protocol 
 
 ALTER TABLE ONLY search.discovery_book_view
     ADD CONSTRAINT discovery_book_view_partition_no_prefix_generation_fkey FOREIGN KEY (partition_no, prefix, generation) REFERENCES search.discovery_generation(partition_no, prefix, generation) ON DELETE CASCADE;
+
+
+--
+-- Name: discovery_rank_birth discovery_rank_birth_partition_no_prefix_generation_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.discovery_rank_birth
+    ADD CONSTRAINT discovery_rank_birth_partition_no_prefix_generation_fkey FOREIGN KEY (partition_no, prefix, generation) REFERENCES search.discovery_generation(partition_no, prefix, generation) ON DELETE CASCADE;
 
 
 --

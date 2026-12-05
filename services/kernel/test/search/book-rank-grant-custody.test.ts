@@ -86,6 +86,17 @@ async function publishedBook(pool: Pool, prefix: string) {
   return { target, named, published };
 }
 
+function scorerFor({ target }: Awaited<ReturnType<typeof publishedBook>>) {
+  const boot = randomUUID();
+  const reader = randomUUID();
+  const index = target.prefix + 'discovery-g' + target.generation;
+  const claims = JSON.stringify({ boot, reader, index, index_uuid: target.uuid, nonce: randomUUID() });
+  const mac = createHmac('sha256', keys.receipt)
+    .update('reader_capture\n' + claims)
+    .digest('hex');
+  return { boot, reader, index, indexUuid: target.uuid, receipt: { claims, mac } };
+}
+
 test('a committed Book grant survives lost activation and blocks Search acknowledgement until its signed drain', async () => {
   const isolated = await openIsolatedDatabase();
   const pool = new Pool({ connectionString: isolated.url, max: 4 });
@@ -135,9 +146,18 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
   const tx = await pool.connect();
   try {
     const selection = await publishedBook(pool, 'rank-custody-');
-    const scorer = { boot: randomUUID(), reader: randomUUID() };
+    const scorer = scorerFor(selection);
     const reserve = reserveBookRankGrant(scorer, { slots: 4, active: 1, expires: Date.now() + 60_000 });
     await tx.query('BEGIN');
+    const reserveWrongTarget = reserveBookRankGrant(
+      { ...scorer, indexUuid: randomUUID() },
+      {
+        slots: 1,
+        active: 1,
+        expires: Date.now() + 60_000,
+      },
+    );
+    expect(await reserveWrongTarget(tx, selection)).toBeUndefined();
     const grant = await reserve(tx, selection);
     expect(grant?.epoch).toBe(1);
     expect(await activateBookRankGrant(pool, receiver, grant!.id, turn())).toBe(false);
@@ -214,14 +234,11 @@ test('first deletion excludes an older reservation and remains closed after an a
   try {
     const selection = await publishedBook(pool, 'rank-cut-');
     const account = await erasedAccount(pool);
-    const reserve = reserveBookRankGrant(
-      { boot: randomUUID(), reader: randomUUID() },
-      {
-        slots: 1,
-        active: 1,
-        expires: Date.now() + 60_000,
-      },
-    );
+    const reserve = reserveBookRankGrant(scorerFor(selection), {
+      slots: 1,
+      active: 1,
+      expires: Date.now() + 60_000,
+    });
     await writer.query('BEGIN');
     await tombstone(writer, account);
     await publisher.query('BEGIN');
@@ -257,10 +274,14 @@ test('migration backfills permanent erasure history before admitting a first gra
   try {
     const migration = await Bun.file(grantMigration).text();
     const [up, down] = migration.split('-- migrate:down');
-    await pool.query('BEGIN;\n' + down + '\nCOMMIT;');
+    const birth = await Bun.file(
+      new URL('../../db/search/migrations/20261205120000_discovery_rank_clean_birth.sql', import.meta.url),
+    ).text();
+    const [birthUp, birthDown] = birth.split('-- migrate:down');
+    await pool.query('BEGIN;\n' + birthDown + '\n' + down + '\nCOMMIT;');
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
-    await pool.query('BEGIN;\n' + up + '\nCOMMIT;');
+    await pool.query('BEGIN;\n' + up + '\n' + birthUp + '\nCOMMIT;');
     expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
       { erasure_revision: '1' },
     ]);

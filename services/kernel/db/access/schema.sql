@@ -6379,6 +6379,13 @@ CREATE INDEX erasure_resource_role_grant_subject_id ON access.resource_role_gran
 
 
 --
+-- Name: erasure_retained_rank_birth; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_retained_rank_birth ON access.erasure_acknowledgement USING btree (route, account_id) WHERE (retained <> '[]'::jsonb);
+
+
+--
 -- Name: erasure_standing_parent_installation_resource_id; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -6390,6 +6397,13 @@ CREATE INDEX erasure_standing_parent_installation_resource_id ON access.standing
 --
 
 CREATE INDEX erasure_subject_id_approval ON access.workflow_approval USING btree (erasure_subject_id, route, approval_id);
+
+
+--
+-- Name: erasure_uncompleted_rank_birth; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_uncompleted_rank_birth ON access.erasure USING btree (route, account_id) WHERE (completed_at IS NULL);
 
 
 --
