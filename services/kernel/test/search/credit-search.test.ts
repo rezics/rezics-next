@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Pool } from 'pg';
 import subjectsMapping from '../../db/search/indices/subjects.json';
+import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { createBookIndexSourceAdmission } from '../../src/search/credit-index.ts';
 import type { SubjectSnapshot, SubjectSource } from '../../src/search/source.ts';
 import {
@@ -117,9 +120,14 @@ describe('bounded credited-name projection consumer', () => {
   });
 });
 
-test('an unprepared Book uses its own source without waiting and each writer keeps its floor', async () => {
+test('waiting Book Source peers return their grants and check their own floor after resuming', async () => {
+  const pool = {} as Pool;
+  const owner = new AsyncLocalStorage<number>();
   const dispatched = Promise.withResolvers<readonly string[]>();
   const complete = Promise.withResolvers<ReadonlyMap<string, SubjectSnapshot>>();
+  const followerCanResume = Promise.withResolvers<void>();
+  const followerWaitingToResume = Promise.withResolvers<void>();
+  const parked: number[] = [];
   const stock: number[] = [];
   const source: Pick<SubjectSource, 'read' | 'count' | 'readBookIndexCohort'> = {
     async read(partition) {
@@ -130,24 +138,53 @@ test('an unprepared Book uses its own source without waiting and each writer kee
       throw new Error('Unexpected Subject count');
     },
     async readBookIndexCohort(ids) {
+      expect(owner.getStore()).toBe(1);
       dispatched.resolve(ids);
       return complete.promise;
     },
   };
-  const admit = createBookIndexSourceAdmission(source);
-  const first = admit(1, 'one').read(8n);
-  const second = admit(2, 'two').read(5n);
+  const admit = createBookIndexSourceAdmission(source, pool);
+  // The first admission has not reached its Source floor when the second is ready.
+  const follower = admit(2, 'two');
+  const leader = admit(1, 'one');
   const slow = admit(3, 'three');
-  expect(await dispatched.promise).toEqual(['one', 'two']);
+  const first = owner.run(1, () =>
+    withRelayTransportParking(
+      pool,
+      async () => {
+        throw new Error('The Book Source reader parked its own grant');
+      },
+      () => leader.read(8n),
+    ),
+  );
+  const second = owner.run(2, () =>
+    withRelayTransportParking(
+      pool,
+      async (wait, phase) => {
+        expect(phase).toBeUndefined();
+        parked.push(2);
+        const result = await wait();
+        followerWaitingToResume.resolve();
+        await followerCanResume.promise;
+        return result;
+      },
+      () => follower.read(5n),
+    ),
+  );
+  expect(await dispatched.promise).toEqual(['two', 'one']);
+  expect(parked).toEqual([2]);
   expect(await slow.read(4n)).toMatchObject({ partition: 3, position: 99n });
   expect(stock).toEqual([3]);
   complete.resolve(
     new Map([
-      ['one', { partition: 1, position: 7n, subjects: [] }],
-      ['two', { partition: 2, position: 5n, subjects: [] }],
+      ['one', { partition: 1, position: 8n, subjects: [] }],
+      ['two', { partition: 2, position: 4n, subjects: [] }],
     ]),
   );
-  expect(await first).toMatchObject({ partition: 1, position: 99n });
-  expect(await second).toMatchObject({ partition: 2, position: 5n });
-  expect(stock).toEqual([3, 1]);
+  expect(await first).toMatchObject({ partition: 1, position: 8n });
+  await followerWaitingToResume.promise;
+  expect(stock).toEqual([3]);
+  followerCanResume.resolve();
+  expect(await second).toMatchObject({ partition: 2, position: 99n });
+  expect(stock).toEqual([3, 2]);
 });

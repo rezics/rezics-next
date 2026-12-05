@@ -1,3 +1,5 @@
+import type { Pool } from 'pg';
+import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { projectCreditSearch, type CreditSearchIndexProjection } from './credit-search.ts';
 import { SearchUnavailableError } from './operation-outcomes.ts';
 import { BOOK_INDEX_COHORT_WIDTH, type SubjectSnapshot, type SubjectSource } from './source.ts';
@@ -53,72 +55,108 @@ export type BookIndexSourceAdmission = Readonly<{
 }>;
 
 /** Attach only already admitted originals. Each supplies its own floor after any enrollment has committed. */
-export function createBookIndexSourceAdmission(source: SubjectSource) {
+export function createBookIndexSourceAdmission(source: SubjectSource, pool?: Pool) {
   type Member = {
     id: string;
+    waiting: boolean;
     floor: PromiseWithResolvers<bigint | undefined>;
     snapshot: PromiseWithResolvers<SubjectSnapshot | undefined>;
   };
-  let pending = new Map<number, Member>();
+  type Ready = { home: number; member: Member; floor: bigint };
+  type Cohort = {
+    members: Map<number, Member>;
+    ready: PromiseWithResolvers<Ready[]>;
+    leader?: Member;
+    projection?: Promise<void>;
+  };
+  const emptyCohort = (): Cohort => ({ members: new Map(), ready: Promise.withResolvers() });
+  let pending = emptyCohort();
 
-  async function read(members: Map<number, Member>) {
+  function settle(member: Member, snapshot?: SubjectSnapshot) {
+    member.waiting = false;
+    member.snapshot.resolve(snapshot);
+  }
+
+  async function prepare(cohort: Cohort) {
+    const { members } = cohort;
+    if (members.size < 2) {
+      for (const member of members.values()) settle(member);
+      cohort.ready.resolve([]);
+      return;
+    }
     const submitted = [...members].map(async ([home, member]) => ({
       home,
       member,
       floor: await member.floor.promise,
     }));
-    if (members.size < 2) {
-      for (const { snapshot } of members.values()) snapshot.resolve(undefined);
-      return;
-    }
     await Promise.race(submitted);
     const cutoff = setTimeout(() => {
       for (const { floor } of members.values()) floor.resolve(undefined);
     }, BOOK_INDEX_SOURCE_PEER_WAIT_MS);
     const resolved = await Promise.all(submitted);
     clearTimeout(cutoff);
-    for (const { member, floor } of resolved) if (floor === undefined) member.snapshot.resolve(undefined);
-    const ready = resolved.filter((item): item is typeof item & { floor: bigint } => item.floor !== undefined);
+    const ready = resolved.filter((item): item is Ready => item.floor !== undefined && item.member.waiting);
+    if (ready.length < 2 || !ready.some(({ member }) => member === cohort.leader)) {
+      for (const member of members.values()) settle(member);
+      cohort.ready.resolve([]);
+      return;
+    }
+    for (const { member, floor } of resolved) if (floor === undefined) settle(member);
+    cohort.ready.resolve(ready);
+  }
+
+  async function project(ready: Ready[]) {
     try {
-      if (ready.length < 2) return;
       const shared = await source.readBookIndexCohort!(ready.map(({ member }) => member.id));
       for (const { home, member, floor } of ready) {
         const found = shared.get(member.id);
-        if (found?.partition === home && found.position >= floor) member.snapshot.resolve(found);
+        if (found?.partition === home && found.position >= floor) settle(member, found);
       }
     } catch {
       // The grouped attempt is read-only. Each original still owns its normal Source path.
     } finally {
-      for (const { snapshot } of members.values()) snapshot.resolve(undefined);
+      for (const { member } of ready) settle(member);
     }
   }
 
-  function flush(members: Map<number, Member>) {
-    if (pending !== members) return;
-    pending = new Map();
-    void read(members);
+  function flush(cohort: Cohort) {
+    if (pending !== cohort) return;
+    pending = emptyCohort();
+    void prepare(cohort);
   }
 
   return (partition: number, id: string): BookIndexSourceAdmission => {
     const readOwn = () => readCreditIndexSnapshot(source, partition, [id]);
-    if (!source.readBookIndexCohort || pending.has(partition)) return { read: readOwn, skip() {} };
+    if (!source.readBookIndexCohort || pending.members.has(partition)) return { read: readOwn, skip() {} };
     const member = {
       id,
+      waiting: true,
       floor: Promise.withResolvers<bigint | undefined>(),
       snapshot: Promise.withResolvers<SubjectSnapshot | undefined>(),
     };
-    const members = pending;
-    members.set(partition, member);
-    if (members.size === BOOK_INDEX_COHORT_WIDTH) flush(members);
-    else if (members.size === 1) setImmediate(flush, members);
+    const cohort = pending;
+    cohort.members.set(partition, member);
+    if (cohort.members.size === BOOK_INDEX_COHORT_WIDTH) flush(cohort);
+    else if (cohort.members.size === 1) setImmediate(flush, cohort);
     return {
       async read(minimum) {
+        if (member.waiting) cohort.leader ??= member;
         member.floor.resolve(minimum);
-        return (await member.snapshot.promise) ?? readOwn();
+        if (cohort.leader === member) {
+          // Charge the shared Source read to the first ready home.
+          const ready = await cohort.ready.promise;
+          if (ready.length) await (cohort.projection ??= project(ready));
+        }
+        // Waiting followers hold their home admission and reacquire their grant before using the result.
+        const snapshot =
+          pool && member.waiting && cohort.leader !== member
+            ? await awaitRelayTransport(pool, () => member.snapshot.promise)
+            : await member.snapshot.promise;
+        return snapshot ?? readOwn();
       },
       skip() {
         member.floor.resolve(undefined);
-        member.snapshot.resolve(undefined);
+        settle(member);
       },
     };
   };

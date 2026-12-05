@@ -1967,7 +1967,7 @@ export function createSearchWriterGuard(options: {
   }
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
-  const admitBookIndexSource = createBookIndexSourceAdmission(options.source);
+  const admitBookIndexSource = createBookIndexSourceAdmission(options.source, options.pool);
   const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
   let birthAllocation: ReturnType<typeof readAllocation> | undefined;
   const readBirthAllocation = () => {
