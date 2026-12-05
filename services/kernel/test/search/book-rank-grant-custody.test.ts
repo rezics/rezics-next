@@ -439,7 +439,7 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     if (pendingDelta.status !== 'disjoint') throw new Error('Known disjoint Book edit was unproven');
     expect(pendingDelta.cuts.current.scope).toBe(true);
     expect(deltaCalls).toEqual(['search_discovery_book_window_rank_delta_scoped_v2']);
-    expect(await disclosure(settled.cuts.current)).toBe(false);
+    expect(await disclosure(settled.cuts.current)).toBe(true);
     expect(await disclosure(pendingDelta.cuts.current)).toBe(true);
 
     const settle = (id: string) =>
@@ -452,6 +452,8 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     const settledBeforeProbe = await delta(duringIntent!.globalCutUnavailable);
     if (settledBeforeProbe.status !== 'disjoint') throw new Error('Settled Book no longer proved disjoint');
     expect(settledBeforeProbe.cuts.current.scope).toBeUndefined();
+    expect(await disclosure(pendingDelta.cuts.current)).toBe(true);
+    expect(await disclosure(settled.cuts.current)).toBe(true);
     expect(await disclosure(settledBeforeProbe.cuts.current)).toBe(true);
 
     // A burst outside both facets leaves the saved Book order usable without engine verification.
@@ -479,9 +481,17 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
         })
       )?.retained,
     ).toBe(true);
+    expect(await disclosure(burst.cuts.current)).toBe(false);
     await settle(inside.id);
     matching = discoveryDocumentId(registry, { ...inside, owner: 'semantic' });
     expect((await delta()).status).toBe('changed');
+    expect(await disclosure(burst.cuts.current)).toBe(false);
+
+    // The last copy is now disjoint, but its intervening matching revision still prevents disclosure.
+    expect(
+      (await retainDiscoveryCopyIntent(tx, inside, target, { ...edit, position: 2n, revision: 2n }))?.retained,
+    ).toBe(true);
+    await settle(inside.id);
     expect(await disclosure(burst.cuts.current)).toBe(false);
     await tx.query('ROLLBACK');
 

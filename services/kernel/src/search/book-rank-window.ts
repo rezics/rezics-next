@@ -269,6 +269,7 @@ export async function bookRankWindowCutCurrent(
   if (snapshot.kind !== 'prepared') return false;
   // The opening validated the immutable grant. The caller's Source parent proof
   // revalidates the registration and target on this same disclosure snapshot.
+  // If the cut moves, only the bounded native interval proof can retain the ranking.
   const result = await client.query(
     `SELECT 1 FROM search.book_rank_window w
      JOIN search.public_filter_observation o USING (partition_no,observation)
@@ -277,6 +278,13 @@ export async function bookRankWindowCutCurrent(
      JOIN search.book_rank_admission a ON a.singleton AND a.erasure_revision=$9
      JOIN search.generation_publication_lock writer
        ON (writer.physical_target,writer.revision)=($10,$11)
+     CROSS JOIN LATERAL (
+       SELECT CASE WHEN $18::jsonb @> '{"scope":true}'::jsonb
+         THEN search.discovery_book_rank_registered_cut($10,$15,$16,$17)
+         ELSE coalesce(search.discovery_book_rank_copy_cut($10,$15),
+           search.discovery_book_rank_registered_cut($10,$15,$16,$17))
+       END AS cut OFFSET 0
+     ) rank
      WHERE (w.partition_no,w.observation,w.grant_id,w.attempt)=(0,$1,$2,$3)
        AND (w.request_digest,w.parent_digest,w.raw_digest,w.raw_count)=($4,$5,$6,$7)
        AND (o.registration,o.prepared_build,o.prepared_generation,o.queried)=($8,$12,1,$13)
@@ -284,10 +292,10 @@ export async function bookRankWindowCutCurrent(
        AND o.state='open' AND o.consumer_bootstrap IS NULL
        AND p.state='active' AND p.segment_state='complete' AND p.population_job IS NULL
        AND p.raw_exhausted AND (p.raw_count,p.output_count)=(w.raw_count,w.raw_count)
-       AND CASE WHEN $18::jsonb @> '{"scope":true}'::jsonb
-         THEN search.discovery_book_rank_registered_cut($10,$15,$16,$17)
-         ELSE search.discovery_book_rank_copy_cut($10,$15)
-       END=$18::jsonb`,
+       AND CASE WHEN rank.cut IS NULL THEN false
+         WHEN rank.cut=$18::jsonb THEN true
+         ELSE search.discovery_book_pit_open_excludes($10,$16,$18::jsonb,rank.cut,$17)
+       END`,
     [
       snapshot.observation,
       window.id,
