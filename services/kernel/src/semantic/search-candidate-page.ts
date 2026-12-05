@@ -18,6 +18,7 @@ import {
   SUBJECT_CANDIDATE_BATCH,
   type BookSourcePositions,
   type IndexedSubject,
+  type ReleaseActivation,
   type RetainedBookKeywordPage,
   type SubjectSnapshot,
   type SubjectSource,
@@ -266,7 +267,7 @@ export function openingBookTermRelease(
 
 type BookTermContentClose = Readonly<{
   /** Recheck the complete original content on the supplied closing snapshot. */
-  onSnapshot(client: AccessClient): Promise<boolean>;
+  onSnapshot(client: AccessClient, activation?: ReleaseActivation): Promise<boolean>;
   now(): Promise<boolean>;
 }>;
 
@@ -491,8 +492,8 @@ export async function readBookFilterTermsOnIdentitySnapshot(
   }
   const openedHeaders = headers.map((header) => ({ ...header }));
   const initialContent = structuredClone(retainedBookContent(subjects));
-  const onSnapshot = async (closing: AccessClient) => {
-    const pointer = await activeRelease(closing);
+  const onSnapshot = async (closing: AccessClient, activation?: ReleaseActivation) => {
+    const pointer = activation ?? (await activeRelease(closing));
     if (pointer?.digest !== release.digest || pointer.head !== release.head) return false;
     const current = new Map(openedHeaders.map((row) => [row.id, candidateSubject(row)]));
     return (

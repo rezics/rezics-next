@@ -46,6 +46,7 @@ import {
   type NativeWorkLinkEvidence,
   type NativeWorkLinkValue,
   type IndexedStatement,
+  type ReleaseActivation,
   type RelationFacetMatch,
   type RelationFacetProbe,
   type RetainedBookKeywordPage,
@@ -1207,6 +1208,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     closingRelease?: BookKeywordReleaseCheck,
     finalClient?: CommandTransaction,
     anchors?: BookKeywordAnchorClose,
+    activation?: ReleaseActivation,
   ) {
     // A composed caller with its own snapshot keeps the normal nested read contract.
     if (!finalClient && currentReadSnapshot(pool)) {
@@ -1254,7 +1256,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
     };
     if (finalClient) {
       if (!(await verify(finalClient))) return false;
-      const active = await activeRelease(finalClient);
+      const active = activation ?? (await activeRelease(finalClient));
       return active?.digest === runtime.digest && active.head === runtime.head;
     }
     const current = await withReadTransaction(pool, verify, deadline);
@@ -1318,9 +1320,9 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       matches: headers.map(({ id }) => matches.get(id)!),
       revalidate: () => revalidate(),
       revalidateBeforeReleaseCheck: revalidate,
-      revalidateOnSnapshot: (client, anchors) =>
+      revalidateOnSnapshot: (client, anchors, activation) =>
         withRequestDeadline(deadline, () =>
-          revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors),
+          revalidateBookKeywordCuts(cuts, deadline, true, undefined, client, anchors, activation),
         ),
     };
   }

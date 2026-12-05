@@ -700,6 +700,22 @@ test('a shared Book keyword opening removes the provisional match read and still
     expect(sameSnapshot.reads.standaloneKeywordBases).toBe(0);
     expect(sameSnapshot.reads.mappingSources).toBe(0);
 
+    const borrowed = await observe(() =>
+      withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+        const { digest, head } = (await activeRelease(client))!;
+        return combinedPage.revalidateOnSnapshot!(client, undefined, { digest, head });
+      }),
+    );
+    expect(borrowed.result).toBe(true);
+    // The first consumer read the pointer. The keyword close needs no second read.
+    expect(borrowed.reads.definitions).toBe(sameSnapshot.reads.definitions);
+    expect(borrowed.reads.selectedBatches).toBe(sameSnapshot.reads.selectedBatches);
+    expect(borrowed.reads.cursorBatches).toBe(sameSnapshot.reads.cursorBatches);
+    await withBoundedReadOnlyTransaction(f.db.pool, deadline, async (client) => {
+      const { digest, head } = (await activeRelease(client))!;
+      expect(await combinedPage.revalidateOnSnapshot!(client, undefined, { digest, head: head + 1 })).toBe(false);
+    });
+
     const filtered = await f.create('schema:Book', {
       'schema:wordCount': [statement('schema:wordCount', { amount: '+99999', unit: '1' })],
     });

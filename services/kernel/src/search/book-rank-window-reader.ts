@@ -349,15 +349,20 @@ export function createBookRankWindowReader(
           let anchorsConfirmed = false;
           let staleCard: BookCardPresentationStale | undefined;
           try {
-            await check(client, (terms, confirmed) => {
-              if (
-                terms === bookTerms &&
-                confirmed.length === ids.length &&
-                new Set(confirmed).size === ids.length &&
-                confirmed.every((id) => originals.has(id))
-              )
-                anchorsConfirmed = true;
-            });
+            await check(
+              client,
+              (terms, confirmed) => {
+                if (
+                  terms === bookTerms &&
+                  confirmed.length === ids.length &&
+                  new Set(confirmed).size === ids.length &&
+                  confirmed.every((id) => originals.has(id))
+                )
+                  anchorsConfirmed = true;
+              },
+              // The native parent has checked this exact activation on the closing snapshot.
+              { digest: meaning.digest, head: meaning.head },
+            );
           } catch (error) {
             if (!(error instanceof BookCardPresentationStale)) throw error;
             staleCard = error;

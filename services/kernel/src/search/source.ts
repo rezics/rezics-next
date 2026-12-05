@@ -27,7 +27,7 @@ export type RelationFacetProbe = {
 /** `true` and `false` are definitive; `not_proven` is bounded witness uncertainty and never `false`. */
 export type RelationFacetMatch = boolean | 'not_proven';
 
-type ReleaseActivation = Readonly<{ digest: string; head: number }>;
+export type ReleaseActivation = Readonly<{ digest: string; head: number }>;
 export type BookKeywordReleaseCheck = Readonly<{
   opening: ReleaseActivation;
   observe: () => Promise<ReleaseActivation | null>;
@@ -47,7 +47,11 @@ export type RetainedBookKeywordPage = Readonly<{
   /** The caller must still observe and compare its opening activation before disclosure. */
   revalidateBeforeReleaseCheck?(check: BookKeywordReleaseCheck): Promise<boolean>;
   /** The exact native opening can recheck its full cut and activation on the caller's FINAL snapshot. */
-  revalidateOnSnapshot?(client: AccessClient, anchors?: BookKeywordAnchorClose): Promise<boolean>;
+  revalidateOnSnapshot?(
+    client: AccessClient,
+    anchors?: BookKeywordAnchorClose,
+    activation?: ReleaseActivation,
+  ): Promise<boolean>;
 }>;
 
 /** Complete current work-link evidence. Concealed or malformed values carry no identity. */
