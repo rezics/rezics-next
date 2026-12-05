@@ -148,6 +148,13 @@ was exercised, Back after the owner's change withheld that listing, and the sepa
 opened at its original URL. Its journal and cleanup were verified. Profile Web owns the separate persisted Back
 witness on the published fix.
 
+B `mx7b7lnv-97d82378` reached both anonymous views, the exact row and the named continuation.
+Withdrawal and direct reopening passed. Both Back navigations made new documents. Chromium reported
+no-store on the overview and on a script-initiated network response, which block the persisted restore
+in this configuration. The named Back went through the current redirect to the overview. This is a
+verified cold-return result with an inconclusive persisted-document witness.
+[Chrome history caching with no-store](https://developer.chrome.com/docs/web-platform/bfcache-ccns#sensitive-data)
+
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
@@ -389,7 +396,7 @@ status 204. The stored selection advanced, cleared its answer and consumed the c
 the exact replacement and retained the admitted Board return. The returned journal matched the settlement digest.
 Source, remote and transport cleanup were verified.
 
-### CI-QA-03 · Join a Realm and return to the answer from Inbox · P0
+### CI-QA-03 · Join a Realm and return to the answer from Inbox · verified
 
 Board and Thread own the mounted journey with Realm Web and Inbox. Existing witnesses cover membership,
 public posting and answer selection on separate entities. One fresh acceptance starts at the public Realm
@@ -456,7 +463,13 @@ the Board with no Thread document request. The witness keeps the original tap an
 fixed Playwright reasons, and before/after hit tests for the row midpoint and visible title. In 390-pixel Chromium
 controls, interception by a row control or the shell, viewport and ancestor clipping, movement, and row
 replacement each stopped input. The ordinary touch and keyboard controls reached the exact Thread. These
-controls leave the failed native blocker and phone return verdict open.
+controls distinguished the possible failure modes ahead of the installed replay.
+
+B `mx7b6lts-70613cbf` passed the complete desktop keyboard and phone touch walks on `d75563d96536`.
+The same phone interaction recorded trusted touch and click on the exact Answered result. Its one Thread
+document request returned 200 and rendered the expected heading. Both readers reached the exact selected
+answer revision and returned to the original Board window. The returned journal and managed cleanup
+were verified. The previous tap timeout did not recur and has no confirmed cause.
 
 ### CI-REALM-CATALOGUE-RETURN · Preserve a shared Catalogue when returning from a Book · routed verified
 
