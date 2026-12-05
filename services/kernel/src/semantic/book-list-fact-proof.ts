@@ -36,8 +36,8 @@ export async function confirmPublishedFactProofs(
   partitions: ReadonlyMap<number, ListHome>,
   holders: [string, { header: ListInputHeader; slotInputs: unknown[] }][],
   readOrigins: (keys: ProvenanceKey[]) => Promise<OriginRow[]>,
-): Promise<boolean> {
-  if (!holders.length || holders.length !== proofs.size) return false;
+): Promise<Set<string>> {
+  const eligible = new Map<string, PublishedFactProof>();
   const requested: ProvenanceKey[] = [];
   for (const [id, subject] of holders) {
     const proof = proofs.get(id);
@@ -48,30 +48,31 @@ export async function confirmPublishedFactProofs(
       !publishedFactHomeMatches(proof, home) ||
       proof.inputs !== publicationFingerprint([subject.header, subject.slotInputs]) ||
       !Array.isArray(proof.selected) ||
-      requested.length + proof.selected.length > 256
-    )
-      return false;
-    for (const key of proof.selected) {
-      if (
-        !key ||
-        routeOf(key.candidate) === null ||
-        !Number.isSafeInteger(key.revision) ||
-        key.revision < 1 ||
-        key.revision > 2147483647
+      requested.length + proof.selected.length > 256 ||
+      proof.selected.some(
+        (key) =>
+          !key ||
+          routeOf(key.candidate) === null ||
+          !Number.isSafeInteger(key.revision) ||
+          key.revision < 1 ||
+          key.revision > 2147483647,
       )
-        return false;
-      requested.push({ route, id, candidate: key.candidate, revision: key.revision });
-    }
+    )
+      continue;
+    eligible.set(id, proof);
+    for (const key of proof.selected) requested.push({ route, id, candidate: key.candidate, revision: key.revision });
   }
   // Historical editorial receipts are reclaimable independently of the semantic home revision.
   const origins = requested.length ? await readOrigins(requested) : [];
-  if (origins.length !== requested.length) return false;
-  const byKey = new Map(origins.map((row) => [`${row.id}/${row.candidate}`, row]));
-  if (byKey.size !== origins.length) return false;
-  for (const [id, proof] of proofs) {
-    const selected = proof.selected.map(({ candidate }) => byKey.get(`${id}/${candidate}`));
-    if (selected.some((row) => row?.principal_kind == null) || publicationFingerprint(selected) !== proof.origins)
-      return false;
+  const byHolder = Map.groupBy(origins, (row) => row.id);
+  const confirmed = new Set<string>();
+  for (const [id, proof] of eligible) {
+    const rows = byHolder.get(id) ?? [];
+    const byCandidate = new Map(rows.map((row) => [row.candidate, row]));
+    if (rows.length !== proof.selected.length || byCandidate.size !== rows.length) continue;
+    const selected = proof.selected.map(({ candidate }) => byCandidate.get(candidate));
+    if (selected.every((row) => row?.principal_kind != null) && publicationFingerprint(selected) === proof.origins)
+      confirmed.add(id);
   }
-  return true;
+  return confirmed;
 }

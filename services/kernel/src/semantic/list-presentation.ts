@@ -105,7 +105,7 @@ type SubjectObservation = {
 type Account = { id: string; state: string; fenced: boolean; epoch: string };
 type PublishedFacts = {
   proofs: ReadonlyMap<string, PublishedFactProof>;
-  onConfirmed(): void;
+  onConfirmed(ids: ReadonlySet<string>): void;
 };
 
 function unready(): never {
@@ -379,10 +379,12 @@ async function observeSubjects(
         });
         const relations = requested.filter(({ property }) => isRelationProperty(release, property));
         const publishedFacts = options.publishedFacts;
-        const canConfirmPublishedFacts =
+        const currentProofs =
           publishedFacts &&
-          [...publishedFacts.proofs.values()].every((proof) =>
-            publishedFactHomeMatches(proof, partitions.get(proof.home)),
+          new Map(
+            [...publishedFacts.proofs].filter(([, proof]) =>
+              publishedFactHomeMatches(proof, partitions.get(proof.home)),
+            ),
           );
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
@@ -390,16 +392,14 @@ async function observeSubjects(
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
           // The published proof reads current locators. Scalar heads are only useful on reconstruction.
-          const scalarSlots = canConfirmPublishedFacts
-            ? undefined
-            : requested
-                .filter(({ property }) => !isRelationProperty(release, property))
-                .map(({ id, property }) => ({ subject: id, property }));
+          const scalarSlots = requested
+            .filter(({ id, property }) => !currentProofs?.has(id) && !isRelationProperty(release, property))
+            .map(({ id, property }) => ({ subject: id, property }));
           const packet = await readListPagePacket<ListRelationCheckpointHolder>(
             client,
             relationCheckpointHoldersSQL.sql,
             [relationHomes, 'semantic_links', [...holders.values()], [...holders.keys()]],
-            scalarSlots,
+            scalarSlots.length ? scalarSlots : undefined,
             relations,
             workPlan ? 4 : 3,
           );
@@ -492,36 +492,39 @@ async function observeSubjects(
         const selected: Omit<Selected, 'origin'>[] = [];
         const previousFacts = options.reuseFacts?.();
         const holders = [...visible].filter(([, observation]) => observation.slotInputs.length > 0);
-        if (
-          publishedFacts &&
-          canConfirmPublishedFacts &&
-          (await confirmPublishedFactProofs(
-            publishedFacts.proofs,
-            partitions,
-            holders,
-            async (keys) => (await client.query<Origin>(provenanceSQL.sql, [json(keys)])).rows,
-          ))
-        ) {
-          publishedFacts.onConfirmed();
-          return visible;
+        const confirmed = currentProofs?.size
+          ? await confirmPublishedFactProofs(
+              currentProofs,
+              partitions,
+              holders,
+              async (keys) => (await client.query<Origin>(provenanceSQL.sql, [json(keys)])).rows,
+            )
+          : undefined;
+        if (confirmed?.size) {
+          publishedFacts?.onConfirmed(confirmed);
+          if (confirmed.size === holders.length) return visible;
         }
+        const unresolved = confirmed?.size ? holders.filter(([id]) => !confirmed.has(id)) : holders;
         const reuse =
           previousFacts &&
-          holders.every(([id, current]) => {
+          unresolved.every(([id, current]) => {
             const previous = previousFacts.get(id);
             return previous && equal(current.header, previous.header) && equal(current.slotInputs, previous.slotInputs);
           });
         if (reuse) {
           // The clock covers slot bodies and public candidate disclosure. Provenance
           // still joins the selected rows to live editorial authors below.
-          for (const [id, current] of holders) {
+          for (const [id, current] of unresolved) {
             const previous = previousFacts.get(id)!;
             current.basis = previous.basis;
             current.withheld = previous.withheld;
             for (const { property, fact } of previous.selected) selected.push({ id, property, fact });
           }
         } else {
-          const addresses = groups.flatMap(({ request, slots }) =>
+          const unresolvedGroups = confirmed?.size
+            ? groups.filter(({ request }) => !confirmed.has(request.id))
+            : groups;
+          const addresses = unresolvedGroups.flatMap(({ request, slots }) =>
             slots.map((slot) => ({
               subject: request.id,
               property: request.property,
@@ -530,7 +533,7 @@ async function observeSubjects(
           );
           const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
           let index = 0;
-          for (const { request, observation, relation, chosenLocators, slots } of groups) {
+          for (const { request, observation, relation, chosenLocators, slots } of unresolvedGroups) {
             for (const slot of slots) {
               const view = views[index++]!;
               observation.basis.push(view);
@@ -1332,20 +1335,19 @@ export function openPublishedBookListPage(
       return (client) =>
         withListPresentationRead(deps.deadline, async () => {
           const changed = Symbol('changed published Book List');
-          let confirmedFacts = false;
+          const confirmedFacts = new Set<string>();
           let confirmedOriginalMappings = false;
           const current = await observeSubjects(deps, ids, release, terminals, {
             workPlan,
             labels,
-            ...(proofs.size === observations.length &&
-              proofs.size === terminals.size && {
-                publishedFacts: {
-                  proofs,
-                  onConfirmed() {
-                    confirmedFacts = true;
-                  },
+            ...(proofs.size && {
+              publishedFacts: {
+                proofs,
+                onConfirmed(ids) {
+                  for (const id of ids) confirmedFacts.add(id);
                 },
-              }),
+              },
+            }),
             native: { ...prepared, client },
             async readInput(native, homes, routes, ids) {
               const page = mappingGuard
@@ -1376,7 +1378,8 @@ export function openPublishedBookListPage(
                 sources.some(([id, expected]) => publicationFingerprint(current.get(id)?.header) !== expected) ||
                 subjects.some(
                   ([id, expected]) =>
-                    (confirmedFacts ? proofs.get(id)?.subject : publicationSubject(current.get(id))) !== expected,
+                    (confirmedFacts.has(id) ? proofs.get(id)?.subject : publicationSubject(current.get(id))) !==
+                    expected,
                 ) ||
                 related.some(([id, expected]) => publicationRelated(current.get(id)) !== expected),
             )

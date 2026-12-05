@@ -507,7 +507,32 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const checkEarlier = await earlier.prepare();
       const earlierStart = trace.records.length;
       expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, checkEarlier)).toBe(true);
-      expect(rereadSelectedFacts(trace.records.slice(earlierStart).map(({ statement }) => statement))).toBe(true);
+      const reconstructedSubjects = (start: number) => {
+        const subjects = new Set<string>();
+        for (const { statement, parameters } of trace.records.slice(start)) {
+          if (
+            ![compactHistories, selectedCandidates].some(
+              (query) => statement === query.sql || statement === query['~standard'].query.text,
+            )
+          )
+            continue;
+          for (const { subject_id } of JSON.parse(String(parameters[0])) as { subject_id: string }[]) {
+            subjects.add(subject_id);
+          }
+        }
+        return subjects;
+      };
+      expect(reconstructedSubjects(earlierStart)).toEqual(new Set([book]));
+      const otherCard = earlierCards.get(lookahead)!;
+      const otherList = JSON.parse(otherCard.list as string);
+      delete otherList.observation.factProof;
+      earlierCards.set(lookahead, { ...otherCard, list: JSON.stringify(otherList) });
+      const noProofs = openPublishedBookCards(deps, [lookahead, book], options, evidence, earlierCards)!;
+      expect(noProofs.facts).toEqual(publication!.facts);
+      const noProofsClose = await noProofs.prepare();
+      const noProofsStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, noProofsClose)).toBe(true);
+      expect(reconstructedSubjects(noProofsStart)).toEqual(new Set([book, lookahead]));
       expect(statements).not.toContain(fullSummaries['~standard'].query.text);
       expect(statements).not.toContain(requestedLanguageSummaries['~standard'].query.text);
       const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']];
@@ -548,7 +573,8 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const recheckStart = trace.records.length;
       expect(await validateCards()).toBe(true);
       const rechecked = trace.records.slice(recheckStart);
-      expect(rereadSelectedFacts(rechecked.map(({ statement }) => statement))).toBe(true);
+      const sameHome = partitionOf(routeOf(book)!) === partitionOf(routeOf(lookahead)!);
+      expect(reconstructedSubjects(recheckStart)).toEqual(new Set(sameHome ? [book, lookahead] : [book]));
       expect(rechecked.filter(({ statement }) => statement.startsWith('BEGIN'))).toHaveLength(1);
       expect(
         rechecked.filter(({ statement }) => statement === requestedLanguageSummaries['~standard'].query.text),

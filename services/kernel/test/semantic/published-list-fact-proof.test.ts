@@ -59,17 +59,17 @@ test('published Book facts require exact live historical provenance and complete
       expect(keys).toEqual([{ route: 13392, id, candidate, revision: 1 }]);
       return rows;
     });
-  expect(await confirm()).toBe(true);
+  expect(await confirm()).toEqual(new Set([id]));
   rows = [{ ...origin, principal_kind: null }];
-  expect(await confirm()).toBe(false);
+  expect(await confirm()).toEqual(new Set());
   const otherAuthor = { ...origin, author: id };
   rows = [otherAuthor];
-  expect(await confirm()).toBe(false);
+  expect(await confirm()).toEqual(new Set());
   rows = [];
-  expect(await confirm()).toBe(false);
+  expect(await confirm()).toEqual(new Set());
   expect(calls).toBe(4);
   home.revision = '3';
-  expect(await confirm()).toBe(false);
+  expect(await confirm()).toEqual(new Set());
   home.revision = '2';
   locators.push({
     id,
@@ -80,6 +80,23 @@ test('published Book facts require exact live historical provenance and complete
     source_revision: 1,
     source_security_revision: '1',
   });
-  expect(await confirm()).toBe(false);
+  expect(await confirm()).toEqual(new Set());
   expect(calls).toBe(4);
+
+  const sibling = 'dddd0000-0000-7000-8000-346000000004';
+  const siblingHeader = { ...header, id: sibling };
+  const siblingOrigin = { ...origin, id: sibling };
+  homes.set(838, { ...home, partitionNo: 838 });
+  const pair = new Map([
+    [id, { ...proof, inputs: hash([header, slots]) }],
+    [sibling, { ...proof, home: 838, inputs: hash([siblingHeader, slots]), origins: hash([siblingOrigin]) }],
+  ]);
+  const pairHolders: Parameters<typeof confirmPublishedFactProofs>[2] = [
+    ...holders,
+    [sibling, { header: siblingHeader, slotInputs: slots }],
+  ];
+  const readPair = (origins: typeof rows) => confirmPublishedFactProofs(pair, homes, pairHolders, async () => origins);
+  expect(await readPair([origin, siblingOrigin])).toEqual(new Set([id, sibling]));
+  expect(await readPair([siblingOrigin])).toEqual(new Set([sibling]));
+  expect(await readPair([origin, origin, siblingOrigin])).toEqual(new Set([sibling]));
 });
