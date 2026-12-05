@@ -40,3 +40,8 @@ export function assertCompleteSearch(body: unknown): void {
     throw new SearchUnavailableError('OpenSearch terminated early or has malformed termination metadata');
   }
 }
+
+/** A complete, unseeked response can prove that a full window has no raw suffix. */
+export function exactSearchWindow(total: unknown, returned: number): boolean {
+  return record(total) && total.relation === 'eq' && total.value === returned;
+}

@@ -80,7 +80,7 @@ import {
 import { compileFilter } from './filter.ts';
 import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
 import { compileText, TEXT_LIMITS, type TextNode } from './text.ts';
-import { assertCompleteSearch } from './complete-search.ts';
+import { assertCompleteSearch, exactSearchWindow } from './complete-search.ts';
 import {
   subjectIndexName,
   discoveryIndexName,
@@ -2724,6 +2724,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // Serving an admitted Book page uses the ranked response itself.
       // Diagnostic transports can measure the same retained PIT separately.
       const profile = !(servingPage && rankedBook && requiresBookRank(plan));
+      // A total includes earlier hits even with search_after. Only the original
+      // unseeked Book window can prove its complete extent from this count.
+      const countWindow = !profile && after === undefined;
       const sort =
         plan.sort === 'relevance'
           ? [{ _score: 'desc' }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }]
@@ -2740,7 +2743,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           size,
           sort,
           ...(profile && { profile: true }),
-          track_total_hits: false,
+          track_total_hits: countWindow ? size + 1 : false,
           ...(after === undefined ? {} : { search_after: after }),
         },
         {
@@ -2774,7 +2777,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }).hits;
       const measured = profile ? iteratorSteps(body) : response.measuredIteratorSteps;
       if (measured !== undefined) m.cost.engineIteratorSteps += measured;
-      return { queried: current, raw, exhausted: raw.length < size, total: undefined };
+      const exhausted = raw.length < size || (countWindow && exactSearchWindow(body.hits.total, raw.length));
+      return { queried: current, raw, exhausted, total: undefined };
     }
     if ('purpose' in plan) {
       validatePublicSuggestionInput(plan);

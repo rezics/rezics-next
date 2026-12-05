@@ -7,7 +7,7 @@ import { compileText } from './text.ts';
 import { compileMatchEvidence, readSubjectMatchEvidencePage } from './match-evidence.ts';
 import { prepareTerminalPostings, terminalMatchedHit, terminalProfileQuery } from './terminal-postings.ts';
 import { measurePublicFilterIteratorSteps } from './public-filter-consumer.ts';
-import { assertCompleteSearch } from './complete-search.ts';
+import { assertCompleteSearch, exactSearchWindow } from './complete-search.ts';
 import { discoveryNativeQuery } from './discovery-native-query.ts';
 import { readDiscoveryEngineResult } from './discovery-query.ts';
 import type { DiscoveryConsumerCaptureInput, DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
@@ -147,7 +147,7 @@ export async function prepareTerminalDiscoveryWindow(
       if (raw.some((hit) => hit._source.owner !== 'semantic')) return;
       // At the fetch limit, only a complete count of the mandatory posting can prove exhaustion.
       const total = response.body.hits.total;
-      if (rows.length === size && !(total?.relation === 'eq' && total.value === rows.length)) return;
+      if (rows.length === size && !exactSearchWindow(total, rows.length)) return;
       const selected = raw.flatMap((hit, index) =>
         terminalMatchedHit(hit).map((matched) => ({ row: rows[index]!, matched })),
       );
