@@ -575,11 +575,22 @@ function sourceFactory(
             if (terminalProof) frontier = page?.consumed ? page.id : (page?.previous_id ?? null);
             if (page && !page.consumed && frontier === page.previous_id)
               return { previous: page, frontier, replay: true as const };
+            if (frontier !== null && !page && !terminalProof) {
+              // A late admission can clear the receiving cursor. A retained
+              // row with a temporarily unavailable owner must still block reset.
+              budget.reserve(READ_BODY, wireBytes([barrier.accountId, frontier]));
+              const retained = await tx.query(
+                `SELECT 1 FROM semantic.erasure_source_page WHERE (route,account_id)=($1,$2)`,
+                [barrier.accountRoute, barrier.accountId],
+              );
+              if (!retained.rowCount) return { restart: true as const };
+            }
             if (frontier !== null && (!page || frontier !== page.id || !page.consumed)) return null;
             if (frontier === null && page) return null;
             return { previous: page, frontier, replay: false as const };
           });
           if (!selected) return pendingPage(budget);
+          if ('restart' in selected) return { status: 'restart', cost };
           if (terminalProof) input = { ...input, frontier: selected.frontier };
           const { previous } = selected;
           // Old transfers did not identify an origin. A current physical locator
