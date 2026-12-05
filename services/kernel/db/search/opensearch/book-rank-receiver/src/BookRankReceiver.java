@@ -472,11 +472,11 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         protected RestChannelConsumer prepareRequest(RestRequest request, NodeClient client) throws IOException {
             var authenticated = envelope(request, "search_signed");
             var permit = authenticated.fields();
-            requireKeys(permit, "boot", "id", "epoch", "slot", "index", "expires", "digest", "payload");
+            requireKeys(permit, "boot", "id", "epoch", "attempt", "index", "expires", "digest", "payload");
             String requestDigest = HEX.formatHex(digest(authenticated.claims()));
             String id = label(permit, "id");
             long epoch = positive(permit, "epoch");
-            int slot = bounded(permit, "slot", 0, 63);
+            String attempt = canonicalUuid(permit.get("attempt"));
             long expires = positive(permit, "expires");
             String index = index(permit);
             String raw = label(permit, "payload", 60_000);
@@ -516,7 +516,14 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
                 var shard = localPrimaries.get(indexUuid);
                 if (shard == null || !shard.shardId().getIndex().getName().equals(index) || !qualified(shard))
                     throw refuse("unqualified_live_reader", RestStatus.CONFLICT);
-                var lease = gate.admit(id, epoch, slot, expires, index, indexUuid, reader, System.currentTimeMillis());
+                var lease = gate.admit(id, epoch, attempt, expires, index, indexUuid, reader, System.currentTimeMillis());
+                if (lease == null) {
+                    try (var body = JsonXContent.contentBuilder()) {
+                        body.startObject().field("request", requestDigest).endObject();
+                        sendSigned(channel, "rank_capacity_receipt", body, RestStatus.TOO_MANY_REQUESTS);
+                    }
+                    return;
+                }
                 var downstream = new RestStatusToXContentListener<SearchResponse>(channel);
                 try (var ignored = context.stashContext()) {
                     context.putHeader(OPAQUE, lease.ingress);
@@ -599,7 +606,7 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
     }
     private static String canonicalUuid(Object value) {
         if (value instanceof String s && s.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")) return s;
-        throw refuse("malformed_winner_identity", RestStatus.BAD_REQUEST);
+        throw refuse("malformed_uuid", RestStatus.BAD_REQUEST);
     }
     private static String label(Map<String, Object> value, String field) { return label(value, field, 160); }
     private static String label(Map<String, Object> value, String field, int max) {
@@ -678,8 +685,15 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
         }
     }
     private void sendSigned(RestChannel channel, String kind, XContentBuilder body) throws IOException {
+        sendSigned(channel, kind, body, RestStatus.OK);
+    }
+    private void sendSigned(RestChannel channel, String kind, XContentBuilder body, RestStatus status) throws IOException {
         String claims = BytesReference.bytes(body).utf8ToString();
-        json(channel, Map.of("claims", claims, "mac", HEX.formatHex(signature(receiptKey, kind + "\n" + claims))));
+        try (var envelope = JsonXContent.contentBuilder()) {
+            envelope.startObject().field("claims", claims)
+                .field("mac", HEX.formatHex(signature(receiptKey, kind + "\n" + claims))).endObject();
+            channel.sendResponse(new BytesRestResponse(status, envelope));
+        }
     }
     private static void json(RestChannel channel, Map<String, Object> value) throws IOException {
         try (var body = JsonXContent.contentBuilder()) {

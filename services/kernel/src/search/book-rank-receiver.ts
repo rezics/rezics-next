@@ -1,8 +1,16 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { type OpenSearch, SearchUnavailableError } from './opensearch.ts';
+import { type OpenSearch, OpenSearchError, SearchUnavailableError } from './opensearch.ts';
 
 export type BookRankReceiverKeys = Readonly<{ request: Uint8Array; receipt: Uint8Array }>;
 export type BookRankReceiverContext = Readonly<{ deadline: number; signal?: AbortSignal | undefined }>;
+
+/** The receiver proved this operation never entered native ranking. */
+export class BookRankCapacityError extends Error {
+  constructor() {
+    super('Book rank capacity exhausted before dispatch');
+    this.name = 'BookRankCapacityError';
+  }
+}
 export type BookRankGrant = Readonly<{
   id: string;
   epoch: number;
@@ -27,7 +35,7 @@ type Capture = Readonly<{
   receipt: Readonly<{ claims: string; mac: string }>;
 }>;
 type RankPermit = Pick<BookRankGrant, 'boot' | 'id' | 'epoch' | 'index' | 'expires'> &
-  Readonly<{ slot: number; payload: string }>;
+  Readonly<{ attempt: string; payload: string }>;
 type SignedBookRankReceipt<Operation, Mode> = Readonly<{
   operation: Operation;
   mode: Mode;
@@ -57,6 +65,7 @@ export type BookRankReceiver = Readonly<{
     predecessorCapture: unknown,
     context: BookRankReceiverContext,
   ): Promise<SignedBookRankReceipt<'termination', 'drained'> | undefined>;
+  /** One signed operation. Retain the original grant and attempt after an uncertain response. */
   rank(permit: RankPermit, context: BookRankReceiverContext): Promise<unknown>;
 }>;
 
@@ -340,40 +349,52 @@ export function createBookRankReceiver(
         return;
       }
     },
-    async rank({ boot, id, epoch, index, slot, expires, payload }, context) {
+    async rank({ boot, id, epoch, index, attempt, expires, payload }, context) {
       const now = Date.now();
       if (
         !uuid.test(boot) ||
         !label(id) ||
         !bounded(epoch, 1) ||
         !indexName.test(index) ||
-        !bounded(slot, 0, 63) ||
+        typeof attempt !== 'string' ||
+        !uuid.test(attempt) ||
         !bounded(expires, now + 1, now + 15_000) ||
         !label(payload, 60_000)
       )
         throw new SearchUnavailableError();
       const digest = createHash('sha256').update(payload).digest('hex');
-      const envelope = sign('search_signed', { boot, id, epoch, index, slot, expires, payload, digest });
+      const envelope = sign('search_signed', { boot, id, epoch, index, attempt, expires, payload, digest });
       const requestDigest = createHash('sha256').update(envelope.claims).digest('hex');
       let verified = false;
-      const response = await engine.request('POST', prefix + 'search_signed', envelope, {
-        timeoutMs: timeLeft(context),
-        ...(context.signal && { signal: context.signal }),
-        maxResponseBytes: maxRankBytes,
-        verifySuccessfulResponse(headers, body) {
-          const expected = createHmac('sha256', receiptKey)
-            .update('rezics-book-rank-response-v1\n' + requestDigest + '\n200\n')
-            .update(body)
-            .digest();
-          if (
-            !body.length ||
-            body.length > maxRankBytes ||
-            !sameMac(expected, headers.get('x-rezics-book-rank-receipt'))
-          )
-            throw new SearchUnavailableError();
-          verified = true;
-        },
-      });
+      const response = await engine
+        .request('POST', prefix + 'search_signed', envelope, {
+          timeoutMs: timeLeft(context),
+          ...(context.signal && { signal: context.signal }),
+          maxResponseBytes: maxRankBytes,
+          verifySuccessfulResponse(headers, body) {
+            const expected = createHmac('sha256', receiptKey)
+              .update('rezics-book-rank-response-v1\n' + requestDigest + '\n200\n')
+              .update(body)
+              .digest();
+            if (
+              !body.length ||
+              body.length > maxRankBytes ||
+              !sameMac(expected, headers.get('x-rezics-book-rank-receipt'))
+            )
+              throw new SearchUnavailableError();
+            verified = true;
+          },
+        })
+        .catch((error: unknown) => {
+          if (error instanceof OpenSearchError && error.status === 429) {
+            const refusal = verifyEnvelope(error.body, 'rank_capacity_receipt')?.parsed;
+            if (fields(refusal, ['request']) && refusal.request === requestDigest) {
+              timeLeft(context);
+              throw new BookRankCapacityError();
+            }
+          }
+          throw error;
+        });
       timeLeft(context);
       if (!verified || response.status !== 200) throw new SearchUnavailableError();
       return response.body;

@@ -1,8 +1,9 @@
 package rezics.search;
 
-import java.util.BitSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.opensearch.OpenSearchStatusException;
 import org.opensearch.core.rest.RestStatus;
@@ -33,14 +34,14 @@ final class RankGrantGate {
     private Grant grant;
     private String fence;
     private boolean sealed = true;
-    private final BitSet spent = new BitSet();
+    private final Set<String> spent = new HashSet<>();
     private final Map<String, Lease> active = new HashMap<>();
 
     private State snapshot() {
         long readers = active.values().stream().filter(lease -> lease.readerOpen).count();
         long uncertain = active.values().stream().filter(lease -> lease.uncertain).count();
         return new State(sealed ? (active.isEmpty() ? "drained" : "pending") : "active",
-            spent.cardinality(), active.size(), (int) readers, 0, (int) uncertain);
+            spent.size(), active.size(), (int) readers, 0, (int) uncertain);
     }
 
     synchronized State activate(Grant next, long now, Runnable verifyScorer) {
@@ -80,7 +81,7 @@ final class RankGrantGate {
         return snapshot();
     }
 
-    synchronized Lease admit(String id, long epoch, int slot, long expires, String index,
+    synchronized Lease admit(String id, long epoch, String attempt, long expires, String index,
                              String indexUuid, String reader, long now) {
         own(id, epoch);
         if (sealed) throw refuse("grant_closed", RestStatus.CONFLICT);
@@ -91,11 +92,13 @@ final class RankGrantGate {
         if (expires <= now || expires > grant.expires() || expires - now > 15_000) {
             throw refuse("expired_permit", RestStatus.CONFLICT);
         }
-        if (slot < 0 || slot >= grant.slots() || spent.get(slot)) {
+        if (spent.contains(attempt)) {
             throw refuse("spent_or_outside_grant", RestStatus.TOO_MANY_REQUESTS);
         }
-        spent.set(slot);
-        if (active.size() >= grant.activeLimit()) throw refuse("active_limit", RestStatus.TOO_MANY_REQUESTS);
+        if (spent.size() >= grant.slots()) return null;
+        spent.add(attempt);
+        // An attempt refused at the concurrency limit still owns this charge.
+        if (active.size() >= grant.activeLimit()) return null;
         Lease lease = new Lease(grant);
         active.put(lease.ingress, lease);
         return lease;

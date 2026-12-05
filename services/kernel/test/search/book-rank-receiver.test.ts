@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { createBookRankReceiver, type BookRankGrant } from '../../src/search/book-rank-receiver.ts';
-import { createOpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import {
+  BookRankCapacityError,
+  createBookRankReceiver,
+  type BookRankGrant,
+} from '../../src/search/book-rank-receiver.ts';
+import { createOpenSearch, OpenSearchError, SearchUnavailableError } from '../../src/search/opensearch.ts';
 
 const keys = { request: Buffer.alloc(32, 1), receipt: Buffer.alloc(32, 2) };
 const target = { index: 'books-discovery-g1', indexUuid: 'physical-1' };
@@ -206,7 +210,7 @@ test('the rank receipt authenticates the original request and native UTF-8 bytes
     id: randomUUID(),
     epoch: 1,
     index: target.index,
-    slot: 0,
+    attempt: randomUUID(),
     expires: Date.now() + 14000,
     payload: '{"query":{"match_all":{}}}',
   };
@@ -220,7 +224,7 @@ test('the rank receipt authenticates the original request and native UTF-8 bytes
       const { claims, fields } = await requestClaims(request, 'search_signed');
       expect(fields).toEqual({ ...permit, digest: createHash('sha256').update(permit.payload).digest('hex') });
       const requestDigest = createHash('sha256')
-        .update(mode === 'cross-request' ? JSON.stringify({ ...fields, slot: 1 }) : claims)
+        .update(mode === 'cross-request' ? JSON.stringify({ ...fields, attempt: randomUUID() }) : claims)
         .digest('hex');
       const body = mode === 'oversize' ? JSON.stringify({ padding: 'x'.repeat(128 * 1024) }) : extent;
       const mac = createHmac('sha256', mode === 'wrong-key' ? keys.request : keys.receipt)
@@ -238,6 +242,9 @@ test('the rank receipt authenticates the original request and native UTF-8 bytes
     expect(() => createBookRankReceiver(engine, { ...keys, receipt: keys.request })).toThrow(TypeError);
     expect(() => createBookRankReceiver(engine, { ...keys, request: Buffer.alloc(31) })).toThrow(TypeError);
     const client = createBookRankReceiver(engine, keys);
+    for (const attempt of ['', '0', permit.attempt.toUpperCase(), permit.attempt + '\n']) {
+      await expect(client.rank({ ...permit, attempt }, context())).rejects.toBeInstanceOf(SearchUnavailableError);
+    }
     expect(await client.rank(permit, context())).toEqual({
       hits: [
         { id: '書', version: '9007199254740993' },
@@ -256,6 +263,44 @@ test('the rank receipt authenticates the original request and native UTF-8 bytes
       keys,
     );
     await expect(unsigned.rank(permit, context())).rejects.toBeInstanceOf(SearchUnavailableError);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test('only a capacity refusal signed for the exact attempt can authorize fallback', async () => {
+  const permit = {
+    boot,
+    id: randomUUID(),
+    epoch: 1,
+    index: target.index,
+    attempt: randomUUID(),
+    expires: Date.now() + 14000,
+    payload: '{"query":{"match_all":{}}}',
+  };
+  let mode: 'valid' | 'cross-request' | 'wrong-key' | 'unsigned' | 'wrong-status' = 'valid';
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const original = await requestClaims(request, 'search_signed');
+      const wire =
+        mode === 'cross-request' ? JSON.stringify({ ...original.fields, attempt: randomUUID() }) : original.claims;
+      const claims = JSON.stringify({ request: createHash('sha256').update(wire).digest('hex') });
+      const mac = createHmac('sha256', mode === 'wrong-key' ? keys.request : keys.receipt)
+        .update('rank_capacity_receipt\n' + claims)
+        .digest('hex');
+      return Response.json(mode === 'unsigned' ? { error: { reason: 'spent_or_outside_grant' } } : { claims, mac }, {
+        status: mode === 'wrong-status' ? 409 : 429,
+      });
+    },
+  });
+  try {
+    const client = createBookRankReceiver(createOpenSearch(server.url.href), keys);
+    await expect(client.rank(permit, context())).rejects.toBeInstanceOf(BookRankCapacityError);
+    for (mode of ['cross-request', 'wrong-key', 'unsigned', 'wrong-status'] as const) {
+      await expect(client.rank(permit, context())).rejects.toBeInstanceOf(OpenSearchError);
+    }
   } finally {
     server.stop(true);
   }

@@ -2291,11 +2291,16 @@ It registers its native interfaces only when the engine process receives distinc
 `REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new
 receiver boot. Changing those keys requires a new process and grants bound to that boot.
 The receiver qualifies one started local primary with no replicas and concurrent segment search disabled.
-It binds each grant to an actual scoring reader and consumes the grant slot before dispatch. Ordinary
+It binds each grant to an actual scoring reader and consumes one signed attempt UUID before dispatch.
+Concurrent Search processes can use the same grant. The receiver remembers at most the grant's slot
+count and refuses an already consumed UUID, including after a lost HTTP response. Ordinary
 OpenSearch query parsing refuses both internal guard builders. The signed rank endpoint returns a receipt
 over the exact admitted request and native response bytes. Authenticated fencing reports drain for the
 original grant and its reader leases. Search still owns the current Source and disclosure proofs, durable
 window adoption, and retirement of the published entitlement.
+A fresh attempt rejected at the slot or concurrency limit receives a signed capacity receipt for that
+exact request. It authorizes ordinary Search fallback before native dispatch. A replay of a consumed
+attempt or an unverified error supplies no such authority.
 
 The Book rank grant ledger binds a reservation to the published Book copy, current writer revision,
 scoring reader and receiver boot. Issuance is ordered with Access erasure and late-item writes. The
