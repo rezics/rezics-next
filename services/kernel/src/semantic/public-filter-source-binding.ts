@@ -1878,8 +1878,8 @@ export function createNativePublicFilterSourceBinding(
           },
         ];
       }
-      // Reserve the maximum bounded seek work before dispatch and refund the
-      // homes skipped by the recursive query on success.
+      // Reserve the full home span before dispatch. Only the prefix up to the
+      // first key participates in the receipt.
       cost.inputKeys += limit;
       const rows = await nativeSourceQuery(db, repairSourceScan, {
         partition_no: state.partition,
@@ -2646,7 +2646,6 @@ export function createNativePublicFilterSourceBinding(
     });
     if (rows.length < 1 || rows.length > limit) throw new BindingError('binding_mismatch');
     cost.inputKeys -= (limit - rows.length) * arms;
-    let candidateCount = 0;
     for (const [index, row] of rows.entries()) {
       const home = state.partition + index;
       const count = row.candidate_count === null ? 0 : Number(row.candidate_count);
@@ -2671,19 +2670,28 @@ export function createNativePublicFilterSourceBinding(
           candidate.length !== 2 ||
           !Number.isInteger(candidate[0]) ||
           candidate[0] < home * 16 ||
-          candidate[0] >= (home + 1) * 16 ||
+          candidate[0] >= (through + 1) * 16 ||
           typeof candidate[1] !== 'string' ||
           !uuid.test(candidate[1])
         )
           throw new BindingError('binding_mismatch');
       }
-      if (count > 0 && (keys[0][0] !== row.route || keys[0][1] !== row.account_id))
-        throw new BindingError('binding_mismatch');
       if (index === 0 && state.epoch !== null && state.epoch !== row.epoch)
         throw new BindingError('configuration_changed');
-      candidateCount = count;
+      if (count > 0) {
+        const homeEnd = (home + 1) * 16;
+        if (keys[0][0] >= homeEnd || keys[0][0] !== row.route || keys[0][1] !== row.account_id)
+          throw new BindingError('binding_mismatch');
+        // The SQL meter counts aggregate home rows and all raw bytes.
+        cost.rows += count;
+        cost.dependencyPoints += count;
+        cost.candidates += count;
+        // Only the first occupied home's keys belong to the replayed receipt.
+        const homeKeys = keys.filter(([route]) => route < homeEnd);
+        if (homeKeys.length < count)
+          rows[index] = { ...row, candidate_count: homeKeys.length, candidate_keys: homeKeys };
+      }
     }
-    cost.candidates += candidateCount;
     const last = rows.at(-1)!;
     const key = last.route === null ? undefined : { route: last.route, id: last.account_id! };
     const positioned: RepairState = {
