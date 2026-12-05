@@ -319,6 +319,19 @@ export async function prepareSummaryDecisions(deps: {
     return allowed;
   };
 }
+/** Use a prepared actor/action on each native read batch from one summary snapshot. */
+function authorizeSummarySnapshot(decide: SubjectSummaryBatchAuthorizer): SummaryAuthorize {
+  const batches = new Map<readonly string[], ReturnType<typeof decide>>();
+  return async (client, id, batch) => {
+    let reading = batches.get(batch);
+    if (!reading) {
+      reading = decide(client, batch);
+      batches.set(batch, reading);
+    }
+    return (await reading).get(id) === true;
+  };
+}
+
 type SummarySources = readonly Readonly<{ partition: number; epoch: number; position: bigint }>[];
 export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
@@ -579,7 +592,6 @@ async function readBookPageSummaries(
         requireAccessDeadline(deps.deadline);
         const active = await ports.readActiveRelease(client);
         if (!active) return false;
-        const batches = new Map<readonly string[], ReturnType<typeof decide>>();
         const currentPage: BookPageSelection = { limit };
         const current = await projectSummaries(
           ports,
@@ -590,14 +602,7 @@ async function readBookPageSummaries(
             ...(deps.maySeeCover ? { maySeeCover: deps.maySeeCover } : {}),
             client,
             release: active.release,
-            async authorize(client, id, batch) {
-              let reading = batches.get(batch);
-              if (!reading) {
-                reading = decide(client, batch);
-                batches.set(batch, reading);
-              }
-              return (await reading).get(id) === true;
-            },
+            authorize: authorizeSummarySnapshot(decide),
           },
           originals,
           requested,
@@ -830,11 +835,21 @@ async function readSummaryBatch(
   // An already-owned snapshot can use previously prepared checks, but must never
   // acquire preparation evidence through another same-pool checkout.
   if (owned && prepare) throw new AccessUnavailableError('contention');
+  const guestBook =
+    !owned &&
+    (bookPage !== undefined || observeBookSummaries !== undefined) &&
+    'access' in deps &&
+    deps.actor.kind === 'anonymous' &&
+    canBatchSummaryDecisions(deps);
+  // A Book representative found in this snapshot can use the same prepared actor/action.
+  // Its own native permission decision must still execute on this snapshot.
+  const decideBook = guestBook ? await prepareSummaryDecisions({ ...deps, deadline }) : undefined;
+  const preparePlan = decideBook ? undefined : prepare;
   let plan: Map<string, string> | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     requireAccessDeadline(deadline);
     const planned = [...new Set(plan?.values() ?? [])].filter((id) => !results.has(id));
-    const ready = prepare ? await prepare([[...results.keys()], planned]) : authorize;
+    const ready = preparePlan ? await preparePlan([[...results.keys()], planned]) : authorize;
     try {
       return await withReadTransaction(
         deps.pool,
@@ -851,13 +866,7 @@ async function readSummaryBatch(
             return results;
           }
           const release = 'access' in deps ? active!.release : deps.release;
-          const bookOpening =
-            (bookPage || observeBookSummaries) &&
-            active &&
-            !owned &&
-            'access' in deps &&
-            deps.actor.kind === 'anonymous' &&
-            canBatchSummaryDecisions(deps);
+          const bookOpening = guestBook && active;
           const summaries = await projectSummaries(
             ports,
             {
@@ -866,13 +875,13 @@ async function readSummaryBatch(
               ...(deps.maySeeCover ? { maySeeCover: deps.maySeeCover } : {}),
               client,
               release,
-              authorize: ready,
+              authorize: decideBook ? authorizeSummarySnapshot(decideBook) : ready,
               deadline,
             },
             [...results.keys()],
             languages,
             plan,
-            Boolean(prepare),
+            Boolean(preparePlan),
             'access' in deps,
             observe,
             labelLanguages,

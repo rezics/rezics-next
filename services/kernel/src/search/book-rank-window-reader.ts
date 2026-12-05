@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { walkDiscoveryFilter, type NumericFilterRange } from '@rezics/filter';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
@@ -323,9 +322,15 @@ export function createBookRankWindowReader(
       async finish(check) {
         await withBoundedReadOnlyTransaction(pool, deadline, async (client) => {
           const rankCurrent = resume
-            ? confirmedCut &&
-              isDeepStrictEqual(await readCurrentBookRankWindow(client, resume, deadline), saved) &&
-              (await bookRankWindowCutCurrent(client, consumer, requestCapture, confirmedCut))
+            ? saved &&
+              confirmedCut &&
+              (await bookRankWindowCutCurrent(client, {
+                cursor: resume,
+                window: saved,
+                capture: requestCapture,
+                current: confirmedCut,
+                deadline,
+              }))
             : await bookRankGrantCurrentForDisclosure(client, grant, grant.erasureRevision);
           if (!rankCurrent) throw new ProblemError('search_restart_required');
           const {

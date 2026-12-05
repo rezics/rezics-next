@@ -244,19 +244,67 @@ export async function readBookRankWindowHits(client: PoolClient, cursor: BookRan
   return hits;
 }
 
-/** Close against the exact copy cut observed when classifying this request's changed candidates. */
+/** Recheck mutable custody and the compared cut on the same snapshot as the original Source parent. */
 export async function bookRankWindowCutCurrent(
   client: PoolClient,
-  consumer: Consumer,
-  capture: string,
-  current: Readonly<Record<string, unknown>>,
+  {
+    cursor,
+    window,
+    capture,
+    current,
+    deadline,
+  }: Readonly<{
+    cursor: BookRankWindowCursor;
+    window: SavedWindow;
+    capture: string;
+    current: Readonly<Record<string, unknown>>;
+    deadline: number;
+  }>,
 ): Promise<boolean> {
-  const result = await client.query<{ matched: boolean }>(
-    `SELECT CASE WHEN ($5::jsonb->>'scope')::boolean IS TRUE
-      THEN search.discovery_book_rank_registered_cut($1,$2,$3,$4)
-      ELSE search.discovery_book_rank_copy_cut($1,$2)
-    END=$5::jsonb AS matched`,
-    [consumer.physicalTarget, consumer.incarnation, encode(consumer), capture, JSON.stringify(current)],
+  const { queried, execution } = cursor;
+  const { consumer, snapshot } = queried;
+  if (snapshot.kind !== 'prepared') return false;
+  // The opening validated the immutable grant. The caller's Source parent proof
+  // revalidates the registration and target on this same disclosure snapshot.
+  const result = await client.query(
+    `SELECT 1 FROM search.book_rank_window w
+     JOIN search.public_filter_observation o USING (partition_no,observation)
+     JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
+       (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
+     JOIN search.book_rank_admission a ON a.singleton AND a.erasure_revision=$9
+     JOIN search.generation_publication_lock writer
+       ON (writer.physical_target,writer.revision)=($10,$11)
+     WHERE (w.partition_no,w.observation,w.grant_id,w.attempt)=(0,$1,$2,$3)
+       AND (w.request_digest,w.parent_digest,w.raw_digest,w.raw_count)=($4,$5,$6,$7)
+       AND (o.registration,o.prepared_build,o.prepared_generation,o.queried)=($8,$12,1,$13)
+       AND o.expires_at>greatest($14::bigint,floor(extract(epoch FROM clock_timestamp())*1000)::bigint)
+       AND o.state='open' AND o.consumer_bootstrap IS NULL
+       AND p.state='active' AND p.segment_state='complete' AND p.population_job IS NULL
+       AND p.raw_exhausted AND (p.raw_count,p.output_count)=(w.raw_count,w.raw_count)
+       AND CASE WHEN $18::jsonb @> '{"scope":true}'::jsonb
+         THEN search.discovery_book_rank_registered_cut($10,$15,$16,$17)
+         ELSE search.discovery_book_rank_copy_cut($10,$15)
+       END=$18::jsonb`,
+    [
+      snapshot.observation,
+      window.id,
+      window.attempt,
+      window.requestDigest,
+      window.parentDigest,
+      window.rawDigest,
+      window.rawCount,
+      window.registration,
+      window.erasureRevision,
+      consumer.physicalTarget,
+      window.writerRevision,
+      execution,
+      encode(queried),
+      Math.ceil(deadline),
+      consumer.incarnation,
+      encode(consumer),
+      capture,
+      JSON.stringify(current),
+    ],
   );
-  return result.rows[0]?.matched === true;
+  return result.rowCount === 1;
 }

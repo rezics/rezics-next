@@ -326,6 +326,8 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     await tx.query('BEGIN');
     const stable = await delta();
     expect(stable.status).toBe('stable');
+    const disclosure = (current: Readonly<Record<string, unknown>>) =>
+      bookRankWindowCutCurrent(tx, { cursor, window: saved!, capture: requestCapture, current, ...turn() });
     const outside = { id: newId(accountRoute), route: accountRoute, kind: 'schema:Book' };
     const edit = {
       deleted: false,
@@ -345,15 +347,15 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     );
     const settled = await delta();
     if (settled.status !== 'disjoint') throw new Error('Settled disjoint Book was unproven');
-    expect(await bookRankWindowCutCurrent(tx, consumer, requestCapture, settled.cuts.current)).toBe(true);
+    expect(await disclosure(settled.cuts.current)).toBe(true);
     expect(
       (await retainDiscoveryCopyIntent(tx, outside, target, { ...edit, position: 2n, revision: 2n }))?.retained,
     ).toBe(true);
     const pendingDelta = await delta();
     if (pendingDelta.status !== 'disjoint') throw new Error('Known disjoint Book edit was unproven');
     expect(pendingDelta.cuts.current.scope).toBe(true);
-    expect(await bookRankWindowCutCurrent(tx, consumer, requestCapture, settled.cuts.current)).toBe(false);
-    expect(await bookRankWindowCutCurrent(tx, consumer, requestCapture, pendingDelta.cuts.current)).toBe(true);
+    expect(await disclosure(settled.cuts.current)).toBe(false);
+    expect(await disclosure(pendingDelta.cuts.current)).toBe(true);
     await tx.query('ROLLBACK');
 
     const expiry = {
