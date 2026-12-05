@@ -8,6 +8,7 @@ import { createPublicFilterCustody } from '../../src/search/public-filter-custod
 import {
   bookReservedWindowDispatch,
   closeExhaustedBookFirstWindow,
+  completeBookContinuationWindow,
   completeStableBookFirstWindow,
   sealExhaustedBookFirstWindow,
   singlePageControls,
@@ -852,6 +853,51 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         )
       ).rows[0];
     const reservedFirstWindow = await state();
+    await q('SAVEPOINT book_continuation_completion');
+    const window = encode({ raw: [], parent: null, consumed: 0, rounds: 1, charged: 0, exhausted: true });
+    const completeContinuation = (previous: string, child = execution, observation = page.obs) =>
+      q(
+        completeBookContinuationWindow.text,
+        0,
+        page.pageId,
+        child,
+        payload,
+        window,
+        3,
+        'fixture',
+        0,
+        observation,
+        previous,
+        'completed',
+        page.obs,
+      );
+    const completionState = async () =>
+      (
+        await q(
+          `SELECT p.pending,p.tail,p.charged,o.consumer_work,e.page_status,e.consumer_window
+         FROM search.public_filter_coverage_page p
+         JOIN search.public_filter_observation o USING(partition_no,observation)
+         JOIN search.public_filter_execution e USING(partition_no,observation)
+         WHERE p.id=$1 AND e.id=$2`,
+          page.pageId,
+          execution,
+        )
+      ).rows[0];
+    assert.equal((await completeContinuation('reserved', uid())).rowCount, 0);
+    assert.equal((await completeContinuation('reserved', execution, `0:${uid()}`)).rowCount, 0);
+    assert.deepEqual(await state(), reservedFirstWindow);
+    assert.deepEqual((await completeContinuation('stale')).rows, [{ id: page.pageId, saved: false, owner_busy: false }]);
+    const completed = { pending: null, tail: execution, charged: 0, page_status: 'complete', consumer_window: window };
+    assert.deepEqual(await completionState(), { ...completed, consumer_work: 'reserved' });
+    assert.equal((await completeContinuation('reserved')).rowCount, 0);
+    assert.deepEqual(await completionState(), { ...completed, consumer_work: 'reserved' });
+    await q('ROLLBACK TO book_continuation_completion');
+    assert.deepEqual((await completeContinuation('reserved')).rows, [
+      { id: page.pageId, saved: true, owner_busy: false },
+    ]);
+    assert.deepEqual(await completionState(), { ...completed, consumer_work: 'completed' });
+    await q('ROLLBACK TO book_continuation_completion');
+    await q('RELEASE book_continuation_completion');
     assert.equal((await finish(1)).rowCount, 0);
     await q('SAVEPOINT moved_pending_rank');
     await q(

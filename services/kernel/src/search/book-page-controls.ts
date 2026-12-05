@@ -38,10 +38,11 @@ const completeColumns = {
   work: 'text',
   raw: 'integer',
 };
-const completeExecution = `, locked AS MATERIALIZED (
-      SELECT i.*,p.observation FROM input i JOIN search.public_filter_coverage_page p
+const completeExecution = (source: 'input' | 'owned' = 'input') => `, locked AS MATERIALIZED (
+      SELECT i.*,p.observation FROM ${source} i JOIN search.public_filter_coverage_page p
         ON (p.partition_no,p.id)=(i.home,i.page)
-      WHERE p.state='open' AND p.pending=i.execution FOR UPDATE OF p), completed AS (
+      WHERE p.state='open' AND p.pending=i.execution${source === 'owned' ? ' AND p.observation=i.target_observation' : ''}
+      FOR UPDATE OF p), completed AS (
       UPDATE search.public_filter_execution e SET execution=i.payload,consumer_window=i.raw_window,page_status='complete',page_raw=i.raw
       FROM locked i WHERE (e.partition_no,e.observation,e.id)=(i.home,i.observation,i.execution)
         AND e.page_id=i.page AND e.page_status='dispatched' AND e.consumer_window IS NULL
@@ -258,10 +259,10 @@ export const pageControls = {
       JOIN input i ON (i.home,i.page)=(p.partition_no,p.id)
     WHERE CASE WHEN i.engine THEN search.fence_reserved_page(p.partition_no,p.observation,p.execution,p.id) ELSE true END`,
   ),
-  complete: control(completeColumns, `${completeExecution}) ${advanceTail} RETURNING p.id`),
+  complete: control(completeColumns, `${completeExecution()}) ${advanceTail} RETURNING p.id`),
   completeFirstWindow: control(
     completeFirstColumns,
-    `${completeExecution},e.consumer_window IS NOT NULL AND e.page_status='complete' AS ready), finished AS (
+    `${completeExecution()},e.consumer_window IS NOT NULL AND e.page_status='complete' AS ready), finished AS (
       ${advanceTail} RETURNING p.partition_no,p.id,p.observation
     )${saveFirstWindow} SELECT f.id,r.id IS NOT NULL AS saved FROM finished f LEFT JOIN released r USING(id)`,
   ),
@@ -319,6 +320,29 @@ export const pageControls = {
     SELECT page,book_bound,book_replaced,rank_matches IS FALSE,strict_unavailable,NULL,NULL,NULL FROM ranked
       WHERE NOT book_bound OR rank_matches IS FALSE`,
   ),
+};
+
+export const completeBookContinuationWindow = {
+  name: 'search_page_completeBookContinuation_1_v1',
+  text: control(
+    { ...completeColumns, target_observation: 'text', previous: 'text', next_work: 'text', bootstrap: 'text' },
+    // Retirement locks the observation before its page and execution in the same order.
+    `, owned AS MATERIALIZED (
+      SELECT i.* FROM input i JOIN search.public_filter_observation o
+        ON (o.partition_no,o.observation)=(i.home,i.target_observation) FOR NO KEY UPDATE OF o SKIP LOCKED
+    )${completeExecution('owned')}), finished AS (
+      ${advanceTail} RETURNING p.partition_no,p.id,p.observation
+    ), saved AS (
+      UPDATE search.public_filter_observation o SET consumer_work=i.next_work,consumer_bootstrap=i.bootstrap
+      FROM finished f JOIN input i ON (i.home,i.page,i.target_observation)=(f.partition_no,f.id,f.observation)
+      WHERE (o.partition_no,o.observation)=(f.partition_no,f.observation) AND o.state='open'
+        AND o.consumer_work IS NOT DISTINCT FROM i.previous RETURNING f.id
+    ) SELECT f.id,s.id IS NOT NULL AS saved,false AS owner_busy FROM finished f LEFT JOIN saved s USING(id)
+    UNION ALL SELECT i.page,false,true FROM input i WHERE NOT EXISTS (SELECT FROM owned)
+      AND EXISTS (SELECT FROM search.public_filter_coverage_page p
+        WHERE (p.partition_no,p.id,p.observation,p.pending)=(i.home,i.page,i.target_observation,i.execution)
+          AND p.state='open')`,
+  )(1),
 };
 
 function stableBookFirstWindow(exhausted: boolean) {

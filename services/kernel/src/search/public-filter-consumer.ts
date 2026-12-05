@@ -36,6 +36,7 @@ import {
   bookReservedWindowDispatch,
   bookTargetBinding,
   closeExhaustedBookFirstWindow,
+  completeBookContinuationWindow,
   completeStableBookFirstWindow,
   pageControls,
   sealExhaustedBookFirstWindow,
@@ -1953,6 +1954,51 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     completedPage(page, completion);
     // A missing claim or stale work cannot undo the completed, paid execution or grant a continuation.
     if (firstWindow && !completed.saved) throw new ConsumerFailure('source_pending');
+  }
+  async function completeBookContinuation(
+    page: Page,
+    completion: WindowCompletion,
+    work: ConsumerWork,
+    previous: string,
+  ) {
+    const observation = page.queried!.snapshot.observation;
+    const before = { ...page.m.cost };
+    const fundedBefore = page.m.fundedStatements;
+    try {
+      const encoded = boundedWork(work);
+      const completed = (
+        await pageSql<ControlRow & { owner_busy: boolean }>(
+          page,
+          { points: 7, keys: 14, writes: 3 },
+          completeBookContinuationWindow,
+          () => [
+            ...completionValues(page, completion, encodePageWork(page.m.cost)),
+            observation,
+            previous,
+            encoded,
+            work.bootstrap.id,
+          ],
+        )
+      ).rows[0];
+      if (completed?.id !== page.id) throw new ConsumerFailure('observation_lost');
+      if (completed.owner_busy) {
+        // Complete the paid child before the ordinary save can wait for the observation.
+        await completePage(page, completion);
+        return await save(work, previous, false, page.m, page, 'saveWindow');
+      }
+      completedPage(page, completion);
+      // A stale work pointer still leaves the paid result complete.
+      if (!completed.saved) throw new LostWorkUpdate();
+      return encoded;
+    } catch (error) {
+      // Keep the paid result when the larger statement cannot be funded.
+      if (page.tail !== completion.execution) {
+        // The exact pending child is a one-shot completion CAS, including after a lost reply.
+        if (page.m.fundedStatements === fundedBefore) Object.assign(page.m.cost, before);
+        await completePage(page, completion).catch(() => {});
+      }
+      throw error;
+    }
   }
   async function completeDeferredBookWindow(page: Page) {
     const window = page.deferredBookWindow;
@@ -5008,6 +5054,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
             throw error;
           }
+        } else if (page.bookRankContinuation && cut.bookRequest && publishedBookWindow) {
+          completedWork = await completeBookContinuation(page, completion, work, encoded);
         } else {
           await completePage(page, completion);
         }

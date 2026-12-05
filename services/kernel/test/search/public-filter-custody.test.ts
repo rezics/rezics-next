@@ -1,10 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
 import { drainReleasedPublicationPit } from '../../src/search/publication-proof-copy.ts';
 import { encodePageWork, tree } from '../../src/search/public-filter-codec.ts';
-import { pageControls } from '../../src/search/book-page-controls.ts';
+import { completeBookContinuationWindow, pageControls } from '../../src/search/book-page-controls.ts';
 import { readPopulationTerminals } from '../../src/search/public-filter-preparation-segment.ts';
 import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, type NativeReadQueryConfig } from '../../src/database/pool.ts';
 import { claimDuePublicClose, readPublicClose, retainPublicClose } from '../../src/search/public-preparation-store.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import {
@@ -1594,6 +1594,26 @@ test('a committed native page reservation grants one external dispatch only afte
       ).rejects.toThrow('Native page work cannot refund reservations');
       expect((await conn.query(pageControls.reserve(1), params)).rowCount).toBe(0);
       expect((await read()).rows).toEqual([{ charged: 20, page_engine_started: scenario === 'engine' }]);
+      if (scenario === 'engine') {
+        await conn.query('BEGIN');
+        await conn.query(
+          'SELECT observation FROM search.public_filter_observation WHERE (partition_no,observation)=(7,$1) FOR UPDATE',
+          [obs],
+        );
+        const result = [7, page, execution, '{}', '{"raw":[]}', 20, compactWork, 0];
+        const combined: NativeReadQueryConfig = {
+          ...completeBookContinuationWindow,
+          values: [...result, obs, 'funded', 'completed', obs],
+          query_timeout: 2_000,
+        };
+        const busy = await pool.query(combined);
+        expect(busy.rows).toEqual([{ id: page, saved: false, owner_busy: true }]);
+        const child: NativeReadQueryConfig = { text: pageControls.complete(1), values: result, query_timeout: 2_000 };
+        const completed = await pool.query(child);
+        expect(completed.rows).toEqual([{ id: page }]);
+        expect((await read()).rows).toEqual([{ charged: 0, page_engine_started: true }]);
+        await conn.query('ROLLBACK');
+      }
     } finally {
       await conn.query('ROLLBACK');
       conn.release();
