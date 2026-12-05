@@ -30,6 +30,12 @@ binding AS MATERIALIZED (
     WHERE (o.partition_no,o.observation)=(0,i.observation) LIMIT 1
   ) o ON true
   JOIN LATERAL (
+    SELECT b.* FROM semantic.public_filter_bootstrap b
+    WHERE b.partition_no=0 AND b.bootstrap=
+      CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END LIMIT 1
+  ) b ON true
+  /* semantic.population-owner-binding */
+  JOIN LATERAL (
     SELECT r.* FROM search.public_filter_registration r
     WHERE (r.partition_no,r.id)=(o.partition_no,o.registration) LIMIT 1
   ) r ON true
@@ -37,11 +43,6 @@ binding AS MATERIALIZED (
     SELECT t.* FROM search.public_filter_target t
     WHERE (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target) LIMIT 1
   ) t ON true
-  JOIN LATERAL (
-    SELECT b.* FROM semantic.public_filter_bootstrap b
-    WHERE b.partition_no=0 AND b.bootstrap=
-      CASE WHEN o.consumer_bootstrap ~ '^0:[0-9a-f-]{36}$' THEN substr(o.consumer_bootstrap,3)::uuid END LIMIT 1
-  ) b ON true
   JOIN LATERAL (
     SELECT d.* FROM semantic.public_filter_read_definition d
     WHERE (d.partition_no,d.read_definition)=(b.partition_no,b.read_definition) LIMIT 1
@@ -66,6 +67,7 @@ binding AS MATERIALIZED (
     ) proof WHERE b.coverage_publication IS NOT NULL AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
     /* semantic.end-attached-coverage */
   ) attached ON true
+  /* semantic.end-population-owner-binding */
   CROSS JOIN LATERAL (
     SELECT d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
       || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)

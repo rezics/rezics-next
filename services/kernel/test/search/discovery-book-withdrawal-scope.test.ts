@@ -997,6 +997,37 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal(ordinaryFinal.status, 'observed');
     const finishedState = await state();
     await q('ROLLBACK TO named_final_authority');
+
+    const readSettledOwner = () =>
+      q(
+        'SELECT * FROM semantic.discovery_book_original_binding($1,$2,$3,$4,$5)',
+        physicalTarget,
+        target.uuid,
+        registration,
+        namedId,
+        parent,
+      );
+    const assertVisitorWithheld = async () => {
+      assert.equal((await readSettledOwner()).rowCount, 1);
+      assert.equal((await finishSealedPage({ ...page.shared.start })).status, 'unready');
+      assert.equal((await finishSealedPage()).status, 'unready');
+      assert.deepEqual(await state(), sealedState);
+      await q('ROLLBACK TO named_final_authority');
+    };
+    // The parent can remain settled while the exact visitor or its route changes.
+    await q(
+      'UPDATE semantic.public_filter_bootstrap SET owner_epoch=owner_epoch+1 WHERE (partition_no,bootstrap)=(0,$1)',
+      page.obs.slice(2),
+    );
+    await assertVisitorWithheld();
+    await q(
+      'UPDATE semantic.public_filter_source SET route_digest=$1 WHERE (partition_no,source_id,configuration)=(0,$2,$3)',
+      'different-route-digest',
+      source,
+      configuration,
+    );
+    await assertVisitorWithheld();
+
     assert.equal(
       (
         await q(

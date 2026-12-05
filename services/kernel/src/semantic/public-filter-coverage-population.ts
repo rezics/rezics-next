@@ -197,13 +197,35 @@ const cleanStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankProof,
   cleanDiscoveryPopulation,
 );
+const populationOwnerBinding =
+  /\/\* semantic\.population-owner-binding \*\/[\s\S]*?\/\* semantic\.end-population-owner-binding \*\//;
+// The settled original binds these owners on FINAL's snapshot. The named
+// visitor still supplies its own bootstrap, observation, start and tail.
+const namedBookOwnerBinding = `JOIN LATERAL semantic.discovery_book_original_binding(
+    i.physical_target,i.incarnation,o.registration,b.read_definition,b.coverage_publication
+  ) attached ON b.book_request_capture IS NOT NULL
+  CROSS JOIN LATERAL (
+    SELECT attached.registration AS id,attached.consumer,attached.registered_definition AS definition,
+      i.physical_target,attached.generation AS coverage_generation
+  ) r
+  CROSS JOIN LATERAL (SELECT i.incarnation) t
+  CROSS JOIN LATERAL (
+    SELECT attached.release_digest,attached.capture,attached.dependency_keys,attached.coverage_keys
+  ) d
+  CROSS JOIN LATERAL (SELECT attached.source_id,attached.configuration,attached.owner_epoch,attached.route_digest) s
+  CROSS JOIN LATERAL (SELECT attached.owner_epoch AS epoch) p`;
 const namedStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
   // Use the clock of the same preparation that proved the original tail.
   namedDiscoveryPopulation
     .replace('c.legacy_population_clock,', 'attached.legacy_population_clock,')
-    .replace(populationOriginal, ''),
+    .replace(populationOriginal, '')
+    .replace(populationOwnerBinding, namedBookOwnerBinding)
+    .replace(
+      "AND r.state='active' AND r.consumer=i.consumer AND r.physical_target=i.physical_target AND t.incarnation=i.incarnation",
+      'AND r.consumer=i.consumer',
+    ),
 );
 const cleanDiscoveryResumes = new WeakMap<
   PublicFilterConsumerContext,
@@ -886,7 +908,7 @@ async function readPopulations(
               ? stableBook
                 ? cleanStableBook
                   ? namedStableBook
-                    ? 'semantic_privacy_discovery_named_book_final_v2'
+                    ? 'semantic_privacy_discovery_named_book_final_v3'
                     : 'semantic_privacy_discovery_clean_book_final_v1'
                   : 'semantic_privacy_discovery_stable_book_final_v2'
                 : `semantic_privacy_discovery_${role}_v${final ? 16 : 11}`
