@@ -908,6 +908,65 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal(ordinaryFinal.status, 'observed');
     const finishedState = await state();
     await q('ROLLBACK TO named_final_authority');
+    assert.equal(
+      (
+        await q(
+          'DELETE FROM search.public_filter_coverage_baseline WHERE (partition_no,registration,bootstrap,source_home)=(0,$1,$2,4095)',
+          registration,
+          parent,
+        )
+      ).rowCount,
+      1,
+    );
+    assert.equal((await finishSealedPage({ ...page.shared.start })).status, 'unready');
+    assert.equal((await finishSealedPage()).status, 'unready');
+    assert.deepEqual(await state(), sealedState);
+    await q('ROLLBACK TO named_final_authority');
+
+    // The physical tail still exists, but a subscribed receiver must supply the logical tail.
+    const subjectJob = uid();
+    await q(
+      `INSERT INTO search.generation_publication(job,physical_target,consumer,prefix,generation,family,
+        native_incarnation,activated_at,kinds,source_home,binding,ack_protocol,subscription_protocol)
+      VALUES($1,$2,'{}',$3,2,'subjects',$4,'fixture',ARRAY['schema:Book'],0,'{}',1,1)`,
+      subjectJob,
+      physicalTarget,
+      target.prefix,
+      target.uuid,
+    );
+    await q(
+      `INSERT INTO core.subject_subscription_v1(birth,job,bootstrap,source_id,configuration,definition,key_count,
+        meaning,consumer,generation,physical_target,incarnation,registration_generation,restore_generation)
+      SELECT coalesce(max(birth),0)+1,$1,$2,$3,$4,$5,1,$6,'{}',2,$7,$8,$9,$10 FROM core.subject_subscription_v1`,
+      subjectJob,
+      parent,
+      source,
+      configuration,
+      namedId,
+      release,
+      physicalTarget,
+      target.uuid,
+      uid(),
+      uid(),
+    );
+    assert.equal(
+      (
+        await q(
+          'SELECT * FROM semantic.discovery_book_original_settlement($1,$2,$3,$4,$5)',
+          physicalTarget,
+          target.uuid,
+          registration,
+          namedId,
+          parent,
+        )
+      ).rowCount,
+      1,
+    );
+    assert.equal((await finishSealedPage({ ...page.shared.start })).status, 'unready');
+    assert.equal((await finishSealedPage()).status, 'unready');
+    assert.deepEqual(await state(), sealedState);
+    await q('ROLLBACK TO named_final_authority');
+
     await q(
       'UPDATE search.public_filter_execution SET repair_settlement=NULL WHERE partition_no=0 AND observation=$1',
       observation,

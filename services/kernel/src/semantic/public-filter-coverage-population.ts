@@ -159,8 +159,11 @@ const cleanDiscoveryPopulation = statement
     "AND b.state='adopted'",
     "AND b.coverage_publication IS NOT NULL AND b.book_withdrawals IS NULL AND b.state='adopted'",
   );
-// The named request retains its exact published original. Each role reopens
-// that settlement and runs its own current pending, fence and receiver checks.
+const populationOriginal = /\/\* semantic\.population-original \*\/[\s\S]*?\/\* semantic\.end-population-original \*\//;
+const populationPreparationBinding =
+  /\/\* semantic\.population-preparation-binding \*\/[\s\S]*?\/\* semantic\.end-population-preparation-binding \*\//;
+// The named settlement already checks the current view, preparation and
+// physical tail. A Subject subscription can change the tail's live owner.
 const namedDiscoveryPopulation = cleanDiscoveryPopulation
   .replace(
     mixedAttachment,
@@ -169,8 +172,14 @@ const namedDiscoveryPopulation = cleanDiscoveryPopulation
       ) proof WHERE b.book_request_capture IS NOT NULL`,
   )
   .replace(
-    'AND c.after_home=4096 AND c.population_protocol=1',
-    'AND attached.job IS NOT NULL AND c.after_home=4096 AND c.population_protocol=1',
+    populationPreparationBinding,
+    `AND b.book_request_capture IS NOT NULL AND o.observation='0:'||b.bootstrap::text
+    AND attached.job=b.coverage_publication AND attached.generation>=b.coverage_generation
+    AND b.coverage_generation>=attached.covered_generation
+    AND CASE WHEN EXISTS (SELECT FROM core.subject_subscription_v1 WHERE bootstrap=attached.bootstrap)
+      THEN EXISTS (SELECT FROM search.public_filter_original_home(o.partition_no,attached.registration,attached.bootstrap,4095)
+        WHERE root=attached.coverage_root)
+      ELSE true END`,
   );
 const cleanDiscoveryStart = (population: string) =>
   populationRoles(
@@ -181,22 +190,7 @@ const cleanDiscoveryStart = (population: string) =>
   ).start;
 const cleanDiscoveryResumeStart = cleanDiscoveryStart(cleanDiscoveryPopulation);
 const cleanDiscoveryOpeningStart = cleanDiscoveryStart(
-  namedDiscoveryPopulation
-    // START has no retained rows to resolve. Its named settlement already
-    // qualified the preparation, physical tail and current view in this statement.
-    .replace('c.legacy_population_clock,', '')
-    .replace(/\/\* semantic\.population-original \*\/[\s\S]*?\/\* semantic\.end-population-original \*\//, '')
-    .replace(
-      /\/\* semantic\.population-preparation-binding \*\/[\s\S]*?\/\* semantic\.end-population-preparation-binding \*\//,
-      `AND b.book_request_capture IS NOT NULL AND o.observation='0:'||b.bootstrap::text
-    AND attached.job=b.coverage_publication AND attached.generation>=b.coverage_generation
-    AND b.coverage_generation>=attached.covered_generation
-    -- A Subject subscription can change which source owns the original tail.
-    AND CASE WHEN EXISTS (SELECT FROM core.subject_subscription_v1 WHERE bootstrap=attached.bootstrap)
-      THEN EXISTS (SELECT FROM search.public_filter_original_home(o.partition_no,attached.registration,attached.bootstrap,4095)
-        WHERE root=attached.coverage_root)
-      ELSE true END`,
-    ),
+  namedDiscoveryPopulation.replace('c.legacy_population_clock,', '').replace(populationOriginal, ''),
 );
 const cleanStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
@@ -206,7 +200,16 @@ const cleanStableBookPopulationFinal = discoveryRankFinal(
 const namedStableBookPopulationFinal = discoveryRankFinal(
   stableBookRankOperands,
   stableBookRankProof,
-  namedDiscoveryPopulation,
+  // Retained windows still need the clock to select their per-original
+  // privacy proof. The named settlement has already bound this exact row.
+  namedDiscoveryPopulation.replace(
+    populationOriginal,
+    `JOIN LATERAL (
+    SELECT c.legacy_population_clock FROM search.public_filter_coverage_preparation c
+    WHERE (c.partition_no,c.registration,c.bootstrap)=(o.partition_no,attached.registration,attached.bootstrap)
+    LIMIT 1
+  ) c ON true`,
+  ),
 );
 const cleanDiscoveryResumes = new WeakMap<
   PublicFilterConsumerContext,
