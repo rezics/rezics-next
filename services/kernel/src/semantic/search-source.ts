@@ -59,7 +59,7 @@ import type {
   PublicFilterSourceFactory,
 } from './public-filter-source-contract.ts';
 import readSearchVisibility from './search-source-visibility.sql';
-import { withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { bookCandidateNames } from './search-source-book-names.ts';
 import { currentTerms, readCatalogueTextCandidate } from './search-source-terms.ts';
@@ -203,8 +203,12 @@ function observeSubjectSnapshot<T extends SubjectSnapshot & { emptyBookCredit?: 
 type SubjectKey = Readonly<{ id: string; route: number }>;
 
 const BOOK_INDEX_COHORT_STATEMENTS = 65;
+const RETAINED_BOOK_TERMS = 256;
+const RETAINED_BOOK_TERM_LENGTH = 8192;
 
 type BookIndexSourceRow = Readonly<{ snapshot: SubjectSnapshot; emptyCredit: string }>;
+type BookTerms = ReturnType<typeof currentTerms>;
+type RetainedBookTerms = Readonly<{ node: string; epoch: number; revision: string; terms: string }>;
 
 export async function readBookIndexCohortHeaders(client: PoolClient, ids: readonly string[]) {
   if (!ids.length || ids.length > BOOK_INDEX_COHORT_WIDTH) return;
@@ -254,18 +258,21 @@ async function readSearchSourceContent(
   rows: readonly SubjectRow[],
   noActiveStatements: boolean,
   statementLimit: number,
+  retainedTerms?: BookTerms,
 ) {
   const present = rows.map(({ id, route }) => ({ id, route }));
-  const factRows = (await readFacts.run(
-    partition !== null && present.length === 1
-      ? preparedStatementClient(client, readFacts['~standard'].query.text, 'semantic_search_one_terms_v2')
-      : client,
-    {
-      partition_no: partition,
-      routes: present.map(({ route }) => route),
-      subject_ids: present.map(({ id }) => id),
-    },
-  )) as FactRow[];
+  const factRows = retainedTerms
+    ? []
+    : ((await readFacts.run(
+        partition !== null && present.length === 1
+          ? preparedStatementClient(client, readFacts['~standard'].query.text, 'semantic_search_one_terms_v2')
+          : client,
+        {
+          partition_no: partition,
+          routes: present.map(({ route }) => route),
+          subject_ids: present.map(({ id }) => id),
+        },
+      )) as FactRow[]);
   const currentRows = noActiveStatements
     ? []
     : ((await readCurrentStatements.run(
@@ -383,7 +390,7 @@ async function readSearchSourceContent(
       visibility: row.redirect ? 'hidden' : row.visibility,
       redirect: row.redirect,
       securityRevision: Number(row.securityRevision),
-      ...currentTerms(facts),
+      ...(retainedTerms ?? currentTerms(facts)),
       statements: indexedStatements,
     });
   }
@@ -420,6 +427,9 @@ export function subjectSource(
     readCompleteWorkLinks: NonNullable<SubjectSource['readCompleteWorkLinks']>;
   } {
   const relations = relationSource(pool, routeKey);
+  // The normal worker uses this native Source for both index writers. Retain
+  // only authored terms; the other owner observations still open afresh.
+  const retainedBookTerms = new Map<string, RetainedBookTerms>();
   async function countPartitions(partitions: readonly number[]) {
     if (partitions.length > 100) throw new RangeError('Subject discovery counts at most 100 partitions');
     for (const partition of partitions) assertPartition(partition);
@@ -536,6 +546,7 @@ export function subjectSource(
       }
       const pairs = [...requested].map(([id, route]) => ({ id, route }));
       const singleton = pairs.length === 1 ? pairs[0] : undefined;
+      const observeTitleInputs = captureEmptyBookCredit && singleton !== undefined && !currentReadSnapshot(pool);
 
       // Keep the original cut for the snapshot, any selection repair, and relation disclosure.
       const deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
@@ -546,6 +557,7 @@ export function subjectSource(
             partition_no: partition,
             singleton_routes: singleton ? [singleton.route] : [],
             singleton_ids: singleton ? [singleton.id] : [],
+            observe_title_inputs: observeTitleInputs,
           });
           if (!positionRow) throw new CommandUnavailableError('fenced', partition);
           if (positionRow.writeState === 'moved')
@@ -570,6 +582,23 @@ export function subjectSource(
             return { partition, position, subjects: [] as IndexedSubject[], pending: unreadied, rebuild: true };
           // Both statement readers use active selections from this same snapshot.
           const noActiveStatements = singleton !== undefined && positionRow.no_active_statements === true;
+          const original = rows[0]!;
+          const book =
+            observeTitleInputs &&
+            original.type === 'schema:Book' &&
+            original.visibility === 'visible' &&
+            !original.redirect
+              ? original
+              : undefined;
+          const titleRevision = positionRow.titleInputRevision;
+          const previous = book && retainedBookTerms.get(book.id);
+          const retainedTerms =
+            previous &&
+            previous.node === positionRow.node &&
+            previous.epoch === positionRow.epoch &&
+            previous.revision === titleRevision
+              ? (JSON.parse(previous.terms) as BookTerms)
+              : undefined;
           const content = await readSearchSourceContent(
             client,
             routeKey,
@@ -578,11 +607,21 @@ export function subjectSource(
             rows,
             noActiveStatements,
             CURRENT_STATEMENT_LIMIT,
+            retainedTerms,
           );
           if ('ambiguous' in content) throw new Error('A native Subject home cannot return cohort ambiguity');
           if ('pending' in content)
             return { partition, position, subjects: [] as IndexedSubject[], pending: content.pending, rebuild: false };
           const { subjects, releases } = content;
+          const rememberTerms =
+            !retainedTerms && book && titleRevision !== null
+              ? {
+                  id: book.id,
+                  node: positionRow.node,
+                  epoch: positionRow.epoch,
+                  revision: titleRevision,
+                }
+              : undefined;
           const relation = await relations.prepare(client, rows, releases, partition, noActiveStatements);
           const emptyBookCredit =
             captureEmptyBookCredit && rows.length === 1 && rows[0]!.id === singleton?.id
@@ -593,6 +632,7 @@ export function subjectSource(
             position,
             subjects,
             relation,
+            rememberTerms,
             ...(emptyBookCredit === undefined ? {} : { emptyBookCredit }),
           };
         }, observe),
@@ -601,6 +641,17 @@ export function subjectSource(
       if ('pending' in snapshot && snapshot.pending) {
         if (snapshot.rebuild) await resumeSelection(pool, deadline, snapshot.pending);
         throw new CommandUnavailableError('contention', partition);
+      }
+      if ('rememberTerms' in snapshot && snapshot.rememberTerms) {
+        const { id, ...version } = snapshot.rememberTerms;
+        const { labels, aliases, descriptions } = snapshot.subjects[0]!;
+        const terms = JSON.stringify({ labels, aliases, descriptions });
+        retainedBookTerms.delete(id);
+        if (terms.length <= RETAINED_BOOK_TERM_LENGTH) {
+          if (retainedBookTerms.size === RETAINED_BOOK_TERMS)
+            retainedBookTerms.delete(retainedBookTerms.keys().next().value!);
+          retainedBookTerms.set(id, { ...version, terms });
+        }
       }
       // Release the source owner before independently anchoring foreign identities or tuples.
       const preparedRelation = 'relation' in snapshot ? snapshot.relation : undefined;

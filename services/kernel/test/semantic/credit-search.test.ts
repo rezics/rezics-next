@@ -348,6 +348,9 @@ test.each([
   async (_, filtered) => {
     const tag =
       filtered && (await ok('/v1/subjects', { type: 'skos:Concept', labels: { en: 'Book tag' } }, 201)).subject;
+    let key = randomUUID();
+    while (tag && subjectTarget(routeKey, accounts.editor, key).route >> 4 === subjectPartition(tag.id))
+      key = randomUUID();
     const { id } = (
       await ok(
         '/v1/subjects',
@@ -355,6 +358,8 @@ test.each([
           type: 'schema:Book',
           labels: { en: 'Credit opening' },
           ...(tag && {
+            aliases: { en: ['Filtered edition'] },
+            descriptions: { en: 'A Book indexed from current native terms' },
             statements: {
               'schema:keywords': [statement('schema:keywords', tag.id)],
               'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
@@ -362,6 +367,7 @@ test.each([
           }),
         },
         201,
+        { 'idempotency-key': `"${key}"` },
       )
     ).subject;
     const home = subjectPartition(id);
@@ -372,10 +378,12 @@ test.each([
       let leases = 0;
       let statements = 0;
       let rawSeeks = 0;
+      let termReads = 0;
       const snapshot = await withQueryAccounting(
         {
           query(sql, _operands, dispatch) {
             statements++;
+            if (sql.includes('FROM semantic.read_current_subject_terms(')) termReads++;
             if (sql.includes('FROM semantic.search_selected selected') && sql.includes('ANY(request.properties)'))
               rawSeeks++;
             return dispatch();
@@ -387,7 +395,7 @@ test.each([
         },
         () => readCreditIndexSnapshot(reader, home, [id]),
       );
-      return { snapshot, leases, statements, rawSeeks };
+      return { snapshot, leases, statements, rawSeeks, termReads };
     }
     const control = await read(stock);
     const shared = await read(source);
@@ -398,12 +406,42 @@ test.each([
         expect.arrayContaining(['schema:keywords', 'schema:wordCount']),
       );
     }
-    expect([control.leases, shared.leases]).toEqual(filtered ? [6, 5] : [3, 2]);
+    expect([control.leases, shared.leases]).toEqual(filtered ? [5, 4] : [3, 2]);
     expect(shared.statements).toBeLessThan(control.statements);
     expect([control.rawSeeks, shared.rawSeeks]).toEqual(filtered ? [2, 2] : [0, 0]);
 
+    const advanced = await runCommand(admin, { partition: home }, async () => ({
+      value: null,
+      events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
+    }));
+    const reused = await read(source);
+    expect(reused.snapshot).toEqual({ ...shared.snapshot, position: advanced.position });
+    expect([shared.termReads, reused.termReads]).toEqual([1, 0]);
+    expect(reused.statements).toBe(shared.statements - 1);
+
     const slot = randomUUID();
     const route = routeOf(id);
+    if (tag) {
+      await ok(`/v1/subjects/${tag.id}:hide`, { reason: 'Hide the related Book tag' });
+      const withdrawn = await read(source);
+      expect(withdrawn.termReads).toBe(0);
+      expect(withdrawn.snapshot).toEqual((await read(stock)).snapshot);
+      expect(withdrawn.snapshot.subjects[0]?.statements.map(({ property }) => property)).toEqual(['schema:wordCount']);
+
+      // A native fact change can retire terms without appending a Subject revision.
+      const changed = await admin.query(
+        `INSERT INTO semantic.fact(route,subject_id,slot_id,log_seq,operation,kind,language,body,recorded_transaction_id)
+         SELECT route,subject_id,slot_id,log_seq+1,'assert',kind,language,to_jsonb($3::text),recorded_transaction_id
+         FROM semantic.current_term_fact WHERE route=$1 AND subject_id=$2 AND kind='label' AND language='en'
+         ORDER BY log_seq DESC LIMIT 1`,
+        [route, id, 'Changed Book title'],
+      );
+      expect(changed.rowCount).toBe(1);
+      const revised = await read(source);
+      expect(revised.termReads).toBe(1);
+      expect(revised.snapshot).toEqual((await read(stock)).snapshot);
+      expect(revised.snapshot.subjects[0]?.labels).toEqual([{ language: 'en', value: 'Changed Book title' }]);
+    }
     let checkouts = 0;
     try {
       await expect(

@@ -129,6 +129,7 @@ export async function emptyCreditObservations(pool: Pool, partition: number, ids
       partition_no: partition,
       singleton_routes: singleton ? routes : [],
       singleton_ids: singleton ? subjectIds : [],
+      observe_title_inputs: false,
     });
     if (!home || home.writeState === 'moved') return empty;
     const rows = (await readSubjects.run(client, {
