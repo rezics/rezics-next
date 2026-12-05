@@ -22,6 +22,7 @@ type Capture = Readonly<{
   reader: string;
   index: string;
   indexUuid: string;
+  history: string;
   receipt: Readonly<{ claims: string; mac: string }>;
 }>;
 type RankPermit = Pick<BookRankGrant, 'boot' | 'id' | 'epoch' | 'index' | 'expires'> &
@@ -52,6 +53,7 @@ export type BookRankReceiver = Readonly<{
 const prefix = '/_rezics_book_rank/';
 const indexName = /^[a-z0-9][a-z0-9-]{0,124}-discovery-g[1-9][0-9]{0,14}$/;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const historyUuid = /^[A-Za-z0-9_-]{1,128}$/;
 const maxControlBytes = 32 * 1024;
 const maxRankBytes = 128 * 1024;
 
@@ -204,19 +206,22 @@ export function createBookRankReceiver(
         const captured = receipt?.parsed;
         if (
           receipt &&
-          fields(captured, ['boot', 'index', 'index_uuid', 'nonce', 'reader']) &&
+          fields(captured, ['boot', 'index', 'index_uuid', 'nonce', 'reader', 'history_uuid']) &&
           captured.boot === boot &&
           captured.index === index &&
           captured.index_uuid === indexUuid &&
           captured.nonce === nonce &&
           typeof captured.reader === 'string' &&
-          uuid.test(captured.reader)
+          uuid.test(captured.reader) &&
+          typeof captured.history_uuid === 'string' &&
+          historyUuid.test(captured.history_uuid)
         )
           return {
             boot,
             reader: captured.reader,
             index,
             indexUuid,
+            history: captured.history_uuid,
             receipt: { claims: receipt.claims, mac: receipt.mac },
           };
       } catch {

@@ -12,7 +12,7 @@ import {
 type Allocation = Readonly<{ prefix: string; generation: number; incarnation: string }>;
 type BirthIntent = Readonly<{ attempt: string }>;
 
-const settledHistory = `NOT EXISTS (SELECT FROM access.erasure WHERE completed_at IS NULL)
+export const settledRankErasureHistory = `NOT EXISTS (SELECT FROM access.erasure WHERE completed_at IS NULL)
   AND NOT EXISTS (SELECT FROM access.erasure_late_item WHERE resolved_at IS NULL)
   AND NOT EXISTS (
     SELECT FROM access.erasure_acknowledgement a
@@ -20,7 +20,7 @@ const settledHistory = `NOT EXISTS (SELECT FROM access.erasure WHERE completed_a
       SELECT FROM jsonb_array_elements(a.retained) item WHERE NOT (a.resolutions ? (item->>'store'))
     )
   )`;
-const restoreLineage = `core.subject_retention_store_v1()||'/'||d.restore_generation::text`;
+export const rankRestoreLineage = `core.subject_retention_store_v1()||'/'||d.restore_generation::text`;
 
 /** Commit the owner cut and attempt before the engine receives its create request. */
 export async function prepareDiscoveryRankBirth(
@@ -67,7 +67,7 @@ async function openBirthIntent(client: PoolClient, target: Allocation): Promise<
     await client.query('LOCK TABLE access.erasure, access.erasure_late_item IN SHARE MODE NOWAIT');
     await client.query(
       `UPDATE search.book_rank_admission SET birth_tracking=true
-       WHERE singleton AND NOT birth_tracking AND erasure_revision>0 AND ${settledHistory}`,
+       WHERE singleton AND NOT birth_tracking AND erasure_revision>0 AND ${settledRankErasureHistory}`,
     );
   }
   const leader = await client.query(
@@ -79,9 +79,9 @@ async function openBirthIntent(client: PoolClient, target: Allocation): Promise<
   // Read the settled owner state after acquiring the cutoff lock.
   await client.query(
     `WITH cut AS MATERIALIZED (
-       SELECT a.erasure_revision,${restoreLineage} AS lineage FROM search.book_rank_admission a
+       SELECT a.erasure_revision,${rankRestoreLineage} AS lineage FROM search.book_rank_admission a
        JOIN dbos.workflow_writer_fence_domain d ON d.singleton
-       WHERE a.singleton AND a.birth_tracking AND ${settledHistory}
+       WHERE a.singleton AND a.birth_tracking AND ${settledRankErasureHistory}
      )
      INSERT INTO search.discovery_rank_birth(prefix,generation,allocation,attempt,erasure_revision,lineage)
      SELECT g.prefix,g.generation,g.incarnation,$4,c.erasure_revision,c.lineage
@@ -98,7 +98,7 @@ async function openBirthIntent(client: PoolClient, target: Allocation): Promise<
      JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.incarnation)=(0,b.prefix,b.generation,b.allocation)
        AND g.state='allocated' AND g.index_uuid IS NULL
      JOIN search.book_rank_admission a ON a.singleton AND a.erasure_revision=b.erasure_revision
-     JOIN dbos.workflow_writer_fence_domain d ON d.singleton AND b.lineage=${restoreLineage}
+     JOIN dbos.workflow_writer_fence_domain d ON d.singleton AND b.lineage=${rankRestoreLineage}
      WHERE (b.prefix,b.generation,b.allocation)=($1,$2,$3) AND b.index_uuid IS NULL`,
       values,
     )
@@ -112,15 +112,16 @@ type BirthShard = PhysicalPitStats['indices'][string]['shards'][string][number] 
 type BirthStats = Omit<PhysicalPitStats, 'indices'> & {
   indices: Record<string, { uuid: string; shards: Record<string, BirthShard[]> }>;
 };
-type EmptyPrimary = Readonly<{ history: string; node: string; term: number; digest: string }>;
+type RankPrimary = Readonly<{ history: string; node: string; term: number; sequence: number; digest: string }>;
 const nativeIdentity = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** A write followed by deletion can have zero live documents and still cannot establish birth. */
-export async function observeEmptyDiscoveryPrimary(
+export async function observeDiscoveryRankPrimary(
   search: OpenSearch,
   index: string,
   indexUuid: string,
-): Promise<EmptyPrimary | undefined> {
+  empty?: true,
+): Promise<RankPrimary | undefined> {
   try {
     const { status, body } = await search.request<BirthStats>('GET', `/${index}/_stats/docs`, undefined, {
       timeoutMs: 500,
@@ -137,6 +138,7 @@ export async function observeEmptyDiscoveryPrimary(
     const term = copy?.retention_leases?.primary_term;
     const history = copy?.commit?.user_data?.history_uuid;
     const node = copy?.routing?.node;
+    const sequence = copy?.seq_no?.max_seq_no;
     if (
       status !== 200 ||
       !shards ||
@@ -151,11 +153,10 @@ export async function observeEmptyDiscoveryPrimary(
       !nativeIdentity.test(node) ||
       copy?.routing?.primary !== true ||
       copy.routing.relocating_node !== null ||
-      copy.seq_no?.max_seq_no !== -1 ||
-      copy.seq_no.local_checkpoint !== -1 ||
-      copy.seq_no.global_checkpoint !== -1 ||
-      copy.docs?.count !== 0 ||
-      copy.docs.deleted !== 0 ||
+      typeof sequence !== 'number' ||
+      !Number.isSafeInteger(sequence) ||
+      sequence < -1 ||
+      (empty && (sequence !== -1 || copy.docs?.count !== 0 || copy.docs.deleted !== 0)) ||
       typeof term !== 'number' ||
       !Number.isSafeInteger(term) ||
       term < 1
@@ -167,6 +168,7 @@ export async function observeEmptyDiscoveryPrimary(
         history,
         node,
         term,
+        sequence,
         digest: createHash('sha256')
           .update(JSON.stringify([native, term]))
           .digest('hex'),
@@ -174,6 +176,10 @@ export async function observeEmptyDiscoveryPrimary(
   } catch {
     return;
   }
+}
+
+export function observeEmptyDiscoveryPrimary(search: OpenSearch, index: string, indexUuid: string) {
+  return observeDiscoveryRankPrimary(search, index, indexUuid, true);
 }
 
 export const advanceDiscoveryAllocation = `UPDATE search.discovery_generation
@@ -184,9 +190,9 @@ export const advanceDiscoveryAllocation = `UPDATE search.discovery_generation
 export const advanceDiscoveryAllocationWithBirth = `WITH admitted AS (
   ${advanceDiscoveryAllocation} RETURNING prefix,generation,incarnation,index_uuid
 ), current_cut AS MATERIALIZED (
-  SELECT a.erasure_revision,${restoreLineage} AS lineage FROM search.book_rank_admission a
+  SELECT a.erasure_revision,${rankRestoreLineage} AS lineage FROM search.book_rank_admission a
   JOIN dbos.workflow_writer_fence_domain d ON d.singleton
-  WHERE a.singleton AND a.birth_tracking AND ${settledHistory} FOR SHARE OF a,d SKIP LOCKED
+  WHERE a.singleton AND a.birth_tracking AND ${settledRankErasureHistory} FOR SHARE OF a,d SKIP LOCKED
 )
 UPDATE search.discovery_rank_birth b SET index_uuid=g.index_uuid,primary_witness=$7
 FROM admitted g CROSS JOIN current_cut cut

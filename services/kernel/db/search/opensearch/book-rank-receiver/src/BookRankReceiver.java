@@ -21,7 +21,9 @@ import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.apache.lucene.index.FilterDirectoryReader;
 import org.apache.lucene.index.IndexReader;
+import org.apache.lucene.index.StandardDirectoryReader;
 import org.opensearch.action.search.SearchRequest;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.action.search.SearchType;
@@ -190,10 +192,18 @@ public final class BookRankReceiver extends Plugin implements ActionPlugin, Netw
             throw refuse("unqualified_reader_capture", RestStatus.CONFLICT);
         try (var supplier = shard.acquireSearcherSupplier(Engine.SearcherScope.EXTERNAL);
              var searcher = supplier.acquireSearcher("rezics_book_rank_stamp")) {
-            var helper = searcher.getIndexReader().getReaderCacheHelper();
+            var reader = searcher.getDirectoryReader();
+            var helper = reader.getReaderCacheHelper();
             if (helper == null || localPrimaries.get(uuid) != shard || !qualified(shard))
                 throw refuse("unqualified_reader_capture", RestStatus.CONFLICT);
-            return Map.of("boot", boot, "index", name, "index_uuid", uuid, "reader", captureStamp(helper));
+            if (!(FilterDirectoryReader.unwrap(reader) instanceof StandardDirectoryReader nativeReader))
+                throw refuse("unqualified_reader_history", RestStatus.CONFLICT);
+            // SegmentInfos belongs to this held scorer. A shard-level read can observe a replacement engine.
+            String history = nativeReader.getSegmentInfos().getUserData().get(Engine.HISTORY_UUID_KEY);
+            if (history == null || !history.matches("[A-Za-z0-9_-]{1,128}"))
+                throw refuse("unqualified_reader_history", RestStatus.CONFLICT);
+            return Map.of("boot", boot, "index", name, "index_uuid", uuid, "reader", captureStamp(helper),
+                "history_uuid", history);
         }
     }
 

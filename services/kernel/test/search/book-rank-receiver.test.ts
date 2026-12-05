@@ -49,6 +49,7 @@ test('capture binds the fresh challenge, native boot and physical target', async
   const challenges: string[] = [];
   let change: Record<string, unknown> = {};
   let receiptKey = keys.receipt;
+  const history = 'native-history';
   let bootCalls = 0;
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -64,7 +65,9 @@ test('capture binds the fresh challenge, native boot and physical target', async
       const nonce = String(fields.nonce);
       expect(challenges).not.toContain(nonce);
       challenges.push(nonce);
-      return Response.json(signed('reader_capture', { ...fields, reader, ...change }, receiptKey));
+      return Response.json(
+        signed('reader_capture', { ...fields, reader, history_uuid: history, ...change }, receiptKey),
+      );
     },
   });
   try {
@@ -73,6 +76,7 @@ test('capture binds the fresh challenge, native boot and physical target', async
     expect(accepted).toEqual({
       boot,
       reader,
+      history,
       ...target,
       receipt: signed('reader_capture', {
         boot,
@@ -80,6 +84,7 @@ test('capture binds the fresh challenge, native boot and physical target', async
         index_uuid: target.indexUuid,
         nonce: challenges[0],
         reader,
+        history_uuid: history,
       }),
     });
     for (change of [
@@ -88,6 +93,7 @@ test('capture binds the fresh challenge, native boot and physical target', async
       { reader: 'unknown' },
       { index_uuid: 'replaced' },
       { index: 'other-discovery-g1' },
+      { history_uuid: null },
       { extra: true },
     ]) {
       expect(await client.capture(target, context())).toBeUndefined();

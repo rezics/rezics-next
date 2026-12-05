@@ -9,8 +9,15 @@ import {
   reserveBookRankGrant,
   retireBookRankGrant,
 } from '../../src/search/book-rank-grant-custody.ts';
-import { createBookRankReceiver } from '../../src/search/book-rank-receiver.ts';
-import { createOpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import { createBookRankReceiver, type BookRankReceiver } from '../../src/search/book-rank-receiver.ts';
+import { discoveryConsumer } from '../../src/search/consumer-name.ts';
+import {
+  advanceDiscoveryAllocationWithBirth,
+  observeEmptyDiscoveryPrimary,
+  prepareDiscoveryRankBirth,
+} from '../../src/search/discovery-rank-birth.ts';
+import { advanceDiscoveryRankReadiness } from '../../src/search/discovery-rank-readiness.ts';
+import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 
 const turn = () => ({ deadline: Date.now() + 5_000 });
@@ -38,7 +45,7 @@ const ack = (client: PoolClient | Pool, id: string, participant = 'search') =>
     [accountRoute, id, participant],
   );
 
-async function publishedBook(pool: Pool, prefix: string) {
+async function publishedBook(pool: Pool, prefix: string, state: 'ready' | 'allocated' = 'ready') {
   await bootstrapRelease(pool, bundledRelease);
   const {
     rows: [release],
@@ -63,8 +70,8 @@ async function publishedBook(pool: Pool, prefix: string) {
   };
   await pool.query(
     `INSERT INTO search.discovery_generation (prefix,generation,index_uuid,incarnation,kinds,state)
-     VALUES ($1,1,$2,$3,ARRAY['schema:Book'],'ready')`,
-    [target.prefix, target.uuid, target.incarnation],
+     VALUES ($1,1,$2,$3,ARRAY['schema:Book'],$4)`,
+    [target.prefix, state === 'ready' ? target.uuid : null, target.incarnation, state],
   );
   await pool.query('INSERT INTO search.generation_publication_lock(physical_target) VALUES($1)', [index]);
   await pool.query(
@@ -86,15 +93,22 @@ async function publishedBook(pool: Pool, prefix: string) {
   return { target, named, published };
 }
 
-function scorerFor({ target }: Awaited<ReturnType<typeof publishedBook>>) {
+function scorerFor({ target }: Awaited<ReturnType<typeof publishedBook>>, history = 'native-history') {
   const boot = randomUUID();
   const reader = randomUUID();
   const index = target.prefix + 'discovery-g' + target.generation;
-  const claims = JSON.stringify({ boot, reader, index, index_uuid: target.uuid, nonce: randomUUID() });
+  const claims = JSON.stringify({
+    boot,
+    reader,
+    index,
+    index_uuid: target.uuid,
+    nonce: randomUUID(),
+    history_uuid: history,
+  });
   const mac = createHmac('sha256', keys.receipt)
     .update('reader_capture\n' + claims)
     .digest('hex');
-  return { boot, reader, index, indexUuid: target.uuid, receipt: { claims, mac } };
+  return { boot, reader, index, indexUuid: target.uuid, history, receipt: { claims, mac } };
 }
 
 test('a committed Book grant survives lost activation and blocks Search acknowledgement until its signed drain', async () => {
@@ -278,10 +292,14 @@ test('migration backfills permanent erasure history before admitting a first gra
       new URL('../../db/search/migrations/20261205120000_discovery_rank_clean_birth.sql', import.meta.url),
     ).text();
     const [birthUp, birthDown] = birth.split('-- migrate:down');
-    await pool.query('BEGIN;\n' + birthDown + '\n' + down + '\nCOMMIT;');
+    const readiness = await Bun.file(
+      new URL('../../db/search/migrations/20261205130000_discovery_rank_mixed_settlement.sql', import.meta.url),
+    ).text();
+    const [readinessUp, readinessDown] = readiness.split('-- migrate:down');
+    await pool.query('BEGIN;\n' + readinessDown + '\n' + birthDown + '\n' + down + '\nCOMMIT;');
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
-    await pool.query('BEGIN;\n' + up + '\n' + birthUp + '\nCOMMIT;');
+    await pool.query('BEGIN;\n' + up + '\n' + birthUp + '\n' + readinessUp + '\nCOMMIT;');
     expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
       { erasure_revision: '1' },
     ]);
@@ -289,5 +307,171 @@ test('migration backfills permanent erasure history before admitting a first gra
   } finally {
     await pool.end();
     await isolated.close();
+  }
+}, 30_000);
+
+test('post-erasure Book rank requires the same settled mixed primary and a current signed scorer', async () => {
+  const db = await openIsolatedDatabase();
+  const pool = new Pool({ connectionString: db.url, max: 5 });
+  const olderWriter = await pool.connect();
+  try {
+    const selection = await publishedBook(pool, 'rank-mixed-', 'allocated');
+    const { target } = selection;
+    const index = target.prefix + 'discovery-g1';
+    const account = await erasedAccount(pool);
+    await tombstone(pool, account);
+    await pool.query('UPDATE access.erasure SET completed_at=now() WHERE (route,account_id)=($1,$2)', [
+      accountRoute,
+      account,
+    ]);
+    await olderWriter.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    expect((await olderWriter.query('SELECT birth_tracking FROM search.book_rank_admission')).rows).toEqual([
+      { birth_tracking: false },
+    ]);
+    const intent = await prepareDiscoveryRankBirth(pool, target, turn().deadline);
+    expect(intent).toBeDefined();
+    const late = (client: Pool | PoolClient, locator: string) =>
+      client.query(
+        "INSERT INTO access.erasure_late_item(route,account_id,participant,locator) VALUES($1,$2,'search',$3)",
+        [accountRoute, account, locator],
+      );
+    await expect(late(olderWriter, 'older-snapshot')).rejects.toMatchObject({ code: '40001' });
+    await olderWriter.query('ROLLBACK');
+
+    let history = 'native-history';
+    let sequence = -1;
+    const engine: OpenSearch = {
+      async request<T>(_method: string, path: string) {
+        expect(path).toBe('/' + index + '/_stats/docs');
+        return {
+          status: 200,
+          body: {
+            _shards: { total: 1, successful: 1, failed: 0 },
+            indices: {
+              [index]: {
+                uuid: target.uuid,
+                shards: {
+                  0: [
+                    {
+                      routing: { primary: true, node: 'native-node', state: 'STARTED', relocating_node: null },
+                      commit: { user_data: { history_uuid: history } },
+                      retention_leases: { primary_term: 1 },
+                      docs: { count: sequence < 0 ? 0 : 1, deleted: 0 },
+                      seq_no: { max_seq_no: sequence, local_checkpoint: sequence, global_checkpoint: sequence },
+                    },
+                  ],
+                },
+              },
+            },
+          } as T,
+        };
+      },
+      async bulk() {
+        throw new Error('The ready check observes the physical writer');
+      },
+    };
+    const primary = await observeEmptyDiscoveryPrimary(engine, index, target.uuid);
+    expect(primary).toBeDefined();
+    const capability = { physicalTarget: index, uuid: target.uuid, incarnation: target.incarnation, witnesses: {} };
+    await pool.query(advanceDiscoveryAllocationWithBirth, [
+      target.prefix,
+      target.generation,
+      target.uuid,
+      JSON.stringify(capability),
+      target.incarnation,
+      intent!.attempt,
+      JSON.stringify(primary),
+    ]);
+    await pool.query("UPDATE search.discovery_generation SET state='reconciling' WHERE prefix=$1", [target.prefix]);
+    const consumer = discoveryConsumer(target.prefix, target.generation);
+    const checkpoint = (first: number) =>
+      pool.query(
+        `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,$1,CASE WHEN position=0 THEN NULL ELSE epoch END,position
+       FROM core.partition WHERE partition_no BETWEEN $2 AND 4095 ON CONFLICT DO NOTHING`,
+        [consumer, first],
+      );
+    const finish = (owners: string[]) =>
+      pool.query(
+        `INSERT INTO search.discovery_population(partition_no,prefix,generation,owner,complete,certified,
+        reconcile_position,native_complete)
+       SELECT h,$1,1,owner,true,true,0,owner NOT IN ('accounts','semantic')
+       FROM generate_series(0,4095) h CROSS JOIN unnest($2::text[]) owner`,
+        [target.prefix, owners],
+      );
+    sequence = 4;
+    const ready = () =>
+      advanceDiscoveryRankReadiness(
+        pool,
+        engine,
+        { ...target, state: 'reconciling', kinds: ['schema:Book'], capability },
+        turn().deadline,
+      );
+    await checkpoint(0);
+    await finish(['accounts', 'semantic', 'collection', 'review']);
+    expect(await ready()).toBe(false);
+    await finish(['space']);
+    await pool.query('DELETE FROM core.consumer_checkpoint WHERE (partition_no,consumer)=(0,$1)', [consumer]);
+    expect(await ready()).toBe(false);
+    await checkpoint(0);
+    history = 'different-primary';
+    expect(await ready()).toBe(false);
+    history = 'native-history';
+    expect(await ready()).toBe(true);
+    const {
+      rows: [birth],
+    } = await pool.query('SELECT ready_witness FROM search.discovery_rank_birth WHERE (prefix,generation)=($1,1)', [
+      target.prefix,
+    ]);
+    expect(birth?.ready_witness).toMatchObject({ history, sequence });
+
+    const reserve = async (scorerHistory: string) => {
+      const client = await pool.connect();
+      try {
+        return await reserveBookRankGrant(scorerFor(selection, scorerHistory), {
+          slots: 1,
+          active: 1,
+          expires: Date.now() + 60_000,
+        })(client, selection);
+      } finally {
+        client.release();
+      }
+    };
+    await expect(reserve('different-primary')).rejects.toBeInstanceOf(SearchUnavailableError);
+    await pool.query(
+      "INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind) VALUES ($1,$2,$3,1,'space')",
+      [accountRoute, newId(accountRoute), target.prefix],
+    );
+    await expect(reserve(history)).rejects.toBeInstanceOf(SearchUnavailableError);
+    await pool.query('UPDATE search.discovery_copy SET settled=true WHERE (prefix,generation)=($1,1)', [target.prefix]);
+    const grant = await reserve(history);
+    expect(grant?.epoch).toBe(1);
+
+    await late(pool, 'after-ready');
+    await pool.query('UPDATE access.erasure_late_item SET resolved_at=now() WHERE (route,account_id)=($1,$2)', [
+      accountRoute,
+      account,
+    ]);
+    const mustNotActivate: BookRankReceiver = {
+      async activate() {
+        throw new Error('Changed erasure history must withhold before native activation');
+      },
+      async capture() {
+        throw new Error('Unexpected capture');
+      },
+      async fence() {
+        throw new Error('Unexpected fence');
+      },
+      async rank() {
+        throw new Error('Unexpected rank');
+      },
+    };
+    expect(await activateBookRankGrant(pool, mustNotActivate, grant!.id, turn())).toBe(false);
+    await expect(reserve(history)).rejects.toBeInstanceOf(SearchUnavailableError);
+  } finally {
+    await olderWriter.query('ROLLBACK').catch(() => {});
+    olderWriter.release();
+    await pool.end();
+    await db.close();
   }
 }, 30_000);

@@ -87,11 +87,17 @@ END $$;
 CREATE FUNCTION search.advance_book_rank_erasure_revision() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE tracked boolean;
 BEGIN
   UPDATE search.book_rank_admission SET erasure_revision=erasure_revision+1
     WHERE singleton AND (erasure_revision=0 OR epoch>0 OR birth_tracking);
-  IF NOT FOUND AND NOT EXISTS (SELECT FROM search.book_rank_admission WHERE singleton) THEN
-    RAISE EXCEPTION 'Book rank admission is missing' USING ERRCODE='23514';
+  IF FOUND THEN RETURN NULL; END IF;
+  -- An older Serializable writer can reach its first Access insert after tracking starts.
+  SELECT birth_tracking OR epoch>0 OR erasure_revision=0 INTO tracked
+    FROM search.book_rank_admission WHERE singleton FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Book rank admission is missing' USING ERRCODE='23514'; END IF;
+  IF tracked THEN
+    UPDATE search.book_rank_admission SET erasure_revision=erasure_revision+1 WHERE singleton;
   END IF;
   RETURN NULL;
 END $$;
@@ -1216,6 +1222,28 @@ $_$;
 
 
 --
+-- Name: discovery_rank_rearm(text, text, uuid, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.discovery_rank_rearm(target text, index_uuid text, allocation uuid, scorer_history text) RETURNS jsonb
+    LANGUAGE sql STABLE STRICT
+    AS $_$
+  SELECT jsonb_build_object('attempt',b.attempt,'revision',b.erasure_revision::text,
+    'lineage',b.lineage,'ready',b.ready_witness)
+  FROM search.discovery_rank_birth b
+  JOIN search.book_rank_admission a ON a.singleton AND a.birth_tracking AND a.erasure_revision=b.erasure_revision
+  JOIN dbos.workflow_writer_fence_domain d
+    ON d.singleton AND b.lineage=core.subject_retention_store_v1()||'/'||d.restore_generation::text
+  JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
+    (0,b.prefix,b.generation,b.index_uuid,b.allocation)
+    AND g.state IN ('ready','active','retiring')
+  WHERE b.prefix||'discovery-g'||b.generation::text=$1 AND (b.index_uuid,b.allocation)=($2,$3)
+    AND b.ready_witness->>'history'=$4
+    AND NOT search.discovery_replacement_physical_pending(b.prefix,b.generation,$1)
+$_$;
+
+
+--
 -- Name: discovery_replacement_physical_pending(text, bigint, text); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1342,7 +1370,7 @@ BEGIN
   IF NOT (
     (NEW.birth_tracking=OLD.birth_tracking AND (
       (NEW.erasure_revision=OLD.erasure_revision+1 AND NEW.epoch=OLD.epoch)
-      OR (NEW.erasure_revision=0 AND OLD.erasure_revision=0 AND NEW.epoch=OLD.epoch+1)
+      OR (NEW.erasure_revision=OLD.erasure_revision AND NEW.epoch=OLD.epoch+1)
     ))
     OR (NOT OLD.birth_tracking AND NEW.birth_tracking AND OLD.erasure_revision>0
       AND NEW.erasure_revision=OLD.erasure_revision AND NEW.epoch=OLD.epoch)
@@ -2832,11 +2860,6 @@ CREATE FUNCTION search.require_book_rank_drain_for_search_ack() RETURNS trigger
 DECLARE cutoff bigint;
 BEGIN
   IF NEW.participant <> 'search' THEN RETURN NEW; END IF;
-  -- A committed closed gate that has never issued a grant cannot acquire one.
-  IF EXISTS (SELECT FROM search.book_rank_admission WHERE singleton AND erasure_revision>0 AND epoch=0) THEN
-    RETURN NEW;
-  END IF;
-  -- Check on the current locked revision or fail serialization on an older snapshot.
   SELECT erasure_revision INTO cutoff FROM search.book_rank_admission WHERE singleton FOR SHARE;
   IF NOT FOUND OR cutoff=0 OR EXISTS (
     SELECT FROM search.book_rank_grant WHERE erasure_revision<cutoff AND state<>'retired'
@@ -2951,11 +2974,17 @@ CREATE FUNCTION search.reserve_book_rank_epoch() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 DECLARE admission search.book_rank_admission%ROWTYPE;
+DECLARE rearm jsonb;
 BEGIN
   SELECT * INTO admission FROM search.book_rank_admission WHERE singleton FOR UPDATE NOWAIT;
-  -- Initial grants require an empty erasure history. Reopening requires a repaired-reader proof.
-  IF NOT FOUND OR admission.erasure_revision<>0 THEN
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'Book rank admission is closed' USING ERRCODE='RX002';
+  END IF;
+  IF admission.erasure_revision<>0 THEN
+    rearm:=search.discovery_rank_rearm(NEW.physical_target,NEW.index_uuid,NEW.allocation,NEW.publication->>'scorerHistory');
+    IF rearm IS NULL OR rearm IS DISTINCT FROM NEW.publication->'rearm' THEN
+      RAISE EXCEPTION 'Book rank admission needs a repaired scorer' USING ERRCODE='RX002';
+    END IF;
   END IF;
   IF NEW.state <> 'reserved' THEN
     RAISE EXCEPTION 'Book rank grant must start reserved' USING ERRCODE='23514';
@@ -3706,7 +3735,9 @@ CREATE TABLE search.discovery_rank_birth (
     lineage text NOT NULL,
     index_uuid text COLLATE pg_catalog."C",
     primary_witness jsonb,
+    ready_witness jsonb,
     CONSTRAINT discovery_rank_birth_check CHECK (((index_uuid IS NULL) = (primary_witness IS NULL))),
+    CONSTRAINT discovery_rank_birth_check1 CHECK (((ready_witness IS NULL) OR ((primary_witness IS NOT NULL) AND (jsonb_typeof(ready_witness) = 'object'::text) AND (octet_length((ready_witness)::text) <= 1024) AND ((jsonb_typeof((ready_witness -> 'history'::text)) = 'string'::text) IS TRUE) AND (NOT ((ready_witness ->> 'history'::text) IS DISTINCT FROM (primary_witness ->> 'history'::text)))))),
     CONSTRAINT discovery_rank_birth_erasure_revision_check CHECK ((erasure_revision > 0)),
     CONSTRAINT discovery_rank_birth_partition_no_check CHECK ((partition_no = 0)),
     CONSTRAINT discovery_rank_birth_primary_witness_check CHECK (((jsonb_typeof(primary_witness) = 'object'::text) AND (octet_length((primary_witness)::text) <= 1024)))

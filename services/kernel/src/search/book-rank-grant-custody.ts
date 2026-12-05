@@ -15,7 +15,7 @@ const rankPublication = `SELECT jsonb_build_object(
     'registration',v.registration,'definition',v.definition,'bootstrap',v.bootstrap,
     'release',v.release_digest,'head',v.release_head,'receipt',v.receiver_receipt,
     'writer',w.revision::text,'cut',r.cut
-  ) AS binding
+  ) AS binding, search.discovery_rank_rearm($1,$2,$3,$4) AS rearm
   FROM search.discovery_book_view v
   JOIN search.generation_publication_lock w ON w.physical_target=$1
   JOIN LATERAL (
@@ -46,7 +46,8 @@ export function reserveBookRankGrant(
         head: number;
         receipt: string;
       };
-    }>(rankPublication, [index, target.uuid, target.incarnation]);
+      rearm: object | null;
+    }>(rankPublication, [index, target.uuid, target.incarnation, scorer.history]);
     const proof = current?.binding;
     if (
       !proof ||
@@ -59,7 +60,13 @@ export function reserveBookRankGrant(
     )
       return;
     const checkpoint = published.engine_checkpoint;
-    const wire = JSON.stringify({ ...proof, checkpoint, scorerReceipt: scorer.receipt });
+    const wire = JSON.stringify({
+      ...proof,
+      checkpoint,
+      scorerReceipt: scorer.receipt,
+      scorerHistory: scorer.history,
+      rearm: current.rearm,
+    });
     const cut = createHash('sha256').update(wire).digest('hex');
     try {
       const {
@@ -122,11 +129,13 @@ const currentGrant = `FROM search.book_rank_grant g
   JOIN search.generation_publication_lock w ON w.physical_target=g.physical_target
   JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) active
     ON (active.head,active.digest)=(v.release_head,v.release_digest)
-  WHERE (g.publication-ARRAY['checkpoint','scorerReceipt'])=jsonb_build_object(
+  WHERE (g.publication-ARRAY['checkpoint','scorerReceipt','scorerHistory','rearm'])=jsonb_build_object(
     'registration',v.registration,'definition',v.definition,'bootstrap',v.bootstrap,
     'release',v.release_digest,'head',v.release_head,'receipt',v.receiver_receipt,
     'writer',w.revision::text,'cut',search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)
-  ) AND g.expires>$2 AND (g.id=$1::uuid OR ($1 IS NULL AND g.state='reserved'))`;
+  ) AND (g.erasure_revision=0 OR g.publication->'rearm'=search.discovery_rank_rearm(
+    g.physical_target,g.index_uuid,g.allocation,g.publication->>'scorerHistory'))
+  AND g.expires>$2 AND (g.id=$1::uuid OR ($1 IS NULL AND g.state='reserved'))`;
 
 /** Retry the original reservation after an uncertain activation or publication commit response. */
 export async function activateBookRankGrant(
