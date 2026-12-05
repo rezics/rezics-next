@@ -400,24 +400,13 @@ export async function writeDiscoveryActions(
     { query: { refresh: deferVisibility ? 'false' : 'wait_for', require_alias: true, wait_for_active_shards: 'all' } },
   );
   const hasConflicts = validateBulkResponse(response, index, actions, true);
-  if (!hasConflicts) {
-    if (deferVisibility)
-      return { bulk: response, visibilityPending: true, bookWrites: discoveryBookWrites(response, actions) };
-    return { bulk: response };
-  }
+  // A replay can share the ordinary visibility barrier after releasing writer
+  // custody. Its conflict grants no coordinates and still needs an exact winner.
+  if (deferVisibility)
+    return { bulk: response, visibilityPending: true, bookWrites: discoveryBookWrites(response, actions) };
+  if (!hasConflicts) return { bulk: response };
   const refreshed = await search.request<RefreshResponse>('POST', `/${index}/_refresh`);
   validateRefreshResponse(refreshed.status, refreshed.body);
-  if (deferVisibility) {
-    if (!isRecord(refreshed.body._shards) || refreshed.body._shards.total !== 1) return writeError([refreshed.body]);
-    // A bare bulk also needs to qualify its successful siblings.
-    const bookWrites = await verifyDiscoveryBookBirthVisibility(
-      search,
-      index,
-      actions,
-      discoveryBookWrites(response, actions),
-    );
-    return { bulk: response, recoveryRefresh: refreshed.body, bookWrites };
-  }
   if (!isRecord(response) || !Array.isArray(response.items)) return writeError([response]);
   const receiptItems: unknown[] = response.items;
   const conflicts = actions.filter((action, offset) => {

@@ -1049,10 +1049,10 @@ export function createDiscoveryProjection(options: {
         birthOnly && oneServingCopy ? true : undefined,
       );
       if (birthOnly && oneServingCopy && pending.length) {
-        if (!receipt) throw new SearchUnavailableError('Discovery Book bulk receipt is missing');
+        if (!receipt?.visibilityPending) throw new SearchUnavailableError('Discovery Book bulk receipt is missing');
         return {
           pending,
-          needsRefresh: receipt.visibilityPending === true,
+          needsRefresh: true,
           ...(receipt.bookWrites && { writes: receipt.bookWrites }),
         };
       }

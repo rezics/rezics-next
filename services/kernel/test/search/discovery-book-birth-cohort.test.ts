@@ -175,6 +175,26 @@ async function exerciseBookRefreshCohort(mode: 'moved' | 'busy') {
           _primary_term: 1,
         };
         stored.set(metadata._id, hit);
+        if (mode === 'moved' && document.id === books[0]!.id)
+          return {
+            errors: true,
+            items: [
+              {
+                index: {
+                  _index: index,
+                  _id: hit._id,
+                  status: 409,
+                  error: {
+                    type: 'version_conflict_engine_exception',
+                    reason: 'same version already applied',
+                    index,
+                    index_uuid: target.uuid,
+                    shard: '0',
+                  },
+                },
+              },
+            ],
+          } as T;
         return {
           errors: false,
           items: [

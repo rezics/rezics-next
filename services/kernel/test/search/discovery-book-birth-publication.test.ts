@@ -196,8 +196,8 @@ async function publish(
           refreshes++;
           assert.ok(applied);
           const recovering = writes === 2;
-          assert.equal(parked, !recovering);
-          assert.deepEqual(await writersAvailable(), { home: !recovering, generation: !recovering });
+          assert.equal(parked, true);
+          assert.deepEqual(await writersAvailable(), { home: true, generation: true });
           assert.equal(await checkpoint(), String(through - 1n));
           assert.equal((await copy())?.settled, false);
           if (mode === 'superseded' && !recovering) {
@@ -234,12 +234,11 @@ async function publish(
             assert.ok(applied);
             assert.deepEqual(ids.values, [applied._id]);
             assert.equal(refreshes, writes);
-            const freshReadback = writes === 1 && !waitForBulk;
-            assert.equal(parked, freshReadback);
-            assert.deepEqual(await writersAvailable(), { home: freshReadback, generation: freshReadback });
+            assert.equal(parked, !waitForBulk);
+            assert.deepEqual(await writersAvailable(), { home: !waitForBulk, generation: !waitForBulk });
             assert.equal((await copy())?.settled, false);
             assert.equal(await checkpoint(), String(through - 1n));
-            if (mode === 'readback-lost' && freshReadback) throw new Error('Lost Discovery Book readback reply');
+            if (mode === 'readback-lost' && writes === 1) throw new Error('Lost Discovery Book readback reply');
             if (mode === 'changed-target' && writes === 1) replaceAtFinalCheck = true;
           } else if (reverseCredit) {
             assert.deepEqual(query.bool?.filter.at(-1), {
