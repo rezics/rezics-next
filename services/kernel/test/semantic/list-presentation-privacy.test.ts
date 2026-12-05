@@ -48,6 +48,7 @@ import {
 import type { CopyWorkListNativeClose, CopyWorkListOpening } from '../../src/semantic/copy-work-reader-port.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import summaryBasis from '../../src/semantic/book-summary-publication-basis.sql';
+import summaryRepresentatives from '../../src/semantic/summaries-representative-editions.sql';
 import relatedStates from '../../src/semantic/read-subject-related-states.sql';
 import guardedListInput from '../../src/semantic/list-input-guarded.sql';
 import fullSummaries from '../../src/semantic/summaries-read.sql';
@@ -257,6 +258,7 @@ test('published scalar Book facts reuse current identity and recheck it after a 
       'schema:wordCount': quantity('+123'),
       'schema:datePublished': date,
     });
+    const noAccount = await f.create('schema:Book');
     const deps = { ...(await f.deps()), coLocatedHomes: true as const };
     const options = { languages: ['en'], workContext: true };
     const evidence = createSemanticCopyWorkEvidencePort();
@@ -289,6 +291,30 @@ test('published scalar Book facts reuse current identity and recheck it after a 
       expect(await check(JSON.stringify(stale), 1)).toHaveLength(1);
       await f.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
       await check(payload!, 1, true);
+
+      const card = (await prepareBookCardPublication(deps, noAccount, options, evidence))!;
+      const stored = JSON.parse(card.list);
+      expect(stored.observation.accountIds).toEqual([]);
+      const checkList = await openPublishedBookList(deps, [noAccount], options, evidence, card.list)!.prepare();
+      const listStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, checkList)).toBe(true);
+      const standaloneActivation = trace.records
+        .slice(listStart)
+        .find(({ statement }) => statement.startsWith('SELECT a.digest, a.head FROM core.partition'));
+      expect(standaloneActivation).toBeDefined();
+
+      const openCard = (packet: BookCardPublication) =>
+        openPublishedBookCards(deps, [noAccount], options, evidence, new Map([[noAccount, packet]]))!.prepare();
+      const combined = await openCard(card);
+      const combinedStart = trace.records.length;
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, combined)).toBe(true);
+      const combinedReads = trace.records.slice(combinedStart);
+      expect(combinedReads.some(({ statement }) => statement === standaloneActivation!.statement)).toBe(false);
+      expect(
+        combinedReads.filter(({ statement }) => statement.includes('semantic.definition_activation')),
+      ).toHaveLength(1);
+      const staleList = await openCard({ ...card, list: JSON.stringify({ ...stored, head: stored.head + 1 }) });
+      expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, staleList)).toBe(false);
     } finally {
       await trace.close();
     }
@@ -477,6 +503,9 @@ test('a Book list opens on the successful summary snapshot and independently clo
       const closingBasis = (statement: string) =>
         statement.startsWith(`WITH basis AS (${summaryBasis.sql.trim().replace(/;$/, '')})`);
       expect(statements.filter(closingBasis)).toHaveLength(1);
+      expect(statements.find(closingBasis)).toContain('AS representatives');
+      expect(statements).not.toContain(summaryRepresentatives.sql);
+      expect(statements).not.toContain(summaryRepresentatives['~standard'].query.text);
       expect(statements).not.toContain(relatedStates['~standard'].query.text);
       expect(statements).not.toContain(relatedStates.sql);
       expect(statements.filter((statement) => statement === guardedListInput.sql)).toHaveLength(1);
@@ -489,7 +518,12 @@ test('a Book list opens on the successful summary snapshot and independently clo
       expect(relatedMappings.has(author)).toBe(true);
       expect(closedMapping[0]!.parameters[0]).toEqual([...relatedMappings]);
       expect(statements.filter((statement) => statement === provenance.sql)).toHaveLength(1);
-      expect(statements.filter((statement) => statement.includes('AS release_matches'))).toHaveLength(1);
+      const pairedAccountRead = trace.records
+        .slice(closeStart)
+        .filter(({ statement }) => statement.includes('AS release_matches'));
+      expect(pairedAccountRead).toHaveLength(1);
+      expect(pairedAccountRead[0]!.parameters[1]).toEqual([f.accounts.editor]);
+      expect(pairedAccountRead[0]!.parameters.slice(3)).toEqual([null, null]);
       const rereadSelectedFacts = (statements: readonly string[]) =>
         statements.some((statement) =>
           [compactHistories, selectedCandidates, hiddenCandidates].some(

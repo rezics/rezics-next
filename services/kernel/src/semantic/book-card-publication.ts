@@ -6,7 +6,6 @@ import { checkBookCardCoversInSnapshot, nativeContentLifecycle } from './adapter
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
 import {
   readBookSummaryClosingInputs,
-  readSummaryRepresentativeSlots,
   summaryKeys,
   type BookSummaryPublicationInputs,
 } from './book-summary-publication-inputs.ts';
@@ -164,7 +163,8 @@ async function prepareSummaryClose(
       basis: current,
       visible,
       lookaheadReady,
-    } = await readBookSummaryClosingInputs(client, partitions, readKeys, lookahead?.id);
+      selected,
+    } = await readBookSummaryClosingInputs(client, partitions, readKeys, representatives, lookahead?.id);
     const eligibility: ReadDecisionEligibility = async (_client, requested) =>
       Object.fromEntries(requested.map((id) => [id, visible.has(id)]));
     // Summary and lookahead use the same related-read formula on this snapshot.
@@ -195,7 +195,6 @@ async function prepareSummaryClose(
       if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
-    const selected = await readSummaryRepresentativeSlots(client, representatives);
     allowed ??= await decide(client, readIds, eligibility);
     if (ids.some((id) => allowed.get(id) !== true)) return false;
     if (
@@ -221,10 +220,11 @@ async function prepareSummaryClose(
     const fences = await readFencesInSnapshot(client, [...tuples.values()]);
     const admitted = new Map(fences.map((fence) => [fenceKey(fence), !fence.takenDown]));
     requireAccessDeadline(deps.deadline);
-    return cards.every(({ summaryInputs }, index) => {
+    const sourcesMatch = cards.every(({ summaryInputs }, index) => {
       const key = sources[index];
       return summaryInputs.sourceAllowed === (key ? admitted.get(key) === true : false);
     });
+    return sourcesMatch ? current.release : false;
   };
 }
 
@@ -327,7 +327,10 @@ export async function prepareBookCardPublicationBundle(
     // The publisher closes this exact List packet on the native write client.
     async prepare() {
       const [summary, facts] = await Promise.all([prepareSummaryClose(deps, cards), listCheck.prepare()]);
-      return async (client: AccessClient) => (await summary(client)) && (await facts(client));
+      return async (client: AccessClient) => {
+        const activation = await summary(client);
+        return activation ? facts(client, activation) : false;
+      };
     },
   };
 }
@@ -382,7 +385,10 @@ export function openPublishedBookCards(
       ]);
       if (summary.status === 'rejected') throw summary.reason;
       if (facts.status === 'rejected') throw facts.reason;
-      return async (client: AccessClient) => (await summary.value(client)) && (await facts.value(client));
+      return async (client: AccessClient) => {
+        const activation = await summary.value(client);
+        return activation ? facts.value(client, activation) : false;
+      };
     },
   };
 }

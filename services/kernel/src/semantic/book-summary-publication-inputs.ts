@@ -13,6 +13,7 @@ export type BookSummaryPublicationBasis = {
 };
 
 type RepresentativeSlot = { slot_id: string; ordinal: number };
+type RepresentativeRow = RepresentativeSlot & { id: string | null };
 type SummaryKey = { route: number; partition_no: number; id: string };
 
 export function summaryKeys(ids: readonly string[]): SummaryKey[] {
@@ -22,9 +23,20 @@ export function summaryKeys(ids: readonly string[]): SummaryKey[] {
   });
 }
 
-export async function readSummaryRepresentativeSlots(client: AccessClient, subjects: SummaryKey[]) {
+function representativeSlots(rows: readonly RepresentativeRow[]) {
   const slots = new Map<string, RepresentativeSlot[]>();
-  if (!subjects.length) return slots;
+  for (const { id, slot_id, ordinal } of rows) {
+    if (id === null) continue;
+    const selected = slots.get(id) ?? [];
+    selected.push({ slot_id, ordinal: Number(ordinal) });
+    slots.set(id, selected);
+  }
+  for (const selected of slots.values()) selected.sort((left, right) => left.ordinal - right.ordinal);
+  return slots;
+}
+
+export async function readSummaryRepresentativeSlots(client: AccessClient, subjects: SummaryKey[]) {
+  if (!subjects.length) return new Map<string, RepresentativeSlot[]>();
   const transport =
     subjects.length === 1
       ? preparedStatementClient(
@@ -33,14 +45,7 @@ export async function readSummaryRepresentativeSlots(client: AccessClient, subje
           'semantic_single_editions_v1',
         )
       : client;
-  for (const { id, slot_id, ordinal } of await readRepresentativeEditions.run(transport, { subjects })) {
-    if (id === null) continue;
-    const selected = slots.get(id) ?? [];
-    selected.push({ slot_id, ordinal: Number(ordinal) });
-    slots.set(id, selected);
-  }
-  for (const selected of slots.values()) selected.sort((left, right) => left.ordinal - right.ordinal);
-  return slots;
+  return representativeSlots(await readRepresentativeEditions.run(transport, { subjects }));
 }
 
 export type BookSummaryPublicationInputs = {
@@ -75,6 +80,7 @@ export async function readBookSummaryPublicationBasis(client: AccessClient, part
   return currentBasis(rows[0], distinct.length);
 }
 
+const closingRepresentatives = readRepresentativeEditions.sql.trim().replace(/;$/, '').replace(/\$1\b/g, '$5');
 const closingInputs = `WITH basis AS (${readPublicationBasis.sql.trim().replace(/;$/, '')}),
   visible AS MATERIALIZED (
     SELECT subject.route,subject.subject_id,subject.type
@@ -84,28 +90,39 @@ const closingInputs = `WITH basis AS (${readPublicationBasis.sql.trim().replace(
   )
   SELECT basis.*,
     ARRAY(SELECT subject_id::text FROM visible) AS visible,
+    (SELECT coalesce(jsonb_agg(slot), '[]'::jsonb) FROM (${closingRepresentatives}) slot) AS representatives,
     EXISTS (SELECT FROM visible v
       JOIN core.partition p ON p.partition_no=v.route/16 AND p.write_state='active'
       WHERE v.subject_id=$4::uuid AND v.type='schema:Book') AS lookahead_ready
   FROM basis`;
 
-/** Read the live Summary visibility floor and lookahead membership with the existing publication basis. */
+/** Read live Summary visibility, lookahead and representative inputs on one closing snapshot. */
 export async function readBookSummaryClosingInputs(
   client: AccessClient,
   partitions: readonly number[],
   subjects: readonly SummaryKey[],
+  representatives: readonly SummaryKey[],
   lookahead?: string,
 ) {
   const distinct = [...new Set([0, ...partitions])];
-  const { rows } = await client.query<BasisRow & { visible: string[]; lookahead_ready: boolean }>({
-    name: 'semantic_book_summary_closing_inputs_v1',
+  const { rows } = await client.query<
+    BasisRow & { visible: string[]; lookahead_ready: boolean; representatives: RepresentativeRow[] }
+  >({
+    name: 'semantic_book_summary_closing_inputs_v2',
     text: closingInputs,
-    values: [distinct, subjects.map(({ route }) => route), subjects.map(({ id }) => id), lookahead ?? null],
+    values: [
+      distinct,
+      subjects.map(({ route }) => route),
+      subjects.map(({ id }) => id),
+      lookahead ?? null,
+      JSON.stringify(representatives),
+    ],
   });
   const row = rows[0];
   return {
     basis: currentBasis(row, distinct.length),
     visible: new Set(row?.visible),
     lookaheadReady: row?.lookahead_ready === true,
+    selected: representativeSlots(row?.representatives ?? []),
   };
 }

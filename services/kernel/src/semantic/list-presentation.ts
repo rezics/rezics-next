@@ -1259,7 +1259,7 @@ export function openPublishedBookListPage(
   publications: readonly Readonly<{ originals: readonly string[]; payload: string | BookListPublication }>[],
   options: CopyWorkListPresentationOptions,
   evidence: CopyWorkSearchEvidencePort,
-): CopyWorkListNativeClose | undefined {
+) {
   if (
     deps.actor.kind !== 'anonymous' ||
     !deps.coLocatedHomes ||
@@ -1332,8 +1332,10 @@ export function openPublishedBookListPage(
     provisional: structuredClone(provisional),
     async prepare() {
       const prepared = await prepareListSubjectAccess(deps, ids);
-      return (client) =>
+      // A composed Summary close can supply the active home-zero release on this client and snapshot.
+      return (client: AccessClient, activation?: Readonly<typeof active>) =>
         withListPresentationRead(deps.deadline, async () => {
+          if (activation && (activation.digest !== digest || activation.head !== head)) return false;
           const changed = Symbol('changed published Book List');
           const confirmedFacts = new Set<string>();
           let confirmedOriginalMappings = false;
@@ -1385,7 +1387,7 @@ export function openPublishedBookListPage(
             )
           )
             return false;
-          const owners = await readSelectionOwners(deps, accounts, [], active, client);
+          const owners = await readSelectionOwners(deps, accounts, [], activation ? undefined : active, client);
           for (const observation of observations) {
             if (
               observation.authorStates.some(
@@ -1394,6 +1396,7 @@ export function openPublishedBookListPage(
             )
               return false;
           }
+          if (activation) return true;
           if (owners.releaseMatches !== null) return owners.releaseMatches;
           const currentRelease = await readListReleasePointer(client);
           return currentRelease.digest === digest && currentRelease.head === head;
