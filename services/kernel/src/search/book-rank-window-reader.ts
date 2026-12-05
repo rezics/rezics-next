@@ -89,6 +89,8 @@ type BookRankHitBody = Readonly<{
   hits: { total?: { relation: string; value: number } };
   terminated_early?: boolean;
 }>;
+const BOOK_RANK_REFUSAL_ENTRIES = 128;
+const BOOK_RANK_REFUSAL_MS = 5_000;
 
 export function createBookRankWindowReader(
   pool: Pool,
@@ -99,6 +101,7 @@ export function createBookRankWindowReader(
 ): NonNullable<DefaultDiscoverySearchConfig['readBookRankWindow']> {
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
+  const refusedWindows = new Map<string, number>();
   return async ({ plan, registry, target, meaning, source, subjects, deadline, resume }) => {
     if (
       !plan.filterDocument ||
@@ -129,14 +132,10 @@ export function createBookRankWindowReader(
 
     const projection = { digest: meaning.digest, release: meaning.release };
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
-    const dependencies = derive(projection, plan);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
-    const coverageArgs = [
-      JSON.stringify(dependencies),
-      [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
-    ];
     const index = discoveryIndexName(target.prefix, target.generation);
+    const size = BOOK_RANK_WINDOW_LIMIT + 1;
     if (
       resume &&
       (resume.queried.consumer.physicalTarget !== index || resume.queried.consumer.incarnation !== target.uuid)
@@ -147,6 +146,50 @@ export function createBookRankWindowReader(
       const saved = resume && (await readCurrentBookRankWindow(client, resume, deadline));
       const fresh = !resume && (await readActiveBookRankGrant(client, target, lifetime));
       if (resume ? !saved : !fresh || fresh.expires <= deadline) return;
+      let rank: { payload: string; key: string } | undefined;
+      if (fresh) {
+        // Bind a refusal to this grant, captured reader and the exact proposed wire request.
+        const payload = JSON.stringify({
+          query: {
+            rezics_rank_guard: {
+              limit: BOOK_RANK_WINDOW_LIMIT,
+              index_uuid: target.uuid,
+              reader: fresh.reader,
+              rank: compiled.query,
+            },
+          },
+          ...(compiled.matchEvidence && { highlight: compiled.matchEvidence.highlight }),
+          size,
+          sort: [{ _score: 'desc' }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }],
+          track_total_hits: size,
+          terminate_after: size,
+        });
+        const key = createHash('sha256')
+          .update(
+            JSON.stringify([
+              ...targetArgs,
+              meaning.head,
+              fresh.boot,
+              fresh.id,
+              fresh.epoch,
+              fresh.cut,
+              requestCapture,
+              payload,
+            ]),
+          )
+          .digest('hex');
+        const refusedUntil = refusedWindows.get(key);
+        if (refusedUntil !== undefined) {
+          if (refusedUntil > Date.now()) return;
+          refusedWindows.delete(key);
+        }
+        rank = { payload, key };
+      }
+      const dependencies = derive(projection, plan);
+      const coverageArgs = [
+        JSON.stringify(dependencies),
+        [...publicFilterCoverageKeys(dependencies), PUBLIC_FILTER_ACCOUNT_DOMAIN].sort(),
+      ];
       const {
         rows: [binding],
       } = await client.query<{
@@ -175,13 +218,14 @@ export function createBookRankWindowReader(
           bookRankParentDigest(binding.identity) !== saved.parentDigest
         )
           return;
-        return { binding, saved, hits: await readBookRankWindowHits(client, resume, saved) };
+        return { binding, coverageArgs, saved, hits: await readBookRankWindowHits(client, resume, saved) };
       }
-      if (!fresh || binding.registration !== fresh.registration || binding.definition !== fresh.definition) return;
-      return { binding, fresh };
+      if (!fresh || !rank || binding.registration !== fresh.registration || binding.definition !== fresh.definition)
+        return;
+      return { binding, coverageArgs, fresh, rank };
     });
     if (!opened) return;
-    const { binding, fresh, saved } = opened;
+    const { binding, coverageArgs, fresh, rank, saved } = opened;
     const grant = fresh ?? saved!;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
     if (
@@ -224,10 +268,9 @@ export function createBookRankWindowReader(
       saved?.stableCut ?? (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined);
 
     // The native guard must bound the complete raw ranked window before scoring.
-    const size = BOOK_RANK_WINDOW_LIMIT + 1;
     let verification: { attempt: string; requestDigest: string } | undefined;
     let hits: readonly DiscoveryEngineHit[];
-    if (fresh) {
+    if (fresh && rank) {
       const attempt = randomUUID();
       let body: BookRankHitBody;
       try {
@@ -239,28 +282,25 @@ export function createBookRankWindowReader(
             index,
             attempt,
             expires: Math.min(deadline, fresh.expires, Date.now() + 5_000),
-            payload: JSON.stringify({
-              query: {
-                rezics_rank_guard: {
-                  limit: BOOK_RANK_WINDOW_LIMIT,
-                  index_uuid: target.uuid,
-                  reader: fresh.reader,
-                  rank: compiled.query,
-                },
-              },
-              ...(compiled.matchEvidence && { highlight: compiled.matchEvidence.highlight }),
-              size,
-              sort: [{ _score: 'desc' }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }],
-              track_total_hits: size,
-              terminate_after: size,
-            }),
+            payload: rank.payload,
           },
           { deadline },
         );
         body = response.body as BookRankHitBody;
         verification = { attempt, requestDigest: response.requestDigest };
       } catch (error) {
-        if (error instanceof BookRankCapacityError || error instanceof BookRankWindowError) return;
+        if (error instanceof BookRankWindowError) {
+          // A request-bound pre-score refusal can only select the independent stock path.
+          const now = Date.now();
+          const until = Math.min(fresh.expires, now + BOOK_RANK_REFUSAL_MS);
+          if (until > now) {
+            if (!refusedWindows.has(rank.key) && refusedWindows.size === BOOK_RANK_REFUSAL_ENTRIES)
+              refusedWindows.delete(refusedWindows.keys().next().value!);
+            refusedWindows.set(rank.key, until);
+          }
+          return;
+        }
+        if (error instanceof BookRankCapacityError) return;
         throw error;
       }
       assertCompleteSearch(body);
