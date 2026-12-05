@@ -3,6 +3,12 @@ import { m } from '../../paraglide/messages.js';
 import { PostReadingBody } from '../post-reading-body';
 import type { OwnDraftLocale } from './model';
 
+const sourceLabels = {
+  server: m.own_drafts_server_source,
+  browser: m.own_drafts_browser_source,
+  readback: m.own_drafts_readback_heading,
+};
+
 /** Private, supplied bytes only: this caller has no media, mention or Subject resolver. */
 export function OwnDraftBodyPreview({
   document,
@@ -41,6 +47,7 @@ export function OwnDraftBodyPreview({
       readerIdentity={sourceVisit}
       visitKey={sourceVisit}
       wideVisitKey={sourceVisit}
+      tableContextLabel={sourceLabels[source]({}, { locale })}
       isReaderCurrent={current}
     />
   );

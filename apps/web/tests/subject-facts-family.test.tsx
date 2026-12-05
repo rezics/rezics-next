@@ -677,7 +677,7 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
           expect(write.path).toBe(`/v1/subjects/${slot.id}/candidates`);
           expect(write.authorization).toBe('Bearer fixture');
           expect(write.session).toBe(original.session ?? null);
-          expect(write.key).toBe(original.key);
+          expect(write.key).toBe(JSON.stringify(original.key));
           expect(write.body).toEqual({ statement: original.statement });
         }
         expect(slot.calls.filter((call) => call.method === 'GET')).toHaveLength(slot === fixture.date ? 3 : 0);

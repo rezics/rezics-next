@@ -1265,37 +1265,6 @@ function PrivateKnowledgeEditor({
     });
   }
 
-  async function readCreated(addressToRead: KnowledgePrivateAddress) {
-    if (!active.current || access.read !== 'available') return;
-    const sequence = ++readSequence.current;
-    readBusyRef.current = true;
-    setReadBusy(true);
-    setReadState('preparing');
-    try {
-      const result = await operations.read(addressToRead, { viewer: access.viewer, csrfToken: access.csrfToken });
-      if (!active.current || readSequence.current !== sequence) return;
-      const nextBinding = bindingFromRead(result, access);
-      if (result.state === 'ready' && nextBinding) {
-        setBinding(nextBinding);
-        setHead(result.head);
-        setHeadLifecycleRevision(lifecycle.revision);
-        setDraft(copyDraft(result.head));
-        setReadState('ready');
-      } else {
-        const state = result.state === 'ready' ? 'retired' : result.state;
-        if (state === 'retired' || state === 'signed-out' || state === 'denied') retire(state);
-        setReadState(state);
-      }
-    } catch {
-      if (active.current && readSequence.current === sequence) setReadState('unavailable');
-    } finally {
-      if (active.current && readSequence.current === sequence) {
-        readBusyRef.current = false;
-        setReadBusy(false);
-      }
-    }
-  }
-
   function startNotebookIntent(): NotebookIntent | null {
     if (notebookIntentRef.current) return notebookIntentRef.current;
     if (address.kind !== 'create' || address.child || !binding || access.createNotebook !== 'available') return null;
@@ -1408,9 +1377,8 @@ function PrivateKnowledgeEditor({
         documentIntentRef.current = null;
         setDocumentCreateState('acknowledged');
         setUnresolved(false);
-        const opened = { notebookId: result.receipt.notebookId, documentId: result.receipt.documentId };
-        setCreatedAddress(opened);
-        void readCreated(opened);
+        // Use the same lifecycle-gated initial read as an editor opened by address.
+        setCreatedAddress({ notebookId: result.receipt.notebookId, documentId: result.receipt.documentId });
       } else if (result.state === 'conflict') {
         setDocumentIntent(null);
         documentIntentRef.current = null;
@@ -1629,6 +1597,21 @@ function PrivateKnowledgeEditor({
       </PrivatePageFrame>
     );
 
+  const lifecycleBlocked =
+    resumeDirty || pending || !!revisionIntent || readBusy || requiresHeadReview || publicationBusy;
+  const lifecyclePanel = (
+    <KnowledgeLifecyclePanel
+      controller={lifecycle}
+      blocked={lifecycleBlocked}
+      locale={locale}
+      operationAction={lifecycleOperationAction}
+      reviewTargetRef={lifecycleReviewTargetRef}
+      reviewOpenerRef={lifecycleReviewOpenerRef}
+      onReview={reviewLifecycle}
+      onSubmit={submitLifecycle}
+      onCancel={cancelLifecycle}
+    />
+  );
   if (address.kind === 'create' && !(createdAddress && head && draft && readState === 'ready')) {
     const existing = placementChoice === 'existing-notebook';
     // Admission can still replace the editor owner while the first exposure read is pending.
@@ -1722,9 +1705,12 @@ function PrivateKnowledgeEditor({
                 <IdentityValue label={m.knowledge_private_revision({}, options)} value={documentReceipt.revisionId} />
               </dl>
             </KnowledgeDetails>
-            {readState === 'preparing' ? <p role="status">{m.knowledge_private_readback({}, options)}</p> : null}
-            {readState !== 'ready' && readState !== 'preparing' && createdAddress ? (
-              <FailureNotice state={readState} locale={locale} retry={() => void readCreated(createdAddress)} />
+            {lifecycle.enabled && !lifecycle.editing ? (
+              lifecyclePanel
+            ) : readState === 'preparing' ? (
+              <p role="status">{m.knowledge_private_readback({}, options)}</p>
+            ) : readState !== 'ready' ? (
+              <FailureNotice state={readState} locale={locale} retry={() => void readCurrent('initial')} />
             ) : null}
             <a
               className={buttonVariants({ className: controlClass })}
@@ -1765,7 +1751,12 @@ function PrivateKnowledgeEditor({
       </div>
     );
     return (
-      <PrivatePageFrame title={m.knowledge_private_create_kind({}, options)} locale={locale}>
+      <PrivatePageFrame
+        title={m.knowledge_private_create_kind({}, options)}
+        locale={locale}
+        lifecycleFocusBoundaryRef={lifecycle.enabled ? lifecycleFocusBoundaryRef : undefined}
+        lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
+      >
         {preparationState !== 'ready' || !binding ? (
           <FailureNotice
             state={preparationState}
@@ -1923,8 +1914,6 @@ function PrivateKnowledgeEditor({
     );
   }
 
-  const lifecycleBlocked =
-    resumeDirty || pending || !!revisionIntent || readBusy || requiresHeadReview || publicationBusy;
   const lifecycleResultPresent =
     !!lifecycleOperationAction &&
     ['pending', 'acknowledged', 'conflict', 'not-found', 'uncertain', 'unavailable'].includes(lifecycle.commandState);
@@ -1936,17 +1925,7 @@ function PrivateKnowledgeEditor({
         lifecycleFocusBoundaryRef={lifecycle.enabled ? lifecycleFocusBoundaryRef : undefined}
         lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
       >
-        <KnowledgeLifecyclePanel
-          controller={lifecycle}
-          blocked={lifecycleBlocked}
-          locale={locale}
-          operationAction={lifecycleOperationAction}
-          reviewTargetRef={lifecycleReviewTargetRef}
-          reviewOpenerRef={lifecycleReviewOpenerRef}
-          onReview={reviewLifecycle}
-          onSubmit={submitLifecycle}
-          onCancel={cancelLifecycle}
-        />
+        {lifecyclePanel}
       </PrivatePageFrame>
     );
   }
@@ -2251,17 +2230,7 @@ function PrivateKnowledgeEditor({
                 {m.knowledge_publication_heading({}, options)}
               </a>
             </nav>
-            <KnowledgeLifecyclePanel
-              controller={lifecycle}
-              blocked={lifecycleBlocked}
-              locale={locale}
-              operationAction={lifecycleOperationAction}
-              reviewTargetRef={lifecycleReviewTargetRef}
-              reviewOpenerRef={lifecycleReviewOpenerRef}
-              onReview={reviewLifecycle}
-              onSubmit={submitLifecycle}
-              onCancel={cancelLifecycle}
-            />
+            {lifecyclePanel}
           </>
         )}
         {(!access.collaborationRole ||

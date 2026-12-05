@@ -122,6 +122,7 @@ export async function prepareEverythingSource(
   accountId: string,
   collectionId: string,
   signal: AbortSignal,
+  onReady?: (receipt: { workflowId: string; result: 'ready'; source: string | null }) => void,
 ) {
   const pool = libraryFixturePool(stack);
   const workflowName = 'library.canonicalSource';
@@ -132,12 +133,17 @@ export async function prepareEverythingSource(
       let observed = await observeSource(pool, collectionId);
       while (performance.now() < deadline) {
         signal.throwIfAborted();
+        const workflowId = `${workflowName}:native-web:${crypto.randomUUID()}`;
         const handle = await work.enqueue(
-          { workflowName, queueName: 'workflows', workflowID: `${workflowName}:native-web:${crypto.randomUUID()}` },
+          { workflowName, queueName: 'workflows', workflowID: workflowId },
           { accounts: [accountId], collectionId },
         );
         const result = await settledWithin(handle.getResult(), Math.max(0, deadline - performance.now()));
-        if (result === 'ready') return;
+        if (result === 'ready') {
+          if (onReady)
+            onReady({ workflowId, result, source: await observeSource(pool, collectionId).catch(() => null) });
+          return;
+        }
         await Bun.sleep(250);
         const next = await observeSource(pool, collectionId);
         // A maintenance turn can win the same native Source version fence.

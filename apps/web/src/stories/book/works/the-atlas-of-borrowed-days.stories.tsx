@@ -302,15 +302,34 @@ export const Details: Story = {
     ).toBeVisible();
   },
 };
+async function openEditionWorkDetails(context: Context) {
+  await pageReady(context);
+  const canvas = within(context.canvasElement);
+  const edition = bookSummary(bookEditions[2]!.id, getLocale());
+  await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
+  const more = await canvas.findByText(m.subject_book_details_more(), { exact: true });
+  const disclosure = more.closest('details')!;
+  await expect(disclosure).not.toHaveAttribute('open');
+  await userEvent.click(more);
+  await expect(disclosure).toHaveAttribute('open');
+
+  const details = within(disclosure);
+  const workTitle = bookSummary(book.id, getLocale()).label.value;
+  const workLink = await details.findByRole('link', { name: workTitle, exact: true });
+  await expect(workLink).toBeVisible();
+  const address = new URL(workLink.getAttribute('href')!, window.location.origin);
+  await expect(address.pathname.split('/')[3]).toBe(book.id);
+  await expect(address.searchParams.get('realm')).toBe(bookRealm);
+  return { details, disclosure, workLink };
+}
+
 export const EditionReturn: Story = {
   name: 'Edition → same Book',
   render: () => <BookStory subject="edition" realm />,
   play: async (context) => {
-    await pageReady(context);
-    const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('heading', { level: 1, name: bookEditions[2]!.labels.en! })).toBeVisible();
-    const link = (await canvas.findAllByRole('link', { name: bookSummary(book.id, getLocale()).label.value }))[0]!;
-    await expect(new URL(link.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(bookRealm);
+    const { details, disclosure } = await openEditionWorkDetails(context);
+    await userEvent.click(details.getByText(m.subject_book_details_fewer(), { exact: true }));
+    await expect(disclosure).not.toHaveAttribute('open');
   },
 };
 export const SectionRetry: Story = {
@@ -377,9 +396,26 @@ export const SignedOutNavigationInteraction: Story = {
     await bookReady(context);
     await expect(within(context.canvasElement).queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
     await visit(context, 'reviews');
-    await expect(
-      await within(context.canvasElement).findByRole('link', { name: 'A city worth getting lost in' }),
-    ).toBeVisible();
+    const title = 'A city worth getting lost in';
+    const search = () => within(context.canvasElement).getByRole('searchbox', { name: m.subject_book_review_search() });
+    const review = () =>
+      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!).findByRole('link', {
+        name: title,
+        exact: true,
+      });
+    await userEvent.type(search(), title.toUpperCase() + '{Enter}');
+    await waitFor(() => expect(search()).toHaveValue(title.toLowerCase()));
+    (await review()).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await within(context.canvasElement).findByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await historyTo(context, 'back', 'reviews');
+    await expect(search()).toHaveValue(title.toLowerCase());
+    await expect(await review()).toHaveFocus();
+    await waitFor(async () => {
+      const bounds = (await review()).getBoundingClientRect();
+      expect(bounds.top).toBeGreaterThanOrEqual(0);
+      expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
     await visit(context, 'overview');
   },
 };
@@ -532,24 +568,20 @@ export const EditionReturnInteraction: Story = {
   tags: ['interaction'],
   play: async (context) => {
     const frameUrl = window.location.href;
-    await pageReady(context);
     const canvas = within(context.canvasElement);
     const workTitle = bookSummary(book.id, getLocale()).label.value;
     const editionTitle = bookSummary(bookEditions[2]!.id, getLocale()).label.value;
-    await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
-    await expect(await canvas.findByText(new RegExp(`^${bookStoryLabels.translator!}$`, 'i'))).toBeVisible();
-    await expect(await canvas.findByText(new RegExp(`^${bookStoryLabels.publisher!}$`, 'i'))).toBeVisible();
-    const returnLink = await canvas.findByRole('link', { name: workTitle, exact: true });
-    await expect(returnLink).toHaveAttribute('href', expect.stringContaining(book.id));
-    await expect(new URL(returnLink.getAttribute('href')!, window.location.origin).searchParams.get('realm')).toBe(
-      bookRealm,
-    );
-    await userEvent.click(returnLink);
+    const { details, workLink } = await openEditionWorkDetails(context);
+    await expect(await details.findByText(new RegExp(`^${bookStoryLabels.translator!}$`, 'i'))).toBeVisible();
+    await expect(await details.findByText(new RegExp(`^${bookStoryLabels.publisher!}$`, 'i'))).toBeVisible();
+    await userEvent.click(workLink);
     await bookReady(context);
     await visit(context, 'editions');
-    const edition = await canvas.findByRole('link', { name: editionTitle });
+    const edition = await canvas.findByRole('link', { name: editionTitle, exact: true });
+    await expect(edition).toHaveAttribute('target', '_blank');
     const editionHref = edition.getAttribute('href')!;
     const destination = new URL(editionHref, window.location.origin);
+    await expect(destination.pathname.split('/')[3]).toBe(bookEditions[2]!.id);
     await expect(destination.searchParams.get('realm')).toBe(bookRealm);
     await userEvent.click(edition);
     await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
@@ -562,7 +594,10 @@ export const EditionReturnInteraction: Story = {
         name: workTitle,
       }),
     ).toBeVisible();
-    await expect(await canvas.findByRole('link', { name: editionTitle })).toHaveAttribute('href', editionHref);
+    await expect(await view.findByRole('link', { name: editionTitle, exact: true })).toHaveAttribute(
+      'href',
+      editionHref,
+    );
     window.history.forward();
     await expect(await canvas.findByRole('heading', { level: 1, name: editionTitle })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.recording_reader_return() })).toHaveAttribute(

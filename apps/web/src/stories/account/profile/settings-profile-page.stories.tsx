@@ -1,6 +1,7 @@
 import { draftPreview } from './draft-preview.interaction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
 import { selectSettingsCategory } from '../settings/category-navigation';
@@ -12,7 +13,29 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj;
+const selfProfileWrites: Request[] = [];
+
 export const Self: Story = {
+  beforeEach: () => {
+    selfProfileWrites.length = 0;
+    const original = globalThis.fetch;
+    globalThis.fetch = ((input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+      if (
+        url.origin !== storyKernelOrigin ||
+        method.toUpperCase() !== 'PATCH' ||
+        !/^\/v1\/accounts\/[^/]+$/.test(url.pathname)
+      )
+        return original(input, init);
+      const request = new Request(input, init);
+      selfProfileWrites.push(request.clone());
+      return original(request);
+    }) as typeof fetch;
+    return () => {
+      globalThis.fetch = original;
+    };
+  },
   render: () => <PageStory visitor="Signed In" path="/settings?profile=self#profile" />,
   play: async (context) => {
     await pageReady(context);
@@ -20,21 +43,36 @@ export const Self: Story = {
       await within(context.canvasElement).findByRole('region', { name: m.settings_profile_heading() }),
     );
     const name = await profile.findByRole('textbox', { name: m.settings_profile_display_name() });
+    const updatedName = (name as HTMLInputElement).value === 'Avery Updated' ? 'Avery Reader' : 'Avery Updated';
     await userEvent.clear(name);
-    await userEvent.type(name, 'Avery Updated');
+    await userEvent.type(name, updatedName);
     await userEvent.click(profile.getByRole('button', { name: m.settings_profile_save() }));
     await profile.findByText(m.settings_saved());
+    await expect(selfProfileWrites).toHaveLength(1);
+    await expect(await selfProfileWrites[0]!.json()).toEqual({ displayName: updatedName });
     await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
     const activity = within(
       within(context.canvasElement).getByRole('region', { name: m.settings_public_activity_heading() }),
     );
-    await userEvent.click(activity.getByRole('switch', { name: m.settings_public_reviews() }));
+    const reviews = await activity.findByRole('switch', { name: m.settings_public_reviews() });
+    const reviewsPublished = reviews.getAttribute('aria-checked') !== 'true';
+    await userEvent.click(reviews);
+    await expect(activity.getByText(m.settings_public_activity_unsaved())).toBeVisible();
+    await expect(activity.queryByText(m.settings_saved())).toBeNull();
+    await expect(selfProfileWrites).toHaveLength(1);
+    await userEvent.click(activity.getByRole('button', { name: m.settings_profile_save_activity() }));
     await activity.findByText(m.settings_saved());
+    await expect(selfProfileWrites).toHaveLength(2);
+    await expect(await selfProfileWrites[1]!.json()).toEqual({ publicViews: { reviews: reviewsPublished } });
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
     await userEvent.click(profile.getByRole('button', { name: m.settings_profile_reload_current() }));
-    await expect(name).toHaveValue('Avery Updated');
+    await expect(name).toHaveValue(updatedName);
     await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
-    await expect(activity.getByRole('switch', { name: m.settings_public_reviews() })).not.toBeChecked();
+    await expect(activity.getByRole('switch', { name: m.settings_public_reviews() })).toHaveAttribute(
+      'aria-checked',
+      String(reviewsPublished),
+    );
+    await expect(selfProfileWrites).toHaveLength(2);
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
     await expect(name).toBeVisible();
   },

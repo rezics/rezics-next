@@ -88,7 +88,7 @@ test('Ordinary identifier evidence editor uses current admitted native fields an
   const post = fixture.calls.find((call) => call.method === 'POST')!;
   expect(post.path).toBe(`/v1/subjects/${identifiersSubject}/candidates`);
   expect(post.body).toEqual({ statement: draft.statement });
-  expect(post.key).toBe(sealed[0]!.command!.key);
+  expect(post.key).toBe(JSON.stringify(sealed[0]!.command!.key));
   expect(post.body).not.toHaveProperty('source');
   expect(post.body).not.toHaveProperty('external_claim');
   expect(fixture.calls.filter((call) => call.path === '/v1/subjects')).toHaveLength(0);

@@ -45,7 +45,9 @@ export type CreateFailure = {
 export type CreatedReader =
   | { state: 'ready'; href: string; identity?: { id: string; type: string; label: string } }
   | { state: 'concealed' | 'unavailable' | 'stale' | 'denied' };
-export type CreateResult = CreateFailure | { ok: true; id: string; reader: CreatedReader };
+export type CreateAcknowledgement = { ok: true; id: string };
+export type CreateResult = CreateFailure | (CreateAcknowledgement & { reader: CreatedReader });
+export type DeferredCreateResult = CreateFailure | (CreateAcknowledgement & { reader: Promise<CreatedReader> });
 export type CreateTransport = {
   definitions?: (refresh?: boolean) => Promise<CreateDefinitions>;
   typeDirectory?: TypeDirectoryTransport;

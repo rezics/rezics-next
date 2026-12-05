@@ -107,6 +107,50 @@ architecture. REZICS already controls its Collection routes. Its context can use
 publication without matching text or preserving an external URL. A substitute same-title item would conceal a
 failed context return.
 
+## BookWyrm · discovery and an existing link
+
+BookWyrm enumerates only public lists on its anonymous discovery page. A known list address performs its own
+viewer check, which can admit an unlisted list. This makes the existing address and the discovery result
+separately observable. REZICS can apply that distinction to its own rules. A profile visibility change removes
+the listing. A Collection visibility change governs the exact public member address and its context.
+[BookWyrm discovery](https://github.com/bookwyrm-social/bookwyrm/blob/79e0472211c28286f189af9ed5b9b8ae0d4504c6/bookwyrm/views/list/lists.py#L21-L36) ·
+[direct list route](https://github.com/bookwyrm-social/bookwyrm/blob/79e0472211c28286f189af9ed5b9b8ae0d4504c6/bookwyrm/views/list/list.py#L31-L40) ·
+[viewer admission](https://github.com/bookwyrm-social/bookwyrm/blob/79e0472211c28286f189af9ed5b9b8ae0d4504c6/bookwyrm/models/base_model.py#L65-L76)
+
+BrowserOS reached the public Settings Profile Self fixture at `e990c66744c3`. Its retained interaction toggled
+Reviews and left the activity changes unsaved. Use the ordinary Profile and Public activity entries, then
+deliberately save the selected activity settings. In an independent anonymous browser, open the same named
+Profile Collections URL and continuation before the owner hides the listing. Back and a fresh visit should
+withhold withdrawn rows and actions, preserve the account and keep the exact previously copied public member
+address readable. Record whether Back restored a cached document. In a separate current Collection privacy
+change, revisit the same member and context addresses and verify concealed refusal without the old note.
+[Settings fixture](https://storybook.rezics.com/?path=/story/pages-settings-profile--self) ·
+[Native profile-list distinction](../../services/kernel/test/library/account-collections.test.ts#L180)
+
+## Browser history after Profile listing withdrawal
+
+The named Profile view fetches its current page through its route loader. The mounted Collections query disables
+refetch on mount, window focus and reconnect. An anonymous visitor can return after a different account changes the
+listing, so the visitor need not have a cookie change that invalidates browser history. Chrome documents that it can
+restore a page with `Cache-Control: no-store` when the browser's own eviction conditions are absent. An HTTP
+cache directive alone cannot establish a fresh read on Back. [Named Profile loader](../../apps/web/src/routes/@%7B%24handle%7D_.%24view.tsx) ·
+[Chrome no-store behavior](https://developer.chrome.com/docs/web-platform/bfcache-ccns) ·
+[Checking a persisted restoration](https://web.dev/articles/bfcache#update_stale_or_sensitive_data_after_bfcache_restore)
+
+In a disposable two-document control, Chrome 158 restored the original document with a trusted persisted `pageshow`
+under both `no-cache` and `no-store`. The fixture withdrew a published listing but retained its direct member page.
+Without a handler the row and Next link remained visible. With only an asynchronous `pageshow` reread both remained
+visible at the next sampled rendering opportunity before the authority result arrived. Concealing the listing before
+the document froze and doing one reread after restoration kept both controls hidden during that gap. No restoration
+made a new document request. The two browser controls support sampling presentation before the read finishes.
+They exercise browser behavior with synthetic data. The native Profile and Collections routes still need the distinct
+[persisted-return witness](../../apps/web/tests/native/README.md#deferred-persisted-back-observation).
+
+If the native witness confirms stale disclosure, reuse the existing scoped listing and current public read. Retire the
+listing before a persisted restore can render it, retain the exact address and independent profile identity, and restore
+rows or links only after the current publication read. Preserve the direct public Collection and expose recovery
+through the existing region when that read is unavailable.
+
 ## Product candidates
 
 | Candidate                                        | Observable result and cost                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

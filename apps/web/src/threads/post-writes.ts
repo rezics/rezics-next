@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import type { DocumentSnapshot } from '@rezics/document';
+import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request.ts';
@@ -164,6 +164,30 @@ export async function revisePostRequest(
 ): Promise<{ ok: true; post: RevisedPost } | EditFailure> {
   const authorization = await sessionAuthorization(request, sessionEnv);
   try {
+    if (input.visibility === 'draft' && input.body.profile === 'text') {
+      if (input.subjectIds === undefined || input.title !== undefined || input.voteCitation || input.voteCitations)
+        return { ok: false, reason: 'invalid' };
+      // Read the pinned base so an exact retry can still dispatch after its first revision commits.
+      const base = await client
+        .posts({ id: input.postId })
+        .revisions({ revisionId: input.revisionId })
+        .get({ headers: { authorization }, fetch: { cache: 'no-store', signal: request.signal } });
+      if (base.error) return refusal(base.status, base.headers, base.error.value);
+      const original = base.data?.post;
+      if (
+        original?.availability !== 'available' ||
+        original.id !== input.postId ||
+        original.revisionId !== input.revisionId
+      )
+        return { ok: false, reason: 'not-found' };
+      if (
+        serializeDocument(input.body) !== serializeDocument(original.body) ||
+        (input.boardId !== undefined && input.boardId !== original.boardId) ||
+        (input.licence !== undefined && input.licence !== original.licence) ||
+        JSON.stringify(input.mediaIds ?? []) !== JSON.stringify(original.mediaIds)
+      )
+        return { ok: false, reason: 'invalid' };
+    }
     const result = await client.posts({ id: input.postId }).revisions.post(
       {
         body: input.body,

@@ -8,12 +8,16 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/fiel
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { copyConditionChoices, kindAdmitsCondition } from './copy-condition';
+import { getLocale } from '../paraglide/runtime.js';
+import { displayLibraryTitle } from './title';
 
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
 
 /** Each ordinary form offers one advertised kind's statuses; the kernel still validates the current pair. */
 export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrfToken?: string | null | undefined }) {
   const formId = useId();
+  const selected = page.selectedSubject;
+  const title = selected && selected.id === page.subjectId ? displayLibraryTitle(selected.label, getLocale()) : null;
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
   const identity = () => (
     <>
@@ -41,6 +45,7 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
           <LibraryDisclosureSummary className="whitespace-normal break-words rounded-lg focus-visible:ring-2 focus-visible:ring-ring/30">
             {m.library_copy_add()}
           </LibraryDisclosureSummary>
+          {title ? <p lang={title.lang}>{title.text}</p> : null}
           {page.profile.kinds.map((kind, index) => {
             const kindId = `${formId}-kind-${index}`;
             const statusId = `${formId}-status-${index}`;

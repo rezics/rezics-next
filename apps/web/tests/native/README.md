@@ -1,12 +1,96 @@
 # Native web acceptance
 
+## Web and Auth fixture lifetime
+
+Keep `startNativeWebStack()` and `startAuthStack()` inside the same native lifecycle. For a suite-owned
+fixture, start it in `nativeBeforeAll`, pass its lifecycle to each `nativeTest`, and finish with
+`nativeAfterAll`. A case-owned fixture can start and stop both inside its `nativeTest` body. Keep the
+existing test timeout and require cleanup through that owner.
+
+The standalone Web startup wrapper creates a lifecycle only while building the Web fixture. Once it
+returns, a raw Bun hook has no active lifecycle for a following Auth startup. Selecting a file through
+the Web host runner does not supply that scope. The W17 suite uses a shared owner and the public identity
+case uses a case-level owner. [W17 example](./first-public-personal.host.test.ts) ·
+[Public identity example](./native-agent-identity.host.test.ts) · [Lifecycle](./lifecycle.ts)
+
+## 18C public Profile Collection withdrawal
+
+The standalone 18C case signs in the owner once and reuses that Auth journey page for Settings. It retires
+the Auth page app before opening a fresh anonymous context in the same Chromium process. The anonymous
+context has separate cookies and storage. The case closes the owner context after the save and readback,
+then observes Back to the original Profile, revisits the exact former cursor and opens the same public
+Collection link. The agent-identity suite separately keeps the owner, member and anonymous projection checks.
+
+Select this case through the managed Web host lane. From `apps/web`, retain its bounded case receipt.
+
+```sh
+bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/native-case.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^18C Profile Collection withdrawal$' \
+  tests/native/native-profile-collection-withdrawal.host.test.ts
+```
+
+### Deferred persisted Back observation
+
+The named Collections loader reads current publication on entry. Its mounted query disables automatic refetch on
+mount, focus and reconnect. The Books ISBN intake explicitly rereads on a persisted return. These source paths
+leave the behavior of a restored Collections document open. [Named Profile loader](../../src/routes/@{$handle}_.$view.tsx) ·
+[ISBN return handling](../../src/books/catalogue/isbn-intake-view.tsx)
+
+The [persisted Back case](./native-profile-collection-bfcache.host.test.ts) uses the 18C Profile and Collection
+fixture helpers with one owner login and one independent anonymous context in the same case-owned full Chromium
+process. For that launch it omits only Playwright's `--disable-back-forward-cache` through `ignoreDefaultArgs`.
+The cold Back and old-cursor case retains its own selector.
+
+```sh
+bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/bfcache-case.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^18C Profile Collection BFCache withdrawal$' \
+  tests/native/native-profile-collection-bfcache.host.test.ts
+```
+
+1. In the anonymous tab, open the localized Profile overview, then the first named Collections window as a separate
+   top-level document. Record the populated overview preview, an exact named-view row and its description, and the
+   visible Next link with its cursor. Follow the captured public Collection link as a top-level document navigation.
+2. Save the Collections listing change in the owner context. Confirm `publicViews.collections` is false with a
+   fresh anonymous read outside the observer tab, then close the owner context. Leave the underlying Collection
+   public. Return with browser Back in the same anonymous tab. Check the named view on the first return and the
+   overview preview on the next return if its original entry is reached.
+3. Instrument each original anonymous document before navigation. Record its document token, the restored URL and
+   the genuine top-level `pageshow` event. Evaluate disclosure only when a trusted event on that same document has
+   `persisted === true`. Capture the old row, its description or overview preview, and the old Next control at
+   restoration and after the first rendering opportunity. Retain the settled result and any publication reread or
+   redirect before any probe-driven reload or navigation. [Page transition event](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-pagetransitionevent-persisted)
+4. After sampling the returns, reopen the exact public Collection link. Verify HTTP 200 and the same visible title
+   and description.
+
+Record a verdict per original document. A stale row, preview or Next control that remains visible or actionable
+reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
+the first rendered observation and after settling clears the exercised document. A cold return, a missing event
+or a different document leaves the BFCache question open. The case records this as `INCONCLUSIVE` and exits
+nonzero. It includes `notRestoredReasons` when Chromium supplies it.
+Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
+this receipt separate from cold Back evidence.
+
 ## Realm question and answer return
 
 The CI-QA-01 selection in `first-public-community.host.test.ts` uses the W29 composer and W31 Realm fixture
 boundaries. One owned native stack configures one published discussion Board. On desktop with keyboard and on
 a 390-pixel touch viewport, the browser actors join the same Realm, publish a question and two distinct replies,
 and accept the first reply. Its author edits the Post after acceptance. The asker's reply notification reaches the
-current Post, while the Answered Board opens the immutable accepted revision. Each return preserves its list.
+current Post, while the Answered Board follows up to six exposed Next links to the exact Thread and opens the
+immutable accepted revision. Each return preserves its list, including the Answered cursor and row. If the case
+fails, the receipt identifies the actor and operation during sign-in or the fixed Board, exact row, revision,
+or return operation. It records trusted input on the Answered row, fixed status evidence for the exact Thread
+document, and visibility of the conversation's level-one heading after the exact URL is committed.
+A phone activation failure records the visibility, enabled-state or tap phase, fixed Playwright retry
+reasons, and before/after hit tests for the row midpoint and visible title. The tap uses the normal
+locator action throughout.
+Before following Next or opening the exact row, the witness waits for the hydrated member Board.
+A missing actionable row or continuation retains the current window's visible state and a bounded
+native comparison of the filtered window, unfiltered starting page, and selected historical revision.
+
+For each of the two replies, the case waits for the exact parent and mounted editor, checks the single native
+POST result, reads the exact current Post, and verifies its visible reading body. Reply failure receipts
+distinguish the first and second writes and retain operation names and HTTP statuses.
 
 From `apps/web`, build the Worker before starting the native stack. Return the scoped evidence with the run.
 
@@ -14,6 +98,53 @@ From `apps/web`, build the Worker before starting the native stack. Return the s
 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
   bun scripts/check-placement.ts --returns .temp/goal/web/community-native-host/evidence.json -- \
   bun scripts/check.ts --host --test-name-pattern '^CI-QA-01 ' tests/native/first-public-community.host.test.ts
+```
+
+## Withdrawn accepted answer recovery
+
+The CI-QA-02 selection uses the same single configured discussion Board. Ordinary Realm members
+publish one question and two distinct replies through native Content. The author accepts the first
+reply in Web, and an independent anonymous reader opens it from the Answered Board. The existing
+Content moderation command withdraws the exact selected reply under a grant scoped to that Post.
+
+The reader's same-visit transition to the former exact revision preserves the original filtered
+Board window. Fresh reads show a withheld Thread row and a neutral old revision. The copied link
+alone grants no Board recovery. The author clears the hidden selection and accepts the other reply
+in Web. The reader confirms the replacement points to the expected exact revision.
+
+The author receipt separates native clear capability, the signed-in Thread reload and its private
+selection read, the enabled Clear control, and the exact native PUT. After the 204, a separate native
+read verifies that the selection advanced and its clear capability was consumed before the witness
+checks the live confirmation. The receipt uses fixed operation labels, capability checks and statuses.
+
+From `apps/web`, select the case independently and return the community evidence.
+
+```sh
+NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun scripts/check-placement.ts --returns .temp/goal/web/community-native-host/evidence.json -- \
+  bun scripts/check.ts --host --test-name-pattern '^CI-QA-02 ' tests/native/first-public-community.host.test.ts
+```
+
+## Settled timed auction participant readback
+
+CI-ECON-05 runs one zero-fee points auction on its own test book and item home. Kernel accepts the seller's
+listing and two sealed bids. The fixture lets the native cutoff pass, drives custody and funds settlement, and
+replays the retained result. It checks one completed trade, one item generation advance and exact Wallet postings.
+The installed Web then opens the same lot from seller, winner and loser receipts in independent signed-in sessions.
+The winner reads the transferred item generation and single capture, the loser reads the full release, and an
+unrelated account cannot open the closed lot. The same account loses panel admission after grant revocation.
+
+The [native auction cases](../../../../services/kernel/test/economy/auction-native.test.ts) retain the no-sale and
+late-cancel controls. The [seller Storybook](../../src/stories/commerce/economy/item-auctions.stories.tsx) retains
+listing and cancellation interaction coverage.
+
+From `apps/web`, select this case independently through the managed Web host lane.
+
+```sh
+NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun scripts/check-placement.ts -- \
+  bun scripts/check.ts --host --test-name-pattern '^CI-ECON-05 settled timed auction keeps item delivery and participant receipts exact$' \
+  tests/native/economy-auction-readback.host.test.ts
 ```
 
 ## Library Everything continuation

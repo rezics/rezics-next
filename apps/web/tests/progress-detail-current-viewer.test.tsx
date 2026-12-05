@@ -263,6 +263,8 @@ const detailModule = await import('../src/library/progress-detail-server');
 const actualDetail = detailModule.readProgressDetail;
 const { prepareSession } = await import('../src/session/request');
 const { CurrentProgressDetail } = await import('../src/library/progress-session');
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 notifyManager.setScheduler(queueMicrotask);
 afterAll(() => notifyManager.setScheduler((callback) => setTimeout(callback, 0)));
@@ -367,13 +369,15 @@ async function mount(initial = detail(), hydrate = false, observed = viewer(init
   const tree = (visible = true) => (
     <StrictMode>
       <QueryClientProvider client={cache}>
-        {routed ? (
-          <RouterProvider router={router} />
-        ) : (
-          <RouterContextProvider router={router}>
-            {visible && <CurrentProgressDetail loaded={loaded} address={at} />}
-          </RouterContextProvider>
-        )}
+        <LibraryApplicationContext value={libraryApplication}>
+          {routed ? (
+            <RouterProvider router={router} />
+          ) : (
+            <RouterContextProvider router={router}>
+              {visible && <CurrentProgressDetail loaded={loaded} address={at} />}
+            </RouterContextProvider>
+          )}
+        </LibraryApplicationContext>
       </QueryClientProvider>
     </StrictMode>
   );
@@ -908,6 +912,75 @@ test('routed detail traverses independent native windows, retries an exact faile
     expect(h.router.state.location.search).toEqual({ state: 'active', cursor: 'return/+==' });
     expect(h.router.state.location.state).toMatchObject({ progressReturnSelection: { sessionId: address.id } });
   } finally {
+    await h.close();
+  }
+});
+
+test('returning to an admitted Progress detail focuses only its exact chapter opener', async () => {
+  const initial = detail();
+  initial.progress.session.hostedSource = {
+    catalogueId: id(30),
+    publicationRevisionId: id(31),
+    occurrenceId: id(32),
+    bodyLanguage: 'fr',
+    targetPostId: id(33),
+    targetRevisionId: id(34),
+    targetSha256: 'a'.repeat(64),
+  };
+  const h = await mount(initial);
+  const previous = window.history.state;
+  window.history.replaceState({ unrelated: 'retained' }, '');
+  const deliberate = document.createElement('button');
+  document.body.append(deliberate);
+  const opener = () => h.body.getByRole('link', { name: m.book_reader_open_chapter(), exact: true });
+  const click = async (ctrlKey = false) => {
+    window.addEventListener('click', (event: Event) => event.preventDefault(), { once: true });
+    await settle(() =>
+      opener().dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey })),
+    );
+  };
+  const returnToDetail = async (page: ProgressDetail, keepFocus = false, session?: Viewer) => {
+    await h.show({ visible: false });
+    if (keepFocus) deliberate.focus();
+    await h.show({ page, ...(session ? { session } : {}) });
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  };
+  try {
+    const href = opener().getAttribute('href');
+    expect(new URL(href!, 'https://site.test').searchParams.get('bodyRevision')).toBe(id(34));
+    await click(true);
+    expect(window.history.state).toEqual({ unrelated: 'retained' });
+
+    await click();
+    expect(window.history.state.progressChapterReturn).toContain(href!);
+    await returnToDetail(initial);
+    expect(window.history.state).toEqual({ unrelated: 'retained' });
+    expect(document.activeElement).toBe(opener());
+
+    await click();
+    await returnToDetail(initial, true);
+    expect(document.activeElement).toBe(deliberate);
+    expect(window.history.state).toEqual({ unrelated: 'retained' });
+
+    const changed = structuredClone(initial);
+    changed.progress.session.hostedSource!.targetRevisionId = id(35);
+    await click();
+    await returnToDetail(changed);
+    expect(opener().getAttribute('href')).not.toBe(href);
+    expect(document.activeElement).not.toBe(opener());
+    expect(window.history.state).toEqual({ unrelated: 'retained' });
+
+    const differentViewer = detail('B');
+    differentViewer.progress.session.hostedSource = changed.progress.session.hostedSource!;
+    const changedHref = opener().getAttribute('href');
+    await click();
+    await returnToDetail(differentViewer, false, viewer('B'));
+    expect(opener().getAttribute('href')).toBe(changedHref);
+    expect(document.activeElement).not.toBe(opener());
+    expect(window.history.state).toEqual({ unrelated: 'retained' });
+  } finally {
+    window.history.replaceState(previous, '');
+    deliberate.remove();
     await h.close();
   }
 });

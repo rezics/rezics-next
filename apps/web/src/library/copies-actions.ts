@@ -173,8 +173,10 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
     for (const copy of page.copies) {
       if (!copy.subject && pageSubject) copy.subject = pageSubject;
     }
-    if (page.subjectId)
+    if (page.subjectId) {
+      if (pageSubject) page.selectedSubject = pageSubject;
       page.profile = pageSubject ? resolveCopyProfile(release, pageSubject.type, requested.locale) : { kinds: [] };
+    }
     if (current) page.csrfToken = origin?.csrfToken ?? null;
     else {
       const identity = await readSessionIdentity(request, env as Partial<SessionEnv>);

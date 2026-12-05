@@ -55,6 +55,7 @@ export async function launchPrivateBrowser(
   allowedOrigins: readonly string[],
   moduleFailureTrace?: WebModuleFailureTrace,
   useHeadlessShell = false,
+  enableBackForwardCache = false,
 ): Promise<PrivateBrowser> {
   const lifecycle = currentNativeLifecycle();
   if (!lifecycle) throw new Error('Private browser startup requires an active native test lifecycle');
@@ -430,6 +431,7 @@ exec unshare --user --map-root-user --net /bin/sh "$NATIVE_BROWSER_NAMESPACE_SCR
     browserServer = await chromium.launchServer({
       executablePath: launcherScript,
       args: [`--proxy-server=http://127.0.0.1:${localProxyPort}`, '--proxy-bypass-list=<-loopback>'],
+      ...(enableBackForwardCache ? { ignoreDefaultArgs: ['--disable-back-forward-cache'] } : {}),
       env: {
         ...process.env,
         NATIVE_BROWSER_BUN: process.execPath,

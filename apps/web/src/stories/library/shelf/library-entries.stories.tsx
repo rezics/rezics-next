@@ -370,8 +370,18 @@ export const OwnerProgressRoundTrip: Story = {
     await expect(within(changes).getByText(session.locator)).toBeVisible();
     const back = await canvas.findByRole('link', { name: m.library_progress_return_to_progress() });
     await expect(back).toHaveAttribute('href', indexHref);
-    await enterLinkOrButton(back);
 
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const browserReturn = await waitFor(() => {
+      const row = canvasElement.querySelector<HTMLElement>(`[data-progress-session-id="${session.id}"]`);
+      if (!row) throw new Error('The exact progress row has not returned');
+      return within(row).getByRole('link', { name: session.subject.label, exact: true });
+    });
+    await expect(browserReturn).toHaveAttribute('href', `${indexHref}/${session.id}`);
+    await waitFor(() => expect(browserReturn.closest('[data-progress-session-id]')).toHaveFocus());
+
+    await enterLinkOrButton(browserReturn);
+    await enterLinkOrButton(await canvas.findByRole('link', { name: m.library_progress_return_to_progress() }));
     const restored = await canvas.findByRole('link', { name: session.subject.label, exact: true });
     await expect(restored).toHaveAttribute('href', `${indexHref}/${session.id}`);
     await waitFor(() => expect(restored.closest('[data-progress-session-id]')).toHaveFocus());

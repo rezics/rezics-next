@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, withPlatformClosedRecognition } from '@rezics/client';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -71,6 +71,30 @@ test('native Zone refusal stops before the common Global Subject read', async ()
   expect(requests).toEqual([`/v1/zones/${zoneId}:readPage`]);
 });
 
+test('a closed native Zone Subject gate conceals both direct routes and leaves other failures intact', async () => {
+  const requests: string[] = [];
+  let code = 'platform_closed';
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      requests.push(new URL(request.url).pathname);
+      return Response.json({ code }, { status: 403, headers: { 'content-type': 'application/problem+json' } });
+    }) as typeof fetch,
+  });
+  const wrapped = withPlatformClosedRecognition(client);
+  expect(await readZonePageForRoute(wrapped, { id: zoneId, locale: 'en', target: { subject: subjectId } })).toEqual({
+    kind: 'missing',
+  });
+  const details = { id: zoneId, locale: 'en', target: { subject: subjectId, view: 'details' as const } };
+  expect(await readZonePageForRoute(client, details)).toEqual({ kind: 'missing' });
+  expect(await readZonePageForRoute(wrapped, { id: zoneId, locale: 'en', target: { route: 'guide' } })).toEqual({
+    kind: 'error',
+  });
+  code = 'grant_denied';
+  expect(await readZonePageForRoute(wrapped, details)).toEqual({ kind: 'error' });
+  expect(requests).toEqual(Array(4).fill(`/v1/zones/${zoneId}:readPage`));
+});
+
 test('malformed continuation cursors from the native response are not retained', async () => {
   const client = createKernelClient('https://kernel.example.test', {
     fetch: (async () => Response.json({ next: 'bad/cursor' }, { status: 202 })) as typeof fetch,
@@ -125,7 +149,11 @@ test('Zone member pages retain the exact recorded subject and related facts acro
   const { default: littlePrince } = await import('../src/kernel/recorded/subject-page.json');
   const { default: littlePrinceZhHans } = await import('../src/kernel/recorded/subject-page-zh-Hans.json');
   const read = createStoryRecordedKernelFetch();
-  for (const [page, language] of [[kokoro, 'en'], [littlePrince, 'en'], [littlePrinceZhHans, 'zh-Hans']] as const) {
+  for (const [page, language] of [
+    [kokoro, 'en'],
+    [littlePrince, 'en'],
+    [littlePrinceZhHans, 'zh-Hans'],
+  ] as const) {
     for (const view of ['overview', 'details']) {
       const response = await read(`http://kernel.local/v1/zones/${zoneId}:readPage`, {
         method: 'POST',

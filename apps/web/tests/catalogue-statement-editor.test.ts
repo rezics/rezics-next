@@ -115,7 +115,8 @@ test('Propose a cited correction from the real subject page through the existing
     parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: 'https://example.org/publication' } }],
   });
   expect(validateStatement(statement, read.release)).toEqual([]);
-  const result = await fixture.editor.propose({ id: fixture.id, statement, key: crypto.randomUUID() });
+  const key = crypto.randomUUID();
+  const result = await fixture.editor.propose({ id: fixture.id, statement, key });
   expect(result.ok).toBe(true);
   if (!result.ok) throw new Error('Expected proposal');
   expect(result.kind).toBe('proposed-awaiting-review');
@@ -127,7 +128,7 @@ test('Propose a cited correction from the real subject page through the existing
   expect(Object.keys(write.body as object)).toEqual(['statement']);
   expect(write.body).toEqual({ statement });
   expect(write.authorization).toBe('Bearer fixture');
-  expect(write.key).toBeTruthy();
+  expect(write.key).toBe(JSON.stringify(key));
   const review = await fixture.review.read(fixture.address.property);
   if (!review.ok) throw new Error('Expected review');
   const exact = review.page!.candidates.find((item) => item.id === result.candidate)!;

@@ -21,8 +21,11 @@ import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
+import type { AnsweredThreadEntry } from './question-answered-board.ts';
+import { runHiddenAnswerJourney } from './question-hidden-answer.ts';
 import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
-import { answerQuestionAndReturn } from './question-reply-return.ts';
+import { answerQuestionAndReturn, type AnsweredBoardEntry } from './question-reply-return.ts';
+import type { ThreadRowActivationPhase } from './question-thread-tap-observation.ts';
 import { startNativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('first-public native community');
@@ -41,6 +44,7 @@ const cases = [
   ['W29', 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'],
   ['W31', 'W31 adds the exact Realm member'],
   ['CI-QA-01', 'CI-QA-01 joins a Realm and returns to the same Post and selected answer revision'],
+  ['CI-QA-02', 'CI-QA-02 recovers a withdrawn accepted answer without disclosing its reply'],
 ] as const;
 type Case = (typeof cases)[number][0];
 const pattern = webTestNamePatterns(readWebTestSelectionContext()?.normalizedArgv ?? []).at(-1);
@@ -188,11 +192,12 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
   source = await sourceRevision();
   await retain();
   try {
+    const mountedCreation = selected.includes('W29') || selected.includes('CI-QA-01');
+    const questionBoard = selected.includes('CI-QA-01') || selected.includes('CI-QA-02');
     stack = await startNativeWebStack({
       localShowcaseBoardCreation: true,
-      ...(selected.includes('W29') || selected.includes('CI-QA-01')
-        ? { bundledClient: true, observeThreadCreation: true }
-        : {}),
+      ...(mountedCreation || questionBoard ? { bundledClient: true } : {}),
+      ...(mountedCreation ? { observeThreadCreation: true } : {}),
     });
     setup = 'native Auth Pages';
     auth = await startAuthStack(stack);
@@ -205,7 +210,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     setup = 'current fixture identities';
     const [owner, outsider] = await Promise.all([activePersona('alice'), activePersona('bob')]);
     if (owner.accountId === outsider.accountId) throw new Error('Community fixture actors were not distinct');
-    if (selected.includes('CI-QA-01')) {
+    if (questionBoard) {
       setup = 'one public question Realm and configured discussion Board';
       questionActors = { aliceId: owner.accountId, bobId: outsider.accountId };
       const editor = await stack.authPersona('editor');
@@ -222,7 +227,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
       }, bearer(creator));
       await stack.configureAcceptedAnswerBoard(questionRealm.boardId);
     }
-    if (selected.some((id) => id !== 'CI-QA-01')) {
+    if (selected.includes('W29') || selected.includes('W31')) {
       setup = 'governor grants';
       await grantCommunitySetup(owner.accountId, communityOwnerActions);
       setup = 'scoped creator credential';
@@ -295,15 +300,20 @@ async function prepareThreadCreation(boardId: string, title: string, authorId: s
 }
 
 function questionInput(phone: boolean) {
-  async function activate(locator: Locator) {
+  async function activate(locator: Locator, recordPhase?: (phase: ThreadRowActivationPhase) => void) {
+    recordPhase?.('visible');
     await locator.waitFor({ state: 'visible' });
+    recordPhase?.('enabled');
     await browserExpect(locator).toBeEnabled({ timeout: 25_000 });
     if (phone) {
+      recordPhase?.('tap');
       await locator.tap();
     } else {
+      recordPhase?.('focus');
       await locator.focus();
       if (!(await locator.evaluate((element) => document.activeElement === element)))
         throw new Error('The journey’s keyboard control could not take focus');
+      recordPhase?.('keyboard');
       await locator.page().keyboard.press('Enter');
     }
   }
@@ -316,7 +326,7 @@ function questionInput(phone: boolean) {
     if (phone) await keyboard.insertText(text);
     else await keyboard.type(text);
   }
-  return { activate, typeText };
+  return { activate, typeText, touch: phone };
 }
 
 async function leaveQuestionRealm(
@@ -337,27 +347,43 @@ async function leaveQuestionRealm(
 
 async function runQuestionJourney() {
   const evidence: unknown[] = [];
-  let stage = 'open the two ordinary Auth sessions';
+  let answeredThreadEntry: AnsweredThreadEntry | undefined;
+  let answeredBoardEntry: AnsweredBoardEntry | undefined;
+  let stage = 'open the ordinary Auth sessions';
   try {
     for (const device of ['desktop-keyboard', 'phone-touch'] as const) {
       const phone = device === 'phone-touch';
-      stage = `${device}: open the two ordinary Auth sessions`;
+      answeredThreadEntry = undefined;
+      answeredBoardEntry = undefined;
+      const mark = (value: string) => {
+        stage = `${device}: ${value}`;
+        console.info(`[CI-QA-01] ${stage}`);
+      };
       const options = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : undefined;
+      mark('auth-alice-context');
       const askerContext = await auth.newContext('alice', options);
       try {
+        mark('auth-bob-context');
         const responderContext = await auth.newContext('bob', options);
         try {
-          const asker = (await auth.signIn('alice', { context: askerContext })).continueOnPage();
-          const responder = (await auth.signIn('bob', { context: responderContext })).continueOnPage();
+          const asker = (
+            await auth.signIn('alice', {
+              context: askerContext,
+              onStage: (operation) => mark(`auth-alice-${operation}`),
+            })
+          ).continueOnPage();
+          const responder = (
+            await auth.signIn('bob', {
+              context: responderContext,
+              onStage: (operation) => mark(`auth-bob-${operation}`),
+            })
+          ).continueOnPage();
+          mark('auth-confirm-distinct-sessions');
           if (askerContext === responderContext) throw new Error('The asker and responder shared a browser session');
           if (phone && !(await asker.evaluate(() => navigator.maxTouchPoints > 0 && window.innerWidth <= 400)))
             throw new Error('The phone journey did not have a touch viewport');
           for (const page of [asker, responder]) page.setDefaultTimeout(25_000);
           const input = questionInput(phone);
-          const mark = (value: string) => {
-            stage = `${device}: ${value}`;
-            console.info(`[CI-QA-01] ${stage}`);
-          };
           const question = await openQuestionFromRealm({
             page: asker,
             web: origins.web,
@@ -385,6 +411,14 @@ async function runQuestionJourney() {
             question,
             input,
             stage: mark,
+            recordAnsweredBoardEntry(entry) {
+              answeredBoardEntry = entry;
+              console.info(`[CI-QA-01] ${device}: answered-board-entry ${JSON.stringify(entry)}`);
+            },
+            recordAnsweredThreadEntry(entry) {
+              answeredThreadEntry = entry;
+              console.info(`[CI-QA-01] ${device}: answered-thread-entry ${JSON.stringify(entry)}`);
+            },
           });
           evidence.push({ device, ...recorded, openingRevisionId: question.openingRevisionId });
           if (!phone) {
@@ -408,7 +442,13 @@ async function runQuestionJourney() {
   } catch (error) {
     throw Object.assign(new Error('The mounted question journey did not complete', { cause: error }), {
       stage,
-      observed: { completedWalks: evidence, realmId: questionRealm.realmId, boardId: questionRealm.boardId },
+      observed: {
+        completedWalks: evidence,
+        realmId: questionRealm.realmId,
+        boardId: questionRealm.boardId,
+        ...(answeredThreadEntry ? { answeredThreadEntry } : {}),
+        ...(answeredBoardEntry ? { answeredBoardEntry } : {}),
+      },
     });
   }
 }
@@ -423,6 +463,11 @@ for (const [id, name] of cases) {
       try {
         if (id === 'CI-QA-01') {
           const evidence = await runQuestionJourney();
+          results[id] = { status: 'PASS', elapsedMs: Math.round(performance.now() - started), evidence };
+          return;
+        }
+        if (id === 'CI-QA-02') {
+          const evidence = await runHiddenAnswerJourney({ stack, auth, fixture: questionRealm });
           results[id] = { status: 'PASS', elapsedMs: Math.round(performance.now() - started), evidence };
           return;
         }

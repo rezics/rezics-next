@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
 import { newId } from '../../src/route/route.ts';
-import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
+import {
+  retainDiscoveryCopyIntent,
+  settleDiscoveryBookCopyGroups,
+  settleDiscoveryBookCopyIntents,
+} from '../../src/search/discovery-copy-intent.ts';
 import { lockDiscoveryReplacement, reserveDiscoveryReplacement } from '../../src/search/discovery-replacement.ts';
 
 test('retains the native Discovery intent and returns the original high water on refusal', async () => {
@@ -28,21 +32,37 @@ test('retains the native Discovery intent and returns the original high water on
     ).rows[0]!.revision;
   try {
     await client.query('BEGIN');
-    const created = { retained: true, position: String(bookPosition), revision: '0', deleted: false, settled: false };
-    expect(await intent(book, bookPosition)).toEqual(created);
-    expect(await intent(book, bookPosition)).toEqual(created); // An unsettled dispatch can be retried.
+    const created = {
+      retained: true,
+      position: String(bookPosition),
+      revision: '0',
+      deleted: false,
+      settled: false,
+      bookWriteAttempt: expect.any(String),
+    };
+    const original = await intent(book, bookPosition);
+    const retry = await intent(book, bookPosition);
+    expect(original).toEqual(created);
+    expect(retry).toEqual(created);
+    expect(retry?.bookWriteAttempt).not.toBe(original?.bookWriteAttempt);
     await settled(book.id);
     const settledRevision = await authorityRevision();
-    expect(await intent(book, bookPosition)).toEqual({ ...created, retained: false, settled: true });
+    expect(await intent(book, bookPosition)).toEqual({
+      ...created,
+      retained: false,
+      settled: true,
+      bookWriteAttempt: null,
+    });
     expect(await intent(book, bookPosition - 1n, 0n, true, true)).toEqual({
       ...created,
       retained: false,
       settled: true,
+      bookWriteAttempt: null,
     });
     expect(await authorityRevision()).toBe(settledRevision);
     expect(await intent(book, bookPosition, 0n, false, true)).toEqual(created);
 
-    const removed = { ...created, deleted: true, position: String(bookPosition + 1n) };
+    const removed = { ...created, deleted: true, position: String(bookPosition + 1n), bookWriteAttempt: null };
     expect(await intent(book, bookPosition + 1n, 0n, true)).toEqual(removed);
     expect(await intent(book, bookPosition + 1n, 0n, false, true)).toEqual({ ...removed, retained: false });
     expect(await intent(book, bookPosition + 2n)).toEqual({ ...created, position: String(bookPosition + 2n) });
@@ -54,6 +74,55 @@ test('retains the native Discovery intent and returns the original high water on
     await client.query('ROLLBACK');
     client.release();
     await pool.end();
+  }
+});
+
+test('Book copy settlement commits complete homes independently of moves and duplicate keys', async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const client = new pg.Client({ connectionString: url });
+  const target = { prefix: `copy-birth-batch-${crypto.randomUUID()}-`, generation: 1 };
+  const route = 0x5560;
+  const keys = [route, route, route + 16, route + 32].map((routed) => ({
+    route: routed,
+    id: newId(routed),
+    kind: 'schema:Book',
+  }));
+  const version = 9007199254740993n;
+  const retain = (key: (typeof keys)[number]) =>
+    retainDiscoveryCopyIntent(client, key, target, { position: version, revision: 0n, deleted: false, repair: false });
+  const pending = async () =>
+    (
+      await client.query('SELECT count(*)::int AS count FROM search.discovery_copy WHERE prefix=$1 AND NOT settled', [
+        target.prefix,
+      ])
+    ).rows[0].count;
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    const entries = [];
+    for (const key of keys) {
+      const intent = await retain(key);
+      entries.push({ key, version, bookWriteAttempt: intent!.bookWriteAttempt });
+    }
+    const successor = await retain(keys[1]!);
+    const [first, moved, sibling, other] = entries;
+    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, moved!])).toBe(false);
+    expect(await pending()).toBe(4);
+    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, first!])).toBe(false);
+    expect(await pending()).toBe(4);
+    expect(await settleDiscoveryBookCopyGroups(client, target, [[first!, moved!], [sibling!], [other!]])).toEqual(
+      new Set([1, 2]),
+    );
+    expect(await pending()).toBe(2);
+    const updated = { ...moved!, bookWriteAttempt: successor!.bookWriteAttempt };
+    expect(await settleDiscoveryBookCopyGroups(client, target, [[first!, updated], [first!]])).toEqual(new Set());
+    expect(await pending()).toBe(2);
+    expect(await settleDiscoveryBookCopyIntents(client, target, [first!, updated])).toBe(true);
+    expect(await pending()).toBe(0);
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
   }
 });
 

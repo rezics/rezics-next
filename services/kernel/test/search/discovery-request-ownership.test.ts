@@ -9,6 +9,7 @@ import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { Access } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
+import { Admission } from '../../src/http/admission.ts';
 import { createDefaultDiscoverySearch } from '../../src/search/default-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../src/composition/discovery.ts';
 import { discoveryKindDirectory } from '../../src/search/discovery-registry.ts';
@@ -563,6 +564,120 @@ test('default discovery owns hydration languages and waits for registered metada
     expect(serving.at(-1)).toBe('capability_changed');
     expect(languages).toHaveLength(1);
   } finally {
+    await discovery.close();
+  }
+});
+
+test('the published Book opening shares a fresh Review status before independent registry construction', async () => {
+  const scope = {
+    prefix: 'own-',
+    generation: 1,
+    uuid: 'book-index',
+    incarnation: 'allocation',
+    state: 'active' as const,
+    capability: null,
+    metadataKinds: ['review' as const],
+  };
+  const firstEntered = deferred();
+  const finishFirst = deferred();
+  const laterWaiting = deferred();
+  let samples = 0;
+  let selected = 0;
+  let waiting = 0;
+  spies.push(
+    spyOn(definitions, 'activeRelease').mockResolvedValue({ digest: bundledDigest, head: 1, release: bundledRelease }),
+    spyOn(ownerRegistry, 'readBookDiscoveryScope').mockResolvedValue(scope),
+    spyOn(accountDiscovery, 'nativeDiscoveryRegistry').mockImplementation(async () => {
+      selected++;
+      throw new ProblemError('invalid_request');
+    }),
+  );
+  const pool = { connect: unused, query: unused, options: { connectionString: '' } } as unknown as Pool;
+  const access = { authorize: unused, authenticate: unused } as unknown as Access;
+  const config = {
+    pool,
+    access,
+    routeKey: new Uint8Array(32).fill(1),
+    deadlineNow: Date.now,
+    prefix: scope.prefix,
+    clock: () => new Date(now),
+    keys,
+    search: { request: unused, bulk: unused } as OpenSearch,
+  };
+  composeSemanticAdapters();
+  composeSearchNativePorts();
+  const producers = createDiscoveryProducerEntry({ ...config, tokens: keys });
+  const discovery = createDefaultDiscoverySearch(config, {
+    ...producers,
+    metadataProducers: {
+      review: {
+        ...producers.metadataProducers.review!,
+        async readiness() {
+          const sample = ++samples;
+          if (sample === 1) {
+            firstEntered.resolve();
+            await finishFirst.promise;
+          }
+          return sample <= 2 ? 'ready' : 'unavailable';
+        },
+      },
+    },
+  });
+  const admission = new Admission({ permits: 2, reserved: 0, queue: 8 });
+  const deadline = Date.now() + 5000;
+  const submit = (text: string) => {
+    const job = { deadline };
+    return admission.run('normal', job, (permit) =>
+      discovery.open(
+        'anonymous',
+        {
+          representation: 'discovery-v1',
+          text,
+          filter: {
+            and: [
+              { type: { in: ['schema:Book'] } },
+              { statement: { property: 'schema:keywords', in: [id] } },
+              { statement: { property: 'schema:wordCount', range: { unit: '1', gte: 100 } } },
+            ],
+          },
+        },
+        {
+          access,
+          actor: { kind: 'anonymous' },
+          deadline,
+          bookOwnerAdmission: {
+            job,
+            admit: (work) => admission.run('normal', job, work),
+            wait: (work) => {
+              if (++waiting === 2) laterWaiting.resolve();
+              return permit(work);
+            },
+          },
+        },
+      ),
+    );
+  };
+  const first = submit('book');
+  const requests = [first];
+  try {
+    await Promise.race([firstEntered.promise, first]);
+    const second = submit('first title');
+    const third = submit('second title');
+    requests.push(second, third);
+    const admitted = requests.map((opening) => expect(opening).rejects.toMatchObject({ code: 'invalid_request' }));
+    await Promise.race([laterWaiting.promise, second, third]);
+    expect(admission.running.normal).toBe(1);
+    expect(samples).toBe(1);
+    finishFirst.resolve();
+    await Promise.all(admitted);
+    expect(samples).toBe(2);
+    expect(selected).toBe(3);
+    await expect(submit('third title')).rejects.toMatchObject({ code: 'index_not_ready' });
+    expect(samples).toBe(3);
+    expect(selected).toBe(3);
+  } finally {
+    finishFirst.resolve();
+    await Promise.allSettled(requests);
     await discovery.close();
   }
 });

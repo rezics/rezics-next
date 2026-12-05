@@ -11,6 +11,8 @@ export const deviceDraftCopy = {
     preparing: 'Preparing the offline editor…',
     ready: 'The offline editor is ready.',
     failed: 'The offline editor could not be prepared.',
+    updating: 'The offline editor is ready. Downloading an update…',
+    updateFailed: 'The offline editor is ready. The update could not be installed.',
   },
   offlinePreparationRetry: 'Retry offline preparation',
   opening: 'Opening the protected draft…',

@@ -17,6 +17,14 @@ import { threadHref } from '../../../threads/thread-href';
 import { PageStory, PatternStory, type PageStoryContext } from '../../page';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import {
+  activityReturnCursor,
+  activityReturnFirstTitle,
+  activityReturnPost,
+  activityReturnProfile,
+  currentActivityReturnFixture,
+  installActivityReturnFixture,
+} from './activity-return-fixture';
+import {
   clippedContributionPage,
   contributionPage,
   contributionLongTitle,
@@ -185,6 +193,145 @@ async function contributionsReady(canvasElement: HTMLElement) {
   await canvas.findByRole('heading', { level: 1, name: 'Mira Okabe' });
   await expect(canvas.getAllByRole('main')).toHaveLength(1);
 }
+
+let activityReturnPage: PageStoryContext | undefined;
+
+function captureActivityReturnPage(page: PageStoryContext) {
+  activityReturnPage = page;
+  return () => {
+    if (activityReturnPage === page) activityReturnPage = undefined;
+  };
+}
+
+function routedActivityReturn() {
+  return (
+    <PageStory
+      visitor="Signed Out"
+      path={`/@${activityReturnProfile.handle}/posts`}
+      prepareFixture={installActivityReturnFixture}
+      onReady={captureActivityReturnPage}
+    />
+  );
+}
+
+type ActivityInteraction = Parameters<NonNullable<Story['play']>>[0];
+
+async function openLaterActivity({ canvasElement, userEvent }: ActivityInteraction) {
+  const canvas = within(canvasElement);
+  const heading = () => canvas.findByRole('heading', { name: activityReturnProfile.name, level: 1 });
+  const posts = async () => {
+    await heading();
+    return canvas.findByRole('region', { name: m.subject_posts(), exact: true });
+  };
+  const postName = m.profile_contribution_open_post({ title: activityReturnPost.title });
+  const threadName = m.profile_contribution_open_thread({ title: activityReturnPost.title });
+  const exact = async () => within(await posts()).findByRole('link', { name: postName, exact: true });
+  const conversation = async () => within(await posts()).findByRole('link', { name: threadName, exact: true });
+  const first = within(await posts());
+  await expect(
+    await first.findByRole('link', { name: m.profile_contribution_open_post({ title: activityReturnFirstTitle }) }),
+  ).toBeVisible();
+  await userEvent.click(await first.findByRole('link', { name: m.threads_next_page(), exact: true }));
+  await exact();
+  if (!activityReturnPage) throw new Error('Missing routed profile Activity preview');
+  const { router } = activityReturnPage;
+  const origin = router.history.location;
+  expect(new URL(origin.href, 'https://rezics.invalid').searchParams.get('cursor')).toBe(activityReturnCursor);
+  await waitFor(() => expect(router.state.resolvedLocation?.state.__TSR_key).toBe(origin.state.__TSR_key));
+
+  const document = canvasElement.ownerDocument;
+  const leave = async (link: HTMLElement) => {
+    await expect(link).toHaveFocus();
+    const href = link.getAttribute('href');
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { name: activityReturnPost.title, level: 1 })).toBeVisible();
+    expect(router.state.location.publicHref).toBe(href);
+    return new URL(href!, 'https://rezics.invalid');
+  };
+  const back = () => document.defaultView!.history.back();
+  const checkOrigin = () => {
+    expect(router.history.location.href).toBe(origin.href);
+    expect(router.history.location.state.__TSR_key).toBe(origin.state.__TSR_key);
+  };
+  const currentPosts = await posts();
+  currentPosts.focus();
+  await userEvent.tab();
+  await expect(
+    within(currentPosts).getByRole('link', { name: m.profile_contribution_actions_sign_in() }),
+  ).toHaveFocus();
+  await userEvent.tab();
+  const destination = await leave(await exact());
+  expect(destination.searchParams.get('post')).toBe(activityReturnPost.id);
+  expect(destination.hash).toBe(`#post-${activityReturnPost.id}`);
+  await waitFor(() =>
+    expect(document.getElementById(`post-${activityReturnPost.id}`)).toHaveTextContent(activityReturnPost.text),
+  );
+
+  return { back, canvas, checkOrigin, conversation, exact, heading, leave, postName, posts };
+}
+
+export const RoutedActivityBack: Story = {
+  name: 'Return from the exact Post or Thread',
+  tags: ['interaction'],
+  render: routedActivityReturn,
+  play: async (context) => {
+    const { back, checkOrigin, conversation, exact, leave } = await openLaterActivity(context);
+    back();
+    const returnedPost = await exact();
+    await waitFor(() => expect(returnedPost).toHaveFocus());
+    checkOrigin();
+    await context.userEvent.tab();
+    await context.userEvent.tab();
+    const thread = await leave(await conversation());
+    expect(thread.searchParams.has('post')).toBe(false);
+    expect(thread.hash).toBe('');
+    back();
+    const returnedThread = await conversation();
+    await waitFor(() => expect(returnedThread).toHaveFocus());
+    checkOrigin();
+  },
+};
+
+export const RoutedActivityBackAfterWithdrawal: Story = {
+  name: 'Return after the Post is withdrawn',
+  tags: ['interaction'],
+  render: routedActivityReturn,
+  play: async (context) => {
+    const { back, checkOrigin, postName, posts } = await openLaterActivity(context);
+    currentActivityReturnFixture().withdraw();
+    back();
+    const list = within(await posts());
+    const recovery = await list.findByText(m.profile_contribution_return_recovered());
+    await waitFor(() => expect(recovery).toHaveFocus());
+    await expect(recovery).toBeVisible();
+    await expect(list.queryByRole('link', { name: postName, exact: true })).not.toBeInTheDocument();
+    await expect(list.getAllByRole('listitem')).toHaveLength(1);
+    checkOrigin();
+  },
+};
+
+export const RoutedActivityBackKeepsDeliberateFocus: Story = {
+  name: 'Keep deliberate focus while returning',
+  tags: ['interaction'],
+  render: routedActivityReturn,
+  play: async (context) => {
+    const { back, canvas, checkOrigin, exact, heading } = await openLaterActivity(context);
+    const hold = currentActivityReturnFixture().holdLaterWindow();
+    const skip = canvas.getByRole('link', { name: m.shell_skip_to_content() });
+    try {
+      back();
+      await hold.started;
+      skip.focus();
+      await expect(skip).toHaveFocus();
+    } finally {
+      hold.release();
+    }
+    await heading();
+    await expect(await exact()).not.toHaveFocus();
+    await expect(skip).toHaveFocus();
+    checkOrigin();
+  },
+};
 
 export const RecordedContributions: Story = {
   play: async ({ canvasElement }) => {

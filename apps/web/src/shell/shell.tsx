@@ -12,6 +12,7 @@ import {
 } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { useFavoriteAdmission } from '../favorites/current';
+import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -264,6 +265,7 @@ export function AccountMenu({
   const locale = getLocale();
   const lifecycle = useMemo(() => ({}), [session, subject, csrfToken, readIssuer]);
   const [security, setSecurity] = useState<{ lifecycle: object; href: string | null } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   // Hide the previous destination during the transition render, before effect cleanup runs.
   const securitySettingsHref = session === 'signed-in' && security?.lifecycle === lifecycle ? security.href : null;
   const canOpenLibrary = useOperation('library_entry.list');
@@ -346,6 +348,8 @@ export function AccountMenu({
       <Menu
         title={phone ? m.shell_you() : m.account_menu()}
         closeOnNavigation
+        navigationAddress={location.publicHref}
+        onOpenChange={setMenuOpen}
         trigger={
           trigger ?? (
             <Button
@@ -401,6 +405,7 @@ export function AccountMenu({
                 {m.favorites_heading()}
               </ShellPathLink>
             ) : null}
+            {menuOpen && <EconomyAccountMenuLink className={accountMenuLinkClass} />}
             <Link to="/check-in" className={accountMenuLinkClass}>
               <CalendarCheck aria-hidden="true" />
               {m.checkin_title()}

@@ -383,29 +383,33 @@ test('configuration loads without validating PRIVACY_CONTACT_URL so dev, route g
 test(
   'public privacy contact HTTP document uses the configured binding without issuer access',
   async () => {
-    for (const contact of [
-      'mailto:privacy@example.test',
-      'https://example.test/privacy',
-      null,
-      'mailto:not-an-address',
-    ]) {
-      await stopSite();
-      const origin = await site(contact);
-      const before = calls.length;
-      for (const headers of [{}, { cookie: `auth_session=${session}` }]) {
-        const response = await fetch(origin + '/privacy-contact', { headers, redirect: 'manual' });
-        expect(response.status).toBe(200);
-        const html = await response.text();
-        const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
-        expect(main).toContain('Privacy contact');
-        if (contact && contact !== 'mailto:not-an-address') {
-          expect(main).toContain(`href="${contact}"`);
-        } else {
-          expect(main).toContain('The privacy contact is currently unavailable.');
-          expect(main).not.toContain('href=');
+    try {
+      for (const contact of [
+        'mailto:privacy@example.test',
+        'https://example.test/privacy',
+        null,
+        'mailto:not-an-address',
+      ]) {
+        await stopSite();
+        const origin = await site(contact);
+        const before = calls.length;
+        for (const headers of [{}, { cookie: `auth_session=${session}` }]) {
+          const response = await fetch(origin + '/privacy-contact', { headers, redirect: 'manual' });
+          expect(response.status).toBe(200);
+          const html = await response.text();
+          const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
+          expect(main).toContain('Privacy contact');
+          if (contact && contact !== 'mailto:not-an-address') {
+            expect(main).toContain(`href="${contact}"`);
+          } else {
+            expect(main).toContain('The privacy contact is currently unavailable.');
+            expect(main).not.toContain('href=');
+          }
         }
+        expect(calls.slice(before)).toEqual([]);
       }
-      expect(calls.slice(before)).toEqual([]);
+    } finally {
+      await stopSite();
     }
   },
   timeout,

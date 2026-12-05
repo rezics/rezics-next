@@ -330,8 +330,11 @@ function validateEdit(input: unknown): RevisePostInput {
   }
   const visibility = validateRevisionVisibility(input);
   const readCurrentDiscussionTitle = 'readCurrentDiscussionTitle' in input && input.readCurrentDiscussionTitle === true;
-  // Publishing can submit an already reviewed native Text snapshot without changing its bytes.
-  const draft = validateDraft(input, { allowText: visibility === 'published' });
+  // The revision writer verifies the original Text bytes for a draft Subject update.
+  const draft = validateDraft(input, {
+    allowText:
+      visibility === 'published' || (visibility === 'draft' && subjectIds !== undefined && title === undefined),
+  });
   return {
     ...draft,
     postId,

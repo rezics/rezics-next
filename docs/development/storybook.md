@@ -152,6 +152,11 @@ catalogue indexes. Publication retries the live revision read while the new Work
 one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
 
+A Web preview tab can outlive a publication. If its Vite bootstrap or a lazy Story fails to load, the preview
+checks the HTML for the same Story address with a fresh HTTP request. It reloads the same Story once when the
+deployed bootstrap module has changed. Same-build failures keep Storybook's error, and the retry guard
+prevents reloads from looping during propagation. [Vite load error handling](https://vite.dev/guide/build.html#load-error-handling)
+
 GitHub Actions installs dependencies from the lockfile and caches the static Storybook artifact by build identity and
 toolchain. The build checks the artifact identity before reuse and records the triggering commit in the published
 `build.json`.

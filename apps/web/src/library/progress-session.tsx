@@ -16,7 +16,7 @@ import { ProgressLogs } from './logs-progress';
 import { PublicationNoteDraftNavigation, usePublicationNoteDraftNavigation } from './publication-note-draft-navigation';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { RelativeTime } from './logs-progress';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -128,6 +128,7 @@ export type ProgressCommandGuard = {
 export type ProgressDetailOrigin = {
   viewer: string;
   address: ProgressDetailAddress;
+  publicHref?: string;
   isCurrent: (write?: boolean) => boolean;
   refresh: () => Promise<ProgressSessionPageRead>;
   capture?: (operation?: GatedOperation) => ProgressCommandGuard;
@@ -363,6 +364,7 @@ export function CurrentProgressDetail({
       value: {
         viewer,
         address,
+        publicHref: location.publicHref,
         lifetime: custody.current.value,
         isCurrent: (write = false) =>
           currentReads() && (!write || store.current(store.read(), ['published_log.create'])),
@@ -830,11 +832,52 @@ export function ProgressSessionPage({
 function ProgressSessionReturnControls({
   session,
   returnContext,
+  originating,
 }: {
   session: ProgressSessionView;
   returnContext?: ProgressReturnContext | undefined;
+  originating?: ProgressDetailOrigin | undefined;
 }) {
   const locale = getLocale();
+  const chapterHref = session.hostedSource
+    ? hostedCheckpointHref({ ...session.hostedSource, subjectId: session.subjectId }, locale, hostedBookHref)
+    : undefined;
+  const chapterLink = useRef<HTMLAnchorElement>(null);
+  const chapterReturn =
+    chapterHref && originating?.publicHref
+      ? JSON.stringify([originating.publicHref, originating.viewer, session.startedAt, chapterHref])
+      : undefined;
+  useEffect(() => {
+    const saved: unknown = window.history.state?.progressChapterReturn;
+    if (typeof saved !== 'string' || !originating) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (!originating.isCurrent() || window.history.state?.progressChapterReturn !== saved) return;
+      if (!replaceChapterReturn(window.history) || saved !== chapterReturn) return;
+      const navigation = window.performance.getEntriesByType('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      if (navigation?.type === 'reload') return;
+      const active = document.activeElement;
+      if (active === document.body || active === document.documentElement || active?.id === 'main-content')
+        chapterLink.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [chapterReturn, originating]);
+  function openChapter(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      !chapterReturn ||
+      !originating?.isCurrent() ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    const history = event.currentTarget.ownerDocument.defaultView?.history;
+    if (history) replaceChapterReturn(history, chapterReturn);
+  }
   const context =
     returnContext &&
     returnContext.locale === locale &&
@@ -868,11 +911,8 @@ function ProgressSessionReturnControls({
       <Link to="/library/progress" search={progressRestartSearch(context, session.subjectId)} className={buttonClass}>
         {m.library_progress_restart()}
       </Link>
-      {session.hostedSource ? (
-        <a
-          href={hostedCheckpointHref({ ...session.hostedSource, subjectId: session.subjectId }, locale, hostedBookHref)}
-          className={buttonClass}
-        >
+      {chapterHref ? (
+        <a ref={chapterLink} href={chapterHref} className={buttonClass} onClick={openChapter}>
           {m.book_reader_open_chapter()}
         </a>
       ) : null}
@@ -883,6 +923,17 @@ function ProgressSessionReturnControls({
       ) : null}
     </nav>
   );
+}
+
+/** Store only a focus receipt on this detail entry. The chapter anchor supplies its own URL. */
+function replaceChapterReturn(history: History, receipt?: string): boolean {
+  try {
+    const { progressChapterReturn: _previous, ...state } = history.state ?? {};
+    history.replaceState(receipt ? { ...state, progressChapterReturn: receipt } : state, '');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function progressRestartSearch(context: ProgressReturnContext | undefined, subjectId: string) {
@@ -2039,7 +2090,7 @@ function SessionEditor({
       identity={identity}
       returnControls={
         <>
-          <ProgressSessionReturnControls session={session} returnContext={returnContext} />
+          <ProgressSessionReturnControls session={session} returnContext={returnContext} originating={originating} />
           <Link
             to="/my/footprints"
             search={{ progressSessionId: session.id }}

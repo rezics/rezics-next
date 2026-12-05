@@ -182,8 +182,13 @@ export type NativeWebStackOptions = {
     /** Allow the disposable commerce fixture to advance the HTTP Kernel command clock. */
     payoutClock?: boolean;
   };
-  /** Bind Wallet and Spot reads and commands to this stack's disposable test book. */
-  economy?: { bookId: string; node: string };
+  /** Bind Wallet, Spot and opt-in Market features to this stack's disposable test book. */
+  economy?: {
+    bookId: string;
+    node: string;
+    market?: { itemHomeId: string; feeAccountId: string; feeBps: bigint; policyVersion: bigint };
+    auction?: true;
+  };
   /** Browser-visible HTTPS Auth origin for native WebAuthn ceremonies. */
   issuerOrigin?: string;
   /** Test-only certificate for the reserved HTTPS website origin. */
@@ -1250,6 +1255,7 @@ async function startStack(): Promise<
     let commercePayoutTime: string | undefined;
     const economyBookId = process.env.NATIVE_WEB_ECONOMY_BOOK_ID;
     const economyNode = process.env.NATIVE_WEB_ECONOMY_NODE;
+    const enableAuction = process.env.NATIVE_WEB_ECONOMY_AUCTION === '1';
     const economy =
       economyBookId === undefined && economyNode === undefined
         ? undefined
@@ -1261,10 +1267,30 @@ async function startStack(): Promise<
               import('../../../../services/kernel/src/composition/economy.ts'),
               import('../../../../services/kernel/src/composition/economy-spot.ts'),
             ]);
+            const binding = { bookId: economyBookId, node: economyNode };
+            const marketEnv = {
+              KERNEL_ECONOMY_MARKET_ITEM_HOME_ID: process.env.NATIVE_WEB_ECONOMY_MARKET_ITEM_HOME_ID,
+              KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID: process.env.NATIVE_WEB_ECONOMY_MARKET_FEE_ACCOUNT_ID,
+              KERNEL_ECONOMY_MARKET_FEE_BPS: process.env.NATIVE_WEB_ECONOMY_MARKET_FEE_BPS,
+              KERNEL_ECONOMY_MARKET_POLICY_VERSION: process.env.NATIVE_WEB_ECONOMY_MARKET_POLICY_VERSION,
+            };
+            const market = Object.values(marketEnv).some((value) => value !== undefined)
+              ? await import('../../../../services/kernel/src/composition/economy-market.ts').then((module) => ({
+                  create: module.createNativeEconomyMarket,
+                  config: module.readEconomyMarketConfig(marketEnv)!,
+                }))
+              : undefined;
+            if (enableAuction && !market)
+              throw new Error('Native Web auctions need the Market test item home and fee account');
+            const auction = enableAuction
+              ? await import('../../../../services/kernel/src/composition/economy-auction.ts')
+              : undefined;
             return {
-              binding: { bookId: economyBookId, node: economyNode },
+              binding,
               createNativeEconomyWallet,
               createNativeEconomySpot,
+              market,
+              auction,
             };
           })();
 
@@ -1446,6 +1472,22 @@ async function startStack(): Promise<
             : {
                 economy: economy.createNativeEconomyWallet(dependencies.pool, economy.binding),
                 economySpot: economy.createNativeEconomySpot(dependencies.pool, economy.binding),
+                ...(economy.market && {
+                  economyMarket: economy.market.create(dependencies.pool, {
+                    ...economy.binding,
+                    ...economy.market.config,
+                  }).port,
+                  ...(economy.auction && {
+                    economyAuction: economy.auction.createNativeEconomyAuction(dependencies.pool, {
+                      ...economy.binding,
+                      ...economy.market.config,
+                      mode: 'test',
+                      assetIds: ['points'],
+                      feeBps: 0n,
+                      policyVersion: 1n,
+                    }).port,
+                  }),
+                }),
               }),
           ...(searchService === undefined ? {} : { search: searchService }),
         };
@@ -2238,6 +2280,10 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
   const ownedGroups = new Map<number, NativeProcessOwnership>();
   const hostEnvironment: NodeJS.ProcessEnv = {
     ...environment,
+    // Staged preview resolves the public site key after the Worker bundle has been emitted.
+    TURNSTILE_SITE_KEY:
+      options.reportVerification?.siteKey ?? environment.TURNSTILE_SITE_KEY ?? (bundledClient ? '' : undefined),
+    ...(options.economy?.auction ? { NODE_ENV: 'test' } : {}),
     NATIVE_WEB_STACK_HOST: '1',
     NATIVE_WEB_BUNDLED_CLIENT: bundledClient ? '1' : undefined,
     NATIVE_WEB_STARTUP_READINESS: options.onServicesReady ? 'services' : 'website',
@@ -2253,6 +2299,11 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_COMMERCE_PAYOUT_CLOCK: options.commerce?.payoutClock ? '1' : undefined,
     NATIVE_WEB_ECONOMY_BOOK_ID: options.economy?.bookId,
     NATIVE_WEB_ECONOMY_NODE: options.economy?.node,
+    NATIVE_WEB_ECONOMY_MARKET_ITEM_HOME_ID: options.economy?.market?.itemHomeId,
+    NATIVE_WEB_ECONOMY_MARKET_FEE_ACCOUNT_ID: options.economy?.market?.feeAccountId,
+    NATIVE_WEB_ECONOMY_MARKET_FEE_BPS: options.economy?.market?.feeBps.toString(),
+    NATIVE_WEB_ECONOMY_MARKET_POLICY_VERSION: options.economy?.market?.policyVersion.toString(),
+    NATIVE_WEB_ECONOMY_AUCTION: options.economy?.auction ? '1' : undefined,
     NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR: options.semanticFirstPublicEditor ? '1' : '0',
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',

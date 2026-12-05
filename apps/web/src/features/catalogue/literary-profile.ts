@@ -3,8 +3,8 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
 import type { SessionEnv } from '../../session/client';
-import type { InitialSubject, CreateResult } from './create-subject';
-import { createSubjectRecord } from './create-subject-request';
+import type { InitialSubject, DeferredCreateResult } from './create-subject';
+import { createSubjectRecordWithDeferredReader } from './create-subject-request';
 import {
   correctionProperty,
   creationStatement,
@@ -21,6 +21,28 @@ export type LiteraryCommand = { item: LiteraryItem; key: string };
 export type LiteraryRead =
   | Extract<EditorRead, { ok: false }>
   | { ok: true; release: Release; current: Extract<EditorRead, { ok: true }> | null };
+
+async function fetchLiteraryRelease(client: KernelClient, digest: string): Promise<Release> {
+  const bundle = await client.definitions.releases({ digest }).get();
+  if (bundle.status !== 200 || !bundle.data || bundle.data.digest !== digest)
+    throw new Error('Literary Definitions release is unavailable');
+  const release = bundle.data.release as Release;
+  if (!release.types || !release.properties) throw new Error('Literary Definitions release is invalid');
+  return release;
+}
+
+/** A fresh anonymous active read selects which immutable body this request may use. */
+export function createLiteraryReleaseReader(origin: () => string | undefined): typeof fetchLiteraryRelease {
+  let stored: { origin: string; digest: string; release: Release } | undefined;
+  return async (client, digest) => {
+    const currentOrigin = origin();
+    if (stored && stored.origin === currentOrigin && stored.digest === digest) return stored.release;
+    const release = await fetchLiteraryRelease(client, digest);
+    // A cold request owns its fetch and response body. Only decoded metadata survives the request.
+    if (currentOrigin) stored = { origin: currentOrigin, digest, release };
+    return release;
+  };
+}
 
 /** Presentation selects from the effective emitted properties; YAML annotations are never executed here. */
 export function literaryFields(release: Release, type: string, locale: string) {
@@ -41,6 +63,7 @@ export async function readLiteraryProfile(
   client: KernelClient,
   id?: string,
   authorization?: string,
+  readRelease = fetchLiteraryRelease,
 ): Promise<LiteraryRead> {
   if (id) {
     const current = await readStatementEditor(client, { id }, authorization);
@@ -52,11 +75,7 @@ export async function readLiteraryProfile(
   try {
     const active = await client.definitions.active.get();
     if (active.status !== 200 || !active.data) return { ok: false, reason: 'unavailable' };
-    const bundle = await client.definitions.releases({ digest: active.data.digest }).get();
-    if (bundle.status !== 200 || !bundle.data || bundle.data.digest !== active.data.digest)
-      return { ok: false, reason: 'unavailable' };
-    const release = bundle.data.release as Release;
-    if (!release.types || !release.properties) return { ok: false, reason: 'unavailable' };
+    const release = await readRelease(client, active.data.digest);
     return { ok: true, release, current: null };
   } catch {
     return { ok: false, reason: 'unavailable' };
@@ -95,10 +114,11 @@ export async function createLiteraryWork(
   command: LiteraryCommand,
   locale: string,
   preparedAuthorization?: string,
-): Promise<CreateResult> {
-  const metadata = await readLiteraryProfile(client);
+  readRelease = fetchLiteraryRelease,
+): Promise<DeferredCreateResult> {
+  const metadata = await readLiteraryProfile(client, undefined, undefined, readRelease);
   if (!metadata.ok) return { ok: false, reason: 'unavailable' };
   const errors = validateLiteraryItem(metadata.release, command.item, locale);
   if (errors.length) return { ok: false, reason: 'invalid', errors, refreshDefinitions: true };
-  return createSubjectRecord(client, request, env, command, locale, preparedAuthorization);
+  return createSubjectRecordWithDeferredReader(client, request, env, command, locale, preparedAuthorization);
 }

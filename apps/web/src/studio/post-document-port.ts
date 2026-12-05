@@ -254,7 +254,7 @@ export function createPostDocumentPort(visit: PostDocumentVisit): PostDocumentPo
       if (
         !uuid.test(input.idempotencyKey) ||
         !checkDocument(input.body) ||
-        input.body.profile !== 'blocks' ||
+        (input.body.profile === 'text' && !input.native) ||
         !hasDocumentContent(input.body) ||
         input.mediaIds.length > 32 ||
         input.mediaIds.some((id) => typeof id !== 'string' || !id) ||

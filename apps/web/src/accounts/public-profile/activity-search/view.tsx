@@ -15,7 +15,7 @@ import { useSession } from '../../../session/query';
 import { accountHref } from '../../../subject/subject-href';
 import type { ContributionSearchInput } from '../../../features/pages/account-profile-port';
 import { useContributionWindowRoute } from '../contribution-windows/route';
-import { rememberContribution } from '../contributions/navigation';
+import { rememberRoutedContribution } from '../contributions/navigation';
 import { ContributionReturnRecovery } from '../contributions/row';
 import {
   profileActivityAddress,
@@ -242,6 +242,7 @@ function ProfileActivityRows({
   state: Extract<ProfileActivitySearchResult, { state: 'ready' }>;
   locale: Locale;
 }) {
+  const router = useRouter();
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
     <ul className="divide-y border-y">
@@ -257,8 +258,11 @@ function ProfileActivityRows({
               data-profile-contribution-occurrence={occurrence}
               className="min-h-9 break-words py-2 font-medium text-primary underline underline-offset-4"
               onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-                rememberContribution(hit.id, href, window, occurrence);
+                rememberRoutedContribution(router, event, event.currentTarget, {
+                  item: hit.id,
+                  destination: href,
+                  occurrence,
+                });
               }}
             >
               {hit.title || m.threads_untitled({}, { locale })}

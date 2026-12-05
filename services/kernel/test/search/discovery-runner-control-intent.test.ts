@@ -19,6 +19,8 @@ type RelayControl = {
   stopped: boolean;
   hold: boolean;
   concurrency: number | undefined;
+  maxTransportHomes: number | undefined;
+  maxParkedVisibilityHomes: number | undefined;
   consumers: string[];
   reached: PromiseWithResolvers<void>;
   release: PromiseWithResolvers<void>;
@@ -67,13 +69,15 @@ mock.module('../../src/events/relays.ts', () => ({
   startRelays(
     _pool: unknown,
     relays: { consumer: string }[],
-    options: { paused?: boolean; concurrency?: number } = {},
+    options: Parameters<typeof import('../../src/events/relays.ts').startRelays>[2] = {},
   ) {
     const relay: RelayControl = {
       paused: options.paused ?? false,
       stopped: false,
       hold: false,
       concurrency: options.concurrency,
+      maxTransportHomes: options.maxTransportHomes,
+      maxParkedVisibilityHomes: options.maxParkedVisibilityHomes,
       consumers: relays.map(({ consumer }) => consumer),
       reached: Promise.withResolvers(),
       release: Promise.withResolvers(),
@@ -371,7 +375,11 @@ test('discovery relay ownership follows the supplied Pool across failure and gen
   const configuredPool = runner(5, 2);
   try {
     await configuredPool.refresh();
-    expect(created[0]?.concurrency).toBe(2);
+    expect(created[0]).toMatchObject({
+      concurrency: 2,
+      maxTransportHomes: 2,
+      maxParkedVisibilityHomes: 2,
+    });
   } finally {
     await configuredPool.stop();
   }

@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { runCommand } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
+import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import type { DiscoveryProjection } from '../../src/search/account-discovery.ts';
 import type { DiscoveryKey } from '../../src/search/discovery.ts';
@@ -27,24 +28,46 @@ test('credit invalidations project every dependent in its own home before the so
   const local = work(partition);
   const linked = Array.from({ length: 32 }, () => work(partition + 1));
   const requests: Array<{ home: number; keys: readonly DiscoveryKey[]; floor: bigint }> = [];
+  let readingWithoutGrant = false;
+  let finishReverse: (() => void) | undefined;
   let fail = true;
   const projection = {
     target: { prefix: 'credit-relay-', generation: 1 },
     async creditDependents(query: { creators: string[] } | { staleRelease: string }) {
       if ('creators' in query) {
+        expect(readingWithoutGrant).toBe(false);
         expect(query.creators).toEqual([creator]);
+        await new Promise<void>((resolve) => (finishReverse = resolve));
         return [first, last, local, ...linked];
       }
+      expect(readingWithoutGrant).toBe(false);
       expect(query.staleRelease).toBe(release);
       return [first, local];
     },
     async project(home: number, keys: readonly DiscoveryKey[], floor: bigint) {
+      expect(readingWithoutGrant).toBe(false);
       requests.push({ home, keys, floor });
       expect(keys.every((key) => partitionOf(key.route) === home)).toBe(true);
       if (home === partition + 2 && fail) throw new Error('Last dependent pending');
     },
   } as unknown as DiscoveryProjection;
   const relay = createDiscoveryIndexer(pool, projection, consumer);
+  const run = () =>
+    withRelayTransportParking(
+      pool,
+      async (read) => {
+        expect(readingWithoutGrant).toBe(false);
+        readingWithoutGrant = true;
+        try {
+          expect(finishReverse).toBeDefined();
+          finishReverse?.();
+          return await read();
+        } finally {
+          readingWithoutGrant = false;
+        }
+      },
+      () => relay.run(partition),
+    );
   const event = await runCommand(pool, { partition }, async () => ({
     value: null,
     events: [
@@ -53,7 +76,7 @@ test('credit invalidations project every dependent in its own home before the so
     ],
   }));
   try {
-    await expect(relay.run(partition)).rejects.toThrow('Last dependent pending');
+    await expect(run()).rejects.toThrow('Last dependent pending');
     const checkpoint = () =>
       pool.query('SELECT position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
         consumer,
@@ -62,7 +85,7 @@ test('credit invalidations project every dependent in its own home before the so
     expect((await checkpoint()).rows).toEqual([{ position: '0' }]);
     fail = false;
     requests.length = 0;
-    expect(await relay.run(partition)).toMatchObject({ status: 'read', position: event.position });
+    expect(await run()).toMatchObject({ status: 'read', position: event.position });
     expect(requests).toEqual([
       { home: partition, keys: [local, local], floor: event.position },
       { home: partition + 1, keys: [first, ...linked, first], floor: 0n },

@@ -30,5 +30,6 @@ export function searchQuantityFacet(amount: string, unit: string, content: Reado
   if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) return unproven;
   const identity = pointQuantityIdentity(amount, content);
   if (identity === null || identity !== decimalIdentity(String(value))) return unproven;
-  return { kind: 'quantity' as const, amount: value, unit };
+  // Search JSON serializes either numeric zero as 0. Keep the projected value equal to its wire form.
+  return { kind: 'quantity' as const, amount: value === 0 ? 0 : value, unit };
 }

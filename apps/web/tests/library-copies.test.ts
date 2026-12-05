@@ -217,14 +217,17 @@ test(
       expect(
         await article(inventory, sibling.note!).getByRole('link', { name: 'Open exact copy' }).getAttribute('href'),
       ).toBe(path);
+      // The updated note can only come from a fresh read after the inventory loaded.
+      sibling.note = 'Updated note on the selected copy';
       calls.length = 0;
       await inventory.getByRole('textbox', { name: 'Copy ID' }).fill(sibling.id);
       await inventory.getByRole('button', { name: 'Open exact copy' }).click();
       await inventory.waitForURL(`**${path}`);
-      await article(inventory, sibling.note!).waitFor();
+      await inventory.getByRole('heading', { name: 'Copy details', exact: true, level: 1 }).waitFor();
+      await article(inventory, sibling.note).getByText(sibling.id, { exact: true }).waitFor();
+      expect(calls.filter((call) => call.path === `/v1/copies/${sibling.id}` && call.method === 'GET')).toHaveLength(1);
       expect(await article(inventory, original.note!).count()).toBe(0);
       expect(lists()).toHaveLength(0);
-      expect(calls.filter((call) => call.path === `/v1/copies/${sibling.id}` && call.method === 'GET')).toHaveLength(1);
 
       calls.length = 0;
       phone = (await open(path, { width: 390, height: 844 })).page;

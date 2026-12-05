@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test';
-import { decode, encodeRetainedWindow, tree, treeByteLength } from '../../src/search/public-filter-codec.ts';
+import {
+  decode,
+  encodePageWork,
+  encodeRetainedWindow,
+  tree,
+  treeByteLength,
+} from '../../src/search/public-filter-codec.ts';
 
 test('metered bytes equal the persisted tagged UTF-8 encoding', () => {
   const strings = ['', 'en', '日本語', '🌱', '\ud800', '\udfff', 'a"b\\c', '\n\t\u0000\u001f'];
@@ -57,4 +63,27 @@ test('completed executions keep the original start and the order of every examin
   expect(decode(compact)).toStrictEqual(decode(legacy));
   expect(decode(compact)).toStrictEqual(execution);
   expect(Buffer.byteLength(compact)).toBeLessThan(Buffer.byteLength(legacy));
+});
+
+test('coverage counters preserve the same values with a smaller native work operand', () => {
+  const work = {
+    inputKeys: 31,
+    candidates: 10,
+    accessPoints: 3,
+    dependencyPoints: 13,
+    engineSearches: 1,
+    engineIteratorSteps: 119,
+    outputSlots: 10,
+    resultWrites: 2,
+    frontierWrites: 4,
+    statements: 8,
+    rows: 20,
+    bytes: 21544,
+    engineRequests: 3,
+  };
+  const legacy = JSON.stringify(tree(work, 'value'));
+  const compact = encodePageWork(work);
+  expect(JSON.parse(compact)).toEqual(['value', work]);
+  expect(decode(compact)).toEqual(decode(legacy));
+  expect(Buffer.byteLength(legacy) - Buffer.byteLength(compact)).toBe(157);
 });

@@ -1,4 +1,4 @@
-import { encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
+import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -1583,7 +1583,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         prefix?.consumed ?? 0,
         previous,
         ceiling,
-        encodeState(page.m.cost),
+        encodePageWork(page.m.cost),
       ]);
       page.id = id;
       page.queried = q;
@@ -1623,7 +1623,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         prefix?.consumed ?? 0,
         size,
         encodeNative({ id: execution, start: page.start!, ownRows: [] }),
-        encodeState(page.m.cost),
+        encodePageWork(page.m.cost),
         previous,
         encoded,
         work.bootstrap.id,
@@ -1658,7 +1658,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         encodeRetainedWindow({ id: execution, start: page.start!, ownRows: rows }),
         encodeRetainedWindow(window),
         reserved - window.raw.length,
-        encodeState(page.m.cost),
+        encodePageWork(page.m.cost),
         window.raw.length,
         ...(firstWindow
           ? [firstWindow.registration, firstWindow.bootstrap, firstWindow.previous, firstWindow.encoded, Date.now()]
@@ -4223,7 +4223,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const body = encodeRepairIntent(intent);
           if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
           const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
-          if (subjectPublication && !intent.complete && !hasRepairs && !work.repairPage) {
+          if ((subjectPublication || mixedPreparation) && !intent.complete && !hasRepairs && !work.repairPage) {
             emptyPage = { ordinal: keys.ordinal, intent: body };
           } else {
             const saved = await repairPageSave.run(m.pool, { ...keys, has_repairs: hasRepairs, intent: body });
@@ -4944,7 +4944,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               page.id,
               execution,
               consumed,
-              encodeState(page.m.cost),
+              encodePageWork(page.m.cost),
             ],
           );
         }),
@@ -4968,7 +4968,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 page.id!,
                 page.finalPrefix?.execution ?? page.tail,
                 context.deadline,
-                encodeState(page.m.cost),
+                encodePageWork(page.m.cost),
                 page.finalPrefix?.consumed ?? null,
               ],
             );
@@ -5007,7 +5007,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 { points: 1, keys: 2, writes: 1 },
                 `UPDATE search.public_filter_coverage_page SET state='failed',revision=revision+1,work=$3
              WHERE (partition_no,id)=($1,$2) AND state IN ('planned','open','sealed') RETURNING id`,
-                () => [locatorHome(page.queried!.snapshot.observation), page.id, encodeState(page.m.cost)],
+                () => [locatorHome(page.queried!.snapshot.observation), page.id, encodePageWork(page.m.cost)],
               );
             }
           } finally {

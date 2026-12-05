@@ -526,6 +526,10 @@ The cursor path and page cost bounds are owned by [Progress index windows](progr
 
 Canonical session and Subject links remain ordinary shareable addresses. Same-tab Progress navigation carries the filtered index selectors and opaque cursor privately, then accepts focus only for the same admitted session ID, Subject ID and start time. A stale or changed source offers a safe restart instead of searching later pages. Subject return context is revalidated against the currently disclosed work before it is used.
 
+Opening a session also keeps that selection on the original index history entry. Browser Back uses the current
+account, admission episode, address and fresh matching row before recovering focus. A restarted cursor or deliberate
+focus keeps its current target. The session's explicit return uses its existing navigation context.
+
 ## Collection authoring workbench
 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,

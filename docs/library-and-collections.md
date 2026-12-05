@@ -827,6 +827,9 @@ and visibly announces that it restarted at page one.
 Decision: FULL Copies preserves each native copy row and its existing `subject` summary, and adds per-copy `context` with the current bounded Semantic facts; only a completeness-aware disclosed `schema:exampleOfWork` result may identify a work/edition association, dates retain their native calendar granularity, and context grants no copy action. Until Semantic supplies that result, the association is `unsupported` and the 65,536-byte context budget refuses the rich page as `unavailable` without truncating identities.
 Detail/edit return and page recovery keep that subject. Decision: changed drafts prompt before closure or internal
 navigation; an unresolved command allows only Stay until its exact intent resolves.
+An empty Edition inventory carries its admitted exact Subject summary into the fixed Copy draft. A successful create
+keeps that summary on the new row when the receipt matches the selected Edition. A receipt for a different
+canonical Edition still confirms the save. A withdrawn Edition supplies neither a title nor create choices.
 Decision: The received private Copies page compares at most four exact IDs and observed revisions, in native page
 order, using only supplied reading facts. Comparison stays inline, labels missing personal observations explicitly,
 retires changed or missing selections until deliberate reselection, and clears with the current private origin.

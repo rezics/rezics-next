@@ -1,13 +1,18 @@
-import { afterEach, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterEach, expect } from 'bun:test';
 import type { Page } from 'playwright';
 import {
   createNativeAgentIdentityFixture,
+  createPublicCollection,
+  hideOwnerActivity,
+  nativeProfileBiography,
+  nativeProfileName,
+  readBackOwnerProfile,
+  saveOwnerProfile,
   settledPage,
   submitAccountOperation,
   type NativeAgentIdentityFixture,
 } from './native-agent-identity-fixture.ts';
-
-setDefaultTimeout(660_000);
+import { nativeTest } from './lifecycle.ts';
 
 let fixture: NativeAgentIdentityFixture | undefined;
 afterEach(async () => {
@@ -234,13 +239,18 @@ async function submitOrganizationWithFreshAuth(page: Page, accountId: string, em
   return attempts;
 }
 
-test('native agent identity, publication, handle forwarding and account operations stay bound to one account', async () => {
+async function verifyNativeAgentIdentity() {
   fixture = await createNativeAgentIdentityFixture();
   const f = fixture;
 
   const oldHandle = (await getIdentity(f, f.aliceId)).handle as string;
   const page = await f.stack.request(`${f.stack.web}/en/@${encodeURIComponent(oldHandle)}`);
   expect(page.status).toBe(200);
+  const collectionId = await createPublicCollection(f.stack, 'Native public collection');
+  await saveOwnerProfile(f.alice, f.stack.web);
+  const hidden = ['Posts', 'Collections'] as const;
+  await hideOwnerActivity(f.alice, f.stack.web, hidden);
+  await readBackOwnerProfile(f.alice, f.stack.web, hidden);
 
   const organizationHandle = `team-${crypto.randomUUID().slice(0, 8)}`;
   const organizationResponses: number[] = [];
@@ -401,56 +411,10 @@ test('native agent identity, publication, handle forwarding and account operatio
   expect(await f.anonymous.locator('body').innerText()).toContain(automatedNativeSubject.label);
   expect(await f.anonymous.content()).not.toContain(f.aliceEmail);
 
-  const publicCollection = await f.stack.kernel(
-    '/v1/collections',
-    {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      },
-      body: JSON.stringify({
-        title: 'Native public collection',
-        description: 'Visible through the account page until its publication setting changes.',
-        visibility: 'public',
-      }),
-    },
-    'alice',
-  );
-  expect(publicCollection.status).toBe(201);
-  const collectionId = (await publicCollection.json()).collection.id as string;
-
-  await settledPage(f.alice, `${f.stack.web}/en/settings`);
-  await f.alice.getByLabel('Display name', { exact: true }).fill('Alice Native');
-  await f.alice.getByLabel('Biography', { exact: true }).fill('A public biography edited through Settings.');
-  await f.alice.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await f.alice.locator('#profile').getByText('Profile saved.', { exact: true }).waitFor();
-  await f.alice.locator('#public-activity').getByRole('switch', { name: 'Posts', exact: true }).click();
-  await f.alice.locator('#public-activity').getByRole('switch', { name: 'Collections', exact: true }).click();
-  await f.alice.locator('#public-activity').getByText('Saved', { exact: true }).waitFor();
-  await f.alice.reload({ waitUntil: 'domcontentloaded' });
-  await f.alice.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-  expect(await f.alice.getByLabel('Display name', { exact: true }).inputValue()).toBe('Alice Native');
-  expect(await f.alice.getByLabel('Biography', { exact: true }).inputValue()).toBe(
-    'A public biography edited through Settings.',
-  );
-  expect(
-    await f.alice
-      .locator('#public-activity')
-      .getByRole('switch', { name: 'Posts', exact: true })
-      .getAttribute('aria-checked'),
-  ).toBe('false');
-  expect(
-    await f.alice
-      .locator('#public-activity')
-      .getByRole('switch', { name: 'Collections', exact: true })
-      .getAttribute('aria-checked'),
-  ).toBe('false');
-
   const updated = await publicProfile(f, oldHandle);
   expect(updated).toMatchObject({
-    displayName: 'Alice Native',
-    bio: 'A public biography edited through Settings.',
+    displayName: nativeProfileName,
+    bio: nativeProfileBiography,
   });
   expect(updated.publicViews).toMatchObject({ posts: false, collections: false });
   const alicePage = await accountPage(f, 'alice', oldHandle);
@@ -459,8 +423,8 @@ test('native agent identity, publication, handle forwarding and account operatio
   expect(JSON.stringify(alicePage.body.reads)).toContain(collectionId);
   expect(JSON.stringify(bobPage.body.reads)).not.toContain(collectionId);
   expect(JSON.stringify(anonymousPage.body.reads)).not.toContain(collectionId);
-  expect(JSON.stringify(bobPage.body)).toContain('A public biography edited through Settings.');
-  expect(JSON.stringify(anonymousPage.body)).toContain('A public biography edited through Settings.');
+  expect(JSON.stringify(bobPage.body)).toContain(nativeProfileBiography);
+  expect(JSON.stringify(anonymousPage.body)).toContain(nativeProfileBiography);
   for (const body of [alicePage.body, bobPage.body, anonymousPage.body])
     expect(JSON.stringify(body)).not.toContain(f.aliceEmail);
 
@@ -581,4 +545,10 @@ test('native agent identity, publication, handle forwarding and account operatio
   const deletedPage = await settledPage(f.anonymous, `${f.stack.web}/en/@${deletedHandle}`);
   expect(deletedPage?.status()).toBe(404);
   expect(await f.anonymous.locator('body').innerText()).not.toContain(deletedHandle);
-});
+}
+
+nativeTest(
+  'native agent identity, publication, handle forwarding and account operations stay bound to one account',
+  660_000,
+  verifyNativeAgentIdentity,
+);

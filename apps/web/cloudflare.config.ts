@@ -83,7 +83,7 @@ export default {
         exportName: 'SitemapExport',
       },
       KERNEL_ORIGIN: fixtureBinding(process.env.KERNEL_ORIGIN ?? ''),
-      TURNSTILE_SITE_KEY: { type: 'text', value: process.env.TURNSTILE_SITE_KEY ?? '' },
+      TURNSTILE_SITE_KEY: fixtureBinding(process.env.TURNSTILE_SITE_KEY ?? ''),
       TURNSTILE_SCRIPT_URL: { type: 'text', value: process.env.TURNSTILE_SCRIPT_URL ?? '' },
     },
   },

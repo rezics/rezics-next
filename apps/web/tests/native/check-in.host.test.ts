@@ -264,3 +264,114 @@ nativeTest(
   },
   lifecycle,
 );
+
+nativeTest(
+  'CI-GROWTH-01 opens the exact joined Space from More and checks in with Global XP only',
+  420_000,
+  async () => {
+    const [target] = spaces;
+    if (!target) throw new Error('A native Space is required for the More entry');
+    const reader = 'outsider';
+    const { accountId: readerId } = await stack.authPersona(reader);
+    const grant = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
+      resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
+      subject: { kind: 'account', id: readerId },
+      actions: ['gate:checkin_global_xp'],
+      valid: '(,)',
+    });
+    expect(grant.status, JSON.stringify(grant.data)).toBe(201);
+    const membership = await requestNativeCommunity(stack, reader, 'POST', `/v1/realms/${target.realmId}/membership`);
+    expect(membership.status, JSON.stringify(membership.data)).toBe(202);
+    await waitForRealmMembership(stack, target.realmId, reader, 'member');
+
+    const address = `check-in-more-${crypto.randomUUID().slice(0, 8)}`;
+    const spacePath = `/v1/spaces/${target.id}`;
+    const currentSpace = await requestNativeCommunity(stack, 'bob', 'GET', spacePath);
+    expect(currentSpace.status).toBe(200);
+    expect(typeof currentSpace.data.space.headRevisionId).toBe('string');
+    const claimed = await requestNativeCommunity(
+      stack,
+      'bob',
+      'PUT',
+      `${spacePath}/address`,
+      { address },
+      { 'if-match': JSON.stringify(currentSpace.data.space.headRevisionId) },
+    );
+    expect([200, 202], JSON.stringify(claimed.data)).toContain(claimed.status);
+    await browserExpect
+      .poll(async () => {
+        const resolved = await requestNativeCommunity(stack, 'anonymous', 'GET', `/v1/spaceAddresses/${address}`);
+        return resolved.status === 200 ? resolved.data.spaceId : null;
+      })
+      .toBe(target.id);
+
+    const exposure = await requestNativeCommunity(stack, reader, 'GET', '/v1/platform/exposure');
+    expect(exposure.status).toBe(200);
+    expect(exposure.data.admitted).toContain('checkin_global_xp');
+    expect(exposure.data.admitted).not.toContain('checkin_space_xp');
+    const scopedPath = `/v1/checkIn/spaces/${target.id}`;
+    // Direct Kernel probes establish the denial independently of the browser's request trace.
+    for (const suffix of ['/xp', '/xp/history']) {
+      const denied = await requestNativeCommunity(stack, reader, 'GET', scopedPath + suffix);
+      expect(denied.status).toBe(403);
+    }
+
+    const context = await auth.newContext(reader);
+    const page = (await auth.signIn(reader, { sessionOnly: true, context })).continueOnPage();
+    await auth.settlePageApp();
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await stack.syncKernelRequests();
+    const mark = (await stack.sampleKernelRequests()).length;
+    const home = await page.goto(`${stack.web}/en/spaces/${address}`, { waitUntil: 'commit', timeout: 120_000 });
+    expect(home?.status()).toBe(200);
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+    await page.getByRole('main').getByRole('button', { name: 'Space actions', exact: true }).click();
+    const checkInEntry = page
+      .getByRole('menu')
+      .locator('a')
+      .filter({ hasText: /^Check-in$/u });
+    const destination = `/en/check-in?space=${target.id}`;
+    await browserExpect(checkInEntry).toHaveAttribute('href', destination);
+    await checkInEntry.click();
+    await browserExpect(page).toHaveURL(new URL(destination, stack.web).href);
+    await browserExpect(page.getByRole('combobox', { name: 'Space', exact: true })).toHaveValue(target.id);
+
+    const space = page.getByRole('region', { name: target.name, exact: true });
+    const global = page.getByRole('region', { name: 'Global check-in', exact: true });
+    const attend = space.getByRole('button', { name: 'Check in', exact: true });
+    await browserExpect(attend).toBeEnabled();
+    await browserExpect(global.getByText(/Level \d+ · 0 XP/)).toBeVisible();
+
+    async function checkInTraffic() {
+      await stack.syncKernelRequests();
+      return (await stack.sampleKernelRequests())
+        .slice(mark)
+        .filter(({ fixtureRequest, url }) => !fixtureRequest && url.startsWith('/v1/checkIn/'));
+    }
+    const arrival = await checkInTraffic();
+    expect(
+      arrival.map((request) => [request.method, request.url, request.responseStatus, request.access?.actorId]),
+    ).toContainEqual(['GET', scopedPath, 200, readerId]);
+    expect(arrival.filter((request) => request.method === 'POST')).toEqual([]);
+
+    await attend.click();
+    await browserExpect(space.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
+    await browserExpect(global.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
+    await browserExpect(space.getByRole('button', { name: 'Claim XP', exact: true })).toHaveCount(0);
+    await browserExpect(space.getByRole('button', { name: historyLabel, exact: true })).toHaveCount(0);
+    await global.getByRole('button', { name: historyLabel, exact: true }).click();
+    await browserExpect(global.getByText('No recent XP activity in this scope.')).toBeVisible();
+
+    const traffic = await checkInTraffic();
+    expect(
+      traffic.map((request) => [request.method, request.url, request.responseStatus, request.access?.actorId]),
+    ).toContainEqual(['GET', `${globalCheckIn}/xp/history`, 200, readerId]);
+    expect(traffic.filter(({ url }) => /^\/v1\/checkIn\/spaces\/[^/?]+\/xp(?:[/?]|$)/u.test(url))).toEqual([]);
+    expect(
+      traffic
+        .filter(({ method }) => method === 'POST')
+        .map((request) => [request.url, request.responseStatus, request.access?.actorId]),
+    ).toEqual([[scopedPath, 200, readerId]]);
+  },
+  lifecycle,
+);

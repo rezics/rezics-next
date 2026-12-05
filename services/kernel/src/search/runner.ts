@@ -88,6 +88,14 @@ function runnerSearch(search: OpenSearch, signal: AbortSignal): OpenSearch {
           },
         }
       : {}),
+    ...(search.verifyRefreshedSource
+      ? {
+          verifyRefreshedSource: (
+            ...[expected, options]: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>
+          ) =>
+            searchForTurn(search).verifyRefreshedSource!(expected, { ...options, signal: combined(options?.signal) }),
+        }
+      : {}),
   };
 }
 
@@ -670,7 +678,13 @@ export function startDiscoveryIndexing(options: {
         startRelays(
           options.pool,
           prepared.map(({ relay }) => relay),
-          { paused, intervalMs: options.intervalMs ?? 100, concurrency: relayConcurrency },
+          {
+            paused,
+            intervalMs: options.intervalMs ?? 100,
+            concurrency: relayConcurrency,
+            maxTransportHomes: relayConcurrency,
+            maxParkedVisibilityHomes: relayConcurrency,
+          },
         ),
       );
       installation = { bindings, receivers: nextReceivers, relay };
