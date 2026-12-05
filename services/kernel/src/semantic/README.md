@@ -1738,11 +1738,16 @@ successful mapping or participant receipt.
 
 ### Published Book search cards
 
-The Semantic worker takes ordinary Book creation, revision, merge and visibility events from the existing
-managed effects delivery. It publishes the default English anonymous projection in a private owner table.
-Search reads cards by ranked original and uses the exact live assembly for a missing or ineligible packet.
-The retained page checks the current Summary and List inputs, Access, covers and lookahead before disclosure.
-The stored List result contains display facts and equality digests for native closing evidence.
+The Semantic worker takes ordinary Book creation, revision, merge, Subject visibility and statement
+visibility events from managed effects delivery. Its private card packet serves exact anonymous language
+orders for English, Traditional Chinese and Simplified Chinese. Search reads cards by ranked original and
+uses exact live assembly for a missing or ineligible profile. The retained page checks the current
+Summary and List inputs, Access, covers and lookahead before disclosure. The stored List result contains
+display facts and equality digests for native closing evidence.
+The existing bounded sweep can upgrade a packet's language profiles at the same Source position and
+active definition release. The profile revision records the publisher's attempt. If the added profile
+cannot fit or close its live owners, the publisher can retain the existing three profiles under the same
+byte, authority and account-custody checks.
 
 Publication compares the event's source position within its epoch and current restore lineage. A later
 publication or retirement takes precedence over an earlier delivery. The worker rechecks the packet on

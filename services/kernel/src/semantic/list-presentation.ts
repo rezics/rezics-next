@@ -940,7 +940,7 @@ function visitListPresentation(
             ? {
                 ...(closingGuard
                   ? {
-                      ...(itemIds.length === 0
+                      ...(itemIds.length === 0 || native !== undefined
                         ? {
                             readInput: async (
                               client: AccessClient,

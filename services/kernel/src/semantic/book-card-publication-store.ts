@@ -24,7 +24,10 @@ import { summaryKeys } from './book-summary-publication-inputs.ts';
 
 const created = 'com.rezics.subject.created.v1';
 const visibilityChanged = 'com.rezics.subject.visibility_changed.v1';
-const profiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
+const statementVisibilityChanged = 'com.rezics.subject.statement_visibility_changed.v1';
+const baseProfiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
+const profiles = [...baseProfiles, ['zh-Hans', 'zh', 'zh-Hant']] as const;
+const profileRevision = '1';
 const maxPublicationBytes = 512_000;
 const profileKeys = new Set<string>(profiles.map((languages) => languages.join(',')));
 const restoreLineage = `(SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
@@ -121,7 +124,7 @@ function publicationWake(event: CloudEvent): Wake | undefined {
 
 async function currentWake(client: AccessClient, wake: Wake, mode: PublicationMode, lock = false) {
   const { rows } = await client.query<{ lineage: string; visible: boolean; settled: boolean }>({
-    name: lock ? 'semantic_lock_book_card_wake_v2' : 'semantic_book_card_wake_v2',
+    name: lock ? 'semantic_lock_book_card_wake_v3' : 'semantic_book_card_wake_v3',
     text: `SELECT ${restoreLineage} AS lineage, s.visibility='visible' AND (
       SELECT target FROM semantic.redirect r WHERE (r.route,r.subject_id)=(s.route,s.subject_id)
       ORDER BY sequence DESC LIMIT 1
@@ -129,7 +132,9 @@ async function currentWake(client: AccessClient, wake: Wake, mode: PublicationMo
       SELECT FROM semantic.book_card_publication c WHERE (c.route,c.subject_id)=(s.route,s.subject_id)
         AND (c.lineage,c.source_epoch)=(${restoreLineage},p.epoch) AND (
           c.source_position > $4::bigint OR (
-            c.source_position = $4::bigint AND (NOT $5::boolean OR c.publication_release=${activeRelease})
+            c.source_position = $4::bigint AND (NOT $5::boolean OR (
+              c.publication_release=${activeRelease} AND c.published->>'profileRevision'=$6::text
+            ))
           )
         )
     ) AS settled
@@ -137,7 +142,7 @@ async function currentWake(client: AccessClient, wake: Wake, mode: PublicationMo
     WHERE (s.route,s.subject_id)=($1,$2) AND s.type='schema:Book'
       AND p.write_state='active' AND p.epoch=$3 AND p.position >= $4::bigint
     ${lock ? 'FOR SHARE OF s,p' : ''}`,
-    values: [wake.route, wake.original, wake.epoch, wake.position, mode === 'sweep'],
+    values: [wake.route, wake.original, wake.epoch, wake.position, mode === 'sweep', profileRevision],
   });
   return rows[0];
 }
@@ -232,7 +237,7 @@ async function persist(
   mode: PublicationMode,
 ) {
   const saved = await client.query({
-    name: 'semantic_put_book_card_publication_v2',
+    name: 'semantic_put_book_card_publication_v3',
     text: `INSERT INTO semantic.book_card_publication AS card
       (route,subject_id,lineage,source_epoch,source_position,published)
       VALUES($1,$2,$3,$4,$5,$6::jsonb)
@@ -242,9 +247,10 @@ async function persist(
       WHERE (card.lineage,card.source_epoch) IS DISTINCT FROM (EXCLUDED.lineage,EXCLUDED.source_epoch)
          OR card.source_position<EXCLUDED.source_position
          OR ($7::boolean AND card.source_position=EXCLUDED.source_position AND EXCLUDED.published IS NOT NULL
-             AND card.publication_release IS DISTINCT FROM ${activeRelease})
+             AND (card.publication_release IS DISTINCT FROM ${activeRelease}
+               OR card.published->>'profileRevision' IS DISTINCT FROM $8::text))
       RETURNING subject_id`,
-    values: [wake.route, wake.original, lineage, wake.epoch, wake.position, payload, mode === 'sweep'],
+    values: [wake.route, wake.original, lineage, wake.epoch, wake.position, payload, mode === 'sweep', profileRevision],
   });
   if (!saved.rowCount) return;
   await client.query('DELETE FROM semantic.book_card_publication_account WHERE (route,subject_id)=($1,$2)', [
@@ -273,26 +279,29 @@ export async function eraseBookCardPublicationPage(client: AccessClient, account
   return rowCount ?? 0;
 }
 
-async function publishAtWake(
+/** Retry with the original profiles when the extra variant cannot be retained. */
+async function publishProfilesAtWake(
   runtime: PublicationRuntime,
   evidence: CopyWorkSearchEvidencePort,
   wake: Wake,
   deadline: number,
   mode: PublicationMode,
-) {
+  extended: boolean,
+): Promise<boolean> {
   const { pool } = runtime;
   const deps = { ...runtime, deadline, actor: { kind: 'anonymous' as const }, coLocatedHomes: true as const };
   const observed = await withBoundedReadConnection(pool, deadline, (client) => currentWake(client, wake, mode));
-  if (!observed || observed.settled || (mode === 'sweep' && !observed.visible)) return;
+  if (!observed || observed.settled || (mode === 'sweep' && !observed.visible)) return false;
   const candidate = observed.visible
-    ? await prepareBookCardPublicationBundle(deps, wake.original, profiles, evidence)
+    ? await prepareBookCardPublicationBundle(deps, wake.original, extended ? profiles : baseProfiles, evidence)
     : undefined;
-  const payload = candidate
-    ? (encodeBookCardPublicationBundle(candidate.bundle, candidate.listBasis, maxPublicationBytes) ?? null)
+  const bundle = candidate && { ...candidate.bundle, profileRevision };
+  const payload = bundle
+    ? (encodeBookCardPublicationBundle(bundle, candidate.listBasis, maxPublicationBytes) ?? null)
     : null;
-  if (observed.visible && !payload) return;
+  if (observed.visible && !payload) return extended;
   const check = await candidate?.prepare();
-  await withBoundedCommandConnection(pool, deadline, async (client) => {
+  return withBoundedCommandConnection(pool, deadline, async (client) => {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await client.query('SELECT restore_generation FROM dbos.workflow_writer_fence_domain WHERE singleton FOR SHARE');
     const current = await currentWake(client, wake, mode, true);
@@ -302,10 +311,17 @@ async function publishAtWake(
         (candidate && current.lineage !== candidate.listBasis.observation.openingLineage)
       )
         throw new BookCardInputsChanged('Book card source changed during publication');
-      if (check && !(await check(client)))
-        throw new BookCardInputsChanged('Book card inputs changed during publication');
+      if (check && !(await check(client))) {
+        if (!extended) throw new BookCardInputsChanged('Book card inputs changed during publication');
+        await client.query('ROLLBACK');
+        return true;
+      }
       const accounts = candidate ? await publicationAccounts(client, candidate.bundle, candidate.listBasis) : [];
       const confirmedAccounts = accounts && (await lockActivePublicationAccounts(client, accounts)) ? accounts : null;
+      if (candidate && !confirmedAccounts && extended) {
+        await client.query('ROLLBACK');
+        return true;
+      }
       if (mode === 'event' || (confirmedAccounts && check))
         await persist(
           client,
@@ -317,14 +333,26 @@ async function publishAtWake(
         );
     }
     await client.query('COMMIT');
+    return false;
   });
+}
+
+async function publishAtWake(
+  runtime: PublicationRuntime,
+  evidence: CopyWorkSearchEvidencePort,
+  wake: Wake,
+  deadline: number,
+  mode: PublicationMode,
+) {
+  if (await publishProfilesAtWake(runtime, evidence, wake, deadline, mode, true))
+    await publishProfilesAtWake(runtime, evidence, wake, deadline, mode, false);
 }
 
 /** The managed delivery passes only the original event. Native bodies stay in Semantic. */
 export function createBookCardPublicationEffect(runtime: PublicationRuntime, evidence: CopyWorkSearchEvidencePort) {
   return {
     name: 'semantic_book_card_publication',
-    types: [created, SUBJECT_REVISED, SUBJECT_MERGED, visibilityChanged],
+    types: [created, SUBJECT_REVISED, SUBJECT_MERGED, visibilityChanged, statementVisibilityChanged],
     async run(event: CloudEvent) {
       if (event.type === SUBJECT_REVISED) {
         const kind = (event.data as { kind?: string } | null)?.kind;
@@ -355,7 +383,7 @@ export async function warmBookCardPublicationPage(runtime: PublicationRuntime, e
     );
     if (!cursor) throw new Error('Book card sweep cursor is unavailable');
     const { rows: keys } = await client.query<SweepKey>({
-      name: 'semantic_book_card_sweep_page_v1',
+      name: 'semantic_book_card_sweep_page_v2',
       text: `WITH raw AS MATERIALIZED (
         SELECT route,subject_id,type,visibility FROM semantic.subject
         WHERE (route,subject_id)>($1,$2) ORDER BY route,subject_id LIMIT $3
@@ -367,10 +395,10 @@ export async function warmBookCardPublicationPage(runtime: PublicationRuntime, e
         AND NOT EXISTS (
           SELECT FROM semantic.book_card_publication c WHERE (c.route,c.subject_id)=(s.route,s.subject_id)
             AND (c.lineage,c.source_epoch)=(${restoreLineage},p.epoch)
-            AND c.publication_release=${activeRelease}
+            AND c.publication_release=${activeRelease} AND c.published->>'profileRevision'=$4::text
         )
       ORDER BY s.route,s.subject_id`,
-      values: [cursor.route, cursor.original, sweepKeys],
+      values: [cursor.route, cursor.original, sweepKeys, profileRevision],
     });
     return { cursor, keys };
   });

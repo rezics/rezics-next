@@ -49,6 +49,8 @@ export type BookCardVariant = Omit<BookCardPublication, 'format' | 'original' | 
 };
 export type BookCardPublicationBundle = Readonly<{
   format: 2;
+  /** The store records the profile set attempted by its publisher. */
+  profileRevision?: string;
   release: BookSummaryPublicationInputs['basis']['release'];
   list: string;
   variants: Record<string, BookCardVariant>;

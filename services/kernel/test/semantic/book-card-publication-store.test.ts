@@ -21,7 +21,7 @@ import {
 import { withBoundedReadOnlyTransaction } from '../../src/database/pool.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
-test('native Book creation delivery publishes one ordered card and erasure removes its owned bytes', async () => {
+test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
   try {
     const author = await fixture.create('schema:Person', {}, { en: 'Native author', 'zh-Hant': '繁體作者' });
@@ -29,7 +29,7 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     const retained = await fixture.create(
       'schema:Book',
       { 'schema:author': author },
-      { en: 'Retained native Book', 'zh-Hans': '简体书名' },
+      { en: 'Retained native Book', 'zh-Hans': '简体书名', 'zh-Hant': '繁體書名' },
     );
     const historical = [retained];
     for (let index = 0; index < 4; index++) {
@@ -77,14 +77,15 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, current)).toBe(true);
     expect((await readPublishedBookCards(fixture.pool, [book], ['fr'])).size).toBe(0);
     const localizedOriginals = [retained, book];
-    for (const languages of [['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']]) {
+    const simplified = ['zh-Hans', 'zh', 'zh-Hant'];
+    for (const languages of [['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans'], simplified]) {
       const options = { languages, workContext: true };
       const packets = await readPublishedBookCards(fixture.pool, localizedOriginals, languages);
       expect(packets.size).toBe(2);
-      const expectedTitle = languages.length === 1 ? 'Retained native Book' : '简体书名';
+      const expectedTitle = languages[0] === 'zh-Hans' ? '简体书名' : '繁體書名';
       expect(packets.get(retained)?.summary.label?.value).toBe(expectedTitle);
       const localized = openPublishedBookCards(deps, localizedOriginals, options, evidence, packets);
-      expect(localized?.summaries).toEqual(await readSubjectSummaries(deps, localizedOriginals, options));
+      expect(await readSubjectSummaries(deps, localizedOriginals, options)).toEqual(localized!.summaries);
       expect(localized?.facts).toEqual(await readListPresentationFacts(deps, localizedOriginals, options));
       const close = await localized!.prepare();
       expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, close)).toBe(true);
@@ -98,8 +99,37 @@ test('native Book creation delivery publishes one ordered card and erasure remov
           [routeOf(id), id],
         )
       ).rows[0];
+    // An existing packet at this exact release and high-water remains readable
+    // until the ordinary sweep upgrades the profile set in place.
+    expect(
+      (
+        await fixture.db.admin.query(
+          `UPDATE semantic.book_card_publication c
+         SET published=(published-'profileRevision') #- ARRAY['variants',$3],
+             source_position=p.position
+         FROM core.partition p
+         WHERE (c.route,c.subject_id)=($1,$2) AND p.partition_no=c.route/16`,
+          [routeOf(retained), retained, simplified.join(',')],
+        )
+      ).rowCount,
+    ).toBe(1);
+    const legacy = await publicationVersion(retained);
+    expect((await readPublishedBookCards(fixture.pool, [retained], simplified)).size).toBe(0);
+    expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
+    await warm();
+    await warm();
+    const refreshed = await publicationVersion(retained);
+    expect(refreshed?.position).toBe(legacy?.position);
+    expect(refreshed?.incarnation).not.toBe(legacy?.incarnation);
+    expect(
+      (await readPublishedBookCards(fixture.pool, [retained], simplified)).get(retained)?.summary.label?.value,
+    ).toBe('简体书名');
+    await warm();
+    await warm();
+    expect(await publicationVersion(retained)).toEqual(refreshed);
+
     const first = await publicationVersion(retained);
-    const old = new Map([[retained, loaded.get(retained)!]]);
+    const old = new Map([[retained, (await read([retained])).get(retained)!]]);
     await readPublishedBookCards.discard(fixture.pool, old);
     await effect.run(await event(retained, created));
     expect((await read([retained])).size).toBe(0);
@@ -144,6 +174,46 @@ test('native Book creation delivery publishes one ordered card and erasure remov
     ).rows[0];
     expect(stored?.published).toBeNull();
     expect((await read([book])).size).toBe(0);
+
+    const statement = await fixture.propose(retained, 'schema:author', author);
+    await fixture.adopt(retained, 'schema:author', [statement]);
+    await effect.run(await event(retained, 'com.rezics.subject.revised.v1'));
+    const moderation = 'com.rezics.subject.statement_visibility_changed.v1';
+    expect(effect.types).toContain(moderation);
+    const beforeHidden = await read([retained]);
+    const beforeClose = await openPublishedBookCards(
+      deps,
+      [retained],
+      { languages, workContext: true },
+      evidence,
+      beforeHidden,
+    )!.prepare();
+    const readFacts = async () =>
+      openPublishedBookCards(
+        deps,
+        [retained],
+        { languages, workContext: true },
+        evidence,
+        await read([retained]),
+      )!.facts.get(retained)?.facts;
+    expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
+    await fixture.checked('POST', `/v1/subjects/${retained}/candidates/${statement}:hide`, {
+      reason: 'Card moderation test',
+    });
+    await fixture.drain();
+    expect(await withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, beforeClose)).toBe(false);
+    const hidden = await event(retained, moderation);
+    await effect.run(hidden);
+    expect((await readFacts())?.['schema:author']).toBeUndefined();
+    await fixture.checked('POST', `/v1/subjects/${retained}/candidates/${statement}:restore`, {
+      reason: 'Card moderation test',
+    });
+    await fixture.drain();
+    await effect.run(await event(retained, moderation));
+    const restored = await publicationVersion(retained);
+    await effect.run(hidden);
+    expect(await publicationVersion(retained)).toEqual(restored);
+    expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
 
     const account = fixture.accounts.editor;
     const owners = (
