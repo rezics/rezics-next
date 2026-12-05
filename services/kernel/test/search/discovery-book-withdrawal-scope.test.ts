@@ -3,7 +3,7 @@ import pg from 'pg';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { newId } from '../../src/route/route.ts';
-import { decode, encode } from '../../src/search/public-filter-codec.ts';
+import { decode, encode, encodeRetainedWindow } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
 import {
   bookReservedWindowDispatch,
@@ -471,22 +471,23 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       observation,
       registration,
     );
+    const settlement = {
+      id: 'settlement',
+      execution: 'execution',
+      bootstrap: observation,
+      closed: true,
+      frontier: null,
+      fence: {
+        incarnation: target.uuid,
+        allocation: target.incarnation,
+        sourceEpoch: epoch,
+        writeAlias: physicalTarget + '-write',
+      },
+    };
     await q(
       "INSERT INTO search.public_filter_execution(partition_no,observation,id,execution,repair_settlement) VALUES(0,$1,'execution','fixture',$2)",
       observation,
-      encode({
-        id: 'settlement',
-        execution: 'execution',
-        bootstrap: observation,
-        closed: true,
-        frontier: null,
-        fence: {
-          incarnation: target.uuid,
-          allocation: target.incarnation,
-          sourceEpoch: epoch,
-          writeAlias: physicalTarget + '-write',
-        },
-      }),
+      encode(settlement),
     );
     await q(
       "INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state,account_after,queried,coverage_generation,coverage_after,coverage_root,coverage_sealed) VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'adopted',4096,$5,2,4096,$6,true)",
@@ -624,8 +625,45 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
         releaseHead,
         proof.parent,
       );
+    const replaceSettlement = (value: string) =>
+      q(
+        "UPDATE search.public_filter_execution SET repair_settlement=$2 WHERE (partition_no,observation,id)=(0,$1,'execution')",
+        observation,
+        value,
+      );
+    const {
+      rows: [legacyParent],
+    } = await openParent(visitorCapture);
+    assert.ok(legacyParent);
+    const compact = encodeRetainedWindow(settlement);
+    assert.equal(JSON.parse(compact)[0], 'value');
+    assert.ok(Buffer.byteLength(compact) < Buffer.byteLength(encode(settlement)));
+    const {
+      rows: [equivalent],
+    } = await q(
+      'SELECT semantic.public_filter_native_json($1::jsonb)=semantic.public_filter_native_json($2::jsonb) AS equal',
+      encode(settlement),
+      compact,
+    );
+    assert.equal(equivalent?.equal, true);
+    assert.equal((await replaceSettlement(compact)).rowCount, 1);
+    assert.deepEqual((await openParent(visitorCapture)).rows, [legacyParent]);
+    assert.deepEqual((await closeParent(legacyParent)).rows, [{ covered: true, examined: 0, read_only: false }]);
+    assert.equal(
+      (
+        await replaceSettlement(
+          encodeRetainedWindow({ ...settlement, fence: { ...settlement.fence, incarnation: uid() } }),
+        )
+      ).rowCount,
+      1,
+    );
+    assert.deepEqual((await openParent(visitorCapture)).rows, []);
+    assert.deepEqual((await closeParent(legacyParent)).rows, []);
+    assert.equal((await replaceSettlement(compact)).rowCount, 1);
     for (const capture of [visitorCapture, define('another shore title', true, 1, [unrelatedTag])]) {
-      const { rows: [opened] } = await openParent(capture);
+      const {
+        rows: [opened],
+      } = await openParent(capture);
       assert.ok(opened);
       assert.deepEqual((await controlParent(capture)).rows, [{ parent: opened.parent }]);
       assert.deepEqual((await closeParent(opened)).rows, [{ covered: true, examined: 0, read_only: false }]);

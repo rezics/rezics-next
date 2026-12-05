@@ -7,7 +7,7 @@ import {
   type SourceBindingRepairSettlementRequest,
 } from '../semantic/source-binding-port.ts';
 import { lockPublicationAdmission, readPublicationFence } from './publication-admission.ts';
-import { encode, decode, requireValue, tree, treeByteLength } from './public-filter-codec.ts';
+import { encode, decode, encodeRetainedWindow, requireValue, tree, treeByteLength } from './public-filter-codec.ts';
 import { encodeGenerationPublicationQueried } from './generation-publication-pin.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -1438,7 +1438,9 @@ export async function readPublicFilterRepairSettlement(
       };
       const stored = await repairFinish.run(db, {
         ...keys,
-        next: encode(fenced),
+        // Discovery reads sealed evidence as JSON at OPEN and FINAL. Subject
+        // publication's native acknowledgement reads the original tagged fields.
+        next: 'representation' in retained.definition.capture ? encodeRetainedWindow(fenced) : encode(fenced),
         previous: current.stateRow.repair_settlement!,
       });
       if (stored.length !== 1) throw new Failure('binding_mismatch');
