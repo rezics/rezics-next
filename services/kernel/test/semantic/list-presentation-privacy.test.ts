@@ -19,6 +19,8 @@ import openingFloors from '../../src/semantic/list-presentation-opening-floors.s
 import identityConfirmation from '../../src/semantic/list-identity-confirmation.sql';
 import mappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import floors from '../../src/semantic/public-filter-identity-floors.sql';
+import listPacket from '../../src/semantic/list-public-page-packet.sql';
+import globalHeads from '../../src/semantic/slots-read-global-heads.sql';
 import compactHistories from '../../src/semantic/slots-read-global-compact.sql';
 import selectedCandidates from '../../src/semantic/slots-read-global-candidates.sql';
 import hiddenCandidates from '../../src/semantic/slots-read-hidden.sql';
@@ -244,6 +246,48 @@ test('ordinary Book list facts close contributor and release evidence in one nat
     await f.close();
   }
 }, 180_000);
+
+test('published scalar Book facts reread Global heads only when their proof misses', async () => {
+  const f = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const book = await f.create('schema:Book', {
+      'schema:wordCount': quantity('+123'),
+      'schema:datePublished': date,
+    });
+    const deps = { ...(await f.deps()), coLocatedHomes: true as const };
+    const options = { languages: ['en'], workContext: true };
+    const evidence = createSemanticCopyWorkEvidencePort();
+    const payload = await prepareBookListPublication(deps, [book], options, evidence);
+    expect(payload).toBeDefined();
+    const stock = await readListPresentationFacts(deps, [book], options);
+    const trace = observeSql(f.pool);
+    try {
+      const check = async (stored: string) => {
+        const list = openPublishedBookList(deps, [book], options, evidence, stored);
+        expect(list?.provisional).toEqual(stock);
+        const close = await list!.prepare();
+        const start = trace.records.length;
+        expect(await withBoundedReadOnlyTransaction(f.pool, deps.deadline, close)).toBe(true);
+        const records = trace.records.slice(start);
+        const packets = records.filter(({ statement }) => statement === listPacket.sql);
+        expect(packets).toHaveLength(1);
+        expect(packets[0]!.parameters[4]).toBeNull();
+        return records.filter(
+          ({ statement }) => statement === globalHeads.sql || statement === globalHeads['~standard'].query.text,
+        );
+      };
+      expect(await check(payload!)).toHaveLength(0);
+      const stale = JSON.parse(payload!);
+      expect(stale.observation.factProof.selected.length).toBeGreaterThan(0);
+      stale.observation.factProof.inputs = '0'.repeat(64);
+      expect(await check(JSON.stringify(stale))).toHaveLength(1);
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await f.close();
+  }
+}, 60_000);
 
 test('a Book list opens on the successful summary snapshot and independently closes author visibility', async () => {
   const f = await createListPresentationFixture({ poolMax: 1 });

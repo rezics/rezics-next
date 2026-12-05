@@ -1,4 +1,9 @@
-import { confirmPublishedFactProofs, publicationFingerprint, type PublishedFactProof } from './book-list-fact-proof.ts';
+import {
+  confirmPublishedFactProofs,
+  publicationFingerprint,
+  publishedFactHomeMatches,
+  type PublishedFactProof,
+} from './book-list-fact-proof.ts';
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
@@ -98,11 +103,10 @@ type SubjectObservation = {
   labels?: Record<string, string>;
 };
 type Account = { id: string; state: string; fenced: boolean; epoch: string };
-type ConfirmPublishedFacts = (
-  client: AccessClient,
-  partitions: ReadonlyMap<number, ListHome>,
-  holders: [string, SubjectObservation][],
-) => Promise<boolean>;
+type PublishedFacts = {
+  proofs: ReadonlyMap<string, PublishedFactProof>;
+  onConfirmed(): void;
+};
 
 function unready(): never {
   throw new ProblemError('semantic_not_ready');
@@ -268,7 +272,7 @@ async function observeSubjects(
       partitions: ReadonlyMap<number, ListHome>,
     ) => Promise<void>;
     reuseFacts?: () => ReadonlyMap<string, SubjectObservation | null> | undefined;
-    confirmPublishedFacts?: ConfirmPublishedFacts;
+    publishedFacts?: PublishedFacts;
     native?: NativeListClose | undefined;
     summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>;
   } = {},
@@ -374,14 +378,23 @@ async function observeSubjects(
           }));
         });
         const relations = requested.filter(({ property }) => isRelationProperty(release, property));
+        const publishedFacts = options.publishedFacts;
+        const canConfirmPublishedFacts =
+          publishedFacts &&
+          [...publishedFacts.proofs.values()].every((proof) =>
+            publishedFactHomeMatches(proof, partitions.get(proof.home)),
+          );
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
         if (relations.length) {
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
-          const scalarSlots = requested
-            .filter((row) => !isRelationProperty(release, row.property))
-            .map((row) => ({ subject: row.id, property: row.property }));
+          // The published proof reads current locators. Scalar heads are only useful on reconstruction.
+          const scalarSlots = canConfirmPublishedFacts
+            ? undefined
+            : requested
+                .filter(({ property }) => !isRelationProperty(release, property))
+                .map(({ id, property }) => ({ subject: id, property }));
           const packet = await readListPagePacket<ListRelationCheckpointHolder>(
             client,
             relationCheckpointHoldersSQL.sql,
@@ -479,8 +492,19 @@ async function observeSubjects(
         const selected: Omit<Selected, 'origin'>[] = [];
         const previousFacts = options.reuseFacts?.();
         const holders = [...visible].filter(([, observation]) => observation.slotInputs.length > 0);
-        if (options.confirmPublishedFacts && (await options.confirmPublishedFacts(client, partitions, holders)))
+        if (
+          publishedFacts &&
+          canConfirmPublishedFacts &&
+          (await confirmPublishedFactProofs(
+            publishedFacts.proofs,
+            partitions,
+            holders,
+            async (keys) => (await client.query<Origin>(provenanceSQL.sql, [json(keys)])).rows,
+          ))
+        ) {
+          publishedFacts.onConfirmed();
           return visible;
+        }
         const reuse =
           previousFacts &&
           holders.every(([id, current]) => {
@@ -1297,14 +1321,11 @@ export function openPublishedBookListPage(
             labels,
             ...(proofs.size === observations.length &&
               proofs.size === terminals.size && {
-                async confirmPublishedFacts(native, partitions, holders) {
-                  confirmedFacts = await confirmPublishedFactProofs(
-                    proofs,
-                    partitions,
-                    holders,
-                    async (keys) => (await native.query<Origin>(provenanceSQL.sql, [json(keys)])).rows,
-                  );
-                  return confirmedFacts;
+                publishedFacts: {
+                  proofs,
+                  onConfirmed() {
+                    confirmedFacts = true;
+                  },
                 },
               }),
             native: { ...prepared, client },

@@ -20,6 +20,16 @@ export const publicationFingerprint = (value: unknown) =>
     .update(JSON.stringify(value ?? null, (_key, entry) => (typeof entry === 'bigint' ? entry.toString() : entry)))
     .digest('hex');
 
+export function publishedFactHomeMatches(proof: PublishedFactProof, home: ListHome | undefined): boolean {
+  return (
+    home !== undefined &&
+    proof.home === home.partitionNo &&
+    proof.epoch === home.epoch &&
+    home.revision != null &&
+    proof.revision === home.revision
+  );
+}
+
 /** Only entered after current admission, relation checkpoint coverage and ordered locator selection. */
 export async function confirmPublishedFactProofs(
   proofs: ReadonlyMap<string, PublishedFactProof>,
@@ -35,11 +45,7 @@ export async function confirmPublishedFactProofs(
     const home = partitions.get(partitionOf(route));
     if (
       !proof ||
-      !home ||
-      proof.home !== home.partitionNo ||
-      proof.epoch !== home.epoch ||
-      home.revision == null ||
-      proof.revision !== home.revision ||
+      !publishedFactHomeMatches(proof, home) ||
       proof.inputs !== publicationFingerprint([subject.header, subject.slotInputs]) ||
       !Array.isArray(proof.selected) ||
       requested.length + proof.selected.length > 256
