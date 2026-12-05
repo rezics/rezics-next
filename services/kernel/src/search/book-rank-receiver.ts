@@ -42,7 +42,10 @@ export type BookRankReceiver = Readonly<{
   activate(
     grant: BookRankGrant,
     context: BookRankReceiverContext,
-  ): Promise<SignedBookRankReceipt<'activation', 'active' | 'drained'> | undefined>;
+  ): Promise<
+    | (SignedBookRankReceipt<'activation', 'active' | 'drained'> & Readonly<{ spent: number; inFlight: number }>)
+    | undefined
+  >;
   fence(
     grant: BookRankGrant,
     fence: string,
@@ -144,9 +147,12 @@ function receiptMode(value: unknown, { active: limit, ...identity }: BookRankGra
     value.waiting !== 0
   )
     return;
-  if (value.mode === 'drained' && value.active === 0) return 'drained';
-  if (value.mode === 'pending' && value.active > 0) return 'pending';
-  if (value.mode === 'active' && value.uncertain === 0) return 'active';
+  if (
+    (value.mode === 'drained' && value.active === 0) ||
+    (value.mode === 'pending' && value.active > 0) ||
+    (value.mode === 'active' && value.uncertain === 0)
+  )
+    return { mode: value.mode, spent: value.spent, inFlight: value.active };
 }
 
 export function createBookRankReceiver(
@@ -254,10 +260,10 @@ export function createBookRankReceiver(
         const receipt = await control('activate_reserved', 'activation_receipt', grant, context);
         if (!receipt) return;
         const { parsed, claims, mac } = receipt;
-        const mode = receiptMode(parsed, grant, null);
+        const state = receiptMode(parsed, grant, null);
         // Activation never acknowledges a stable retirement token.
-        if (mode === 'drained' || (mode === 'active' && Date.now() < grant.expires))
-          return { operation: 'activation', mode, claims, mac };
+        if (state?.mode === 'drained' || (state?.mode === 'active' && Date.now() < grant.expires))
+          return { ...state, operation: 'activation', mode: state.mode, claims, mac };
       } catch {
         return;
       }
@@ -269,7 +275,7 @@ export function createBookRankReceiver(
         const receipt = await control('fence_reserved', 'fence_receipt', { ...grant, fence: token }, context);
         if (!receipt) return;
         const { parsed, claims, mac } = receipt;
-        const mode = receiptMode(parsed, grant, token);
+        const mode = receiptMode(parsed, grant, token)?.mode;
         if (mode === 'drained' || mode === 'pending') return { operation: 'fence', mode, claims, mac };
       } catch {
         return;

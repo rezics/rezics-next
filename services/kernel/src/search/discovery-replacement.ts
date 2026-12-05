@@ -171,6 +171,7 @@ export async function publishDiscoveryBookView(
   openCheckpoint: OpenDiscoveryShardCheckpoint,
   pin?: BookViewPublicationPin,
   confirmRank?: ReserveBookRank<void>,
+  rankOnly = false,
 ): Promise<boolean | 'superseded'> {
   const obsolete = pin?.settledRegistration === undefined ? false : 'superseded';
   await lockDiscoveryReplacement(client, target.prefix);
@@ -222,6 +223,7 @@ export async function publishDiscoveryBookView(
   if (!release || (previous && previous.release_head > release.head)) return false;
   const selected = previous?.generation === target.generation && previous.release_head === release.head;
   const original = selected && previous.definition === named.definition && previous.original;
+  if (rankOnly && (!original || previous.registration !== named.registration)) return false;
   if (pin && release.head !== pin.releaseHead) return false;
   if (pin && release.digest !== pin.releaseDigest) return obsolete;
   if (pin?.settledRegistration !== undefined) {
@@ -240,7 +242,7 @@ export async function publishDiscoveryBookView(
       previous.bootstrap !== renewal.bootstrap
     )
       return obsolete;
-  } else if (original) return true;
+  } else if (original && !rankOnly) return true;
 
   const index = discoveryIndexName(target.prefix, target.generation);
   if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return false;
@@ -260,6 +262,16 @@ export async function publishDiscoveryBookView(
     if (published && confirmRank) await confirmRank(client, { target, named, published: proof });
     return published;
   };
+  // The supplemental rank turn cannot replace or renew the ordinary pointer.
+  if (rankOnly) {
+    return finish(
+      previous?.release_digest === proof.release_digest &&
+        previous.registration === proof.registration &&
+        previous.definition === proof.definition &&
+        previous.bootstrap === proof.bootstrap &&
+        previous.receiver_receipt === proof.receiver_receipt,
+    );
+  }
   const privacy = [
     proof.privacy_baseline_clock ?? null,
     proof.privacy_baseline_continuity ?? null,
@@ -353,6 +365,7 @@ export function publishBookViewAtCheckpoint<Rank = never>(
   deadline: number,
   pin?: BookViewPublicationPin,
   reserveRank?: ReserveBookRank<Rank>,
+  rankOnly = false,
 ) {
   return withBoundedCommandConnection(
     pool,
@@ -388,6 +401,7 @@ export function publishBookViewAtCheckpoint<Rank = never>(
               }
               await tx.query('RELEASE SAVEPOINT book_rank_reservation');
             }),
+          rankOnly,
         );
         const committed = await client.query('COMMIT');
         if (committed.command !== 'COMMIT')
@@ -400,6 +414,18 @@ export function publishBookViewAtCheckpoint<Rank = never>(
     },
     { deadlineError: () => new ProblemError('deadline_exceeded') },
   );
+}
+
+/** Reattest the same Book pointer for rank issuance without changing ordinary publication. */
+export function reservePublishedBookRankAtCheckpoint<Rank>(
+  pool: Pool,
+  search: OpenSearch,
+  target: ReplacementCopy,
+  named: DiscoveryCandidateRegistration,
+  deadline: number,
+  reserve: ReserveBookRank<Rank>,
+) {
+  return publishBookViewAtCheckpoint(pool, search, target, named, deadline, undefined, reserve, true);
 }
 
 /** The caller owns the alias transaction lock. Read and retain Source evidence in this exact reservation. */

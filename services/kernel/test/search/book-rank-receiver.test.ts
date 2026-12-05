@@ -144,7 +144,7 @@ test('activation and retirement require the original native tuple, operation and
     const client = createBookRankReceiver(createOpenSearch(server.url.toString()), keys);
     const row = { ...original, registration: 'only-in-custody' };
     const activated = await client.activate(row, context());
-    expect(activated).toEqual({ operation: 'activation', mode: 'active', ...sent! });
+    expect(activated).toEqual({ operation: 'activation', mode: 'active', spent: 2, inFlight: 0, ...sent! });
     change = { mode: 'drained' };
     expect(await client.activate(row, context())).toMatchObject({ operation: 'activation', mode: 'drained' });
     for (change of [

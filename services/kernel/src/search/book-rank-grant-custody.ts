@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import type { BookRankGrant, BookRankReceiver, BookRankReceiverContext } from './book-rank-receiver.ts';
+import type { DiscoveryTarget } from './account-discovery.ts';
+import type { DiscoveryCandidateRegistration } from './discovery-candidate-coverage.ts';
 import type { ReserveBookRank } from './discovery-replacement.ts';
 import { discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError } from './opensearch.ts';
@@ -65,6 +67,7 @@ export function reserveBookRankGrant(
       checkpoint,
       scorerReceipt: scorer.receipt,
       scorerHistory: scorer.history,
+      ...(scorer.lifetime && { scorerLifetime: scorer.lifetime }),
       rearm: current.rearm,
     });
     const cut = createHash('sha256').update(wire).digest('hex');
@@ -99,6 +102,63 @@ export function reserveBookRankGrant(
   };
 }
 
+type PublishedRankGrant = BookRankGrant &
+  Readonly<{
+    state: 'reserved' | 'active' | 'fencing';
+    matches: boolean;
+    lifetimeMatches: boolean;
+  }>;
+
+/** Locate only the worker's currently published Book pointer and its own prefix's open custody. */
+export async function readPublishedBookRankCustody(
+  pool: Pool,
+  target: DiscoveryTarget,
+  named: DiscoveryCandidateRegistration,
+  lifetime: string,
+  context: BookRankReceiverContext,
+): Promise<{ grant: PublishedRankGrant | null } | undefined> {
+  return withBoundedReadConnection(
+    pool,
+    context.deadline,
+    async (client) =>
+      (
+        await client.query<{ grant: PublishedRankGrant | null }>(
+          `SELECT row_to_json(owned) AS grant FROM search.discovery_book_view v
+           JOIN search.discovery_generation d USING(partition_no,prefix,generation,index_uuid,incarnation)
+           JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1)
+             terms ON (terms.head,terms.digest)=(v.release_head,v.release_digest)
+           LEFT JOIN LATERAL (
+             SELECT ${grantColumns},g.state,(
+               (g.index_uuid,g.allocation)=(v.index_uuid,v.incarnation) AND g.erasure_revision=a.erasure_revision
+               AND g.expires>$7 AND g.publication->>'registration'=v.registration
+               AND g.publication->>'definition'=v.definition::text AND g.publication->>'bootstrap'=v.bootstrap::text
+               AND g.publication->>'receipt'=v.receiver_receipt AND g.publication->>'release'=v.release_digest
+               AND g.publication->>'head'=v.release_head::text AND g.publication->>'writer'=w.revision::text
+             ) IS TRUE AS matches,(g.publication->>'scorerLifetime'=$8) IS TRUE AS "lifetimeMatches"
+             FROM search.book_rank_grant g
+             JOIN search.book_rank_admission a ON a.singleton
+             LEFT JOIN search.generation_publication_lock w ON w.physical_target=g.physical_target
+             WHERE g.state<>'retired' AND g.physical_target ~ ('^'||$1::text||'discovery-g[1-9][0-9]*$')
+             ORDER BY g.epoch LIMIT 1
+           ) owned ON true
+           WHERE (v.partition_no,v.prefix,v.generation,v.index_uuid,v.incarnation,v.registration,v.definition)
+             =(0,$1,$2,$3,$4::uuid,$5,$6::uuid) AND d.state IN ('ready','active','retiring')`,
+          [
+            target.prefix,
+            target.generation,
+            target.uuid,
+            target.incarnation,
+            named.registration,
+            named.definition,
+            Date.now(),
+            lifetime,
+          ],
+        )
+      ).rows[0],
+    { deadlineError: () => new SearchUnavailableError() },
+  );
+}
+
 function durableWrite<T>(
   pool: Pool,
   context: BookRankReceiverContext,
@@ -129,7 +189,7 @@ const currentGrant = `FROM search.book_rank_grant g
   JOIN search.generation_publication_lock w ON w.physical_target=g.physical_target
   JOIN LATERAL (SELECT head,digest FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1) active
     ON (active.head,active.digest)=(v.release_head,v.release_digest)
-  WHERE (g.publication-ARRAY['checkpoint','scorerReceipt','scorerHistory','rearm'])=jsonb_build_object(
+  WHERE (g.publication-ARRAY['checkpoint','scorerReceipt','scorerHistory','scorerLifetime','rearm'])=jsonb_build_object(
     'registration',v.registration,'definition',v.definition,'bootstrap',v.bootstrap,
     'release',v.release_digest,'head',v.release_head,'receipt',v.receiver_receipt,
     'writer',w.revision::text,'cut',search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)
@@ -176,6 +236,7 @@ export async function retireBookRankGrant(
   pool: Pool,
   receiver: Pick<BookRankReceiver, 'fence' | 'fenceTerminated'> | undefined,
   context: BookRankReceiverContext,
+  grantId?: string,
 ): Promise<'clear' | 'pending' | 'retired'> {
   const outstanding = await durableWrite(pool, context, async (client) => {
     const {
@@ -183,9 +244,10 @@ export async function retireBookRankGrant(
     } = await client.query<BookRankGrant & { fence: string | null; capture: unknown }>(
       `SELECT ${grantColumns},g.fence,g.publication->'scorerReceipt' AS capture FROM search.book_rank_grant g
        JOIN search.book_rank_admission a ON a.singleton
-       WHERE g.state<>'retired' AND (g.erasure_revision<a.erasure_revision OR g.expires<=$1 OR g.fence IS NOT NULL)
+       WHERE g.state<>'retired' AND ($2::uuid IS NULL OR g.id=$2::uuid)
+         AND ($2::uuid IS NOT NULL OR g.erasure_revision<a.erasure_revision OR g.expires<=$1 OR g.fence IS NOT NULL)
        ORDER BY g.epoch LIMIT 1 FOR UPDATE OF g`,
-      [Date.now()],
+      [Date.now(), grantId ?? null],
     );
     if (!grant) return;
     if (grant.fence) return { ...grant, fence: grant.fence };

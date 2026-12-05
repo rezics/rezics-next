@@ -67,7 +67,9 @@ import {
 } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture } from './discovery-filter.ts';
 import { checkDiscoveryShardCheckpoint, observeDiscoveryShardCheckpoint } from './discovery-shard-custody.ts';
-import { publishBookViewAtCheckpoint, type ReserveBookRank } from './discovery-replacement.ts';
+import { publishBookViewAtCheckpoint } from './discovery-replacement.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
+import type { BookRankPublisher } from './book-rank-publication.ts';
 
 export type DefaultPublicFilterRuntimeConfig = Readonly<{
   pool: Pool;
@@ -82,8 +84,8 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
   discoveryProducers?: DiscoveryProducerEntry;
   /** Composition-bound Access observation; omitted fixtures keep throwing through. */
   facetAccess?: FacetAccessObservationPort;
-  /** Stage durable ranking work under the exact Book publication's own transaction. */
-  reserveBookRank?: (context: PublicFilterConsumerContext) => ReserveBookRank<void>;
+  /** An injected worker services the exact published Book pointer outside ordinary publication. */
+  bookRankPublisher?: BookRankPublisher;
 }>;
 export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
@@ -326,6 +328,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     void promise.finally(() => pending.delete(promise)).catch(() => {});
     return promise;
   };
+  let bookRankTurn: Promise<void> | undefined;
   function retire(factory: Promise<Factory>, context: PublicFilterConsumerContext): void {
     // Factory cleanup can drain other requests. Keep it runtime-owned without
     // extending the request that observed a replacement or a failed capture.
@@ -812,10 +815,30 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             bootstrap: settlement.bootstrap,
             settledRegistration: settlement.registration,
           },
-          config.reserveBookRank?.(context),
         );
         if (superseded) return { status: 'superseded' };
-        if (published) return { status: 'published' };
+        if (published) {
+          const publisher = config.bookRankPublisher;
+          if (
+            !bookRankTurn &&
+            publisher &&
+            SECOND_SCOPE_PUBLIC_METADATA_KINDS.every((kind) => scope.metadataKinds.includes(kind))
+          ) {
+            // The ordinary pointer already committed. Its acknowledgement does not depend on a receiver.
+            bookRankTurn = track(() =>
+              publisher(scope, named, { deadline: Math.min(context.deadline, Date.now() + 2_000) }),
+            );
+            void bookRankTurn.then(
+              () => {
+                bookRankTurn = undefined;
+              },
+              () => {
+                bookRankTurn = undefined;
+              },
+            );
+          }
+          return { status: 'published' };
+        }
         if (repair) return { status: 'repair', job: repair };
         return { status: 'waiting' };
       });

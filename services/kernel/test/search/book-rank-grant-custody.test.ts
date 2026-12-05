@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHmac, randomUUID } from 'node:crypto';
-import { Pool, type PoolClient } from 'pg';
+import { Pool, type PoolClient, type QueryConfig } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
@@ -9,7 +9,14 @@ import {
   reserveBookRankGrant,
   retireBookRankGrant,
 } from '../../src/search/book-rank-grant-custody.ts';
-import { createBookRankReceiver, type BookRankReceiver } from '../../src/search/book-rank-receiver.ts';
+import { createBookRankPublisher } from '../../src/search/book-rank-publication.ts';
+import { observeDiscoveryShardCheckpoint } from '../../src/search/discovery-shard-custody.ts';
+import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
+import {
+  createBookRankReceiver,
+  type BookRankGrant,
+  type BookRankReceiver,
+} from '../../src/search/book-rank-receiver.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import {
   advanceDiscoveryAllocationWithBirth,
@@ -612,6 +619,201 @@ test('a successor may retire the exact earlier grant with same-lifetime terminat
   } finally {
     engine.stop(true);
     client.release();
+    await pool.end();
+    await db.close();
+  }
+}, 30_000);
+
+test('published Book recovers the committed grant and refills from authenticated receiver use', async () => {
+  const db = await openIsolatedDatabase();
+  const pool = new Pool({ connectionString: db.url, max: 4 });
+  try {
+    const selection = await publishedBook(pool, 'rank-publisher-');
+    const { target, named, published } = selection;
+    const lifetime = randomUUID() + ':812:9';
+    let scorer = scorerFor(selection, 'native-history', lifetime);
+    const pointer = async () =>
+      (await pool.query('SELECT * FROM search.discovery_book_view WHERE prefix=$1', [target.prefix])).rows;
+    const before = await pointer();
+    const stockEngine: OpenSearch = {
+      async request<T>(_method: string, path: string) {
+        if (path === '/' + scorer.index)
+          return {
+            status: 200,
+            body: {
+              [scorer.index]: {
+                settings: { index: { uuid: target.uuid } },
+                mappings: { _meta: { incarnation: target.incarnation, calendar_range_format: CALENDAR_INDEX_FORMAT } },
+              },
+            } as T,
+          };
+        expect(path).toContain('/_stats/docs');
+        return {
+          status: 200,
+          body: {
+            _shards: { total: 1, successful: 1, failed: 0 },
+            indices: {
+              [scorer.index]: {
+                uuid: target.uuid,
+                shards: {
+                  0: [
+                    {
+                      routing: { primary: true, node: 'native-node', state: 'STARTED', relocating_node: null },
+                      commit: { user_data: { history_uuid: scorer.history } },
+                      seq_no: { max_seq_no: 2, local_checkpoint: 2, global_checkpoint: 2 },
+                      refresh: { external_total: 2 },
+                      retention_leases: { primary_term: 1 },
+                    },
+                  ],
+                },
+              },
+            },
+          } as T,
+        };
+      },
+      async bulk() {
+        throw new Error('Grant refill does not write engine documents');
+      },
+    };
+    const engineCheckpoint = await observeDiscoveryShardCheckpoint(stockEngine, target);
+    expect(engineCheckpoint).toBeDefined();
+
+    let loseCommit = true;
+    let fullChecks = 0;
+    // Script the enrolled Source witness while retaining real Postgres transactions and grant custody.
+    const publisherPool = {
+      async connect() {
+        const connection = await pool.connect();
+        let issuing = false;
+        return {
+          release: connection.release.bind(connection),
+          async query(sql: string | QueryConfig, parameters?: unknown[]) {
+            const text = typeof sql === 'string' ? sql : sql.text;
+            if (text.includes('SELECT 1 FROM core.partition_coverage topology')) return { rows: [{}], rowCount: 1 };
+            if (text.includes('WITH input AS NOT MATERIALIZED') && text.includes('discovery_book_view_bound')) {
+              fullChecks++;
+              return { rows: [{ ...published, engine_checkpoint: engineCheckpoint }], rowCount: 1 };
+            }
+            if (text === 'SAVEPOINT book_rank_reservation') issuing = true;
+            const result = await connection.query(text, typeof sql === 'string' ? parameters : sql.values);
+            if (text.includes('FROM search.discovery_book_view b WHERE b.prefix'))
+              return { ...result, rows: result.rows.map((row) => ({ ...row, original: true })) };
+            if (text === 'COMMIT' && issuing && loseCommit) {
+              loseCommit = false;
+              throw new Error('Lost reply after real reservation commit');
+            }
+            return result;
+          },
+        };
+      },
+    } as unknown as Pool;
+    const activated: string[] = [];
+    const fenced: string[] = [];
+    let captureAvailable = true;
+    let captures = 0;
+    let spent = 0;
+    let inFlight = 0;
+    const signed = (purpose: string, grant: BookRankGrant, fence: string | null) => {
+      const { active: limit, ...tuple } = grant;
+      const claims = JSON.stringify({
+        ...tuple,
+        limit,
+        fence,
+        mode: fence ? 'drained' : 'active',
+        active: fence ? 0 : inFlight,
+        spent: fence ? 0 : spent,
+        readers: 0,
+        waiting: 0,
+        uncertain: 0,
+      });
+      const mac = createHmac('sha256', keys.receipt)
+        .update(purpose + '\n' + claims)
+        .digest('hex');
+      return { claims, mac };
+    };
+    const receiver: BookRankReceiver = {
+      async capture() {
+        captures++;
+        return captureAvailable ? scorer : undefined;
+      },
+      async activate(grant) {
+        if (grant.boot !== scorer.boot || grant.reader !== scorer.reader) return;
+        expect((await pool.query('SELECT id FROM search.book_rank_grant WHERE id=$1', [grant.id])).rowCount).toBe(1);
+        activated.push(grant.id);
+        return {
+          ...signed('activation_receipt', grant, null),
+          operation: 'activation',
+          mode: 'active',
+          spent,
+          inFlight,
+        };
+      },
+      async fence(grant, fence) {
+        fenced.push(grant.id);
+        return { ...signed('fence_receipt', grant, fence), operation: 'fence', mode: 'drained' };
+      },
+      async fenceTerminated() {
+        return undefined;
+      },
+      async rank() {
+        throw new Error('The publisher never ranks a visitor');
+      },
+    };
+    const start = () =>
+      createBookRankPublisher({ pool: publisherPool, search: stockEngine, receiver, prefix: target.prefix, lifetime });
+    const rows = async () =>
+      (await pool.query('SELECT id,state,epoch FROM search.book_rank_grant ORDER BY epoch')).rows;
+    const run = () => start()(target, named, turn());
+
+    await expect(run()).rejects.toThrow('Lost reply after real reservation commit');
+    const original = (await rows())[0]!;
+    expect(original).toMatchObject({ state: 'reserved', epoch: '1' });
+    expect(activated).toEqual([]);
+    captureAvailable = false;
+    await run();
+    expect(captures).toBe(1);
+    expect(await rows()).toEqual([{ ...original, state: 'active' }]);
+    expect(activated).toEqual([original.id]);
+
+    spent = 64;
+    inFlight = 1;
+    await run();
+    expect(fenced).toEqual([]);
+    expect(fullChecks).toBe(1);
+    expect(captures).toBe(1);
+    captureAvailable = true;
+    inFlight = 0;
+    await run();
+    const afterRefill = await rows();
+    expect(afterRefill.map((r) => r.state)).toEqual(['retired', 'active']);
+    expect(fenced).toEqual([original.id]);
+    expect(fullChecks).toBe(2);
+
+    // The scorer can change without advancing the physical sequence.
+    const reader = randomUUID();
+    const claims = JSON.stringify({ ...JSON.parse(scorer.receipt.claims), reader, nonce: randomUUID() });
+    const mac = createHmac('sha256', keys.receipt)
+      .update('reader_capture\n' + claims)
+      .digest('hex');
+    scorer = { ...scorer, reader, receipt: { claims, mac } };
+    spent = 0;
+    await run();
+    expect((await rows()).map((r) => [r.epoch, r.state])).toEqual([
+      ['1', 'retired'],
+      ['2', 'retired'],
+      ['3', 'active'],
+    ]);
+    expect(fenced).toEqual([original.id, afterRefill[1]!.id]);
+    expect(await pointer()).toEqual(before);
+
+    const account = await erasedAccount(pool);
+    await tombstone(pool, account);
+    await expect(ack(pool, account)).rejects.toMatchObject({ code: 'RX001' });
+    await run();
+    expect((await rows()).map((row) => row.state)).toEqual(['retired', 'retired', 'retired']);
+    expect((await ack(pool, account)).rowCount).toBe(1);
+    expect(await pointer()).toEqual(before);
+  } finally {
     await pool.end();
     await db.close();
   }
