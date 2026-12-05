@@ -1238,7 +1238,7 @@ function executeDiscoverySearch(
           await coverage.closeExhausted();
         } else {
           await coverage.dispose();
-          if (!retained && observationOpened) {
+          if (!retained && observationOpened && (!failed || coverage.mayCloseObservationOnFailure?.() !== false)) {
             try {
               await config.consumer.closeObservation(queried, nativeContext);
             } catch (error) {

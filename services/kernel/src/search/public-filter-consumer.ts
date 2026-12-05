@@ -1565,6 +1565,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     bookRankContinuation?: true;
     /** Known private reference to reconcile if resumed START's commit reply is lost. */
     unconfirmedContinuation?: CustodyUse;
+    continuationNotClaimed?: true;
     firstBookHandoff?: Readonly<{ transfer: FreshPitTransfer; previous: string }>;
     firstBookReservation?: FirstBookReservation;
     capturedCut?: Pick<PublicSourceBootstrap, 'definition' | 'covered' | 'bookPopulation' | 'bookRequest'> & {
@@ -1780,7 +1781,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     const id = randomUUID();
     const start = async () => {
-      await planPage(page, id, use, ceiling, prefix, previous);
+      try {
+        await planPage(page, id, use, ceiling, prefix, previous);
+      } catch (error) {
+        if (page.unconfirmedContinuation && error instanceof ConsumerFailure && error.reason === 'observation_lost')
+          page.continuationNotClaimed = true;
+        throw error;
+      }
       page.id = id;
       page.queried = q;
       page.use = use;
@@ -4709,7 +4716,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (previous.continuation === false) return m.unavailable('observation_lost');
         if (prefix.consumed > previous.raw.length) throw new TypeError('Consumed prefix exceeds retained execution');
         // Only the actual latest execution may branch; a consumed prefix never admits caller keysets.
-        if (work.execution !== prefix.execution) return m.unavailable('observation_lost');
+        if (work.execution !== prefix.execution) {
+          if (page?.unconfirmedContinuation) page.continuationNotClaimed = true;
+          return m.unavailable('observation_lost');
+        }
         reused = previous.raw.slice(prefix.consumed);
         after = prefix.consumed === 0 ? previous.before : previous.raw[prefix.consumed - 1]!.sort;
       }
@@ -6151,6 +6161,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
     return {
       failure: (error: unknown) => failure(error, page.m),
+      mayCloseObservationOnFailure: () => page.continuationNotClaimed !== true,
       captureWitness: () => page.captureWitness,
       capture: capturePage,
       captureBookFirstWindow: (plan: PublicCanonicalCaptureInput) => capturePage(plan, 'pit', true),

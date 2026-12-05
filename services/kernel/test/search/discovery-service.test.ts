@@ -41,6 +41,7 @@ function fixture(withCandidate = false, bookPit = false) {
     projectionGeneration: '1',
     meaningDigest: 'meaning',
     readDefinition: 'definition',
+    catalogue: null,
   };
   const queried = {
     consumer,
@@ -63,17 +64,20 @@ function fixture(withCandidate = false, bookPit = false) {
   let refuseFinal = false;
   let refuseOwner = false;
   let holdOwner: Promise<void> | undefined;
-  let disposed = false;
+  let mayContinue = false;
+  let refuseContinuation = false;
   installPublicFilterCoveragePage(operations, () => {
     calls.push('open');
+    let disposed = false;
     return {
       async capture() {
         calls.push('capture');
         return { status: 'captured', queried, repair: { consumer, job: 'job' }, cost };
       },
       query: unused,
-      async queryDiscovery() {
+      async queryDiscovery(_queried, refill) {
         calls.push('query');
+        if (refill && refuseContinuation) return { status: 'unavailable', reason: 'observation_lost', cost };
         return {
           status: 'queried',
           queried,
@@ -84,7 +88,7 @@ function fixture(withCandidate = false, bookPit = false) {
               ? [{ key, index: 'unit', sourcePosition: '7', revision: '3', matched: [], sort: [] }]
               : [],
           },
-          window: { positions: withCandidate ? [0] : [], examined: withCandidate ? 1 : 0, exhausted: true },
+          window: { positions: withCandidate ? [0] : [], examined: withCandidate ? 1 : 0, exhausted: !mayContinue },
           cost,
         };
       },
@@ -108,6 +112,7 @@ function fixture(withCandidate = false, bookPit = false) {
           disposed = true;
         }
       },
+      mayCloseObservationOnFailure: () => !refuseContinuation,
       failure() {
         return { status: 'unavailable', reason: 'observation_lost', cost };
       },
@@ -213,6 +218,12 @@ function fixture(withCandidate = false, bookPit = false) {
     },
     refuseOwner() {
       refuseOwner = true;
+    },
+    keepContinuation() {
+      mayContinue = true;
+    },
+    refuseUnclaimedContinuation() {
+      refuseContinuation = true;
     },
     holdOwner(value: Promise<void>) {
       holdOwner = value;
@@ -364,6 +375,20 @@ test('a refused Book FINAL uses ordinary failed-page cleanup', async () => {
     code: 'index_not_ready',
   });
   expect(f.calls.slice(-3)).toEqual(['final', 'dispose', 'close-observation']);
+});
+
+test('an unclaimed signed cursor disposes its request without closing the shared observation', async () => {
+  const f = fixture(true);
+  f.keepContinuation();
+  const search = createDiscoverySearch(f.config);
+  const first = await search('anonymous', f.request, f.context);
+  expect(first.next).toBeString();
+  f.refuseUnclaimedContinuation();
+  const before = f.calls.length;
+  await expect(search('anonymous', { ...f.request, cursor: first.next! }, f.context)).rejects.toMatchObject({
+    code: 'search_restart_required',
+  });
+  expect(f.calls.slice(before)).toEqual(['open', 'query', 'dispose']);
 });
 
 test('invalid full keys fail before owner I/O and late operations cannot reuse a retained page', async () => {

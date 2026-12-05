@@ -623,6 +623,7 @@ export function createDefaultDiscoverySearch(
           async dispose() {
             if (page) await (await page).dispose();
           },
+          mayCloseObservationOnFailure: () => opened?.mayCloseObservationOnFailure?.() !== false,
           failure(error) {
             // The public discovery boundary translates native refusal after
             // this lazy wrapper has disposed its original resource owner.

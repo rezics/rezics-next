@@ -70,6 +70,8 @@ export type PublicFilterCoveragePage = Readonly<{
   ): Promise<void>;
   /** Abandons admission; it cannot stand in for finish or certify an uncertain child. */
   dispose(): Promise<void>;
+  /** A signed continuation refused before claiming its page leaves the observation to its owner. */
+  mayCloseObservationOnFailure?(): boolean;
   /** Release this finished page's reference while closing its exhausted observation.
    * A lazy page exposes the operation only after opening its native page. */
   closeExhausted?: (() => Promise<void>) | undefined;
