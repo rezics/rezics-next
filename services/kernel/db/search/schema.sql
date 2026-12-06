@@ -3539,12 +3539,8 @@ END $$;
 -- Name: write_book_rank_window(text, text, text, text, text, text, text, text, bigint, uuid, uuid, text, text, text, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.write_book_rank_window(
-  registration_id text, physical_name text, allocation_uuid text, consumer_wire text,
-  build_key text, queried_wire text, covered_wire text, empty_rows_wire text, window_expires bigint,
-  grant_key uuid, rank_attempt uuid, request_hash text, parent_hash text, raw_hash text, raw_entries jsonb
-) RETURNS boolean
-    LANGUAGE plpgsql VOLATILE
+CREATE FUNCTION search.write_book_rank_window(registration_id text, physical_name text, allocation_uuid text, consumer_wire text, build_key text, queried_wire text, covered_wire text, empty_rows_wire text, window_expires bigint, grant_key uuid, rank_attempt uuid, request_hash text, parent_hash text, raw_hash text, raw_entries jsonb) RETURNS boolean
+    LANGUAGE plpgsql
     AS $$
 DECLARE
   observation_key text := '0:'||build_key;
