@@ -1739,6 +1739,7 @@ async function disclose(
   metadataOnly: false | 'draft' | 'post' | 'opening' | 'thread-search' | 'published-opening' = false,
   retain?: RetainContentRead<NativeDisclosed>,
   opening?: ScopedOpening,
+  observeBodyBytes?: (bytes: number) => void,
 ): Promise<Anchored<NativeDisclosed | null>> {
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     if (threadDetail) {
@@ -1809,6 +1810,7 @@ async function disclose(
   const discloseCurrent = async (
     client: AccessClient,
     checks: readonly AccessCheck[],
+    captureBodyBytes = false,
   ): Promise<NativeDisclosed | null> => {
     if (!initial || !publication || checks.length !== rows.length) return null;
     if (context.authorRealmId !== undefined && publication.realmId !== context.authorRealmId) return null;
@@ -1952,6 +1954,8 @@ async function disclose(
         ? erasedPlaceholder(current.posts[0])
         : itemView(current.posts[0], revision, erased, withheld);
     if (!item) return null;
+    if (captureBodyBytes && item.availability === 'available' && revision.body)
+      observeBodyBytes?.(revision.body.byteLength);
     const post = current.posts[0];
     if (context.actor.kind === 'account' && context.actor.accountId === post.author_id) {
       const until = post.deleted_at ? post.deleted_at.getTime() + 30 * 86400000 : 0;
@@ -1982,7 +1986,9 @@ async function disclose(
   };
   const disclosed = await withReadChecks(async (checks) => {
     await dependencies.disclosureBarrier?.({ threadId, ...(postId === undefined ? {} : { postId }) });
-    let current = await snapshot(dependencies, threadId, context, (client) => discloseCurrent(client, checks));
+    let current = await snapshot(dependencies, threadId, context, (client) =>
+      discloseCurrent(client, checks, observeBodyBytes !== undefined),
+    );
     // Admission consults independent anchors only after ordinary disclosure releases its connections.
     if (beforeFinal && current.value) {
       if (!(await publication!.recheck())) return { ...current, value: null };
@@ -3163,11 +3169,13 @@ export async function listPostRevisions(
   context: ReadContext,
   cursor?: string,
   limit = 100,
+  { limitBodyBytes = false } = {},
 ): Promise<NativePostRevisionPage> {
   if (routeOf(threadId) === null || routeOf(postId) !== routeOf(threadId)) throw new ContentNotFoundError();
   const observe = async (revisionId?: string): Promise<HistoryPostObservation> => {
     if (revisionId !== undefined && routeOf(revisionId) !== routeOf(postId)) throw new ContentNotFoundError();
     let current: HistoryPostObservation['current'] | undefined;
+    let bodyBytes: number | undefined;
     const initial = await withRealmDisclosureScope(
       async () =>
         (await disclose(
@@ -3185,9 +3193,15 @@ export async function listPostRevisions(
           (read) => {
             current = read as HistoryPostObservation['current'];
           },
+          undefined,
+          limitBodyBytes && revisionId !== undefined ? (bytes) => (bodyBytes = bytes) : undefined,
         )) as Anchored<PostEntry | null>,
     );
-    return { initial, current: current ?? (async () => ({ ...initial, value: null })) };
+    return {
+      initial,
+      current: current ?? (async () => ({ ...initial, value: null })),
+      ...(initial.value?.availability === 'available' && bodyBytes !== undefined ? { bodyBytes } : {}),
+    };
   };
   return readNativePostRevisionPage(
     {
@@ -3204,7 +3218,7 @@ export async function listPostRevisions(
         throw new ContentNotFoundError();
       },
     },
-    { threadId, postId, context, ...(cursor !== undefined ? { cursor } : {}), limit },
+    { threadId, postId, context, ...(cursor !== undefined ? { cursor } : {}), limit, limitBodyBytes },
   );
 }
 

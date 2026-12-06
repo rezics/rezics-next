@@ -1,5 +1,6 @@
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import type { Anchored, AnchoredPosition, Page, ReadContext } from './model.ts';
 import type { ItemView, PostEntry, RevisionView } from './reads.ts';
 import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
@@ -11,6 +12,7 @@ type RevisionKey = Readonly<{ at: string; id: string }>;
  */
 export type HistoryPostObservation = Readonly<{
   initial: Anchored<PostEntry | null>;
+  bodyBytes?: number;
   current(): Promise<Anchored<PostEntry | null>>;
 }>;
 
@@ -66,7 +68,14 @@ function postWitness(value: PostEntry | null): string {
  */
 export async function readNativePostRevisionPage(
   dependencies: Dependencies,
-  input: Readonly<{ threadId: string; postId: string; context: ReadContext; cursor?: string; limit: number }>,
+  input: Readonly<{
+    threadId: string;
+    postId: string;
+    context: ReadContext;
+    cursor?: string;
+    limit: number;
+    limitBodyBytes?: boolean;
+  }>,
 ): Promise<NativePostRevisionPage> {
   const { limit, threadId, postId, context, cursor } = input;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
@@ -98,21 +107,27 @@ export async function readNativePostRevisionPage(
       : { value: { candidates: [], nextKey: null }, anchor: initial.anchor };
   if (selected.anchor.epoch !== initial.anchor.epoch) return dependencies.unavailable();
   anchors.push(selected.anchor);
-  const observed: { key: RevisionKey; observation: HistoryPostObservation }[] = [];
-  for (const key of selected.value.candidates) {
-    const observation = await dependencies.observe(key.id);
-    anchors.push(observation.initial.anchor);
-    if (observation.initial.anchor.epoch !== initial.anchor.epoch) return dependencies.unavailable();
-    if (observation.initial.value) observed.push({ key, observation });
-  }
-
+  const observed: { key: RevisionKey; current: HistoryPostObservation['current']; witness: string }[] = [];
   const posts: ItemView[] = [];
   const entries: RevisionView[] = [];
-  // Keep each exact disclosure's original selection for revalidation.
-  for (const { key, observation } of observed) {
-    const value = observation.initial.value;
+  let frontier: RevisionKey | null = null;
+  let hasMore = selected.value.nextKey !== null;
+  let remainingBytes = input.limitBodyBytes ? MAX_DOCUMENT_BYTES : Infinity;
+  for (const key of selected.value.candidates) {
+    if (remainingBytes === 0) {
+      hasMore = true;
+      break;
+    }
+    const { initial: candidate, current, bodyBytes } = await dependencies.observe(key.id);
+    anchors.push(candidate.anchor);
+    if (candidate.anchor.epoch !== initial.anchor.epoch) return dependencies.unavailable();
+    const value = candidate.value;
+    if (!value) {
+      // Hidden and erased keys still consume their raw slots.
+      frontier = key;
+      continue;
+    }
     if (
-      !value ||
       !('revisionId' in value) ||
       value.availability === 'withheld' ||
       value.id !== postId ||
@@ -120,6 +135,19 @@ export async function readNativePostRevisionPage(
       value.revisionId !== key.id
     )
       return dependencies.unavailable();
+    // The authorized cut also needs final authority. Keep its witness, without
+    // retaining its body or consuming its key until the next page.
+    observed.push({ key, current, witness: postWitness(value) });
+    if (input.limitBodyBytes && value.availability === 'available') {
+      if (bodyBytes === undefined || bodyBytes <= 0 || bodyBytes > MAX_DOCUMENT_BYTES)
+        throw new Error('Invalid admitted History body size');
+      if (bodyBytes > remainingBytes) {
+        hasMore = true;
+        break;
+      }
+      remainingBytes -= bodyBytes;
+    }
+    frontier = key;
     posts.push(value as ItemView);
     const {
       revisionId,
@@ -132,19 +160,19 @@ export async function readNativePostRevisionPage(
     entries.push({ ...revision, id: revisionId, itemId: id, createdAt: key.at });
   }
   const revalidate = async () => {
-    for (const { key, observation } of observed) {
-      const current = await observation.current();
-      anchors.push(current.anchor);
-      const value = current.value;
+    for (const { key, current, witness } of observed) {
+      const renewed = await current();
+      anchors.push(renewed.anchor);
+      const value = renewed.value;
       if (
         !value ||
-        current.anchor.epoch !== initial.anchor.epoch ||
+        renewed.anchor.epoch !== initial.anchor.epoch ||
         !('revisionId' in value) ||
         value.availability === 'withheld' ||
         value.id !== postId ||
         value.threadId !== threadId ||
         value.revisionId !== key.id ||
-        postWitness(value) !== postWitness(observation.initial.value)
+        postWitness(value) !== witness
       )
         return false;
     }
@@ -158,7 +186,6 @@ export async function readNativePostRevisionPage(
     );
   };
   if (!(await measurePostHistoryPhase('revision_currentness', revalidate))) return dependencies.unavailable();
-  const frontier = selected.value.candidates.at(-1);
   return {
     entries,
     posts,
@@ -167,7 +194,7 @@ export async function readNativePostRevisionPage(
     anchor: anchors.at(-1) ?? initial.anchor,
     revalidate,
     nextCursor:
-      selected.value.nextKey && frontier
+      hasMore && frontier
         ? encodeCursor(
             dependencies.tokens,
             binding,

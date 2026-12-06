@@ -138,6 +138,7 @@ function publishedSignatures(): void {
         context: model.ReadContext,
         cursor?: string,
         limit?: number,
+        options?: { limitBodyBytes?: boolean },
       ) => Promise<NativePostRevisionPage>
     >
   >();

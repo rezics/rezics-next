@@ -9,6 +9,7 @@ import { readSubjectSummaryObservation, type SubjectSummary } from '../semantic/
 import { readVisibleRatingQuestion, ratingQuestionView } from '../rating/question-directory.ts';
 import type { RatingQuestionView } from '../rating/question-directory.ts';
 import type { ContentCommandDependencies } from './commands.ts';
+import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import { readDocumentMediaPresentations, type DocumentImagePresentation } from './media-presentation.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
 import {
@@ -30,7 +31,6 @@ const HISTORY_SUBJECT_LIMIT = 4;
 const HISTORY_MEDIA_PER_REVISION = 32;
 const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT * MAX_REVIEW_CITATIONS;
 const ACCOUNT_SUMMARY_BATCH_LIMIT = 100;
-const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 const MAX_AUTHOR_DISPLAY_BYTES = 32 * 1024;
 const MAX_SUBJECT_DISPLAY_BYTES = 128 * 1024;
 const MAX_MEDIA_DISPLAY_BYTES = 16 * 1024 * 1024;
@@ -38,7 +38,7 @@ const MAX_REVIEW_DISPLAY_BYTES = 8 * 1024;
 const MAX_REVISION_METADATA_BYTES = 8 * 1024;
 const MAX_HISTORY_ENVELOPE_BYTES = 1024 * 1024;
 const MAX_HISTORY_RESPONSE_BYTES =
-  HISTORY_REVISION_LIMIT * MAX_DOCUMENT_BYTES * 6 +
+  MAX_DOCUMENT_BYTES * 6 +
   HISTORY_AUTHOR_LIMIT * MAX_AUTHOR_DISPLAY_BYTES +
   MAX_SUBJECT_DISPLAY_BYTES +
   MAX_MEDIA_DISPLAY_BYTES +
@@ -395,7 +395,7 @@ export async function readContentHistoryPage(
 ) {
   const readContext: ReadContext = { actor, deadline };
   const selected = await measureHistory('revision_selection', () =>
-    listPostRevisions(dependencies, threadId, postId, readContext, cursor, limit),
+    listPostRevisions(dependencies, threadId, postId, readContext, cursor, limit, { limitBodyBytes: true }),
   );
   if (selected.currentHead.availability === 'withheld') throw new ContentNotFoundError();
   const firstThread: Anchored<ThreadView | null> = await measureHistory('thread', () =>

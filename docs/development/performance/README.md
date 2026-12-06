@@ -87,9 +87,10 @@ and a caller holding a Semantic snapshot retains that snapshot. [Native regressi
 
 The merged Document pipeline bounds the expanded table before allocating a dense map. The table and public contract
 suites passed ten cases, including overflow caused by spans and valid rows fully covered by an earlier span.
-The History response still loads a revision page before checking response bytes. Qualify an earlier byte bound with
-ordered continuation coverage and a peak-allocation measure. [Document preflight](../../../packages/document/src/snapshot.ts) ·
-[History page assembly](../../../services/kernel/src/content/history-page-context.ts)
+Mounted full History caps selected revision bodies at 2 MiB of canonical bytes before enrichment. An exact
+maximum-sized body still fits, and native controls cover hidden raw keys, ordered continuation and refusal
+when the source changes. The retained body limit is independent of peak process allocation.
+[Document preflight](../../../packages/document/src/snapshot.ts) · [Native History control](../../../services/kernel/test/content/history-body-budget.test.ts)
 
 An empty signed Follow overlay still closes the acting account and its home. Removing the call as proposed would
 skip that check. Terminal Search's OpenSearch profile also supplies the iterator-step admission test. Evaluate a
@@ -108,7 +109,7 @@ replacement counter against that same rejection boundary before disabling profil
 | P0-7, P0-9 and P0-10, Search and Home retention, filtering and CPU | Calendar Search shares its opening mapping and UUID checks. Guarded Book queries can prune certified positive keyword misses while retaining legacy and withheld copies. Native rank order, continuation and restoration passed. The Java pre-score bound still refuses the wide overflow case. Search retention, analyzer caching and remaining CPU work stay open. |
 | P1-1 and P1-2, durable Book writes and cold enrollment | Open. Measure the remaining index/trigger cost per confirmed durable receipt and the named cold publication stages. Preserve erasure, replay and both publication responsibilities in any redesign. |
 | P1-3, physical scaling and public response reuse | Redundant index removal is implemented. Partitioning, OpenSearch shard and mapping changes, and version-keyed HTTP responses need separate scale, rebuild and immediate-revocation controls before adoption. |
-| P1-4 and P1-5, Web and other owners | The Reader Part path and one Subject subview round trip are implemented. Web already starts release retrieval alongside eligible Book Search. Same-process Messaging commits wake only the admitted recipients, and background delivery retains the bounded timer. Subject compound pages, remaining facet dependencies, Community authorization, Web startup, History body paging and unmeasured modules remain open. |
+| P1-4 and P1-5, Web and other owners | The Reader Part path and one Subject subview round trip are implemented. Web starts release retrieval alongside eligible Book Search. Same-process Messaging commits wake only the admitted recipients. Full History now pages selected bodies by bytes. Subject compound pages, remaining facet dependencies, Community authorization, Web startup and unmeasured modules remain open. |
 
 ## Coverage still open
 

@@ -10,6 +10,7 @@ type RevisionKey = Readonly<{
  */
 export type HistoryPostObservation = Readonly<{
     initial: Anchored<PostEntry | null>;
+    bodyBytes?: number;
     current(): Promise<Anchored<PostEntry | null>>;
 }>;
 export type NativePostRevisionPage = Page<RevisionView> & Readonly<{
@@ -41,5 +42,6 @@ export declare function readNativePostRevisionPage(dependencies: Dependencies, i
     context: ReadContext;
     cursor?: string;
     limit: number;
+    limitBodyBytes?: boolean;
 }>): Promise<NativePostRevisionPage>;
 export {};

@@ -445,6 +445,12 @@ Realm and Access disclosure, and retains that disclosure's original observations
 revalidation. Each revalidation prepares fresh Access evidence for the retained Post, ancestry
 and Board and clears cached Realm evidence. A later head or container must not become a new
 baseline. Initial, selected and final partition epochs must agree.
+Mounted full History stops before admitting more canonical revision bytes than one maximum-size
+native document (2 MiB). The raw row limit remains an upper bound. Denied and erased keys consume
+raw slots without charging a body. A readable body that would cross the byte bound starts the next
+page. The signed cursor remains the last consumed raw key, and both final passes recheck the original
+authority of the readable revision that caused the cut. A page filled exactly to the bound stops before
+another candidate read. Direct callers of `listPostRevisions` retain the row-only default.
 Exact keys must belong to the selected post and thread. Bodies are never obtained from a head in
 place of a selected revision. A current erased post returns empty history under its native authority.
 Empty and sparse selections still revalidate the source; denied or changed sources withhold all
@@ -546,10 +552,14 @@ Kernel workspace typing only.
   controls and Access preparation; no foreign dependency is prepared while a Content checkout is
   retained. Reads write no receipts, reactions, revisions or retry state.
 - Bound: `p<=100`, at most `p+1` raw revision keys including lookahead, no refill, and at most 32
-  ancestors per exact Content disclosure. The source and selected keys are rechecked after
-  enrichment, including empty pages. Selected bodies are at most `p * 2,097,152` = 209,715,200
-  UTF-8 bytes at `p=100`; document JSON escaping is bounded at six output bytes per UTF-8 byte,
-  giving 1,258,291,200 body JSON bytes before bounded metadata. Revision metadata adds at most
+  ancestors per exact Content disclosure. The source, selected keys and any authorized byte-cut key
+  are rechecked after enrichment, including empty pages. Admitted revisions total at most 2 MiB of
+  canonical UTF-8 bytes. Document JSON escaping is bounded at six output bytes per source byte, for
+  at most 12 MiB of body JSON before bounded metadata. The native disclosure may temporarily read and
+  parse one additional 2 MiB body to discover the cut, then re-read that exact revision in each final
+  authority pass. The page retains only the cut's authority witness. The byte bound describes payload
+  and does not price parsed document heap, independently read current bodies or serialization copies.
+  Revision metadata adds at most
   8 KiB per row; displayed identities are at most `p+2` authors and 100 mentions, Subjects at most
   four summaries/128 KiB, review context at most `p` entries/8 KiB each, and Media at most 3,200
   reference states with available descriptors capped at 16 MiB. The response guard caps the complete
@@ -561,7 +571,10 @@ Kernel workspace typing only.
 - Growth check: `test/content/history-page.test.ts` covers the mounted 20/21 journey, exact IDs,
   current head versus selected rows, viewer context, no-store/session headers, exact and
   `editionIdentity=true` callers, unchanged command state, source-change withholding and same-cursor
-  retry. The controller acceptance must independently capture native 256/1024/4096 growth at fixed
+  retry. `test/content/history-body-budget.test.ts` checks a hidden large revision's raw slot, the cut
+  before a maximum-size visible body, that body's progress on the next page, no body reads past the cut,
+  and exact continuation after a source change. The controller
+  acceptance must independently capture native 256/1024/4096 growth at fixed
   admitted keys/homes/payload for unrelated posts, selected-post history, authority, identity and
   Media, across all pools and runner phases, including cold/retry/empty/denied/revoked/withheld
   paths and exact readback. It must also record physical examined rows, UTF-8/serialized bytes and

@@ -381,7 +381,9 @@ export declare function prepareDiscussionAnswerChange(dependencies: Pick<Content
 export declare function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding;
 /** `beforeFinal` receives the disclosed entries and runs once, before the thread's final disclosure. */
 export declare function listThreadPosts(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, cursor?: string, limit?: number, beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>): Promise<Page<PostEntry>>;
-export declare function listPostRevisions(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, cursor?: string, limit?: number): Promise<NativePostRevisionPage>;
+export declare function listPostRevisions(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, cursor?: string, limit?: number, { limitBodyBytes }?: {
+    limitBodyBytes?: boolean | undefined;
+}): Promise<NativePostRevisionPage>;
 export declare function discloseThreads(dependencies: ContentReadDependencies, threadIds: readonly ThreadId[], context: ReadContext): Promise<readonly Anchored<ThreadView | null>[]>;
 /** Exact native rules reader. It shares the ordinary row, ancestry and Access
  * formula; the immutable requested revision never becomes the current head. */
