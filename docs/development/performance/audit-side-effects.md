@@ -340,8 +340,12 @@ A deferred removal from another leaf wrote one `fact` disposition with the origi
 home and transaction. Rollback removed that disposition. These probes cover the Fact lookup
 and row-trigger boundaries. Physical activation still requires the larger mixed-workload
 comparison and parent-only statement enforcement in the owner contract.
+Approved run `mxc86ppq-64da4d2d` passed the Book birth, local Fact erasure, and three Subject Source
+cases. A later Subject read lacked its local checkpoint, and two contribution fixtures failed before
+reaching purge. The disposable leaf tests separately exercised exact ordinary retention and the
+migration down/up round trip.
 [Fact erasure owner](../../../services/kernel/src/semantic/README.md#distinct-origins-in-the-erasure-source-directory) ·
-[Original trigger and pruning control](../../../.temp/neon-performance-audit/side-effects-wave-1/physical-partitioning/fact-route.log)
+[Fact route and erasure receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/fact-route/receipt.md)
 
 ## Share application alarms within the owning database lease
 
@@ -375,7 +379,8 @@ Global adoption currently reads the before and after view of every registered Co
 Each stored layer is a difference from Global. If Global adds a target while a Context continues to suppress
 the slot, the Context still owes a new suppression for that target. Skipping Contexts with the same local
 selection would leak Global links into their inverse views. The command also collects record-source meaning
-from visible facts during these reads.
+from visible facts during these reads. An isolated test of the sparse difference produced one suppression
+when the Global target appeared, none for inheritance, and one removal when the Global target disappeared.
 
 Batch the exact Context facts, defaults, and acceptances as a control for the current event protocol. To remove
 the foreground fanout, give the relation index a Global slot delta and independently stored per-Context
@@ -386,7 +391,8 @@ that actually contributed to a command artifact. Prove sparse layers and exact h
 suppress, replace, inherit, newer local edits, deleted Context creators, replay, and withdrawal before switching.
 [Global adoption](../../../services/kernel/src/semantic/candidate-adoption.ts) ·
 [Slot disclosure](../../../services/kernel/src/semantic/slots.ts) ·
-[Sparse relation deltas](../../../services/kernel/src/semantic/link-changes.ts)
+[Sparse relation deltas](../../../services/kernel/src/semantic/link-changes.ts) ·
+[Isolated sparse-layer control](../../../.temp/neon-performance-audit/side-effects-wave-2/relation-context-overlay/probe.log)
 
 ## Smaller shortcuts and execution order
 
