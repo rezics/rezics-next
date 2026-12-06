@@ -10,11 +10,13 @@ import { createRegistrationPorts } from '../support/registration-ports.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createPool } from '../../src/database/pool.ts';
+import spaceRead from '../../src/community/space-read.sql';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER, SESSION_HEADER } from '../../src/http/request.ts';
 import { newId } from '../../src/route/route.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 
 const issuer = 'https://space-http.auth.test';
 const audience = 'https://space-http.api.test';
@@ -232,11 +234,17 @@ test.serial('anonymous reads a Space and cannot create or update one', async () 
   ).toHaveLength(1);
 
   const before = await snapshot();
-  const read = await call('GET', `/v1/spaces/${space.spaceId}`);
-  expect(read.response.status).toBe(200);
-  expect(read.value).toEqual({ space });
-  expect(read.response.headers.get('etag')).toBe(JSON.stringify(head));
-  expect(read.response.headers.get(SESSION_HEADER)).toBeNull();
+  const trace = observeSql(pool);
+  try {
+    const read = await call('GET', `/v1/spaces/${space.spaceId}`);
+    expect(read.response.status).toBe(200);
+    expect(read.value).toEqual({ space, community: null });
+    expect(read.response.headers.get('etag')).toBe(JSON.stringify(head));
+    expect(read.response.headers.get(SESSION_HEADER)).toBeNull();
+    expect(trace.records.filter(({ statement }) => statement === spaceRead['~standard'].query.text)).toHaveLength(2);
+  } finally {
+    await trace.close();
+  }
   expect(await snapshot()).toEqual(before);
 
   const deniedCreate = await call('POST', '/v1/spaces', {
@@ -309,7 +317,7 @@ test.serial(
 
     const read = await call('GET', `/v1/spaces/${space.spaceId}`, { bearer: creator.bearer });
     expect(read.response.status).toBe(200);
-    expect(read.value).toEqual(created.value);
+    expect(read.value).toEqual({ ...created.value, community: null });
     expect(read.response.headers.get('etag')).toBe(etag);
 
     const updatedTitle = 'Governed community renamed';
@@ -339,7 +347,7 @@ test.serial(
 
     const confirmed = await call('GET', `/v1/spaces/${space.spaceId}`);
     expect(confirmed.response.status).toBe(200);
-    expect(confirmed.value).toEqual(updated.value);
+    expect(confirmed.value).toEqual({ ...updated.value, community: null });
     expect(confirmed.response.headers.get('etag')).toBe(JSON.stringify(next.headRevisionId));
   },
 );
@@ -374,7 +382,7 @@ test.serial(
 
     const readable = await call('GET', `/v1/spaces/${space.spaceId}`, { bearer: unrelated.bearer });
     expect(readable.response.status).toBe(200);
-    expect(readable.value).toEqual(created.value);
+    expect(readable.value).toEqual({ ...created.value, community: null });
     expect(await snapshot()).toEqual(beforeDenied);
 
     const managed = await call('PATCH', `/v1/spaces/${space.spaceId}`, {

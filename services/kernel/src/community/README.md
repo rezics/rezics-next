@@ -1869,8 +1869,9 @@ overrides are implemented here.
 Content's [community presentation contract](../content/README.md#community-presentation) owns the shared DTO and
 reader. `GET /v1/spaces/{id}` adds `community` beside its existing `space` representation, reusing that exact reader
 for a currently readable carried Realm. Space-only homes retain their own native title/summary and null community.
-Membership, setup and publication remain separate regions. The final Space head and carried-Realm binding must
-still match. The independent `contextId` pointer is preserved; it grants no editorial permission.
+Membership, setup and publication remain separate regions. Space-only homes finish at the native Space
+authorization and head check. Homes with a carried presentation repeat that check after enrichment and
+verify the same Realm binding. The independent `contextId` pointer is preserved; it grants no editorial permission.
 
 `readRealmHomePresentation({pool, access, clock?}, realmId, {actor, deadline})` in
 `realm-home-presentation.ts` composes that same native reader for exactly one Realm. The public

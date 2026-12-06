@@ -1549,15 +1549,18 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
             ).get(current.realmId)
           : null;
         if (current.realmId && !community) throw new ProblemError('not_found');
-        // Re-read the Space after optional enrichment with the original admission.
-        const final = await readSpaceForViewer(
-          spaceDependencies(),
-          actor,
-          spaceId,
-          observedAt(),
-          { deadline: job.deadline },
-          check,
-        );
+        // Space-only responses already closed the native read. A Realm presentation needs its later close.
+        const final =
+          current.realmId === null
+            ? current
+            : await readSpaceForViewer(
+                spaceDependencies(),
+                actor,
+                spaceId,
+                observedAt(),
+                { deadline: job.deadline },
+                check,
+              );
         if (!final || final.headRevisionId !== current.headRevisionId || final.realmId !== current.realmId)
           throw new ProblemError('not_found');
         const representation = published(final, final.realmId);

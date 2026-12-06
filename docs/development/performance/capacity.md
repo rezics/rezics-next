@@ -88,6 +88,8 @@ rebuilt both ordinary publication lanes with one publisher and verified zero ope
 ordered Search and Detail reference bytes. Both arms held the caps above. The 42 tested HTTP database
 sessions were assigned as 42 (one listener) or 21 + 21 (two listeners). Each listener received Detail,
 Search and Create traffic in the two-listener arm. Neither arm refused a body reservation.
+The first arm reached parity 303 seconds after seed capture, including restore, ordinary publication,
+listener startup and reference verification.
 
 | Correct in the 20-second window at 250 offered originals/s | One listener | Two listeners |
 | --- | ---: | ---: |
