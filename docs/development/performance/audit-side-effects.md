@@ -392,8 +392,12 @@ Global Detail resolves the exact effective release in the Subject snapshot and u
 The previous route tried to read the effective digest back from the store before any writer had registered it.
 The paired mounted control observed HTTP 500 on the previous source and HTTP 200 on the candidate, with no
 composite row and the new term available. The late Subject/Source and related target decisions still run.
+Run `mxc8zrk7-4e55b182` passed the mounted relations and compact-decision growth files after the fixture
+drained the new holder's checkpoint. The integrated Source withdrawal control passed 61 assertions in
+`mxc8zvvl-ee948a67` with the shared read deadline and Fact routing changes.
 [Definition owner](../../../services/kernel/src/semantic/README.md) ·
-[Definition and Detail receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/definitions)
+[Definition receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/definitions/verification.md) ·
+[Integrated Detail receipt](../../../.temp/neon-performance-audit/side-effects-wave-2/detail-integrated.log)
 
 ## Derive Context relation overlays from current Global changes
 
