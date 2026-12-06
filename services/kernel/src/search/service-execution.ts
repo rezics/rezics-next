@@ -71,6 +71,7 @@ import {
   discoveryIndexUuid,
   hasSubjectNameOrder,
   readSubjectCalendarFormat,
+  readSubjectCalendarQueryFormat,
   readSubjectIndexUuid,
   readSubjectSortFormat,
   SUBJECT_SORT_FORMAT,
@@ -690,15 +691,17 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     if (!source.canonicalNames) throw indexNotReady();
 
     const generation = await indexRequest(aliasGeneration);
-    const sortFormat = await indexRequest(() => readSubjectSortFormat(client, prefix, generation));
-    if (sortFormat !== SUBJECT_SORT_FORMAT) throw indexNotReady();
     const precise = containsCalendarRange(admitted);
-    const calendarFormat = precise
-      ? await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation))
-      : null;
-    if (precise && calendarFormat === null) throw indexNotReady();
+    const formats = precise
+      ? await indexRequest(() => readSubjectCalendarQueryFormat(client, prefix, generation))
+      : undefined;
+    const sortFormat = formats
+      ? formats.sortFormat
+      : await indexRequest(() => readSubjectSortFormat(client, prefix, generation));
+    if (sortFormat !== SUBJECT_SORT_FORMAT || (precise && !formats?.indexUuid)) throw indexNotReady();
+    const calendarFormat = formats?.calendarFormat ?? null;
     const index = subjectIndexName(prefix, generation);
-    const indexUuid = await indexRequest(() => discoveryIndexUuid(client, index));
+    const indexUuid = formats?.indexUuid ?? (await indexRequest(() => discoveryIndexUuid(client, index)));
     const physical: CalendarPhysicalIdentity = { generation, indexUuid, incarnation: indexUuid };
     const currentTextDisclosure = text ? disclosure.currentText(index) : undefined;
     const currentText = bindReleaseSearchText(currentTextDisclosure, text, () => {
@@ -1447,13 +1450,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       // The Search cut must cover the native changes that could alter this early spatial restriction.
       const geographicCohort =
         geo && !distanceOrder ? await readGeoCut(() => sourceRequest(() => searchGeoCohort(geo))) : undefined;
-      const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
-      const format = await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
-      if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
-      const calendarFormat =
+      const formats =
         admitted && containsCalendarRange(admitted)
-          ? await indexRequest(() => readSubjectCalendarFormat(client, prefix, generation))
-          : null;
+          ? await indexRequest(() => readSubjectCalendarQueryFormat(client, prefix, generation))
+          : undefined;
+      const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
+      const format = formats
+        ? formats.sortFormat
+        : await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
+      if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
+      const calendarFormat = formats?.calendarFormat ?? null;
 
       const compiledText = text ? compileText(text, { field: 'search_text', prefix: 't' }) : undefined;
       const matchEvidencePlan = compiledText ? compileMatchEvidence(compiledText) : undefined;

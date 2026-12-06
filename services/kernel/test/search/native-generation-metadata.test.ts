@@ -14,8 +14,12 @@ import {
   createDiscoveryIndex,
   createSubjectIndex,
   discoveryIndexName,
+  discoveryIndexUuid,
   markSubjectCalendarReady,
   readSubjectCalendarFormat,
+  readSubjectCalendarQueryFormat,
+  readSubjectSortFormat,
+  SUBJECT_SORT_FORMAT,
   subjectAlias,
   subjectGenerations,
   subjectIndexName,
@@ -161,7 +165,7 @@ test('activation preserves released calendar metadata through a lost mapping res
   const index = subjectIndexName(prefix, 1);
   await createSubjectIndex(native, prefix, 1);
   try {
-    await markSubjectCalendarReady(native, prefix, 1);
+    const uuid = await markSubjectCalendarReady(native, prefix, 1);
     const before = await native.request<Record<string, { mappings: { _meta: Record<string, unknown> } }>>(
       'GET',
       `/${index}/_mapping`,
@@ -188,6 +192,25 @@ test('activation preserves released calendar metadata through a lost mapping res
       activated_at: activatedAt,
     });
     expect(await readSubjectCalendarFormat(native, prefix, 1)).toBe(CALENDAR_INDEX_FORMAT);
+    const reads: string[] = [];
+    const reader: OpenSearch = {
+      ...native,
+      request<T>(...args: Parameters<OpenSearch['request']>) {
+        reads.push(args[1]);
+        return native.request<T>(...args);
+      },
+    };
+    expect(await readSubjectSortFormat(reader, prefix, 1)).toBe(SUBJECT_SORT_FORMAT);
+    expect(await readSubjectCalendarFormat(reader, prefix, 1)).toBe(CALENDAR_INDEX_FORMAT);
+    expect(await discoveryIndexUuid(reader, index)).toBe(uuid);
+    expect(reads).toEqual([`/${index}/_mapping`, `/${index}/_mapping`, `/${index}/_settings`, `/${index}/_settings`]);
+    reads.length = 0;
+    expect(await readSubjectCalendarQueryFormat(reader, prefix, 1)).toEqual({
+      sortFormat: SUBJECT_SORT_FORMAT,
+      calendarFormat: CALENDAR_INDEX_FORMAT,
+      indexUuid: uuid,
+    });
+    expect(reads).toEqual([`/${index}/_mapping`, `/${index}/_settings`]);
   } finally {
     await native.request('DELETE', `/${index}`);
   }

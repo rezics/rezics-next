@@ -5,7 +5,9 @@ import {
   readCalendarPhysicalIndexUuid,
   readSubjectCalendarFormat,
   readSubjectCalendarMappingFormat,
+  readSubjectCalendarQueryFormat,
   markSubjectCalendarReady,
+  SUBJECT_SORT_FORMAT,
   subjectIndexDefinition,
   subjectRebuildFormatCurrent,
 } from '../../src/search/indices.ts';
@@ -22,8 +24,10 @@ test('calendar readiness belongs to the completed physical incarnation', async (
   };
   let uuid = 'physical-a';
   let writes = 0;
+  const reads: string[] = [];
   const search = {
     async request(method: string, path: string, body?: unknown) {
+      if (method === 'GET') reads.push(path);
       if (path.endsWith('/_mapping')) {
         if (method === 'PUT') {
           writes++;
@@ -44,8 +48,20 @@ test('calendar readiness belongs to the completed physical incarnation', async (
   expect(await markSubjectCalendarReady(search, 'test-', 2)).toBe(uuid);
   expect(writes).toBe(1);
   expect(await readSubjectCalendarFormat(search, 'test-', 2)).toBe(CALENDAR_INDEX_FORMAT);
+  reads.length = 0;
+  expect(await readSubjectCalendarQueryFormat(search, 'test-', 2)).toEqual({
+    sortFormat: SUBJECT_SORT_FORMAT,
+    calendarFormat: CALENDAR_INDEX_FORMAT,
+    indexUuid: 'physical-a',
+  });
+  expect(reads).toEqual([`/${index}/_mapping`, `/${index}/_settings`]);
   uuid = 'physical-b';
   expect(await readSubjectCalendarFormat(search, 'test-', 2)).toBeNull();
+  expect(await readSubjectCalendarQueryFormat(search, 'test-', 2)).toEqual({
+    sortFormat: SUBJECT_SORT_FORMAT,
+    calendarFormat: null,
+    indexUuid: null,
+  });
   expect(await markSubjectCalendarReady(search, 'test-', 2)).toBe(uuid);
   expect(writes).toBe(2);
   expect(await readSubjectCalendarFormat(search, 'test-', 2)).toBe(CALENDAR_INDEX_FORMAT);

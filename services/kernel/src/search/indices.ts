@@ -470,13 +470,46 @@ export async function readSubjectCalendarFormat(
   generation: number,
 ): Promise<typeof CALENDAR_INDEX_FORMAT | null> {
   const observed = await readSubjectMapping(search, prefix, generation);
+  return (await readReadySubjectCalendarUuid(search, prefix, generation, observed)) === null
+    ? null
+    : CALENDAR_INDEX_FORMAT;
+}
+
+/** The sort and calendar checks can share the opening mapping. The calendar marker still owns a live UUID check. */
+export async function readSubjectCalendarQueryFormat(
+  search: OpenSearch,
+  prefix: string,
+  generation: number,
+): Promise<{
+  sortFormat: number | null;
+  calendarFormat: typeof CALENDAR_INDEX_FORMAT | null;
+  indexUuid: string | null;
+}> {
+  const observed = await readSubjectMapping(search, prefix, generation);
+  const indexUuid =
+    observed.sortFormat === SUBJECT_SORT_FORMAT
+      ? await readReadySubjectCalendarUuid(search, prefix, generation, observed)
+      : null;
+  return {
+    sortFormat: observed.sortFormat,
+    calendarFormat: indexUuid === null ? null : CALENDAR_INDEX_FORMAT,
+    indexUuid,
+  };
+}
+
+async function readReadySubjectCalendarUuid(
+  search: OpenSearch,
+  prefix: string,
+  generation: number,
+  observed: SubjectMappingObservation,
+): Promise<string | null> {
   if (
     observed.metadata.calendar_range_ready !== CALENDAR_INDEX_FORMAT ||
     typeof observed.metadata.calendar_range_incarnation !== 'string'
   )
     return null;
   const incarnation = await readSubjectIndexUuid(search, prefix, generation);
-  return incarnation === observed.metadata.calendar_range_incarnation ? CALENDAR_INDEX_FORMAT : null;
+  return incarnation === observed.metadata.calendar_range_incarnation ? incarnation : null;
 }
 
 /** Called only after the generation owner has proved complete population and reconciliation. */

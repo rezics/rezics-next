@@ -42,6 +42,15 @@ existing lookup. The mounted historical case reads the original Book after a new
 removes its property. The current activation read used by related summaries and viewer actions
 remains separate. [Native HTTP controls](../../../services/kernel/test/semantic/subjects-http.test.ts)
 
+## Calendar search opening metadata
+
+Calendar-filtered Subject and released Search share one mapping observation for the name-sort format
+and calendar readiness marker. Released Search also uses the exact UUID from the marker's live settings
+check as its opening physical identity. The separate closing recheck still observes current native state.
+The native mapping-control sequence fell from two mapping and two settings requests to one of each.
+The replacement-incarnation control still refuses a marker from the previous physical index.
+[Native mapping control](../../../services/kernel/test/search/native-generation-metadata.test.ts)
+
 ## Source-level mechanisms
 
 **Repeated presentation and proof.** [Discovery currentness](../../../services/kernel/src/search/discovery-current.ts)

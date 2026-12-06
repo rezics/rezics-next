@@ -71,6 +71,12 @@ export declare function readSubjectCalendarMappingFormatForIndex(search: OpenSea
 export declare function readSubjectCreditMappingFormatForIndex(search: OpenSearch, index: string): Promise<1 | null>;
 /** A calendar projection is searchable only after full population marked the exact physical UUID ready. */
 export declare function readSubjectCalendarFormat(search: OpenSearch, prefix: string, generation: number): Promise<typeof CALENDAR_INDEX_FORMAT | null>;
+/** The sort and calendar checks can share the opening mapping. The calendar marker still owns a live UUID check. */
+export declare function readSubjectCalendarQueryFormat(search: OpenSearch, prefix: string, generation: number): Promise<{
+    sortFormat: number | null;
+    calendarFormat: typeof CALENDAR_INDEX_FORMAT | null;
+    indexUuid: string | null;
+}>;
 /** Called only after the generation owner has proved complete population and reconciliation. */
 export declare function markSubjectCalendarReady(search: OpenSearch, prefix: string, generation: number, expectedIncarnation?: string): Promise<string>;
 /** Read the UUID of one immutable physical generation, never through its mutable alias. */
