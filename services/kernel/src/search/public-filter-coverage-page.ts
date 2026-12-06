@@ -47,6 +47,7 @@ export type BookPagePresentationClose = (() => Promise<BookPageDisclosureCheck>)
 };
 export class BookCardPresentationStale extends Error {}
 export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
+export type BookRankWait = (delayMs: number) => Promise<void>;
 
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
@@ -54,7 +55,10 @@ export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
 export type PublicFilterCoveragePage = Readonly<{
   capture(plan: PublicCanonicalCaptureInput, snapshot: 'pit' | 'prepared'): Promise<PublicFilterConsumerCapture>;
   /** This mounted caller has selected an original first window and will query it on this page. */
-  captureBookFirstWindow?(plan: PublicCanonicalCaptureInput): Promise<PublicFilterConsumerCapture>;
+  captureBookFirstWindow?(
+    plan: PublicCanonicalCaptureInput,
+    waitForRank?: BookRankWait,
+  ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
   query(
     queried: PublicFilterQueriedObservation,

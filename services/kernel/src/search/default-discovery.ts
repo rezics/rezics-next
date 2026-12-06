@@ -589,7 +589,10 @@ export function createDefaultDiscoverySearch(
         ) => {
           const native = await open();
           const result = await (selected && native.captureBookFirstWindow
-            ? native.captureBookFirstWindow(plan)
+            ? native.captureBookFirstWindow(
+                plan,
+                firstBook && ownerAdmission ? (delayMs) => ownerAdmission.wait(() => Bun.sleep(delayMs)) : undefined,
+              )
             : native.capture(plan, snapshot));
           config.observeServing?.({
             generation,

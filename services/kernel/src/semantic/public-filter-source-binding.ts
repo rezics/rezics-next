@@ -424,12 +424,19 @@ export type PublicFilterSourceBinding = Readonly<{
         registration: string,
         bootstrap: PublicSourceBootstrap,
         attachedInputKeys: number,
-      ): Readonly<{ work: string; scoped: boolean } | { reason: PublicFilterConsumerUnavailable['reason'] }>;
+      ): Readonly<
+        | { work: string; scoped: boolean; retryPendingRank?: true }
+        | { reason: PublicFilterConsumerUnavailable['reason'] }
+      >;
     }>,
     context: PublicFilterConsumerContext,
   ): Promise<
     | (Extract<NativePublicFilterPreparation, { status: 'begun' }> & {
-        rankedOpen: Readonly<{ rankedOwner: RankedBookPitOwner; cost: PublicFilterCost }>;
+        rankedOpen: Readonly<
+          ({ rankedOwner: RankedBookPitOwner } | { retry: () => Promise<RankedBookOpen | PublicFilterBindingFailure> }) & {
+            cost: PublicFilterCost;
+          }
+        >;
       })
     | Readonly<{ status: 'not_covered'; cost: PublicFilterCost }>
     | Readonly<{
@@ -3699,7 +3706,8 @@ export function createNativePublicFilterSourceBinding(
             );
             addCost(cost, result.cost);
             if (result.status === 'unavailable') throw new BindingError(result.reason);
-            if (result.status !== 'begun' || !result.freshPit?.transfer || !result.freshPit.independent)
+            const fresh = result.status === 'begun' ? result.freshPit : undefined;
+            if (!fresh?.transfer || !fresh.independent || result.status !== 'begun')
               throw new BindingError('binding_mismatch');
             const admission = prepareOpen(row.registration, result.bootstrap, cost.inputKeys);
             if ('reason' in admission) {
@@ -3716,14 +3724,21 @@ export function createNativePublicFilterSourceBinding(
               admission.work,
               admission.scoped,
             );
-            if (!rank.unopened) {
+            const rankedOpen = rank.unopened
+              ? { rankedOwner: rank.rankedOwner }
+              : rank.rankPending && admission.scoped && admission.retryPendingRank
+                ? { retry: () => fresh.unopened(admission.work, 'scoped') }
+                : undefined;
+            if (!rankedOpen) {
               await db.query('ROLLBACK');
               return { status: 'rank_unavailable' as const, reason: 'observation_lost' as const, cost };
             }
             for (const key of Object.keys(rankCost) as (keyof BindingCost)[]) rankCost[key] = cost[key] - rankCost[key];
             const committed = await db.query('COMMIT');
             if (committed.command !== 'COMMIT') throw new BindingError('owner_unavailable');
-            return { ...result, cost, rankedOpen: { rankedOwner: rank.rankedOwner, cost: rankCost } };
+            // The pending claim is still new. Its original registration and Source attachment
+            // survive, but only a later successful native qualification can issue its PIT.
+            return { ...result, cost, rankedOpen: { ...rankedOpen, cost: rankCost } };
           },
           { isUncertainSettledQueryError: () => true },
         ),

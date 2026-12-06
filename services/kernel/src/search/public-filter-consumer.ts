@@ -10,6 +10,7 @@ import {
   DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
   DISCOVERY_BOOK_RANK_RETENTION_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+  type RankedBookPitOwner,
 } from '../semantic/source-binding-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
@@ -64,6 +65,7 @@ import {
   type BookPageDisclosureCheck,
   type BookPageDisposition,
   type BookPagePresentationClose,
+  type BookRankWait,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
@@ -1951,7 +1953,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       completion.unused,
       work,
       completion.raw,
-      ...(claim ? [claim.registration, claim.bootstrap, claim.previous, deferWork ? null : claim.encoded, Date.now()] : []),
+      ...(claim
+        ? [claim.registration, claim.bootstrap, claim.previous, deferWork ? null : claim.encoded, Date.now()]
+        : []),
     ];
   }
   function completedPage(page: Page, completion: WindowCompletion) {
@@ -3969,6 +3973,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     publication?: Readonly<{ job: string; consumer: PublicFilterConsumer }>,
     preparationMeter?: Meter,
     selectBookFirstWindow = false,
+    waitForRank?: BookRankWait,
   ): Promise<PublicFilterConsumerCapture> {
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
@@ -3999,6 +4004,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         publicFilterSourceOrigin(config.source)?.pool === config.pool &&
         binding.beginBookRequest
       ) {
+        const rankRecheckDelayMs = 60;
+        const scopedRankKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
         let opening: { work: ConsumerWork; encoded: string; remaining: number } | undefined;
         const named = await binding.beginBookRequest(
           {
@@ -4023,7 +4030,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               opening = { work, encoded, remaining };
               return {
                 work: encoded,
-                scoped: remaining >= DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS,
+                scoped: remaining >= scopedRankKeys,
+                ...(waitForRank && remaining >= 2 * scopedRankKeys && context.deadline > Date.now() + rankRecheckDelayMs
+                  ? { retryPendingRank: true }
+                  : {}),
               };
             },
           },
@@ -4032,18 +4042,33 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (named.status === 'begun') {
           if (!opening) return m.unavailable('observation_lost');
           const admission = named.rankedOpen;
-          m.cost.frontierWrites++;
           m.takePreparation(named, admission.cost);
           const fresh = named.freshPit;
           if (!fresh?.transfer || !named.bootstrap.bookRequest || !fresh.independent)
             return m.unavailable('observation_lost');
-          const { work, encoded, remaining } = opening;
+          const { work, encoded } = opening;
+          let rankInputs = opening.remaining;
+          mixedPage.captureWitness = { stage: 'published-coverage' };
+          let owner: RankedBookPitOwner;
+          if ('retry' in admission) {
+            if (!waitForRank || context.deadline <= Date.now() + rankRecheckDelayMs)
+              return m.unavailable('observation_lost');
+            // The first transaction committed a new claim without authorizing engine dispatch.
+            // Let the original writer settle while this request holds neither a checkout nor a permit.
+            await waitForRank(rankRecheckDelayMs);
+            m.check();
+            const retried = m.take(await admission.retry());
+            if (!('unopened' in retried) || !retried.unopened || !retried.rankedOwner)
+              return m.unavailable('observation_lost');
+            owner = retried.rankedOwner;
+            rankInputs -= admission.cost.inputKeys;
+          } else owner = admission.rankedOwner;
+          m.cost.frontierWrites++;
           const historyHeadroom =
             DISCOVERY_BOOK_RANK_CLAIM_KEYS +
             DISCOVERY_BOOK_RANK_RETENTION_KEYS +
             2 * (DISCOVERY_BOOK_RANK_CUT_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS) +
             DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
-          mixedPage.captureWitness = { stage: 'published-coverage' };
           const result = await advanceCapture(work, encoded, m, context, mixedPage, undefined, true, false, {
             bootstrap: named.bootstrap,
             adopt: fresh.adopt,
@@ -4058,8 +4083,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               grantedOpen = true;
               return {
                 status: 'granted',
-                owner: admission.rankedOwner,
-                ...(remaining >= historyHeadroom && { allowRankHistory: true }),
+                owner,
+                ...(rankInputs >= historyHeadroom && { allowRankHistory: true }),
                 fund: m.check,
               };
             },
@@ -6182,10 +6207,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       plan: PublicCanonicalCaptureInput,
       snapshot: 'pit' | 'prepared',
       selectBookFirstWindow = false,
+      waitForRank?: BookRankWait,
     ) {
       return run(async () => {
         if (page.id !== null || page.queried !== null) throw new ConsumerFailure('observation_lost');
-        const result = await capturePlan(plan, snapshot, context, page, undefined, undefined, selectBookFirstWindow);
+        const result = await capturePlan(
+          plan,
+          snapshot,
+          context,
+          page,
+          undefined,
+          undefined,
+          selectBookFirstWindow,
+          waitForRank,
+        );
         if (result.status === 'captured') page.queried = result.queried;
         else page.failed = true;
         return result;
@@ -6209,7 +6244,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !page.continuationNotClaimed && !page.observationClosedOnFailure && page.bookCloseLease === undefined,
       captureWitness: () => page.captureWitness,
       capture: capturePage,
-      captureBookFirstWindow: (plan: PublicCanonicalCaptureInput) => capturePage(plan, 'pit', true),
+      captureBookFirstWindow: (plan: PublicCanonicalCaptureInput, waitForRank?: BookRankWait) =>
+        capturePage(plan, 'pit', true, waitForRank),
       query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
