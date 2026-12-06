@@ -842,6 +842,7 @@ function SpaceHome({
                 signedIn: application.session.state === 'signed-in',
                 publicRealm: page.realm.visibility === 'public',
               }}
+              {...(verification ? { verification } : {})}
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <aside
@@ -853,6 +854,7 @@ function SpaceHome({
                 {realmReport}
               </div>
               <RealmHomeDetails realm={page.realm} summary />
+              <CommunityQueueLinks targets={reportTargets.filter((target) => target.kind === 'realm')} />
             </aside>
           </CommunityFeedLayout>
         ) : null}

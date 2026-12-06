@@ -23,7 +23,7 @@ type FavoriteContext = {
   canRemove: boolean;
 };
 
-const FavoritesContext = createContext<FavoriteContext | null>(null);
+const FavoritesContext = createContext<FavoriteContext | 'checking' | null>(null);
 
 export function ThreadFavoriteProvider({
   children,
@@ -41,7 +41,8 @@ export function ThreadFavoriteProvider({
   isCurrent: () => boolean;
 }) {
   const reader = useFavoritesReader();
-  const canRead = useFavoriteAdmission('states') === 'available';
+  const readAdmission = useFavoriteAdmission('states');
+  const canRead = readAdmission === 'available';
   const canSave = useFavoriteAdmission('save') === 'available';
   const canRemove = useFavoriteAdmission('remove') === 'available';
   const ids = [...new Set(postIds)].slice(0, favoriteBatchLimit);
@@ -59,19 +60,28 @@ export function ThreadFavoriteProvider({
   });
   const result = query.data;
   const context =
-    reader?.current() && canRead && pageReady && !query.isError && result?.kind === 'states'
+    reader?.current() &&
+    canRead &&
+    pageReady &&
+    !query.isError &&
+    result?.kind === 'states' &&
+    result.states.threadId === threadId
       ? { reader, states: result.states, busy: query.isFetching, canSave, canRemove, isCurrent, pageOwner }
-      : null;
+      : reader && (readAdmission === 'unknown' || (canRead && query.isPending && query.isFetching))
+        ? 'checking'
+        : null;
   return <FavoritesContext.Provider value={context}>{children}</FavoritesContext.Provider>;
 }
 
-export function FavoriteButton({ postId }: { postId?: string }) {
+export function FavoriteButton({ postId, showStatus = false }: { postId?: string; showStatus?: boolean }) {
   const context = useContext(FavoritesContext);
-  if (!context || !context.states.threadId || !context.reader.csrfToken) return null;
+  const unavailable = showStatus ? <p role="status">{m.favorites_content_unavailable()}</p> : null;
+  if (context === 'checking') return showStatus ? <p role="status">{m.favorites_checking_content()}</p> : null;
+  if (!context || !context.states.threadId || !context.reader.csrfToken) return unavailable;
   const saved = postId
     ? (context.states.posts.find((post) => post.postId === postId)?.favoriteId ?? null)
     : context.states.threadFavoriteId;
-  if (saved ? !context.canRemove : !context.canSave) return null;
+  if (saved ? !context.canRemove : !context.canSave) return unavailable;
   return (
     <FavoriteToggle
       key={JSON.stringify([context.reader.id, context.pageOwner, context.states.threadId, postId])}

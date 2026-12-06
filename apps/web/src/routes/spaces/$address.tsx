@@ -1,7 +1,7 @@
 import { CommunityRouteNotFound, readCommunityRoute } from '../../community/protected-route';
 import { realmReadingSearch } from '../../community/realm-reading-return';
 import { realmCataloguePageSearch } from '../../community/realm-catalogue-entry';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { CommunityReaderStatus, useCurrentCommunityRoutePage } from '../../community/current-route-page';
@@ -102,6 +102,7 @@ export const Route = createFileRoute('/spaces/$address')({
 
 function SpaceRoute() {
   const { address } = Route.useParams();
+  const router = useRouter();
   const locale = getLocale();
   const { state } = useSession();
   const initial = Route.useLoaderData();
@@ -132,7 +133,11 @@ function SpaceRoute() {
         locale={locale}
         credentialMode={current.request.credentialMode}
       >
-        <SpacePage page={current.page} realmTabs />
+        <SpacePage
+          page={current.page}
+          realmTabs
+          onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
+        />
       </SpacePageLifetimeHost>
     </>
   );

@@ -23,6 +23,7 @@ const meta = {
   id: 'realms-readers-across-languages',
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     docs: {
       description: {
         component:
@@ -61,6 +62,10 @@ export const Home: Story = {
     await expect(feed.getAllByRole('listitem')).toHaveLength(2);
     await expect(feed.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
     const row = feed.getByRole('heading', { name: interfaceThreadTitle }).closest('li')!;
+    await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
+    await expect(
+      within(row).queryByRole('button', { name: m.board_pin_controls({ title: interfaceThreadTitle }) }),
+    ).toBeNull();
     await expect(row.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('288');
     await expect(row.querySelector('[data-slot="community-activity"]')?.textContent).toBe('4');
     await expect(row.querySelector('[data-slot="community-activity"]')).toHaveAttribute(

@@ -158,6 +158,10 @@ return, and opens the thread's posts heading even when composition is unavailabl
 target, as-of counts and viewer advice come from the selected native recent snapshot. A keyed current visit
 retires vote and share feedback when the source or session changes. The browser performs no per-row hydration.
 The Readers Across Languages stories use the same discussion on Home, Board and thread to verify this contract.
+Realm Home passes the selected native pin advice to the card's trailing moderation menu. The existing
+confirmation, command and readback bind to the exact discussion and opening revision. Realm reports open
+from the About column when the current viewer can read that queue. Readers Across Languages exposes the
+moderator Home under its example Realm and under Realms → Moderation → Content Cards.
 
 Decision: an unavailable Realm shows its own state and never substitutes Global boards or publications.
 Decision: the VN Realm catalogue-to-community walk derives Subject identities from seed results and opens a public visual-novel Realm created through the documented Space/Realm/Board/publication commands when `seed:dev` still publishes only a Global Board.

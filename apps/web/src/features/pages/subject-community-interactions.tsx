@@ -9,13 +9,10 @@ import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
 import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
-import { PostActions } from '../../report/content-actions';
 import { FeedActionBar } from '../feed/action-bar';
+import { ThreadCardMenu } from '../feed/thread-card-menu';
 import { subjectReviewReplyCount } from './subject-review-row';
 import type { VerificationConfig } from '../../report/turnstile';
-
-const actionClass =
-  'inline-flex max-w-full items-center text-sm font-medium whitespace-normal [overflow-wrap:anywhere] text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 // Standalone lists have no QueryClient. React requires the same snapshot until the store changes.
 const UNKNOWN_OBSERVATION: BrowserObservationSnapshot = { state: 'unknown' };
@@ -64,15 +61,15 @@ export function SubjectCommunityInteractions({
   const sessionState = client?.getQueryState(['session']);
   const session = normalizeSessionObservation(client?.getQueryData(['session']));
   const sessionKnown = !client || sessionState?.status === 'success';
-  const sessionMatches = Boolean(
+  const actionReader =
     client &&
     sessionKnown &&
-    reader !== null &&
     session.state === 'signed-in' &&
-    session.subject === reader &&
     observation.state === 'signed-in' &&
-    observation.observation.subject === reader,
-  );
+    observation.observation.subject === session.subject
+      ? session.subject
+      : null;
+  const sessionMatches = actionReader !== null && actionReader === reader;
   const advice = thread.actions;
   const counts = reactionsAsOf === null ? undefined : thread.reactions;
   const viewerReaction = sessionMatches ? thread.viewerReaction : undefined;
@@ -169,36 +166,40 @@ export function SubjectCommunityInteractions({
   ) : watchSignIn ? (
     <SignInPrompt returnTo={replyHref} label={m.thread_watch_anonymous({}, options)} compact />
   ) : null;
-  const overflow =
-    (review || !compact) && showOverflow ? (
-      verification ? (
-        <PostActions target={target} canonicalHref={href} verification={verification} />
-      ) : (
-        <a className={actionClass} href={href}>
-          {m.report_more({}, options)}
-        </a>
-      )
-    ) : undefined;
+  const title = thread.title ?? m.threads_untitled({}, options);
+  const cardWatch = watchAdviceState === 'denied' || (!review && watch) ? false : canWatch ? watch : undefined;
+  const overflow = (
+    <ThreadCardMenu
+      threadId={thread.id}
+      title={title}
+      href={href}
+      shareHref={href}
+      origin={lifetime}
+      reader={actionReader}
+      watch={cardWatch}
+      {...(showOverflow && verification ? { verification } : {})}
+    />
+  );
 
   const privateControls = canReact || canWatch || canShowWatchAdvice;
   return (
-    <div data-slot={privateControls ? 'community-actions' : undefined}>
+    <div className="w-full min-w-0" data-slot={privateControls ? 'community-actions' : undefined}>
       <FeedActionBar
         locale={locale}
         href={href}
         origin={lifetime}
-        title={thread.title ?? m.threads_untitled({}, options)}
+        title={title}
         signedIn={sessionMatches}
         reaction={reaction}
         unavailableReaction={reaction ? undefined : reactionSignIn ? 'sign-in' : 'read-only'}
         viewerReactionUnavailable={sessionMatches && viewerReaction === undefined}
         replyCount={replyCount}
         reply={{ href: threadCommentsHref(href), public: true }}
-        overflow={review && overflow ? <div data-slot="subject-review-overflow">{overflow}</div> : overflow}
+        overflow={review ? <div data-slot="subject-review-overflow">{overflow}</div> : overflow}
         allowGuestOverflow
         layout="engagement"
       >
-        {watch}
+        {review ? null : watch}
       </FeedActionBar>
     </div>
   );

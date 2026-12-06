@@ -50,6 +50,8 @@ export type FeedActionBarProps = {
   library?: { href: string } | { control: ReactNode } | undefined;
   /** Existing author/report menu. Its owner retains edit, erasure and report ceremonies. */
   overflow?: ReactNode;
+  /** Permission-scoped controls supplied by the owning page. */
+  moderation?: ReactNode;
   /** The row's owner supplies a public-safe overflow for signed-out viewers. */
   allowGuestOverflow?: boolean;
   /** Anonymous SSR has not yet observed the browser session; do not offer a stranger menu. */
@@ -130,6 +132,7 @@ function ActionVisit({
   shareUnavailable = false,
   library,
   overflow,
+  moderation,
   allowGuestOverflow = false,
   overflowPending = false,
   children,
@@ -389,7 +392,7 @@ function ActionVisit({
   return (
     <div
       data-slot="feed-action-bar"
-      className="relative z-10 flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-3"
+      className="relative z-10 flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-3"
     >
       {subjectTarget ? null : (
         <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
@@ -408,21 +411,28 @@ function ActionVisit({
           {m.subject_community_viewer_reaction_unavailable({}, options)}
         </p>
       ) : null}
-      {layout === 'engagement'
-        ? activeOverflow
-        : overflowPending
-          ? null
-          : (activeOverflow ?? (
-              <Menu
-                title={m.report_more({}, options)}
-                entries={entries}
-                trigger={
-                  <Button ref={menuButton} variant="ghost" size="icon-sm" aria-label={m.report_more({}, options)}>
-                    <EllipsisIcon aria-hidden />
-                  </Button>
-                }
-              />
-            ))}
+      {(moderation || activeOverflow || (layout !== 'engagement' && !overflowPending)) && (
+        <div
+          className="ms-auto flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2"
+          data-slot="feed-action-menu"
+        >
+          {overflowPending
+            ? null
+            : (activeOverflow ??
+              (layout === 'engagement' ? null : (
+                <Menu
+                  title={m.report_more({}, options)}
+                  entries={entries}
+                  trigger={
+                    <Button ref={menuButton} variant="ghost" size="icon-sm" aria-label={m.report_more({}, options)}>
+                      <EllipsisIcon aria-hidden />
+                    </Button>
+                  }
+                />
+              )))}
+          {moderation}
+        </div>
+      )}
       {reactionStatus ? (
         <div data-slot="feed-reaction-admission" className="basis-full min-w-0 text-sm text-muted-foreground">
           <p>{reactionStatus === 'denied' ? m.reaction_forbidden({}, options) : m.reaction_unavailable({}, options)}</p>
