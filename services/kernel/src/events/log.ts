@@ -451,7 +451,8 @@ export async function projectBatch(
   options: {
     consumer: string;
     partition: number;
-    apply: (envelopes: readonly Envelope[]) => Promise<void>;
+    /** Return a prefix length when a durable operation must resume before the rest can be applied. */
+    apply: (envelopes: readonly Envelope[]) => Promise<void | { appliedEnvelopes: number }>;
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
     trace?: (progress: ProjectionTrace) => void;
@@ -472,7 +473,8 @@ export async function projectBatch(
     return { status: 'busy' };
   }
   const { checkpoint, envelopes, reason, rows } = snapshot;
-  const position = envelopes.at(-1)?.position ?? checkpoint.position;
+  let position = envelopes.at(-1)?.position ?? checkpoint.position;
+  let applied = envelopes.length;
   if (trace) {
     const first = envelopes[0];
     trace({
@@ -502,9 +504,14 @@ export async function projectBatch(
   }
   if (envelopes.length > 0 && !snapshot.advanced) {
     trace?.({ phase: 'apply' });
-    await options.apply(envelopes);
+    const result = await options.apply(envelopes);
+    applied = result?.appliedEnvelopes ?? envelopes.length;
+    if (!Number.isInteger(applied) || applied < 0 || applied > envelopes.length)
+      throw new RangeError('Invalid applied envelope count');
     trace?.({ phase: 'apply_complete' });
-    const last = envelopes.at(-1)!;
+    if (applied === 0) return { status: 'busy' };
+    const last = envelopes[applied - 1]!;
+    position = last.position;
     options.observe?.({ stage: 'checkpoint' });
     trace?.({ phase: 'checkpoint' });
     const advance = { partition: options.partition, consumer: options.consumer, previous: checkpoint, next: last };
@@ -517,6 +524,7 @@ export async function projectBatch(
     // An invalid captured envelope already establishes where to stop.
     if (
       maintenanceEvent &&
+      applied === envelopes.length &&
       !reason &&
       maintenanceLimit > 0 &&
       last.position + BigInt(maintenanceLimit) <= MAX_OUTBOX_POSITION
@@ -556,6 +564,6 @@ export async function projectBatch(
     }
     trace?.({ phase: 'checkpoint_advanced' });
   }
-  if (reason) return stop(reason, envelopes.length, position);
-  return { status: 'read', envelopes: envelopes.length, position };
+  if (reason && applied === envelopes.length) return stop(reason, applied, position);
+  return { status: 'read', envelopes: applied, position };
 }

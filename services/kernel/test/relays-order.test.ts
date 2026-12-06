@@ -102,6 +102,37 @@ test('projectBatch reads an affected suffix without a transaction wrapper', asyn
   expect(statements.filter((text) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(text))).toEqual([]);
 });
 
+test('the projection checkpoint covers only the applied prefix before paused work', async () => {
+  const partition = 979;
+  const consumer = await consumerAtHead();
+  const first = await append(partition);
+  const second = await append(partition, SEARCH_IDENTITY_WRITER_CHANGED);
+  const third = await append(partition);
+  const options = { consumer, partition, checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED };
+  expect(await projectBatch(pool, { ...options, apply: async () => ({ appliedEnvelopes: 0 }) })).toEqual({
+    status: 'busy',
+  });
+  expect(await checkpoint(consumer, partition)).toBe(String(first - 1n));
+  expect(
+    await projectBatch(pool, {
+      ...options,
+      async apply(envelopes) {
+        expect(envelopes.map(({ position }) => position)).toEqual([first, second, third]);
+        return { appliedEnvelopes: 1 };
+      },
+    }),
+  ).toEqual({ status: 'read', envelopes: 1, position: first });
+  expect(await checkpoint(consumer, partition)).toBe(String(first));
+  expect(
+    await projectBatch(pool, {
+      ...options,
+      async apply(envelopes) {
+        expect(envelopes.map(({ position }) => position)).toEqual([second, third]);
+      },
+    }),
+  ).toEqual({ status: 'read', envelopes: 2, position: third });
+});
+
 test('the applied relay checkpoint includes only a contiguous bounded tail of its writer markers', async () => {
   const marker = SEARCH_IDENTITY_WRITER_CHANGED;
   const cases = [
