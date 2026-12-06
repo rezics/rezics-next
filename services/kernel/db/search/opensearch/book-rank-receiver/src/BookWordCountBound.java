@@ -31,7 +31,6 @@ record BookWordCountBound(long lower, long upper) {
     private static final Term UNIT = new Term("facts.unit", "1");
     private static final String AMOUNT = "facts.amount";
     private static final int MAX_BLOCK_DOCS = 24;
-    private static final int MAX_CHECKS = 512;
 
     static BookWordCountBound from(BooleanQuery union) throws IOException {
         var clauses = union.clauses();
@@ -111,9 +110,9 @@ record BookWordCountBound(long lower, long upper) {
                 && Arrays.equals(exact.getUpperPoint(), approximate.getUpperPoint());
     }
 
-    boolean within(IndexReader reader, Term title, int exclusions) throws IOException {
+    boolean within(IndexReader reader, Term title, int exclusions, BookTagPostingBound.TitleWork budget)
+            throws IOException {
         if (exclusions <= 0) return true;
-        var budget = new Budget();
         for (var context : reader.leaves()) {
             LeafReader leaf = context.reader();
             var titles = leaf.postings(title, PostingsEnum.NONE);
@@ -126,7 +125,7 @@ record BookWordCountBound(long lower, long upper) {
             var overflow = leaf.postings(OVERFLOW, PostingsEnum.NONE);
             var live = leaf.getLiveDocs();
             for (int doc = titles.nextDoc(); doc != DocIdSetIterator.NO_MORE_DOCS; doc = titles.nextDoc()) {
-                if (!budget.take(1)) return false;
+                if (!budget.visitTitle()) return false;
                 // The term frequency includes deleted versions, which this scorer cannot return.
                 boolean absent = (live != null && !live.get(doc))
                         || (!BookTagPostingBound.at(overflow, doc) && children.excludes(doc, this));
@@ -136,17 +135,8 @@ record BookWordCountBound(long lower, long upper) {
         return false;
     }
 
-    private static final class Budget {
-        private int remaining = MAX_CHECKS;
-
-        boolean take(int count) {
-            remaining -= count;
-            return remaining >= 0;
-        }
-    }
-
     private record Children(NumericDocValues roots, SortedNumericDocValues amounts, PostingsEnum property,
-                            PostingsEnum unit, Budget budget) {
+                            PostingsEnum unit, BookTagPostingBound.TitleWork budget) {
         private boolean excludes(int parent, BookWordCountBound range) throws IOException {
             int first = firstChild(parent);
             if (first < 0 || parent - first > MAX_BLOCK_DOCS || !budget.take(parent - first)) return false;

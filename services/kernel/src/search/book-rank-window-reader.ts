@@ -197,13 +197,17 @@ export function createBookRankWindowReader(
       const saved = resume && (await readCurrentBookRankWindow(client, resume, deadline));
       const fresh = !resume && (await readActiveBookRankGrant(client, target, lifetime));
       if (resume ? !saved : !fresh || fresh.expires <= deadline) return;
-      let rank: { payload: string; key: string; readerKey: string; keywordBasis: string | null } | undefined;
-      if (fresh) {
-        // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
-        // The hint only selects the independent stock path for fresh visitors.
-        const readerKey = keyForReader(fresh);
-        if (refused(readerKey)) return;
-        const basis = await keywordBasis(client);
+      const readerKey = fresh ? keyForReader(fresh) : undefined;
+      // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
+      if (readerKey && refused(readerKey)) return;
+      const basis = await keywordBasis(client);
+      if (basis === null) {
+        // A target merge can change keyword membership without changing the Book copies.
+        if (resume) throw new ProblemError('search_restart_required');
+        return;
+      }
+      let rank: { payload: string; key: string; readerKey: string } | undefined;
+      if (fresh && readerKey) {
         // Bind a refusal to this grant, captured reader and the exact proposed wire request.
         const payload = JSON.stringify({
           query: {
@@ -211,7 +215,7 @@ export function createBookRankWindowReader(
               limit: BOOK_RANK_WINDOW_LIMIT,
               index_uuid: target.uuid,
               reader: fresh.reader,
-              rank: basis === null ? compiled.query : pruneBookKeywordCandidates(compiled.query, keyword),
+              rank: pruneBookKeywordCandidates(compiled.query, keyword),
             },
           },
           ...(compiled.matchEvidence && { highlight: compiled.matchEvidence.highlight }),
@@ -235,7 +239,7 @@ export function createBookRankWindowReader(
           )
           .digest('hex');
         if (refused(key)) return;
-        rank = { payload, key, readerKey, keywordBasis: basis };
+        rank = { payload, key, readerKey };
       }
       const dependencies = derive(projection, plan);
       const coverageArgs = [
@@ -270,14 +274,14 @@ export function createBookRankWindowReader(
           bookRankParentDigest(binding.identity) !== saved.parentDigest
         )
           return;
-        return { binding, coverageArgs, saved, hits: await readBookRankWindowHits(client, resume, saved) };
+        return { binding, coverageArgs, basis, saved, hits: await readBookRankWindowHits(client, resume, saved) };
       }
       if (!fresh || !rank || binding.registration !== fresh.registration || binding.definition !== fresh.definition)
         return;
-      return { binding, coverageArgs, fresh, rank };
+      return { binding, coverageArgs, basis, fresh, rank };
     });
     if (!opened) return;
-    const { binding, coverageArgs, fresh, rank, saved } = opened;
+    const { binding, coverageArgs, basis, fresh, rank, saved } = opened;
     const grant = fresh ?? saved!;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
     if (
@@ -435,8 +439,7 @@ export function createBookRankWindowReader(
                 deadline,
               }))
             : await bookRankGrantCurrentForDisclosure(client, grant, grant.erasureRevision);
-          if (!rankCurrent || (rank?.keywordBasis && (await keywordBasis(client)) !== rank.keywordBasis))
-            throw new ProblemError('search_restart_required');
+          if (!rankCurrent || (await keywordBasis(client)) !== basis) throw new ProblemError('search_restart_required');
           const {
             rows: [proof],
           } = await client.query<{ covered: boolean; read_only: boolean; examined: number }>({

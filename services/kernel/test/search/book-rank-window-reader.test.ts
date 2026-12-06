@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
+import canonicalize from 'canonicalize';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import { Admission } from '../../src/http/admission.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { PublicFilterSource } from '../../src/semantic/public-filter-source-contract.ts';
 import {
   BookRankCapacityError,
@@ -10,6 +13,8 @@ import {
   BookRankWindowError,
 } from '../../src/search/book-rank-receiver.ts';
 import { createBookRankWindowReader } from '../../src/search/book-rank-window-reader.ts';
+import { bookRankParentDigest, newBookRankWindowCursor } from '../../src/search/book-rank-window.ts';
+import type { DiscoveryEngineHit } from '../../src/search/discovery.ts';
 import { bookFilterPopulationPlan } from '../../src/search/discovery-candidate-coverage.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { SEARCH_GLOBAL_CONTEXT } from '../../src/search/global-context.ts';
@@ -18,6 +23,47 @@ import { encode } from '../../src/search/public-filter-codec.ts';
 const unused = async (): Promise<never> => {
   throw new Error('Unexpected native reader');
 };
+
+function keywordIdentityRows(count: number) {
+  const keyword = SEARCH_GLOBAL_CONTEXT.id;
+  const home = partitionOf(routeOf(keyword)!);
+  const generation = String(count);
+  return [
+    {
+      sources: [
+        {
+          subject_id: keyword,
+          original: keyword,
+          control_partition: home,
+          control_group: keyword,
+          epoch: generation,
+          owner_epoch: 1,
+          dirty_revision: '0',
+          captured_revision: '0',
+          terminal: keyword,
+          closure_state: 'legacy',
+          current_target: null,
+        },
+      ],
+      owners: [{ partition_no: home, epoch: 1, position: '0', write_state: 'active' }],
+      groups: [
+        {
+          partition_no: home,
+          terminal: keyword,
+          requested_original: keyword,
+          redirected: false,
+          owner_epoch: 1,
+          closure_state: 'open',
+          published_epoch: generation,
+        },
+      ],
+      direct_scope: {
+        subjects: [{ id: keyword, visibility: 'visible', security_revision: '0' }],
+        group: { generation, version: generation, closure_incarnation: keyword, observed_count: String(count) },
+      },
+    },
+  ];
+}
 
 function fixture() {
   const subjects = { read: unused, count: unused, readBookAnchorsOnSnapshot: unused };
@@ -64,6 +110,18 @@ function fixture() {
   let activeCheckouts = 0;
   let active = true;
   let onDispatch: (() => Promise<void>) | undefined;
+  let keywordCount = 1;
+  let savedWindow = false;
+  const retainedHits = [newId(0), newId(0)].map((id): DiscoveryEngineHit => ({
+    key: { owner: 'semantic', kind: 'schema:Book', id, route: 0 },
+    index,
+    sourcePosition: '1',
+    revision: '1',
+    matched: [],
+    sort: [1, id],
+  }));
+  const bookTerms = new Map();
+  const parentDigest = bookRankParentDigest('original-parent');
   const hint = () => ({ boot, id: grantId, epoch: 1, reader, expires: Date.now() + 90_000 });
   const pool = {
     async connect() {
@@ -73,11 +131,46 @@ function fixture() {
         async query(query: { text: string; name?: string }) {
           if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text)) return { rows: [] };
           if (query.text.includes('FROM search.book_rank_window w')) {
+            if (!query.text.includes('JOIN search.book_rank_grant g')) return { rowCount: 1, rows: [{}] };
             calls.retained++;
-            return { rows: [] };
+            return {
+              rows: savedWindow
+                ? [
+                    {
+                      id: grantId,
+                      registration,
+                      writerRevision: '1',
+                      erasureRevision: '0',
+                      parentDigest,
+                      requestDigest: 'request-digest',
+                      attempt: 'original-attempt',
+                      rawDigest: createHash('sha256').update(canonicalize(retainedHits)!).digest('hex'),
+                      rawCount: retainedHits.length,
+                      stableCut: {
+                        allocation: target.incarnation,
+                        lineage: 'book-copy-cut',
+                        lanes: ['0', '0', '0', '0'],
+                      },
+                      globalCutUnavailable: false,
+                    },
+                  ]
+                : [],
+            };
+          }
+          if (query.text.includes('FROM search.public_filter_preparation_segment')) {
+            return {
+              rows: retainedHits.map((hit, ordinal) => ({
+                raw_ordinal: ordinal,
+                output_ordinal: ordinal,
+                payload: { hit, owner: { original: hit.key.id, terminal: hit.key.id } },
+              })),
+            };
           }
           if (query.name === 'semantic_identity_subject_scope_point_v1') {
-            return { rows: [{ sources: [], groups: [], owners: [] }] };
+            return { rows: keywordIdentityRows(keywordCount) };
+          }
+          if (query.name === 'book_rank_first_final_v2') {
+            return { rows: [{ covered: true, read_only: true, examined: retainedHits.length }] };
           }
           if (query.name === 'book_rank_first_parent_v2') {
             calls.parent++;
@@ -128,7 +221,19 @@ function fixture() {
       plan,
       target,
       meaning: { digest: bundledDigest, release: bundledRelease, head: 1 },
-      source: { readPublicFilterSubjectIdentities: unused } as unknown as PublicFilterSource,
+      source: {
+        readPublicFilterSubjectIdentities: async ({ subjects: ids }) => ({
+          status: 'observed',
+          rows: ids.map((subject) => ({
+            subject,
+            terminal: subject,
+            partition: partitionOf(routeOf(subject)!),
+            currentRelease: bundledDigest,
+            securityRevision: '1',
+          })),
+          bookTerms,
+        }),
+      } as PublicFilterSource,
       subjects,
       deadline: Date.now() + 5_000,
       ...overrides,
@@ -145,6 +250,13 @@ function fixture() {
       active = false;
     },
     visit,
+    addKeywordAlias() {
+      keywordCount++;
+    },
+    retainWindow() {
+      savedWindow = true;
+      return newBookRankWindowCursor(consumer, 1);
+    },
     plan,
     target,
     consumer,
@@ -181,6 +293,32 @@ test('a repeated first-page window refusal skips parent and rank until the reque
     }),
   ).toBeUndefined();
   expect(f.calls).toEqual({ grant: 4, parent: 3, rank: 3, retained: 1 });
+});
+
+test('a new keyword alias sends a fresh request to the wide reader and restarts an existing rank cursor', async () => {
+  const f = fixture();
+  const resume = f.retainWindow();
+  expect(await f.visit({ resume })).toBeDefined();
+  f.addKeywordAlias();
+  await expect(f.visit({ resume })).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(await f.visit()).toBeUndefined();
+  expect(f.calls.rank).toBe(0);
+});
+
+test('a keyword alias published after a retained Book rank opens prevents FINAL disclosure', async () => {
+  const f = fixture();
+  const resume = f.retainWindow();
+  const unchanged = (await f.visit({ resume }))!;
+  await unchanged.finish(async (_tx, confirm) => {
+    confirm(
+      unchanged.bookTerms!,
+      unchanged.hits.map(({ key }) => key.id),
+    );
+  });
+
+  const changed = (await f.visit({ resume }))!;
+  f.addKeywordAlias();
+  await expect(changed.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
 test.each([
