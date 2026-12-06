@@ -10,7 +10,7 @@ export declare const ModerationDirectoryPageSchema: import("typebox").TUnion<[im
     state: import("typebox").TLiteral<"ready">;
     items: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
         scope: import("typebox").TObject<{
-            kind: import("typebox").TLiteral<"board">;
+            kind: import("typebox").TLiteral<"publication">;
             id: import("typebox").TString;
         }>;
         label: import("typebox").TString;

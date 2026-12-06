@@ -13,7 +13,6 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import { threadTarget } from './commands.ts';
-import { readPublicationPolicy } from './publication-policy.ts';
 import { readDocumentMediaPresentations } from './media-presentation.ts';
 import { knowledgeMediaSelectionFromQuery } from './knowledge-media.ts';
 import { readOwnMediaInventory, recordOwnMediaReservation } from './own-media.ts';
@@ -250,14 +249,9 @@ export function mediaRoutes(app: ReturnType<typeof definitionRoutes>, dependenci
             if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
             if (body.purpose === 'avatar' && body.containerId !== actor.accountId) throw new ProblemError('not_found');
             const newThread = 'newThread' in body ? body.newThread : undefined;
-            const boardId = newThread && ('boardId' in newThread
-              ? newThread.boardId
-              : await readPublicationPolicy(dependencies.pool, { ...newThread, kind: 'discussion' }, job.deadline));
-            if (newThread && !boardId) throw new ProblemError('not_found');
-            const target = newThread && boardId ? {
-              thread: threadTarget(dependencies.routeKey, actor.accountId, newThread.idempotencyKey),
-              boardId,
-            } : undefined;
+            const target = newThread
+              ? threadTarget(dependencies.routeKey, actor.accountId, newThread.idempotencyKey)
+              : undefined;
             const result = await reserveMedia(dependencies, actor, body, context(request, job.deadline), target);
             await recordOwnMediaReservation(dependencies.pool, actor, result.value.mediaId);
             session.record(result);

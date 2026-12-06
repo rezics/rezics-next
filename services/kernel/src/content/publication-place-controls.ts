@@ -41,10 +41,7 @@ type Dependencies = ContentCommandDependencies & ContentReadDependencies;
 const closed = { additionalProperties: false };
 const params = t.Object({ placeId: ContentIdSchema }, closed);
 const pinParams = t.Object({ placeId: ContentIdSchema, threadId: ContentIdSchema }, closed);
-const query = t.Object(
-  { kind: t.Union([t.Literal('discussion'), t.Literal('review')]), audienceId: t.Optional(ContentIdSchema) },
-  closed,
-);
+const query = t.Object({ kind: t.Union([t.Literal('discussion'), t.Literal('review')]) }, closed);
 const interval = t.Integer({ minimum: 0, maximum: 86400 });
 const retryAt = t.Union([t.String({ format: 'date-time' }), t.Null()]);
 const slowMode = t.Object(
@@ -142,8 +139,7 @@ function selection(
   query: Omit<PublicationPolicySelection, 'placeId'>,
 ): PublicationPolicySelection {
   const parameters = new URL(request.url).searchParams;
-  if (parameters.getAll('kind').length !== 1 || parameters.getAll('audienceId').length > 1)
-    throw new ProblemError('invalid_request');
+  if (parameters.size !== 1 || !parameters.has('kind')) throw new ProblemError('invalid_request');
   return { placeId, ...query };
 }
 
@@ -230,8 +226,8 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof definitionR
               deadline: job.deadline,
             });
             const initial = await policy.disclose();
-            const before = await readBoardSlowMode(dependencies, actor, policy.id, job.deadline);
-            const after = await readBoardSlowMode(dependencies, actor, policy.id, job.deadline);
+            const before = await readBoardSlowMode(dependencies, actor, policy.id, placeId, job.deadline);
+            const after = await readBoardSlowMode(dependencies, actor, policy.id, placeId, job.deadline);
             const final = await policy.disclose();
             await policy.current();
             if (
@@ -279,6 +275,7 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof definitionR
               dependencies,
               actor,
               policy.id,
+              placeId,
               body.intervalSeconds,
               context,
               async () => {

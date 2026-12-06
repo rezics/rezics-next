@@ -159,18 +159,7 @@ export async function enrichModerationTargets(
       );
     return threads.get(id)!;
   };
-  const readBoard = (id: string) => {
-    if (!boards.has(id))
-      boards.set(
-        id,
-        client
-          .audiences({ id })
-          .get(options)
-          .then((result) => (result.error ? null : board(result.data, id)))
-          .catch(() => null),
-      );
-    return boards.get(id)!;
-  };
+  const readBoard = (id: string) => boards.get(id) ?? Promise.resolve(null);
   const currentPosts = new Map<string, Post | null>();
   for (const target of targets)
     if (target.kind === 'post') {

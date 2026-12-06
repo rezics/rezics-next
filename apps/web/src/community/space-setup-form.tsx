@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { Check, ArrowRight, ArrowLeft, MapPin, Users, LayoutList, MessageSquare } from 'lucide-react';
+import { Check, ArrowRight, ArrowLeft, MapPin, Users } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -25,13 +25,6 @@ import {
   useAuthoringDeparture,
   type AuthoringLocation,
 } from '../threads/authoring-departure';
-import { SetupBoardPicker } from './setup-board-picker-control';
-import {
-  currentBoardConcept,
-  unavailableBoardChoiceSource,
-  type BoardChoiceSource,
-  type BoardConceptSelection,
-} from './setup-board-picker';
 import { SetupContextPickerField } from './setup-context-picker-field';
 import {
   createSetupContextPicker,
@@ -64,13 +57,13 @@ export type SetupTransport = {
   contexts?: ContextChoiceSource;
   command(command: SetupCommand): Promise<SetupResult>;
   read(spaceId?: string): Promise<SetupSnapshot | SetupFailure>;
-  choice(kind: 'context' | 'scheme' | 'concept', id: string): Promise<SetupChoice | SetupFailure>;
+  choice(kind: 'context', id: string): Promise<SetupChoice | SetupFailure>;
 };
 export const emptySetup: SetupSnapshot = {
   kind: 'ready',
   space: null,
   realm: null,
-  permitted: { address: false, settings: false, scheme: false, board: false },
+  permitted: { address: false, settings: false },
 };
 
 function problemText(problem: SetupFailure) {
@@ -174,21 +167,14 @@ function SelectField({
 type SpaceSetupFormProps = {
   initial: SetupSnapshot | SetupFailure;
   transport: SetupTransport;
-  boardChoices?: BoardChoiceSource;
-  boardSetup?: boolean;
 };
 type StepFocusActivation = { source: HTMLElement; generation: number; pointer: number };
 type StepFocusIntent = StepFocusActivation & { ticket: number; operation: number; step: number | null };
 
-export function SpaceSetupForm({
-  initial,
-  transport,
-  boardChoices = unavailableBoardChoiceSource,
-  boardSetup = true,
-}: SpaceSetupFormProps) {
+export function SpaceSetupForm({ initial, transport }: SpaceSetupFormProps) {
   const inherited = useContext(SpaceSetupCallerLifetimeContext);
   const initialIdentity = JSON.stringify(initial);
-  const standalone = useMemo(() => standaloneSpaceSetupLifetime(), [initialIdentity, transport, boardChoices]);
+  const standalone = useMemo(() => standaloneSpaceSetupLifetime(), [initialIdentity, transport]);
   const caller = inherited ?? standalone;
   return (
     <AuthoringDepartureProvider
@@ -201,13 +187,7 @@ export function SpaceSetupForm({
         pending: m.space_setup_leave_pending(),
       }}
     >
-      <SpaceSetupFormVisit
-        initial={initial}
-        transport={transport}
-        boardChoices={boardChoices}
-        boardSetup={boardSetup}
-        caller={caller}
-      />
+      <SpaceSetupFormVisit initial={initial} transport={transport} caller={caller} />
     </AuthoringDepartureProvider>
   );
 }
@@ -215,8 +195,6 @@ export function SpaceSetupForm({
 function SpaceSetupFormVisit({
   initial,
   transport,
-  boardChoices = unavailableBoardChoiceSource,
-  boardSetup = true,
   caller,
 }: SpaceSetupFormProps & { caller: SpaceSetupCallerLifetime }) {
   const callerRevision = useSyncExternalStore(caller.subscribe, caller.snapshot, caller.snapshot);
@@ -227,7 +205,6 @@ function SpaceSetupFormVisit({
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(initial.kind === 'ready');
   const [managesExistingRealm, setManagesExistingRealm] = useState(initial.kind === 'ready' && initial.realm !== null);
-  const showBoardSetup = managesExistingRealm && boardSetup;
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [pending, setPending] = useState<SetupCommand | null>(null);
   const [step, setStep] = useState(0);
@@ -241,8 +218,6 @@ function SpaceSetupFormVisit({
   const focusIntent = useRef<StepFocusIntent | null>(null);
   const focusingHeading = useRef(false);
   const [focusCommit, setFocusCommit] = useState(0);
-  const [boardId, setBoardId] = useState<string | null>(null);
-  const [acceptedBoard, setAcceptedBoard] = useState<Extract<SetupCommand, { step: 'board' }> | null>(null);
   const [contextReferenceBaseline, setContextReferenceBaseline] = useState(snapshot.realm?.contextId ?? '');
   const [spaceTitle, setSpaceTitle] = useState(snapshot.space?.title ?? '');
   const [spaceSummary, setSpaceSummary] = useState(snapshot.space?.summary ?? '');
@@ -269,19 +244,6 @@ function SpaceSetupFormVisit({
   useCallerLayoutEffect(() => {
     void contextPicker.current(snapshot.realm?.contextId ?? null, snapshot.realm?.head);
   }, [contextPicker, snapshot.realm?.contextId, snapshot.realm?.head]);
-  const [schemeSelection, setSchemeSelection] = useState<{
-    source: BoardChoiceSource;
-    choice: SetupChoice;
-  } | null>(null);
-  const scheme = schemeSelection && schemeSelection.source === boardChoices ? schemeSelection.choice : null;
-  const [conceptSelection, setConceptSelection] = useState<
-    (BoardConceptSelection & { source: BoardChoiceSource }) | null
-  >(null);
-  const currentConceptSelection = conceptSelection?.source === boardChoices ? conceptSelection : null;
-  const [conceptCleared, setConceptCleared] = useState(false);
-  const [boardTitle, setBoardTitle] = useState('');
-  const [boardVisibility, setBoardVisibility] = useState<'published' | 'protected' | 'draft'>('published');
-  const [purpose, setPurpose] = useState<'discussion' | 'reviews'>('discussion');
   const callerCurrent = caller.current();
   const callerRetired = caller.isRetired();
   const readReady = caller.binding.readReady ?? caller.binding.ready;
@@ -336,7 +298,6 @@ function SpaceSetupFormVisit({
   }, [caller, callerRevision, focusCommit, step]);
   const { space, realm, permitted } = snapshot;
   const launchedRealm = managesExistingRealm ? null : realm;
-  const concept = currentBoardConcept(currentConceptSelection, realm?.schemeId ?? null)?.choice ?? null;
   // Each resource snapshot is its accepted baseline; another step's success cannot consume these local fields.
   const changed =
     (!space && (spaceTitle !== '' || spaceSummary !== '')) ||
@@ -345,12 +306,7 @@ function SpaceSetupFormVisit({
     realmSummary !== (realm?.summary ?? '') ||
     visibility !== (realm?.visibility ?? 'public') ||
     (contextState.selected !== null && contextState.selected.id !== (realm?.contextId ?? null)) ||
-    (!contextState.selected && contextState.reference !== contextReferenceBaseline) ||
-    (scheme !== null && scheme.id !== (realm?.schemeId ?? null)) ||
-    (concept?.id ?? null) !== (acceptedBoard?.conceptId ?? null) ||
-    boardTitle !== (acceptedBoard?.title ?? '') ||
-    boardVisibility !== (acceptedBoard?.visibility ?? 'published') ||
-    purpose !== (acceptedBoard?.purpose ?? 'discussion');
+    (!contextState.selected && contextState.reference !== contextReferenceBaseline);
   const departure = useAuthoringDeparture(
     callerCurrent && loaded && (changed || pending !== null),
     pending !== null,
@@ -363,11 +319,6 @@ function SpaceSetupFormVisit({
       visibility,
       contextState.reference,
       contextState.selected?.id,
-      scheme?.id,
-      concept?.id,
-      boardTitle,
-      boardVisibility,
-      purpose,
       pending?.key,
       callerRevision,
     ]),
@@ -380,22 +331,6 @@ function SpaceSetupFormVisit({
       stop();
     };
   }, [caller, departure.release]);
-  useEffect(() => {
-    if (conceptSelection?.source === boardChoices && !currentBoardConcept(conceptSelection, realm?.schemeId ?? null)) {
-      setConceptSelection(null);
-      setConceptCleared(true);
-    }
-  }, [conceptSelection, boardChoices, realm?.schemeId]);
-  const previousBoardChoices = useRef(boardChoices);
-  useEffect(() => {
-    if (previousBoardChoices.current !== boardChoices) {
-      previousBoardChoices.current = boardChoices;
-      setSchemeSelection(null);
-      setConceptSelection(null);
-      setConceptCleared(false);
-    }
-  }, [boardChoices]);
-
   const observedTicket = useRef(caller.ticket());
   useEffect(() => {
     const ticket = caller.ticket();
@@ -461,8 +396,7 @@ function SpaceSetupFormVisit({
       activation &&
       activation.generation === focusGeneration.current &&
       activation.pointer === pointerGeneration.current &&
-      command.step !== 'space' &&
-      command.step !== 'board'
+      command.step !== 'space'
         ? { ...activation, ticket, operation: request, step: null }
         : null;
     inFlight.current = true;
@@ -498,10 +432,6 @@ function SpaceSetupFormVisit({
           return;
         }
       }
-      if (result.kind === 'board' && command.step === 'board') {
-        setBoardId(result.id);
-        setAcceptedBoard(command);
-      }
       // A failed refresh must never discard the command's returned identity.
       setNeedsRefresh(true);
       const current = await transport.read(spaceId);
@@ -512,9 +442,6 @@ function SpaceSetupFormVisit({
         const intent = focusIntent.current;
         const handoff = intent && intent.step === null && currentFocusIntent(intent) ? intent : undefined;
         if (command.step === 'address') advance(1, handoff?.source, handoff);
-        if (showBoardSetup && (command.step === 'realm' || command.step === 'settings'))
-          advance(2, handoff?.source, handoff);
-        if (showBoardSetup && command.step === 'scheme') advance(3, handoff?.source, handoff);
       } else {
         focusGeneration.current++;
         focusIntent.current = null;
@@ -535,20 +462,10 @@ function SpaceSetupFormVisit({
     }
   }
   const steps = [m.space_setup_identity(), m.space_setup_realm()];
-  if (showBoardSetup) steps.push(m.space_setup_scheme(), m.space_setup_board());
-  const icons = [MapPin, Users, LayoutList, MessageSquare];
-  const completed = [Boolean(space?.address), Boolean(realm), Boolean(realm?.schemeId), Boolean(boardId)];
-  const reachable = [true, Boolean(space?.address), Boolean(realm), Boolean(realm?.schemeId)];
-  const canEdit =
-    step === 0
-      ? !space || permitted.address
-      : step === 1
-        ? realm
-          ? permitted.settings
-          : permitted.address
-        : step === 2
-          ? permitted.scheme
-          : permitted.board;
+  const icons = [MapPin, Users];
+  const completed = [Boolean(space?.address), Boolean(realm)];
+  const reachable = [true, Boolean(space?.address)];
+  const canEdit = step === 0 ? !space || permitted.address : realm ? permitted.settings : permitted.address;
   const titleId = useId();
   function advance(next: number, source?: HTMLElement, carried?: StepFocusIntent) {
     const generation = ++focusGeneration.current;
@@ -580,13 +497,9 @@ function SpaceSetupFormVisit({
       ? space
         ? m.space_setup_save_address()
         : m.space_setup_create_space()
-      : step === 1
-        ? realm
-          ? m.space_setup_save_settings()
-          : m.space_setup_create_realm()
-        : step === 2
-          ? m.space_setup_save_scheme()
-          : m.space_setup_create_board();
+      : realm
+        ? m.space_setup_save_settings()
+        : m.space_setup_create_realm();
   function submitStep(event: React.FormEvent) {
     event.preventDefault();
     if (!canEdit || locked || !commandReady || launchedRealm) return;
@@ -617,36 +530,15 @@ function SpaceSetupFormVisit({
               contextId: context.id,
             },
       );
-    } else if (showBoardSetup && step === 2 && realm && scheme) {
-      void submit({ step: 'scheme', realmId: realm.id, head: realm.head, schemeId: scheme.id });
-    } else if (showBoardSetup && step === 3 && realm?.schemeId && concept && !boardId) {
-      void submit({
-        step: 'board',
-        realmId: realm.id,
-        conceptId: concept.id,
-        title: boardTitle,
-        visibility: boardVisibility,
-        purpose,
-      });
     }
   }
-  const choiceMissing = (step === 1 && !context) || (step === 2 && !scheme) || (step === 3 && !concept);
+  const choiceMissing = step === 1 && !context;
   const savedContextLabel = realm?.contextId
     ? context?.id === realm.contextId
       ? context.label
       : contextState.current?.choice?.id === realm.contextId
         ? contextState.current.choice.label
         : m.space_setup_details_name_unavailable()
-    : m.space_setup_not_saved();
-  const savedSchemeLabel = realm?.schemeId
-    ? scheme?.id === realm.schemeId
-      ? scheme.label
-      : m.space_setup_details_name_unavailable()
-    : m.space_setup_not_saved();
-  const savedConceptLabel = acceptedBoard
-    ? concept?.id === acceptedBoard.conceptId
-      ? concept.label
-      : m.space_setup_details_name_unavailable()
     : m.space_setup_not_saved();
   if (callerRetired)
     return (
@@ -664,7 +556,7 @@ function SpaceSetupFormVisit({
         <>
           <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">{m.space_setup_journey_intro()}</p>
           <nav aria-label={m.space_setup_steps()}>
-            <ol className={`grid grid-cols-2 gap-2 [&>li]:min-w-0 ${showBoardSetup ? 'sm:grid-cols-4' : ''}`}>
+            <ol className="grid grid-cols-2 gap-2 [&>li]:min-w-0">
               {steps.map((label, index) => {
                 const Icon = icons[index] ?? MapPin;
                 return (
@@ -673,7 +565,7 @@ function SpaceSetupFormVisit({
                       type="button"
                       size="sm"
                       variant={index === step ? 'secondary' : 'outline'}
-                      disabled={!reachable[index] || locked || paused || Boolean(boardId)}
+                      disabled={!reachable[index] || locked || paused}
                       aria-current={index === step ? 'step' : undefined}
                       onClick={(event) => advance(index, event.detail === 0 ? event.currentTarget : undefined)}
                       className="h-auto min-h-6 w-full min-w-0 justify-start gap-3 whitespace-normal text-start"
@@ -735,12 +627,6 @@ function SpaceSetupFormVisit({
                 <dt className="text-muted-foreground">{m.space_setup_context_label()}</dt>
                 <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedContextLabel}</dd>
               </div>
-              {showBoardSetup ? (
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground">{m.space_setup_scheme_label()}</dt>
-                  <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedSchemeLabel}</dd>
-                </div>
-              ) : null}
             </dl>
             {!launchedRealm ? (
               <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
@@ -772,25 +658,16 @@ function SpaceSetupFormVisit({
               id={titleId}
               className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] outline-none"
             >
-              {launchedRealm?.title ??
-                (boardId ? m.space_setup_complete() : paused ? m.space_setup_paused() : steps[step])}
+              {launchedRealm?.title ?? (paused ? m.space_setup_paused() : steps[step])}
             </h2>
             <div className="text-sm leading-relaxed text-muted-foreground">
-              {launchedRealm ? null : boardId ? (
-                <p>{m.space_setup_created_hint()}</p>
-              ) : paused ? (
+              {launchedRealm ? null : paused ? (
                 <p>{m.space_setup_paused_hint()}</p>
               ) : step === 0 ? (
                 <SetupDetails>{m.space_setup_identity_hint()}</SetupDetails>
-              ) : step === 1 ? (
-                managesExistingRealm ? (
-                  <SetupDetails>{m.space_setup_realm_hint()}</SetupDetails>
-                ) : null
-              ) : step === 2 ? (
-                <p>{m.space_setup_scheme_hint()}</p>
-              ) : (
-                <p>{m.space_setup_board_hint()}</p>
-              )}
+              ) : managesExistingRealm ? (
+                <SetupDetails>{m.space_setup_realm_hint()}</SetupDetails>
+              ) : null}
             </div>
           </div>
           {problem ? (
@@ -822,86 +699,10 @@ function SpaceSetupFormVisit({
                 <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
               </Link>
             </ListRowControl>
-          ) : boardId ? (
-            <div role="status" className="space-y-4">
-              <ContentItemFrame
-                className="min-w-0 space-y-4 py-3 [overflow-wrap:anywhere] sm:py-4"
-                aria-label={m.space_setup_complete()}
-              >
-                <ContentItemHeading level={3} className="break-words text-xl font-semibold leading-snug">
-                  {acceptedBoard?.title ?? boardTitle}
-                </ContentItemHeading>
-                <dl className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_space()}</dt>
-                    <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">
-                      {space?.title || m.space_setup_details_name_unavailable()}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_address()}</dt>
-                    <dd className="mt-1 min-w-0 break-all font-medium">
-                      {space?.address ? `/spaces/${space.address}` : m.space_setup_details_name_unavailable()}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_realm()}</dt>
-                    <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">
-                      {realm?.title || m.space_setup_details_name_unavailable()}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_context_label()}</dt>
-                    <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedContextLabel}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_scheme_label()}</dt>
-                    <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedSchemeLabel}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_concept_label()}</dt>
-                    <dd className="mt-1 min-w-0 font-medium [overflow-wrap:anywhere]">{savedConceptLabel}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_visibility()}</dt>
-                    <dd className="mt-1 font-medium">
-                      {(acceptedBoard?.visibility ?? boardVisibility) === 'published'
-                        ? m.space_setup_public()
-                        : (acceptedBoard?.visibility ?? boardVisibility) === 'protected'
-                          ? m.space_setup_protected()
-                          : m.space_setup_draft()}
-                    </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.space_setup_purpose()}</dt>
-                    <dd className="mt-1 font-medium">
-                      {(acceptedBoard?.purpose ?? purpose) === 'discussion'
-                        ? m.realm_board_purpose_discussion()
-                        : m.realm_board_purpose_reviews()}
-                    </dd>
-                  </div>
-                </dl>
-                <ListRowControl className="flex min-w-0 flex-wrap gap-2" data-content-item-slot="actions">
-                  <Link
-                    to="/audiences/$id"
-                    params={{ id: boardId }}
-                    className="inline-flex max-w-full flex-wrap items-center gap-2 text-primary underline underline-offset-4"
-                  >
-                    {m.space_setup_open_board()}
-                    <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                  </Link>
-                </ListRowControl>
-              </ContentItemFrame>
-            </div>
           ) : paused ? (
             <Button onClick={() => setPaused(false)}>{m.space_setup_resume()}</Button>
           ) : (
             <form className="space-y-6" onSubmit={submitStep}>
-              {conceptCleared && (step === 2 || step === 3) ? (
-                <p role="status" className="text-sm leading-relaxed text-muted-foreground">
-                  {m.space_setup_board_choice_scheme_changed()}
-                </p>
-              ) : null}
               <fieldset disabled={locked || !loaded || !canEdit} className="min-w-0 space-y-5">
                 {step === 0 ? (
                   space ? (
@@ -944,7 +745,7 @@ function SpaceSetupFormVisit({
                       />
                     </>
                   )
-                ) : step === 1 ? (
+                ) : (
                   <>
                     <TextField
                       label={m.space_setup_title()}
@@ -980,69 +781,6 @@ function SpaceSetupFormVisit({
                     <SetupContextPickerField picker={contextPicker} disabled={locked || !loaded || !canEdit} />
                     <p className="text-sm leading-relaxed text-muted-foreground">{m.space_setup_authority()}</p>
                   </>
-                ) : step === 2 ? (
-                  <SetupBoardPicker
-                    kind="scheme"
-                    source={boardChoices}
-                    value={scheme}
-                    onChange={(choice) => {
-                      setSchemeSelection(choice ? { source: boardChoices, choice } : null);
-                      if (currentConceptSelection && choice?.id !== currentConceptSelection.schemeId) {
-                        setConceptSelection(null);
-                        setConceptCleared(true);
-                      }
-                    }}
-                    disabled={locked}
-                  />
-                ) : (
-                  <>
-                    <TextField
-                      label={m.space_setup_title()}
-                      value={boardTitle}
-                      onChange={setBoardTitle}
-                      disabled={!commandReady}
-                      description={m.space_setup_board_title_hint()}
-                    />
-                    <SetupBoardPicker
-                      kind="concept"
-                      schemeId={realm?.schemeId ?? ''}
-                      source={boardChoices}
-                      value={concept}
-                      onChange={(choice) => {
-                        setConceptSelection(
-                          choice && realm?.schemeId ? { source: boardChoices, schemeId: realm.schemeId, choice } : null,
-                        );
-                        setConceptCleared(false);
-                      }}
-                      disabled={locked}
-                    />
-                    <SelectField
-                      label={m.space_setup_visibility()}
-                      value={boardVisibility}
-                      disabled={!commandReady}
-                      options={[
-                        { value: 'published', label: m.space_setup_public() },
-                        { value: 'protected', label: m.space_setup_protected() },
-                        { value: 'draft', label: m.space_setup_draft() },
-                      ]}
-                      onChange={(value) => {
-                        if (value === 'published' || value === 'protected' || value === 'draft')
-                          setBoardVisibility(value);
-                      }}
-                    />
-                    <SelectField
-                      label={m.space_setup_purpose()}
-                      value={purpose}
-                      disabled={!commandReady}
-                      options={[
-                        { value: 'discussion', label: m.realm_board_purpose_discussion() },
-                        { value: 'reviews', label: m.realm_board_purpose_reviews() },
-                      ]}
-                      onChange={(value) => {
-                        if (value === 'discussion' || value === 'reviews') setPurpose(value);
-                      }}
-                    />
-                  </>
                 )}
               </fieldset>
               {!canEdit && loaded && !problem ? (
@@ -1075,17 +813,8 @@ function SpaceSetupFormVisit({
                     {m.editor_cancel()}
                   </Button>
                 </div>
-                {step < steps.length - 1 &&
-                completed[step] &&
-                (step === 0
-                  ? address === space?.address
-                  : step === 1
-                    ? !context &&
-                      realmTitle === realm?.title &&
-                      realmSummary === realm?.summary &&
-                      visibility === realm?.visibility
-                    : !scheme) ? (
-                  nextButton(step + 1)
+                {step === 0 && completed[0] && address === space?.address ? (
+                  nextButton(1)
                 ) : (
                   <Button type="submit" disabled={locked || !loaded || !canEdit || !commandReady || choiceMissing}>
                     {primaryLabel}

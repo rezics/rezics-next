@@ -37,7 +37,7 @@ export const littlePrinceSpace = {
 } satisfies NativeRealmHomePage['space'];
 
 const board = boardRecording.board;
-const thread = threadRecording.thread as ReadingPageResponse['thread'];
+const thread = { ...threadRecording.thread, placeId: littlePrinceRealm.realmId } as ReadingPageResponse['thread'];
 export const littlePrinceWork = workRecording.subject;
 const boards = {
   items: [
@@ -66,7 +66,7 @@ const boards = {
     },
   ],
   next: null,
-} satisfies NativeRealmHomePage['boards'];
+} as const;
 
 function summary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(littlePrinceWork.labels, languages))[0] ?? [
@@ -121,7 +121,7 @@ function home(languages: readonly string[]): NativeRealmHomePage {
       rules: { state: 'none', value: null },
       members: { state: 'unknown', count: null, version: null },
     },
-    boards,
+    discussions: { state: 'current', complete: true, pinRevision: '0', threads: boards.items[0].recent.threads.map((row) => ({ ...row, pinned: false })) },
     publications: publications(languages),
     viewer: { state: 'anonymous' },
     actions: { state: 'sign-in' },

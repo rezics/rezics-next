@@ -3,7 +3,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadLocation } from './thread-href';
 
-export function ThreadPageError({ threadId, boardReturn }: { threadId: string; boardReturn?: string | undefined }) {
+export function ThreadPageError({ threadId, placeReturn }: { threadId: string; placeReturn?: string | undefined }) {
   return (
     <section className="min-w-0 space-y-4 p-4" role="alert">
       <h1>{m.error_heading()}</h1>
@@ -13,7 +13,7 @@ export function ThreadPageError({ threadId, boardReturn }: { threadId: string; b
           variant: 'outline',
           className: 'h-auto min-h-7 max-w-full whitespace-normal',
         })}
-        href={threadLocation(getLocale(), { id: threadId }, undefined, undefined, undefined, boardReturn)}
+        href={threadLocation(getLocale(), { id: threadId }, undefined, undefined, undefined, placeReturn)}
       >
         {m.thread_page_restart()}
       </a>

@@ -30,9 +30,6 @@ export type NoticeTarget = Readonly<{
     subjectId?: string;
 }>;
 export type NoticeOpenAction = Readonly<{
-    kind: 'board';
-    boardId: string;
-}> | Readonly<{
     kind: 'thread';
     threadId: string;
 }> | Readonly<{

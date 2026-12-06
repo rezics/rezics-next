@@ -57,7 +57,7 @@ function withheldItems(): ResolvedInboxPage['items'] {
   };
   return [
     { ...base, id: 'thread-watch-hidden', kind: 'thread_watch' },
-    { ...base, id: 'board-watch-hidden', kind: 'board_activity' },
+    { ...base, id: 'board-watch-hidden', kind: 'publication_activity' },
   ];
 }
 
@@ -67,7 +67,7 @@ async function mixedWatchPlay({ canvasElement }: { canvasElement: HTMLElement })
   const rows = within(list).getAllByRole('listitem');
   await expect(rows).toHaveLength(4);
   await expect(within(list).getByText(m.inbox_kind_thread_activity())).toBeVisible();
-  await expect(within(list).getByText(m.inbox_kind_board_activity())).toBeVisible();
+  await expect(within(list).getByText(m.inbox_kind_publication_activity())).toBeVisible();
   await expect(within(list).getByText(m.inbox_actor_unknown())).toBeVisible();
   await expect(within(list).getByText(m.inbox_actor_moderation())).toBeVisible();
   await expect(within(list).getByRole('link', { name: 'A new post on a thread you watch' })).toHaveAttribute(

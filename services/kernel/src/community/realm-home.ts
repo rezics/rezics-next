@@ -6,8 +6,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import {
   deadlineClient,
   accessCheck,
-  createRealmHomeBoardObservationReader,
-  realmHomeBoardResponse,
+  createRealmHomeDiscussionObservationReader,
 } from './domain-ports.ts';
 import {
   AccessUnavailableError,
@@ -26,7 +25,7 @@ import {
   communityPresentationResponse,
   type CommunityPresentation,
 } from '../content/community-presentation-model.ts';
-import { RealmHomeBoardPageSchema, type RealmHomeBoardPage } from '../content/realm-board-home.ts';
+import { RealmCommunityRecentSchema, type RealmCommunityRecent } from '../content/realm-community.ts';
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
 import { readRealm } from './realm-read.ts';
 import { type RealmDependencies, type RealmView } from './realm.ts';
@@ -64,7 +63,7 @@ export type RealmHomePage = Readonly<{
   realm: RealmView;
   space: Space;
   presentation: RealmHomePresentation;
-  boards: RealmHomeBoardPage;
+  discussions: RealmCommunityRecent | { state: 'unavailable' };
   publications: RealmHomePublicationPage;
   viewer: RealmHomeViewer;
   actions: RealmHomeActions;
@@ -151,7 +150,7 @@ export function RealmHomePageSchema() {
         realm: RealmSchema(),
         space: SpaceSchema,
         presentation: RealmHomePresentationSchema(),
-        boards: RealmHomeBoardPageSchema(),
+        discussions: t.Union([RealmCommunityRecentSchema(), t.Object({ state: t.Literal('unavailable') }, closed)]),
         publications: RealmHomePublicationPageSchema(),
         viewer: t.Union([t.Object({ state: t.Literal('anonymous') }, closed), currentViewer]),
         actions: t.Union([t.Object({ state: t.Literal('sign-in') }, closed), realmViewerActionsSchema]),
@@ -215,7 +214,7 @@ async function observeContainer(deps: RealmHomeDependencies, realmId: string, co
  * keep their existing routes and reauthorize independently.
  */
 export function createRealmHomeReader(deps: RealmHomeDependencies) {
-  const boards = createRealmHomeBoardObservationReader({
+  const boards = createRealmHomeDiscussionObservationReader({
     ...deps,
     cursorNow: () => deps.clock().getTime(),
     realmParticipation: createRealmParticipationCheck(deps),
@@ -232,7 +231,7 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     if (!container) return null;
     const viewer = await observeViewer({ actor, realmId, deadline: boundContext.deadline });
     if (!viewer) return null;
-    const selectedBoards = await boards(realmId, boundContext, { includeDefaultDiscussion: true });
+    const selectedBoards = await boards(realmId, boundContext);
     const selectedPublications = await publications(realmId, boundContext, boundQuery);
     if (!selectedPublications) return null;
     const presentation = await readRealmHomePresentation(deps, realmId, boundContext);
@@ -291,32 +290,11 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     return {
       ...identity,
       presentation: { ...currentPresentation, ...(readingSchedule === undefined ? {} : { readingSchedule }) },
-      boards: selectedBoards.page,
+      discussions: selectedBoards.recent,
       publications: selectedPublications.page,
       viewer: anonymous ? { state: 'anonymous' } : finalViewer.viewer,
       actions: anonymous ? { state: 'sign-in' } : finalViewer.actions,
     };
-  };
-}
-
-/** Publication continuation stays on its existing mounted reader. This board
- * continuation likewise preserves the original raw cursor and never reads the
- * sibling shelf or community presentation. */
-export function createRealmHomeBoardReader(deps: RealmHomeDependencies) {
-  const boards = createRealmHomeBoardObservationReader({
-    ...deps,
-    cursorNow: () => deps.clock().getTime(),
-    realmParticipation: createRealmParticipationCheck(deps),
-  });
-  return async (realmId: string, context: ReadContext, query: { cursor?: string } = {}) => {
-    requireAccessDeadline(context.deadline);
-    const container = await observeContainer(deps, realmId, context);
-    if (!container) return null;
-    const selected = await boards(realmId, context, query);
-    if (!(await selected.current())) throw new AccessUnavailableError('contention');
-    if (!(await container.current())) return null;
-    requireAccessDeadline(context.deadline);
-    return selected.page;
   };
 }
 
@@ -336,7 +314,9 @@ export function realmHomeResponse(page: RealmHomePage): Static<ReturnType<typeof
       ...withoutJoin,
       ...(readingSchedule === undefined ? {} : { readingSchedule: readingSchedule ? [...readingSchedule] : null }),
     },
-    boards: realmHomeBoardResponse(page.boards),
+    discussions: page.discussions.state === 'current'
+      ? { ...page.discussions, threads: [...page.discussions.threads] }
+      : page.discussions,
     publications: realmHomePublicationResponse(page.publications),
     viewer: page.viewer,
     actions: page.actions,
@@ -368,7 +348,6 @@ export function publishedRealm(value: RealmView) {
     state: 'active' as const,
     visibility: value.visibility as 'public' | 'protected',
     contextId: value.contextId,
-    boardSchemeId: value.boardSchemeId,
     ownershipState: value.ownershipState,
     orphanedAt: value.orphanedAt,
     claimEligibleAt: value.claimEligibleAt,

@@ -7,7 +7,6 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
 import { pageHead, type HeadContext } from '../shell/head';
 import { validatePublicOrigin } from '../shell/origin';
-import { boardAtomLink } from './board-atom';
 import type { BoardRealm } from './board-context';
 import { subjectTitle, type ThreadSubject } from './subjects';
 import { threadHref, threadTitle } from './thread-href';
@@ -44,11 +43,7 @@ export type ThreadHeadPage = {
   subjects: ThreadSubject[];
 };
 
-export type BoardHeadPage = {
-  indexable: boolean;
-  board: { id: string; title?: string | null; visibility: string; availability: string };
-  realm?: BoardRealm;
-};
+;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -157,9 +152,6 @@ export function threadPageHead(page: ThreadHeadPage) {
   });
   const crumbs = [
     ...(page.realm ? [{ name: page.realm.title, path: `/realms/${encodeURIComponent(page.realm.id)}` }] : []),
-    ...(page.board
-      ? [{ name: page.board.title || m.threads_untitled(), path: `/audiences/${encodeURIComponent(page.board.id)}` }]
-      : []),
     { name: title, path },
   ];
   const image = cardImage(page.subjects, page.thread.subjectIds[0], title);
@@ -193,41 +185,4 @@ export function threadPageHead(page: ThreadHeadPage) {
     },
     context,
   );
-}
-
-export function boardPageHead(page: BoardHeadPage) {
-  const locale = getLocale();
-  const title = page.board.title || m.threads_untitled();
-  const path = `/audiences/${encodeURIComponent(page.board.id)}`;
-  const context = contextFor(path);
-  const description = page.realm
-    ? m.board_meta_description_realm({ title, realm: page.realm.title })
-    : m.board_meta_description({ title });
-  if (!context) return { meta: [{ title }] };
-  const crumbs = [
-    ...(page.realm ? [{ name: page.realm.title, path: `/realms/${encodeURIComponent(page.realm.id)}` }] : []),
-    { name: title, path },
-  ];
-  const head = pageHead(
-    {
-      title,
-      description,
-      ...(page.indexable ? {} : { robots: 'noindex, follow' }),
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@graph': [
-          {
-            '@type': 'CollectionPage',
-            name: title,
-            description,
-            url: `${context.origin}/${locale}${path}`,
-          },
-          breadcrumb(crumbs, context.origin, locale),
-        ],
-      },
-    },
-    context,
-  );
-  const atom = boardAtomLink(page.board, context.origin);
-  return atom ? { ...head, links: [atom] } : head;
 }

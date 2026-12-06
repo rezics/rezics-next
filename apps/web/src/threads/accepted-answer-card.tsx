@@ -1,6 +1,5 @@
-import { useId, type MouseEventHandler, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
-import { admittedBoardReturn } from './board-navigation';
 import { exactRevisionHref } from './exact-revision-href';
 import type { AcceptedAnswerPreview } from './thread-page';
 
@@ -18,21 +17,15 @@ const copy: Readonly<Record<string, typeof english>> = {
 export function AcceptedAnswerCard({
   answer,
   locale,
-  boardReturn,
   action,
-  onOpen,
 }: {
   answer: AcceptedAnswerPreview;
   locale: string;
-  boardReturn?: string;
   action?: ReactNode;
-  onOpen?: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const headingId = useId();
   const labels = copy[locale] ?? english;
-  const origin = admittedBoardReturn(boardReturn);
-  const exactHref = exactRevisionHref(answer, locale);
-  const href = origin ? `${exactHref}?boardReturn=${encodeURIComponent(origin)}` : exactHref;
+  const href = exactRevisionHref(answer, locale);
   return (
     <aside
       aria-labelledby={headingId}
@@ -48,7 +41,7 @@ export function AcceptedAnswerCard({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a href={href} onClick={onOpen} className="text-sm font-medium underline underline-offset-4">
+        <a href={href} className="text-sm font-medium underline underline-offset-4">
           {labels.open}
         </a>
         {action}

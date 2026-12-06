@@ -4,7 +4,6 @@ import { m } from '../../paraglide/messages.js';
 import { SignInPrompt } from '../write-prompts';
 import type { BoardOpeningReactionOrigin } from '../board-opening';
 import type { BoardWatchNative } from './contract';
-import { boardWatchNative } from './native';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';
 
 export type BoardWatchSession = Readonly<{
@@ -18,7 +17,7 @@ export type BoardWatchControlProps = Readonly<{
   returnTo: string;
   session: BoardWatchSession;
   authority: Pick<BoardOpeningReactionOrigin, 'key' | 'isCurrent'>;
-  native?: BoardWatchNative;
+  native: BoardWatchNative;
 }>;
 
 const actionClass =
@@ -40,13 +39,13 @@ function SignedInBoardWatchControl({
   accountId,
   csrfToken,
   authority,
-  native = boardWatchNative,
+  native,
 }: {
   boardId: string;
   accountId: string;
   csrfToken: string;
   authority: BoardWatchControlProps['authority'];
-  native?: BoardWatchNative;
+  native: BoardWatchNative;
 }) {
   const value: BoardWatchVisitBinding = {
     boardId,
@@ -180,7 +179,7 @@ export function BoardWatchControl(props: BoardWatchControlProps) {
       accountId={props.session.subject}
       csrfToken={props.session.csrfToken}
       authority={props.authority}
-      {...(props.native === undefined ? {} : { native: props.native })}
+      native={props.native}
     />
   );
 }

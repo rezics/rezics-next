@@ -6,7 +6,7 @@ export declare const NOTICE_WRITE_LIMIT = 100;
 export declare const NOTICE_PAGE_SIZE = 1000;
 export declare const NOTICE_RETENTION_DAYS = 180;
 export declare const NOTICE_RETENTION_MS: number;
-declare const NOTICE_KINDS: readonly ['reply', 'mention', 'thread_watch', 'board_activity', 'geo_subscription', 'moderation_decision'];
+declare const NOTICE_KINDS: readonly ['reply', 'mention', 'thread_watch', 'publication_activity', 'geo_subscription', 'moderation_decision'];
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 type OptionalNoticeKind = Exclude<NoticeKind, 'moderation_decision'>;
 export type NoticeInput = Readonly<{

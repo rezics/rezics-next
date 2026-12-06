@@ -52,7 +52,7 @@ export function communityThread(
     authorId: communityAuthor.id,
     kind,
     placeId: PAGE_GLOBAL_CONTEXT,
-    audienceId: boardId,
+
     boardId,
     title:
       kind === 'review'
@@ -191,44 +191,20 @@ export function communityThreadPage(
     next,
     reactionsAsOf: { epoch: 1, position: '1' },
     context,
-    entry: entry ?? { state: 'not_selected', request: { subjectId: subject.id, placeId: place, kind } },
+    entry: entry ?? { state: 'unavailable', request: { subjectId: subject.id, placeId: place, kind } },
   };
 }
 
-type Board = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['audiences']>['get']>>['data']>['board'];
-export function communityBoard(kind: CommunityKind): Board {
-  return {
-    id: id(kind === 'review' ? '80' : '90'),
-    realmId: null,
-    community: null,
-    route: 1,
-    title: kind === 'review' ? 'Public book reviews' : 'Public book discussions',
-    purpose: kind === 'review' ? 'reviews' : 'discussion',
-    visibility: 'published',
-    availability: 'available',
-    securityRevision: '1',
-    createdAt: '2026-10-24T00:00:00.000Z',
-  };
-}
-
-/** Selected Board is independent of any readable card's boardId. */
 export function communityCurrentEntry(
   kind: CommunityKind,
   subject: { id: string; label: string },
   place = GLOBAL,
   createThread: 'allowed' | 'denied' | 'sign-in' | 'unavailable' = 'allowed',
 ) {
-  const boardId = id(kind === 'review' ? '70' : '71');
   return {
     state: 'current' as const,
-    request: { subjectId: subject.id, placeId: place, kind, selectedBoardId: boardId },
-    board: {
-      id: boardId,
-      title: kind === 'review' ? 'Public book reviews' : 'Public book discussions',
-      purpose: kind === 'review' ? 'reviews' : 'discussion',
-      availability: 'available' as const,
-      visibility: 'published' as const,
-    },
+    request: { subjectId: subject.id, placeId: place, kind },
+    policy: { title: kind === 'review' ? 'Reviews' : 'Discussions', revision: '1', community: null },
     actions: { createThread },
   };
 }
@@ -242,22 +218,6 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   const cursor = query.get('cursor');
   if (cursor !== null && cursor !== 'community-next') return { status: 400 };
   const place = query.get('place') ?? GLOBAL;
-  const selected = query.get('board');
-  const action = request.headers.has('authorization') ? 'allowed' : 'sign-in';
-  const entry =
-    selected === null
-      ? {
-          state: 'current' as const,
-          request: { subjectId: subject.id, placeId: place, kind },
-          policy: { title: communityBoard(kind).title, community: null, revision: '1' },
-          actions: { createThread: action },
-        }
-      : selected === communityCurrentEntry(kind, subject, place).board.id
-        ? communityCurrentEntry(kind, subject, place, action)
-        : {
-            state: 'concealed' as const,
-            request: { subjectId: subject.id, placeId: place, kind, selectedBoardId: selected },
-          };
   return {
     status: 200,
     ...communityThreadPage(
@@ -266,15 +226,9 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
       [communityThread(kind, cursor !== null, subject)],
       cursor ? null : 'community-next',
       place,
-      entry,
+      communityCurrentEntry(kind, subject, place, request.headers.has('authorization') ? 'allowed' : 'sign-in'),
     ),
   };
-};
-const boardRead: FakeRoute['story'] = ({ match }) => {
-  for (const kind of ['review', 'discussion'] as const) {
-    const board = communityBoard(kind);
-    if (match?.[1] === board.id) return { status: 200, board };
-  }
 };
 /** The shared page renderer receives the same existing story DTOs through composition leaves. */
 const composedPage: FakeRoute['story'] = async ({ request }) => {
@@ -325,5 +279,4 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/threads$/, story: subjectThreads, fixture: subjectThreads },
-  { method: 'GET', path: /^\/v1\/audiences\/([^/]+)$/, story: boardRead, fixture: boardRead },
 ];

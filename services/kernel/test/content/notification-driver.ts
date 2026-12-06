@@ -95,7 +95,7 @@ function threadOf(value: unknown): Thread {
 function noticeOf(value: unknown): Notice {
   const raw = object(value, 'Notification');
   const kind = string(raw.kind, 'notification.kind');
-  if (!['reply', 'mention', 'thread_watch', 'board_activity', 'moderation_decision'].includes(kind))
+  if (!['reply', 'mention', 'thread_watch', 'publication_activity', 'moderation_decision'].includes(kind))
     throw new TypeError('Notification kind is invalid');
   const actorId = raw.actorId;
   if (actorId !== null && typeof actorId !== 'string') throw new TypeError('Notification actorId is invalid');

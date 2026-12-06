@@ -7651,7 +7651,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                             200: {
                                 items: {
                                     id: string;
-                                    kind: "board_activity" | "geo_subscription" | "mention" | "moderation_decision" | "reply" | "thread_watch";
+                                    kind: "geo_subscription" | "mention" | "moderation_decision" | "publication_activity" | "reply" | "thread_watch";
                                     createdAt: string;
                                     actorId: string | null;
                                     threadId: string | null;
@@ -7708,9 +7708,6 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     summary: string;
                                     actions: {
                                         open: {
-                                            kind: "board";
-                                            boardId: string;
-                                        } | {
                                             kind: "thread";
                                             threadId: string;
                                         } | {
@@ -7846,7 +7843,7 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     };
                                     notice: {
                                         id: string;
-                                        kind: "board_activity" | "geo_subscription" | "mention" | "moderation_decision" | "reply" | "thread_watch";
+                                        kind: "geo_subscription" | "mention" | "moderation_decision" | "publication_activity" | "reply" | "thread_watch";
                                         createdAt: string;
                                         actorId: string | null;
                                         threadId: string | null;
@@ -7903,9 +7900,6 @@ export declare function noticeRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         summary: string;
                                         actions: {
                                             open: {
-                                                kind: "board";
-                                                boardId: string;
-                                            } | {
                                                 kind: "thread";
                                                 threadId: string;
                                             } | {

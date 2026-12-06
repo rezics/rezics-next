@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -5,7 +6,7 @@ import { isPlatformClosedError } from './ports/vocabulary';
 import { settingsCommandKeyHeader } from './command-headers';
 import type { SettingsContentFailureReader } from './ports/content';
 
-export type WatchKind = 'thread' | 'board';
+export type WatchKind = 'thread' | 'publication';
 export type WatchAdvice = 'available' | 'denied';
 export type WatchViewer = Readonly<{ state: 'current'; accountId: string }>;
 export type WatchActions = Readonly<{ remove: WatchAdvice }>;
@@ -29,7 +30,7 @@ export type ManagedWatch = Readonly<{
     title: string;
     href: string;
     /** Optional for existing local callers; native available rows always disclose it. */
-    place?: Readonly<{ boardId: string; title: string | null }> | Readonly<{ realmId: string; title: string }> | null;
+    place?: Readonly<{ placeId: string; title: string | null }> | null;
   }> | null;
 }>;
 
@@ -201,26 +202,10 @@ function validNullableTitle(value: unknown): value is string | null {
   return value === null || validTitle(value);
 }
 
-function decodePlace(value: unknown, kind: WatchKind) {
-  if (kind === 'thread') {
-    if (
-      !isRecord(value) ||
-      !exactKeys(value, ['boardId', 'title']) ||
-      !validId(value.boardId) ||
-      !validNullableTitle(value.title)
-    )
-      throw new Error('Invalid native watch place');
-    return { boardId: value.boardId, title: value.title };
-  }
-  if (value === null) return null;
-  if (
-    !isRecord(value) ||
-    !exactKeys(value, ['realmId', 'title']) ||
-    !validId(value.realmId) ||
-    !validTitle(value.title)
-  )
+function decodePlace(value: unknown) {
+  if (!isRecord(value) || !exactKeys(value, ['placeId', 'title']) || !validId(value.placeId) || !validNullableTitle(value.title))
     throw new Error('Invalid native watch place');
-  return { realmId: value.realmId, title: value.title };
+  return { placeId: value.placeId, title: value.title };
 }
 
 function validInstant(value: unknown): value is string {
@@ -304,12 +289,12 @@ export function decodeWatchPage(
       !validNullableTitle(item.title)
     )
       throw new Error('Invalid native watch row');
-    const place = decodePlace(item.place, kind);
+    const place = decodePlace(item.place);
     const title = item.title ?? m.threads_untitled();
     const href =
       kind === 'thread'
         ? threadHref(getLocale(), { id: item.resourceId, title: item.title as string | null })
-        : localizeHref(`/audiences/${encodeURIComponent(item.resourceId)}`);
+        : localizeHref(place.placeId === PAGE_GLOBAL_CONTEXT ? '/discussions' : `/realms/${encodeURIComponent(place.placeId)}`);
     return { ...shared, target: { title, href, place } };
   });
   return { viewer, actions, watches, next: value.next as string | null };

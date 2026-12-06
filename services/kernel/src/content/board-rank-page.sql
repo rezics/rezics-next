@@ -7,7 +7,7 @@ WITH input AS NOT MATERIALIZED (
 SELECT candidate.thread_id, candidate.active_rank,
        to_char(candidate.rank_refreshed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS rank_refreshed_at
 FROM input
-JOIN content.board_thread AS candidate ON candidate.route = input.route AND candidate.board_id = input.board_id
+JOIN content.publication_policy_thread AS candidate ON candidate.route = input.route AND candidate.board_id = input.board_id
 WHERE (NOT input.has_after
        OR candidate.active_rank < input.active_rank
        OR (candidate.active_rank = input.active_rank AND candidate.thread_id > input.thread_id))

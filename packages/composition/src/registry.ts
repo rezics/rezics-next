@@ -39,7 +39,6 @@ export interface PageContext {
   literaryReviewPreview?: boolean;
   context?: SelectedContext;
   /** A supplied Board operand; it selects an entry for the Subject threads reads and grants nothing. */
-  board?: string;
   reviewQuery?: SubjectReviewQuery;
   continuation?: PageContinuation;
   /** The account the page is for, resolved before planning. */
@@ -98,8 +97,7 @@ export type PageRead =
       id: string;
       place: string;
       threadKind: 'discussion' | 'review';
-      board?: string;
-      reviewQuery?: SubjectReviewQuery;
+          reviewQuery?: SubjectReviewQuery;
       limit: number;
       cursor?: string;
     }
@@ -391,7 +389,6 @@ const readSubjectThreads =
           id: page.subject,
           place: page.context?.population.kind === 'realm' ? page.context.population.id : PAGE_GLOBAL_CONTEXT,
           threadKind,
-          ...(page.board === undefined ? {} : { board: page.board }),
           ...(threadKind === 'review' && page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
           limit:
             threadKind === 'review' && page.literaryReviewPreview

@@ -174,7 +174,7 @@ export function workbenchCaseQueueHref(input: WorkbenchCaseSearch | ReportReadIn
   const search = asCaseSearch(input);
   const params = new URLSearchParams({
     queue: search.queue ?? (search.status === 'resolved' ? 'resolved' : 'reports'),
-    ...(!search.container ? { board: search.boardId } : {}),
+    ...(!search.container ? { place: search.boardId } : {}),
     targetKind: search.targetKind,
     order: search.order,
   });

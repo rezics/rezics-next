@@ -271,7 +271,7 @@ export type ReadingPageViewerActionRuntime = Readonly<{
   clock: () => Date;
 }>;
 export type ReadingPageDependencies = ContentReadDependencies &
-  Pick<ContentRuntime, 'acceptedAnswerBoardId'> &
+  Pick<ContentRuntime, 'acceptedAnswerPlaceId'> &
   Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
@@ -438,7 +438,6 @@ function threadWitness(thread: ThreadView) {
     thread.subjectIds,
     thread.boardId,
     thread.placeId,
-    thread.audienceId,
     thread.visibility,
     thread.securityRevision,
     thread.availability,
@@ -1368,7 +1367,7 @@ async function observeReadingPolicy(dependencies: ReadingPageDependencies, threa
   return snapshot(dependencies, thread.boardId, { deadline }, async (client) => {
     const route = routeOf(thread.boardId)!;
     const result = await client.query<{ security_revision: string; realm_id: string | null; visibility: string }>(
-      'SELECT security_revision::text, realm_id, visibility FROM content.board WHERE route=$1 AND board_id=$2',
+      'SELECT security_revision::text, realm_id, visibility FROM content.publication_policy WHERE route=$1 AND board_id=$2',
       [route, thread.boardId],
     );
     return result.rows[0] ?? null;
@@ -1540,7 +1539,7 @@ export async function readContentReadingPage(
     | ({ state: 'current' } & Awaited<ReturnType<typeof readBoardSlowMode>>)
     | { state: 'unavailable'; retryable: true };
   try {
-    slowMode = { state: 'current', ...(await readBoardSlowMode(dependencies, actor, thread.boardId, deadline)) };
+    slowMode = { state: 'current', ...(await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline)) };
   } catch (error) {
     if (classifyUnavailability(error) === undefined && !(error instanceof BoardSlowAdmissionUnavailableError))
       throw error;
@@ -1649,7 +1648,7 @@ export async function readContentReadingPage(
 
   if (slowMode.state === 'current') {
     try {
-      const finalSlowMode = await readBoardSlowMode(dependencies, actor, thread.boardId, deadline);
+      const finalSlowMode = await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline);
       if (slowModeWitness(finalSlowMode) !== slowModeWitness(slowMode))
         slowMode = { state: 'unavailable', retryable: true };
     } catch (error) {

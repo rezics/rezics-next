@@ -9389,7 +9389,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                 state: 'active';
                                 visibility: 'public' | 'protected';
                                 contextId: string;
-                                boardSchemeId: string | null;
                                 ownershipState: "orphaned" | "owned";
                                 orphanedAt: string | null;
                                 claimEligibleAt: string | null;
@@ -9420,7 +9419,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                 state: "active";
                                 visibility: "protected" | "public";
                                 contextId: string;
-                                boardSchemeId: string | null;
                                 ownershipState: "orphaned" | "owned";
                                 orphanedAt: string | null;
                                 claimEligibleAt: string | null;
@@ -9575,7 +9573,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     state: "active";
                                     visibility: "protected" | "public";
                                     contextId: string;
-                                    boardSchemeId: string | null;
                                     ownershipState: "orphaned" | "owned";
                                     orphanedAt: string | null;
                                     claimEligibleAt: string | null;
@@ -9705,7 +9702,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         state: "active";
                                         visibility: "protected" | "public";
                                         contextId: string;
-                                        boardSchemeId: string | null;
                                         ownershipState: "orphaned" | "owned";
                                         orphanedAt: string | null;
                                         claimEligibleAt: string | null;
@@ -9858,19 +9854,103 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                             } | null;
                                         }[] | null;
                                     };
-                                    boards: Readonly<{
-                                        items: readonly (import("../content/model.ts").BoardRecord & {
-                                            recent: import("../content/realm-community.ts").RealmCommunityRecent | {
-                                                state: 'unavailable';
+                                    discussions: {
+                                        state: "current";
+                                        pinRevision: string;
+                                        threads: {
+                                            pinned: boolean;
+                                            actions: {
+                                                reply: "allowed" | "denied" | "sign-in" | "unavailable";
+                                                react: "allowed" | "denied" | "sign-in" | "unavailable";
+                                                share: "available";
                                             };
-                                        })[];
-                                        defaultDiscussion?: import("../content/model.ts").BoardRecord & {
-                                            recent: import("../content/realm-community.ts").RealmCommunityRecent | {
-                                                state: 'unavailable';
+                                            comments: {
+                                                state: "current";
+                                                cohort: "public" | "viewer";
+                                                count: {
+                                                    kind: "exact" | "lower-bound";
+                                                    value: number;
+                                                };
+                                                lastActivityAt: string | null;
+                                                source: {
+                                                    epoch: number;
+                                                    position: string;
+                                                };
+                                            } | {
+                                                state: "unavailable";
                                             };
-                                        };
-                                        next: string | null;
-                                    }>;
+                                            interaction: {
+                                                target: {
+                                                    kind: "thread";
+                                                    id: string;
+                                                };
+                                                counts: {
+                                                    state: "as-of";
+                                                    values: {
+                                                        upvote?: number;
+                                                        downvote?: number;
+                                                        like?: number;
+                                                        love?: number;
+                                                        laugh?: number;
+                                                        insightful?: number;
+                                                        sad?: number;
+                                                    };
+                                                    source: {
+                                                        epoch: number;
+                                                        position: string;
+                                                    };
+                                                } | {
+                                                    state: "unavailable";
+                                                };
+                                                viewer: {
+                                                    state: "current";
+                                                    reaction: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
+                                                } | {
+                                                    state: "not-applicable";
+                                                };
+                                            };
+                                            target: {
+                                                kind: "thread";
+                                                id: string;
+                                                boardId: string;
+                                            };
+                                            thread: Omit<Readonly<{
+                                                id: import("../content/model.ts").ThreadId;
+                                                route: import("../content/model.ts").Route;
+                                                authorId: import("../content/model.ts").ContentId;
+                                                kind: 'discussion' | 'review';
+                                                title: string | null;
+                                                licence: string;
+                                                subjectIds: readonly import("../content/model.ts").ContentId[];
+                                                boardId: import("../content/model.ts").BoardId;
+                                                placeId: import("../content/model.ts").ContentId;
+                                                visibility: import("../content/model.ts").Visibility;
+                                                securityRevision: import("../content/model.ts").SecurityRevision;
+                                                availability: import("../content/model.ts").Availability;
+                                                createdAt: string;
+                                                firstPost: import("../content/model.ts").PostEntry;
+                                            }>, "firstPost"> & Readonly<{
+                                                firstPost: import("../content/reads.ts").PostEntry;
+                                            }> & {
+                                                readonly viewerReaction?: ("downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote") | null;
+                                            } & {
+                                                readonly reactions?: {
+                                                    readonly downvote?: number;
+                                                    readonly insightful?: number;
+                                                    readonly laugh?: number;
+                                                    readonly like?: number;
+                                                    readonly love?: number;
+                                                    readonly sad?: number;
+                                                    readonly upvote?: number;
+                                                };
+                                            } & Readonly<{
+                                                reviewContext?: import("../content/model.ts").FeedReviewContext;
+                                            }>;
+                                        }[];
+                                        complete: boolean;
+                                    } | {
+                                        state: "unavailable";
+                                    };
                                     publications: {
                                         items: {
                                             publication: {
@@ -10067,111 +10147,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
         v1: {
             realms: {
                 ":realmId": {
-                    boardShelf: {
-                        get: {
-                            body: unknown;
-                            params: {
-                                realmId: string;
-                            };
-                            query: {
-                                cursor?: string;
-                            };
-                            headers: unknown;
-                            response: {
-                                200: Readonly<{
-                                    items: readonly (import("../content/model.ts").BoardRecord & {
-                                        recent: import("../content/realm-community.ts").RealmCommunityRecent | {
-                                            state: 'unavailable';
-                                        };
-                                    })[];
-                                    defaultDiscussion?: import("../content/model.ts").BoardRecord & {
-                                        recent: import("../content/realm-community.ts").RealmCommunityRecent | {
-                                            state: 'unavailable';
-                                        };
-                                    };
-                                    next: string | null;
-                                }>;
-                                400: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                401: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                404: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                422: Response | {
-                                    type: 'validation';
-                                    code: 'validation';
-                                    title: 'Validation Error';
-                                    status: 422;
-                                    detail?: string;
-                                    on: string;
-                                    found?: unknown;
-                                    property?: string;
-                                    expected?: unknown;
-                                    errors?: {
-                                        message?: string;
-                                        [key: string]: unknown;
-                                    }[];
-                                };
-                                500: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                };
-                                503: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                            };
-                            error: never;
-                        };
-                    };
-                };
-            };
-        };
-    } & {
-        v1: {
-            realms: {
-                ":realmId": {
                     settings: {
                         get: {
                             body: unknown;
@@ -10193,7 +10168,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         ownershipState: "orphaned" | "owned";
                                         governanceReadOnly: boolean;
                                         canManage: boolean;
-                                        boardSchemeId: string | null;
                                         votes: Record<string, -1 | 1>;
                                         presentation: {
                                             avatarMediaId: string | null;
@@ -10297,15 +10271,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     };
                                     operations: {
                                         update: {
-                                            method: "PATCH" | "POST" | "PUT";
-                                            path: string;
-                                            available: boolean;
-                                            reason: "governance_read_only" | null;
-                                            headers: string[];
-                                            ifMatch: string | null;
-                                            requirements: string[];
-                                        };
-                                        boardScheme: {
                                             method: "PATCH" | "POST" | "PUT";
                                             path: string;
                                             available: boolean;
@@ -11756,7 +11721,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     state: "active";
                                     visibility: "protected" | "public";
                                     contextId: string;
-                                    boardSchemeId: string | null;
                                     ownershipState: "orphaned" | "owned";
                                     orphanedAt: string | null;
                                     claimEligibleAt: string | null;
@@ -11900,180 +11864,6 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                             };
                         };
                         error: never;
-                    };
-                };
-            };
-        };
-    } & {
-        v1: {
-            realms: {
-                ":realmId": {
-                    boardScheme: {
-                        put: {
-                            body: {
-                                schemeId: string;
-                            };
-                            params: {
-                                realmId: string;
-                            };
-                            query: unknown;
-                            headers: {
-                                "idempotency-key": string;
-                                'if-match': string;
-                            };
-                            response: {
-                                200: {
-                                    realm: {
-                                        realmId: string;
-                                        spaceId: string;
-                                        state: "active";
-                                        visibility: "protected" | "public";
-                                        contextId: string;
-                                        boardSchemeId: string | null;
-                                        ownershipState: "orphaned" | "owned";
-                                        orphanedAt: string | null;
-                                        claimEligibleAt: string | null;
-                                        governanceReadOnly: boolean;
-                                        headRevisionId: string;
-                                        createdAt: string;
-                                        creator: string;
-                                        predecessor: string | null;
-                                        title: string;
-                                        summary: string;
-                                        revisionCreatedAt: string;
-                                        author: string;
-                                        votes: {
-                                            upvote?: -1 | 1;
-                                            downvote?: -1 | 1;
-                                            like?: -1 | 1;
-                                            love?: -1 | 1;
-                                            laugh?: -1 | 1;
-                                            insightful?: -1 | 1;
-                                            sad?: -1 | 1;
-                                        };
-                                        presentation: {
-                                            avatarMediaId: string | null;
-                                            bannerMediaId: string | null;
-                                            rules: {
-                                                postId: string;
-                                                revisionId: string;
-                                            } | null;
-                                        };
-                                    };
-                                };
-                                400: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                401: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                403: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                404: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                409: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                412: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                422: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                429: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                                500: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                };
-                                503: Response | {
-                                    type: unknown;
-                                    title: unknown;
-                                    status: number;
-                                    code: unknown;
-                                    retryable: unknown;
-                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                    request_id: string;
-                                    detail: unknown;
-                                    errors: unknown;
-                                };
-                            };
-                            error: never;
-                        };
                     };
                 };
             };

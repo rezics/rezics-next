@@ -669,7 +669,6 @@ export function createNativeFeedPorts(
               (categoryMatches.has(reference.key) &&
                 (original?.firstPost.availability !== 'available' ||
                   thread.placeId !== original.placeId ||
-                  thread.audienceId !== original.audienceId ||
                   thread.firstPost.revisionId !== original.firstPost.revisionId))
             ) {
               concealed.add(reference.key);

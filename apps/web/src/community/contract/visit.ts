@@ -4,7 +4,7 @@ import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import type { CoverCard } from '@rezics/ui/cover-card';
 import type { PublicationPrepare } from '../realm-publication-preparation';
 import type { PublicationSend } from '../publication-subject-picker';
-import type { PublishedSubject, RealmBoard, ShelfPage } from '../space';
+import type { PublishedSubject, ShelfPage } from '../space';
 
 /** Presentation never supplies native admission. These are the existing browser producer's states. */
 export type CommunitySession = BrowserSession;
@@ -13,7 +13,6 @@ export type RealmPublicationCategory = 'characters';
 export type RealmCategoryIdentity = { id: string; key: RealmPublicationCategory };
 
 export type RealmShelfTransport = {
-  boards(input: { cursor?: string; credentialMode: ReadCredentialMode }): Promise<ShelfPage<RealmBoard>>;
   publications(input: {
     cursor?: string;
     credentialMode: ReadCredentialMode;

@@ -186,7 +186,7 @@ export function createRealmSubjectCensus(pool: Pool) {
         realmSubjectRoute(next.board),
         deadline,
         `SELECT realm_id AS realm, visibility='published' AND purpose='discussion' AS public_discussion
-         FROM content.board WHERE route=$1 AND board_id=$2`,
+         FROM content.publication_policy WHERE route=$1 AND board_id=$2`,
         [realmSubjectRoute(next.board), next.board],
       );
       if (!board) return 'unknown';

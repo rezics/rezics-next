@@ -23,7 +23,7 @@ const assessment = v.object({
 
 const row = v.object({
   id,
-  boardId: id,
+  placeId: id,
   postId: id,
   threadId: id,
   revisionId: id,
@@ -42,9 +42,9 @@ const page = v.object({
   viewer: v.object({ markReviewed: v.picklist(['permitted', 'denied']) }),
 });
 
-const input = v.object({ boardId: id, cursor: v.optional(cursor), state: v.optional(reviewState) });
-const reviewInput = v.object({ boardId: id, signalId: id, idempotencyKey: v.string() });
-const reviewReceipt = v.object({ boardId: id, signalId: id, reviewedAt: timestamp });
+const input = v.object({ placeId: id, cursor: v.optional(cursor), state: v.optional(reviewState) });
+const reviewInput = v.object({ placeId: id, signalId: id, idempotencyKey: v.string() });
+const reviewReceipt = v.object({ placeId: id, signalId: id, reviewedAt: timestamp });
 
 export type PublicationSignalsInput = v.InferOutput<typeof input>;
 export type PublicationSignalState = v.InferOutput<typeof reviewState>;
@@ -64,7 +64,7 @@ export function parsePublicationSignalsInput(value: unknown): PublicationSignals
   return v.parse(input, value);
 }
 
-export function publicationSignalsSearch(search: Record<string, unknown>): Omit<PublicationSignalsInput, 'boardId'> {
+export function publicationSignalsSearch(search: Record<string, unknown>): Omit<PublicationSignalsInput, 'placeId'> {
   const position = v.safeParse(cursor, search.cursor);
   const state = v.safeParse(reviewState, search.state);
   return {
@@ -73,16 +73,16 @@ export function publicationSignalsSearch(search: Record<string, unknown>): Omit<
   };
 }
 
-export function publicationSignalsReadKey({ boardId, cursor, state = 'pending' }: PublicationSignalsInput): string {
-  return JSON.stringify(['board-publication-signals', boardId, state, cursor ?? null]);
+export function publicationSignalsReadKey({ placeId, cursor, state = 'pending' }: PublicationSignalsInput): string {
+  return JSON.stringify(['publication-signals', placeId, state, cursor ?? null]);
 }
 
-export function boardPublicationSignalsHref(
-  boardId: string,
+export function publicationSignalsHref(
+  placeId: string,
   cursor?: string,
   state: PublicationSignalState = 'pending',
 ): string {
-  const path = `/audiences/${encodeURIComponent(boardId)}/moderation/signals`;
+  const path = `/moderation/publication-signals/${encodeURIComponent(placeId)}`;
   const search = new URLSearchParams();
   if (state !== 'pending') search.set('state', state);
   if (cursor) search.set('cursor', cursor);
@@ -97,7 +97,7 @@ export function decodePublicationSignalsPage(value: unknown, input: PublicationS
   if (
     queue !== (input.state ?? 'pending') ||
     (nextCursor !== null && nextCursor === input.cursor) ||
-    items.some((item) => item.boardId !== input.boardId || (item.reviewedAt !== null) !== (queue === 'reviewed')) ||
+    items.some((item) => item.placeId !== input.placeId || (item.reviewedAt !== null) !== (queue === 'reviewed')) ||
     new Set(items.map((item) => item.id)).size !== items.length
   )
     return { state: 'unavailable' };
@@ -115,7 +115,7 @@ export function decodePublicationSignalReview(
   input: PublicationSignalReviewInput,
 ): PublicationSignalReviewResult {
   const result = v.safeParse(reviewReceipt, value);
-  if (!result.success || result.output.boardId !== input.boardId || result.output.signalId !== input.signalId)
+  if (!result.success || result.output.placeId !== input.placeId || result.output.signalId !== input.signalId)
     return { state: 'uncertain' };
   return { state: 'reviewed', receipt: result.output };
 }

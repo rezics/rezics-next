@@ -15,7 +15,7 @@ SELECT requested.kind,
          ELSE false
        END AS present
 FROM requested CROSS JOIN home
-LEFT JOIN content.board board
+LEFT JOIN content.publication_policy board
   ON requested.kind = 'board' AND board.route = home.route AND board.board_id = requested.id
 LEFT JOIN content.thread thread
   ON requested.kind = 'thread' AND thread.route = home.route AND thread.thread_id = requested.id

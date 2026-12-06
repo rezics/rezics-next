@@ -95,8 +95,6 @@ export function createApp({
   const bodyReservations = new WeakMap<Request, number>();
   let bodyBudget: IngressBodyBudget;
   const selfParsingRoutes = new Set([
-    'POST /v1/audiences',
-    'POST /v1/realms/:realmId/audiences',
     'POST /v1/threads',
     'POST /v1/threads/:id/posts',
     'POST /v1/posts/:id/revisions',

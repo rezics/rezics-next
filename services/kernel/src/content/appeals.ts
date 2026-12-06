@@ -373,7 +373,7 @@ function retainedResolution(row: AppealSourceRow) {
 
 export async function listAppeals(
   deps: AppealDependencies,
-  target: { kind: 'board' | 'thread'; id: string },
+  target: { kind: 'thread'; id: string } | { kind: 'board'; id: string; placeId: string },
   context: ReadContext,
   query: { cursor?: string; limit?: number; inspect?: string },
 ) {
@@ -384,7 +384,7 @@ export async function listAppeals(
     deps.access,
     context.actor,
     'moderation:read_reports',
-    { route, id: target.id },
+    { route, id: target.kind === 'board' ? target.placeId : target.id },
     { pool: deps.pool, deadline: context.deadline },
   );
   const initial = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) => check(client));

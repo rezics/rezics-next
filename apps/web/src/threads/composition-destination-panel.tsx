@@ -13,16 +13,15 @@ import { CompositionRulesVersionNotice } from './composition-rules-version';
 export function CompositionDestinationPanel({
   destination,
   isCurrent,
-  scopedPublication = false,
 }: {
   destination: CompositionDestinationProjection;
   isCurrent: (destination: CompositionDestinationProjection) => boolean;
-  scopedPublication?: boolean;
 }) {
   const headingId = useId();
   const readerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const restoreFocus = useRef(false);
   const [open, setOpen] = useState(false);
   const [inspected, setInspected] = useState<CompositionRulesIdentity | null>(null);
   const community = destination.community;
@@ -32,7 +31,10 @@ export function CompositionDestinationPanel({
   const readerVisible = Boolean(open && available && sameCompositionRulesIdentity(inspected, currentIdentity ?? null));
 
   useLayoutEffect(() => {
-    if (wasOpen.current && !readerVisible && isCurrent(destination)) triggerRef.current?.focus();
+    if ((wasOpen.current || restoreFocus.current) && !readerVisible && isCurrent(destination)) {
+      triggerRef.current?.focus();
+      restoreFocus.current = false;
+    }
     wasOpen.current = readerVisible;
   }, [destination, isCurrent, readerVisible]);
 
@@ -43,6 +45,7 @@ export function CompositionDestinationPanel({
   };
   const closeReader = () => {
     if (!isCurrent(destination)) return;
+    restoreFocus.current = true;
     setOpen(false);
   };
 
@@ -56,19 +59,6 @@ export function CompositionDestinationPanel({
         {m.composition_destination_heading()}
       </h2>
       <dl className="min-w-0 space-y-3 text-sm">
-        {!scopedPublication && (
-          <div className="min-w-0">
-            <dt className="text-xs font-medium text-muted-foreground">{m.composition_destination_board_label()}</dt>
-            <dd className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
-              <a
-                href={`/${getLocale()}/audiences/${destination.boardId}`}
-                className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {destination.boardTitle ?? m.threads_untitled()}
-              </a>
-            </dd>
-          </div>
-        )}
         {community.state === 'available' ? (
           <div className="min-w-0">
             <dt className="text-xs font-medium text-muted-foreground">{m.composition_destination_community_label()}</dt>

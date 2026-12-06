@@ -5,7 +5,7 @@ JOIN content.post AS post
   ON post.route=episode.route AND post.post_id=episode.post_id AND post.thread_id=episode.thread_id
 JOIN content.thread AS thread
   ON thread.route=episode.route AND thread.thread_id=episode.thread_id
-JOIN content.board AS board
+JOIN content.publication_policy AS board
   ON board.route = get_byte(uuid_send(thread.board_id), 10) * 256 + get_byte(uuid_send(thread.board_id), 11)
     AND board.board_id = thread.board_id
 LEFT JOIN content.revision AS head

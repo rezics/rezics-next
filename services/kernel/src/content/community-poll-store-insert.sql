@@ -9,7 +9,7 @@ WITH input AS NOT MATERIALIZED (
   JOIN content.thread t ON (t.route, t.thread_id) = (i.route, i.thread_id)
   JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
     (t.route, t.thread_id, t.first_post_id)
-  JOIN content.board b ON (b.route, b.board_id) =
+  JOIN content.publication_policy b ON (b.route, b.board_id) =
     (get_byte(uuid_send(t.board_id), 10) * 256 + get_byte(uuid_send(t.board_id), 11), t.board_id)
   WHERE opening.availability = 'available' AND NOT opening.author_erased
     AND opening.visibility IN ('published', 'protected')

@@ -25,7 +25,7 @@ const question: RatingQuestion = {
   scale: { min: 0, max: 20, displayStep: 1 },
 };
 
-function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityEntry, selectedBoard?: string) {
+function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityEntry, placeId = GLOBAL) {
   const query = new QueryClient();
   const community: SubjectCommunity = {
     now: '2026-11-29T12:00:00Z',
@@ -37,14 +37,15 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
         threads: [],
         next: null,
         reactionsAsOf: null,
-        context: { subjectId, subjectLabel: 'The Atlas of Borrowed Days', place: { kind: 'global', id: GLOBAL } },
+        context: { subjectId, subjectLabel: 'The Atlas of Borrowed Days',
+          place: placeId === GLOBAL ? { kind: 'global', id: GLOBAL } : { kind: 'realm', id: placeId, spaceId: reader, title: 'Reading Realm' },
+        },
         request: {
           kind: 'subjectThreads',
           id: subjectId,
-          place: GLOBAL,
+          place: placeId,
           threadKind: 'review',
           limit: 10,
-          ...(selectedBoard ? { board: selectedBoard } : {}),
         },
         ...(entry ? { entry } : {}),
       },
@@ -80,7 +81,7 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
 }
 
 test('Book authoring mounts an avatar, invitation, five guest stars and two native sign-in returns', () => {
-  const html = renderAuthoring('signed-out', { state: 'not_selected' });
+  const html = renderAuthoring('signed-out', { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'sign-in' });
   expect(html).toContain('Ratings &amp; Reviews');
   expect(html).toContain('What do you think?');
   expect(html).toContain('data-slot="avatar-fallback"');
@@ -90,13 +91,14 @@ test('Book authoring mounts an avatar, invitation, five guest stars and two nati
   expect(html).toContain('Write a review');
 });
 
-test('Book authoring uses exact audience advice and conceals the write link for mismatched or missing advice', () => {
-  const entry = { state: 'current', board: { id: boardId, title: 'Atlas readers' }, action: 'allowed' } as const;
+test('Book authoring uses the native place and Subject, and requires current publication advice', () => {
+  const entry = { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'allowed' } as const;
   const allowed = renderAuthoring('signed-in', entry, boardId);
-  expect(allowed).toContain(`/en/subjects/${subjectId}/publish/${GLOBAL}/review?audienceId=${boardId}`);
-  expect(renderAuthoring('signed-in', { ...entry, action: 'denied' }, boardId)).not.toContain('Write a review');
-  expect(renderAuthoring('signed-in', entry, reader)).not.toContain('Write a review');
-  expect(renderAuthoring('signed-out', undefined, boardId)).not.toContain('Write a review');
+  expect(allowed).toContain(`/en/subjects/${subjectId}/publish/${boardId}/review`);
+  expect(allowed).not.toContain('audienceId');
+  expect(renderAuthoring('signed-in', { ...entry, action: 'denied' })).not.toContain('Write a review');
+  expect(renderAuthoring('signed-in', { state: 'concealed' })).not.toContain('Write a review');
+  expect(renderAuthoring('signed-out', undefined)).not.toContain('Write a review');
 });
 
 test('five Book stars represent valid native choices and retain an exact current rating and clear action', () => {

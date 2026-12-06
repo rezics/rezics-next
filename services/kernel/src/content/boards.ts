@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { accessCheck } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
@@ -32,14 +33,12 @@ import {
   type ContentReadDependencies,
   type ThreadView,
 } from './reads.ts';
-import pageRealmBoardIds from './board-realm-page.sql';
-import readRealmDiscussion from './read-realm-discussion-destination.sql';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 import { readBoardQuestionStatus, type BoardQuestionStatus } from './board-question-status.ts';
 import type { ContentRuntime } from './runtime.ts';
 
 export type ContentBoardDependencies = ContentReadDependencies &
-  Pick<ContentRuntime, 'acceptedAnswerBoardId'> & {
+  Pick<ContentRuntime, 'acceptedAnswerPlaceId'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
     cursorNow: () => number;
   };
@@ -61,16 +60,6 @@ export type BoardThreadPage = Page<ThreadView> & {
   /** The oldest returned active-rank row's materialization time, or null when no active row was returned. */
   rankRefreshedAt: string | null;
 };
-export type RealmBoardPageInput = { cursor?: string; limit?: number };
-export type RealmBoardPage = { items: readonly BoardView[]; next: string | null; anchors: readonly AnchoredPosition[] };
-
-function realmBinding(realmId: string, actor: Actor): CursorBinding {
-  return {
-    operation: 'realm.boards.list',
-    parameters: { realmId, viewer: actor.kind === 'account' ? actor.accountId : null },
-  };
-}
-
 type BoardPageAfter =
   | { kind: 'created'; createdAt: string; threadId: string }
   | { kind: 'rank'; rank: number; threadId: string };
@@ -125,91 +114,6 @@ export async function readRealmBoard(
 
 /** Keyset page of one Realm's boards. Candidate ids carry no authority; each
  * returned item goes through the current board and Realm disclosure checks. */
-export async function selectRealmBoardPage(
-  dependencies: ContentBoardDependencies,
-  realmId: string,
-  context: ReadContext,
-  input: RealmBoardPageInput & { includeDefaultDiscussion?: boolean } = {},
-): Promise<
-  Readonly<{ ids: readonly string[]; defaultDiscussionId?: string; next: string | null; anchor: AnchoredPosition }>
-> {
-  const realmRoute = routeOf(realmId);
-  const limit = input.limit ?? 20;
-  if (realmRoute === null) throw new ContentNotFoundError();
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
-  const check = await prepareRealmRead(dependencies, context.actor, realmId, context.deadline);
-  if (!check) throw new ContentNotFoundError();
-
-  const now = dependencies.cursorNow();
-  if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
-  const binding = realmBinding(realmId, context.actor);
-  const result = await withBoardReadSnapshot(dependencies.pool, context.deadline, async (client) => {
-    await client.query("SET LOCAL statement_timeout = '3000ms'");
-    const partition = await readPartition(client, partitionOf(realmRoute));
-    if (!partition || partition.writeState === 'moved') throw new Error('Content partition unavailable');
-    if (!(await check(client))) throw new ContentNotFoundError();
-
-    let after: string | null = null;
-    if (input.cursor !== undefined) {
-      const decoded = decodeCursor(dependencies.tokens, binding, input.cursor, now);
-      if (
-        !decoded.ok ||
-        decoded.epoch !== partition.epoch ||
-        decoded.after.length !== 1 ||
-        typeof decoded.after[0] !== 'string' ||
-        routeOf(decoded.after[0]) !== realmRoute
-      )
-        throw new TypeError('Invalid content cursor');
-      after = decoded.after[0];
-    }
-
-    const defaultDiscussion =
-      input.includeDefaultDiscussion && after === null
-        ? await readRealmDiscussion.run(client, { route: realmRoute, realm_id: realmId })
-        : null;
-    const rows = await pageRealmBoardIds.run(client, {
-      route: realmRoute,
-      realm_id: realmId,
-      after_board: after,
-      limit: limit + 1,
-    });
-    return {
-      partition,
-      defaultDiscussionId: defaultDiscussion?.board_id,
-      candidates: rows.map((row) => row.board_id),
-    };
-  });
-
-  const selected = result.candidates.slice(0, limit);
-  const after = selected.at(-1);
-  return {
-    ids: selected,
-    ...(result.defaultDiscussionId ? { defaultDiscussionId: result.defaultDiscussionId } : {}),
-    next:
-      result.candidates.length > limit && after
-        ? encodeCursor(dependencies.tokens, binding, { epoch: result.partition.epoch, after: [after] }, now)
-        : null,
-    anchor: { partition: result.partition, epoch: result.partition.epoch, position: result.partition.position },
-  };
-}
-
-export async function listRealmBoards(
-  dependencies: ContentBoardDependencies,
-  realmId: string,
-  context: ReadContext,
-  input: RealmBoardPageInput = {},
-): Promise<RealmBoardPage> {
-  const selected = await selectRealmBoardPage(dependencies, realmId, context, input);
-  const disclosed = await readBoards(dependencies, selected.ids, context);
-  return {
-    items: disclosed.flatMap(({ value }) => (value?.realmId === realmId ? [value] : [])),
-    next: selected.next,
-    anchors: [selected.anchor, ...disclosed.map(({ anchor }) => anchor)],
-  };
-}
-
-/** Candidate references carry no authority. Only the shared final reader can
- * supply view fields, the public floor, or the grant/scope/denial decision. */
 export async function listBoardThreads(
   dependencies: ContentBoardDependencies,
   boardId: string,
@@ -427,7 +331,7 @@ async function listBoardThreadsFromSource(
   );
   if (!candidateSnapshot) throw new ContentNotFoundError();
   const board = candidateSnapshot.board;
-  const questionsEnabled = board.id === dependencies.acceptedAnswerBoardId && board.purpose === 'discussion';
+  const questionsEnabled = (board.realmId ?? GLOBAL_CONTEXT) === dependencies.acceptedAnswerPlaceId && board.purpose === 'discussion';
   if (questionStatus !== undefined && !questionsEnabled) throw new ProblemError('invalid_request');
   const boardAnchor = candidateSnapshot.anchor.anchor;
   const selected = candidateSnapshot.candidate;

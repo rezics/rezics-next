@@ -51,7 +51,7 @@ export async function readCurrentRestorationConflict(
         if (!original?.subject_id) return noEffect(null);
         const live = await readLiveReview.run(tx, {
           route,
-          board_id: original.board_id,
+          place_id: original.publication_place_id,
           author_id: actor.accountId,
           subject_id: original.subject_id,
         });
@@ -77,7 +77,7 @@ export async function readCurrentRestorationConflict(
         thread.id !== id ||
         thread.kind !== 'review' ||
         thread.authorId !== actor.accountId ||
-        thread.boardId !== original.board_id ||
+        thread.placeId !== original.publication_place_id ||
         thread.subjectIds.length !== 1 ||
         thread.subjectIds[0] !== original.subject_id ||
         thread.availability !== 'available' ||

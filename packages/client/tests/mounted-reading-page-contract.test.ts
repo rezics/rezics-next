@@ -2,19 +2,19 @@ import { expect, expectTypeOf, test } from 'bun:test';
 import {
   createKernelClient,
   reviewedPersonRequests,
-  type BoardPageResponse,
+  type PublicationThreadsResponse,
   type Kernel,
   type KernelClient,
   type ReadingPageResponse,
 } from '@rezics/client';
 
 type Routes = Kernel['~Routes']['v1'];
-expectTypeOf<BoardPageResponse['pinRevision']>().toEqualTypeOf<string>();
+expectTypeOf<PublicationThreadsResponse['placeId']>().toEqualTypeOf<string>();
 expectTypeOf<ReadingPageResponse>().toHaveProperty('documentMedia');
 expectTypeOf<ReadingPageResponse>().toHaveProperty('mentions');
 expectTypeOf<ReadingPageResponse>().toHaveProperty('reviewContext');
 expectTypeOf<ReadingPageResponse>().toHaveProperty('conversationActivity');
-expectTypeOf<Routes['subjects'][':id']['threads']['get']['query']['board']>().toEqualTypeOf<string | undefined>();
+expectTypeOf<Routes['subjects'][':id']['threads']['get']['query']>().not.toHaveProperty('board');
 expectTypeOf<Routes['subjects'][':id']['threads']['get']['response'][200]>().toHaveProperty('entry');
 expectTypeOf<Routes['libraryYearlyCompletionGoal']['put']['response'][200]['revision']>().toEqualTypeOf<string>();
 expectTypeOf<Routes['collections'][':collectionId']['members']['get']['response'][200]>().toHaveProperty('viewerFacts');
@@ -37,10 +37,11 @@ test('installed public root exposes the mounted reading, review, rating and shel
     'idempotency-key': '"original-intent"',
     'Accept-Language': 'ar-EG',
   };
-  await client.audiences({ id }).page.get();
-  await client.audiences({ id })['pin-advice'].post({ selected: [], pinRevision: '0' }, { headers });
-  await client.subjects({ id }).threads.get({ query: { place: id, kind: 'discussion', board: id } });
-  await client.realms({ realmId: id })['review-destinations'].get({ query: { subjectId: id } });
+  const place = client['publication-places']({ placeId: id });
+  await place.threads.get({ query: { kind: 'discussion' } });
+  await place['pin-advice'].post({ selected: [], pinRevision: '0' }, { headers, query: { kind: 'discussion' } });
+  await client.subjects({ id }).threads.get({ query: { place: id, kind: 'discussion' } });
+  await place.threads.get({ query: { kind: 'review' } });
   await client.libraryYearlyCompletionGoal.get({ query: { year: 2026 } });
   await client.libraryYearlyCompletionGoal.put(
     { year: 2026, metric: 'completed_consumption_occurrences', target: null, expectedRevision: '9007199254740993' },
@@ -55,10 +56,10 @@ test('installed public root exposes the mounted reading, review, rating and shel
   await client.threads({ id })['reading-page'].get({ query: { cursor: 'next-page' }, headers });
 
   expect(sent.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
-    ['GET', `/v1/audiences/${id}/page`],
-    ['POST', `/v1/audiences/${id}/pin-advice`],
+    ['GET', `/v1/publication-places/${id}/threads`],
+    ['POST', `/v1/publication-places/${id}/pin-advice`],
     ['GET', `/v1/subjects/${id}/threads`],
-    ['GET', `/v1/realms/${id}/review-destinations`],
+    ['GET', `/v1/publication-places/${id}/threads`],
     ['GET', '/v1/libraryYearlyCompletionGoal'],
     ['PUT', '/v1/libraryYearlyCompletionGoal'],
     ['GET', '/v1/libraryEntries'],
@@ -69,7 +70,7 @@ test('installed public root exposes the mounted reading, review, rating and shel
     ['POST', '/v1/libraryExports'],
     ['GET', `/v1/threads/${id}/reading-page`],
   ]);
-  expect(new URL(sent[2]!.url).searchParams.get('board')).toBe(id);
+  expect(new URL(sent[2]!.url).searchParams.get('place')).toBe(id);
   expect(await sent[5]!.json()).toMatchObject({ target: null, expectedRevision: '9007199254740993' });
   expect(sent[8]!.body).toBeNull();
   expect(sent[8]!.headers.get('idempotency-key')).toBe(headers['idempotency-key']);

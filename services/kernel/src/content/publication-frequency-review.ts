@@ -30,6 +30,7 @@ export async function markPublicationFrequencySignalReviewed(
   dependencies: ContentReadDependencies,
   actor: Actor,
   boardId: string,
+  placeId: string,
   signalId: string,
   context: RequestContext & { request: Request },
 ) {
@@ -37,7 +38,7 @@ export async function markPublicationFrequencySignalReviewed(
   const route = routeOf(boardId);
   if (route === null || routeOf(signalId) === null) throw missing();
   const partition = partitionOf(route);
-  const resource = { route, id: boardId };
+  const resource = { route, id: placeId };
   const readContext = { actor, deadline: context.deadline, request: context.request };
   const accessContext = { pool: dependencies.pool, deadline: context.deadline };
   const parameters = { route, board_id: boardId, signal_id: signalId };
@@ -59,6 +60,7 @@ export async function markPublicationFrequencySignalReviewed(
         dependencies,
         actor,
         resource,
+        boardId,
         commandAccessContext(accessContext, attempt),
       );
       const { value: source } = await moderationReadSnapshot(
@@ -111,7 +113,7 @@ export async function markPublicationFrequencySignalReviewed(
       const written = await markReviewed.run(tx, { ...parameters, reviewed_at: authoritativeTimeValue(command.time) });
       if (!written?.reviewed_at) throw new ProblemError('conflict');
       return {
-        value: { boardId, signalId, reviewedAt: written.reviewed_at },
+        value: { placeId, signalId, reviewedAt: written.reviewed_at },
         events: [
           {
             type: 'com.rezics.content.moderation.publication-signal-reviewed.v1',

@@ -1,5 +1,4 @@
 import type { NativeRealmHomeObservation } from '../../../community/realm-home-native';
-import type { RealmBoard } from '../../../community/space';
 import { subjectHref } from '../../../subject/subject-href';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { catalogueEntries } from '../../catalogue/catalogue-entry';
@@ -14,11 +13,10 @@ export type RealmExplanationOwnerView = Readonly<{
   realmId: string;
   subjectId: string;
   manage: NativeRealmHomeObservation['actions']['manage'];
-  board: Pick<RealmBoard, 'id' | 'purpose' | 'visibility'>;
+  visibility: 'public' | 'protected';
   discussion: Pick<Extract<CommunityRegion, { state: 'ready' }>, 'state' | 'context' | 'request' | 'entry'>;
   note?: Readonly<{
     realmId: string;
-    boardId: string;
     subjectId: string;
     postId: string;
     revisionId: string;
@@ -48,7 +46,6 @@ export function ContributionProvenance({
     ? subjectPublicationHref({
         locale,
         placeId: local.realmId,
-        audienceId: local.audienceId,
         subjectId: subject.id,
         kind: 'discussion',
       })
@@ -98,28 +95,24 @@ export function ContributionProvenance({
 
 function currentExplanation(owner: RealmExplanationOwnerView | undefined, subjectId: string) {
   if (owner?.manage !== 'admitted' || owner.subjectId !== subjectId) return;
-  const { board, discussion, realmId } = owner;
+  const { visibility, discussion, realmId } = owner;
   const { context, entry, request } = discussion;
   if (
     discussion.state !== 'ready' ||
-    board.purpose !== 'discussion' ||
-    board.visibility !== 'protected' ||
+    visibility !== 'protected' ||
     context.subjectId !== subjectId ||
     context.place.kind !== 'realm' ||
     context.place.id !== realmId ||
     request?.id !== subjectId ||
     request.place !== realmId ||
     request.threadKind !== 'discussion' ||
-    request.board !== board.id ||
-    entry?.state !== 'current' ||
-    entry.board?.id !== board.id
+    entry?.state !== 'current'
   )
     return;
   const { note } = owner;
   return {
     realmId,
-    audienceId: board.id,
-    note: note?.subjectId === subjectId && note.realmId === realmId && note.boardId === board.id ? note : undefined,
+    note: note?.subjectId === subjectId && note.realmId === realmId ? note : undefined,
     canCompose: entry.action === 'allowed',
   };
 }

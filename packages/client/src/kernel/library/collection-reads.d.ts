@@ -61,7 +61,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     coverMediaId?: string | null;
     previewMembers?: {
         subjectId: string;
-        subject: import("../semantic/index.ts").SubjectSummary;
+        subject: import("../semantic/summaries.ts").SubjectSummary;
     }[];
     previewStatus?: 'ready' | 'pending';
     id: string;
@@ -100,7 +100,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     coverMediaId?: string | null;
     previewMembers?: {
         subjectId: string;
-        subject: import("../semantic/index.ts").SubjectSummary;
+        subject: import("../semantic/summaries.ts").SubjectSummary;
     }[];
     previewStatus?: 'ready' | 'pending';
     id: string;
@@ -206,7 +206,7 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
             revision: number;
         };
         member: MemberView & {
-            subject: import("../semantic/index.ts").SubjectSummary;
+            subject: import("../semantic/summaries.ts").SubjectSummary;
             facts: Record<string, import("../search/hits.ts").Fact[]>;
         };
     }>;
@@ -218,7 +218,7 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
         };
         anchorMemberId: string;
         members: (MemberView & {
-            subject: import("../semantic/index.ts").SubjectSummary;
+            subject: import("../semantic/summaries.ts").SubjectSummary;
             facts: Record<string, import("../search/hits.ts").Fact[]>;
         })[];
     }>;

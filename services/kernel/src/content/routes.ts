@@ -17,17 +17,15 @@ import {
   AuthorContributionActionsResponseSchema,
 } from './author-contribution-actions-schema.ts';
 import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
-import { listBoardThreads, listRealmBoards, readRealmBoard, type ContentBoardDependencies } from './boards.ts';
+import { listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardOpeningChangedError, createBoardPageReader, type BoardOpeningPage } from './board-page.ts';
 import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
 import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';
-import { InvalidGlobalBoardDirectoryCursorError, listGlobalBoards } from './global-board-directory.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { readRealmThreadTags } from './realm-thread-tags.ts';
 import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
 import { listSubjectThreads } from './subject-threads.ts';
-import { inspectReviewDestination, readReviewDestinationPage } from './review-destinations.ts';
 import { InvalidSitemapCursorError, listSitemapBoards, listSitemapThreads } from './sitemap.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
@@ -61,7 +59,6 @@ import readSubjectVisibility from '../semantic/read-visibility.sql';
 import readSubjectRedirect from '../semantic/read-redirect.sql';
 import readContainingThread from './read-containing-post-thread.sql';
 import readLiveReview from './live-review-read.sql';
-import { createBoard, BoardCreationConflictError, BoardCreationInputError } from './board-create.ts';
 import { applyBoardCandidate } from './board-projection.ts';
 import { documentRoutes } from './document-routes.ts';
 import { readContributedPost } from './contribution-present.ts';
@@ -547,9 +544,6 @@ function contentFailure(error: unknown): never {
   if (error instanceof CommandNotFoundError || error instanceof ReadNotFoundError) throw new ProblemError('not_found');
   if (error instanceof ContentForbiddenError || error instanceof GrantDeniedError) throw new ProblemError('forbidden');
   if (error instanceof InvalidSitemapCursorError) throw new ProblemError('invalid_cursor');
-  if (error instanceof InvalidGlobalBoardDirectoryCursorError) throw new ProblemError('invalid_cursor');
-  if (error instanceof BoardCreationInputError) throw new ProblemError('invalid_request');
-  if (error instanceof BoardCreationConflictError) throw new ProblemError('conflict');
   if (error instanceof BoardPinLimitError) throw new ProblemError('conflict');
   if (error instanceof ReviewConflictError) throw new ProblemError('conflict');
   if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');
@@ -709,230 +703,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .get(
-      '/v1/audiences/:id/slowMode',
-      {
-        params,
-        response: { 200: withHeaders(slowModeResponse, sessionHeader()), ...readFailures() },
-        detail: {
-          operationId: 'board.get_slow_mode',
-          'x-action': 'board:read',
-          'x-exposure': 'public',
-          'x-resource-types': ['content.board'],
-          security: readSecurity,
-        },
-      },
-      async ({ params: { id }, actor, admission, job, session }) => {
-        existingId(id);
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const context = { actor, deadline: job.deadline };
-            const initial = await readRealmBoard(dependencies, id, context);
-            if (!initial.value) throw new ProblemError('not_found');
-            const value = await readBoardSlowMode(dependencies, actor, id, job.deadline);
-            const finalValue = await readBoardSlowMode(dependencies, actor, id, job.deadline);
-            const final = await readRealmBoard(dependencies, id, context);
-            if (!final.value) throw new ProblemError('not_found');
-            if (
-              JSON.stringify(sessionComponent(initial.anchor)) !== JSON.stringify(sessionComponent(final.anchor)) ||
-              value.intervalSeconds !== finalValue.intervalSeconds ||
-              value.canChange !== finalValue.canChange ||
-              value.exempt !== finalValue.exempt ||
-              value.admissionState !== finalValue.admissionState
-            )
-              throw new ProblemError('dependency_unavailable', {
-                detail: 'The board policy authority changed during inspection',
-              });
-            session.record(sessionComponent(final.anchor));
-            return finalValue;
-          }),
-        );
-      },
-    )
-    .put(
-      '/v1/audiences/:id/slowMode',
-      {
-        params,
-        headers: commandHeaders(),
-        body: strictContentSchema(slowModeInput),
-        response: { 200: withHeaders(slowModeResponse, sessionHeader()), ...writeFailures() },
-        detail: {
-          operationId: 'board.set_slow_mode',
-          'x-action': 'moderation:takedown',
-          'x-exposure': 'public',
-          'x-resource-types': ['content.board'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { id }, actor, body, request, admission, job, session }) => {
-        existingId(id);
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const result = await setBoardSlowMode(
-              dependencies,
-              actor,
-              id,
-              body.intervalSeconds,
-              requestContext(request, job.deadline, dependencies),
-            );
-            session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
-            return result.value;
-          }),
-        );
-      },
-    )
-    .get(
-      '/v1/audiences',
-      {
-        query: globalBoardDirectoryQuery(),
-        response: {
-          200: withHeaders(globalBoardDirectoryResponse(), sessionHeader()),
-          ...readFailures(),
-          400: problemSchema('invalid_request', 'invalid_cursor'),
-        },
-        detail: {
-          operationId: 'board.list_global',
-          'x-exposure': 'public',
-          'x-action': 'board:read',
-          security: readSecurity,
-          description:
-            'Currently public Global boards, independently checked as anonymous for every caller. ' +
-            'Examines at most 4 × limit native candidates in (route, board id) order; default limit 20, maximum 100. ' +
-            'Sparse or empty pages can have next; follow it until null. Realm boards use the Realm collection.',
-        },
-      },
-      async ({ query, admission, job, session }) =>
-        contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const page = await listGlobalBoards(
-              dependencies,
-              { deadline: job.deadline },
-              {
-                ...(query.purpose === undefined ? {} : { purpose: query.purpose }),
-                ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
-                ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
-              },
-            );
-            for (const anchor of page.anchors) session.record(sessionComponent(anchor));
-            return { boards: page.boards, next: page.next };
-          }),
-        ),
-    )
-    .post(
-      '/v1/audiences',
-      {
-        parse: [parseBody, 'json'],
-        transform: rejectOversized,
-        headers: commandHeaders(),
-        body: globalBoardCreateBody(),
-        response: {
-          201: withHeaders(boardResponse(), { ...sessionHeader(), location: t.String() }),
-          ...writeFailures(),
-          409: problemSchema('conflict'),
-        },
-        detail: {
-          operationId: 'board.create_global',
-          'x-authority-resource-types': ['semantic.context'],
-          'x-authority-resource-id': '00000000-0000-8000-8000-000000000000',
-          'x-exposure': 'public',
-          'x-action': 'board:create',
-          'x-resource-types': ['content.board'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ actor, body, request, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const context = requestContext(request, job.deadline, dependencies);
-        return contentOperation((applied) =>
-          admission.run('normal', job, async () => {
-            const result = await createBoard(dependencies, actor, { realmId: null, ...body }, context);
-            applied();
-            const board = await readRealmBoard(dependencies, result.value.boardId, {
-              actor,
-              deadline: job.deadline,
-            });
-            if (!board.value) throw new ProblemError('not_found');
-            session.record(result);
-            session.record(sessionComponent(board.anchor));
-            set.status = 201;
-            set.headers.location = `/v1/audiences/${result.value.boardId}`;
-            return { board: board.value };
-          }),
-        );
-      },
-    )
-    .post(
-      '/v1/realms/:realmId/audiences',
-      {
-        params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
-        parse: [parseBody, 'json'],
-        transform: rejectOversized,
-        headers: commandHeaders(),
-        body: boardCreateBody(),
-        response: {
-          201: withHeaders(boardResponse(), { ...sessionHeader(), location: t.String() }),
-          ...writeFailures(),
-          409: problemSchema('conflict'),
-        },
-        detail: {
-          operationId: 'board.create',
-          'x-authority-resource-types': ['community.realm'],
-          'x-exposure': 'public',
-          'x-action': 'board:create',
-          'x-resource-types': ['content.board'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { realmId }, actor, body, request, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        existingId(realmId);
-        const context = requestContext(request, job.deadline, dependencies);
-        return contentOperation((applied) =>
-          admission.run('normal', job, async () => {
-            const result = await createBoard(dependencies, actor, { realmId, ...body }, context);
-            applied();
-            const board = await readRealmBoard(dependencies, result.value.boardId, {
-              actor,
-              deadline: job.deadline,
-            });
-            if (!board.value) throw new ProblemError('not_found');
-            session.record(result);
-            session.record(sessionComponent(board.anchor));
-            set.status = 201;
-            set.headers.location = `/v1/audiences/${result.value.boardId}`;
-            return { board: board.value };
-          }),
-        );
-      },
-    )
-    .get(
-      '/v1/realms/:realmId/audiences',
-      {
-        params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
-        query: realmBoardsQuery,
-        response: { 200: withHeaders(realmBoardsResponse(), sessionHeader()), ...readFailures() },
-        detail: {
-          operationId: 'board.list',
-          'x-exposure': 'public',
-          'x-action': 'realm:read',
-          security: readSecurity,
-        },
-      },
-      async ({ params: { realmId }, query, actor, admission, job, session }) => {
-        existingId(realmId);
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const page = await listRealmBoards(dependencies, realmId, { actor, deadline: job.deadline }, query);
-            for (const anchor of page.anchors) session.record(sessionComponent(anchor));
-            return { items: [...page.items], next: page.next };
-          }),
-        );
-      },
-    )
-    .get(
       '/v1/realms/:realmId/threadTags',
       {
         params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
@@ -961,68 +731,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         );
       },
     )
-    .get(
-      '/v1/realms/:realmId/review-destinations',
-      {
-        params: t.Object({ realmId: t.String() }, { additionalProperties: false }),
-        query: reviewDestinationQuery,
-        response: { 200: withHeaders(ReviewDestinationPageSchema, sessionHeader()), ...readFailures() },
-        detail: {
-          operationId: 'review_destinations.list',
-          'x-exposure': 'public',
-          'x-action': 'realm:read',
-          security: readSecurity,
-        },
-      },
-      async ({ params: { realmId }, query, actor, admission, job, session }) => {
-        existingId(realmId);
-        existingId(query.subjectId);
-        if (query.boardId !== undefined && query.cursor !== undefined) throw new ProblemError('invalid_request');
-        if (query.boardId !== undefined) existingId(query.boardId);
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const context = { actor, deadline: job.deadline };
-            const result =
-              query.boardId === undefined
-                ? await readReviewDestinationPage(dependencies, actor, realmId, query.subjectId, context, query.cursor)
-                : await inspectReviewDestination(dependencies, actor, realmId, query.subjectId, query.boardId, context);
-            for (const anchor of result.anchors) session.record(sessionComponent(anchor));
-            if (result.page.context) {
-              const source = result.page.context.subject.source;
-              session.record({ partition: source.partition, epoch: source.epoch, position: BigInt(source.position) });
-            }
-            return {
-              state: result.page.state,
-              viewer: { state: result.page.viewer.state },
-              context: result.page.context
-                ? {
-                    subject: {
-                      ...result.page.context.subject,
-                      source: { ...result.page.context.subject.source },
-                    },
-                    realm: { ...result.page.context.realm },
-                  }
-                : null,
-              items: result.page.items.map((item) => ({
-                id: item.id,
-                title: item.title,
-                purpose: item.purpose,
-                actions: { createReview: item.actions.createReview },
-                native: {
-                  kind: item.native.kind,
-                  boardId: item.native.boardId,
-                  subjectIds: [item.native.subjectIds[0]],
-                  subjectSource: { ...item.native.subjectSource },
-                  realmHeadRevisionId: item.native.realmHeadRevisionId,
-                  boardSecurityRevision: item.native.boardSecurityRevision,
-                },
-              })),
-              next: result.page.next,
-            };
-          }),
-        );
-      },
-    )
     .post(
       '/v1/threads',
       {
@@ -1040,7 +748,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         detail: {
           operationId: 'thread.create',
           description: 'Create a published, draft, or protected thread and opening post.',
-          'x-authority-resource-types': ['community.realm', 'semantic.context', 'content.board'],
+          'x-authority-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'thread:create',
           'x-resource-types': ['content.thread', 'content.post', 'community.realm', 'semantic.context'],
@@ -1057,12 +765,12 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             try {
               result = await createThread(dependencies, actor, body, context);
             } catch (error) {
-              if (!(error instanceof ReviewConflictError) || !error.policyId || !error.subjectId) throw error;
-              const { policyId, subjectId } = error;
+              if (!(error instanceof ReviewConflictError) || !error.placeId || !error.subjectId) throw error;
+              const { placeId, subjectId } = error;
               const row = await withConnection(dependencies.pool, (client) =>
                 readLiveReview.run(client, {
                   route: routeOf(actor.accountId)!,
-                  board_id: policyId,
+                  place_id: placeId,
                   author_id: actor.accountId,
                   subject_id: subjectId,
                 }),
@@ -1122,7 +830,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           {
             expectedHead: t.String({ format: 'uuid' }),
             title: t.String({ minLength: 1, maxLength: 1024 }),
-            body: ThreadInputSchema().anyOf[0].properties.body,
+            body: ThreadInputSchema().properties.body,
           },
           { additionalProperties: false },
         ),
@@ -1767,7 +1475,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           {
             ...BoardThreadsQuerySchema.properties,
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-            audienceId: t.Optional(t.String({ format: 'uuid' })),
           },
           { additionalProperties: false },
         ),
@@ -1793,13 +1500,13 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           security: readSecurity,
         },
       },
-      async ({ params: { placeId }, query: { kind, audienceId, ...query }, actor, admission, job, session, set }) =>
+      async ({ params: { placeId }, query: { kind, ...query }, actor, admission, job, session, set }) =>
         contentOperation(() =>
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
             const policy = await readPublicationPolicy(
               dependencies.pool,
-              { placeId, kind, ...(audienceId ? { audienceId } : {}) },
+              { placeId, kind },
               job.deadline,
             );
             if (!policy) throw new ProblemError('not_found');
@@ -1815,183 +1522,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             };
           }),
         ),
-    )
-    .get(
-      '/v1/audiences/:id/threads',
-      {
-        params,
-        query: BoardThreadsQuerySchema,
-        transform: ({ query }) => {
-          // Board query failures expose the same generic problem as invalid cursors.
-          if ('issues' in boardThreadsQuery()['~standard'].validate(query)) throw new ProblemError('invalid_request');
-        },
-        response: { 200: withHeaders(boardThreadsResponse(), sessionHeader()), ...readFailures() },
-        detail: {
-          operationId: 'board_threads.list',
-          'x-resource-types': ['content.board'],
-          'x-exposure': 'public',
-          'x-action': 'thread:read',
-          security: readSecurity,
-        },
-      },
-      async ({ params: { id }, query, actor, admission, job, session }) => {
-        existingId(id);
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const page = await listBoardThreads(dependencies, id, { actor, deadline: job.deadline }, query);
-            for (const anchor of page.anchors) session.record(sessionComponent(anchor));
-            // Board pages hydrate through discloseThreads, which supplies removed slots.
-            return {
-              pinnedThreads: [...page.pinnedThreads] as ThreadView[],
-              threads: [...page.entries] as ThreadView[],
-              ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
-              next: page.nextCursor,
-              rankRefreshedAt: page.rankRefreshedAt,
-            };
-          }),
-        );
-      },
-    )
-    .get(
-      '/v1/audiences/:id/page',
-      {
-        params,
-        query: BoardPageQuerySchema,
-        transform: ({ query }) => {
-          if ('issues' in boardPageQuery()['~standard'].validate(query)) throw new ProblemError('invalid_request');
-        },
-        response: {
-          200: withHeaders(boardPageResponse(), sessionHeader()),
-          ...readFailures(),
-          400: problemSchema('invalid_request', 'invalid_cursor'),
-        },
-        detail: {
-          operationId: 'board_page.get',
-          'x-resource-types': ['content.board'],
-          'x-exposure': 'public',
-          'x-action': 'thread:read',
-          security: readSecurity,
-        },
-      },
-      async ({ params: { id }, query, actor, admission, job, session, set }) => {
-        existingId(id);
-        set.headers['cache-control'] = 'private, no-store';
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            let page: BoardOpeningPage;
-            try {
-              page = await readBoardPage(id, { actor, deadline: job.deadline }, query);
-            } catch (error) {
-              if (error instanceof BoardOpeningChangedError)
-                throw new ProblemError('dependency_unavailable', { effectStatus: 'not_applicable' });
-              if (error instanceof TypeError && error.message === 'Invalid content cursor')
-                throw new ProblemError('invalid_cursor');
-              throw error;
-            }
-            for (const anchor of page.anchors) session.record(sessionComponent(anchor));
-            const { questions, ...opening } = page;
-            const response = {
-              ...opening,
-              ...(questions === undefined ? {} : { questions: [...questions] }),
-              pinnedThreads: page.pinnedThreads.map((card) => ({
-                ...card,
-                media: {
-                  ...card.media,
-                  images: card.media.images.map((image) => ({
-                    ...image,
-                    variants: image.variants.map((variant) => ({ ...variant })),
-                  })),
-                },
-              })),
-              threads: page.threads.map((card) => ({
-                ...card,
-                media: {
-                  ...card.media,
-                  images: card.media.images.map((image) => ({
-                    ...image,
-                    variants: image.variants.map((variant) => ({ ...variant })),
-                  })),
-                },
-              })),
-            };
-            const { anchors: _anchors, ...body } = response;
-            return body satisfies Static<ReturnType<typeof BoardPageResponseSchema>>;
-          }),
-        );
-      },
-    )
-    .post(
-      '/v1/audiences/:id/pin-advice',
-      {
-        params,
-        parse: [parseBody, 'json'],
-        body: boardPinAdviceInput(),
-        response: { 200: withHeaders(boardPinAdviceResponse(), sessionHeader()), ...readFailures() },
-        detail: {
-          operationId: 'board_pin_advice.inspect',
-          description: 'Inspect current native pin actions for at most twenty-five exact displayed thread sources.',
-          'x-resource-types': ['content.board', 'content.thread'],
-          'x-exposure': 'public',
-          'x-action': 'board:pin_advice',
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { id }, body, actor, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        existingId(id);
-        set.headers['cache-control'] = 'private, no-store';
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const result = await readSelectedBoardPinAdvice(dependencies, id, body, { actor, deadline: job.deadline });
-            for (const anchor of result.anchors) session.record(sessionComponent(anchor));
-            return result.value.state === 'ready'
-              ? {
-                  ...result.value,
-                  threads: result.value.threads.map((thread) => ({ ...thread, actions: [...thread.actions] })),
-                }
-              : result.value;
-          }),
-        );
-      },
-    )
-    .post(
-      '/v1/audiences/:id/threads/:threadId/pin',
-      {
-        params: t.Object({ id: t.String(), threadId: t.String() }, { additionalProperties: false }),
-        headers: commandHeaders(),
-        parse: [parseBody, 'json'],
-        body: boardThreadPinInput(),
-        response: {
-          200: withHeaders(boardThreadPinResponse(), sessionHeader()),
-          409: problemSchema('conflict'),
-          ...writeFailures(),
-        },
-        detail: {
-          operationId: 'board_thread.set_pin',
-          'x-resource-types': ['content.board', 'content.thread'],
-          'x-exposure': 'public',
-          'x-action': 'moderation:takedown',
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { id, threadId }, actor, body, request, admission, job, session }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        existingId(id);
-        existingId(threadId);
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const result = await setBoardThreadPin(
-              dependencies,
-              actor,
-              { boardId: id, threadId, pinned: body.pinned },
-              requestContext(request, job.deadline, dependencies),
-            );
-            session.record(result);
-            return result.value;
-          }),
-        );
-      },
     )
     .get(
       '/v1/accounts/:accountId/drafts',
@@ -2198,7 +1728,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               {
                 place: query.place,
                 kind: query.kind,
-                ...(query.board === undefined ? {} : { boardId: query.board }),
                 reviewQuery: {
                   ...(query.q === undefined ? {} : { q: query.q }),
                   ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
@@ -2226,27 +1755,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
       },
     )
     .get(
-      '/v1/sitemap/audiences',
-      {
-        query: SitemapQuerySchema,
-        transform: ({ query }) => {
-          if ('issues' in sitemapQuery()['~standard'].validate(query)) throw new ProblemError('invalid_request');
-        },
-        response: { 200: sitemapBoardPage(), ...sitemapFailures() },
-        detail: {
-          operationId: 'sitemap_boards.list',
-          description: SITEMAP_DESCRIPTION('boards'),
-          'x-exposure': 'public',
-          'x-action': 'board:read',
-          security: readSecurity,
-        },
-      },
-      async ({ query, admission, job }) =>
-        contentOperation(() =>
-          admission.run('normal', job, () => listSitemapBoards(dependencies, job.deadline, query)),
-        ),
-    )
-    .get(
       '/v1/sitemap/threads',
       {
         query: SitemapQuerySchema,
@@ -2266,31 +1774,6 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         contentOperation(() =>
           admission.run('normal', job, () => listSitemapThreads(dependencies, job.deadline, query)),
         ),
-    )
-    .get(
-      '/v1/audiences/:id',
-      {
-        params,
-        response: { 200: withHeaders(boardResponse(), sessionHeader()), ...readFailures() },
-        detail: {
-          operationId: 'board.get',
-          'x-resource-types': ['content.board'],
-          'x-exposure': 'public',
-          'x-action': 'board:read',
-          security: readSecurity,
-        },
-      },
-      async ({ params: { id }, actor, admission, job, session }) => {
-        existingId(id);
-        return contentOperation(() =>
-          admission.run('normal', job, async () => {
-            const result = await readRealmBoard(dependencies, id, { actor, deadline: job.deadline });
-            if (!result.value) throw new ProblemError('not_found');
-            session.record(sessionComponent(result.anchor));
-            return { board: result.value };
-          }),
-        );
-      },
     )
     .put(
       '/v1/threads/:id/reaction',

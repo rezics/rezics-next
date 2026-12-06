@@ -39,7 +39,7 @@ export const Route = createFileRoute('/threads/$id')({
           ...(deps.historyReturn ? { token: deps.historyReturn } : {}),
           ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
         },
-        deps.boardReturn,
+        deps.placeReturn,
         deps.pollReturn,
         deps.subjectReturn,
       );

@@ -160,7 +160,6 @@ type Row = {
     sha256: Buffer | null;
     realm_id: string | null;
     publication_place_id?: string | null;
-    publication_audience_id?: string | null;
     deleted_at: Date | null;
     restorable: boolean;
     decision_id: string | null;
@@ -368,7 +367,7 @@ export declare function readThreadReplyMetadata(dependencies: ContentReadDepende
 /** Retain the exact discussion and the candidate's complete read chain for one answer decision. */
 export declare function prepareDiscussionAnswerChange(dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>, actor: Extract<Actor, {
     kind: 'account';
-}>, boardId: string, threadId: string, answer: Readonly<{
+}>, placeId: string, threadId: string, answer: Readonly<{
     postId: string;
     revisionId: string;
 }> | null, deadline: number, attempt?: CommandAttempt): Promise<{

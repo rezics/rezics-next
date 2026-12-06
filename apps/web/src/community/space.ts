@@ -63,6 +63,7 @@ export type RealmHome = {
   presentation?: RealmHomePresentation;
   readingSchedule?: ReadingSchedule;
   boards: RealmBoard[];
+  discussions?: RealmBoardRecent;
   /** Boards the native page reports as unavailable, rather than the genuinely empty list. */
   unavailableBoards?: number;
   published: PublishedSubject[];
@@ -236,55 +237,6 @@ async function readViewer(
   return { state: denied ? 'banned' : state, idempotencyKey: crypto.randomUUID() };
 }
 
-/** Legacy fixture reader. Default route reads use the composed native home operation below. */
-async function readHome(
-  client: KernelClient,
-  realm: NonNullable<Awaited<ReturnType<ReturnType<KernelClient['realms']>['get']>>['data']>['realm'],
-  auth: Auth,
-  credentialMode: ReadCredentialMode,
-  space: NonNullable<Awaited<ReturnType<ReturnType<KernelClient['spaces']>['get']>>['data']>['space'],
-): Promise<RealmHome> {
-  const realmId = realm.realmId;
-  const [boards, publications] = await Promise.all([
-    client.realms({ realmId }).audiences.get({ query: { limit: BOARD_ROW_LIMIT }, ...auth }),
-    client.realms({ realmId }).publications.get({ query: { limit: COVER_ROW_LIMIT }, ...auth }),
-  ]);
-  const boardPage = readCommunity(boards);
-  const publicationPage = readCommunity(publications);
-  const boardItems = boardPage.items;
-  const publicationItems = publicationPage.items;
-  const unavailableBoards = boardItems.filter(
-    (board) => board.availability !== 'available' && board.visibility !== 'taken_down',
-  ).length;
-  const publishedIds = publicationItems.slice(0, COVER_ROW_LIMIT).map((item) => item.subjectId);
-  const published = await readPublished(client, publishedIds, auth);
-  const presentation = await readRealmHomePresentation(client, auth, realm, space);
-  return {
-    id: realmId,
-    title: realm.title ?? '',
-    summary: realm.summary,
-    presentation,
-    visibility: realm.visibility,
-    continuity: realmClaimSnapshot(realm),
-    boards: boardItems
-      .filter((board) => board.availability === 'available' && board.visibility !== 'taken_down')
-      .map((board) => ({
-        id: board.id,
-        title: board.title,
-        description: (board as typeof board & { description?: string | null }).description ?? null,
-        purpose: board.purpose,
-        visibility: board.visibility,
-      })),
-    unavailableBoards,
-    published: attachPublicationHeads(published, publicationItems),
-    boardNext: boardPage.next,
-    publicationNext: publicationPage.next,
-    credentialMode,
-    unavailablePublished: publishedIds.length - published.length,
-    viewer: null,
-  };
-}
-
 function attachPublicationHeads(subjects: PublishedSubject[], items: { subjectId: string; publicationId: string }[]) {
   const heads = new Map(items.map((item) => [item.subjectId, item.publicationId]));
   return subjects.map((subject) => {
@@ -311,134 +263,13 @@ export type ShelfReadInput = {
   languages?: string[];
 };
 
-/** Continue exactly one native list, retaining its own reader-bound cursor and fixed page size. */
-export function loadLegacyRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' },
-): Promise<PreparedRead<ShelfPage<RealmBoard>>>;
-export function loadLegacyRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'publications' },
-): Promise<PreparedRead<ShelfPage<PublishedSubject>>>;
-export function loadLegacyRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' | 'publications' },
-): Promise<PreparedRead<ShelfPage<RealmBoard> | ShelfPage<PublishedSubject>>>;
-export async function loadLegacyRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' | 'publications' },
-): Promise<PreparedRead<ShelfPage<RealmBoard> | ShelfPage<PublishedSubject>>> {
-  let readerOrigin: ReaderOrigin = { kind: 'unidentified', reason: 'session-preparation-failed' };
-  try {
-    const prepared = await session(request, sessionEnv, input.credentialMode);
-    const { auth } = prepared;
-    readerOrigin = prepared.readerOrigin;
-    const realm = client.realms({ realmId: input.realmId });
-    const cursor = input.cursor ? { cursor: input.cursor } : {};
-    if (input.list === 'boards') {
-      const result = await realm.audiences.get({ query: { limit: BOARD_ROW_LIMIT, ...cursor }, ...auth });
-      const failure = shelfFailure(result);
-      if (failure) return { value: failure, readerOrigin };
-      const page = readCommunity(result);
-      const items = page.items
-        .filter((board) => board.availability === 'available' && board.visibility !== 'taken_down')
-        .map((board) => ({
-          id: board.id,
-          title: board.title,
-          description: (board as typeof board & { description?: string | null }).description ?? null,
-          purpose: board.purpose,
-          visibility: board.visibility,
-        }));
-      return {
-        value: {
-          kind: 'page',
-          items,
-          next: page.next,
-          unavailable: page.items.filter(
-            (board) => board.availability !== 'available' && board.visibility !== 'taken_down',
-          ).length,
-        },
-        readerOrigin,
-      };
-    }
-    const result = await realm.publications.get({ query: { limit: COVER_ROW_LIMIT, ...cursor }, ...auth });
-    const failure = shelfFailure(result);
-    if (failure) return { value: failure, readerOrigin };
-    const page = readCommunity(result);
-    const subjects = await readPublished(
-      client,
-      page.items.map((item) => item.subjectId),
-      auth,
-    );
-    return {
-      value: {
-        kind: 'page',
-        items: attachPublicationHeads(subjects, page.items),
-        next: page.next,
-        unavailable: page.items.length - subjects.length,
-      },
-      readerOrigin,
-    };
-  } catch {
-    return { value: { kind: 'unavailable' }, readerOrigin };
-  }
-}
-
-/** Compatibility helper for consumers that only need the original shelf value. */
-export function loadRealmShelfPage(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' },
-): Promise<ShelfPage<RealmBoard>>;
-export function loadRealmShelfPage(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'publications' },
-): Promise<ShelfPage<PublishedSubject>>;
-export async function loadRealmShelfPage(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' | 'publications' },
-): Promise<ShelfPage<RealmBoard> | ShelfPage<PublishedSubject>> {
-  return (await loadLegacyRealmShelfPageWithOrigin(client, request, sessionEnv, input)).value;
-}
-
-/** Default shelf reads use the mounted home operations and retain the raw reader-bound cursor. */
-export function loadRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' },
-): Promise<PreparedRead<ShelfPage<RealmBoard>>>;
-export function loadRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'publications'; category?: RealmPublicationCategory },
-): Promise<PreparedRead<ShelfPage<PublishedSubject>>>;
-export function loadRealmShelfPageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' | 'publications' },
-): Promise<PreparedRead<ShelfPage<RealmBoard> | ShelfPage<PublishedSubject>>>;
+/** Continue the mounted publication shelf with its reader-bound cursor. */
 export async function loadRealmShelfPageWithOrigin(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: ShelfReadInput & { list: 'boards' | 'publications'; category?: RealmPublicationCategory },
-): Promise<PreparedRead<ShelfPage<RealmBoard> | ShelfPage<PublishedSubject>>> {
+  input: ShelfReadInput & { category?: RealmPublicationCategory },
+): Promise<PreparedRead<ShelfPage<PublishedSubject>>> {
   let readerOrigin: ReaderOrigin = { kind: 'unidentified', reason: 'session-preparation-failed' };
   try {
     const prepared = await session(request, sessionEnv, input.credentialMode);
@@ -449,10 +280,7 @@ export async function loadRealmShelfPageWithOrigin(
       languages: input.languages ?? ['en'],
     });
     const cursor = input.cursor ? { cursor: input.cursor } : {};
-    const value =
-      input.list === 'boards'
-        ? await shelves.boards(cursor)
-        : await shelves.publications({ ...cursor, ...(input.category ? { category: input.category } : {}) });
+    const value = await shelves.publications({ ...cursor, ...(input.category ? { category: input.category } : {}) });
     return { value, readerOrigin };
   } catch {
     return { value: { kind: 'unavailable' }, readerOrigin };
@@ -462,39 +290,6 @@ export async function loadRealmShelfPageWithOrigin(
 /** The signed-in reader's membership state, loaded only by a browser personal query. */
 export async function loadRealmMembership(client: KernelClient, realmId: string, auth: Auth) {
   return readViewer(client, realmId, auth);
-}
-
-/** The legacy value helper remains for story fixtures; route server actions use the composed read below. */
-async function loadLegacySpacePageWithOrigin(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: { address: string },
-  credentialMode: ReadCredentialMode = 'session',
-): Promise<PreparedRead<SpacePageData>> {
-  const prepared = await session(request, sessionEnv, credentialMode);
-  const { auth } = prepared;
-  const { spaceId } = readCommunity(await client.spaceAddresses({ address: input.address }).get(auth));
-  const { space } = readCommunity(await client.spaces({ spaceId }).get(auth));
-  const extendedSpace = space as typeof space & { banner?: CoverSummary | null };
-  const base = {
-    id: space.spaceId,
-    title: space.title,
-    summary: space.summary,
-    ...(extendedSpace.banner ? { banner: extendedSpace.banner } : {}),
-  };
-  if (!space.realmId) return { value: { space: base, realm: null }, readerOrigin: prepared.readerOrigin };
-  const realmId = space.realmId;
-  const realm = await readOptional(client.realms({ realmId }).get(auth));
-  if (!realm) return { value: { space: base, realm: null }, readerOrigin: prepared.readerOrigin };
-  const home = await readHome(client, realm.realm, auth, credentialMode, space);
-  return {
-    value: {
-      space: base,
-      realm: { ...home, title: realm.realm.title, summary: realm.realm.summary, visibility: realm.realm.visibility },
-    },
-    readerOrigin: prepared.readerOrigin,
-  };
 }
 
 /** Default route read: resolve the Space first, then consume its mounted native Realm home once. */
@@ -546,7 +341,7 @@ export async function loadSpacePage(
   input: { address: string },
   credentialMode: ReadCredentialMode = 'session',
 ): Promise<SpacePageData> {
-  return (await loadLegacySpacePageWithOrigin(client, request, sessionEnv, input, credentialMode)).value;
+  return (await loadSpacePageWithOrigin(client, request, sessionEnv, input, credentialMode)).value;
 }
 
 /**

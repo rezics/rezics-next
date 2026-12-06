@@ -14,7 +14,6 @@ import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
   listPostRevisions,
-  readBoard,
   readThread,
   type ContentReadDependencies,
   type ItemView,
@@ -87,7 +86,6 @@ function threadWitness(thread: ThreadView): string {
     subjectIds: thread.subjectIds,
     boardId: thread.boardId,
     placeId: thread.placeId,
-    audienceId: thread.audienceId,
     visibility: thread.visibility,
     securityRevision: thread.securityRevision,
     availability: thread.availability,
@@ -405,11 +403,6 @@ export async function readContentHistoryPage(
   );
   const initialThread = firstThread.value;
   if (!initialThread) throw new ContentNotFoundError();
-  const firstAudience = initialThread.audienceId
-    ? await measureHistory('board', () => readBoard(dependencies, initialThread.audienceId!, readContext))
-    : null;
-  if (firstAudience && !firstAudience.value) throw new ContentNotFoundError();
-
   const authors = identityIds(selected.posts, selected.currentHead, initialThread.authorId);
   const mentions = documentMentionIds(selected.posts);
   const subjects = selectedSubjectIds(selected.posts);
@@ -551,16 +544,9 @@ export async function readContentHistoryPage(
 
   const finalThread = await measureHistory('thread_currentness', () => readThread(dependencies, threadId, readContext));
   const finalConversation = finalThread.value;
-  const finalAudience = finalConversation?.audienceId
-    ? await measureHistory('board_currentness', () =>
-        readBoard(dependencies, finalConversation.audienceId!, readContext),
-      )
-    : null;
   if (
     !finalConversation ||
-    (finalAudience && !finalAudience.value) ||
     threadWitness(initialThread) !== threadWitness(finalConversation) ||
-    JSON.stringify(firstAudience?.value ?? null) !== JSON.stringify(finalAudience?.value ?? null) ||
     !(await measureHistory('revision_currentness', () => selected.revalidate()))
   )
     throw new ContentNotFoundError();
@@ -633,11 +619,9 @@ export async function readContentHistoryPage(
       authorId: initialThread.authorId,
       boardId: initialThread.boardId,
       placeId: initialThread.placeId,
-      audienceId: initialThread.audienceId,
       subjectIds: [...initialThread.subjectIds],
       createdAt: initialThread.createdAt,
     },
-    board: finalAudience?.value ?? null,
     place:
       initialThread.placeId === GLOBAL_CONTEXT
         ? { kind: 'global' as const, id: GLOBAL_CONTEXT }
@@ -675,7 +659,6 @@ export async function readContentHistoryPage(
     currentness: {
       source: 'current' as const,
       conversation: 'current' as const,
-      board: 'current' as const,
       place: 'current' as const,
       head: 'current' as const,
       authors: identityState,
@@ -694,9 +677,7 @@ export async function readContentHistoryPage(
     anchors: uniqueAnchors([
       ...selected.anchors,
       firstThread.anchor,
-      ...(firstAudience ? [firstAudience.anchor] : []),
       finalThread.anchor,
-      ...(finalAudience ? [finalAudience.anchor] : []),
     ]),
   };
 }

@@ -19,7 +19,7 @@ UNION ALL
                           coalesce((input.frontier->'threadWatch'->>'route')::integer, -1))
  ORDER BY published_at, route LIMIT 8)
 UNION ALL
-(SELECT 'boardWatch'::text AS kind, published_at AS at, route FROM content.board_watch_notice_work CROSS JOIN input
+(SELECT 'boardWatch'::text AS kind, published_at AS at, route FROM content.publication_watch_notice_work CROSS JOIN input
  WHERE published_at < input.cutoff
    AND (published_at, route) > (coalesce((input.frontier->'boardWatch'->>'through')::timestamptz, '-infinity'),
                           coalesce((input.frontier->'boardWatch'->>'route')::integer, -1))

@@ -3,13 +3,11 @@ import {
   publishedSpace as published,
   publishedRealm,
   createRealmHomeReader,
-  createRealmHomeBoardReader,
   RealmHomePageSchema,
   RealmHomeQuerySchema,
   realmHomeResponse,
 } from './realm-home.ts';
 import {
-  realmHomeBoardResponse,
   ContentNotFoundError,
   exactRealmPresentationImage,
   approveRealmClaim,
@@ -22,7 +20,6 @@ import {
   MediaUnavailableError,
   readCommunityPresentations,
 } from './domain-ports.ts';
-import { RealmHomeBoardPageSchema, RealmHomeBoardQuerySchema } from '../content/realm-board-home.ts';
 import { SitemapQuerySchema } from '../content/schemas.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../http/request.ts';
@@ -73,7 +70,6 @@ import {
   removeContainer,
   restoreContainer,
 } from './container-lifecycle.ts';
-import { setBoardScheme } from './board-scheme.ts';
 import { createRealmParticipationCheck } from './participation.ts';
 import {
   enqueueRealmJoin,
@@ -1787,41 +1783,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
       },
     )
     .get(
-      '/v1/realms/:realmId/boardShelf',
-      {
-        params: realmParams,
-        query: strict(RealmHomeBoardQuerySchema),
-        response: {
-          200: strict(RealmHomeBoardPageSchema()),
-          ...readFailures(),
-          400: problemSchema('invalid_request', 'invalid_cursor'),
-        },
-        detail: {
-          operationId: 'realm.board_shelf',
-          'x-exposure': 'public',
-          'x-action': 'realm:read',
-          'x-resource-types': ['community.realm'],
-          security: readSecurity,
-        },
-      },
-      async ({ params: { realmId }, query, actor, admission, job, set }) => {
-        set.headers['cache-control'] = 'private, no-store';
-        try {
-          const page = await admission.run('normal', job, () =>
-            createRealmHomeBoardReader({ ...realmDependencies(), tokens: dependencies.tokens })(
-              realmId,
-              { actor, deadline: job.deadline },
-              query,
-            ),
-          );
-          if (!page) throw new ProblemError('not_found');
-          return realmHomeBoardResponse(page);
-        } catch (error) {
-          communityProblem(error);
-        }
-      },
-    )
-    .get(
       '/v1/realms/:realmId/settings',
       {
         params: realmParams,
@@ -2182,56 +2143,6 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
                 ...(body.votes === undefined ? {} : { votes: body.votes }),
                 ...(body.presentation === undefined ? {} : { presentation: body.presentation }),
                 ...(body.readingSchedule === undefined ? {} : { readingSchedule: body.readingSchedule }),
-              },
-              { idempotencyKey: key, deadline: job.deadline },
-            );
-            const current = await readRealm(realmDependencies(), actor, result.value.realmId, {
-              deadline: job.deadline,
-            });
-            if (!current || current.headRevisionId !== result.value.revisionId) throw new ProblemError('not_found');
-            const representation = publishedRealm(current);
-            session.record(result);
-            set.headers.etag = JSON.stringify(representation.headRevisionId);
-            return { realm: representation };
-          });
-        } catch (error) {
-          communityProblem(error);
-        }
-      },
-    )
-    .put(
-      '/v1/realms/:realmId/boardScheme',
-      {
-        params: realmParams,
-        headers: updateHeaders(),
-        body: strict(t.Object({ schemeId: id }, closed)),
-        response: {
-          200: withHeaders(strict(realmResponse()), { ...sessionHeader(), etag: t.String() }),
-          ...writeFailures(),
-          412: problemSchema('precondition_failed'),
-        },
-        detail: {
-          operationId: 'realm.board_scheme',
-          'x-exposure': 'public',
-          'x-action': 'realm:manage',
-          'x-resource-types': ['community.realm'],
-          'x-rate-limit': writeRate(),
-          security: writeSecurity,
-        },
-      },
-      async ({ params: { realmId }, body, headers, actor, admission, job, session, set }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        const expectedHead = matchHead(headers['if-match']);
-        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        try {
-          return await admission.run('normal', job, async () => {
-            const result = await setBoardScheme(
-              realmDependencies(),
-              actor,
-              {
-                realmId,
-                expectedHead,
-                schemeId: body.schemeId,
               },
               { idempotencyKey: key, deadline: job.deadline },
             );

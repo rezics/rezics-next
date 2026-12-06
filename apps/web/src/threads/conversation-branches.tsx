@@ -73,7 +73,7 @@ export function ConversationBranches({
   hash,
   listRef,
   renderPost,
-  boardReturn,
+  placeReturn,
   openingPostId,
 }: {
   model: ConversationPageModel;
@@ -84,7 +84,7 @@ export function ConversationBranches({
   hash: string;
   listRef: RefObject<HTMLOListElement | null>;
   renderPost: (row: ConversationRow) => ReactNode;
-  boardReturn?: string | undefined;
+  placeReturn?: string | undefined;
   openingPostId?: string | undefined;
 }) {
   const [stored, setVisit] = useState(() => initialVisit(scope));
@@ -95,7 +95,7 @@ export function ConversationBranches({
   live.current = { scope, current, isCurrent };
   const ownsVisit = () => live.current.scope === scope && live.current.current && live.current.isCurrent();
   const navigation: ParentNavigation = {
-    exactHref: (parentId) => threadLocation(getLocale(), thread, undefined, parentId, undefined, boardReturn),
+    exactHref: (parentId) => threadLocation(getLocale(), thread, undefined, parentId, undefined, placeReturn),
   };
   const reveal = (collapsed: ReadonlySet<number>, row: ConversationRow) => {
     const next = new Set(collapsed);

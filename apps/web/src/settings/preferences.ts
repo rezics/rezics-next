@@ -624,7 +624,7 @@ const notificationKinds = [
   'reply',
   'mention',
   'thread_watch',
-  'board_activity',
+  'publication_activity',
   'geo_subscription',
   'moderation_decision',
 ] as const;

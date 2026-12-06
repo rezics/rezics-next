@@ -82,11 +82,9 @@ export function ReportReviewCard({
       ? reviewedModerationRevision(target)
       : null;
   const takeDownTarget =
-    targetType === 'board'
-      ? { targetKind: 'board' as const }
-      : (targetType === 'post' || targetType === 'thread') && expectedRevisionId
-        ? { targetKind: targetType, expectedRevisionId }
-        : null;
+    (targetType === 'post' || targetType === 'thread') && expectedRevisionId
+      ? { targetKind: targetType, expectedRevisionId }
+      : null;
   const [reason, setReason] = useState('');
   const currentOwner = useRef(intentOwner);
   currentOwner.current = intentOwner;

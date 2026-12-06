@@ -1,3 +1,5 @@
+import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
+import { SlowModePortProvider } from './slow-mode';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
@@ -27,8 +29,6 @@ import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
 import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
-import { boardReturnMatches } from './board-navigation';
-import { recordAcceptedAnswerBoardReturn } from './accepted-answer-board-return';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -168,7 +168,6 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     return { ...safePost, body: empty, mediaIds: [], sha256: null } as unknown as typeof post;
   });
   const {
-    board: _board,
     realm: _realm,
     publicationPlace: _publicationPlace,
     documentMedia: _documentMedia,
@@ -184,7 +183,6 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
     ...safePage
   } = page;
   void [
-    _board,
     _realm,
     _publicationPlace,
     _documentMedia,
@@ -253,7 +251,7 @@ export function ThreadReading({
 }) {
   const location = useLocation();
   const router = useRouter();
-  const { boardReturn, pollReturn, subjectReturn } = threadSearch(location.search);
+  const { placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -561,39 +559,9 @@ export function ThreadReading({
         {m.thread_answer_clear()}
       </Button>
     ) : null;
-  const answerBoardReturn =
-    boardReturn && boardReturnMatches(boardReturn, page.board?.id, getLocale()) ? boardReturn : undefined;
-  function openAcceptedAnswer(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.shiftKey ||
-      !client ||
-      !pageCurrent ||
-      !isPageCallbackCurrent() ||
-      !page.acceptedAnswer ||
-      !page.board ||
-      !answerBoardReturn
-    )
-      return;
-    const href = event.currentTarget.getAttribute('href');
-    if (!href) return;
-    const token = recordAcceptedAnswerBoardReturn(client, page.acceptedAnswer, {
-      href: answerBoardReturn,
-      boardId: page.board.id,
-      threadId: thread.id,
-      locale: getLocale(),
-      viewerId: page.viewerId ?? null,
-    });
-    if (!token) return;
-    event.preventDefault();
-    void router.navigate({ href, state: { acceptedAnswerOrigin: token } as never });
-  }
+  const publicationSlowMode = usePublicationSlowMode(currentPersonal?.viewerId ?? '', thread.kind);
   const directoryReturn = pageCurrent
-    ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.board?.realmId })
+    ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
     : undefined;
 
   return (
@@ -620,8 +588,6 @@ export function ThreadReading({
             <AcceptedAnswerCard
               answer={page.acceptedAnswer}
               locale={getLocale()}
-              {...(answerBoardReturn ? { boardReturn: answerBoardReturn } : {})}
-              onOpen={openAcceptedAnswer}
               action={clearAnswer}
             />
           ) : (
@@ -659,7 +625,7 @@ export function ThreadReading({
                 openingPostId={thread.firstPost.id}
                 scope={branchScope}
                 current={pageCurrent}
-                boardReturn={boardReturn}
+                placeReturn={placeReturn}
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
                 hash={location.hash}
                 listRef={postList}
@@ -790,7 +756,7 @@ export function ThreadReading({
                     posts.next,
                     undefined,
                     undefined,
-                    boardReturn,
+                    placeReturn,
                     pollReturn,
                     subjectReturn,
                   )}
@@ -811,6 +777,7 @@ export function ThreadReading({
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
+              <SlowModePortProvider port={publicationSlowMode}>
               <ThreadReplyComposer
                 key={`${thread.id}:${composer.current.viewerId}`}
                 initialKey={composer.current.initialKey}
@@ -825,7 +792,7 @@ export function ThreadReading({
                 slowModeSource={slowModeSource}
                 slowModeSelection={slowModeSelection}
                 containerId={thread.id}
-                boardId={thread.boardId}
+                boardId={thread.placeId}
                 credentialMode={session === 'signed-in' ? 'session' : 'anonymous'}
                 parentId={replyTarget.parentId}
                 parents={replyParents}
@@ -868,6 +835,7 @@ export function ThreadReading({
                   if (isPageCallbackCurrent()) void refreshPage().catch(() => {});
                 }}
               />
+              </SlowModePortProvider>
             </section>
           ) : null}
           {currentPersonal ? null : session === 'signed-out' ? (

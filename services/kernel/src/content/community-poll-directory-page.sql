@@ -16,7 +16,7 @@ WITH source AS MATERIALIZED (
     (t.route, t.thread_id, t.first_post_id)
   JOIN content.revision head ON (head.route, head.thread_id, head.post_id, head.revision_id) =
     (opening.route, opening.thread_id, opening.post_id, opening.head_revision_id)
-  JOIN content.board b ON (b.route, b.board_id) = (:realm_route::integer, t.board_id)
+  JOIN content.publication_policy b ON (b.route, b.board_id) = (:realm_route::integer, t.board_id)
   WHERE b.realm_id = p.realm_id AND b.visibility = 'published'
     AND t.kind = 'discussion' AND t.visibility = 'published' AND t.availability = 'available'
     AND opening.visibility = 'published' AND opening.availability = 'available' AND NOT opening.author_erased

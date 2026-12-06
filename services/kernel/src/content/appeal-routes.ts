@@ -1,3 +1,4 @@
+import { readPublicationPolicy } from './publication-policy.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -356,20 +357,28 @@ export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: App
     },
   };
   const board = pointRoutes.get(
-    '/v1/audiences/:id/appeals',
+    '/v1/publication-places/:placeId/appeals',
     {
       ...listOptions,
+      params: t.Object({ placeId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
+      query: t.Object(
+        { ...listQuerySchema().properties, kind: t.Union([t.Literal('discussion'), t.Literal('review')]) },
+        { additionalProperties: false },
+      ),
       detail: {
-        operationId: 'board.appeals',
+        operationId: 'publication_place.appeals',
         'x-exposure': 'public',
         'x-action': 'moderation:read_reports',
         security: [{ bearerAuth: [] }],
       },
     },
-    ({ params: { id }, actor, query, admission, job, session, set }) =>
+    ({ params: { placeId }, actor, query, admission, job, session, set }) =>
       operation(() =>
         admission.run('normal', job, async () => {
-          const result = await listAppeals(deps, { kind: 'board', id }, { actor, deadline: job.deadline }, query);
+          const { kind, ...page } = query;
+          const id = await readPublicationPolicy(deps.pool, { placeId, kind }, job.deadline);
+          if (!id) throw new ProblemError('not_found');
+          const result = await listAppeals(deps, { kind: 'board', id, placeId }, { actor, deadline: job.deadline }, page);
           session.record(result.anchor);
           if (result.selectedAnchor) session.record(result.selectedAnchor);
           set.headers['cache-control'] = 'private, no-store';

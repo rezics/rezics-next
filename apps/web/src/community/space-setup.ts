@@ -27,16 +27,7 @@ export const setupCommandSchema = v.variant('step', [
     visibility,
     contextId: id,
   }),
-  v.strictObject({ ...common, step: v.literal('scheme'), realmId: id, head: id, schemeId: id }),
-  v.strictObject({
-    ...common,
-    step: v.literal('board'),
-    realmId: id,
-    conceptId: id,
-    title,
-    visibility: v.picklist(['published', 'protected', 'draft']),
-    purpose: v.picklist(['discussion', 'reviews']),
-  }),
+
 ]);
 export type SetupCommand = v.InferOutput<typeof setupCommandSchema>;
 export type SetupDraftCommand = SetupCommand extends infer C
@@ -59,7 +50,6 @@ export type SetupRealm = {
   summary: string;
   visibility: 'public' | 'protected';
   contextId: string;
-  schemeId: string | null;
 };
 export type SetupFailure = {
   kind: 'failure';
@@ -76,13 +66,12 @@ export function setupReaderMatches(reader: SetupReaderProvenance | undefined, ex
 export type SetupResult =
   | SetupFailure
   | { kind: 'space'; space: SetupSpace }
-  | { kind: 'realm'; realm: SetupRealm }
-  | { kind: 'board'; id: string };
+  | { kind: 'realm'; realm: SetupRealm };
 export type SetupSnapshot = {
   kind: 'ready';
   space: SetupSpace | null;
   realm: SetupRealm | null;
-  permitted: { address: boolean; settings: boolean; scheme: boolean; board: boolean };
+  permitted: { address: boolean; settings: boolean };
   /** Additive, serializable provenance supplied by the setup server wrappers. */
   reader?: SetupReaderProvenance;
 };
@@ -99,7 +88,7 @@ export function applySetupResult(snapshot: SetupSnapshot, result: SetupResult): 
 }
 export type SetupChoice = { id: string; label: string; reader?: SetupReaderProvenance };
 export const setupReadSchema = v.strictObject({ spaceId: v.optional(id) });
-export const setupChoiceSchema = v.strictObject({ id, kind: v.picklist(['context', 'scheme', 'concept']) });
+export const setupChoiceSchema = v.strictObject({ id, kind: v.literal('context') });
 type Auth = { headers: { authorization: string } };
 type Response<T> = { data: T | null; error: unknown; status: number };
 
@@ -143,7 +132,6 @@ function realmOf(realm: RealmWire): SetupRealm {
     summary: realm.summary,
     visibility: realm.visibility,
     contextId: realm.contextId,
-    schemeId: realm.boardSchemeId,
   };
 }
 
@@ -186,21 +174,6 @@ export async function commandSetup(
       );
       return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
     }
-    case 'scheme': {
-      const data = read(
-        await client.realms({ realmId: command.realmId }).boardScheme.put({ schemeId: command.schemeId }, match),
-      );
-      return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
-    }
-    case 'board': {
-      const { title, conceptId, visibility, purpose } = command;
-      const data = read(
-        await client
-          .realms({ realmId: command.realmId })
-          .audiences.post({ title, conceptId, visibility, purpose }, { headers }),
-      );
-      return failed(data) ? data : { kind: 'board', id: data.board.id };
-    }
   }
 }
 
@@ -216,7 +189,7 @@ export async function readSetup(
       kind: 'ready',
       space: null,
       realm: null,
-      permitted: { address: false, settings: false, scheme: false, board: false },
+      permitted: { address: false, settings: false },
     };
   const spaceData = read(await client.spaces({ spaceId }).get(auth));
   if (failed(spaceData)) return spaceData;
@@ -253,13 +226,11 @@ export async function readSetup(
     permitted: {
       address: permits(space.id, 'space_address.change'),
       settings: permits(realm?.id, 'realm.update'),
-      scheme: permits(realm?.id, 'realm.board_scheme'),
-      board: permits(realm?.id, 'board.create'),
     },
   };
 }
 
-/** Resolve one existing selection. The write revalidates current readability and scheme membership. */
+/** Resolve one existing selection. The write revalidates current readability. */
 export async function readSetupChoice(
   client: KernelClient,
   authorization: string,
@@ -267,17 +238,8 @@ export async function readSetupChoice(
   locale = 'en',
 ): Promise<SetupChoice | SetupFailure> {
   const auth: Auth = { headers: { authorization } };
-  if (input.kind === 'context') {
-    const data = read(await client.contexts({ id: input.id }).get(auth));
-    return failed(data)
-      ? data
-      : { id: data.context.id, label: pickText(data.context.labels, locale).text || data.context.id };
-  }
-  const data = read(await client.subjects({ id: input.id }).get(auth));
-  if (failed(data)) return data;
-  if (data.subject.type !== (input.kind === 'scheme' ? 'skos:ConceptScheme' : 'skos:Concept')) return failure(400);
-  return {
-    id: data.subject.id,
-    label: data.summary?.label?.value ?? Object.values(data.subject.labels)[0] ?? data.subject.type,
-  };
+  const data = read(await client.contexts({ id: input.id }).get(auth));
+  return failed(data)
+    ? data
+    : { id: data.context.id, label: pickText(data.context.labels, locale).text || data.context.id };
 }

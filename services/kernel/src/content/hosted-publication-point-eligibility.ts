@@ -295,8 +295,8 @@ async function publicationAuthorityHomes(
   if (route === null) return null;
   const thread = (
     await snapshot(deps, target.threadId, context, (client) =>
-      client.query<{ publication_place_id: string; publication_audience_id: string | null }>(
-        'SELECT publication_place_id, publication_audience_id FROM content.thread WHERE route=$1 AND thread_id=$2',
+      client.query<{ publication_place_id: string }>(
+        'SELECT publication_place_id FROM content.thread WHERE route=$1 AND thread_id=$2',
         [route, target.threadId],
       ),
     )
@@ -311,7 +311,6 @@ async function publicationAuthorityHomes(
     target.revisionId,
     authorId,
     ...additionalAuthorityIds,
-    ...(thread.publication_audience_id ? [thread.publication_audience_id] : []),
   ]) {
     const home = homeOf(identity);
     if (home === null) return null;

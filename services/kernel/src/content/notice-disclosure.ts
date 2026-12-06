@@ -44,7 +44,6 @@ export type NoticeTarget = Readonly<{
 }>;
 
 export type NoticeOpenAction =
-  | Readonly<{ kind: 'board'; boardId: string }>
   | Readonly<{ kind: 'thread'; threadId: string }>
   | Readonly<{ kind: 'subject'; subjectId: string }>
   | Readonly<{ kind: 'thread_post'; threadId: string; postId: string }>
@@ -226,7 +225,7 @@ export async function discloseNoticeCandidates(
               ? 'mentioned you'
               : candidate.kind === 'thread_watch'
                 ? 'new activity in a watched discussion'
-                : 'new activity on a watched board',
+                : 'new discussion in a watched place',
         ref,
         open: { kind: 'thread_post', threadId: candidate.thread_id, postId: candidate.post_id },
         decisionId: null,

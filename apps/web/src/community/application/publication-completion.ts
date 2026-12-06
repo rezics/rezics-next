@@ -29,7 +29,7 @@ export function useRealmPublicationCompletion({
   transport: RealmShelfTransport | undefined;
   reading: CommunityRealmReading;
   publications: ReturnType<typeof useShelfList<PublishedSubject>>;
-  selection: { node?: 'boards' | 'publications' | undefined; cursor?: string | undefined };
+  selection: { node?: 'publications' | undefined; cursor?: string | undefined };
   current: () => boolean;
   frozen: boolean;
   publicationFocus: ReturnType<typeof useShelfContinuationFocus>;

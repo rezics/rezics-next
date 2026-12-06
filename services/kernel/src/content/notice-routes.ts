@@ -102,7 +102,7 @@ function item() {
         t.Literal('reply'),
         t.Literal('mention'),
         t.Literal('thread_watch'),
-        t.Literal('board_activity'),
+        t.Literal('publication_activity'),
         t.Literal('geo_subscription'),
         t.Literal('moderation_decision'),
       ]),
@@ -162,7 +162,6 @@ function item() {
       actions: t.Object(
         {
           open: t.Union([
-            t.Object({ kind: t.Literal('board'), boardId: t.String() }, { additionalProperties: false }),
             t.Object({ kind: t.Literal('thread'), threadId: t.String() }, { additionalProperties: false }),
             t.Object({ kind: t.Literal('subject'), subjectId: t.String() }, { additionalProperties: false }),
             t.Object(

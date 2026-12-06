@@ -75,7 +75,7 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
     (
       await f.call(reader, 'PATCH', `/v1/accounts/${reader}/preferences`, {
         expectedVersion: 0,
-        notifications: { thread_watch: false, board_activity: true },
+        notifications: { thread_watch: false, publication_activity: true },
       })
     ).status,
   ).toBe(200);
@@ -106,21 +106,21 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
     .find((candidate) => candidate.name === 'content_mention_notice')!
     .run(event);
   expect(await f.notices(draft.firstPost.id)).toHaveLength(1);
-  expect((await f.notices(draft.firstPost.id)).filter((notice) => notice.kind === 'board_activity')).toMatchObject([
+  expect((await f.notices(draft.firstPost.id)).filter((notice) => notice.kind === 'publication_activity')).toMatchObject([
     { recipient_id: reader, post_id: draft.firstPost.id },
   ]);
   const reply = await f.post(draft.id);
   await effect().run(await publication(reply.id));
-  expect((await f.notices(reply.id)).filter((notice) => notice.kind === 'board_activity')).toHaveLength(0);
+  expect((await f.notices(reply.id)).filter((notice) => notice.kind === 'publication_activity')).toHaveLength(0);
   expect((await f.call(reader, 'GET', `/v1/accounts/${reader}/notifications`)).value.items).toContainEqual(
-    expect.objectContaining({ kind: 'board_activity', postId: draft.firstPost.id }),
+    expect.objectContaining({ kind: 'publication_activity', postId: draft.firstPost.id }),
   );
   const suppressed = await f.thread();
   expect(
     (
       await f.call(reader, 'PATCH', `/v1/accounts/${reader}/preferences`, {
         expectedVersion: 1,
-        notifications: { board_activity: false, thread_watch: true },
+        notifications: { publication_activity: false, thread_watch: true },
       })
     ).status,
   ).toBe(200);
@@ -129,17 +129,17 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
     (
       await f.db.admin.query(
         `SELECT sent FROM content.notice_finalization
-    WHERE recipient_id=$1 AND source_id=$2 AND kind='board_activity'`,
+    WHERE recipient_id=$1 AND source_id=$2 AND kind='publication_activity'`,
         [reader, suppressed.firstPost.id],
       )
     ).rows,
   ).toEqual([{ sent: false }]);
   await f.call(reader, 'PATCH', `/v1/accounts/${reader}/preferences`, {
     expectedVersion: 2,
-    notifications: { board_activity: true },
+    notifications: { publication_activity: true },
   });
   await effect().run(await publication(suppressed.firstPost.id));
-  expect((await f.notices(suppressed.firstPost.id)).filter((notice) => notice.kind === 'board_activity')).toHaveLength(
+  expect((await f.notices(suppressed.firstPost.id)).filter((notice) => notice.kind === 'publication_activity')).toHaveLength(
     0,
   );
 });
@@ -650,7 +650,7 @@ test('unwatch, erasure and late replay cannot recreate subscriptions or old noti
     (
       await f.db.admin.query(
         `SELECT sent FROM content.notice_finalization
-    WHERE recipient_id=$1 AND source_id=$2 AND kind='board_activity'`,
+    WHERE recipient_id=$1 AND source_id=$2 AND kind='publication_activity'`,
         [reader, suspendedOpening.firstPost.id],
       )
     ).rows,

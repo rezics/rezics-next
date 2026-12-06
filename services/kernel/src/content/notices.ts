@@ -37,7 +37,7 @@ const NOTICE_KINDS = [
   'reply',
   'mention',
   'thread_watch',
-  'board_activity',
+  'publication_activity',
   'geo_subscription',
   'moderation_decision',
 ] as const;
@@ -295,7 +295,7 @@ async function finalizeRecipientNotice(
                   })) !== null
                 : (
                     await client.query(
-                      `SELECT 1 FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2
+                      `SELECT 1 FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2
                  AND board_id=$3 AND watch_id=$4 AND watching AND created_at<$5::timestamptz FOR KEY SHARE`,
                       [route, notice.recipientId, watch.boardId, watch.watchId, watch.publishedAt],
                     )
@@ -304,10 +304,10 @@ async function finalizeRecipientNotice(
               notice.kind !== 'geo_subscription' &&
               (
                 await client.query(
-                  notice.kind === 'board_activity'
+                  notice.kind === 'publication_activity'
                     ? `SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3
                    AND kind IN ('reply','mention','thread_watch') LIMIT 1`
-                    : `SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3 AND kind='board_activity'`,
+                    : `SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND source_id=$3 AND kind='publication_activity'`,
                   [route, notice.recipientId, notice.sourceId],
                 )
               ).rowCount === 1;
@@ -371,9 +371,9 @@ export async function deleteExpiredNoticesPage(pool: Pool, route: number, cutoff
     ).length;
     const boardWork = await client.query(
       `WITH page AS MATERIALIZED (
-         SELECT ctid AS row_id FROM content.board_watch_notice_work
+         SELECT ctid AS row_id FROM content.publication_watch_notice_work
          WHERE route=$1 AND published_at<$2::timestamptz ORDER BY published_at,post_id LIMIT $3 FOR UPDATE
-       ) DELETE FROM content.board_watch_notice_work w
+       ) DELETE FROM content.publication_watch_notice_work w
          WHERE w.ctid=ANY(ARRAY(SELECT row_id FROM page)) RETURNING w.post_id`,
       [route, cutoff.toISOString(), NOTICE_PAGE_SIZE - deleted - finalized - work],
     );
@@ -614,9 +614,9 @@ export async function eraseAccountNoticesPage(
 async function deleteBoardWatchPage(client: QueryClient, route: number, accountId: string, limit: number) {
   const result = await client.query(
     `WITH page AS MATERIALIZED (
-       SELECT ctid AS row_id FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2
+       SELECT ctid AS row_id FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2
        ORDER BY board_id LIMIT $3 FOR UPDATE
-     ) DELETE FROM content.board_watch w
+     ) DELETE FROM content.publication_watch w
        WHERE w.ctid=ANY(ARRAY(SELECT row_id FROM page)) RETURNING w.watch_id`,
     [route, accountId, limit],
   );

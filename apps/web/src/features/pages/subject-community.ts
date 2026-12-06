@@ -80,16 +80,13 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
 export type CommunityEntryAction = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
 /** Native creation advice is scoped to the current Subject, publication place and kind. */
 export type CommunityEntry =
-  | { state: 'not_selected' }
   | { state: 'concealed' }
   | { state: 'unavailable' }
   | {
       state: 'current';
       policy: { title: string | null; revision: string };
-      board?: never;
       action: CommunityEntryAction;
-    }
-  | { state: 'current'; board: { id: string; title: string | null }; policy?: never; action: CommunityEntryAction };
+    };
 export type CommunityRegion = (
   | { state: 'loading' | 'unavailable' | 'closed' | 'expired' }
   | {
@@ -269,47 +266,30 @@ const entryActions = new Set<string>(['allowed', 'denied', 'sign-in', 'unavailab
 
 /** Bind native advice to the exact Subject, place and kind. */
 function communityEntry(value: unknown, expected: CommunityRequest): CommunityEntry | undefined {
-  if (value === undefined) return expected.board === undefined ? { state: 'not_selected' } : undefined;
-  if (!isRecord(value) || !isRecord(value.request)) return undefined;
-  const request = value.request;
-  const selectedBoardId = request.selectedBoardId;
-  if (
-    request.subjectId !== expected.id ||
-    request.placeId !== expected.place ||
-    request.kind !== expected.threadKind ||
-    selectedBoardId !== expected.board
-  )
+  if (!isRecord(value) || !isRecord(value.request)) return;
+  const { request } = value;
+  if (request.subjectId !== expected.id || request.placeId !== expected.place || request.kind !== expected.threadKind)
     return;
-  if (value.state === 'not_selected') return selectedBoardId === undefined ? { state: 'not_selected' } : undefined;
   if (value.state === 'concealed') return { state: 'concealed' };
   if (value.state === 'unavailable') return { state: 'unavailable' };
   if (value.state !== 'current' || !isRecord(value.actions)) return;
-  const createThread = value.actions.createThread;
-  if (typeof createThread !== 'string' || !entryActions.has(createThread)) return;
-  const action = createThread as CommunityEntryAction;
-  if (selectedBoardId === undefined) {
-    const { policy } = value;
-    if (
-      'board' in value ||
-      !isRecord(policy) ||
-      (policy.title !== null && (typeof policy.title !== 'string' || policy.title.length > COMMUNITY_TEXT_LIMIT)) ||
-      typeof policy.revision !== 'string' ||
-      !/^[1-9][0-9]{0,19}$/u.test(policy.revision) ||
-      (policy.community !== null && !isRecord(policy.community))
-    )
-      return;
-    return { state: 'current', policy: { title: policy.title, revision: policy.revision }, action };
-  }
-  const { board } = value;
+  const { createThread } = value.actions;
+  const { policy } = value;
   if (
-    'policy' in value ||
-    !nativeId(selectedBoardId) ||
-    !isRecord(board) ||
-    board.id !== selectedBoardId ||
-    (board.title !== null && (typeof board.title !== 'string' || board.title.length > COMMUNITY_TEXT_LIMIT))
+    typeof createThread !== 'string' ||
+    !entryActions.has(createThread) ||
+    !isRecord(policy) ||
+    (policy.title !== null && (typeof policy.title !== 'string' || policy.title.length > COMMUNITY_TEXT_LIMIT)) ||
+    typeof policy.revision !== 'string' ||
+    !/^[1-9][0-9]{0,19}$/u.test(policy.revision) ||
+    (policy.community !== null && !isRecord(policy.community))
   )
     return;
-  return { state: 'current', board: { id: selectedBoardId, title: board.title }, action };
+  return {
+    state: 'current',
+    policy: { title: policy.title, revision: policy.revision },
+    action: createThread as CommunityEntryAction,
+  };
 }
 
 function communityReactionCounts(value: unknown): CommunityReactionCounts | null {
@@ -451,7 +431,6 @@ export async function readSubjectCommunity(
   cursor?: string,
   requestedReader?: string | null,
   requestedPlace = GLOBAL,
-  board?: string,
   literaryReviewPreview = false,
 ): Promise<SubjectCommunity> {
   const entries = await Promise.all(
@@ -467,7 +446,6 @@ export async function readSubjectCommunity(
         place: requestedPlace,
         threadKind: kind,
         limit,
-        ...(board === undefined ? {} : { board }),
         ...(cursor !== undefined ? { cursor } : {}),
       };
       if (cursor !== undefined && (!paged || !validCursor(cursor))) return [kind, { state: 'unavailable', request }];
@@ -477,8 +455,7 @@ export async function readSubjectCommunity(
             place: requestedPlace,
             kind,
             limit: String(limit),
-            ...(board === undefined ? {} : { board }),
-            ...(cursor !== undefined ? { cursor } : {}),
+                ...(cursor !== undefined ? { cursor } : {}),
           },
         });
         if (isPlatformClosedProblem(result.status, result.error?.value)) return [kind, { state: 'closed', request }];
@@ -692,7 +669,6 @@ export async function withSubjectCommunity(
     cursor,
     loaded.page.requestedReader ?? null,
     GLOBAL,
-    loaded.page.board,
     literaryCommunityOverview(loaded.page),
   );
   community.contextId = loaded.page.context?.id ?? null;

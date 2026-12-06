@@ -4,7 +4,7 @@ import { communityReportTargetFacts, communityReportReadCheck } from '../communi
 import { readRealm } from '../community/realm.ts';
 import { readSpaceForViewer } from '../community/space.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
-import { discloseThreads, readBoards, readNoticePostContexts, snapshot } from './reads.ts';
+import { discloseThreads, readNoticePostContexts, snapshot } from './reads.ts';
 import { readPublicAccountReportSource } from './access-port.ts';
 import type { ReportDependencies, ReportTarget } from './reports.ts';
 import postLocations from './reporter-history-posts.sql';
@@ -69,17 +69,6 @@ async function observeTargets(
     tokens: { current: 1, keys: new Map([[1, dependencies.routeKey]]) },
     clock: dependencies.clock,
   };
-  const boards = unique.filter((target) => target.kind === 'board');
-  const disclosedBoards = await readBoards(
-    readers,
-    boards.map((target) => target.id),
-    context,
-  );
-  boards.forEach((target, i) => {
-    const board = disclosedBoards[i]?.value;
-    if (board?.availability === 'available' && board.visibility !== 'taken_down')
-      output.set(key(target), { state: 'available', label: board.title, href: `/v1/audiences/${target.id}` });
-  });
   const postHomes = new Map<number, string[]>();
   for (const target of unique.filter((target) => target.kind === 'post')) {
     const home = partitionOf(routeOf(target.id)!);

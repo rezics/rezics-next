@@ -1,7 +1,7 @@
 import { slug } from '@rezics/definitions/slug';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-return';
-import { admittedBoardReturn } from './board-navigation';
+import { admittedPublicationReturn } from './publication-return';
 import { parseHistoryReturnToken } from './revision-return/history-return';
 
 const memoryKey = '__rezicsThreadSlugs';
@@ -35,7 +35,7 @@ export function threadLocation(
   cursor?: string,
   post?: string,
   historyReturn?: { token?: string; revisionId?: string },
-  boardReturn?: string,
+  placeReturn?: string,
   pollReturn?: string,
   subjectReturn?: string,
 ): string {
@@ -48,8 +48,8 @@ export function threadLocation(
   const search: string[] = [];
   if (cursor !== undefined) search.push(`cursor=${encodeURIComponent(cursor)}`);
   if (post !== undefined) search.push(`post=${encodeURIComponent(post)}`);
-  const origin = admittedBoardReturn(boardReturn);
-  if (origin) search.push(`boardReturn=${encodeURIComponent(origin)}`);
+  const origin = admittedPublicationReturn(placeReturn);
+  if (origin) search.push(`placeReturn=${encodeURIComponent(origin)}`);
   const pollOrigin = admittedPollDirectoryReturn(pollReturn);
   if (pollOrigin) search.push(`pollReturn=${encodeURIComponent(pollOrigin)}`);
   const subjectOrigin = subjectCommunityVisitReturn(subjectReturn, locale);
@@ -69,15 +69,15 @@ export function threadSearch(search: Record<string, unknown>): {
   post?: string;
   historyReturn?: string;
   historyRevision?: string;
-  boardReturn?: string;
+  placeReturn?: string;
   pollReturn?: string;
   subjectReturn?: string;
 } {
-  const boardReturn = admittedBoardReturn(search.boardReturn);
+  const placeReturn = admittedPublicationReturn(search.placeReturn);
   const pollReturn = admittedPollDirectoryReturn(search.pollReturn);
   const subjectReturn = subjectCommunityVisitReturn(search.subjectReturn);
   return {
-    ...(boardReturn ? { boardReturn } : {}),
+    ...(placeReturn ? { placeReturn } : {}),
     ...(pollReturn ? { pollReturn } : {}),
     ...(subjectReturn ? { subjectReturn } : {}),
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),

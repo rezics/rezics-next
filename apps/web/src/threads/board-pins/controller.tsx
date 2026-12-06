@@ -17,6 +17,7 @@ import { browserObservation, readerSessionSource, type BrowserSession } from '..
 import type { BoardPinAdviceSelection } from './advice';
 import {
   BoardPinCommandCaller,
+  unavailableBoardPinProducer,
   joinBoardPinPage,
   type BoardPinAction,
   type BoardPinBoardRead,
@@ -26,7 +27,6 @@ import {
   type BoardPinSender,
   type BoardPinThread,
 } from './contract';
-import { productionBoardPinProducer } from './producer';
 import type { BoardQuestionStatus } from '../board-question-status';
 
 type SessionValue = BrowserSession;
@@ -167,7 +167,7 @@ export function useBoardPinPage(input: {
   onApplied?: () => void;
   onBoardRead?: (result: Extract<BoardPinBoardRead, { state: 'ready' }>) => BoardPinAdviceSelection | undefined;
 }): BoardPinPageController {
-  const producer = input.producer ?? productionBoardPinProducer;
+  const producer = input.producer ?? unavailableBoardPinProducer;
   const threadKey = JSON.stringify(input.threadIds);
   const threadIds = useMemo(() => [...input.threadIds], [threadKey]);
   const snapshot = (): BoardPinFeedState => {

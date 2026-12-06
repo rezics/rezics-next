@@ -4,7 +4,7 @@ export type SlowModeInterval = number;
 
 /** DTO from the installed shared publisher; parse it at the transport boundary. */
 export type SlowModePolicy = NonNullable<
-  Awaited<ReturnType<ReturnType<import('@rezics/client').KernelClient['audiences']>['slowMode']['get']>>['data']
+  Awaited<ReturnType<ReturnType<import('@rezics/client').KernelClient['publication-places']>['slow-mode']['get']>>['data']
 >;
 
 export type SlowModeRead = { kind: 'available'; policy: SlowModePolicy } | { kind: 'denied' } | { kind: 'unavailable' };

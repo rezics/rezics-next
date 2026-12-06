@@ -26,7 +26,7 @@ SELECT input.thread_id,
 FROM input
 LEFT JOIN content.thread AS thread
   ON thread.route = input.route AND thread.thread_id = input.thread_id
-LEFT JOIN content.board AS board
+LEFT JOIN content.publication_policy AS board
   ON board.route = get_byte(uuid_send(thread.board_id), 10) * 256 + get_byte(uuid_send(thread.board_id), 11)
     AND board.board_id = thread.board_id
 LEFT JOIN content.conversation_activity_board_frontier AS board_frontier

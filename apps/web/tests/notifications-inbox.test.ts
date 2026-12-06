@@ -61,9 +61,9 @@ function notice(overrides: Partial<InboxNotice> = {}, accountId = 'reporter-1'):
     state: base.kind === 'moderation_decision' ? ('withheld' as const) : ('available' as const),
     threadId: base.kind === 'moderation_decision' ? null : base.threadId,
     postId: base.kind === 'moderation_decision' ? null : base.postId,
-    boardId: base.kind === 'board_activity' ? 'board-1' : null,
+    boardId: base.kind === 'publication_activity' ? 'board-1' : null,
     threadTitle: base.kind === 'moderation_decision' ? null : 'A current thread',
-    boardTitle: base.kind === 'board_activity' ? 'A current board' : null,
+    boardTitle: base.kind === 'publication_activity' ? 'A current board' : null,
   };
   const actor =
     overrides.actor ??

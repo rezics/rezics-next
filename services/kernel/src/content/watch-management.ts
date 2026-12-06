@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { noEffect, principalCommandIdentity, runCommand } from '../command/command.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -7,7 +8,7 @@ import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { Anchored, BoardRecord, RequestContext } from './model.ts';
-import { ContentNotFoundError, observeBoardRecords, readBoard, readThread } from './reads.ts';
+import { ContentNotFoundError, observeBoardRecords, readThread } from './reads.ts';
 import type { WatchManagementItem, WatchManagementPage } from './schemas.ts';
 import {
   declareWatchHistory,
@@ -34,13 +35,13 @@ type TargetObservation = Readonly<{
         kind: 'thread';
         resourceId: string;
         title: string | null;
-        place: Readonly<{ boardId: string; title: string | null }>;
+        place: Readonly<{ placeId: string; title: string | null }>;
       }>
     | Readonly<{
-        kind: 'board';
+        kind: 'publication';
         resourceId: string;
         title: string | null;
-        place: Readonly<{ realmId: string; title: string }> | null;
+        place: Readonly<{ placeId: string; title: string | null }>;
       }>
     | null;
   witness: string | null;
@@ -49,8 +50,8 @@ type TargetObservation = Readonly<{
 
 function selection(kind: WatchKind) {
   if (kind === 'thread') return { table: 'content.thread_watch', resource: 'thread_id', active: '', revision: '1' };
-  if (kind === 'board')
-    return { table: 'content.board_watch', resource: 'board_id', active: ' AND watching', revision: 'revision' };
+  if (kind === 'publication')
+    return { table: 'content.publication_watch', resource: 'board_id', active: ' AND watching', revision: 'revision' };
   throw new ProblemError('invalid_request');
 }
 
@@ -264,14 +265,11 @@ async function observeTarget(
       if (!result.value) return { presentation: null, witness: null };
       const targetWitness = nativeTargetWitness('thread', result);
       const target = { kind: 'thread' as const, resourceId: result.value.id, title: result.value.title };
-      const place = await readBoard(deps, result.value.boardId, { actor, deadline });
-      if (!place.value) return { presentation: null, witness: null };
-      const placeWitness = nativeTargetWitness('board', place);
-      const presentation = {
-        ...target,
-        place: { boardId: place.value.id, title: place.value.title },
-      };
-      // Keep the thread's original source and Board/Access checks across the added place read.
+      const placeId = result.value.placeId;
+      const realm = placeId === GLOBAL_CONTEXT ? null : await readRealm(deps, actor, placeId, { deadline });
+      if (placeId !== GLOBAL_CONTEXT && !realm) return { presentation: null, witness: null };
+      const placeWitness = JSON.stringify(realm);
+      const presentation = { ...target, place: { placeId, title: realm?.title ?? null } };
       if (!finishThread) throw new ProblemError('dependency_unavailable');
       const current = await finishThread();
       if (!current.value) return { presentation: null, witness: null };
@@ -293,7 +291,7 @@ async function observeTarget(
         kind,
         resourceId: target.id,
         title: target.title,
-        place: realm ? { realmId: realm.realmId, title: realm.title } : null,
+        place: { placeId: realm?.realmId ?? GLOBAL_CONTEXT, title: realm?.title ?? null },
       },
       // Both page rounds keep the disclosed Realm source and the Board's original partition/epoch.
       witness: JSON.stringify([nativeTargetWitness(kind, result), realmWitness]),
@@ -331,8 +329,8 @@ function nativeTargetWitness(
     value.securityRevision,
     value.availability,
     value.createdAt,
-    kind === 'thread' && 'boardId' in value ? value.boardId : null,
-    kind === 'board' && 'realmId' in value ? value.realmId : null,
+    kind === 'thread' && 'placeId' in value ? value.placeId : null,
+    kind === 'publication' && 'realmId' in value ? value.realmId : null,
     'firstPost' in value && 'revisionId' in value.firstPost ? value.firstPost.revisionId : null,
   ]);
 }
@@ -414,7 +412,7 @@ export async function removeWatch(
         await tx.query(
           input.kind === 'thread'
             ? 'DELETE FROM content.thread_watch WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3'
-            : 'UPDATE content.board_watch SET watching=false,revision=revision+1 WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3',
+            : 'UPDATE content.publication_watch SET watching=false,revision=revision+1 WHERE route=$1 AND watcher_account_id=$2 AND watch_id=$3',
           [owner.route, owner.id, input.watchId],
         );
       }

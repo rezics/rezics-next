@@ -8,15 +8,13 @@ import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { subjectViewHref } from '../../subject/subject-href';
-import { isPublicationScopeId } from '../../threads/publication-scope';
 import { readSubjectPublicationPage } from '../../threads/reads';
-import { loadAdmittedThreadComposer, NewThreadComposition } from '../audiences/$id_.new';
+import { loadAdmittedThreadComposer, NewThreadComposition } from '../../threads/new-thread-composition';
 
 export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
   beforeLoad: requireSignedIn,
   gcTime: 0,
-  loaderDeps: ({ search: { audienceId } }) => ({ audienceId }),
-  loader: ({ params, context, deps: { audienceId } }) => {
+  loader: ({ params, context }) => {
     const { id: subjectId, placeId, kind } = params;
     if (kind !== 'discussion' && kind !== 'review') throw notFound();
     return loadAdmittedThreadComposer(context.queryClient, (expectedReaderSubject) =>
@@ -25,7 +23,6 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
           subjectId,
           placeId,
           kind,
-          ...(audienceId === undefined ? {} : { audienceId }),
           expectedReaderSubject,
         },
       }),
@@ -33,9 +30,7 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
   },
   validateSearch: (search: Record<string, unknown>) => {
     const returnTo = subjectCommunityVisitReturn(search.returnTo, getLocale());
-    const { audienceId } = search;
-    if (audienceId !== undefined && !isPublicationScopeId(audienceId)) throw notFound();
-    return { ...(returnTo ? { returnTo } : {}), ...(audienceId === undefined ? {} : { audienceId }) };
+    return returnTo ? { returnTo } : {};
   },
   head: ({ match }) =>
     pageHead({ title: m.thread_new_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
@@ -51,17 +46,16 @@ function SubjectPublicationComposer() {
   const view = publication.kind === 'review' ? 'reviews' : 'discussion';
   const search = new URLSearchParams();
   if (publication.placeId !== PAGE_GLOBAL_CONTEXT) search.set('realm', publication.placeId);
-  if (publication.audienceId) search.set('board', publication.audienceId);
   const anchor = publication.kind === 'review' ? 'subject-community-reviews' : 'subject-community-threads';
   const returnHref =
-    subjectPublicationReturn(returnTo, [subject.id], locale, publication.audienceId) ??
+    subjectPublicationReturn(returnTo, [subject.id], locale) ??
     `${subjectViewHref({ id: subject.id, label }, locale, view, search.toString())}#${anchor}`;
   const placeLabel = place.kind === 'realm' ? place.title : m.rating_population_source_global();
   return (
     <NewThreadComposition
       board={destination}
       publication={publication}
-      publicationLabel={publication.audienceId ? (destination.title ?? placeLabel) : placeLabel}
+      publicationLabel={placeLabel}
       idempotencyKey={idempotencyKey}
       readerAdmission={readerAdmission}
       credentialMode={credentialMode}

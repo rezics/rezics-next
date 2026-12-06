@@ -9,7 +9,8 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { globalContextAnchor } from '../semantic/context.ts';
 import type { ContentReadDependencies } from './reads.ts';
-import { readRealmBoard, type ContentBoardDependencies } from './boards.ts';
+import { readRealm } from '../community/realm-read.ts';
+import { readPublicationPolicy } from './publication-policy.ts';
 import type { ModerationDirectoryPage } from './moderation-directory-schemas.ts';
 
 export type ModerationDirectoryItem = Extract<ModerationDirectoryPage, { state: 'ready' }>['items'][number];
@@ -56,15 +57,19 @@ export async function observeNativeModerationScope(
   const id = scope.kind === 'catalogue' ? GLOBAL_CONTEXT : scope.id;
   const route = routeOf(id);
   if (route === null) return null;
-  // Board cursors take the domain clock; this observer has no separate cursor operand.
-  const boards: ContentBoardDependencies = { ...deps, cursorNow: () => deps.clock().getTime() };
-  const first = scope.kind === 'board' ? await readRealmBoard(boards, id, { actor, deadline }) : null;
-  if (scope.kind === 'board' && (!first?.value || first.value.availability !== 'available')) return null;
+  const placed = scope.kind === 'publication';
+  const isRealm = placed && id !== GLOBAL_CONTEXT;
+  const policyId = placed
+    ? await readPublicationPolicy(deps.pool, { placeId: id, kind: 'discussion' }, deadline)
+    : null;
+  if (placed && !policyId) return null;
+  const first = isRealm ? await readRealm(deps, actor, id, { deadline }) : null;
+  if (isRealm && !first) return null;
   const check = await accessCheck(
     deps.access,
     actor,
     'moderation:read_reports',
-    scope.kind === 'catalogue' ? globalContextAnchor.resource : { route, id },
+    id === GLOBAL_CONTEXT ? globalContextAnchor.resource : { route, id },
     { pool: deps.pool, deadline },
   );
   const authorized = await exact(
@@ -72,7 +77,7 @@ export async function observeNativeModerationScope(
     id,
     deadline,
     async (client, time) =>
-      (scope.kind !== 'catalogue' || (await globalContextAnchor.validate(client, time))) && (await check(client, time)),
+      (id !== GLOBAL_CONTEXT || (await globalContextAnchor.validate(client, time))) && (await check(client, time)),
   );
   if (!authorized?.value) return null;
   if (scope.kind === 'catalogue')
@@ -86,46 +91,19 @@ export async function observeNativeModerationScope(
       },
       witness: digest(['catalogue', authorized.epoch]),
     };
-  // Native disclosure is observed after Access foreign work. Never replace the
-  // initial source witness with a newly renamed or reparented source.
-  const final = await readRealmBoard(boards, id, { actor, deadline });
-  const board = final.value;
-  if (
-    !board ||
-    !first?.value ||
-    final.anchor.epoch !== first.anchor.epoch ||
-    board.securityRevision !== first.value.securityRevision ||
-    board.title !== first.value.title ||
-    board.realmId !== first.value.realmId ||
-    board.community?.name !== first.value.community?.name ||
-    board.visibility !== first.value.visibility ||
-    board.availability !== 'available'
-  )
-    return null;
-  if (
-    !board.title ||
-    board.title.length > 1024 ||
-    (board.realmId !== null && (!board.community?.name || board.community.name.length > 1024))
-  )
-    return null;
+  const final = isRealm ? await readRealm(deps, actor, id, { deadline }) : null;
+  if (isRealm && (!first || !final || first.headRevisionId !== final.headRevisionId)) return null;
+  if ((await readPublicationPolicy(deps.pool, { placeId: id, kind: 'discussion' }, deadline)) !== policyId) return null;
+  const label = final?.title ?? 'Global discussions';
+  if (!label || label.length > 1024) return null;
   return {
     item: {
-      scope: { kind: 'board', id },
-      label: board.title,
-      parent: board.realmId === null ? null : { id: board.realmId, label: board.community!.name },
+      scope: { kind: 'publication', id },
+      label,
+      parent: final === null ? null : { id, label },
       queues: ['reports', 'appeals', 'resolved'],
       viewer: { open: 'permitted' },
     },
-    witness: digest([
-      authorized.epoch,
-      final.anchor.epoch,
-      board.id,
-      board.realmId,
-      board.securityRevision,
-      board.title,
-      board.visibility,
-      board.createdAt,
-      board.community?.name,
-    ]),
+    witness: digest([authorized.epoch, id, policyId, final?.headRevisionId ?? null, label]),
   };
 }

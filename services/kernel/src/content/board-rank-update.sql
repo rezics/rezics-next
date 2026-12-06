@@ -1,7 +1,7 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :partition::integer AS partition, :at::timestamptz AS at
 )
-UPDATE content.board_thread AS candidate
+UPDATE content.publication_policy_thread AS candidate
 SET score = batch.score,
     active_rank = batch.active_rank,
     hot_rank = batch.hot_rank,

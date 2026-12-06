@@ -158,7 +158,7 @@ function validWatchIdentity(value: unknown): value is string {
 }
 
 function watchKind(value: unknown): value is WatchKind {
-  return value === 'thread' || value === 'board';
+  return value === 'thread' || value === 'publication';
 }
 
 export const readWatchInventory = createServerFn({ method: 'GET' })

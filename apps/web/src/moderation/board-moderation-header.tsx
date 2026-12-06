@@ -4,7 +4,7 @@ import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { ModerationScope, moderationLink } from './presentation';
 import type { ReportSelection } from './reports-read';
-import { boardPublicationSignalsHref } from './publication-signals/model';
+import { publicationSignalsHref } from './publication-signals/model';
 
 type BoardModerationTab = 'reports' | 'appeals' | 'signals';
 
@@ -33,12 +33,13 @@ export function BoardModerationHeader({
   admitted: boolean;
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
-  const boardHref = boardId ? localizeHref(`/audiences/${encodeURIComponent(boardId)}`) : undefined;
-  const queuePath = boardHref ? `${boardHref}/moderation` : '';
+  const boardHref = boardId ? localizeHref('/discussions') : undefined;
+  const queuePath = boardId ? localizeHref('/moderation/workbench') : '';
   const query = new URLSearchParams(selection);
+  if (boardId) query.set('place', boardId);
   if (threadId) query.set('thread', threadId);
   if (postId) query.set('post', postId);
-  const signalHref = boardId && localizeHref(boardPublicationSignalsHref(boardId));
+  const signalHref = boardId && localizeHref(publicationSignalsHref(boardId));
   const tabs: BoardModerationTab[] = ['reports', 'appeals'];
   if (activeTab === 'signals' || (admitted && activeTab === 'reports' && signalHref && !threadId && !postId))
     tabs.push('signals');

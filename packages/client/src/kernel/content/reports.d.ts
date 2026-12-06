@@ -112,9 +112,8 @@ export type ReportTargetInspection = Readonly<{
     state: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
     value: unknown | null;
     destination: Readonly<{
-        boardId: string;
-        threadId?: string;
-        realmId?: string;
+        placeId: string;
+        threadId: string;
     }> | null;
 }>;
 /** One exact current-target read and, when recorded, one exact historical post
@@ -153,8 +152,12 @@ export declare function readReporterNoticeOutcome(dependencies: ReportDependenci
 export declare function reportReadView(report: ReportView): ReportReadView;
 export declare function listTargetReports(dependencies: ReportDependencies, target: ReportTarget, context: ReadContext, cursor?: string, limit?: number): Promise<Page<ReportView>>;
 /** Additive selection adapter; the original native list contract retains its defaults. */
-export declare function listSelectedTargetReports(dependencies: ReportDependencies, target: ReportTarget, context: ReadContext, cursor?: string, limit?: number, selection?: ReportSelection): Promise<Page<ReportView>>;
-export declare function listCatalogueReports(dependencies: ReportDependencies, context: ReadContext, cursor?: string, limit?: number, selection?: ReportSelection): Promise<Readonly<{
+export declare function listSelectedTargetReports(dependencies: ReportDependencies, target: ReportTarget, context: ReadContext & {
+    publicationPlaceId?: string;
+}, cursor?: string, limit?: number, selection?: ReportSelection): Promise<Page<ReportView>>;
+export declare function listCatalogueReports(dependencies: ReportDependencies, context: ReadContext & {
+    publicationPlaceId?: string;
+}, cursor?: string, limit?: number, selection?: ReportSelection): Promise<Readonly<{
     entries: readonly Readonly<{
         id: ReportId;
         partition: number;

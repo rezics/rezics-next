@@ -48,9 +48,9 @@ function wireNotice(overrides: Partial<InboxNotice> = {}, accountId = 'viewer'):
     state: base.kind === 'moderation_decision' ? ('withheld' as const) : ('available' as const),
     threadId: base.kind === 'moderation_decision' ? null : base.threadId,
     postId: base.kind === 'moderation_decision' ? null : base.postId,
-    boardId: base.kind === 'board_activity' ? 'board' : null,
+    boardId: base.kind === 'publication_activity' ? 'board' : null,
     threadTitle: base.kind === 'moderation_decision' ? null : 'A current thread',
-    boardTitle: base.kind === 'board_activity' ? 'Books' : null,
+    boardTitle: base.kind === 'publication_activity' ? 'Books' : null,
   };
   const actor =
     overrides.actor ??
@@ -112,7 +112,7 @@ test('the composed Inbox page includes installed watch kinds and does not hydrat
       wireNotice({ id: 'reply' }),
       wireNotice({ id: 'mention', kind: 'mention' }),
       wireNotice({ id: 'thread-watch', kind: 'thread_watch' }),
-      wireNotice({ id: 'board-activity', kind: 'board_activity' }),
+      wireNotice({ id: 'board-activity', kind: 'publication_activity' }),
       wireNotice({
         id: 'decision',
         kind: 'moderation_decision',
@@ -145,7 +145,7 @@ test('the composed Inbox page includes installed watch kinds and does not hydrat
     'reply',
     'mention',
     'thread_watch',
-    'board_activity',
+    'publication_activity',
     'moderation_decision',
   ]);
   expect(page.items[1]).toMatchObject({ actorName: 'Momo', text: 'A current owner summary' });
@@ -228,7 +228,7 @@ test('all locales explain watch categories and mandatory outcomes, link preferen
       expect(html).not.toContain(m.inbox_kind_reply());
       const guide = renderToStaticMarkup(performanceAmbientTree(createElement(WatchNotificationGuide)));
       expect(guide).toContain(m.settings_notifications_watches_destination());
-      expect(guide).toContain(m.inbox_board_activity_text());
+      expect(guide).toContain(m.inbox_publication_activity_text());
       expect(renderToStaticMarkup(performanceAmbientTree(createElement(InboxPreferencesLink)))).toContain(
         `/${locale}/settings#notifications`,
       );
@@ -241,8 +241,8 @@ test('all locales explain watch categories and mandatory outcomes, link preferen
 
 test('native optional board activity uses original intent/key recovery and retires late writes', async () => {
   const calls: NotificationChange[] = [];
-  const initial = { reply: true, mention: true, thread_watch: true, board_activity: true };
-  const current = { ...initial, board_activity: false };
+  const initial = { reply: true, mention: true, thread_watch: true, publication_activity: true };
+  const current = { ...initial, publication_activity: false };
   const editor = new NotificationEditor(
     settingsPreferencePage(initial, 4),
     {
@@ -262,10 +262,10 @@ test('native optional board activity uses original intent/key recovery and retir
     },
     settingsAmbient,
   );
-  await editor.edit('board_activity', false, 4);
+  await editor.edit('publication_activity', false, 4);
   await editor.retry();
   expect(calls[0]).toBe(calls[1]);
-  expect(calls[0]?.notifications).toEqual({ board_activity: false });
+  expect(calls[0]?.notifications).toEqual({ publication_activity: false });
   expect(editor.snapshot()).toMatchObject({ phase: 'saved', draft: current });
   let settle!: (result: NotificationWriteResult) => void;
   const retired = new NotificationEditor(
@@ -279,7 +279,7 @@ test('native optional board activity uses original intent/key recovery and retir
     },
     settingsAmbient,
   );
-  const pending = retired.edit('board_activity', false, 4);
+  const pending = retired.edit('publication_activity', false, 4);
   retired.dispose();
   const before = retired.snapshot();
   settle({ ok: true, notifications: current, version: 5, page: settingsPreferencePage(current, 5) });

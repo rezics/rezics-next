@@ -17,7 +17,7 @@ import { fromPlainText, type DocumentProfile } from '@rezics/document';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { FakeRoute } from '../fake-modules';
 import definitions from '../recorded/definitions-release.json';
-import { communityAuthor, communityBoard, communityThread, communityThreadPage } from './subject-community';
+import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 
 /** Invented public profiles, served through the real application routes and installed read plan. */
@@ -406,7 +406,6 @@ type ThreadKind = (typeof threadKinds)[number];
 
 function peopleBoard(kind: ThreadKind) {
   return {
-    ...communityBoard(kind),
     id: peopleReadingId(kind === 'review' ? 8000 : 8001),
     title: kind === 'review' ? 'Public Tide Archive reviews' : 'Public Tide Archive discussions',
   };
@@ -583,53 +582,6 @@ export const routes: FakeRoute[] = [
       const kind = query.get('kind');
       if (kind !== 'review' && kind !== 'discussion') return;
       return { status: 200, ...peopleThreadPage(kind, current, state, query.get('place') ?? undefined) };
-    },
-  },
-  {
-    method: 'GET',
-    path: /^\/v1\/audiences\/([^/]+)(\/page|\/threads)?$/,
-    story: ({ request, match }) => {
-      const board = threadKinds.map(peopleBoard).find((row) => row.id === match![1]);
-      if (!board) return;
-      if (!match![2]) return { status: 200, board };
-      const kind = board.purpose === 'reviews' ? 'review' : 'discussion';
-      const threads =
-        state === 'sparse'
-          ? []
-          : [...peopleReadingFixture().subjects.values()].map((current) => peopleThread(kind, current));
-      const cursor = new URL(request.url).searchParams.get('cursor');
-      const offset = cursor ? Number(cursor.split(':').at(-1)) : 0;
-      const page = threads.slice(offset, offset + 20);
-      const next = offset + 20 < threads.length ? `people-board:${kind}:${offset + 20}` : null;
-      if (match![2] === '/threads') return { status: 200, threads: page, next, rankRefreshedAt: null };
-      const author = {
-        ...communityAuthor,
-        state: 'available',
-      };
-      return {
-        status: 200,
-        board,
-        pinRevision: '0',
-        pinnedThreads: [],
-        threads: page.map((thread) => ({
-          thread,
-          target: { kind: 'thread', id: thread.id, boardId: board.id },
-          authors: { thread: author, openingPost: author },
-          media: { state: 'none', images: [] },
-          interaction: {
-            target: { kind: 'thread', id: thread.id },
-            counts: { state: 'unavailable' },
-            viewer: { state: 'not-applicable' },
-          },
-          comments: { state: 'unavailable' },
-          actions: { reply: 'sign-in', react: 'sign-in', share: 'available' },
-        })),
-        next,
-        rankRefreshedAt: null,
-        reactionsAsOf: null,
-        viewer: { participation: 'sign-in' },
-        actions: { createThread: 'sign-in' },
-      };
     },
   },
   {

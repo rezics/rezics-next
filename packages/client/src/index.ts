@@ -365,9 +365,9 @@ type ReadingPageCall = ReturnType<ReturnType<GeneratedKernelClient['threads']>['
 /** Response declared by the mounted thread reading route. */
 export type ReadingPageResponse = NonNullable<Awaited<ReadingPageCall>['data']>;
 
-type BoardPageCall = ReturnType<ReturnType<GeneratedKernelClient['audiences']>['page']['get']>;
-/** Response declared by the mounted GET /v1/audiences/:id/page route. */
-export type BoardPageResponse = NonNullable<Awaited<BoardPageCall>['data']>;
+type PublicationThreadsCall = ReturnType<ReturnType<GeneratedKernelClient['publication-places']>['threads']['get']>;
+export type PublicationThreadsResponse = NonNullable<Awaited<PublicationThreadsCall>['data']>;
+
 export type {
   OwnCountedVoteAccountObservation,
   OwnCountedVoteIdentity,

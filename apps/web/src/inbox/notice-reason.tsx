@@ -29,11 +29,11 @@ export function inboxNoticeReason(
       m.settings_notification_thread_watch(),
       hasDestination,
     );
-  if (notice.kind === 'board_activity' || notice.watch === 'board')
+  if (notice.kind === 'publication_activity' || notice.watch === 'board')
     return optionalNotice(
-      'board_activity',
-      m.inbox_board_activity_text(),
-      m.settings_notification_board_activity(),
+      'publication_activity',
+      m.inbox_publication_activity_text(),
+      m.settings_notification_publication_activity(),
       hasDestination,
     );
   switch (notice.kind) {

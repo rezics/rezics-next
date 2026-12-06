@@ -3,7 +3,7 @@ import type { ModerationDecision } from '../decision-read';
 import type { WorkbenchSearch } from '../workbench-queue/scope';
 
 type NativePage = NonNullable<
-  Awaited<ReturnType<ReturnType<KernelClient['audiences']>['moderation-history']['get']>>['data']
+  Awaited<ReturnType<ReturnType<KernelClient['publication-places']>['moderation-history']['get']>>['data']
 >;
 /** Retain only the installed moderator list fields used by the bounded receiver. */
 export type HistoryEntry = Pick<
@@ -33,7 +33,7 @@ export function historySource(client: KernelClient, authorization: string, signa
   return {
     async page(boardId, query) {
       signal?.throwIfAborted();
-      const result = await client.audiences({ id: boardId })['moderation-history'].get({ ...options, query });
+      const result = await client['publication-places']({ placeId: boardId })['moderation-history'].get({ ...options, query: { ...query, kind: 'discussion' } });
       signal?.throwIfAborted();
       return { ...result, source: new Headers(result.headers).get(SESSION_HEADER) };
     },
@@ -131,9 +131,9 @@ export async function readWorkbenchHistory(
 ): Promise<HistoryRead> {
   signal?.throwIfAborted();
   const empty = { entries: [], next: null };
-  if (!search.history || !search.board) return { ...empty, state: 'unavailable' };
+  if (!search.history || !search.place) return { ...empty, state: 'unavailable' };
   try {
-    const result = await source.page(search.board, {
+    const result = await source.page(search.place, {
       limit: 20,
       targetKind: search.historyTargetKind ?? 'all',
       ...(search.historyCursor ? { cursor: search.historyCursor } : {}),

@@ -195,7 +195,7 @@ const candidateColumns = `
   t.first_post_id::text AS "firstPostId", p.head_revision_id::text AS "revisionId",
   p.security_revision::text AS "postSecurityRevision",
   COALESCE(lifecycle.position, 0)::text AS "lifecycleVersion",
-  jsonb_build_array(t.review_live,t.availability,t.visibility,t.publication_audience_id,b.purpose,b.visibility,
+  jsonb_build_array(t.review_live,t.availability,t.visibility,t.publication_place_id,
     p.availability,p.visibility,p.deleted_at)::text AS "lifecycleState"`;
 
 const lifecycleJoin = `
@@ -207,17 +207,11 @@ const lifecycleJoin = `
 
 const eligibleReviewJoins = `
   FROM content.thread t
-  LEFT JOIN content.board b
-    ON b.route = get_byte(uuid_send(t.publication_audience_id), 10) * 256 + get_byte(uuid_send(t.publication_audience_id), 11)
-   AND b.board_id = t.publication_audience_id
   JOIN content.post p
     ON p.route = t.route AND p.thread_id = t.thread_id AND p.post_id = t.first_post_id
   ${lifecycleJoin}
   WHERE t.kind = 'review' AND t.review_live AND t.availability = 'available'
     AND t.visibility = 'published'
-    AND (t.publication_audience_id IS NULL OR (
-      b.purpose = 'reviews' AND b.visibility = 'published'
-      AND COALESCE(b.realm_id, '${GLOBAL_CONTEXT}'::uuid) = t.publication_place_id))
     AND p.availability = 'available' AND p.visibility = 'published'
     AND p.deleted_at IS NULL AND p.head_revision_id IS NOT NULL`;
 
@@ -316,9 +310,6 @@ async function pageCandidates(
 
 const populationJoins = `
      FROM content.thread t
-     LEFT JOIN content.board b
-       ON b.route = get_byte(uuid_send(t.publication_audience_id), 10) * 256 + get_byte(uuid_send(t.publication_audience_id), 11)
-      AND b.board_id = t.publication_audience_id
      LEFT JOIN content.post p
        ON p.route = t.route AND p.thread_id = t.thread_id AND p.post_id = t.first_post_id
      ${lifecycleJoin}

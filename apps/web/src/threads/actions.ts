@@ -154,11 +154,10 @@ function validateThreadDraft(input: unknown): StartThreadInput {
   const draft = validateDraft(input, { allowEmptyBody: poll !== null });
   const placeId = 'placeId' in input ? input.placeId : undefined;
   const subjectId = 'subjectId' in input ? input.subjectId : undefined;
-  const audienceId = 'audienceId' in input ? input.audienceId : undefined;
   if (
     !isPublicationScopeId(placeId) ||
     ('subjectId' in input && !isPublicationScopeId(subjectId)) ||
-    ('audienceId' in input && !isPublicationScopeId(audienceId)) ||
+    'audienceId' in input ||
     'boardId' in input ||
     'realmId' in input
   )
@@ -167,7 +166,6 @@ function validateThreadDraft(input: unknown): StartThreadInput {
     ...draft,
     title: input.title,
     placeId,
-    ...(typeof audienceId === 'string' ? { audienceId } : {}),
   };
   if ('kind' in input && input.kind === 'review') {
     if (

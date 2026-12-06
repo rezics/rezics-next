@@ -51,26 +51,18 @@ function imageFields(fields: Record<string, unknown>) {
 function futureThread(value: unknown) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalidRequest();
   const thread = value as Record<string, unknown>;
-  const { idempotencyKey, placeId, subjectId, audienceId } = thread;
-  if (typeof idempotencyKey !== 'string' || !uuid.test(idempotencyKey)) throw invalidRequest();
-  const keys = Object.keys(thread);
+  const { idempotencyKey, placeId, subjectId } = thread;
   if (
-    keys.every((key) => ['idempotencyKey', 'placeId', 'subjectId', 'audienceId'].includes(key)) &&
+    Object.keys(thread).every((key) => ['idempotencyKey', 'placeId', 'subjectId'].includes(key)) &&
+    typeof idempotencyKey === 'string' &&
+    uuid.test(idempotencyKey) &&
     typeof placeId === 'string' &&
     contentId.test(placeId) &&
-    (!('subjectId' in thread) || (typeof subjectId === 'string' && contentId.test(subjectId))) &&
-    (!('audienceId' in thread) || (typeof audienceId === 'string' && contentId.test(audienceId)))
+    (!('subjectId' in thread) || (typeof subjectId === 'string' && contentId.test(subjectId)))
   )
     return {
-      newThread: {
-        placeId,
-        ...(typeof subjectId === 'string' ? { subjectId } : {}),
-        ...(typeof audienceId === 'string' ? { audienceId } : {}),
-        idempotencyKey,
-      },
+      newThread: { placeId, ...(typeof subjectId === 'string' ? { subjectId } : {}), idempotencyKey },
     };
-  if (keys.length === 2 && typeof thread.boardId === 'string' && contentId.test(thread.boardId))
-    return { newThread: { boardId: thread.boardId, idempotencyKey } };
   throw invalidRequest();
 }
 

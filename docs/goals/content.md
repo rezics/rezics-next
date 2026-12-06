@@ -4,21 +4,21 @@
 
 Readers, authors, members and moderators can publish and discuss content, rate and review subjects, receive eligible
 in-app notices, and resolve reports. Current disclosure, authority, attribution, references and erasure apply across
-boards, threads, posts, media, Spaces and Realms.
+publication places, threads, posts, media, Spaces and Realms.
 
 ## Done when
 
 - Readers, authors and moderators create, read, page and revise threads, posts, replies and exact revisions through
   mounted APIs. Thread creation is one partition command; edits create immutable revisions. Canonical RFC8785 bytes
   are stored as `bytea` with SHA-256, SPDX licences and exact references under the
-  [document package](../../packages/document/README.md). Persistent board pins never grant visibility; active, hot
+  [document package](../../packages/document/README.md). Persistent publication-place pins never grant visibility; active, hot
   and newest continuations skip pinned threads without losing sparse-page progress under current container-chain
   disclosure.
 - In a Realm, readers can open a Character, work or Concept from a category, read its discussions, start a
   discussion and follow that Subject. Category membership is scoped to the category's curated or configured
   population, and a category subscription receives newly published discussions matching current members.
-  Realm or Global publication authority governs each discussion. Retire Board creation, selection and browsing
-  after their moderation, visibility, pin, posting-frequency and subscription outcomes have native replacements.
+  Realm or Global publication authority governs each discussion. Each place owns its discussion and review publication
+  policies, moderation queues, pin order, posting interval and opening watches.
   [Subject discussions and retirement acceptance](../../services/kernel/src/content/README.md#realm-subject-discussion)
 - People with an explicit platform grant save a discussion or post from its ordinary page, edit a private note,
   change its order, remove it, and open the current source from another signed-in device. Source revocation keeps
@@ -44,7 +44,7 @@ boards, threads, posts, media, Spaces and Realms.
 - Media reservation, uploader-bound completion, derivative processing, current downloads and bounded collection of
   abandoned objects work across the Kernel and site Worker, preserving reserved, uploaded, available and rejected
   states, same-partition claims, the 24-hour collection boundary and the Sharp width ladder.
-- Spaces and Realms have stable identities and partition homes, membership, roles, bans, boards, slow mode, watches,
+- Spaces and Realms have stable identities and partition homes, membership, roles, bans, publication policies, slow mode, watches,
   Context and subject publication. Publication grants no global subject ownership or rights. A ban denies protected
   reads immediately while removal continues.
 - Reactions, ranking, Realm rating sorts, subject ratings and reviews expose only eligible aggregates with declared
@@ -65,7 +65,7 @@ implemented, exposed, tested and promoted remain separate stages; documentation 
 
 ## Scope
 
-Content includes Kernel content, community and rating services and their composed product outcomes: boards, threads,
+Content includes Kernel content, community and rating services and their composed product outcomes: publication places, threads,
 posts, media, publication, reactions, ratings/reviews, Realm rating sorts, moderation, slow mode, watches, discovery
 and minimal in-app notices. Content owns hosted-book structures and Post revisions. Web owns the shared Studio and
 book reader, document package, editor, media transport and shared browser lifetimes. Accounts owns membership

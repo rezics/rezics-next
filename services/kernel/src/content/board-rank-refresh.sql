@@ -7,11 +7,11 @@ SELECT candidate.route,
        candidate.created_at,
        candidate.last_activity_at,
        board.realm_id
-FROM content.board_thread AS candidate
+FROM content.publication_policy_thread AS candidate
 CROSS JOIN input
 LEFT JOIN LATERAL (
   SELECT board.realm_id
-  FROM content.board AS board
+  FROM content.publication_policy AS board
   WHERE board.route >= input.partition * 16
     AND board.route < (input.partition + 1) * 16
     AND board.route = candidate.route

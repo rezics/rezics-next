@@ -13,7 +13,7 @@ const viewer = t.Object(
 const item = t.Union([
   t.Object(
     {
-      scope: t.Object({ kind: t.Literal('board'), id }, closed),
+      scope: t.Object({ kind: t.Literal('publication'), id }, closed),
       label,
       parent: t.Union([t.Object({ id, label }, closed), t.Null()]),
       queues: t.Array(t.Union([t.Literal('reports'), t.Literal('appeals'), t.Literal('resolved')]), {
@@ -86,6 +86,6 @@ export function moderationDirectoryPageIssues(value: unknown, now = Date.now()) 
   const until = Date.parse(page.validUntil);
   if (!Number.isFinite(until) || until <= now || until > now + 180_000)
     return [{ pointer: '/validUntil', code: 'invalid_lifetime' }];
-  const scopes = page.items.map(({ scope }) => (scope.kind === 'board' ? `board:${scope.id}` : 'catalogue'));
+  const scopes = page.items.map(({ scope }) => (scope.kind === 'publication' ? `publication:${scope.id}` : 'catalogue'));
   return new Set(scopes).size === scopes.length ? [] : [{ pointer: '/items', code: 'duplicate_scope' }];
 }

@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
@@ -146,7 +147,7 @@ export async function setBoardThreadPin(
       const realmId = board.realm_id;
       const realmRoute = realmId ? routeOf(realmId) : null;
       if (realmId && realmRoute !== boardRoute) throw new ContentNotFoundError();
-      const moderatorResource = realmId ? { route: boardRoute, id: realmId } : boardIdentity;
+      const moderatorResource = { route: boardRoute, id: realmId ?? GLOBAL_CONTEXT };
       const moderator = await accessCommandAuthorization(
         dependencies.access,
         actor,

@@ -32,7 +32,6 @@ export type MediaParent = {
   security_revision: string;
   availability: string;
   publication_place_id?: string | null;
-  publication_audience_id?: string | null;
 };
 export type RealmParticipationProof = Readonly<{ realmId: string | null; allowed: boolean }>;
 /** Prepare the Realm action before checking out the content anchor. The anchor
@@ -76,6 +75,7 @@ function existing(
     visibility: string;
     security_revision: string;
     availability: string;
+    publication_place_id?: string | null;
   }[],
   id: string,
 ): MediaParent {
@@ -102,6 +102,7 @@ function existing(
     visibility: row.visibility,
     security_revision: row.security_revision,
     availability: row.availability,
+    publication_place_id: row.publication_place_id ?? null,
   };
 }
 
@@ -155,7 +156,6 @@ export async function mediaParentChain(
     if (row.kind === 'thread') {
       if ((threadId !== null && threadId !== row.id) || !row.publication_place_id) throw new GrantDeniedError();
       route(row.publication_place_id);
-      if (row.publication_audience_id) route(row.publication_audience_id);
       return result;
     }
     if (

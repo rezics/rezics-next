@@ -7597,18 +7597,8 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     byteCount: number;
                     sha256?: string;
                     newThread: {
-                        boardId: string;
-                        idempotencyKey: string;
-                    };
-                    purpose: "post-image";
-                } | {
-                    mediaType: "image/avif" | "image/gif" | "image/jpeg" | "image/png" | "image/webp";
-                    byteCount: number;
-                    sha256?: string;
-                    newThread: {
                         placeId: string;
                         subjectId?: string;
-                        audienceId?: string;
                         idempotencyKey: string;
                     };
                     purpose: "post-image";

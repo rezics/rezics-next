@@ -2,7 +2,7 @@ WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :kind::text AS kind, :id::uuid AS id
 )
 SELECT NULL::uuid AS author_account_id, b.board_id, true AS available
-FROM content.board b CROSS JOIN input i
+FROM content.publication_policy b CROSS JOIN input i
 WHERE i.kind = 'board' AND b.route = i.route AND b.board_id = i.id
 UNION ALL
 SELECT t.author_account_id, t.board_id, t.availability = 'available' AS available

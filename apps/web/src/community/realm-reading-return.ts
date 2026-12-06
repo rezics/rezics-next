@@ -3,11 +3,10 @@ import { locales } from '../paraglide/runtime.js';
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const realmShelfHeading = {
-  boards: 'realm-boards-heading',
   publications: 'realm-published-heading',
   characters: 'realm-characters-heading',
 } as const;
-const realmShelfRow = { boards: 'board', publications: 'publication', characters: 'character' } as const;
+const realmShelfRow = { publications: 'publication', characters: 'character' } as const;
 export const realmReadingScheduleHeading = 'realm-reading-schedule';
 export type RealmReadingNode = keyof typeof realmShelfHeading;
 export type RealmReadingSearch = { node?: RealmReadingNode; cursor?: string };
@@ -15,7 +14,7 @@ export type RealmReadingSearch = { node?: RealmReadingNode; cursor?: string };
 /** Only a native shelf reader can consume a Realm page's node and cursor. */
 export function realmReadingSearch(value: Record<string, unknown>): RealmReadingSearch {
   const node = value.node;
-  if (node !== 'boards' && node !== 'publications' && node !== 'characters') return {};
+  if (node !== 'publications' && node !== 'characters') return {};
   const cursor = value.cursor;
   return {
     node,
@@ -61,7 +60,7 @@ export function realmReadingReturn(value: unknown, locale?: string): string | un
       (input.cursor !== undefined && input.cursor !== search.cursor)
     )
       return;
-    const selected = /^#realm-(board|publication|character)-([0-9a-f-]{36})$/i.exec(url.hash);
+    const selected = /^#realm-(publication|character)-([0-9a-f-]{36})$/i.exec(url.hash);
     if (
       url.hash &&
       !Object.values(realmShelfHeading).some((heading) => url.hash === `#${heading}`) &&

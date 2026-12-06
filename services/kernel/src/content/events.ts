@@ -149,10 +149,6 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
-        'com.rezics.content.board.created.v1': Type.Object(
-          { boardId: UUID, realmId: Type.Union([UUID, Type.Null()]), conceptId: UUID, actorId: UUID },
-          { additionalProperties: false },
-        ),
         'com.rezics.content.authored-field.created.v1': Type.Object(
           { id: UUID, subject: UUID, candidate: UUID, authorId: UUID },
           { additionalProperties: false },

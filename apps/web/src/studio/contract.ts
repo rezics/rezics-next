@@ -184,7 +184,6 @@ export type DraftBlockReapply = Readonly<{
 }>;
 export type NativeDraftCreate = Readonly<{
   placeId: string;
-  audienceId?: string;
   title: string;
   body: DocumentSnapshot;
   licence: string;

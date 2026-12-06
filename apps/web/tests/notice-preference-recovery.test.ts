@@ -25,7 +25,7 @@ const { UnreadBadgeView } = await import('../src/inbox/unread-badge');
 const { m } = await import('../src/paraglide/messages.js');
 
 const token = 'A'.repeat(22);
-const notifications = { reply: true, mention: true, thread_watch: true, board_activity: true };
+const notifications = { reply: true, mention: true, thread_watch: true, publication_activity: true };
 const initial = settingsPreferencePage(notifications, 7);
 const currentDisclosure = { kind: 'current-disclosure' as const, at: '2026-11-04T00:00:00.000Z' };
 function session(fail = false) {

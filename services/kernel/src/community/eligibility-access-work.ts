@@ -28,7 +28,6 @@ const realmProjection = {
   space_id: uuid,
   visibility: 'protected',
   context_id: uuid,
-  board_scheme_id: uuid,
   state: 'active',
   head_revision_id: uuid,
   created_at: timestamp,

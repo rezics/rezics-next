@@ -6,12 +6,8 @@ import type { ThreadSubject } from './subjects';
 
 type PostResource = ReturnType<KernelClient['posts']>;
 type TransportHistoryPage = NonNullable<Awaited<ReturnType<PostResource['revisions']['get']>>['data']>;
-type TransportHistoryContext = TransportHistoryPage['page'];
-export type HistoryContext = Omit<TransportHistoryContext, 'conversation' | 'board'> & {
-  conversation: TransportHistoryContext['conversation'] & { placeId: string; audienceId: string | null };
-  board: TransportHistoryContext['board'] | null;
-};
-export type NativeHistoryPage = Omit<TransportHistoryPage, 'page'> & { page: HistoryContext };
+export type NativeHistoryPage = TransportHistoryPage;
+export type HistoryContext = NativeHistoryPage['page'];
 export type HistoryScore = HistoryContext['reviewScores']['items'][number];
 export type HistoryComparison = HistoryContext['navigation']['compareToHead'][number];
 
@@ -72,14 +68,10 @@ export function historyContextMatches(
   if (!!reader.authorization !== !!reader.subject) return false;
   const conversation = page.conversation;
   if (
-    !('placeId' in conversation) ||
-    !('audienceId' in conversation) ||
     page.head.postId !== postId ||
     conversation.placeId !== page.place.id ||
     (page.place.kind === 'global' && page.place.id !== PAGE_GLOBAL_CONTEXT) ||
     (page.place.kind === 'realm' && page.place.id === PAGE_GLOBAL_CONTEXT) ||
-    conversation.audienceId !== (page.board?.id ?? null) ||
-    (page.board && page.board.realmId !== (page.place.kind === 'realm' ? page.place.id : null)) ||
     (reader.authorization && reader.subject
       ? page.viewer.kind !== 'account' || page.viewer.id !== reader.subject
       : page.viewer.kind !== 'anonymous')

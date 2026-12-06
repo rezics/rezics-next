@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { BoardPageResponse } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import { expect, userEvent, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -39,32 +38,6 @@ function preparePreview() {
         },
       });
       return Response.json(page);
-    }
-    if (url.pathname === `/v1/audiences/${thread.boardId}/page`) {
-      const page: BoardPageResponse = await response.json();
-      const threads: BoardPageResponse['threads'] = page.threads.map((card) => {
-        const post = card.thread.firstPost;
-        if (card.thread.id !== thread.id || post.availability !== 'available') return card;
-        const comments = {
-          state: 'current',
-          cohort: 'public',
-          count: { kind: 'exact', value: 0 },
-          lastActivityAt: null,
-          source: { epoch: 1, position: '1' },
-        } as const;
-        const counts = {
-          state: 'as-of',
-          values: { like: 0, love: 2 },
-          source: { epoch: 1, position: '1' },
-        } as const;
-        return {
-          ...card,
-          thread: { ...card.thread, firstPost: { ...post, body: fromPlainText(body, 'blocks') } },
-          comments,
-          interaction: { ...card.interaction, counts },
-        };
-      });
-      return Response.json({ ...page, threads });
     }
     return response;
   }) as typeof fetch;
@@ -128,11 +101,4 @@ export const HomeDiscussion: Story = {
   tags: ['interaction'],
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} prepareFixture={preparePreview} />,
   play: inspect(false),
-};
-
-export const BoardDiscussion: Story = {
-  name: 'Board discussion',
-  tags: ['interaction'],
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.board} prepareFixture={preparePreview} />,
-  play: inspect(true),
 };

@@ -40,7 +40,7 @@ function nativeNotice(id: string, kind: InboxNotice['kind']): InboxNotice {
   const moderation = kind === 'moderation_decision';
   const reportId = moderation && id === 'report-outcome' ? 'report-1' : null;
   const decisionId = moderation && reportId === null ? 'decision-1' : null;
-  const board = kind === 'board_activity';
+  const board = kind === 'publication_activity';
   const threadId = moderation ? null : kind === 'thread_watch' ? 'watched-thread' : 'thread-1';
   const postId = moderation ? null : 'post-1';
   const target = moderation
@@ -99,7 +99,7 @@ const mixedNotices = [
   nativeNotice('reply-1', 'reply'),
   nativeNotice('mention-1', 'mention'),
   nativeNotice('thread-watch-1', 'thread_watch'),
-  nativeNotice('board-activity-1', 'board_activity'),
+  nativeNotice('board-activity-1', 'publication_activity'),
   nativeNotice('report-outcome', 'moderation_decision'),
 ];
 

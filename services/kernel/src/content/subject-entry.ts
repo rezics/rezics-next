@@ -15,37 +15,24 @@ import { readPublicationPolicy } from './publication-policy.ts';
 import readSelectedBoard from './subject-entry-board.sql';
 
 export type BoardEntryAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
-type SubjectThreadEntryRequestBase = Readonly<{
+export type SubjectThreadEntryRequest = Readonly<{
   subjectId: string;
   placeId: string;
   kind: SubjectThreadContext['kind'];
 }>;
-export type SubjectThreadEntryRequest =
-  | (SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId?: undefined }>)
-  | (SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId: string }>);
-type SelectedEntryRequest = SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId: string }>;
 type CurrentSubjectThreadEntry = Readonly<{
   state: 'current';
+  request: SubjectThreadEntryRequest;
   actions: Readonly<{ createThread: BoardEntryAdvice }>;
+  policy: { title: string | null; community: BoardView['community']; revision: string };
   observations: Readonly<{
     subject: SubjectThreadContext['subject']['source'];
     place: SubjectThreadContext['place'];
-    board: Readonly<{ initial: SourcePosition; final: SourcePosition }>;
+    policy: Readonly<{ initial: SourcePosition; final: SourcePosition }>;
     access: Readonly<{ initial: readonly SourcePosition[]; final: readonly SourcePosition[] }>;
   }>;
-}> &
-  (
-    | Readonly<{ request: SelectedEntryRequest; board: BoardView }>
-    | Readonly<{
-        request: SubjectThreadEntryRequestBase & { selectedBoardId?: undefined };
-        policy: { title: string | null; community: BoardView['community']; revision: string };
-      }>
-  );
+}>;
 export type SubjectThreadEntry =
-  | Readonly<{
-      state: 'not_selected';
-      request: SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId?: undefined }>;
-    }>
   | Readonly<{ state: 'concealed' | 'unavailable'; request: SubjectThreadEntryRequest }>
   | CurrentSubjectThreadEntry;
 export type SourcePosition = Readonly<{ partition: number; epoch: number; position: string }>;
@@ -55,7 +42,6 @@ export type SubjectThreadEntryDependencies = ContentReadDependencies &
 
 type SelectedBoardSource = Readonly<{
   boardId: string;
-  subjectId: string | null;
   realmId: string | null;
   purpose: 'discussion' | 'reviews';
   anchor: AnchoredPosition;
@@ -100,12 +86,10 @@ function exactSelection(
   source: SelectedBoardSource,
   context: SubjectThreadContext,
   selectedBoardId: string,
-  usePlacePolicy: boolean,
 ): boolean {
   return (
     board.id === selectedBoardId &&
     source.boardId === selectedBoardId &&
-    source.subjectId === (usePlacePolicy ? null : context.subject.id) &&
     source.realmId === (context.place.kind === 'realm' ? context.place.id : null) &&
     boardPlaceMatches(board, context.place) &&
     boardPurposeMatches(board, context.kind)
@@ -180,7 +164,6 @@ async function readSelectedBoardSource(
   return row
     ? {
         boardId: row.board_id,
-        subjectId: row.subject_id,
         realmId: row.realm_id,
         purpose: row.purpose,
         anchor: { partition, epoch: partition.epoch, position: partition.position },
@@ -188,18 +171,8 @@ async function readSelectedBoardSource(
     : null;
 }
 
-function request(
-  context: SubjectThreadContext,
-  selectedBoardId: undefined,
-): SubjectThreadEntryRequestBase & Readonly<{ selectedBoardId?: undefined }>;
-function request(context: SubjectThreadContext, selectedBoardId: string): SelectedEntryRequest;
-function request(context: SubjectThreadContext, selectedBoardId: string | undefined): SubjectThreadEntryRequest {
-  return {
-    subjectId: context.subject.id,
-    placeId: context.place.id,
-    kind: context.kind,
-    ...(selectedBoardId === undefined ? {} : { selectedBoardId }),
-  };
+function request(context: SubjectThreadContext): SubjectThreadEntryRequest {
+  return { subjectId: context.subject.id, placeId: context.place.id, kind: context.kind };
 }
 
 function unavailableEntry(state: 'concealed' | 'unavailable', request: SubjectThreadEntryRequest): SubjectThreadEntry {
@@ -210,7 +183,6 @@ async function observe(
   dependencies: SubjectThreadEntryDependencies,
   boardId: string,
   subjectContext: SubjectThreadContext,
-  usePlacePolicy: boolean,
   context: ReadContext,
 ): Promise<
   Readonly<{
@@ -229,13 +201,11 @@ async function observe(
     anchors.push(source.anchor);
     if (
       !samePosition(selected.anchor, source.anchor) ||
-      !exactSelection(selected.value, source, subjectContext, boardId, usePlacePolicy)
+      !exactSelection(selected.value, source, subjectContext, boardId)
     )
       return { observation: null, state: 'concealed', anchors };
     const participation = await participationAdvice(dependencies, context.actor, selected.value, context.deadline);
-    const action = usePlacePolicy
-      ? await readPlaceCreationAdvice(dependencies, subjectContext.place.id, source.anchor, context)
-      : await readBoardPageActionEvidence(dependencies, boardId, selected.value, [], context);
+    const action = await readPlaceCreationAdvice(dependencies, subjectContext.place.id, source.anchor, context);
     anchors.push(...action.anchors);
     return {
       observation: {
@@ -301,7 +271,7 @@ function publicEntry(
     observations: {
       subject: context.subject.source,
       place: context.place,
-      board: { initial: sourcePosition(initial.source.anchor), final: sourcePosition(final.source.anchor) },
+      policy: { initial: sourcePosition(initial.source.anchor), final: sourcePosition(final.source.anchor) },
       access: {
         initial: initial.action.anchors.map(sourcePosition),
         final: final.action.anchors.map(sourcePosition),
@@ -309,39 +279,26 @@ function publicEntry(
     },
   };
   const { title, community, securityRevision: revision } = final.board;
-  return target.selectedBoardId === undefined
-    ? { ...common, request: request(context, undefined), policy: { title, community, revision } }
-    : { ...common, request: request(context, target.selectedBoardId), board: final.board };
+  return { ...common, request: target, policy: { title, community, revision } };
 }
 
 /** Ordinary Subject visits use their place's publication policy and current place posting authority. */
 export async function prepareSubjectThreadEntry(
   dependencies: SubjectThreadEntryDependencies,
   subjectContext: SubjectThreadContext,
-  selectedBoardId: string | undefined,
   context: ReadContext,
 ): Promise<Readonly<{ initial: SubjectThreadEntry; finish(): Promise<EntryFinish> }>> {
-  const usePlacePolicy = selectedBoardId === undefined;
-  const destination = usePlacePolicy
-    ? await readPublicationPolicy(
-        dependencies.pool,
-        { placeId: subjectContext.place.id, kind: subjectContext.kind },
-        context.deadline,
-      )
-    : selectedBoardId;
+  const selectedRequest = request(subjectContext);
+  const destination = await readPublicationPolicy(
+    dependencies.pool,
+    { placeId: subjectContext.place.id, kind: subjectContext.kind },
+    context.deadline,
+  );
   if (destination === undefined) {
-    const selectedRequest = request(subjectContext, undefined);
-    const initial: SubjectThreadEntry = { state: 'not_selected', request: selectedRequest };
-    return {
-      initial,
-      async finish() {
-        return { entry: initial, anchors: [] };
-      },
-    };
+    const initial = unavailableEntry('unavailable', selectedRequest);
+    return { initial, async finish() { return { entry: initial, anchors: [] }; } };
   }
-
-  const selectedRequest = usePlacePolicy ? request(subjectContext, undefined) : request(subjectContext, destination);
-  const initialRead = await observe(dependencies, destination, subjectContext, usePlacePolicy, context);
+  const initialRead = await observe(dependencies, destination, subjectContext, context);
   if (!initialRead.observation) {
     const initial = unavailableEntry(initialRead.state ?? 'unavailable', selectedRequest);
     return {
@@ -356,7 +313,7 @@ export async function prepareSubjectThreadEntry(
   return {
     initial,
     async finish() {
-      const finalRead = await observe(dependencies, destination, subjectContext, usePlacePolicy, context);
+      const finalRead = await observe(dependencies, destination, subjectContext, context);
       const anchors = [...initialRead.anchors, ...finalRead.anchors];
       if (!finalRead.observation) {
         return {

@@ -546,7 +546,7 @@ async function readableSubject(dependencies: ReportDependencies, id: string, con
   }
 }
 
-async function inspect(dependencies: ReportDependencies, target: ReportScope, context: ReadContext) {
+async function inspect(dependencies: ReportDependencies, target: ReportScope, context: ReadContext, authorityId = target.id) {
   if (target.kind === 'catalogue' || target.kind === 'account')
     return inspectCatalogue(dependencies, context, target.kind === 'account');
   if (target.kind === 'space' || target.kind === 'realm') {
@@ -570,7 +570,7 @@ async function inspect(dependencies: ReportDependencies, target: ReportScope, co
           dependencies.access,
           context.actor,
           inspectAction,
-          { route: route(target.id), id: target.id },
+          { route: route(authorityId), id: authorityId },
           { pool: dependencies.pool, deadline: context.deadline },
         )
       : null;
@@ -969,7 +969,7 @@ export async function readRelatedReportCases(
 export type ReportTargetInspection = Readonly<{
   state: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
   value: unknown | null;
-  destination: Readonly<{ boardId: string; threadId?: string; realmId?: string }> | null;
+  destination: Readonly<{ placeId: string; threadId: string }> | null;
 }>;
 
 /** One exact current-target read and, when recorded, one exact historical post
@@ -1033,47 +1033,33 @@ export async function readReportTargetInspection(
   if (!facts.value) return { current: notAvailable, reportedRevision };
 
   let current: ReportTargetInspection = notAvailable;
-  if (target.kind === 'board') {
-    const result = await readBoard(readers, target.id, context);
-    const board = result.value;
-    if (board?.availability === 'available' && board.visibility !== 'taken_down') {
-      current = {
-        state: 'available',
-        value: board,
-        destination: { boardId: board.id, ...(board.realmId ? { realmId: board.realmId } : {}) },
-      };
-    } else if (board?.availability === 'erased') current = { ...notAvailable, state: 'erased' };
-    else if (board?.visibility === 'taken_down') current = { ...notAvailable, state: 'taken-down' };
-  } else if (target.kind === 'thread' || target.kind === 'post') {
+  if (target.kind === 'thread' || target.kind === 'post') {
     const threadId = facts.value.threadId;
     if (threadId) {
       const thread = await readThread(readers, threadId, context);
-      const board = thread.value ? await readBoard(readers, thread.value.boardId, context) : null;
       const post =
-        thread.value && board?.value && target.kind === 'post'
+        thread.value && target.kind === 'post'
           ? await readPost(readers, threadId, target.id, context)
           : null;
       const selected = target.kind === 'post' ? post?.value : thread.value;
       const takenDown =
         thread.value?.visibility === 'taken_down' ||
-        board?.value?.visibility === 'taken_down' ||
         (selected && 'visibility' in selected && selected.visibility === 'taken_down');
       const status =
         selected?.availability === 'erased'
           ? 'erased'
           : takenDown
             ? 'taken-down'
-            : selected?.availability === 'available' && board?.value?.availability === 'available'
+            : selected?.availability === 'available' && thread.value?.availability === 'available'
               ? 'available'
               : 'unavailable';
-      if (status === 'available' && thread.value && board?.value) {
+      if (status === 'available' && thread.value) {
         current = {
           state: 'available',
           value: target.kind === 'post' ? post?.value : thread.value,
           destination: {
-            boardId: board.value.id,
+            placeId: thread.value.placeId,
             threadId: thread.value.id,
-            ...(board.value.realmId ? { realmId: board.value.realmId } : {}),
           },
         };
       } else current = { ...notAvailable, state: status };
@@ -1114,7 +1100,7 @@ export async function readReportActionAdvice(
   );
   return {
     dismiss: allowed.value,
-    takeDown: allowed.value && current.state === 'available' && ['board', 'thread', 'post'].includes(target.kind),
+    takeDown: allowed.value && current.state === 'available' && ['thread', 'post'].includes(target.kind),
   };
 }
 
@@ -1193,7 +1179,7 @@ export async function listTargetReports(
 export async function listSelectedTargetReports(
   dependencies: ReportDependencies,
   target: ReportTarget,
-  context: ReadContext,
+  context: ReadContext & { publicationPlaceId?: string },
   cursor?: string,
   limit = target.kind === 'subject' ? CATALOGUE_REPORT_PAGE_LIMIT : 100,
   selection: ReportSelection = {},
@@ -1203,7 +1189,7 @@ export async function listSelectedTargetReports(
 
 export function listCatalogueReports(
   dependencies: ReportDependencies,
-  context: ReadContext,
+  context: ReadContext & { publicationPlaceId?: string },
   cursor?: string,
   limit = 20,
   selection: ReportSelection = {},
@@ -1214,7 +1200,7 @@ export function listCatalogueReports(
 async function listReports(
   dependencies: ReportDependencies,
   target: ReportScope,
-  context: ReadContext,
+  context: ReadContext & { publicationPlaceId?: string },
   cursor: string | undefined,
   limit: number,
   selection: ReportSelection,
@@ -1235,7 +1221,7 @@ async function listReports(
   const inspectScope = () =>
     target.kind === 'catalogue' && targetKind === 'account'
       ? inspectCatalogue(dependencies, context, true)
-      : inspect(dependencies, target, context);
+      : inspect(dependencies, target, context, target.kind === 'board' ? context.publicationPlaceId : undefined);
   const initial = await inspectScope();
   const empty = { entries: [], nextCursor: null, anchor: initial.anchor };
   if (!initial.value) return empty;

@@ -18,7 +18,7 @@ SELECT post.route, post.thread_id, post.post_id, thread.first_post_id,
 FROM content.post AS post
 JOIN content.thread AS thread
   ON thread.route = post.route AND thread.thread_id = post.thread_id
-JOIN content.board AS board
+JOIN content.publication_policy AS board
   ON board.route = get_byte(uuid_send(thread.board_id), 10) * 256 + get_byte(uuid_send(thread.board_id), 11)
     AND board.board_id = thread.board_id
 LEFT JOIN content.revision AS head

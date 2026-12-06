@@ -435,22 +435,6 @@ $$;
 
 
 --
--- Name: inherit_realm_board_scheme(); Type: FUNCTION; Schema: community; Owner: -
---
-
-CREATE FUNCTION community.inherit_realm_board_scheme() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  SELECT board_scheme_id INTO NEW.board_scheme_id
-  FROM community.realm_revision
-  WHERE route = NEW.route AND realm_id = NEW.realm_id AND revision_id = NEW.predecessor;
-  RETURN NEW;
-END;
-$$;
-
-
---
 -- Name: inherit_realm_reading_schedule(); Type: FUNCTION; Schema: community; Owner: -
 --
 
@@ -1297,7 +1281,6 @@ CREATE TABLE community.realm (
     head_revision_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
     creator uuid NOT NULL,
-    board_scheme_id uuid,
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     discovery_epoch bigint DEFAULT 1 NOT NULL,
     discovery_epoch_started_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
@@ -1311,7 +1294,6 @@ CREATE TABLE community.realm (
     remover_role text,
     removal_reason text,
     publication_generation bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT realm_board_scheme_id_check CHECK (((board_scheme_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text)),
     CONSTRAINT realm_check CHECK ((realm_id <> space_id)),
     CONSTRAINT realm_check1 CHECK ((route = ((get_byte(uuid_send(space_id), 10) * 256) + get_byte(uuid_send(space_id), 11)))),
     CONSTRAINT realm_check2 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
@@ -1653,11 +1635,9 @@ CREATE TABLE community.realm_revision (
     context_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
     author uuid NOT NULL,
-    board_scheme_id uuid,
     votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
     presentation jsonb DEFAULT '{"rules": null, "avatarMediaId": null, "bannerMediaId": null}'::jsonb NOT NULL,
     reading_schedule jsonb,
-    CONSTRAINT realm_revision_board_scheme_id_check CHECK (((board_scheme_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text)),
     CONSTRAINT realm_revision_check CHECK ((predecessor <> revision_id)),
     CONSTRAINT realm_revision_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
     CONSTRAINT realm_revision_check2 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
@@ -2953,13 +2933,6 @@ CREATE TRIGGER realm_orphan_deadline BEFORE UPDATE ON community.realm FOR EACH R
 --
 
 CREATE TRIGGER realm_publication_authority AFTER INSERT OR DELETE OR UPDATE OF state, visibility, head_revision_id, space_id ON community.realm FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
-
-
---
--- Name: realm_revision realm_revision_board_scheme; Type: TRIGGER; Schema: community; Owner: -
---
-
-CREATE TRIGGER realm_revision_board_scheme BEFORE INSERT ON community.realm_revision FOR EACH ROW WHEN (((new.board_scheme_id IS NULL) AND (new.predecessor IS NOT NULL))) EXECUTE FUNCTION community.inherit_realm_board_scheme();
 
 
 --

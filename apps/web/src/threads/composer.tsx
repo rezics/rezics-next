@@ -847,7 +847,7 @@ function PostComposerContent<T, Context = undefined>({
     () => acknowledged?.complete(),
     () => lifetime.retire(),
   );
-  const openingDestination = openingScope ?? (boardId ? { boardId } : undefined);
+  const openingDestination = openingScope;
   const uploadTarget =
     containerId ??
     (openingImages && openingDestination ? { newThread: { ...openingDestination, idempotencyKey } } : undefined);
@@ -1405,9 +1405,9 @@ function PostComposerContent<T, Context = undefined>({
         ) : null}
       </header>
       {replyContext}
-      {boardId ? (
+      {openingScope?.placeId || boardId ? (
         <SlowModeEligibility
-          boardId={boardId}
+          boardId={openingScope?.placeId ?? boardId!}
           refusal={failure}
           {...(slowModeScopeKey === undefined ? {} : { scopeKey: slowModeScopeKey })}
           {...(slowModeCredentialMode === undefined ? {} : { credentialMode: slowModeCredentialMode })}

@@ -459,7 +459,6 @@ function requestFor(
     url.pathname = `/v1/${descriptor.kind === 'subjectThreads' ? 'subjects' : 'accounts'}/${descriptor.id}/threads`;
     if (descriptor.kind === 'subjectThreads') {
       url.searchParams.set('place', descriptor.place);
-      if (descriptor.board !== undefined) url.searchParams.set('board', descriptor.board);
       if (descriptor.reviewQuery?.q !== undefined) url.searchParams.set('q', descriptor.reviewQuery.q);
       if (descriptor.reviewQuery?.ratingQuestionId !== undefined)
         url.searchParams.set('ratingQuestionId', descriptor.reviewQuery.ratingQuestionId);

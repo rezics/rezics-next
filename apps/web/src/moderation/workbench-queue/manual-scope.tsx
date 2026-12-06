@@ -41,7 +41,7 @@ export function ManualModerationScope({
           onSubmit={(event) => {
             event.preventDefault();
             const boardId = board.trim();
-            if (current() && boardId) onSearch(workbenchSearch({ ...discovery, board: boardId, queue }));
+            if (current() && boardId) onSearch(workbenchSearch({ ...discovery, place: boardId, queue }));
           }}
         >
           <div className="min-w-0 space-y-1">

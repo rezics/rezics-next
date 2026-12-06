@@ -70,7 +70,6 @@ export const REVIEW_DISCOVERY_SOURCE_TYPES = [
   'com.rezics.community.realm.restored.v1',
   'com.rezics.community.realm.ban.v1',
   'com.rezics.community.realm.unban.v1',
-  'com.rezics.community.realm.board-scheme.v1',
   'com.rezics.community.publication.adopted.v1',
   'com.rezics.community.publication.withdrawn.v1',
   'com.rezics.community.publication.rejected.v1',

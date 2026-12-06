@@ -284,8 +284,8 @@ export async function selectRealmAppearance(
     ).join('');
     if (digest !== post.sha256 || !post.licence) return { kind: 'unavailable' };
     // The ordinary native revision read owns document/SPDX validity and source/ancestor disclosure.
-    const board = await client.audiences({ id: post.boardId }).get(auth);
-    if (board.error || board.data.board.realmId !== choice.realmId) return { kind: 'unavailable' };
+    const source = await client.threads({ id: post.threadId }).get(auth);
+    if (source.error || source.data.thread.placeId !== choice.realmId) return { kind: 'unavailable' };
     const final = await revision();
     if (
       final.error ||

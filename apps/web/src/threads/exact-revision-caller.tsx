@@ -19,14 +19,6 @@ import {
   type HistoricalReadProvenance,
   type HistoricalReaderSource,
 } from './historical-reader-provenance';
-import {
-  acceptedAnswerBoardReturn,
-  acceptedAnswerRecoveryEntry,
-  retireAcceptedAnswerBoardReturn,
-} from './accepted-answer-board-return';
-import { boardPreparedSearch } from './board-navigation';
-import { boardPageQuery } from './thread-queries';
-
 export type ExactRevisionVisit = {
   admission: {
     id: string;
@@ -229,8 +221,6 @@ export function ExactRevisionCaller({
   loading,
   onRetry,
   historyReturnToken,
-  boardReturn,
-  recoveryEntry,
 }: {
   visit: ExactRevisionVisit;
   identity: ExactRevisionIdentity;
@@ -239,22 +229,16 @@ export function ExactRevisionCaller({
   loading: boolean;
   onRetry: () => void;
   historyReturnToken?: string;
-  boardReturn?: string;
-  recoveryEntry?: ReturnType<typeof acceptedAnswerRecoveryEntry>;
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const source = historicalReaderSource(queryClient);
   useSyncExternalStore(source.subscribe, source.revision, source.revision);
-  const recoveryToken = recoveryEntry?.token;
-  const recoveryKey = recoveryEntry?.key;
   const returnRouteKey = JSON.stringify([
     historyReturnToken,
     identity.postId,
     identity.revisionId,
     locale,
-    recoveryToken,
-    recoveryKey,
   ]);
   const currentReturnRoute = useRef(returnRouteKey);
   currentReturnRoute.current = returnRouteKey;
@@ -265,13 +249,9 @@ export function ExactRevisionCaller({
       queueMicrotask(() => {
         if (returnEffectGeneration.current !== generation && currentReturnRoute.current === returnRouteKey) return;
         retireHistoryReturnReceiptOnDeparture(historyReturnToken);
-        retireAcceptedAnswerBoardReturn(
-          queryClient,
-          recoveryToken && recoveryKey ? { token: recoveryToken, key: recoveryKey } : undefined,
-        );
       });
     };
-  }, [historyReturnToken, queryClient, recoveryKey, recoveryToken, returnRouteKey]);
+  }, [historyReturnToken, returnRouteKey]);
   const owner = useRef<object | null>(null);
   owner.current ??= {};
   const active = useRef<{
@@ -344,47 +324,12 @@ export function ExactRevisionCaller({
   const ready =
     page.state === 'ready' && admissionMatches && ownsConnection(visit, generation) && !retiredVisits.has(visit);
   const historyReturn = resolveHistoryReturnTarget(historyReturnToken, identity, locale, credentialMode, source);
-  const recovery = acceptedAnswerBoardReturn(queryClient, recoveryEntry, identity, locale, credentialMode, boardReturn);
-  const recoveryHref =
-    recovery &&
-    page.state === 'unavailable' &&
-    page.recoveryBoardId === recovery.boardId &&
-    admissionMatches &&
-    ownsConnection(visit, generation)
-      ? recovery.href
-      : undefined;
-
-  function followRecovery(event: MouseEvent<HTMLAnchorElement>) {
-    if (!recovery || !recoveryHref) return;
-    if (!ownsConnection(visit, generation) || !sessionAdmissionCurrent(visit, source)) {
-      event.preventDefault();
-      return;
-    }
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.shiftKey
-    )
-      return;
-
-    router.clearCache({ filter: (match) => match.routeId === '/audiences/$id' && match.params.id === recovery.boardId });
-    const search = boardPreparedSearch({ href: recoveryHref }, locale);
-    if (!search.query) {
-      const query = boardPageQuery(recovery.boardId, search.cursor, search.sort, credentialMode, search.questionStatus);
-      queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
-    }
-  }
   return (
     <>
       <ExactRevisionView
         identity={identity}
         page={page}
         {...(historyReturn ? { historyReturn } : {})}
-        {...(boardReturn ? { boardReturn } : {})}
-        {...(recoveryHref ? { boardRecovery: { href: recoveryHref, onFollow: followRecovery } } : {})}
         onRetry={retry}
         readingIdentity={visit}
         isReadingCurrent={() =>

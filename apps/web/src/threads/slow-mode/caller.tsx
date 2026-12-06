@@ -18,26 +18,17 @@ export function SlowModePortProvider({ port, children }: { port: SlowModePort; c
   return <SlowModePortContext.Provider value={port}>{children}</SlowModePortContext.Provider>;
 }
 
-const productionPort: SlowModePort = {
-  async read(input) {
-    const { readBoardSlowMode } = await import('./server');
-    return readBoardSlowMode({ data: { boardId: input.boardId } });
+const unavailableSlowMode: SlowModePort = {
+  async read() {
+    return { kind: 'unavailable' };
   },
-  async change(input) {
-    const { changeBoardSlowMode } = await import('./server');
-    return changeBoardSlowMode({
-      data: {
-        boardId: input.boardId,
-        intervalSeconds: input.intervalSeconds,
-        idempotencyKey: input.idempotencyKey,
-      },
-      headers: { 'X-CSRF-Token': input.csrfToken },
-    });
+  async change() {
+    return { kind: 'unavailable' };
   },
 };
 
 export function useSlowModePort(): SlowModePort {
-  return useContext(SlowModePortContext) ?? productionPort;
+  return useContext(SlowModePortContext) ?? unavailableSlowMode;
 }
 
 export type SlowModeVisit = {

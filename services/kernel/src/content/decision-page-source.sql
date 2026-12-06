@@ -27,7 +27,7 @@ SELECT d.decision_id, d.target_kind, d.target_id, d.action,
        )::text AS witness
 FROM content.moderation_decision d
 LEFT JOIN content.moderation_appeal a ON a.route = d.route AND a.decision_id = d.decision_id
-LEFT JOIN content.board b
+LEFT JOIN content.publication_policy b
   ON d.target_kind = 'board' AND b.route = d.route AND b.board_id = d.target_id
 LEFT JOIN content.thread t
   ON d.target_kind = 'thread' AND t.route = d.route AND t.thread_id = d.target_id

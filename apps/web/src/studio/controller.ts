@@ -796,7 +796,6 @@ export class StudioController {
         projectId: this.input.projectId,
         ...structuredClone(input),
         placeId: input.placeId.trim(),
-        ...(input.audienceId?.trim() ? { audienceId: input.audienceId.trim() } : {}),
         title: input.title.trim(),
         licence: input.licence.trim(),
         subjectIds: [...input.subjectIds],

@@ -45,7 +45,7 @@ export function PublicationSignalReview({
       return;
     const retrying = latest.current.state === 'uncertain';
     const outgoing = (intent.current ??= {
-      input: Object.freeze({ boardId: item.boardId, signalId: item.id, idempotencyKey: crypto.randomUUID() }),
+      input: Object.freeze({ placeId: item.placeId, signalId: item.id, idempotencyKey: crypto.randomUUID() }),
       send: prepareReview(),
     });
     const source = event.currentTarget;

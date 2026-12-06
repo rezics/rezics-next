@@ -1,5 +1,26 @@
 # Content
 
+## Realm Subject discussion
+
+A discussion has one publication place and up to 128 Subjects. The place is Global or a Realm. The Subject identifies
+what the author is discussing; a Character, work, or Concept uses the same discussion and follow entry points.
+A Realm category is a named Realm-scoped population of Subjects. Following the category follows eligible new
+discussions across that population, while following a Subject follows that identity.
+
+Openings use `POST /v1/threads` with the immutable `placeId`. Subject entry uses
+`GET /v1/subjects/{id}/threads` with `place` and `kind`. Post-image reservations for an opening carry the same
+place, optional primary Subject and command key. Reads, history and media access recheck the current Realm boundary.
+
+The place owns one internal publication policy per kind. The mounted controls use
+`/v1/publication-places/{placeId}` for thread pages, pin advice and changes, slow mode, opening watches, reports, appeals,
+moderation history and publication signals. The account watch inventory links to the current place. New opening notices
+link to the exact disclosed thread and opening post.
+
+The mounted acceptance covers protected Realm and Subject discussion, native place controls, and exact attachment
+reservations in [Realm Subject discussion](../../test/content/realm-subject-discussion.test.ts),
+[publication controls](../../test/content/publication-place-controls.test.ts) and
+[new-thread media](../../test/content/new-thread-media.test.ts).
+
 ## Hosted book profile of Studio
 
 Studio uses ordinary Post drafts, ownership, immutable body revisions, preview and publication. A hosted book
@@ -2036,7 +2057,7 @@ boards live in other partitions.
 ### Accepted answers on the configured Board
 
 The Kernel HTTP configuration can name one discussion Board by its routed UUID in
-`CONTENT_ACCEPTED_ANSWER_BOARD_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
+`CONTENT_ACCEPTED_ANSWER_PLACE_ID`. With the setting absent, the accepted-answer endpoint returns 404 and the
 ordinary reading page does not look up a selection. The command and both reads bind the exact Board on the
 native Thread. The ordinary Board, Thread and reply disclosure rules still apply.
 

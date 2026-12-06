@@ -11,7 +11,7 @@ import {
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
-import { bootstrapGovernance, bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
+import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -32,7 +32,12 @@ const otherId = newId(0x2345);
 const hash = createHash('sha256').update('new-thread-image').digest('hex');
 const actionNames = [
   'board:read',
-  'board:create',
+  'space:create',
+  'space:manage',
+  'context:read',
+  'realm:create',
+  'realm:read',
+  'realm:participate',
   'subject:read',
   'subject:create',
   'board:manage',
@@ -57,8 +62,8 @@ let authAdmin: Pool;
 let authPool: Pool;
 let auth: AuthService;
 let app: ReturnType<typeof createKernel>;
-let boardId: string;
-let otherBoardId: string;
+let placeId: string;
+let otherPlaceId: string;
 let primarySubjectId: string;
 let differentSubjectId: string;
 let authorBearer: string;
@@ -240,7 +245,6 @@ beforeAll(async () => {
   });
   await bootstrapGovernance(db.pool, otherId);
   await bootstrapRelease(db.pool, bundledRelease);
-  await bootstrapLocalShowcaseBoardCreation(db.pool, otherId);
   await db.admin.query(
     `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
      VALUES (0,$1,$2,'subject:create','(,)',$2)`,
@@ -265,22 +269,35 @@ beforeAll(async () => {
   expect(differentSubject.response.status, JSON.stringify(differentSubject.body)).toBe(201);
   differentSubjectId = differentSubject.body.subject.id;
   await setupContent(db.pool);
-  const boardInput = {
-    conceptId: concept.body.subject.id,
-    purpose: 'discussion',
-    visibility: 'published',
-    title: 'New thread media',
-  };
-  const board = await call('POST', '/v1/audiences', boardInput, randomUUID(), otherBearer);
-  expect(board.response.status, JSON.stringify(board.body)).toBe(201);
-  boardId = board.body.board.id;
-  const otherBoard = await call('POST', '/v1/audiences', boardInput, randomUUID(), otherBearer);
-  expect(otherBoard.response.status, JSON.stringify(otherBoard.body)).toBe(201);
-  otherBoardId = otherBoard.body.board.id;
+  placeId = GLOBAL_CONTEXT;
+  for (const action of ['space:create', 'realm:create', 'context:adopt', 'context:accept']) {
+    await db.admin.query(
+      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
+       VALUES (0,$1,$2,$3,'(,)',$2)`,
+      [GLOBAL_CONTEXT, otherId, action],
+    );
+  }
+  const space = await call('POST', '/v1/spaces', { title: 'Other publication place' }, randomUUID(), otherBearer);
+  expect(space.response.status, JSON.stringify(space.body)).toBe(201);
+  const realm = await call(
+    'POST',
+    '/v1/realms',
+    {
+      spaceId: space.body.space.spaceId,
+      title: 'Other publication place',
+      visibility: 'public',
+      contextId: GLOBAL_CONTEXT,
+    },
+    randomUUID(),
+    otherBearer,
+  );
+  expect(realm.response.status, JSON.stringify(realm.body)).toBe(201);
+  otherPlaceId = realm.body.realm.realmId;
+
   await db.admin.query(
     `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
-     VALUES ($1,$2,$3,'thread:create','resource','(,)',$3)`,
-    [routeOf(boardId), boardId, otherId],
+     VALUES (0,$1,$2,'thread:create','resource','(,)',$2)`,
+    [GLOBAL_CONTEXT, otherId],
   );
 }, 120_000);
 
@@ -301,7 +318,7 @@ function threadInput(mediaIds: string[] = []) {
     body: snapshot('Opening post with its reserved image'),
     licence: 'CC-BY-SA-4.0',
     subjectIds: [],
-    boardId,
+    placeId,
     visibility: 'published',
     mediaIds,
   };
@@ -332,7 +349,7 @@ async function reserveNewThread(threadKey: string, requestKey = randomUUID(), be
     'POST',
     '/v1/media',
     {
-      newThread: { boardId, idempotencyKey: threadKey },
+      newThread: { placeId, idempotencyKey: threadKey },
       purpose: 'post-image',
       mediaType: 'image/png',
       byteCount: 256,
@@ -403,7 +420,7 @@ async function seedMedia(input: {
   return mediaId;
 }
 
-test('an ordinary member reserves and claims the opening image on its exact Global Board', async () => {
+test('an ordinary member reserves and claims the opening image on its exact Global publication place', async () => {
   const key = randomUUID();
   const reservationKey = randomUUID();
   const reserved = await reserveNewThread(key, reservationKey);
@@ -428,8 +445,8 @@ test('an ordinary member reserves and claims the opening image on its exact Glob
   await markAvailable(media.id);
 
   const beforeWrongBoard = await rowCounts(target.route);
-  const wrongBoard = await call('POST', '/v1/threads', { ...threadInput([media.id]), boardId: otherBoardId }, key);
-  expect([wrongBoard.response.status, wrongBoard.body.code]).toEqual([409, 'media_unavailable']);
+  const wrongPlace = await call('POST', '/v1/threads', { ...threadInput([media.id]), placeId: otherPlaceId }, key);
+  expect([wrongPlace.response.status, wrongPlace.body.code]).toEqual([409, 'media_unavailable']);
   expect(await rowCounts(target.route)).toEqual(beforeWrongBoard);
 
   const created = await call('POST', '/v1/threads', threadInput([media.id]), key);
@@ -466,8 +483,16 @@ test('an ordinary member reserves and claims the opening image on its exact Glob
 });
 
 test('opening media is bound to its exact publication place and primary Subject', async () => {
-  const { boardId: _policy, subjectIds: _subjects, ...opening } = threadInput();
+  const { placeId: _place, subjectIds: _subjects, ...opening } = threadInput();
   const scope = { placeId: GLOBAL_CONTEXT, subjectId: primarySubjectId };
+  const legacy = await call('POST', '/v1/media', {
+    newThread: { boardId: GLOBAL_CONTEXT, idempotencyKey: randomUUID() },
+    purpose: 'post-image',
+    mediaType: 'image/png',
+    byteCount: 256,
+  });
+  expect(legacy.response.status).toBe(400);
+
   async function scopedImage() {
     const key = randomUUID();
     const target = threadTarget(routeKey, authorId, key);
@@ -508,58 +533,9 @@ test('opening media is bound to its exact publication place and primary Subject'
   expect(created.body.thread).toMatchObject({
     id: target.id,
     placeId: GLOBAL_CONTEXT,
-    audienceId: null,
     subjectIds: [primarySubjectId],
     firstPost: { mediaIds: [media.id] },
   });
-});
-
-test('a legacy opening image requires its original Board and committed reservation', async () => {
-  const legacyImage = async (threadKey: string) => {
-    const reserved = await reserveNewThread(threadKey);
-    expect(reserved.response.status).toBe(201);
-    const mediaId = reserved.body.media.id as string;
-    await markAvailable(mediaId);
-    await db.admin.query('UPDATE content.media SET reservation_board_id=NULL WHERE route=$1 AND media_id=$2', [
-      routeOf(mediaId),
-      mediaId,
-    ]);
-    return mediaId;
-  };
-  const key = randomUUID();
-  const target = threadTarget(routeKey, authorId, key);
-  const mediaId = await legacyImage(key);
-  const before = await rowCounts(target.route);
-  const wrongBoard = await call('POST', '/v1/threads', { ...threadInput([mediaId]), boardId: otherBoardId }, key);
-  expect([wrongBoard.response.status, wrongBoard.body.code]).toEqual([409, 'media_unavailable']);
-  expect(await rowCounts(target.route)).toEqual(before);
-  const created = await call('POST', '/v1/threads', threadInput([mediaId]), key);
-  expect(created.response.status, JSON.stringify(created.body)).toBe(201);
-  expect(created.body.thread.firstPost.mediaIds).toEqual([mediaId]);
-  const { rows } = await db.admin.query(
-    'SELECT reservation_board_id, claimed_item_id FROM content.media WHERE route=$1 AND media_id=$2',
-    [target.route, mediaId],
-  );
-  expect(rows[0]).toMatchObject({ reservation_board_id: boardId, claimed_item_id: created.body.thread.firstPost.id });
-
-  const uncoveredKey = randomUUID();
-  const uncoveredTarget = threadTarget(routeKey, authorId, uncoveredKey);
-  const covered = await legacyImage(uncoveredKey);
-  const uncovered = await seedMedia({
-    containerId: uncoveredTarget.id,
-    uploaderId: authorId,
-    state: 'available',
-    reservationRequestId: randomUUID(),
-  });
-  const beforeMissing = await rowCounts(uncoveredTarget.route);
-  const missingReceipt = await call('POST', '/v1/threads', threadInput([covered, uncovered]), uncoveredKey);
-  expect([missingReceipt.response.status, missingReceipt.body.code]).toEqual([409, 'media_unavailable']);
-  expect(await rowCounts(uncoveredTarget.route)).toEqual(beforeMissing);
-  const { rows: untouched } = await db.admin.query(
-    'SELECT reservation_board_id, claimed_item_id FROM content.media WHERE route=$1 AND media_id=$2',
-    [uncoveredTarget.route, covered],
-  );
-  expect(untouched[0]).toEqual({ reservation_board_id: null, claimed_item_id: null });
 });
 
 test('invalid ownership, reservation key, availability, and anonymous requests do not create or claim content', async () => {
@@ -570,7 +546,7 @@ test('invalid ownership, reservation key, availability, and anonymous requests d
     'POST',
     '/v1/media',
     {
-      newThread: { boardId, idempotencyKey: otherKey },
+      newThread: { placeId, idempotencyKey: otherKey },
       purpose: 'post-image',
       mediaType: 'image/png',
       byteCount: 256,
@@ -637,7 +613,7 @@ test('invalid ownership, reservation key, availability, and anonymous requests d
     'POST',
     '/v1/media',
     {
-      newThread: { boardId, idempotencyKey: anonymousKey },
+      newThread: { placeId, idempotencyKey: anonymousKey },
       purpose: 'post-image',
       mediaType: 'image/png',
       byteCount: 256,
@@ -653,7 +629,7 @@ test('invalid ownership, reservation key, availability, and anonymous requests d
 });
 
 test('malformed media reference lists return invalid requests without creating content', async () => {
-  const route = routeOf(boardId)!;
+  const route = routeOf(placeId)!;
   const repeatedId = newId(route);
   const malformed: unknown[] = [null, Array.from({ length: 33 }, () => newId(route)), [1], [repeatedId, repeatedId]];
   const before = await rowCounts(route);

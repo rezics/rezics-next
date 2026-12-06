@@ -1,10 +1,8 @@
--- One routed Realm and optional inherited audience per selected source. A
--- direct Board action supplies only the audience key and uses its own scope.
+-- Each selected source carries the exact routed publication place.
 WITH input AS NOT MATERIALIZED (
   SELECT :at::timestamptz AS at, :accounts::uuid[] AS accounts, :global_id::uuid AS global_id
 )
-SELECT wanted.id, a.board_id AS audience_id,
-       a.board_id IS NULL OR a.visibility='published' AS public, scope.realm_id,
+SELECT wanted.id, scope.realm_id,
        r.visibility='public' AS realm_public, r.space_id,
        NOT EXISTS (
          SELECT 1 FROM unnest(input.accounts) AS actor(account_id)
@@ -13,17 +11,10 @@ SELECT wanted.id, a.board_id AS audience_id,
          WHERE ban.valid @> input.at LIMIT 1
        ) AS unbanned
 FROM jsonb_to_recordset(:keys::jsonb)
-  AS wanted(id uuid, place_route integer, place_id uuid, audience_route integer, audience_id uuid)
+  AS wanted(id uuid, place_route integer, place_id uuid)
 CROSS JOIN input
-LEFT JOIN LATERAL (
-  SELECT board_id, visibility, realm_id, route FROM content.board
-  WHERE route=wanted.audience_route AND board_id=wanted.audience_id
-    AND visibility IN ('published','protected') LIMIT 1
-) a ON true
 CROSS JOIN LATERAL (
-  SELECT COALESCE(wanted.place_route, a.route) AS realm_route,
-         CASE WHEN wanted.place_id IS NOT NULL THEN nullif(wanted.place_id, input.global_id)
-              ELSE a.realm_id END AS realm_id
+  SELECT wanted.place_route AS realm_route, nullif(wanted.place_id, input.global_id) AS realm_id
 ) scope
 LEFT JOIN LATERAL (
   SELECT h.realm_id, h.space_id, h.visibility
@@ -37,6 +28,4 @@ LEFT JOIN LATERAL (
     AND h.created_at<=input.at AND rev.created_at<=input.at
     AND s.created_at<=input.at AND sr.created_at<=input.at LIMIT 1
 ) r ON true
-WHERE (wanted.place_id IS NOT NULL OR a.board_id IS NOT NULL)
-  AND (wanted.audience_id IS NULL OR (a.board_id IS NOT NULL AND a.realm_id IS NOT DISTINCT FROM scope.realm_id))
-  AND (scope.realm_id IS NULL OR r.realm_id IS NOT NULL);
+WHERE scope.realm_id IS NULL OR r.realm_id IS NOT NULL;

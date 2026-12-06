@@ -27,7 +27,7 @@ type Selection = Readonly<{ selectionId: string | null; answer: Answer | null }>
 type Change = Readonly<{ expectedSelectionId: string | null; answer: Answer | null }>;
 type OpeningWitness = Readonly<{ revisionId: string; securityRevision: string }>;
 type Prepared = Awaited<ReturnType<typeof prepareDiscussionAnswerChange>>;
-type AcceptedAnswerConfig = Pick<ContentRuntime, 'acceptedAnswerBoardId'>;
+type AcceptedAnswerConfig = Pick<ContentRuntime, 'acceptedAnswerPlaceId'>;
 
 export const ACCEPTED_ANSWER_ACTION = 'thread:accept_answer';
 
@@ -35,7 +35,7 @@ async function readSelection(
   client: AccessClient,
   route: number,
   threadId: string,
-  boardId: string,
+  placeId: string,
   options: Readonly<{ lock?: boolean; opening?: OpeningWitness }> = {},
 ): Promise<Selection> {
   const {
@@ -49,13 +49,13 @@ async function readSelection(
             t.accepted_answer_revision_id AS "revisionId"
      FROM content.thread t
      JOIN content.post opening ON (opening.route,opening.thread_id,opening.post_id)=(t.route,t.thread_id,t.first_post_id)
-     WHERE t.route=$1 AND t.thread_id=$2 AND t.board_id=$3 AND t.kind='discussion' AND t.availability='available'
+     WHERE t.route=$1 AND t.thread_id=$2 AND t.publication_place_id=$3 AND t.kind='discussion' AND t.availability='available'
        AND t.visibility IN ('published','protected')
        AND opening.availability='available' AND opening.visibility IN ('published','protected')
        AND ($4::uuid IS NULL OR opening.head_revision_id=$4)
        AND ($5::bigint IS NULL OR opening.security_revision=$5)
      ${options.lock ? 'FOR UPDATE OF t' : ''}`,
-    [route, threadId, boardId, options.opening?.revisionId ?? null, options.opening?.securityRevision ?? null],
+    [route, threadId, placeId, options.opening?.revisionId ?? null, options.opening?.securityRevision ?? null],
   );
   if (!row) throw new ContentNotFoundError();
   return {
@@ -71,11 +71,11 @@ export async function readAcceptedAnswerPreview(
   actor: Actor,
   deadline: number,
 ) {
-  const boardId = dependencies.acceptedAnswerBoardId;
+  const placeId = dependencies.acceptedAnswerPlaceId;
   const opening = thread.firstPost;
-  if (boardId !== thread.boardId || thread.kind !== 'discussion' || opening.availability !== 'available') return null;
+  if (placeId !== thread.placeId || thread.kind !== 'discussion' || opening.availability !== 'available') return null;
   const context = { actor, deadline };
-  const readCurrent = (client: AccessClient) => readSelection(client, thread.route, thread.id, boardId, { opening });
+  const readCurrent = (client: AccessClient) => readSelection(client, thread.route, thread.id, placeId, { opening });
   const { value: selection } = await snapshot(dependencies, thread.id, context, readCurrent);
   const answer = selection.answer;
   if (!answer || answer.postId === opening.id) return null;
@@ -112,8 +112,8 @@ export async function readAcceptedAnswer(
   deadline: number,
 ) {
   const route = routeOf(threadId);
-  const boardId = dependencies.acceptedAnswerBoardId;
-  if (route === null || boardId === undefined) throw new ContentNotFoundError();
+  const placeId = dependencies.acceptedAnswerPlaceId;
+  if (route === null || placeId === undefined) throw new ContentNotFoundError();
   const context = { actor, deadline };
   let retainThread!: Parameters<RetainContentRead<ThreadView>>[0];
   const thread = await readThread(dependencies, threadId, context, (retain) => {
@@ -121,13 +121,13 @@ export async function readAcceptedAnswer(
   });
   if (
     thread.value?.kind !== 'discussion' ||
-    thread.value.boardId !== boardId ||
+    thread.value.placeId !== placeId ||
     thread.value.firstPost.availability !== 'available'
   )
     throw new ContentNotFoundError();
 
   const { value: selected } = await snapshot(dependencies, threadId, context, (client) =>
-    readSelection(client, route, threadId, boardId),
+    readSelection(client, route, threadId, placeId),
   );
   const answer = selected.answer;
   let retainReply: Parameters<RetainContentRead<NativePostMetadata>>[0] | undefined;
@@ -143,7 +143,7 @@ export async function readAcceptedAnswer(
   }
 
   const requireSameSelection = async (client: AccessClient) => {
-    if ((await readSelection(client, route, threadId, boardId)).selectionId !== selected.selectionId)
+    if ((await readSelection(client, route, threadId, placeId)).selectionId !== selected.selectionId)
       throw new ProblemError('dependency_unavailable');
   };
   const finalThread = await retainThread(requireSameSelection);
@@ -158,7 +158,7 @@ export async function readAcceptedAnswer(
   // An undisclosed answer has no public decision history. A current writer
   // still needs the opaque version to clear or replace that exact selection.
   if (actor.kind === 'account' && selected.selectionId !== null) {
-    const proof = await prepareDiscussionAnswerChange(dependencies, actor, boardId, threadId, null, deadline);
+    const proof = await prepareDiscussionAnswerChange(dependencies, actor, placeId, threadId, null, deadline);
     const current = await snapshot(dependencies, threadId, context, async (client) => {
       if (!(await proof.readCurrent(client)) || !(await proof.mayChange(client))) return false;
       await requireSameSelection(client);
@@ -181,11 +181,11 @@ export async function setAcceptedAnswer(
   context: RequestContext,
 ) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
-  const boardId = dependencies.acceptedAnswerBoardId;
+  const placeId = dependencies.acceptedAnswerPlaceId;
   const route = routeOf(threadId);
   const { answer, expectedSelectionId } = change;
   if (
-    boardId === undefined ||
+    placeId === undefined ||
     route === null ||
     (answer && (routeOf(answer.postId) !== route || routeOf(answer.revisionId) !== route))
   )
@@ -197,7 +197,7 @@ export async function setAcceptedAnswer(
     resource: { route, id: threadId },
     denied: () => new GrantDeniedError(),
     prepare: (attempt) =>
-      prepareDiscussionAnswerChange(dependencies, actor, boardId, threadId, answer, context.deadline, attempt),
+      prepareDiscussionAnswerChange(dependencies, actor, placeId, threadId, answer, context.deadline, attempt),
     async authorize(tx, attempt, evidence) {
       const proof = evidence as Prepared;
       if (!(await proof.readCurrent(tx, attempt.time))) throw new ContentNotFoundError();
@@ -229,14 +229,14 @@ export async function setAcceptedAnswer(
       },
     },
     async (tx) => {
-      const current = await readSelection(tx, route, threadId, boardId, { lock: true });
+      const current = await readSelection(tx, route, threadId, placeId, { lock: true });
       if (current.selectionId !== expectedSelectionId) throw new ProblemError('precondition_failed');
       if (current.answer?.postId === answer?.postId && current.answer?.revisionId === answer?.revisionId)
         return noEffect(null);
       const result = await tx.query(
         `UPDATE content.thread SET answer_selection_id=$3, accepted_answer_post_id=$4, accepted_answer_revision_id=$5
          WHERE route=$1 AND thread_id=$2 AND board_id=$6 AND kind='discussion'`,
-        [route, threadId, newId(route), answer?.postId ?? null, answer?.revisionId ?? null, boardId],
+        [route, threadId, newId(route), answer?.postId ?? null, answer?.revisionId ?? null, placeId],
       );
       if (result.rowCount !== 1) throw new ContentNotFoundError();
       return {

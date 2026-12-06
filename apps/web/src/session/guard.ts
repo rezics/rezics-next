@@ -20,7 +20,6 @@ const signedInPaths = [
   /^\/books\/[^/]+\/play(?:\/|$)/,
   /^\/collections\/[^/]+\/publish(?:\/|$)/,
   /^\/(?:drafts|operations|studio)(?:\/|$)/,
-  /^\/audiences\/[^/]+\/moderation(?:\/|$)/,
   /^\/moderation\/(?:cases|reports|decisions|workbench)(?:\/|$)/,
   /^\/realms(?:\/?$|\/new(?:\/|$)|\/[^/]+\/(?:questions|claims|claim-requests)(?:\/|$))/,
   /^\/my\/(?:contexts|footprints)(?:\/|$)/,

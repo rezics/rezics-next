@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, AccessContext, Actor } from '../request/access.ts';
@@ -29,6 +30,7 @@ export async function preparePublicationSignalInspection(
   dependencies: ContentReadDependencies,
   actor: Actor,
   resource: { route: number; id: string },
+  boardId: string,
   context: AccessContext,
 ) {
   const check = await accessCheck(dependencies.access, actor, 'moderation:read_reports', resource, context);
@@ -36,8 +38,8 @@ export async function preparePublicationSignalInspection(
     (await check(client, time)) &&
     (
       await client.query(
-        `SELECT 1 FROM content.board WHERE route=$1 AND board_id=$2 AND visibility IN ('published','protected')`,
-        [resource.route, resource.id],
+        `SELECT 1 FROM content.publication_policy WHERE route=$1 AND board_id=$2 AND visibility='published' AND realm_id IS NOT DISTINCT FROM NULLIF($3::uuid, $4::uuid)`,
+        [resource.route, boardId, resource.id, GLOBAL_CONTEXT],
       )
     ).rows.length === 1;
 }

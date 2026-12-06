@@ -36,7 +36,7 @@ import type { FakeRoute } from '../fake-modules';
 import filmMedia from '../fixtures/anime-film-media.json';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
-import { communityAuthor, communityBoard, communityThread, communityThreadPage } from './subject-community';
+import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { storyViewerId } from './identities';
@@ -631,22 +631,6 @@ export const routes: FakeRoute[] = [
       if (!isAnimeShowcase(id)) return;
       const page = windowOf(collections(id), 6, 'lists', new URL(request.url).searchParams.get('cursor') ?? undefined);
       return { status: 200, collections: page.items, count: page.count, next: page.next };
-    },
-  },
-  {
-    method: 'GET',
-    path: /^\/v1\/audiences\/([^/]+)$/,
-    story: ({ match }) => {
-      const kind = match?.[1] === animeId(80) ? 'review' : match?.[1] === animeId(81) ? 'discussion' : undefined;
-      if (!kind) return;
-      return {
-        status: 200,
-        board: {
-          ...communityBoard(kind),
-          id: match![1]!,
-          title: kind === 'review' ? 'Public anime reviews' : 'Public anime discussions',
-        },
-      };
     },
   },
   {

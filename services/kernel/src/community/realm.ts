@@ -100,7 +100,6 @@ export type Realm = Readonly<{
 export type RealmView = Realm &
   RealmContinuity &
   Readonly<{
-    boardSchemeId: string | null;
     votes: RealmVotes;
   }>;
 /** Omitted revision votes use this column default, which the inherit trigger copies from the predecessor. */

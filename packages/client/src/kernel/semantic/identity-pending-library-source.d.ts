@@ -31,7 +31,7 @@ export declare function readPendingLibrarySourceClaim(pool: Pool, input: Pending
     claim: Readonly<{
         [pendingSourceClaim]: true;
     }> | null;
-    work: import("../search/scope-execution.ts").WorkReceipt;
+    work: import("../library/collection-source-work.ts").WorkReceipt;
 }>;
 export declare function pendingLibraryMappingInputs(pool: Pool, claim: PendingLibrarySourceClaim, input: PendingLibrarySourceLocator & {
     deadline: number;
@@ -53,7 +53,7 @@ export declare function recheckPendingLibrarySourceWithWork(pool: Pool, claim: P
     allowance: WorkAllowance;
 }): Promise<{
     current: boolean;
-    work: import("../search/scope-execution.ts").WorkReceipt;
+    work: import("../library/collection-source-work.ts").WorkReceipt;
 }>;
 export declare function retainPendingLibrarySourceClaim(tx: CommandTransaction, claim: PendingLibrarySourceClaim, input: PendingLibrarySourceLocator & {
     deadline: number;

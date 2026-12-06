@@ -2,11 +2,10 @@ import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
-import { useId, type MouseEventHandler } from 'react';
+import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
-import { boardReturnMatches } from './board-navigation';
 import { Byline } from './byline';
 import { NativeDocumentImage } from './document-media';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
@@ -21,8 +20,6 @@ export function ExactRevisionView({
   identity,
   page,
   historyReturn,
-  boardReturn,
-  boardRecovery,
   onRetry,
   readingIdentity,
   isReadingCurrent,
@@ -30,8 +27,6 @@ export function ExactRevisionView({
   identity: ExactRevisionIdentity;
   page: ExactRevisionState;
   historyReturn?: HistoryReturnTarget;
-  boardReturn?: string;
-  boardRecovery?: { href: string; onFollow: MouseEventHandler<HTMLAnchorElement> };
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
@@ -44,15 +39,7 @@ export function ExactRevisionView({
   ) {
     page = { state: 'unavailable', status: 404 };
   }
-  const origin =
-    page.state === 'ready' && boardReturn && boardReturnMatches(boardReturn, page.thread.boardId, locale)
-      ? boardReturn
-      : undefined;
-  const fallbackHref =
-    page.state === 'ready'
-      ? threadLocation(locale, page.thread, undefined, page.revision.id, undefined, origin)
-      : undefined;
-  const returnHref = fallbackHref ?? boardRecovery?.href;
+  const returnHref = page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
   return (
     <ContentItemFrame
       as="article"
@@ -70,10 +57,9 @@ export function ExactRevisionView({
         ) : returnHref ? (
           <a
             href={returnHref}
-            onClick={boardRecovery?.onFollow}
             className="inline-flex max-w-full items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {fallbackHref ? m.exact_revision_back() : m.board_reading_return()}
+            {m.exact_revision_back()}
           </a>
         ) : null}
         <PageHeading>{m.exact_revision_heading()}</PageHeading>

@@ -38,7 +38,6 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
         placeId: import("./model.ts").ContentId;
-        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -308,7 +307,7 @@ export type ReadingPageViewerActionRuntime = Readonly<{
     guestSecurity: ReadonlyMap<string, 'anonymous' | 'authenticated' | 'unknown'>;
     clock: () => Date;
 }>;
-export type ReadingPageDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerBoardId'> & Readonly<{
+export type ReadingPageDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerPlaceId'> & Readonly<{
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
 }>;
@@ -468,7 +467,6 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
             placeId: import("./model.ts").ContentId;
-            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;

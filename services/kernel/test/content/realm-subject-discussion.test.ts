@@ -22,8 +22,8 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     const replay = await world.checked('POST', '/v1/realms', create, 201, { key });
     expect(replay.realm.realmId).toBe(realm.realmId);
 
-    const index = await world.checked('GET', `/v1/realms/${realm.realmId}/audiences`, undefined, 200);
-    expect(index.items).toEqual([]);
+    await world.checked('GET', `/v1/realms/${realm.realmId}/audiences`, undefined, 404);
+    await world.checked('PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: world.conceptId }, 404);
     const path = `/v1/subjects/${character}/threads?place=${realm.realmId}&kind=discussion`;
     const initial = await world.checked('GET', path, undefined, 200);
     expect(initial).toMatchObject({
@@ -48,14 +48,12 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     const threadKey = crypto.randomUUID();
     const { thread } = await world.checked('POST', '/v1/threads', command, 201, { key: threadKey });
     expect(thread.placeId).toBe(realm.realmId);
-    expect(thread.audienceId).toBeNull();
+    expect(thread).not.toHaveProperty('audienceId');
     expect(thread.subjectIds).toEqual([character]);
     expect(thread.firstPost.subjectIds).toEqual([character]);
     const home = await world.checked('GET', `/v1/realms/${realm.realmId}/home`, undefined, 200);
-    expect(home.boards.items).toEqual([]);
-    expect(home.boards.defaultDiscussion).toMatchObject({
-      recent: { state: 'current', threads: [{ thread: { id: thread.id } }] },
-    });
+    expect(home).not.toHaveProperty('boards');
+    expect(home.discussions).toMatchObject({ state: 'current', threads: [{ thread: { id: thread.id } }] });
     const repeated = await world.checked('POST', '/v1/threads', command, 201, { key: threadKey });
     expect(repeated.thread.id).toBe(thread.id);
     await world.checked('POST', '/v1/threads', { ...command, visibility: 'protected' }, 422, { key: threadKey });
@@ -82,7 +80,9 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
       200,
     );
     expect(revised.subjectIds).toEqual([character]);
-    await world.checked('POST', '/v1/threads', { ...command, boardId: thread.boardId }, 400);
+    await world.checked('POST', '/v1/threads', { ...opening, boardId: thread.boardId }, 400);
+    await world.checked('POST', '/v1/threads', { ...command, audienceId: thread.boardId }, 400);
+    await world.checked('GET', `${path}&board=${thread.boardId}`, undefined, 400);
     const reviewInput = { ...command, kind: 'review' };
     const review = await world.checked('POST', '/v1/threads', reviewInput);
     expect(review.thread).toMatchObject({ placeId: realm.realmId, kind: 'review', subjectIds: [character] });
@@ -102,7 +102,6 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     });
     expect(studioDraft.thread).toMatchObject({
       placeId: GLOBAL_CONTEXT,
-      audienceId: null,
       subjectIds: [],
       visibility: 'draft',
     });
@@ -155,7 +154,7 @@ test('a new Realm accepts a discussion about a Character without setting up a Bo
     const rulesKey = crypto.randomUUID();
     const publishedRules = await world.checked('POST', rulesPath, rules, 201, { key: rulesKey });
     expect(publishedRules.thread).toMatchObject({
-      placeId: realm.realmId, subjectIds: [], audienceId: null,
+      placeId: realm.realmId, subjectIds: [],
       firstPost: { id: publishedRules.post.id, revisionId: publishedRules.post.revisionId },
     });
     const rulesReplay = await world.checked('POST', rulesPath, rules, 201, { key: rulesKey });

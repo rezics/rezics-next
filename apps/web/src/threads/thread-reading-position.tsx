@@ -168,10 +168,10 @@ export function SaveDiscussionPosition({ postId }: { postId: string }) {
 
 export function DiscussionPositionEntry({
   thread,
-  boardReturn,
+  placeReturn,
 }: {
   thread: { id: string; title: string | null };
-  boardReturn: string | undefined;
+  placeReturn: string | undefined;
 }) {
   const position = useContext(PositionContext);
   if (!position || position.state.kind === 'denied') return null;
@@ -191,7 +191,7 @@ export function DiscussionPositionEntry({
               undefined,
               saved.state === 'saved' ? saved.postId : undefined,
               undefined,
-              boardReturn,
+              placeReturn,
             )}
             onClick={(event) => {
               if (!position.isCurrent()) event.preventDefault();

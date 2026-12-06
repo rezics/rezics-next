@@ -70,7 +70,7 @@ test('a multi-reference discussion keeps the exact body, media, ordered selectio
   expect(intent.canPrepare(draft, null, scope)).toBe(false);
   const send = (original: typeof command) =>
     startThreadRequest(
-      { boardId: id(203), ...original, ...original.submissionContext! },
+      { placeId: id(203), ...original, ...original.submissionContext! },
       new Request('https://rezics.test/', { headers: { authorization: 'Bearer viewer' } }),
       {},
       client,
@@ -91,7 +91,7 @@ test('a multi-reference discussion keeps the exact body, media, ordered selectio
   expect(calls[0]).toEqual({
     key: JSON.stringify(id(201)),
     body: {
-      boardId: id(203),
+      placeId: id(203),
       title: draft.title,
       body: draft.body,
       mediaIds: draft.mediaIds,

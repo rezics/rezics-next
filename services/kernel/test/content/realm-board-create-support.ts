@@ -4,9 +4,7 @@ import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstr
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createBoard } from '../../src/content/board-create.ts';
 import { setupContent } from '../../src/content/setup.ts';
-import { createRealmParticipationCheck } from '../../src/community/participation.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
@@ -124,10 +122,6 @@ export async function realmBoardWorld() {
       contextId: GLOBAL_CONTEXT,
     })
   ).realm;
-  const scheme = await checked('PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId }, 200, {
-    headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
-  });
-  realm.headRevisionId = scheme.realm.headRevisionId;
   db.pool.options.max = 1;
   async function board(id = conceptId, key = crypto.randomUUID(), bearer = owner.bearer) {
     return call(
@@ -140,7 +134,7 @@ export async function realmBoardWorld() {
   async function effects() {
     return (
       await db.admin.query(`SELECT
-      (SELECT count(*) FROM content.board) AS boards,
+      (SELECT count(*) FROM content.publication_policy) AS boards,
       (SELECT count(*) FROM access.resource_initialization) AS initialized,
       (SELECT count(*) FROM access.resource_role_grant) AS roles,
       (SELECT count(*) FROM access.resource_grant) AS grants,
@@ -236,31 +230,8 @@ export async function realmBoardWorld() {
     expect(result.results[0].status).toBe(201);
     return { candidate: result.results[0].value.candidate as string, source, references };
   }
-  async function directBoard(id: string) {
-    const deadline = Date.now() + 10_000;
-    const access = kernel.testAccess;
-    const actor = await access.authenticate(owner.bearer, { pool: db.pool, deadline });
-    return createBoard(
-      {
-        clock: () => new Date(),
-        pool: db.pool,
-        access,
-        routeKey: testRouteKey(),
-        realmParticipation: createRealmParticipationCheck({
-          clock: () => new Date(),
-          pool: db.pool,
-          access,
-          deadlineNow: () => Date.now(),
-        }),
-      },
-      actor,
-      { realmId: realm.realmId, conceptId: id, title: 'Native Concept board', visibility: 'published' },
-      { deadline, idempotencyKey: crypto.randomUUID() },
-    );
-  }
   return {
     person,
-    directBoard,
     db,
     auth,
     kernel,

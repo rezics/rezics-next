@@ -13,6 +13,7 @@ import {
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Actor, AccessExplicitCheck, AccessClient } from '../request/access.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import type { ContentCommandValue, RequestContext } from './model.ts';
@@ -165,7 +166,7 @@ async function readMode(client: AccessClient, boardId: string) {
     in_flight_count: number;
   }>(
     `SELECT interval_seconds,security_episode::text,in_flight_count
-     FROM content.board_slow_mode WHERE route=$1 AND board_id=$2`,
+     FROM content.publication_slow_mode WHERE route=$1 AND board_id=$2`,
     [board.route, board.id],
   );
   return result.rows[0] ?? { interval_seconds: 0, security_episode: '0', in_flight_count: 0 };
@@ -174,7 +175,7 @@ async function readMode(client: AccessClient, boardId: string) {
 async function ensureMode(client: AccessClient, boardId: string): Promise<void> {
   const board = resource(boardId);
   await client.query(
-    `INSERT INTO content.board_slow_mode(route,board_id,interval_seconds)
+    `INSERT INTO content.publication_slow_mode(route,board_id,interval_seconds)
      VALUES ($1,$2,0) ON CONFLICT (route,board_id) DO NOTHING`,
     [board.route, board.id],
   );
@@ -252,7 +253,7 @@ async function readCommandPermit(
     return client.query<Record<string, unknown>>(
       `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
               generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-       FROM content.board_slow_permit
+       FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4`,
       [board.route, boardId, actorKey(deps, actor), commandKey(deps, actor, boardId, threadRoute, receipt)],
     );
@@ -280,7 +281,7 @@ async function reserveOnBoardHome(
       interval_seconds: number;
       security_episode: string;
     }>(
-      `SELECT interval_seconds,security_episode::text FROM content.board_slow_mode
+      `SELECT interval_seconds,security_episode::text FROM content.publication_slow_mode
        WHERE route=$1 AND board_id=$2 FOR UPDATE`,
       [board.route, board.id],
     );
@@ -290,24 +291,24 @@ async function reserveOnBoardHome(
     if (exemption.allowed && exemption.explicit) return { kind: 'exempt' };
 
     await client.query(
-      `INSERT INTO content.board_slow_actor(route,board_id,actor_key,posted_at,next_episode)
+      `INSERT INTO content.publication_slow_actor(route,board_id,actor_key,posted_at,next_episode)
        VALUES ($1,$2,$3,NULL,0) ON CONFLICT (route,board_id,actor_key) DO NOTHING`,
       [board.route, board.id, key],
     );
     const legacyKey = legacyActorKey(deps.routeKey, boardId, actor);
     if (!legacyKey.equals(key)) {
       const legacy = await client.query<{ posted_at: string }>(
-        `SELECT posted_at::text FROM content.board_slow_actor
+        `SELECT posted_at::text FROM content.publication_slow_actor
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 FOR UPDATE`,
         [board.route, board.id, legacyKey],
       );
       if (legacy.rows[0]) {
         await client.query(
-          `UPDATE content.board_slow_actor SET posted_at=greatest(coalesce(posted_at,$4::timestamptz),$4::timestamptz)
+          `UPDATE content.publication_slow_actor SET posted_at=greatest(coalesce(posted_at,$4::timestamptz),$4::timestamptz)
            WHERE route=$1 AND board_id=$2 AND actor_key=$3`,
           [board.route, board.id, key, legacy.rows[0].posted_at],
         );
-        await client.query(`DELETE FROM content.board_slow_actor WHERE route=$1 AND board_id=$2 AND actor_key=$3`, [
+        await client.query(`DELETE FROM content.publication_slow_actor WHERE route=$1 AND board_id=$2 AND actor_key=$3`, [
           board.route,
           board.id,
           legacyKey,
@@ -318,7 +319,7 @@ async function reserveOnBoardHome(
       posted_at: string | null;
       next_episode: string;
     }>(
-      `SELECT posted_at::text,next_episode::text FROM content.board_slow_actor
+      `SELECT posted_at::text,next_episode::text FROM content.publication_slow_actor
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 FOR UPDATE`,
       [board.route, board.id, key],
     );
@@ -328,7 +329,7 @@ async function reserveOnBoardHome(
     const ownResult = await client.query<Record<string, unknown>>(
       `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
               generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-       FROM content.board_slow_permit
+       FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 FOR UPDATE`,
       [board.route, board.id, key, command],
     );
@@ -352,7 +353,7 @@ async function reserveOnBoardHome(
     const activeResult = await client.query<Record<string, unknown>>(
       `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
               generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-       FROM content.board_slow_permit
+       FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3
          AND state IN ('reserved','in_flight','reconciling')
        ORDER BY updated_at LIMIT 1 FOR UPDATE`,
@@ -375,7 +376,7 @@ async function reserveOnBoardHome(
     }
 
     const generationResult = await client.query<{ next_episode: string }>(
-      `UPDATE content.board_slow_actor SET next_episode=next_episode+1
+      `UPDATE content.publication_slow_actor SET next_episode=next_episode+1
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 RETURNING next_episode::text`,
       [board.route, board.id, key],
     );
@@ -392,7 +393,7 @@ async function reserveOnBoardHome(
       mode.interval_seconds,
     );
     const inserted = await client.query(
-      `INSERT INTO content.board_slow_permit
+      `INSERT INTO content.publication_slow_permit
         (route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,generation,
          security_episode,interval_seconds,state)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::bigint,$9::bigint,$10,'reserved')
@@ -402,8 +403,8 @@ async function reserveOnBoardHome(
          security_episode=EXCLUDED.security_episode,interval_seconds=EXCLUDED.interval_seconds,
          state='reserved',recovery_from_state=NULL,created_at=clock_timestamp(),
          updated_at=clock_timestamp(),completed_at=NULL
-       WHERE content.board_slow_permit.state='cancelled'
-         AND content.board_slow_permit.request_digest=EXCLUDED.request_digest
+       WHERE content.publication_slow_permit.state='cancelled'
+         AND content.publication_slow_permit.request_digest=EXCLUDED.request_digest
        RETURNING command_key`,
       permitValues(reference),
     );
@@ -419,7 +420,7 @@ async function prepareTargetTicket(
 ): Promise<TicketState | null> {
   return serializable(pool, deadline, async (client) => {
     const result = await client.query<{ state: TicketState }>(
-      `INSERT INTO content.board_slow_ticket
+      `INSERT INTO content.publication_slow_ticket
         (route,command_key,generation,board_route,board_id,request_digest,command_kind,state)
        VALUES ($1,$2,$3::bigint,$4,$5,$6,$7,'reserved')
        ON CONFLICT (route,command_key) DO UPDATE SET
@@ -427,11 +428,11 @@ async function prepareTargetTicket(
          request_digest=EXCLUDED.request_digest,command_kind=EXCLUDED.command_kind,
          state='reserved',target_post_id=NULL,revision_id=NULL,transaction_id=NULL,posted_at=NULL,
          updated_at=clock_timestamp()
-       WHERE (content.board_slow_ticket.generation < EXCLUDED.generation
-              AND content.board_slow_ticket.state IN ('cancelled','committed','replayed'))
-          OR (content.board_slow_ticket.generation = EXCLUDED.generation
-              AND content.board_slow_ticket.state = 'reserved'
-              AND content.board_slow_ticket.request_digest = EXCLUDED.request_digest)
+       WHERE (content.publication_slow_ticket.generation < EXCLUDED.generation
+              AND content.publication_slow_ticket.state IN ('cancelled','committed','replayed'))
+          OR (content.publication_slow_ticket.generation = EXCLUDED.generation
+              AND content.publication_slow_ticket.state = 'reserved'
+              AND content.publication_slow_ticket.request_digest = EXCLUDED.request_digest)
        RETURNING state`,
       [
         reference.threadRoute,
@@ -445,7 +446,7 @@ async function prepareTargetTicket(
     );
     if (result.rows[0]) return result.rows[0].state;
     const existing = await client.query<{ generation: string; state: TicketState }>(
-      `SELECT generation::text,state FROM content.board_slow_ticket
+      `SELECT generation::text,state FROM content.publication_slow_ticket
        WHERE route=$1 AND command_key=$2`,
       [reference.threadRoute, reference.commandKey],
     );
@@ -459,13 +460,13 @@ async function activatePermit(pool: Pool, reference: PermitReference, deadline: 
   return serializable(pool, deadline, async (client) => {
     const board = resource(reference.boardId);
     const modeResult = await client.query<{ security_episode: string }>(
-      `SELECT security_episode::text FROM content.board_slow_mode
+      `SELECT security_episode::text FROM content.publication_slow_mode
        WHERE route=$1 AND board_id=$2 FOR UPDATE`,
       [reference.boardRoute, reference.boardId],
     );
     const modeEpisode = modeResult.rows[0]?.security_episode;
     const permitResult = await client.query<{ state: PermitState; security_episode: string }>(
-      `SELECT state,security_episode::text FROM content.board_slow_permit
+      `SELECT state,security_episode::text FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 FOR UPDATE`,
       [board.route, board.id, reference.actorKey, reference.commandKey],
     );
@@ -474,12 +475,12 @@ async function activatePermit(pool: Pool, reference: PermitReference, deadline: 
     if (permit.state === 'in_flight') return true;
     if (permit.state !== 'reserved') return false;
     await client.query(
-      `UPDATE content.board_slow_permit SET state='in_flight',updated_at=clock_timestamp()
+      `UPDATE content.publication_slow_permit SET state='in_flight',updated_at=clock_timestamp()
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 AND state='reserved'`,
       [board.route, board.id, reference.actorKey, reference.commandKey],
     );
     await client.query(
-      `UPDATE content.board_slow_mode SET in_flight_count=in_flight_count+1
+      `UPDATE content.publication_slow_mode SET in_flight_count=in_flight_count+1
        WHERE route=$1 AND board_id=$2`,
       [board.route, board.id],
     );
@@ -502,7 +503,7 @@ async function claimTicket(
   if (!plan.bodyAllowed) throw new BoardSlowAdmissionUnavailableError();
   const reference = plan.reference;
   const claimed = await tx.query(
-    `UPDATE content.board_slow_ticket SET state='committed',target_post_id=$5,revision_id=$6,
+    `UPDATE content.publication_slow_ticket SET state='committed',target_post_id=$5,revision_id=$6,
          transaction_id=$7,posted_at=$8::timestamptz,updated_at=clock_timestamp()
      WHERE route=$1 AND command_key=$2 AND generation=$3::bigint AND request_digest=$4
        AND state='reserved'
@@ -535,7 +536,7 @@ async function markReplayTicket(
     );
     if (!evidence.rowCount) return;
     await client.query(
-      `UPDATE content.board_slow_ticket SET state='replayed',target_post_id=$4,revision_id=$5,
+      `UPDATE content.publication_slow_ticket SET state='replayed',target_post_id=$4,revision_id=$5,
            transaction_id=NULL,posted_at=NULL,updated_at=clock_timestamp()
        WHERE route=$1 AND command_key=$2 AND generation=$3::bigint
          AND state='reserved' AND request_digest=$6`,
@@ -560,7 +561,7 @@ async function ticketWitness(pool: Pool, reference: PermitReference, deadline: n
               t.target_post_id::text AS "targetPostId",t.revision_id::text AS "revisionId",
               t.transaction_id::text AS "transactionId",t.posted_at::text AS "postedAt",
               r.recorded_transaction_id::text AS "witnessTransactionId"
-       FROM content.board_slow_ticket t
+       FROM content.publication_slow_ticket t
        LEFT JOIN content.revision r ON r.route=t.route AND r.post_id=t.target_post_id AND r.revision_id=t.revision_id
        WHERE t.route=$1 AND t.command_key=$2 AND t.generation=$3::bigint`,
       [reference.threadRoute, reference.commandKey, reference.generation],
@@ -577,12 +578,12 @@ async function finalizePermit(
   deadline = defaultDeadline(),
 ): Promise<void> {
   await serializable(pool, deadline, async (client) => {
-    await client.query(`SELECT 1 FROM content.board_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
+    await client.query(`SELECT 1 FROM content.publication_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
       reference.boardRoute,
       reference.boardId,
     ]);
     const result = await client.query<{ state: PermitState; recovery_from_state: string | null }>(
-      `SELECT state,recovery_from_state FROM content.board_slow_permit
+      `SELECT state,recovery_from_state FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4
        AND generation=$5::bigint FOR UPDATE`,
       [reference.boardRoute, reference.boardId, reference.actorKey, reference.commandKey, reference.generation],
@@ -592,20 +593,20 @@ async function finalizePermit(
     const wasInFlight = permit.state === 'in_flight' || permit.recovery_from_state === 'in_flight';
     if (wasInFlight) {
       await client.query(
-        `UPDATE content.board_slow_mode SET in_flight_count=greatest(in_flight_count-1,0)
+        `UPDATE content.publication_slow_mode SET in_flight_count=greatest(in_flight_count-1,0)
          WHERE route=$1 AND board_id=$2`,
         [reference.boardRoute, reference.boardId],
       );
     }
     if (outcome === 'committed' && postedAt && reference.intervalSeconds > 0) {
       await client.query(
-        `UPDATE content.board_slow_actor SET posted_at=greatest(coalesce(posted_at,$4::timestamptz),$4::timestamptz)
+        `UPDATE content.publication_slow_actor SET posted_at=greatest(coalesce(posted_at,$4::timestamptz),$4::timestamptz)
          WHERE route=$1 AND board_id=$2 AND actor_key=$3`,
         [reference.boardRoute, reference.boardId, reference.actorKey, postedAt],
       );
     }
     await client.query(
-      `UPDATE content.board_slow_permit SET state=$6,recovery_from_state=NULL,
+      `UPDATE content.publication_slow_permit SET state=$6,recovery_from_state=NULL,
            completed_at=clock_timestamp(),updated_at=clock_timestamp()
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 AND generation=$5::bigint`,
       [
@@ -630,7 +631,7 @@ async function resolvePermit(
     const result = await client.query<Record<string, unknown>>(
       `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
               generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-       FROM content.board_slow_permit
+       FROM content.publication_slow_permit
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 FOR UPDATE`,
       [reference.boardRoute, reference.boardId, reference.actorKey, reference.commandKey],
     );
@@ -645,7 +646,7 @@ async function resolvePermit(
     const from = current.state === 'reconciling' ? current.recoveryFromState : current.state;
     if (from !== 'reserved' && from !== 'in_flight') return null;
     await client.query(
-      `UPDATE content.board_slow_permit SET state='reconciling',recovery_from_state=$5,
+      `UPDATE content.publication_slow_permit SET state='reconciling',recovery_from_state=$5,
            updated_at=clock_timestamp()
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4`,
       [reference.boardRoute, reference.boardId, reference.actorKey, reference.commandKey, from],
@@ -666,7 +667,7 @@ async function resolvePermit(
                 t.target_post_id::text AS "targetPostId",t.revision_id::text AS "revisionId",
                 t.transaction_id::text AS "transactionId",t.posted_at::text AS "postedAt",
                 r.recorded_transaction_id::text AS "witnessTransactionId"
-         FROM content.board_slow_ticket t
+         FROM content.publication_slow_ticket t
          LEFT JOIN content.revision r ON r.route=t.route AND r.post_id=t.target_post_id AND r.revision_id=t.revision_id
          WHERE t.route=$1 AND t.command_key=$2 FOR UPDATE OF t NOWAIT`,
         [reference.threadRoute, reference.commandKey],
@@ -675,14 +676,14 @@ async function resolvePermit(
       if (!row || row.generation !== reference.generation) {
         if (row && row.generation > reference.generation) return row;
         await client.query(
-          `INSERT INTO content.board_slow_ticket
+          `INSERT INTO content.publication_slow_ticket
             (route,command_key,generation,board_route,board_id,request_digest,command_kind,state)
            VALUES ($1,$2,$3::bigint,$4,$5,$6,$7,'cancelled')
            ON CONFLICT (route,command_key) DO UPDATE SET generation=EXCLUDED.generation,
              board_route=EXCLUDED.board_route,board_id=EXCLUDED.board_id,
              request_digest=EXCLUDED.request_digest,command_kind=EXCLUDED.command_kind,
              state='cancelled',updated_at=clock_timestamp()
-           WHERE content.board_slow_ticket.generation < EXCLUDED.generation`,
+           WHERE content.publication_slow_ticket.generation < EXCLUDED.generation`,
           [
             reference.threadRoute,
             reference.commandKey,
@@ -716,7 +717,7 @@ async function resolvePermit(
       }
       if (row.state === 'reserved') {
         await client.query(
-          `UPDATE content.board_slow_ticket SET state='cancelled',updated_at=clock_timestamp()
+          `UPDATE content.publication_slow_ticket SET state='cancelled',updated_at=clock_timestamp()
            WHERE route=$1 AND command_key=$2 AND generation=$3::bigint AND state='reserved'`,
           [reference.threadRoute, reference.commandKey, reference.generation],
         );
@@ -728,7 +729,7 @@ async function resolvePermit(
     if (databaseCode(error) === '55P03' || databaseCode(error) === '40P01' || databaseCode(error) === '40001') {
       await serializable(pool, deadline, async (client) => {
         await client.query(
-          `UPDATE content.board_slow_permit SET state=$6,recovery_from_state=NULL,updated_at=clock_timestamp()
+          `UPDATE content.publication_slow_permit SET state=$6,recovery_from_state=NULL,updated_at=clock_timestamp()
            WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 AND generation=$5::bigint
              AND state='reconciling'`,
           [
@@ -762,7 +763,7 @@ async function resolvePermit(
   // Unknown target evidence remains pending. The worker may retry after the data is available.
   await serializable(pool, deadline, async (client) => {
     await client.query(
-      `UPDATE content.board_slow_permit SET state=$6,recovery_from_state=NULL,updated_at=clock_timestamp()
+      `UPDATE content.publication_slow_permit SET state=$6,recovery_from_state=NULL,updated_at=clock_timestamp()
        WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 AND generation=$5::bigint
          AND state='reconciling'`,
       [
@@ -800,11 +801,10 @@ export function boardSlowAdmission(
   let lastBoardId: string | undefined;
 
   return {
-    async prepare(boardId: string, time: AuthoritativeTime) {
+    async prepare(boardId: string, placeId: string, time: AuthoritativeTime) {
       lastBoardId = boardId;
       authoritativeTimeValue(time);
-      const board = resource(boardId);
-      const check = await accessExplicitCheck(deps.access, actor, 'moderation:takedown', board, {
+      const check = await accessExplicitCheck(deps.access, actor, 'moderation:takedown', resource(placeId), {
         pool: deps.pool,
         deadline: context.deadline,
       });
@@ -910,6 +910,7 @@ export async function setBoardSlowMode(
   deps: ContentCommandDependencies,
   actor: Actor,
   boardId: string,
+  placeId: string,
   intervalSeconds: number,
   context: RequestContext,
   assertPolicyCurrent?: () => Promise<void>,
@@ -918,17 +919,19 @@ export async function setBoardSlowMode(
   if (!Number.isInteger(intervalSeconds) || intervalSeconds < 0 || intervalSeconds > 86400)
     throw new BoardSlowModeInputError();
   const board = resource(boardId);
+  const place = resource(placeId);
   const identity = principalCommandIdentity(actor);
   const base = resourceAuthorization({
     access: deps.access,
     actor,
     action: 'moderation:takedown',
     anchor: {
-      resource: board,
+      resource: place,
       async validate(client) {
         const row = await client.query(
-          "SELECT 1 FROM content.board WHERE route=$1 AND board_id=$2 AND visibility<>'taken_down'",
-          [board.route, board.id],
+          `SELECT 1 FROM content.publication_policy
+           WHERE route=$1 AND board_id=$2 AND realm_id IS NOT DISTINCT FROM $3::uuid`,
+          [board.route, board.id, placeId === GLOBAL_CONTEXT ? null : placeId],
         );
         return row.rowCount === 1;
       },
@@ -947,7 +950,7 @@ export async function setBoardSlowMode(
               deps.access,
               actor,
               'moderation:takedown',
-              board,
+              place,
               commandAccessContext({ pool: deps.pool, deadline: context.deadline }, attempt),
             );
             return base.prepare!(attempt);
@@ -973,7 +976,7 @@ export async function setBoardSlowMode(
       const decision = await explicit?.(tx, command.time);
       const exempt = decision === undefined || (decision.allowed && decision.explicit);
       const current = await tx.query<{ interval_seconds: number; in_flight_count: number }>(
-        `SELECT interval_seconds,in_flight_count FROM content.board_slow_mode
+        `SELECT interval_seconds,in_flight_count FROM content.publication_slow_mode
          WHERE route=$1 AND board_id=$2 FOR UPDATE`,
         [board.route, board.id],
       );
@@ -981,11 +984,11 @@ export async function setBoardSlowMode(
       if (mode && mode.interval_seconds !== intervalSeconds && mode.in_flight_count > 0)
         throw new BoardSlowAdmissionUnavailableError();
       await tx.query(
-        `INSERT INTO content.board_slow_mode(route,board_id,interval_seconds)
+        `INSERT INTO content.publication_slow_mode(route,board_id,interval_seconds)
          VALUES ($1,$2,$3)
          ON CONFLICT (route,board_id) DO UPDATE SET
-           security_episode=CASE WHEN content.board_slow_mode.interval_seconds<>EXCLUDED.interval_seconds
-             THEN content.board_slow_mode.security_episode+1 ELSE content.board_slow_mode.security_episode END,
+           security_episode=CASE WHEN content.publication_slow_mode.interval_seconds<>EXCLUDED.interval_seconds
+             THEN content.publication_slow_mode.security_episode+1 ELSE content.publication_slow_mode.security_episode END,
            interval_seconds=EXCLUDED.interval_seconds`,
         [board.route, board.id, intervalSeconds],
       );
@@ -1027,6 +1030,7 @@ export async function readBoardSlowMode(
   deps: ContentCommandDependencies,
   actor: Actor,
   boardId: string,
+  placeId: string,
   deadline: number,
 ): Promise<BoardSlowModeRead> {
   const board = resource(boardId);
@@ -1035,7 +1039,7 @@ export async function readBoardSlowMode(
   if (!Number.isFinite(nowMs)) throw new TypeError('Invalid board slow-mode read clock');
   const check =
     actor.kind === 'account'
-      ? await accessExplicitCheck(deps.access, actor, 'moderation:takedown', board, { pool: deps.pool, deadline })
+      ? await accessExplicitCheck(deps.access, actor, 'moderation:takedown', resource(placeId), { pool: deps.pool, deadline })
       : null;
   return withConnection(deps.pool, async (connection) => {
     const client = deadlineClient(connection, deadline);
@@ -1046,10 +1050,10 @@ export async function readBoardSlowMode(
     let pending = false;
     if (actor.kind === 'account' && !exempt) {
       const state = await client.query<{ posted_at: string | null; pending: boolean }>(
-        `SELECT (SELECT a.posted_at::text FROM content.board_slow_actor a
+        `SELECT (SELECT a.posted_at::text FROM content.publication_slow_actor a
                  WHERE a.route=$1 AND a.board_id=$2 AND a.actor_key IN ($3,$4)
                  ORDER BY a.posted_at DESC NULLS LAST LIMIT 1) AS posted_at,
-           EXISTS (SELECT 1 FROM content.board_slow_permit p
+           EXISTS (SELECT 1 FROM content.publication_slow_permit p
                    WHERE p.route=$1 AND p.board_id=$2 AND p.actor_key IN ($3,$4)
                      AND p.state IN ('reserved','in_flight','reconciling')) AS pending`,
         [board.route, board.id, actorKey(deps, actor), legacyActorKey(deps.routeKey, boardId, actor)],
@@ -1099,7 +1103,7 @@ export async function recoverBoardSlowModePage(
     const client = deadlineClient(connection, deadline);
     const result = await client.query<RecoveryCandidate>(
       `SELECT route,board_id,actor_key,command_key,generation::text
-       FROM content.board_slow_permit
+       FROM content.publication_slow_permit
        WHERE state IN ('reserved','in_flight','reconciling') AND updated_at<$1::timestamptz
        ORDER BY updated_at,route,board_id,actor_key,command_key LIMIT $2`,
       [cutoff, pageSize],
@@ -1113,7 +1117,7 @@ export async function recoverBoardSlowModePage(
       const result = await client.query<Record<string, unknown>>(
         `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
                 generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-         FROM content.board_slow_permit
+         FROM content.publication_slow_permit
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4`,
         [candidate.route, candidate.board_id, candidate.actor_key, candidate.command_key],
       );
@@ -1152,7 +1156,7 @@ export async function eraseBoardSlowModeAccountPage(
     const client = deadlineClient(connection, deadline);
     const result = await client.query<ErasurePermitCandidate>(
       `SELECT route,board_id,actor_key,command_key,generation::text
-       FROM content.board_slow_permit WHERE actor_key=$1
+       FROM content.publication_slow_permit WHERE actor_key=$1
        ORDER BY route,board_id,command_key LIMIT $2`,
       [key, pageSize],
     );
@@ -1165,7 +1169,7 @@ export async function eraseBoardSlowModeAccountPage(
       const result = await client.query<Record<string, unknown>>(
         `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
                 generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-         FROM content.board_slow_permit
+         FROM content.publication_slow_permit
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4`,
         [candidate.route, candidate.board_id, candidate.actor_key, candidate.command_key],
       );
@@ -1181,32 +1185,32 @@ export async function eraseBoardSlowModeAccountPage(
     }
     await serializable(pool, deadline, async (client) => {
       await client.query(
-        `DELETE FROM content.board_slow_ticket
+        `DELETE FROM content.publication_slow_ticket
          WHERE route=$1 AND command_key=$2 AND generation=$3::bigint`,
         [reference.threadRoute, reference.commandKey, reference.generation],
       );
     });
     const deleted = await serializable(pool, deadline, async (client) => {
-      await client.query(`SELECT 1 FROM content.board_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
+      await client.query(`SELECT 1 FROM content.publication_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
         reference.boardRoute,
         reference.boardId,
       ]);
       await client.query(
-        `SELECT 1 FROM content.board_slow_actor
+        `SELECT 1 FROM content.publication_slow_actor
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 FOR UPDATE`,
         [reference.boardRoute, reference.boardId, reference.actorKey],
       );
       const result = await client.query(
-        `DELETE FROM content.board_slow_permit
+        `DELETE FROM content.publication_slow_permit
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4
            AND generation=$5::bigint AND state IN ('complete','cancelled','pruning')
          RETURNING command_key`,
         [reference.boardRoute, reference.boardId, reference.actorKey, reference.commandKey, reference.generation],
       );
       await client.query(
-        `DELETE FROM content.board_slow_actor a
+        `DELETE FROM content.publication_slow_actor a
          WHERE route=$1 AND board_id=$2 AND actor_key=$3
-           AND NOT EXISTS (SELECT 1 FROM content.board_slow_permit p
+           AND NOT EXISTS (SELECT 1 FROM content.publication_slow_permit p
                            WHERE p.route=a.route AND p.board_id=a.board_id AND p.actor_key=a.actor_key)`,
         [reference.boardRoute, reference.boardId, reference.actorKey],
       );
@@ -1219,7 +1223,7 @@ export async function eraseBoardSlowModeAccountPage(
   const permitsRemain = await withConnection(pool, async (connection) => {
     const client = deadlineClient(connection, deadline);
     const result = await client.query<{ exists: boolean }>(
-      `SELECT EXISTS(SELECT 1 FROM content.board_slow_permit WHERE actor_key=$1) AS exists`,
+      `SELECT EXISTS(SELECT 1 FROM content.publication_slow_permit WHERE actor_key=$1) AS exists`,
       [key],
     );
     return result.rows[0]?.exists ?? false;
@@ -1229,9 +1233,9 @@ export async function eraseBoardSlowModeAccountPage(
   const actors = await withConnection(pool, async (connection) => {
     const client = deadlineClient(connection, deadline);
     const result = await client.query<{ route: number; board_id: string }>(
-      `SELECT a.route,a.board_id FROM content.board_slow_actor a
+      `SELECT a.route,a.board_id FROM content.publication_slow_actor a
        WHERE a.actor_key=$1
-         AND NOT EXISTS (SELECT 1 FROM content.board_slow_permit p
+         AND NOT EXISTS (SELECT 1 FROM content.publication_slow_permit p
                          WHERE p.route=a.route AND p.board_id=a.board_id AND p.actor_key=a.actor_key)
        ORDER BY a.route,a.board_id LIMIT $2`,
       [key, pageSize],
@@ -1240,14 +1244,14 @@ export async function eraseBoardSlowModeAccountPage(
   });
   for (const actor of actors) {
     await serializable(pool, deadline, async (client) => {
-      await client.query(`SELECT 1 FROM content.board_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
+      await client.query(`SELECT 1 FROM content.publication_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
         actor.route,
         actor.board_id,
       ]);
       await client.query(
-        `DELETE FROM content.board_slow_actor a
+        `DELETE FROM content.publication_slow_actor a
          WHERE route=$1 AND board_id=$2 AND actor_key=$3
-           AND NOT EXISTS (SELECT 1 FROM content.board_slow_permit p
+           AND NOT EXISTS (SELECT 1 FROM content.publication_slow_permit p
                            WHERE p.route=a.route AND p.board_id=a.board_id AND p.actor_key=a.actor_key)`,
         [actor.route, actor.board_id, key],
       );
@@ -1269,14 +1273,14 @@ export async function pruneBoardSlowModeHistoryPage(
     const result = await client.query<Record<string, unknown>>(
       `SELECT route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,
               generation::text,security_episode::text,interval_seconds,state,updated_at::text,recovery_from_state
-       FROM content.board_slow_permit
+       FROM content.publication_slow_permit
        WHERE state IN ('complete','cancelled','pruning') AND completed_at<$1::timestamptz
        ORDER BY completed_at,route,board_id,actor_key,command_key LIMIT $2 FOR UPDATE SKIP LOCKED`,
       [cutoff, pageSize],
     );
     for (const row of result.rows) {
       await client.query(
-        `UPDATE content.board_slow_permit SET state='pruning',updated_at=clock_timestamp()
+        `UPDATE content.publication_slow_permit SET state='pruning',updated_at=clock_timestamp()
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4`,
         [row.route, row.board_id, row.actor_key, row.command_key],
       );
@@ -1287,14 +1291,14 @@ export async function pruneBoardSlowModeHistoryPage(
   for (const reference of selected) {
     await serializable(pool, deadline, async (client) => {
       await client.query(
-        `DELETE FROM content.board_slow_ticket
+        `DELETE FROM content.publication_slow_ticket
          WHERE route=$1 AND command_key=$2 AND generation=$3::bigint AND state IN ('committed','replayed','cancelled')`,
         [reference.threadRoute, reference.commandKey, reference.generation],
       );
     });
     const deleted = await serializable(pool, deadline, async (client) =>
       client.query(
-        `DELETE FROM content.board_slow_permit
+        `DELETE FROM content.publication_slow_permit
          WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4
            AND generation=$5::bigint AND state='pruning' RETURNING command_key`,
         [reference.boardRoute, reference.boardId, reference.actorKey, reference.commandKey, reference.generation],
@@ -1305,13 +1309,13 @@ export async function pruneBoardSlowModeHistoryPage(
   const actors = await withConnection(pool, async (connection) => {
     const client = deadlineClient(connection, deadline);
     const empty = await client.query<{ route: number; board_id: string; actor_key: Buffer }>(
-      `SELECT route,board_id,actor_key FROM content.board_slow_actor
+      `SELECT route,board_id,actor_key FROM content.publication_slow_actor
        WHERE posted_at IS NULL ORDER BY route,board_id,actor_key LIMIT $1`,
       [pageSize],
     );
     if (empty.rows.length === pageSize) return empty.rows;
     const expired = await client.query<{ route: number; board_id: string; actor_key: Buffer }>(
-      `SELECT route,board_id,actor_key FROM content.board_slow_actor
+      `SELECT route,board_id,actor_key FROM content.publication_slow_actor
        WHERE posted_at<$1::timestamptz ORDER BY posted_at,route,board_id,actor_key LIMIT $2`,
       [cutoff, pageSize - empty.rows.length],
     );
@@ -1319,15 +1323,15 @@ export async function pruneBoardSlowModeHistoryPage(
   });
   for (const actor of actors) {
     await serializable(pool, deadline, async (client) => {
-      await client.query(`SELECT 1 FROM content.board_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
+      await client.query(`SELECT 1 FROM content.publication_slow_mode WHERE route=$1 AND board_id=$2 FOR UPDATE`, [
         actor.route,
         actor.board_id,
       ]);
       await client.query(
-        `DELETE FROM content.board_slow_actor a
+        `DELETE FROM content.publication_slow_actor a
          WHERE route=$1 AND board_id=$2 AND actor_key=$3
            AND (posted_at IS NULL OR posted_at<$4::timestamptz)
-           AND NOT EXISTS (SELECT 1 FROM content.board_slow_permit p
+           AND NOT EXISTS (SELECT 1 FROM content.publication_slow_permit p
                            WHERE p.route=a.route AND p.board_id=a.board_id AND p.actor_key=a.actor_key)`,
         [actor.route, actor.board_id, actor.actor_key, cutoff],
       );

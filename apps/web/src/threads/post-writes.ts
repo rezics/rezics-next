@@ -36,15 +36,8 @@ type DiscussionFields = {
   poll?: CommunityPollInput;
 };
 export type StartThreadInput = StartThreadBase &
-  (
-    | ({ boardId: string; placeId?: never; audienceId?: never } & (
-        | ReviewFields
-        | (DiscussionFields &
-            ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
-      ))
-    | ({ boardId?: never } & PublicationScope &
-        (ReviewFields | (DiscussionFields & { subjectId?: string; subjectIds?: string[] })))
-  );
+  PublicationScope &
+  (ReviewFields | (DiscussionFields & { subjectId?: string; subjectIds?: string[] }));
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
 export function discussionSubjectIds(input: object): string[] {
@@ -96,22 +89,12 @@ export async function startThreadRequest(
           }
         : undefined;
     const poll = input.kind === undefined && input.poll ? { poll: input.poll } : {};
-    const destination =
-      input.placeId !== undefined
-        ? {
-            placeId: input.placeId,
-            ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
-            ...(input.audienceId === undefined ? {} : { audienceId: input.audienceId }),
-            ...(citations ?? {
-              ...(input.audienceId === undefined ? {} : { kind: 'discussion' as const }),
-              ...(subjectIds.length > 0 ? { subjectIds } : {}),
-            }),
-            ...poll,
-          }
-        : { boardId: input.boardId, subjectIds, ...citations, ...poll };
     const result = await client.threads.post(
       {
-        ...destination,
+        placeId: input.placeId,
+        ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
+        ...(citations ?? (subjectIds.length ? { subjectIds } : {})),
+        ...poll,
         title: input.title,
         body: input.body,
         licence: 'licence' in input ? (input.licence ?? 'LicenseRef-rezics-terms') : 'LicenseRef-rezics-terms',

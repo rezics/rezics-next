@@ -54,8 +54,8 @@ function recoveryPage(
         ? m.settings_notification_mention()
         : kind === 'thread_watch'
           ? m.settings_notification_thread_watch()
-          : kind === 'board_activity'
-            ? m.settings_notification_board_activity()
+          : kind === 'publication_activity'
+            ? m.settings_notification_publication_activity()
             : kind === 'geo_subscription'
               ? m.settings_notification_geo_subscription()
               : kind === 'moderation_decision'

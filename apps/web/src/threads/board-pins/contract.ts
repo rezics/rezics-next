@@ -1,4 +1,3 @@
-import type { ReceivedBoardOpeningPage } from '../board-opening';
 import type { BoardQuestionStatus } from '../board-question-status';
 import type { BoardPinAdviceQuery, BoardPinAdviceResult } from './advice';
 
@@ -74,7 +73,6 @@ export type BoardPinBoardRead =
       boardId: string;
       management: 'allowed' | 'denied';
       pinRevision: string;
-      opening?: ReceivedBoardOpeningPage;
       pinnedThreads: readonly BoardPinJsonRecord[];
       threads: readonly BoardPinJsonRecord[];
       next: string | null;

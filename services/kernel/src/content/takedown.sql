@@ -4,9 +4,9 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :kind::text AS kind, :route::integer AS route, :id::uuid AS id
 ), board_change AS (
-  UPDATE content.board SET visibility = 'taken_down', security_revision = security_revision + 1
+  UPDATE content.publication_policy SET visibility = 'taken_down', security_revision = security_revision + 1
   FROM input i
-  WHERE i.kind = 'board' AND content.board.route = i.route AND board_id = i.id
+  WHERE i.kind = 'board' AND content.publication_policy.route = i.route AND board_id = i.id
   RETURNING security_revision::text
 ), thread_change AS (
   UPDATE content.thread SET visibility = 'taken_down', security_revision = security_revision + 1,

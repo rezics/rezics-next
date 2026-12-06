@@ -33,7 +33,7 @@ export async function readBoardWatchPage(deps: WatchDependencies, actor: Actor, 
       withConnection(deps.pool, async (connection) => {
         const client = deadlineClient(connection, deadline);
         const result = await client.query<BoardWatchState>(
-          'SELECT watching, revision FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
+          'SELECT watching, revision FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
           [owner.route, owner.id, boardId],
         );
         const allowed = await update(client);

@@ -8549,7 +8549,7 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 tableColumns?: ("added" | "cover" | "creator" | "finished" | "last_activity" | "progress" | "rating" | "started" | "status" | "title" | "type")[] | null;
                             } | null;
                             editor?: EditorPreferences | EditorPreferencePatch | null;
-                            notifications?: Partial<Record<"board_activity" | "geo_subscription" | "mention" | "reply" | "thread_watch", boolean | null>> | null;
+                            notifications?: Partial<Record<"geo_subscription" | "mention" | "publication_activity" | "reply" | "thread_watch", boolean | null>> | null;
                         };
                         params: {
                             accountId: string;

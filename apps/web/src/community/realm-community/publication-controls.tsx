@@ -45,23 +45,14 @@ export function RealmDiscussionWatch({
   return <BoardWatchControl {...props} boardId={placeId} native={watch} />;
 }
 
-export function RealmDiscussionSlowMode({
-  placeId,
-  viewerId,
-  authority,
-}: {
-  placeId: string;
-  viewerId: string;
-  authority: BoardWatchControlProps['authority'];
-}) {
-  const source = useMemo(() => ({ identity: authority, current: authority.isCurrent }), [authority]);
-  const port = useMemo<SlowModePort>(
+export function usePublicationSlowMode(viewerId: string, kind: 'discussion' | 'review') {
+  return useMemo<SlowModePort>(
     () => ({
       async read({ boardId, signal }) {
         const { realmPublicationControl } = await import('./publication-controls-server');
         if (signal?.aborted) return { kind: 'unavailable' };
         const result = await realmPublicationControl({
-          data: { operation: 'read-slow-mode', placeId: boardId, viewerId },
+          data: { operation: 'read-slow-mode', placeId: boardId, viewerId, kind },
           ...(signal ? { signal } : {}),
         });
         return result.operation === 'read-slow-mode' ? result.value : { kind: 'unavailable' };
@@ -74,6 +65,7 @@ export function RealmDiscussionSlowMode({
             operation: 'set-slow-mode',
             placeId: input.boardId,
             viewerId: input.subject,
+            kind,
             intervalSeconds: input.intervalSeconds,
             key: input.idempotencyKey,
           },
@@ -83,8 +75,21 @@ export function RealmDiscussionSlowMode({
         return result.operation === 'set-slow-mode' ? result.value : { kind: 'unknown' };
       },
     }),
-    [viewerId],
+    [viewerId, kind],
   );
+}
+
+export function RealmDiscussionSlowMode({
+  placeId,
+  viewerId,
+  authority,
+}: {
+  placeId: string;
+  viewerId: string;
+  authority: BoardWatchControlProps['authority'];
+}) {
+  const source = useMemo(() => ({ identity: authority, current: authority.isCurrent }), [authority]);
+  const port = usePublicationSlowMode(viewerId, 'discussion');
   return (
     <SlowModePortProvider port={port}>
       <SlowModeSetting boardId={placeId} scopeKey={authority.key} source={source} />
@@ -92,7 +97,7 @@ export function RealmDiscussionSlowMode({
   );
 }
 
-type PinPolicy = { kind: 'discussion' | 'review'; audienceId?: string };
+type PinPolicy = { kind: 'discussion' | 'review' };
 
 function createPublicationPinProducer(policy: PinPolicy): BoardPinProducer {
   return {
@@ -141,7 +146,6 @@ export const realmDiscussionPinProducer = createPublicationPinProducer({ kind: '
 export function ThreadPublicationPin({
   placeId,
   kind,
-  audienceId,
   threadId,
   sourceRevisionId,
   title,
@@ -154,8 +158,8 @@ export function ThreadPublicationPin({
   isCurrent?: () => boolean;
 }) {
   const producer = useMemo(
-    () => createPublicationPinProducer({ kind, ...(audienceId ? { audienceId } : {}) }),
-    [kind, audienceId],
+    () => createPublicationPinProducer({ kind }),
+    [kind],
   );
   const visit = useBoardPinVisit();
   const pins = useBoardPinPage({

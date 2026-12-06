@@ -19,14 +19,14 @@ export function ThreadReviewContext({
   thread,
   posts,
   cursor,
-  boardReturn,
+  placeReturn,
   locale,
 }: {
   context: ThreadReviewContextValue | undefined;
   thread: { id: string; title: string | null };
   posts: readonly ThreadPost[];
   cursor?: string | null | undefined;
-  boardReturn?: string | undefined;
+  placeReturn?: string | undefined;
   locale: string;
 }) {
   if (!context || context.source.threadId !== thread.id) return null;
@@ -188,7 +188,7 @@ export function ThreadReviewContext({
                           cursor ?? undefined,
                           readablePost.id,
                           undefined,
-                          boardReturn,
+                          placeReturn,
                         )}
                         className="inline-flex items-center underline underline-offset-4"
                       >

@@ -257,7 +257,6 @@ type Row = {
   sha256: Buffer | null;
   realm_id: string | null;
   publication_place_id?: string | null;
-  publication_audience_id?: string | null;
   deleted_at: Date | null;
   restorable: boolean;
   decision_id: string | null;
@@ -618,7 +617,6 @@ const signature = (row: Row) =>
     row.thread_id,
     row.board_id,
     row.publication_place_id,
-    row.publication_audience_id,
     row.parent_id,
     row.author_id,
     row.head_id,
@@ -947,10 +945,6 @@ async function observeThreadPublication(
 ) {
   const realmId = publicationRealm(thread);
   if (realmId === undefined) return null;
-  const audienceId = thread.publication_audience_id;
-  const audience = audienceId ? await observeBoard(dependencies, audienceId, context) : null;
-  if (audience && audience.result.value?.realmId !== realmId) return null;
-
   const observeRealm = async () => {
     if (!realmId) return null;
     const realm = { route: route(realmId), id: realmId };
@@ -967,10 +961,8 @@ async function observeThreadPublication(
   if (realm && !realm.value) return null;
   return {
     realmId,
-    audience: audience?.result.value ?? null,
-    anchors: [...(audience ? [audience.result.anchor] : []), ...(realm ? [realm.anchor] : [])],
+    anchors: realm ? [realm.anchor] : [],
     async recheck() {
-      if (audience && !(await audience.recheck())) return false;
       const currentRealm = await observeRealm();
       return !realm || (currentRealm?.value === true && currentRealm.anchor.epoch === realm.anchor.epoch);
     },
@@ -1118,11 +1110,9 @@ async function readThreadPublicationBatch(
   actor: Actor,
   threads: readonly Row[],
   anchors: ReadonlyMap<number, Partition>,
-  observedBoards: readonly Row[] = [],
 ) {
   const places = [...new Set(threads.flatMap((thread) => publicationRealm(thread) ?? []))];
-  const audiences = [...new Set(threads.flatMap((thread) => thread.publication_audience_id ?? []))];
-  const extra = [...new Set([...places, ...audiences].map((id) => partitionOf(route(id))))].filter(
+  const extra = [...new Set(places.map((id) => partitionOf(route(id))))].filter(
     (partition) => !anchors.has(partition),
   );
   const extraPartitions = extra.length ? await readPartitions(client, extra) : [];
@@ -1134,27 +1124,13 @@ async function readThreadPublicationBatch(
       if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', id, partition.movedTo);
     }
   }
-  const boards = [
-    ...observedBoards.filter((board) => audiences.includes(board.id)),
-    ...(await batchRows(
-      client,
-      'board',
-      audiences.filter((id) => !observedBoards.some((board) => board.id === id)).map((id) => batchKey(id)),
-    )),
-  ];
   const realms = await batchRealms(client, places);
-  const checked = await decideBoardAndRealms(client, decisions, actor, boards, realms);
-  const audienceRealms = new Map(boards.map((row) => [row.id, row.realm_id]));
+  const checked = await decideBoardAndRealms(client, decisions, actor, [], realms);
   const permits = (thread: Row) => {
     const realmId = publicationRealm(thread);
-    const audienceId = thread.publication_audience_id;
-    return (
-      realmId !== undefined &&
-      (realmId === null || checked.realms.get(realmId) === true) &&
-      (!audienceId || (checked.boards.get(audienceId) === true && audienceRealms.get(audienceId) === realmId))
-    );
+    return realmId !== undefined && (realmId === null || checked.realms.get(realmId) === true);
   };
-  return { permits, boards, realms, extraPartitions };
+  return { permits, realms, extraPartitions };
 }
 
 export async function readBoardPageCandidateSnapshot<T>(
@@ -1409,15 +1385,13 @@ async function discloseSelectedThreads(
       );
       const admittedBySelectedBoard = (row: Row) =>
         currentBoard !== undefined &&
-        publicationRealm(row) === currentBoard.realm_id &&
-        (!row.publication_audience_id || row.publication_audience_id === currentBoard.id);
+        publicationRealm(row) === currentBoard.realm_id;
       const publication = await readThreadPublicationBatch(
         client,
         decisions,
         context.actor,
         inScope.filter((row) => !admittedBySelectedBoard(row)),
         anchors,
-        currentBoard ? [currentBoard] : [],
       );
       const threads = inScope.filter((row) => admittedBySelectedBoard(row) || publication.permits(row));
       const byThread = new Map(threads.map((row) => [row.id, row]));
@@ -1565,7 +1539,6 @@ async function discloseSelectedThreads(
           subjectIds: revision.subject_ids,
           boardId: thread.board_id!,
           placeId: thread.publication_place_id!,
-          audienceId: thread.publication_audience_id ?? null,
           visibility: thread.visibility,
           securityRevision: thread.security_revision,
           availability: thread.availability,
@@ -1914,7 +1887,7 @@ async function disclose(
         mediaIds: revision.media_ids,
         board: {
           id: current.thread.board_id!,
-          title: publication.audience?.title?.slice(0, 512) ?? null,
+          title: null,
           realmId: publication.realmId,
         },
       };
@@ -1997,7 +1970,6 @@ async function disclose(
       subjectIds: revision.subject_ids,
       boardId: thread.board_id!,
       placeId: thread.publication_place_id!,
-      audienceId: thread.publication_audience_id ?? null,
       visibility: thread.visibility,
       securityRevision: thread.security_revision,
       availability: thread.availability,
@@ -2588,7 +2560,6 @@ export async function prepareRealmSubjectThreadDisclosure(
       value.revision?.subject_ids,
       value.revision?.sha256?.toString('hex'),
       value.revision?.licence,
-      publication.audience,
     ]);
   const baseline = sourceSignature(initial);
   const allowed = async (client: AccessClient) => {
@@ -2606,10 +2577,7 @@ export async function prepareRealmSubjectThreadDisclosure(
     initial.revision.parent_id === candidate.openingPostId &&
     initial.revision.board_id === initial.thread.board_id &&
     initial.revision.subject_ids.includes(candidate.subjectId) &&
-    publication.realmId === realmId &&
-    (!publication.audience ||
-      (initial.thread.thread_kind === 'discussion' && publication.audience.purpose === 'discussion') ||
-      (initial.thread.thread_kind === 'review' && publication.audience.purpose === 'reviews'));
+    publication.realmId === realmId;
   return {
     state: exact ? 'positive' : 'absent',
     signature: createHash('sha256').update(baseline).digest('hex'),
@@ -2647,19 +2615,13 @@ export async function postReadableByAccount(
       return false;
     const realmId = publicationRealm(initial.thread);
     if (realmId === undefined) return false;
-    const audienceId = initial.thread.publication_audience_id;
-    const audience = audienceId
-      ? await snapshot(dependencies, audienceId, context, (client) => point(client, 'board', audienceId))
-      : null;
-    if (audience && audience.value?.realm_id !== realmId) return false;
-    const evidence = { observed, audience };
     const check = async (row: Row) => {
       const decisions = await accountStandingCheck(dependencies.access, {
         accountId,
         action: `${row.kind}:read`,
         target: readResource(
           row,
-          evidence,
+          observed,
           false,
           false,
           false,
@@ -2681,22 +2643,11 @@ export async function postReadableByAccount(
       });
       return decisions[identity.id] === true;
     };
-    if ((audience?.value && !(await check(audience.value))) || !(await checkRealm()) || !(await check(initial.thread)))
+    if (!(await checkRealm()) || !(await check(initial.thread)))
       return false;
     for (const row of initial.posts) if (!(await check(row))) return false;
     const current = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
     if (fingerprint(initial) !== fingerprint(current.value)) return false;
-    if (audienceId && audience?.value) {
-      const finalAudience = await snapshot(dependencies, audienceId, context, (client) =>
-        point(client, 'board', audienceId),
-      );
-      if (
-        !finalAudience.value ||
-        signature(finalAudience.value) !== signature(audience.value) ||
-        !(await check(audience.value))
-      )
-        return false;
-    }
     return checkRealm();
   } catch (error) {
     if (error instanceof ContentNotFoundError || (error instanceof ProblemError && error.code === 'not_found'))
@@ -2963,7 +2914,7 @@ async function readNativePostMetadata(
 export async function prepareDiscussionAnswerChange(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access'>,
   actor: Extract<Actor, { kind: 'account' }>,
-  boardId: string,
+  placeId: string,
   threadId: string,
   answer: Readonly<{ postId: string; revisionId: string }> | null,
   deadline: number,
@@ -2974,7 +2925,7 @@ export async function prepareDiscussionAnswerChange(
   const accessContext = attempt ? commandAccessContext(baseContext, attempt) : baseContext;
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     const thread = await point(client, 'thread', threadId);
-    if (thread?.thread_kind !== 'discussion' || thread.board_id !== boardId || !thread.first_post_id) return null;
+    if (thread?.thread_kind !== 'discussion' || thread.publication_place_id !== placeId || !thread.first_post_id) return null;
     const opening = await chain(client, threadId, thread.first_post_id);
     const reply =
       answer && answer.postId !== thread.first_post_id
@@ -2987,20 +2938,6 @@ export async function prepareDiscussionAnswerChange(
   if (!opening || !first) throw new ContentNotFoundError();
   const realmId = publicationRealm(opening.thread);
   if (realmId === undefined) throw new ContentNotFoundError();
-  const audienceId = opening.thread.publication_audience_id;
-  const audienceObserved = audienceId
-    ? await snapshot(dependencies, audienceId, context, (client) => point(client, 'board', audienceId))
-    : null;
-  const audience = audienceObserved?.value;
-  if (
-    audienceId &&
-    (!audience ||
-      audience.realm_id !== realmId ||
-      audience.board_purpose !== 'discussion' ||
-      !admissible(audience, actor, false))
-  )
-    throw new ContentNotFoundError();
-
   async function prepareChain(value: Chain | null, selectedReply: boolean) {
     const revision = value?.revision;
     if (!value || revision?.availability !== 'available' || revision.revision_restriction === 'hard') return null;
@@ -3040,9 +2977,6 @@ export async function prepareDiscussionAnswerChange(
 
   const openingCheck = await prepareChain(opening, false);
   if (!openingCheck) throw new ContentNotFoundError();
-  const audienceCheck = audience
-    ? await prepare(dependencies, audience, context, audienceObserved!, false, false, undefined, false, accessContext)
-    : null;
   const realm = realmId ? { route: route(realmId), id: realmId } : null;
   const realmCheck = realm
     ? await accessCheck(
@@ -3067,16 +3001,13 @@ export async function prepareDiscussionAnswerChange(
     dependencies.access,
     actor,
     'moderation:takedown',
-    realm ?? (audienceId ? { route: route(audienceId), id: audienceId } : { route: 0, id: GLOBAL_CONTEXT }),
+    realm ?? { route: 0, id: GLOBAL_CONTEXT },
     accessContext,
   );
   const replyCheck = await prepareChain(observed.value?.reply ?? null, true);
   return {
     async readCurrent(client: AccessClient, time?: AuthoritativeTime) {
       const threadHome = await readPartition(client, observed.anchor.partition.partitionNo);
-      const audienceHome = audienceObserved
-        ? await readPartition(client, audienceObserved.anchor.partition.partitionNo)
-        : null;
       const sameHome = (current: Partition | null, initial: Partition) =>
         current !== null &&
         current.node === initial.node &&
@@ -3084,8 +3015,6 @@ export async function prepareDiscussionAnswerChange(
         current.writeState === initial.writeState;
       return (
         sameHome(threadHome, observed.anchor.partition) &&
-        (!audienceObserved || sameHome(audienceHome, audienceObserved.anchor.partition)) &&
-        (!audienceCheck || (await audienceCheck(client, time))) &&
         (!realmCheck || (await allowRealmRead(realmCheck, client, time))) &&
         (await openingCheck(client, time))
       );
@@ -3400,7 +3329,7 @@ async function readExactPublishedRulesInternal(
         [...new Set([...posts.values()].map((row) => row.thread_id!))].map((id) => batchKey(id)),
       );
       const publication = await readThreadPublicationBatch(client, decisions, context.actor, threads, anchors);
-      const { boards, realms, extraPartitions } = publication;
+      const { realms, extraPartitions } = publication;
       const revisions = await batchRows(
         client,
         'revision',
@@ -3454,7 +3383,6 @@ async function readExactPublishedRulesInternal(
         }
       }
       const byThread = new Map(threads.map((row) => [row.id, row]));
-      const byBoard = new Map(boards.map((row) => [row.id, row]));
       const byRevision = new Map(revisions.map((row) => [row.id, row]));
       const passed = new Map<string, string>();
       const authoring = new Map<
@@ -3477,7 +3405,6 @@ async function readExactPublishedRulesInternal(
         const selected = posts.get(ref.postId);
         const revision = byRevision.get(ref.revisionId);
         const thread = selected && byThread.get(selected.thread_id!);
-        const board = thread?.publication_audience_id ? byBoard.get(thread.publication_audience_id) : undefined;
         const exactHardDenied = revision?.revision_restriction === 'hard';
         const exactPublicWithheld = revision?.revision_restriction === 'public';
         const exactPostAllowed =
@@ -3541,7 +3468,6 @@ async function readExactPublishedRulesInternal(
             const realm = realms.find((row) => row.realm_id === ref.realmId)!;
             const observationSignature = JSON.stringify([
               signature(thread!),
-              board ? signature(board) : null,
               ...currentChain.map(signature),
               signature(revision!),
               realm,
@@ -3554,7 +3480,7 @@ async function readExactPublishedRulesInternal(
               authorId: selected!.author_id,
               threadId: thread!.id,
               boardId: thread!.board_id,
-              boardTitle: board?.title ?? null,
+              boardTitle: null,
               mediaIds: revision!.media_ids,
               currentRevision: selected!.head_id === revision!.id,
               revisionAllowed: revisionAllowed.get(selected!.id) === true,
@@ -3562,7 +3488,7 @@ async function readExactPublishedRulesInternal(
           } else {
             authoring.set(key, {
               state: 'concealed',
-              signature: JSON.stringify([selected ?? null, revision ?? null, thread ?? null, board ?? null]),
+              signature: JSON.stringify([selected ?? null, revision ?? null, thread ?? null]),
               title: null,
               authorId: null,
               threadId: null,
@@ -3605,7 +3531,6 @@ async function readExactPublishedRulesInternal(
           `${ref.realmId}/${ref.postId}/${ref.revisionId}`,
           JSON.stringify([
             signature(thread),
-            board ? signature(board) : null,
             ...chainRows.map(signature),
             signature(revision),
             realm,
@@ -3770,8 +3695,7 @@ export async function readNoticePostContexts(
           );
           const threadById = new Map(threads.map((row) => [row.id, row]));
           const publication = await readThreadPublicationBatch(client, decisions, context.actor, threads, anchors);
-          const { boards, realms, extraPartitions } = publication;
-          const boardById = new Map(boards.map((row) => [row.id, row]));
+          const { realms, extraPartitions } = publication;
           const permitted = new Map<string, boolean>();
           for (const [kind, values] of [
             ['thread', threads],
@@ -3807,7 +3731,6 @@ export async function readNoticePostContexts(
           for (const reference of chunk) {
             const post = reference.postId === null ? null : posts.get(reference.postId);
             const thread = threadById.get(reference.threadId);
-            const board = thread?.publication_audience_id ? boardById.get(thread.publication_audience_id) : undefined;
             if (post === undefined || !thread || !permitted.get(thread.id) || !publication.permits(thread)) continue;
             const chain: Row[] = [];
             const seen = new Set<string>();
@@ -3834,12 +3757,11 @@ export async function readNoticePostContexts(
               postId: post?.id ?? null,
               boardId: thread.board_id!,
               threadTitle: thread.title,
-              boardTitle: board?.title ?? null,
+              boardTitle: null,
             } satisfies NoticePostContext;
             const witness = JSON.stringify([
               signature(thread),
               thread.title,
-              board ? signature(board) : null,
               ...chain.map(signature),
               realm,
               [...anchors.values(), ...extraPartitions].map((partition) => [partition.partitionNo, partition.epoch]),
@@ -4147,36 +4069,6 @@ async function prepareEditionSourceAuthority(
   if (!live(initial)) return null;
   const realmId = publicationRealm(initial.thread);
   if (realmId === undefined) return null;
-  const audienceId = initial.thread.publication_audience_id;
-  const audience = audienceId
-    ? (await snapshot(dependencies, audienceId, context, (client) => point(client, 'board', audienceId))).value
-    : null;
-  if (
-    audienceId &&
-    (!audience ||
-      audience.realm_id !== realmId ||
-      audience.availability !== 'available' ||
-      !['published', 'protected'].includes(audience.visibility))
-  )
-    return null;
-  const audienceValid = async (client: AccessClient) => {
-    const current = await point(client, 'board', audienceId!);
-    return !!current && signature(current) === signature(audience!);
-  };
-  const audienceCheck = audience
-    ? await authorize('board:read', { resource: readResource(audience, audience), validate: audienceValid })
-    : null;
-  const audienceAllowed = async () =>
-    !audienceId ||
-    (
-      await snapshot(
-        dependencies,
-        audienceId,
-        context,
-        async (client) => (await audienceValid(client)) && (await audienceCheck!(client, time)),
-      )
-    ).value;
-  if (!(await audienceAllowed())) return null;
   const parent = realmId
     ? (
         await snapshot(
@@ -4300,7 +4192,7 @@ async function prepareEditionSourceAuthority(
   return {
     check,
     async final() {
-      if (!(await subject.final()) || !(await audienceAllowed()) || !(await realmAllowed()) || !(await fenceOpen()))
+      if (!(await subject.final()) || !(await realmAllowed()) || !(await fenceOpen()))
         return false;
       return (await snapshot(dependencies, source.threadId, context, check)).value;
     },

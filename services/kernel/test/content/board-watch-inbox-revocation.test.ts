@@ -12,7 +12,7 @@ test('native watched Board notices recheck only the watcher Realm membership on 
     const accountId = watcher.id;
     const query = { limit: 20 };
 
-    await driver.fixtures.notificationAllowed(watcher, 'board_activity', true);
+    await driver.fixtures.notificationAllowed(watcher, 'publication_activity', true);
     for (const boardId of [people.publicBoardId, people.protectedBoardId]) {
       const watch = await driver.watchBoard(boardId, watcher);
       expect(watch.response.status).toBe(200);
@@ -58,7 +58,7 @@ test('native watched Board notices recheck only the watcher Realm membership on 
     expect(exactBefore.response.status).toBe(200);
     expect(exactBefore.value?.notice).toMatchObject({
       id: protectedNoticeId,
-      kind: 'board_activity',
+      kind: 'publication_activity',
       summary: 'new activity on a watched board',
       currentTarget: {
         state: 'available',
@@ -82,7 +82,7 @@ test('native watched Board notices recheck only the watcher Realm membership on 
     expect(after.value?.items).toMatchObject([
       {
         id: publicNoticeId,
-        kind: 'board_activity',
+        kind: 'publication_activity',
         currentTarget: { threadId: control.id, postId: control.firstPost.id, threadTitle: publicTitle },
         actions: { open: { kind: 'thread_post', threadId: control.id, postId: control.firstPost.id } },
       },
@@ -107,7 +107,7 @@ test('native watched Board notices recheck only the watcher Realm membership on 
     expect(exactAfterWire).not.toContain('new activity on a watched board');
     const exactPublic = await driver.readNotice(accountId, publicNoticeId, watcher);
     expect(exactPublic.response.status).toBe(200);
-    expect(exactPublic.value?.notice).toMatchObject({ id: publicNoticeId, kind: 'board_activity' });
+    expect(exactPublic.value?.notice).toMatchObject({ id: publicNoticeId, kind: 'publication_activity' });
   } finally {
     await driver.close();
   }

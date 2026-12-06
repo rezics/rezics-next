@@ -1,12 +1,12 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { FakeRoute } from '../fake-modules.ts';
 
-const boardId = '01a17a3b-09a4-7204-87d4-43219f9a15ad';
 const threadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b2';
 
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: `/v1/audiences/${boardId}/threads`,
+    path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`,
     story: ({ recordings }) => {
       const recording = recordings['board-threads'];
       const threads = recording?.threads;
@@ -40,7 +40,11 @@ export const routes: FakeRoute[] = [
           },
         },
       };
-      return { ...recording, threads: [threads[0], longTitle, untitled] };
+      return {
+        ...recording,
+        placeId: PAGE_GLOBAL_CONTEXT,
+        threads: [original, longTitle, untitled].map((row) => ({ ...row, placeId: PAGE_GLOBAL_CONTEXT })),
+      };
     },
   },
   {

@@ -44,13 +44,11 @@ function SelectedReceipt({ selected }: { selected: NonNullable<HistoryRead['sele
           </dd>
         </div>
       </dl>
-      {context.state === 'available' ? (
+      {context.state === 'available' && context.kind === 'thread' ? (
         <a
           className={`${control} underline`}
           href={
-            context.kind === 'board'
-              ? localizeHref(`/audiences/${encodeURIComponent(context.boardId)}`)
-              : threadLocation(
+            threadLocation(
                   getLocale(),
                   { id: context.threadId, title: context.threadTitle },
                   undefined,

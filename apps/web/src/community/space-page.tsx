@@ -7,7 +7,6 @@ import { EllipsisIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-section';
-import { RealmCommunityBoards } from './realm-community/boards';
 import { RealmCharacters } from './realm-community/characters';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionSlowMode, RealmDiscussionWatch } from './realm-community/publication-controls';
@@ -202,7 +201,6 @@ export function RealmShelf({
   onReadingChange,
   onCompleted,
   shelfGeneration = 0,
-  shown,
 }: {
   application: CommunityVisitApplication;
   returnTo?: string;
@@ -213,14 +211,12 @@ export function RealmShelf({
   frozen?: boolean;
   search?: EntityPickerSearch | undefined;
   shelfGeneration?: number;
-  shown?: 'boards' | 'publications';
 }) {
-  const { state, subject, csrfToken } = application.session;
+  const { state, csrfToken } = application.session;
   const lifetime = useSpacePageLifetime();
   const locale = application.locale;
   const { node, ...coordinate } = realmReadingSelection(returnTo);
-  const selection: { node?: 'boards' | 'publications'; cursor?: string; focus?: string } =
-    node === 'publications' || (node === 'boards' && shown !== 'publications') ? { ...coordinate, node } : {};
+  const selection: { node?: 'publications'; cursor?: string; focus?: string } = node === 'publications' ? { ...coordinate, node } : {};
   const returnAddress = returnTo?.split('#', 1)[0];
   const visit = `${realm.id}:${returnAddress ?? ''}:${selection.node ?? ''}:${selection.cursor ?? ''}`;
   const lease = useMemo(() => ({ active: true, connected: false }), [visit, lifetime, locale, frozen]);
@@ -235,18 +231,6 @@ export function RealmShelf({
   }, [lease]);
   const current = () => lease.active && lease.connected && (!lifetime || lifetime.current());
   const reading = useMemo(() => application.reading(realm.id, locale), [application.reading, realm.id, locale]);
-  const boards = useShelfList(
-    {
-      items: realm.boards.filter((board) => !board.defaultDiscussion),
-      next: realm.boardNext ?? null,
-      unavailable: realm.unavailableBoards ?? 0,
-      credentialMode: realm.credentialMode ?? 'anonymous',
-    },
-    transport?.boards ?? reading.transport.boards,
-    lifetime,
-    !transport?.boards && reading.requireReaderOrigin,
-    shelfGeneration,
-  );
   const publications = useShelfList(
     {
       items: realm.published,
@@ -259,14 +243,13 @@ export function RealmShelf({
     !transport?.publications && reading.requireReaderOrigin,
     shelfGeneration,
   );
-  const boardFocus = useShelfContinuationFocus(boards, m.realm_boards_heading());
   const publicationFocus = useShelfContinuationFocus(publications, m.realm_published_heading());
-  const returnFor = (node: 'boards' | 'publications', id?: string) =>
+  const returnFor = (id?: string) =>
     realmShelfReturn({
       href: returnTo ?? `/${locale}/realms/${encodeURIComponent(realm.id)}`,
       locale,
-      node,
-      cursor: id ? (node === 'boards' ? boards.cursors : publications.cursors).get(id) : undefined,
+      node: 'publications',
+      cursor: id ? publications.cursors.get(id) : undefined,
       ...(id ? { id } : {}),
     });
   const restore = useRef<{ visit: string; started: boolean; focused: boolean }>({
@@ -282,7 +265,7 @@ export function RealmShelf({
     queueMicrotask(() => {
       if (!current() || frozen || restore.current.started) return;
       restore.current.started = true;
-      if (selection.cursor) void (selection.node === 'boards' ? boards : publications).restore(selection.cursor);
+      if (selection.cursor) void publications.restore(selection.cursor);
     });
   }, [lease, shelfGeneration]);
   useEffect(() => {
@@ -300,28 +283,17 @@ export function RealmShelf({
   useEffect(() => {
     queueMicrotask(() => {
       if (!selection.node || frozen || !current() || restore.current.focused) return;
-      const shelf = selection.node === 'boards' ? boards : publications;
+      const shelf = publications;
       if (shelf.busy || (selection.cursor && !shelf.continuation)) return;
       if (shelf.continuation && !shelf.continuation.current()) return;
       restore.current.focused = true;
       // A returning reader must not take focus back from an intervening user action.
       if (document.activeElement !== document.body) return;
-      const focus = selection.node === 'boards' ? boardFocus : publicationFocus;
+      const focus = publicationFocus;
       const selected = selection.focus ? document.getElementById(selection.focus) : null;
       (shelf.failure ? focus.recoveryRef.current : (selected ?? focus.boundaryRef.current))?.focus();
     });
-  }, [lease, boards.busy, boards.continuation, publications.busy, publications.continuation]);
-  useEffect(() => {
-    const receipt = boards.continuation;
-    if (frozen || !current() || boards.failure || !receipt?.current()) return;
-    const href = realmShelfReturn({
-      href: returnTo ?? `/${locale}/realms/${realm.id}`,
-      locale,
-      node: 'boards',
-      cursor: receipt.cursor,
-    });
-    if (href) onReadingChange?.(href);
-  }, [boards.continuation]);
+  }, [lease, publications.busy, publications.continuation]);
   useEffect(() => {
     const receipt = publications.continuation;
     if (frozen || !current() || publications.failure || !receipt?.current()) return;
@@ -333,8 +305,6 @@ export function RealmShelf({
     });
     if (href) onReadingChange?.(href);
   }, [publications.continuation]);
-  const boardRestoring =
-    !frozen && selection.node === 'boards' && Boolean(selection.cursor) && (!boards.continuation || boards.busy);
   const publicationRestoring =
     !frozen &&
     selection.node === 'publications' &&
@@ -353,45 +323,9 @@ export function RealmShelf({
     onCompleted,
   });
   return (
-    <>
-      {shown !== 'publications' ? (
-        <RealmCommunityBoards
-          returnFor={(id) => returnFor('boards', id)}
-          canonicalLinkFor={(board) =>
-            !!realm.nativeObservation &&
-            realm.visibility === 'public' &&
-            board.visibility === 'published' &&
-            !selection.node &&
-            boards.cursors.get(board.id) === null
-          }
-          current={current}
-          origin={{
-            key: JSON.stringify([lifetime?.scopeKey, visit, shelfGeneration]),
-            reader: boards.credentialMode === 'session' && state === 'signed-in' ? subject || null : null,
-            isCurrent: current,
-            signedIn: state === 'signed-in',
-            publicRealm: realm.visibility === 'public',
-          }}
-          directory={shown === 'boards'}
-          focus={boardFocus}
-          boards={boardRestoring ? [] : boards.items}
-          unavailable={boards.unavailable}
-          complete={!boardRestoring && !boards.next && !boards.failure}
-          continuation={
-            <ShelfContinuation
-              {...boards}
-              busy={boards.busy || boardRestoring}
-              label={m.realm_boards_more()}
-              onContinue={boardFocus.activate}
-              recoveryRef={boardFocus.recoveryRef}
-            />
-          }
-        />
-      ) : null}
-      {shown !== 'boards' ? (
         <Published
           application={application}
-          returnFor={(id) => returnFor('publications', id)}
+          returnFor={returnFor}
           current={current}
           focus={publicationFocus}
           realm={{
@@ -416,8 +350,6 @@ export function RealmShelf({
             />
           }
         />
-      ) : null}
-    </>
   );
 }
 

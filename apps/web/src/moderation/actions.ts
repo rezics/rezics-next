@@ -10,9 +10,7 @@ import { reportActionResult, type ReportActionResult } from './report-actions';
 import { isReporterStatusId } from './reporter-status-model';
 
 export type ModerationCommand = (path: string, body: unknown) => Promise<unknown>;
-type TakeDownTarget =
-  | { targetKind: 'board'; expectedRevisionId?: never }
-  | { targetKind: 'thread' | 'post'; expectedRevisionId: string };
+type TakeDownTarget = { targetKind: 'thread' | 'post'; expectedRevisionId: string };
 type TakeDownInput = { reportId: string; targetId: string; reason: string } & TakeDownTarget;
 type DismissInput = { reportId: string };
 type ResolveAppealInput = { id: string; outcome: 'uphold' | 'reverse'; statement: string; nativeSession?: string };
@@ -28,14 +26,14 @@ export function reportDecisionReason(reason: string): string {
 }
 
 export async function takeDownReport(command: ModerationCommand, input: TakeDownInput): Promise<unknown> {
-  const path = input.targetKind === 'board' ? 'boards' : `${input.targetKind}s`;
+  const path = `${input.targetKind}s`;
   return command(`/v1/${path}/${input.targetId}:takeDown`, takeDownBody(input));
 }
 
 function takeDownBody(input: TakeDownInput) {
   return {
     reason: reportDecisionReason(input.reason),
-    ...(input.targetKind === 'board' ? {} : { expectedRevisionId: input.expectedRevisionId }),
+    expectedRevisionId: input.expectedRevisionId,
   };
 }
 
@@ -88,7 +86,7 @@ export async function sendModerationReportAction(
     return reportActionResult(result.status, result.error?.value, result.response);
   }
   const command =
-    data.targetKind === 'board' ? client.boards : data.targetKind === 'thread' ? client.threads : client.posts;
+    data.targetKind === 'thread' ? client.threads : client.posts;
   const result = await command({ id: data.targetId }).$takeDown.post(takeDownBody(data), { headers });
   return reportActionResult(result.status, result.error?.value, result.response);
 }
@@ -130,7 +128,7 @@ export const actionOnReport = createServerFn({ method: 'POST' })
     if (
       value.action === 'take-down' &&
       (typeof value.targetKind !== 'string' ||
-        !['board', 'thread', 'post'].includes(value.targetKind) ||
+        !['thread', 'post'].includes(value.targetKind) ||
         typeof value.targetId !== 'string' ||
         value.targetId.length > 128)
     )
@@ -139,7 +137,7 @@ export const actionOnReport = createServerFn({ method: 'POST' })
     const idempotencyKey = validateModerationKey(value.idempotencyKey);
     if (value.action === 'dismiss') return { action: 'dismiss', reportId: value.reportId, idempotencyKey };
     if (
-      (value.targetKind !== 'board' && value.targetKind !== 'thread' && value.targetKind !== 'post') ||
+      (value.targetKind !== 'thread' && value.targetKind !== 'post') ||
       typeof value.targetId !== 'string' ||
       typeof value.reason !== 'string'
     )
@@ -151,9 +149,7 @@ export const actionOnReport = createServerFn({ method: 'POST' })
       targetId: value.targetId,
       reason: reportDecisionReason(value.reason),
     };
-    if (value.targetKind === 'board' && value.expectedRevisionId === undefined)
-      return { ...action, targetKind: 'board' };
-    if (value.targetKind !== 'board' && isReporterStatusId(value.expectedRevisionId))
+    if (isReporterStatusId(value.expectedRevisionId))
       return { ...action, targetKind: value.targetKind, expectedRevisionId: value.expectedRevisionId };
     throw new Error('Invalid moderation revision');
   })

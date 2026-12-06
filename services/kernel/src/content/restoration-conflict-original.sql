@@ -1,6 +1,6 @@
 -- Only immutable opening-review identity and restoration eligibility; no revision or bytes.
 -- The post and its containing thread share a route. Both probes use complete keys.
-SELECT t.thread_id, t.board_id, t.review_subject_id AS subject_id
+SELECT t.thread_id, t.publication_place_id, t.review_subject_id AS subject_id
 FROM content.post p
 JOIN content.thread t ON t.route = p.route AND t.thread_id = p.thread_id
 WHERE p.route = :route::integer AND p.post_id = :post_id::uuid

@@ -12,7 +12,7 @@ export declare const NOTIFICATION_KINDS: readonly [Readonly<{
     readonly optional: true;
     readonly default: true;
 }>, Readonly<{
-    readonly kind: 'board_activity';
+    readonly kind: 'publication_activity';
     readonly optional: true;
     readonly default: true;
 }>, Readonly<{

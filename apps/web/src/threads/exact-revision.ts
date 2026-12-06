@@ -16,7 +16,7 @@ export type ExactRevision = Extract<ExactRevisionResponse['post'], { availabilit
 export type ExactRevisionIdentity = { postId: string; revisionId: string };
 export type ExactRevisionState =
   | { state: 'loading' }
-  | { state: 'unavailable'; status: number; recoveryBoardId?: string }
+  | { state: 'unavailable'; status: number }
   | { state: 'problem'; status: number; code: string | null }
   | {
       state: 'ready';

@@ -33,7 +33,6 @@ export type OwnDraftWriteInput = Readonly<{
 }>;
 export type OwnDraftStudioCreateInput = Readonly<{
   placeId: string;
-  audienceId?: string;
   title: string;
   body: DocumentSnapshot;
   licence: string;

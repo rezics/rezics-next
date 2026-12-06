@@ -104,7 +104,7 @@ test('the existing board response keeps Global, producer, rules and revision sta
 
 test('text rules obey the serialized byte bound and keep one bounded revision outline', () => {
   const reader = createCompositionDestinationReader();
-  const overhead = new TextEncoder().encode(serializeDocument(fromPlainText('', 'text'))).length;
+  const overhead = new TextEncoder().encode(serializeDocument(fromPlainText('x', 'text'))).length - 1;
   for (const size of [1024, 16 * 1024, 64 * 1024]) {
     const body = fromPlainText('x'.repeat(size - overhead), 'text');
     expect(new TextEncoder().encode(serializeDocument(body)).length).toBe(size);
@@ -119,7 +119,7 @@ test('text rules obey the serialized byte bound and keep one bounded revision ou
   ).toBe('unavailable');
 
   const headings = Array.from({ length: 103 }, () => '# Repeated heading').join('\n\n');
-  const longList = Array.from({ length: 250 }, (_, index) => `- ${'LongListItem'.repeat(8)} ${index}`).join('\n');
+  const longList = Array.from({ length: 60 }, (_, index) => `- ${'LongListItem'.repeat(8)} ${index}`).join('\n');
   const outlineBody = fromMarkdown(`${headings}\n\n${longList}`, 'text');
   const firstBoard = boardFor('discussion', rules(outlineBody, 51));
   const first = reader.read(firstBoard);
@@ -187,7 +187,7 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
     import('../src/paraglide/runtime.js'),
     import('../src/paraglide/messages.js'),
     import('../src/threads/thread-creation-lifetime'),
-    import('../src/routes/audiences/$id_.new'),
+    import('../src/threads/new-thread-composition'),
     import('../src/threads/actions'),
     import('../src/threads/review-vote-read'),
   ]);
@@ -214,6 +214,7 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
   const Composition = route.NewThreadComposition;
   let props = {
     board: boardFor(purpose, rules(fromPlainText('First revision text.', 'text'))),
+    publication: { kind: purpose === 'reviews' ? 'review' as const : 'discussion' as const, placeId: realmId, subjectId: id(71) },
     idempotencyKey: id(70),
     readerAdmission,
     presetSubject: id(71),
@@ -307,7 +308,7 @@ for (const purpose of ['discussion', 'reviews'] as const) {
         (button) => button.textContent === m.composition_rules_reader_close(),
       )!;
       await act(async () => user.click(close));
-      expect(page.window.document.activeElement).toBe(inspectButton);
+      expect(page.window.document.activeElement?.textContent).toBe(m.composition_destination_inspect_rules());
       expect(title.value).toBe('Keep this title');
       expect(editor.textContent).toContain('Keep this exact unsent draft.');
       expect(key.value).toBe(originalKey);

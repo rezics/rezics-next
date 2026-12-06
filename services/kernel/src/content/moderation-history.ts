@@ -84,6 +84,7 @@ function cursorRing(routeKey: Uint8Array): KeyRing {
 export async function listModerationHistory(
   deps: Pick<ModerationDependencies, 'pool' | 'access' | 'routeKey'>,
   boardId: string,
+  placeId: string,
   context: HistoryContext,
   query: ModerationHistoryQuery,
 ) {
@@ -97,7 +98,7 @@ export async function listModerationHistory(
     !Number.isInteger(limit) ||
     limit < 1 ||
     limit > MODERATION_HISTORY_MAX_LIMIT ||
-    !['all', 'board', 'thread', 'post'].includes(targetKind)
+    !['all', 'thread', 'post'].includes(targetKind)
   )
     throw new ProblemError('invalid_request');
 
@@ -105,7 +106,7 @@ export async function listModerationHistory(
     deps.access,
     context.actor,
     'moderation:takedown',
-    { route, id: boardId },
+    { route, id: placeId },
     { pool: deps.pool, deadline: context.deadline },
   );
   const checkBoard = async (client: AccessClient) =>

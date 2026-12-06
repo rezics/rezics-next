@@ -35,7 +35,7 @@ function controlledPreferences() {
     reply: true,
     mention: true,
     thread_watch: true,
-    board_activity: true,
+    publication_activity: true,
   };
   let loseNext = true;
   let heldRead: ReturnType<typeof gate> | undefined;
@@ -85,7 +85,7 @@ function controlledPreferences() {
         };
       notifications =
         input.notifications === null
-          ? { reply: true, mention: true, thread_watch: true, board_activity: true }
+          ? { reply: true, mention: true, thread_watch: true, publication_activity: true }
           : {
               ...notifications,
               ...Object.fromEntries(

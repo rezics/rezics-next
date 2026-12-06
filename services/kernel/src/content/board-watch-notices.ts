@@ -120,7 +120,7 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
     input.route,
     async (client) => {
       await client.query(
-        `INSERT INTO content.board_watch_notice_work
+        `INSERT INTO content.publication_watch_notice_work
        (route,post_id,board_id,thread_id,source_epoch,source_position,source_id,published_at,done)
        VALUES($1,$2,$3,$4,$5,$6::bigint,$7,$8::timestamptz,$9) ON CONFLICT(route,post_id) DO NOTHING`,
         [
@@ -137,7 +137,7 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
       );
       const result = await client.query<Work>(
         `SELECT board_id::text,source_epoch,source_position::text,source_id::text,cursor_created_at::text,cursor_watch_id::text,done
-       FROM content.board_watch_notice_work WHERE route=$1 AND post_id=$2 FOR UPDATE`,
+       FROM content.publication_watch_notice_work WHERE route=$1 AND post_id=$2 FOR UPDATE`,
         [input.route, input.source.itemId],
       );
       const work = result.rows[0];
@@ -152,7 +152,7 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
       if (work.done) return { done: true, rows: [] as Recipient[] };
       if (!opening.active) {
         // A withdrawn source closes already-started work too; restore cannot resume its old opening.
-        await client.query('UPDATE content.board_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2', [
+        await client.query('UPDATE content.publication_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2', [
           input.route,
           input.source.itemId,
         ]);
@@ -161,13 +161,13 @@ async function loadPage(pool: Pool, input: Input, opening: Opening, deadline: nu
       const rows =
         work.cursor_created_at === null
           ? await client.query<Recipient>(
-              `SELECT route,watch_id::text,watcher_account_id::text,created_at::text FROM content.board_watch
+              `SELECT route,watch_id::text,watcher_account_id::text,created_at::text FROM content.publication_watch
            WHERE board_id=$1 AND watching AND created_at<$2::timestamptz
            ORDER BY created_at,watch_id LIMIT $3`,
               [opening.board_id, opening.published_at, BOARD_WATCH_RECIPIENT_BUDGET],
             )
           : await client.query<Recipient>(
-              `SELECT route,watch_id::text,watcher_account_id::text,created_at::text FROM content.board_watch
+              `SELECT route,watch_id::text,watcher_account_id::text,created_at::text FROM content.publication_watch
            WHERE board_id=$1 AND watching AND created_at<$2::timestamptz
              AND (created_at,watch_id)>($3::timestamptz,$4::uuid)
            ORDER BY created_at,watch_id LIMIT $5`,
@@ -215,7 +215,7 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
       {
         recipientId: row.watcher_account_id,
         noticeId: newId(row.route),
-        kind: 'board_activity',
+        kind: 'publication_activity',
         actorId: input.source.actorId,
         threadId: input.source.threadId,
         postId: input.source.itemId,
@@ -238,14 +238,14 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
     async (client) => {
       if (last) {
         await client.query(
-          `UPDATE content.board_watch_notice_work SET cursor_created_at=$3::timestamptz,cursor_watch_id=$4,done=$5
+          `UPDATE content.publication_watch_notice_work SET cursor_created_at=$3::timestamptz,cursor_watch_id=$4,done=$5
          WHERE route=$1 AND post_id=$2 AND NOT done
            AND (cursor_created_at IS NULL OR (cursor_created_at,cursor_watch_id)<=($3::timestamptz,$4::uuid))`,
           [input.route, input.source.itemId, last.created_at, last.watch_id, done],
         );
       } else {
         await client.query(
-          'UPDATE content.board_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2 AND NOT done',
+          'UPDATE content.publication_watch_notice_work SET done=true WHERE route=$1 AND post_id=$2 AND NOT done',
           [input.route, input.source.itemId],
         );
       }

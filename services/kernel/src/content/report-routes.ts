@@ -1,3 +1,4 @@
+import { readPublicationPolicy } from './publication-policy.ts';
 import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
 import { status, t } from 'elysia';
@@ -210,7 +211,6 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
         detail: {
           operationId: 'report.create',
           'x-resource-types': [
-            'content.board',
             'content.thread',
             'content.post',
             'semantic.subject',
@@ -270,7 +270,13 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
               try {
                 const { anchor, ...page } = await history.read({ actor, deadline: job.deadline }, query);
                 session.record(component(anchor));
-                return { ...page, entries: [...page.entries] };
+                return {
+                  ...page,
+                  entries: page.entries.flatMap((entry) => {
+                    const { kind, id } = entry.target;
+                    return kind === 'board' ? [] : [{ ...entry, target: { kind, id } }];
+                  }),
+                };
               } catch (error) {
                 if (error instanceof ReporterHistoryCursorError) throw new ProblemError('invalid_cursor');
                 if (error instanceof ReporterHistoryChangedError)
@@ -349,27 +355,37 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
     response: { 200: withHeaders(strictContentSchema(ReportPageResponseSchema), privateHeaders()), ...readFailures() },
   };
   const board = created.get(
-    '/v1/audiences/:id/reports',
+    '/v1/publication-places/:placeId/reports',
     {
       ...listOptions,
+      params: t.Object({ placeId: t.String({ format: 'uuid' }) }, { additionalProperties: false }),
+      query: t.Object(
+        { ...ReportPageQuerySchema.properties, kind: t.Union([t.Literal('discussion'), t.Literal('review')]) },
+        { additionalProperties: false },
+      ),
       detail: {
-        operationId: 'board.reports',
-        'x-resource-types': ['content.board'],
+        operationId: 'publication_place.reports',
+        'x-resource-types': ['community.realm', 'semantic.context'],
         'x-exposure': 'public',
         'x-action': 'moderation:read_reports',
         security: [{ bearerAuth: [] }],
       },
     },
-    ({ params: { id }, query, request, actor, admission, job, session, set }) => {
+    async ({ params: { placeId }, query, request, actor, admission, job, session, set }) => {
       set.headers['cache-control'] = 'private, no-store';
-      return list(
-        { kind: 'board', id },
-        { actor, deadline: job.deadline },
-        query,
-        request,
-        (operation) => admission.run('normal', job, operation),
-        session,
-      );
+      const { kind, ...page } = query;
+      return reportOperation(() => admission.run('normal', job, async () => {
+        const id = await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline);
+        if (!id) throw new ProblemError('not_found');
+        return list(
+          { kind: 'board', id },
+          { actor, deadline: job.deadline, publicationPlaceId: placeId },
+          page,
+          request,
+          (operation) => operation(),
+          session,
+        );
+      }), true);
     },
   );
   const thread = board.get(
@@ -538,9 +554,11 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
   ) {
     rejectRepeatedReportQueryKeys(request);
     existingId(target.id);
-    const authorityId = target.kind === 'subject' || target.kind === 'catalogue' ? GLOBAL_CONTEXT : target.id;
+    const authorityId = context.publicationPlaceId ?? (target.kind === 'subject' || target.kind === 'catalogue' ? GLOBAL_CONTEXT : target.id);
     const nativeKind =
-      target.kind === 'space' || target.kind === 'realm'
+      context.publicationPlaceId && context.publicationPlaceId !== GLOBAL_CONTEXT
+        ? 'realm'
+        : target.kind === 'space' || target.kind === 'realm'
         ? target.kind
         : target.kind === 'catalogue' && query.targetKind === 'account'
           ? 'account'

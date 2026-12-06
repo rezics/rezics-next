@@ -38,7 +38,7 @@ function validAddress(value: unknown, kind?: WatchKind): value is WatchAddress {
   const address = value as Record<string, unknown>;
   return (
     Object.keys(address).length === 2 &&
-    (address.kind === 'thread' || address.kind === 'board') &&
+    (address.kind === 'thread' || address.kind === 'publication') &&
     (kind === undefined || address.kind === kind) &&
     (address.cursor === null ||
       (typeof address.cursor === 'string' && address.cursor.length > 0 && address.cursor.length <= watchCursorLimit))
@@ -81,7 +81,7 @@ export function isWatchReturnReceipt(value: unknown): value is WatchReturnReceip
     Object.keys(selected).length !== 3 ||
     typeof selected.subscriptionId !== 'string' ||
     selected.subscriptionId.length === 0 ||
-    (selected.kind !== 'thread' && selected.kind !== 'board') ||
+    (selected.kind !== 'thread' && selected.kind !== 'publication') ||
     selected.kind !== (location.current as WatchAddress).kind ||
     !Number.isSafeInteger(selected.revision) ||
     (selected.revision as number) < 1

@@ -18,7 +18,7 @@ import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 
 export type WatchDependencies = Readonly<{ pool: Pool; access: Access; tokens: KeyRing; clock: () => Date }>;
-export type WatchKind = 'thread' | 'board';
+export type WatchKind = 'thread' | 'publication';
 
 /** Keep native failure mapping inside the shared lifetime, after it observes query settlement. */
 export const watchReadOptions = {

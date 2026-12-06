@@ -1,8 +1,6 @@
 import type { Pool } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction, withConnection } from '../database/pool.ts';
 import { deadlineClient, within } from './access-port.ts';
-import type { Effect } from '../events/effects.ts';
-import { routeOf } from '../route/route.ts';
 
 export const MODERATION_DIRECTORY_BOOTSTRAP_PAGE = 64;
 export const MODERATION_DIRECTORY_RAW_PAGE = 20;
@@ -52,8 +50,8 @@ export async function maintainModerationDirectoryPage(pool: Pool, deadline = Dat
             board_id: string;
             realm_id: string | null;
           }>(
-            `SELECT route,board_id,realm_id FROM content.board
-             WHERE ROW(route,board_id)>ROW($1::integer,$2::uuid)
+            `SELECT route,board_id,realm_id FROM content.publication_policy
+             WHERE purpose='discussion' AND ROW(route,board_id)>ROW($1::integer,$2::uuid)
                AND ROW(route,board_id)<=ROW($3::integer,$4::uuid)
              ORDER BY route,board_id LIMIT $5`,
             [
@@ -118,11 +116,12 @@ export async function readModerationDirectoryReferences(
       ? []
       : (
           await client.query<ModerationDirectoryReference>(
-            `SELECT route,board_id AS "boardId",realm_id AS "realmId"
-             FROM content.moderation_directory_reference
-             WHERE ${input.realmId === undefined ? '' : 'realm_id=$4::uuid AND '}
-               ROW(route,board_id)>ROW($1::integer,$2::uuid)
-             ORDER BY route,board_id LIMIT $3`,
+            `SELECT r.route,r.board_id AS "boardId",r.realm_id AS "realmId"
+             FROM content.moderation_directory_reference r
+             JOIN content.publication_policy p ON p.route=r.route AND p.board_id=r.board_id AND p.purpose='discussion'
+             WHERE ${input.realmId === undefined ? '' : 'r.realm_id=$4::uuid AND '}
+               ROW(r.route,r.board_id)>ROW($1::integer,$2::uuid)
+             ORDER BY r.route,r.board_id LIMIT $3`,
             [
               input.after?.[0] ?? -1,
               input.after?.[1] ?? zero,
@@ -150,31 +149,4 @@ export async function readModerationDirectoryCoverage(
       )
     ).rows[0] ?? null
   );
-}
-
-/** Existing registered owner events request an exact current resource projection,
- * rather than trusting the event's historical parent or positive authority flags.
- * Live registration already made the source complete; duplicate delivery writes
- * no generation and restart can safely repeat any acknowledged event.
- */
-export function createModerationDirectoryProjectionEffect(pool: Pool): Effect {
-  return {
-    name: 'content_moderation_directory',
-    types: ['com.rezics.content.board.created.v1'],
-    async run(event) {
-      const data: unknown = event.data;
-      if (!data || typeof data !== 'object' || !('boardId' in data) || typeof data.boardId !== 'string')
-        throw new TypeError('Invalid moderation directory resource event');
-      const route = routeOf(data.boardId);
-      if (route === null) throw new TypeError('Invalid moderation directory Board');
-      // The registered native writer is the producer. An event is a wakeup, not
-      // authorization to synthesize a resource or repair source history.
-      await pool.query(
-        `INSERT INTO content.moderation_directory_reference(route,board_id,realm_id)
-         SELECT route,board_id,realm_id FROM content.board WHERE route=$1 AND board_id=$2
-         ON CONFLICT(route,board_id) DO NOTHING`,
-        [route, data.boardId],
-      );
-    },
-  };
 }

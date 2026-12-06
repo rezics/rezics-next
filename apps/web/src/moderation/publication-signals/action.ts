@@ -23,11 +23,12 @@ export async function sendNativePublicationSignalReview(
   try {
     return await withVerificationDeadline(async (deadline) => {
       const response = await client
-        .audiences({ id: input.boardId })
+        ['publication-places']({ placeId: input.placeId })
         .moderation.publicationSignals({ signalId: input.signalId })
         .$markReviewed.post(
           {},
           {
+            query: { kind: 'discussion' },
             headers: moderationCommandHeaders(authorization, input.idempotencyKey),
             fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
           },
@@ -42,7 +43,7 @@ export async function sendNativePublicationSignalReview(
   }
 }
 
-export const markBoardPublicationSignalReviewed = createServerFn({ method: 'POST' })
+export const markPublicationSignalReviewed = createServerFn({ method: 'POST' })
   .validator(parsePublicationSignalReviewInput)
   .handler(async ({ data }): Promise<PublicationSignalReviewResult> => {
     const request = getRequest();

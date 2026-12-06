@@ -13,7 +13,7 @@ SELECT d.decision_id::text, d.target_kind, d.target_id::text,
        COALESCE(t.thread_id, p.thread_id) AS thread_id, p.post_id,
        COALESCE(d.board_id, b.board_id, t.board_id, pt.board_id) AS board_id
 FROM decision d
-LEFT JOIN content.board b
+LEFT JOIN content.publication_policy b
   ON d.target_kind = 'board' AND b.route = d.route AND b.board_id = d.target_id
 LEFT JOIN content.thread t
   ON d.target_kind = 'thread' AND t.route = d.route AND t.thread_id = d.target_id

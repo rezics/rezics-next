@@ -72,7 +72,6 @@ async function currentDestination(
     value: {
       headRevisionId: book.headRevisionId,
       placeId: thread.placeId,
-      audienceId: thread.audienceId,
       licence: thread.licence,
       subjectIds: thread.subjectIds,
     },
@@ -96,7 +95,6 @@ const createChapter = createServerFn({ method: 'POST' })
       v.strictObject({
         ...address,
         placeId: hostedId,
-        audienceId: v.nullable(hostedId),
         title: v.pipe(v.string(), v.maxLength(512)),
         document: v.custom<DocumentSnapshot>(checkDocument),
         licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
@@ -117,7 +115,6 @@ const createChapter = createServerFn({ method: 'POST' })
       if (!destination.ok) return destination;
       if (
         destination.value.placeId !== data.placeId ||
-        destination.value.audienceId !== data.audienceId ||
         destination.value.licence !== data.licence ||
         destination.value.subjectIds.length !== data.subjectIds.length ||
         destination.value.subjectIds.some((id, index) => id !== data.subjectIds[index])
@@ -128,7 +125,6 @@ const createChapter = createServerFn({ method: 'POST' })
       const result = await startThreadRequest(
         {
           placeId: data.placeId,
-          ...(data.audienceId ? { audienceId: data.audienceId } : {}),
           title: data.title,
           body: draft.document,
           licence: data.licence,
@@ -155,7 +151,6 @@ const createChapter = createServerFn({ method: 'POST' })
         thread.visibility !== 'draft' ||
         thread.authorId !== data.expectedViewer.accountId ||
         thread.placeId !== data.placeId ||
-        thread.audienceId !== data.audienceId ||
         thread.licence !== data.licence ||
         thread.title !== data.title ||
         thread.subjectIds.length !== data.subjectIds.length ||

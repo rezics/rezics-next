@@ -1,8 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter, useRouterState } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
-import { admittedBoardReturn } from '../../threads/board-navigation';
-import { acceptedAnswerBoardReturn, acceptedAnswerRecoveryEntry } from '../../threads/accepted-answer-board-return';
 import { historicalReaderSource } from '../../threads/historical-reader-provenance';
 import { parseHistoryReturnToken, resolveHistoryReturnTarget } from '../../threads/revision-return/history-return';
 import { readExactRevision } from '../../threads/exact-revision-read';
@@ -14,26 +12,17 @@ export const Route = createFileRoute('/posts/$id/revisions/$revisionId')({
   staticData: { sessionReread: true },
   validateSearch: (search: Record<string, unknown>) => {
     const historyReturn = parseHistoryReturnToken(search.historyReturn);
-    const boardReturn = admittedBoardReturn(search.boardReturn);
-    return { ...(historyReturn ? { historyReturn } : {}), ...(boardReturn ? { boardReturn } : {}) };
+    return historyReturn ? { historyReturn } : {};
   },
   // Immutable bytes still need fresh current disclosure on every entry and retry.
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
   pendingMs: 0,
-  loader: ({ params, context, location, abortController }) => {
+  loader: ({ params, context, abortController }) => {
     const identity = { postId: params.id, revisionId: params.revisionId };
     const locale = getLocale();
     const credentialMode = context.credentialMode;
-    const recovery = acceptedAnswerBoardReturn(
-      context.queryClient,
-      acceptedAnswerRecoveryEntry(location.state),
-      identity,
-      locale,
-      credentialMode,
-      location.search.boardReturn,
-    );
     return readExactRevisionVisit(context.queryClient, identity, locale, credentialMode, (binding) =>
       readExactRevision({
         data: {
@@ -41,7 +30,6 @@ export const Route = createFileRoute('/posts/$id/revisions/$revisionId')({
           locale,
           credentialMode,
           binding,
-          ...(recovery ? { recoveryBoardId: recovery.boardId } : {}),
         },
         signal: abortController.signal,
       }),
@@ -77,13 +65,11 @@ function ExactRevisionPending() {
 function ExactRevisionPage() {
   const params = Route.useParams();
   const visit = Route.useLoaderData();
+  const { historyReturn } = Route.useSearch();
   const router = useRouter();
   const { credentialMode } = Route.useRouteContext();
-  const { historyReturn, boardReturn } = Route.useSearch();
   const loading = useRouterState({ select: (state) => state.isLoading });
-  const state = useRouterState({ select: (state) => state.location.state });
   const locale = getLocale();
-  const recoveryEntry = acceptedAnswerRecoveryEntry(state);
   return (
     <ExactRevisionCaller
       visit={visit}
@@ -93,8 +79,6 @@ function ExactRevisionPage() {
       loading={loading}
       onRetry={() => void router.invalidate()}
       {...(historyReturn ? { historyReturnToken: historyReturn } : {})}
-      {...(boardReturn ? { boardReturn } : {})}
-      {...(recoveryEntry ? { recoveryEntry } : {})}
     />
   );
 }

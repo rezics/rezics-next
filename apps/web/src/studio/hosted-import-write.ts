@@ -9,12 +9,11 @@ export type HostedImportAddress = Readonly<{ catalogueId: string; expectedViewer
 export type HostedImportDestination = Readonly<{
   headRevisionId: string;
   placeId: string;
-  audienceId: string | null;
   licence: string;
   subjectIds: readonly string[];
 }>;
 export type HostedImportCreate = HostedImportAddress &
-  Pick<HostedImportDestination, 'placeId' | 'audienceId' | 'licence' | 'subjectIds'> &
+  Pick<HostedImportDestination, 'placeId' | 'licence' | 'subjectIds'> &
   HostedImportDraft &
   Readonly<{ createKey: string }>;
 export type HostedImportPlace = HostedImportAddress &
@@ -189,9 +188,9 @@ export class HostedImportVisit {
         const pending = (intent.pending ??= { createKey: key() });
         if (!pending.target) {
           this.update({ kind: 'creating', ...progress() });
-          const { placeId, audienceId, licence, subjectIds } = intent.destination;
+          const { placeId, licence, subjectIds } = intent.destination;
           const created = await transport.create(
-            { ...this.address, ...chapter, placeId, audienceId, licence, subjectIds, createKey: pending.createKey },
+            { ...this.address, ...chapter, placeId, licence, subjectIds, createKey: pending.createKey },
             signal,
             csrfToken,
           );

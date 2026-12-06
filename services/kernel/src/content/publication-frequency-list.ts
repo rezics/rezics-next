@@ -24,6 +24,7 @@ const missing = () => new ProblemError('not_found');
 export async function listPublicationFrequencySignals(
   dependencies: ContentReadDependencies,
   boardId: string,
+  placeId: string,
   context: { actor: Actor; deadline: number; request: Request },
   cursor?: string,
   state: PublicationFrequencyState = 'pending',
@@ -32,10 +33,10 @@ export async function listPublicationFrequencySignals(
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   const route = routeOf(boardId);
   if (route === null) throw missing();
-  const resource = { route, id: boardId };
+  const resource = { route, id: placeId };
   const accessContext = { pool: dependencies.pool, deadline };
   await requirePublicationSignalBoard(dependencies, boardId, context);
-  const checkInitial = await preparePublicationSignalInspection(dependencies, actor, resource, accessContext);
+  const checkInitial = await preparePublicationSignalInspection(dependencies, actor, resource, boardId, accessContext);
   const initial = await moderationReadSnapshot(dependencies.pool, route, deadline, (client) => checkInitial(client));
   if (!initial.value) throw missing();
 
@@ -86,7 +87,7 @@ export async function listPublicationFrequencySignals(
   });
   if (anchor.epoch !== initial.anchor.epoch) throw missing();
   const candidates = raw.slice(0, PUBLICATION_FREQUENCY_PAGE_SIZE);
-  const items: PublicationFrequencySignal[] = [];
+  const items: (Omit<PublicationFrequencySignal, 'boardId'> & { placeId: string })[] = [];
   const finish: (() => Promise<PublicationFrequencySignal | null>)[] = [];
   for (const row of candidates) {
     const current = await retainPublicationSignalTarget(dependencies, boardId, row, context);
@@ -105,10 +106,13 @@ export async function listPublicationFrequencySignals(
   if (JSON.stringify(currentActor) !== JSON.stringify(actor)) throw missing();
   for (const recheck of finish) {
     const item = await recheck();
-    if (item) items.push(item);
+    if (item) {
+      const { boardId: _policy, ...signal } = item;
+      items.push({ ...signal, placeId });
+    }
   }
   await requirePublicationSignalBoard(dependencies, boardId, context);
-  const checkFinal = await preparePublicationSignalInspection(dependencies, actor, resource, accessContext);
+  const checkFinal = await preparePublicationSignalInspection(dependencies, actor, resource, boardId, accessContext);
   const markReviewed = await accessCheck(dependencies.access, actor, 'moderation:takedown', resource, accessContext);
   const final = await moderationReadSnapshot(dependencies.pool, route, deadline, async (client) =>
     (await checkFinal(client)) ? { markReviewed: await markReviewed(client) } : null,

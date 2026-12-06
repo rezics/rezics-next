@@ -27,8 +27,6 @@ const notCrawledRoutes = [
   '/moderation',
   '/imports/review',
   '/collections/new',
-  '/audiences/*/new',
-  '/audiences/*/moderation',
   '/curate',
   '/catalogue/new',
   '/catalogue/publication',

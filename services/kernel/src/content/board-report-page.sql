@@ -6,7 +6,7 @@ WITH input AS NOT MATERIALIZED (
 SELECT * FROM (
 (SELECT candidate.report_route, candidate.report_id, candidate.target_kind, candidate.target_id,
         to_char(candidate.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
- FROM content.board_report_candidate AS candidate
+ FROM content.publication_report_candidate AS candidate
  WHERE candidate.route = (SELECT route FROM input) AND candidate.board_id = (SELECT board_id FROM input)
    AND NOT (SELECT oldest FROM input)
    AND (candidate.created_at, candidate.report_id) < ((SELECT after_at FROM input), (SELECT after_id FROM input))
@@ -15,7 +15,7 @@ SELECT * FROM (
 UNION ALL
 (SELECT candidate.report_route, candidate.report_id, candidate.target_kind, candidate.target_id,
         to_char(candidate.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
- FROM content.board_report_candidate AS candidate
+ FROM content.publication_report_candidate AS candidate
  WHERE candidate.route = (SELECT route FROM input) AND candidate.board_id = (SELECT board_id FROM input)
    AND (SELECT oldest FROM input)
    AND (candidate.created_at, candidate.report_id) > ((SELECT after_at FROM input), (SELECT after_id FROM input))

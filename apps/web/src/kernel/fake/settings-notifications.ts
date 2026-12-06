@@ -6,7 +6,7 @@ const optionalDefaults = {
   reply: true,
   mention: true,
   thread_watch: true,
-  board_activity: true,
+  publication_activity: true,
   geo_subscription: true,
 } as const satisfies Record<Exclude<PreferencePage['kinds'][number]['kind'], 'moderation_decision'>, true>;
 

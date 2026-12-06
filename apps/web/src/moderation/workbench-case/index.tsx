@@ -258,7 +258,7 @@ export function WorkbenchCaseDetail({
   reportedRevisionState?: Parameters<typeof ReportReviewCard>[0]['reportedRevisionState'];
   actionAdvice?: Readonly<{ dismiss: boolean; takeDown: boolean }>;
   currentState?: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
-  destination?: Readonly<{ boardId: string; threadId?: string; realmId?: string }> | null;
+  destination?: Readonly<{ placeId: string; threadId: string }> | null;
   queueHref: string;
   onReturnQueue?: (source?: HTMLElement) => void;
   isCurrent: () => boolean;
@@ -318,12 +318,6 @@ export function WorkbenchCaseDetail({
                     aria-label={m.moderation_current_destination()}
                     className="flex flex-wrap gap-x-4 gap-y-2 text-sm"
                   >
-                    <a
-                      className={moderationLink}
-                      href={localizeHref(`/audiences/${encodeURIComponent(destination.boardId)}`)}
-                    >
-                      {m.moderation_current_board({ id: destination.boardId })}
-                    </a>
                     {destination.threadId ? (
                       <a
                         className={moderationLink}

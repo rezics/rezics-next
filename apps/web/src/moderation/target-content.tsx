@@ -156,14 +156,6 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
         ) : evidence.kind !== 'board' ? (
           <p className="text-muted-foreground">{m.moderation_target_unavailable()}</p>
         ) : null}
-        {evidence.board ? (
-          <a
-            className="block text-muted-foreground underline underline-offset-4"
-            href={localizeHref(`/audiences/${encodeURIComponent(evidence.board.id)}`)}
-          >
-            {evidence.board.title || m.threads_untitled()}
-          </a>
-        ) : null}
       </div>
       {post ? (
         <>

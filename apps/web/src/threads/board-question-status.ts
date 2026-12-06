@@ -1,6 +1,6 @@
-import type { BoardPageResponse } from '@rezics/client';
+import type { PublicationThreadsResponse } from '@rezics/client';
 
-export type BoardQuestion = NonNullable<BoardPageResponse['questions']>[number];
+export type BoardQuestion = NonNullable<PublicationThreadsResponse['questions']>[number];
 export type BoardQuestionStatus = BoardQuestion['status'];
 export const boardQuestionStatuses = [
   'no-public-replies',

@@ -1,5 +1,5 @@
 import { fromPlainText } from '@rezics/document';
-import type { BoardPageResponse, ReadingPageResponse } from '@rezics/client';
+import type { ReadingPageResponse } from '@rezics/client';
 import type { NativeRealmHomePage } from '../../community/realm-home-native';
 import type { FeedItem } from '../../features/pages/home-feed-read';
 import type { MyRealmsNativePage } from '../../community/my-realms-current/contract';
@@ -81,7 +81,7 @@ const thread = {
   licence: 'CC-BY-4.0',
   subjectIds: [],
   placeId: interfaceRealmId,
-  audienceId: interfaceBoardId,
+
   boardId: interfaceBoardId,
   visibility: 'published',
   securityRevision: '1',
@@ -130,7 +130,7 @@ const emptyComments = {
   source: { epoch: 1, position: '1' },
 } as const;
 type Vote = 'upvote' | 'downvote';
-type BoardCard = BoardPageResponse['threads'][number];
+type BoardCard = Extract<NativeRealmHomePage['discussions'], { state: 'current' }>['threads'][number];
 const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
@@ -225,7 +225,7 @@ function fixtureThread(suffix: number, boardId: string, title: string, text: str
     id: id(suffix),
     title,
     boardId,
-    audienceId: boardId,
+
     createdAt,
     firstPost: {
       ...thread.firstPost,
@@ -313,7 +313,7 @@ const boards = [
       ),
     ),
   },
-] satisfies NativeRealmHomePage['boards']['items'];
+];
 const fixtureThreads = boards.flatMap((board) => board.recent.threads.map(({ thread }) => thread));
 
 function workSummary(languages: readonly string[]) {
@@ -331,7 +331,6 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
       realmId: interfaceRealmId,
       spaceId: interfaceSpaceId,
       contextId: id(7),
-      boardSchemeId: null,
       visibility: 'public',
       title: interfaceRealmTitle,
       summary: description,
@@ -351,15 +350,15 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
       summary: 'A shared place for reading notes, thoughtful reviews, and conversations across languages.',
     },
     presentation,
-    boards: {
-      items: boards.map((board) => ({
-        ...board,
-        recent: {
-          ...board.recent,
-          threads: board.recent.threads.map((row) => ({ ...row, ...discussionEngagement(row.thread.id, signedIn) })),
-        },
+    discussions: {
+      state: 'current',
+      complete: true,
+      pinRevision: '0',
+      threads: boards[0]!.recent.threads.map((row) => ({
+        ...row,
+        pinned: false,
+        ...discussionEngagement(row.thread.id, signedIn),
       })),
-      next: null,
     },
     publications: {
       items: [
@@ -398,35 +397,6 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
           },
         }
       : { state: 'sign-in' },
-  };
-}
-
-function boardOpeningPage(board: (typeof boards)[number], signedIn: boolean): BoardPageResponse {
-  const { recent, ...identity } = board;
-  const byline = { ...author, state: 'available', kind: 'actor', automated: false } as const;
-  return {
-    board: {
-      ...identity,
-      community: {
-        ...presentation,
-        join: signedIn ? { membership: 'member', action: 'leave' } : { membership: 'unknown', action: 'sign-in' },
-      },
-    },
-    pinRevision: '0',
-    pinnedThreads: [],
-    threads: recent.threads.map(({ thread, target, comments }) => ({
-      thread,
-      target,
-      comments,
-      authors: { thread: byline, openingPost: byline },
-      media: { state: 'none', images: [] },
-      ...discussionEngagement(thread.id, signedIn),
-    })),
-    next: null,
-    rankRefreshedAt: null,
-    reactionsAsOf: voteSource(),
-    viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
-    actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
   };
 }
 
@@ -541,23 +511,8 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/realms/${interfaceRealmId}/boardShelf`,
-    story: ({ request }) => ({ status: 200, ...interfaceRealmHome(request.headers.has('authorization')).boards }),
-  },
-  {
-    method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicationShelf`,
     story: ({ request }) => ({ status: 200, ...interfaceRealmHome(false, requestLanguages(request)).publications }),
-  },
-  {
-    method: 'GET',
-    path: /^\/v1\/audiences\/([^/]+)(\/page)?$/,
-    story: ({ match, request }) => {
-      const board = boards.find((item) => item.id === match?.[1]);
-      if (!board) return;
-      const page = boardOpeningPage(board, request.headers.has('authorization'));
-      return match?.[2] ? { status: 200, ...page } : { status: 200, board: page.board };
-    },
   },
   {
     method: 'GET',

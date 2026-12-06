@@ -92,7 +92,7 @@ export function ModerationDirectory({
         {observation.items.map((entry) => {
           const scope = entry.scope;
           const allowed = entry.viewer.open === 'permitted';
-          const key = scope.kind === 'board' ? `board:${scope.id}` : 'catalogue';
+          const key = scope.kind === 'publication' ? `publication:${scope.id}` : 'catalogue';
           return (
             <li key={key} className="min-w-0 space-y-3 py-4">
               <div className="min-w-0 space-y-1">
@@ -132,8 +132,8 @@ export function ModerationDirectory({
                     directory: true,
                     directoryCursor: search.directoryCursor,
                     directoryRealm: search.realm,
-                    ...(scope.kind === 'board'
-                      ? { board: scope.id, ...(entry.parent ? { realm: entry.parent.id } : {}) }
+                    ...(scope.kind === 'publication'
+                      ? { place: scope.id, ...(entry.parent ? { realm: entry.parent.id } : {}) }
                       : { scope: 'catalogue' }),
                   });
                   return (
@@ -177,7 +177,9 @@ export function ModerationDirectory({
                 <a
                   className="inline-flex max-w-full items-center break-words px-2 underline underline-offset-4"
                   href={localizeHref(
-                    scope.kind === 'board' ? `/audiences/${encodeURIComponent(scope.id)}` : '/moderation/catalogue',
+                    scope.kind === 'publication'
+                      ? entry.parent ? `/realms/${encodeURIComponent(entry.parent.id)}` : '/discussions'
+                      : '/moderation/catalogue',
                   )}
                   onClick={(event) => {
                     if (!live()) event.preventDefault();

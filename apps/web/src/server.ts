@@ -44,7 +44,6 @@ import { hostedEpubPath, type HostedEpubBinding } from './books/reader/epub-offe
 import { hostedBookEpubResponse } from './books/reader/epub.server';
 import { chapterPrintPath, type ChapterPrintBinding } from './books/reader/chapter-print-offer';
 import { chapterPrintResponse } from './books/reader/chapter-print.server';
-import { boardAtomId, boardAtomResponse } from './threads/board-atom.server.ts';
 import { authorReleaseAtomId, authorReleaseFeedResponse } from './syndication/author-releases.server.ts';
 import { limitRead, readLimitKey, type ReadRateLimitEnv } from './rate-limit/read.ts';
 import { orderStatusResponse } from './checkout/order.server.ts';
@@ -427,20 +426,7 @@ async function fetchRequest(request: Request): Promise<Response> {
   const publicEnv = env as Partial<SitemapEnv> & { PUBLIC_ORIGIN?: string };
   const crawlerFile = await sitemapResponse(request, publicEnv);
   if (crawlerFile) return crawlerFile;
-  const atomBoard = boardAtomId(url.pathname);
-  if (atomBoard !== undefined) {
-    const refused = await limitRead(
-      request,
-      env as typeof env & ReadRateLimitEnv,
-      `board-atom:${request.headers.get('CF-Connecting-IP') ?? ''}`,
-    );
-    return (
-      refused ??
-      boardAtomResponse(request, atomBoard, publicEnv.PUBLIC_ORIGIN, baseLocale, () =>
-        configuredKernelOrigin() ? kernelClient(baseLocale) : undefined,
-      )
-    );
-  }
+
   const atomAuthor = authorReleaseAtomId(url.pathname);
   if (atomAuthor !== undefined) {
     const refused = await limitRead(

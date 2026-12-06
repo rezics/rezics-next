@@ -100,10 +100,6 @@ async function bootstrapLocalDeveloperGrant<const Actions extends readonly strin
   return { resource: value.resource, subjectId: value.subjectId, actions: value.actions };
 }
 
-export function bootstrapLocalShowcaseBoardCreation(pool: Pool, accountId: string) {
-  return bootstrapLocalDeveloperGrant(pool, accountId, 'access.local-showcase.board-create', ['board:create']);
-}
-
 export function bootstrapLocalReviewedPersonMerge(pool: Pool, accountId: string) {
   return bootstrapLocalDeveloperGrant(pool, accountId, 'access.local-catalogue.reviewed-person-merge', [
     'subject:merge',

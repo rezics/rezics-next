@@ -175,7 +175,6 @@ function witness(
     anchor: JSON.stringify([
       thread.id,
       thread.placeId,
-      thread.audienceId,
       thread.securityRevision,
       thread.firstPost.id,
       thread.firstPost.revisionId,

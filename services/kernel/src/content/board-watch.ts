@@ -30,7 +30,7 @@ export async function readBoardWatchState(deps: WatchDependencies, actor: Actor,
   const state = await within(deadline, () =>
     withConnection(deps.pool, async (connection) => {
       const result = await deadlineClient(connection, deadline).query<BoardWatchState>(
-        'SELECT watching, revision FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
+        'SELECT watching, revision FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
         [owner.route, owner.id, boardId],
       );
       return result.rows[0] ?? { watching: false, revision: 0 };
@@ -82,7 +82,7 @@ export async function setBoardWatch(
     },
     async (tx, command) => {
       const result = await tx.query<BoardWatchState>(
-        'SELECT watching,revision FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3 FOR UPDATE',
+        'SELECT watching,revision FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3 FOR UPDATE',
         [owner.route, owner.id, input.boardId],
       );
       if (assertPolicyCurrent && !input.watching && result.rows.length === 0) throw new ContentNotFoundError();
@@ -92,12 +92,12 @@ export async function setBoardWatch(
       if (current.watching === input.watching) return noEffect(current);
       const revision = current.revision + 1;
       await tx.query(
-        `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+        `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
        VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz)
        ON CONFLICT(route,watcher_account_id,board_id) DO UPDATE
        SET watching=EXCLUDED.watching,revision=EXCLUDED.revision,
-           watch_id=CASE WHEN EXCLUDED.watching THEN EXCLUDED.watch_id ELSE board_watch.watch_id END,
-           created_at=CASE WHEN EXCLUDED.watching THEN EXCLUDED.created_at ELSE board_watch.created_at END`,
+           watch_id=CASE WHEN EXCLUDED.watching THEN EXCLUDED.watch_id ELSE publication_watch.watch_id END,
+           created_at=CASE WHEN EXCLUDED.watching THEN EXCLUDED.created_at ELSE publication_watch.created_at END`,
         [
           owner.route,
           owner.id,

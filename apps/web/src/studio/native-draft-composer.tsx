@@ -27,7 +27,6 @@ import { useAuthoringSelection } from './workbench-region';
 
 type DraftForm = {
   placeId: string;
-  audienceId: string;
   title: string;
   body: DocumentSnapshot;
   licence: string;
@@ -37,14 +36,13 @@ type DraftForm = {
   snapshotGeneration: number;
   version: number;
 };
-type Submission = { version: number; title: string; placeId: string; audienceId: string };
+type Submission = { version: number; title: string; placeId: string };
 // Each view entry owns a visit, so callbacks from an earlier preview cannot revive on return.
 type DraftView = { mode: 'write' | 'preview' };
 
 function emptyForm(): DraftForm {
   return {
     placeId: '',
-    audienceId: '',
     title: '',
     body: fromPlainText('', 'blocks'),
     licence: 'LicenseRef-rezics-terms',
@@ -217,14 +215,13 @@ export function NativeDraftComposer({
     const placeId = draft.placeId.trim() || PAGE_GLOBAL_CONTEXT;
     const command: NativeDraftCreate = {
       placeId,
-      ...(draft.audienceId.trim() ? { audienceId: draft.audienceId.trim() } : {}),
       title: draft.title,
       body: draft.body,
       licence: draft.licence,
       subjectIds: draft.subjects.split(/[\s,]+/).filter(Boolean),
       mediaIds: draft.media.split(/[\s,]+/).filter(Boolean),
     };
-    const attempt = { version: draft.version, title: draft.title, placeId, audienceId: draft.audienceId };
+    const attempt = { version: draft.version, title: draft.title, placeId };
     submitted.current = attempt;
     setSubmission(attempt);
     setFailed(false);
@@ -301,16 +298,6 @@ export function NativeDraftComposer({
               maxLength={512}
               disabled={editingBlocked}
               onChange={(event) => update({ title: event.target.value })}
-            />
-          </Field>
-          <Field className="min-w-0 gap-2">
-            <FieldLabel htmlFor={`${id}-audience`}>{m.studio_account_audience({}, options)}</FieldLabel>
-            <Input
-              id={`${id}-audience`}
-              value={form.audienceId}
-              maxLength={128}
-              disabled={editingBlocked}
-              onChange={(event) => update({ audienceId: event.target.value })}
             />
           </Field>
         </FormFields>
@@ -448,12 +435,6 @@ export function NativeDraftComposer({
               <dd className="[overflow-wrap:anywhere]">{submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
               </dd>
             </div>
-            {submission.audienceId ? (
-              <div className="min-w-0">
-                <dt className="text-sm text-muted-foreground">{m.studio_account_audience({}, options)}</dt>
-                <dd className="[overflow-wrap:anywhere]">{submission.audienceId}</dd>
-              </div>
-            ) : null}
           </dl>
           {form.version !== submission.version ? <p>{m.studio_native_later_edits({}, options)}</p> : null}
           {state.issue && controller.hasUnresolvedCommand() ? (

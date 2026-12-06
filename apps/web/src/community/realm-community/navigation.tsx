@@ -16,7 +16,6 @@ export function CommunitySectionNavigation({
   const headingId = useId();
   const sections = [
     { id: catalogueId, label: m.realm_catalogue_heading() },
-    { id: realmShelfHeading.boards, label: m.realm_boards_heading() },
     { id: realmShelfHeading.publications, label: m.realm_published_heading() },
   ];
   return (

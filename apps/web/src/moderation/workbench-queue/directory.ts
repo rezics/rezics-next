@@ -29,8 +29,8 @@ function text(value: unknown, max: number): value is string {
 function item(value: unknown): ModerationDirectoryItem | null {
   if (!object(value) || !object(value.scope) || !object(value.viewer) || !text(value.label, 1024)) return null;
   const scope =
-    value.scope.kind === 'board' && text(value.scope.id, 128)
-      ? { kind: 'board' as const, id: value.scope.id }
+    value.scope.kind === 'publication' && text(value.scope.id, 128)
+      ? { kind: 'publication' as const, id: value.scope.id }
       : value.scope.kind === 'catalogue'
         ? { kind: 'catalogue' as const }
         : null;
@@ -86,7 +86,7 @@ export function moderationDirectoryPage(value: unknown, now = Date.now()): Moder
   for (const candidate of value.items) {
     const entry = item(candidate);
     if (!entry) return unavailable;
-    const key = entry.scope.kind === 'board' ? `board:${entry.scope.id}` : 'catalogue';
+    const key = entry.scope.kind === 'publication' ? `publication:${entry.scope.id}` : 'catalogue';
     if (scopes.has(key)) return unavailable;
     scopes.add(key);
     items.push(entry);

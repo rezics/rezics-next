@@ -54,7 +54,6 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
     return startThread({
       data: {
         placeId: input.placeId,
-        ...(input.audienceId ? { audienceId: input.audienceId } : {}),
         title: input.title,
         body: input.body,
         licence: input.licence,

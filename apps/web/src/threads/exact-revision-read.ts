@@ -46,10 +46,7 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     };
     const binding = validateHistoricalReadBinding('binding' in input ? input.binding : undefined, target);
     if (!binding) throw notFound();
-    const recoveryBoardId = 'recoveryBoardId' in input ? input.recoveryBoardId : undefined;
-    if (recoveryBoardId !== undefined && (typeof recoveryBoardId !== 'string' || !contentId.test(recoveryBoardId)))
-      throw notFound();
-    return { ...target, binding, recoveryBoardId };
+    return { ...target, binding };
   })
   .handler(async ({ data }): Promise<HistoricalReadEnvelope<Awaited<ReturnType<typeof loadExactRevision>>>> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -69,34 +66,8 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     const client = kernelClient();
     const binding = data.binding as HistoricalReadBinding;
     const reader = preparedReaderProvenance(authorization, subject);
-    const { postId, revisionId, recoveryBoardId } = data;
-    let page = await loadExactRevision(client, { postId, revisionId }, authorization);
-    if (
-      page.state === 'unavailable' &&
-      recoveryBoardId &&
-      reader.credentialMode === data.credentialMode &&
-      historicalActualMatches(binding, reader) &&
-      !request.signal.aborted
-    ) {
-      try {
-        const result = await client.audiences({ id: recoveryBoardId }).get({
-          ...(authorization ? { headers: { authorization } } : {}),
-          fetch: { cache: 'no-store', signal: request.signal },
-        });
-        const board = result.data?.board;
-        if (
-          !request.signal.aborted &&
-          result.status === 200 &&
-          !result.error &&
-          board?.id === recoveryBoardId &&
-          board.visibility === 'published' &&
-          board.availability === 'available'
-        )
-          page = { ...page, recoveryBoardId };
-      } catch {
-        // Recovery may only expose an independently admitted Board.
-      }
-    }
+    const { postId, revisionId } = data;
+    const page = await loadExactRevision(client, { postId, revisionId }, authorization);
     if (page.state === 'unavailable' || page.state === 'problem') setResponseStatus(page.status);
     return historicalReadEnvelope(binding, reader, page);
   });

@@ -964,9 +964,9 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
     tokens,
     ...(dependencies.content?.readConsent === undefined ? {} : { readConsent: dependencies.content.readConsent }),
     ...(dependencies.content?.fetchConfig === undefined ? {} : { fetchConfig: dependencies.content.fetchConfig }),
-    ...(dependencies.content?.acceptedAnswerBoardId === undefined
+    ...(dependencies.content?.acceptedAnswerPlaceId === undefined
       ? {}
-      : { acceptedAnswerBoardId: dependencies.content.acceptedAnswerBoardId }),
+      : { acceptedAnswerPlaceId: dependencies.content.acceptedAnswerPlaceId }),
     ...(dependencies.content?.reactionSetEnabled === undefined
       ? {}
       : { reactionSetEnabled: dependencies.content.reactionSetEnabled }),

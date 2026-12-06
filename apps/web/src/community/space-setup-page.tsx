@@ -197,7 +197,7 @@ export function SpaceSetupPage({
         if (
           ((data.step === 'address' || data.step === 'realm') &&
             (!expectedSpaceId || data.spaceId !== expectedSpaceId)) ||
-          ((data.step === 'settings' || data.step === 'scheme' || data.step === 'board') &&
+          (data.step === 'settings' &&
             (!expectedRealmId || data.realmId !== expectedRealmId)) ||
           (data.step === 'space' && targetSpaceId !== null)
         )
@@ -214,9 +214,7 @@ export function SpaceSetupPage({
           if (result.kind !== 'realm') return unavailable;
           createdRealmId = result.realm.id;
         } else {
-          if (result.kind !== 'realm' && data.step !== 'board') return unavailable;
-          if (result.kind === 'realm' && result.realm.id !== expectedRealmId) return unavailable;
-          if (data.step === 'board' && result.kind !== 'board') return unavailable;
+          if (result.kind !== 'realm' || result.realm.id !== expectedRealmId) return unavailable;
         }
         return result;
       },
@@ -263,7 +261,7 @@ export function SpaceSetupPage({
     <article className="mx-auto max-w-5xl space-y-6 text-foreground">
       <PageHeading>{m.space_setup_heading()}</PageHeading>
       <SpaceSetupCallerLifetimeContext.Provider value={caller}>
-        <SpaceSetupForm key={caller.id} initial={formInitial} transport={transport} boardSetup={false} />
+        <SpaceSetupForm key={caller.id} initial={formInitial} transport={transport} />
       </SpaceSetupCallerLifetimeContext.Provider>
     </article>
   );

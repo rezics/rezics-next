@@ -65,7 +65,7 @@ const withheldTarget = {
 function composeNotice(
   item: {
     id: string;
-    kind: 'reply' | 'mention' | 'moderation_decision' | 'thread_watch' | 'board_activity';
+    kind: 'reply' | 'mention' | 'moderation_decision' | 'thread_watch' | 'publication_activity';
     createdAt: string;
     actorId: string | null;
     threadId: string | null;
@@ -80,7 +80,7 @@ function composeNotice(
 ) {
   const report = item.kind === 'moderation_decision' && item.reportId;
   const decision = item.kind === 'moderation_decision' && item.decisionId;
-  const board = item.kind === 'board_activity';
+  const board = item.kind === 'publication_activity';
   const open = report
     ? { kind: 'report_outcome' as const, reportId: item.reportId! }
     : decision
@@ -116,7 +116,7 @@ function composeNotice(
         ? 'a moderation outcome was recorded'
         : item.kind === 'thread_watch'
           ? 'A new post on a thread you watch'
-          : item.kind === 'board_activity'
+          : item.kind === 'publication_activity'
             ? 'A newly published discussion'
             : 'A useful update summary',
     actions: {
@@ -127,7 +127,7 @@ function composeNotice(
 }
 
 export const largeInboxNoticeCount = 247;
-const largeInboxKinds = ['reply', 'mention', 'thread_watch', 'board_activity'] as const;
+const largeInboxKinds = ['reply', 'mention', 'thread_watch', 'publication_activity'] as const;
 const largeInboxTitles = [
   'Reading together',
   'Translations we compared at the library',
@@ -250,7 +250,7 @@ const fixtureRows = {
     },
     {
       id: '01a17a3b-0884-721b-91ef-d7ffd7bb5814',
-      kind: 'board_activity' as const,
+      kind: 'publication_activity' as const,
       createdAt: '2026-11-04T07:00:00.000Z',
       actorId: storyActor,
       threadId: storyThread,

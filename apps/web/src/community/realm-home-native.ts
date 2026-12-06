@@ -4,7 +4,7 @@ import type { ReadCredentialMode } from '../kernel/credential';
 import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
 import { presentRealmBoardRecent } from './realm-community/recent';
-import { readCommunity, type PublishedSubject, type RealmBoard, type ShelfPage, type SpacePageData } from './space';
+import { readCommunity, type PublishedSubject, type ShelfPage, type SpacePageData } from './space';
 import { readReadingSchedule } from './reading-schedule';
 import type { RealmCategoryIdentity, RealmPublicationCategory } from './contract/visit';
 
@@ -26,15 +26,11 @@ export type NativeRealmHomeObservation = {
     >
   >;
 };
-type BoardShelfRead = Awaited<ReturnType<RealmRoute['boardShelf']['get']>>;
 type PublicationShelfRead = Awaited<ReturnType<RealmRoute['publicationShelf']['get']>>;
-export type NativeRealmBoardPage = NonNullable<BoardShelfRead['data']>;
 export type NativeRealmPublicationPage = NonNullable<PublicationShelfRead['data']>;
-type NativeRealmBoardWindow = NativeRealmHomePage['boards'] | NativeRealmBoardPage;
 
 export type NativeRealmHomeOperations = {
   home(input: { realmId: string; languages: string[] }): Promise<Result<NativeRealmHomePage>>;
-  boardShelf(input: { realmId: string; cursor?: string }): Promise<Result<NativeRealmBoardPage>>;
   publicationShelf(input: {
     realmId: string;
     languages: string[];
@@ -50,11 +46,6 @@ export function bindNativeRealmHomeOperations(
   const noStore = { ...auth, fetch: { cache: 'no-store' as const } };
   return {
     home: ({ realmId, languages }) => client.realms({ realmId }).home.get({ query: { languages }, ...noStore }),
-    boardShelf: ({ realmId, cursor }) =>
-      client.realms({ realmId }).boardShelf.get({
-        query: cursor === undefined ? {} : { cursor },
-        ...noStore,
-      }),
     publicationShelf: ({ realmId, languages, cursor, category }) =>
       client.realms({ realmId }).publicationShelf.get({
         query: {
@@ -65,27 +56,6 @@ export function bindNativeRealmHomeOperations(
         ...noStore,
       }),
   };
-}
-
-function boards(page: NativeRealmBoardWindow, realmId: string): RealmBoard[] {
-  const { defaultDiscussion } = page;
-  const rows = defaultDiscussion ? [...page.items, defaultDiscussion] : page.items;
-  if (page.items.length > 20 || rows.some((item) => item.realmId !== realmId))
-    throw new Error('Realm home board source changed');
-  return rows.flatMap((item) =>
-    item.availability === 'available' && item.visibility !== 'taken_down'
-      ? [
-          {
-            id: item.id,
-            title: item.title,
-            purpose: item.purpose,
-            visibility: item.visibility,
-            recent: presentRealmBoardRecent(item.recent, item.id),
-            ...(item === defaultDiscussion ? { defaultDiscussion: true as const } : {}),
-          },
-        ]
-      : [],
-  );
 }
 
 function publications(
@@ -246,9 +216,9 @@ export function presentNativeRealmHome(
       continuity,
       presentation: presentation ?? { state: 'unavailable', value: null },
       ...(readingSchedule === undefined ? {} : { readingSchedule }),
-      boards: boards(page.boards, input.realmId),
+      boards: [],
+      discussions: presentRealmBoardRecent(page.discussions, input.realmId),
       published: publications(page.publications, input.realmId),
-      boardNext: page.boards.next,
       publicationNext: page.publications.next,
       credentialMode: input.credentialMode,
       viewer: null,
@@ -310,21 +280,6 @@ export function nativeRealmHomeShelves(
   source: { realmId: string; languages: string[] },
 ) {
   return {
-    async boards(input: { cursor?: string }): Promise<ShelfPage<RealmBoard>> {
-      try {
-        const result = await operations.boardShelf({ realmId: source.realmId, ...input });
-        return (
-          failure(result) ?? {
-            kind: 'page',
-            items: boards(readCommunity(result), source.realmId),
-            next: result.data!.next,
-            unavailable: 0,
-          }
-        );
-      } catch {
-        return { kind: 'unavailable' };
-      }
-    },
     async publications(input: {
       cursor?: string;
       category?: RealmPublicationCategory;

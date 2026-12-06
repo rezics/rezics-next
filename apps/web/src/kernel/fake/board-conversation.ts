@@ -1,5 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { BoardPageResponse, KernelClient, ReadingPageResponse } from '@rezics/client';
+import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
@@ -108,7 +108,7 @@ function thread(
   return {
     id: threadId,
     placeId: PAGE_GLOBAL_CONTEXT,
-    audienceId: conversationBoardId,
+
     boardId: conversationBoardId,
     route: index,
     authorId: opening.authorId,
@@ -213,7 +213,6 @@ const questionThreads = [otherAuthorsQuestionThread, questionThread, unansweredQ
 type AcceptedAnswerResource = ReturnType<KernelClient['threads']>['accepted-answer'];
 type QuestionSelection = NonNullable<Awaited<ReturnType<AcceptedAnswerResource['get']>>['data']>;
 type QuestionCommand = Parameters<AcceptedAnswerResource['put']>[0];
-type QuestionStatus = NonNullable<BoardPageResponse['questions']>[number]['status'];
 
 const questionSelections = new Map<string, QuestionSelection>();
 const questionCommands = new Map<string, string>();
@@ -325,20 +324,6 @@ const allThreads = [
   conversationFailure,
   conversationUntitled,
 ];
-const board: BoardPageResponse['board'] = {
-  id: conversationBoardId,
-  realmId: null,
-  community: null,
-  route: 0,
-  title: conversationBoardTitle,
-  purpose: 'discussion',
-  visibility: 'published',
-  securityRevision: '1',
-  availability: 'available',
-  createdAt,
-};
-const questionBoard = { ...board, id: questionBoardId, title: questionBoardTitle };
-
 export const conversationDiscussionReplies = [
   post(
     conversationDiscussion.id,
@@ -416,76 +401,6 @@ function selectedQuestionReply(value: Thread): AvailablePost | undefined {
   );
 }
 
-function questionStatusOf(value: Thread): QuestionStatus {
-  if (selectedQuestionReply(value)) return 'answered';
-  return publicQuestionReplies(value).length > 0 ? 'unaccepted' : 'no-public-replies';
-}
-
-function questionWindow(request: Request) {
-  const search = new URL(request.url).searchParams;
-  const status = search.get('questionStatus');
-  if (status && !['answered', 'unaccepted', 'no-public-replies'].includes(status)) return null;
-  const query = search.get('query')?.toLowerCase();
-  const cursor = search.get('cursor');
-  const sort = search.get('sort') ?? 'active';
-  // The opaque frontier divides the fixture's candidate order, including rows which leave this filter.
-  const continuation = !query && status === 'answered' ? answeredQuestionCursor(sort) : null;
-  if (cursor !== null && cursor !== continuation) return null;
-  const candidates =
-    continuation === null ? questionThreads : cursor === null ? questionThreads.slice(0, 1) : questionThreads.slice(1);
-  const rows = candidates
-    .map((value) => ({ value, status: questionStatusOf(value) }))
-    .filter(
-      ({ value, status: current }) =>
-        (!status || current === status) && (!query || documentText(value.firstPost.body).toLowerCase().includes(query)),
-    );
-  return {
-    threads: rows.map(({ value }) => value),
-    questions: rows.map(({ value, status }) => ({ threadId: value.id, status })),
-    next: cursor === null ? continuation : null,
-  };
-}
-
-function card(value: Thread, signedIn: boolean, index: number): BoardPageResponse['threads'][number] {
-  const sourceAuthors = value.boardId === questionBoardId ? questionAuthors : authors;
-  const author = sourceAuthors.find((item) => item.id === value.authorId)!;
-  return {
-    thread: value,
-    target: { kind: 'thread', id: value.id, boardId: value.boardId },
-    authors: {
-      thread: { ...author, state: 'available', kind: 'actor', automated: false },
-      openingPost: { ...author, state: 'available', kind: 'actor', automated: false },
-    },
-    media: { state: 'none', images: [] },
-    interaction: {
-      target: { kind: 'thread', id: value.id },
-      counts: index === 3 ? { state: 'unavailable' } : { state: 'as-of', values: { like: 3 }, source },
-      viewer: signedIn ? { state: 'current', reaction: null } : { state: 'not-applicable' },
-    },
-    comments:
-      value.id === largeConversationThread.id
-        ? {
-            state: 'current',
-            cohort: 'public',
-            count: { kind: 'exact', value: largeThreadReplyCount + (accepted.get(value.id)?.length ?? 0) },
-            lastActivityAt: largeThreadReply(largeThreadReplyCount - 1).createdAt,
-            source,
-          }
-        : index === 3
-          ? { state: 'unavailable' }
-          : {
-              state: 'current',
-              cohort: 'public',
-              count: index === 0 ? { kind: 'lower-bound', value: 5 } : { kind: 'exact', value: index === 1 ? 2 : 0 },
-              lastActivityAt: index < 2 ? createdAt : null,
-              source,
-            },
-    actions: { reply: signedIn ? 'allowed' : 'sign-in', react: signedIn ? 'allowed' : 'sign-in', share: 'available' },
-  };
-}
-
-const largeBoard = { ...board, id: largeConversationBoardId, title: largeConversationBoardTitle };
-
 function suppliedThread(threadId: string | undefined) {
   const current =
     allThreads.find((thread) => thread.id === threadId) ?? questionThreads.find((thread) => thread.id === threadId);
@@ -493,76 +408,6 @@ function suppliedThread(threadId: string | undefined) {
   const candidate = /^0193c100-0000-7000-8000-(\d{12})$/.exec(threadId ?? '');
   const index = Number(candidate?.[1]) - 100 - threadIndexStart;
   return index >= 0 && index < largeBoardThreadCount ? largeBoardThread(index) : undefined;
-}
-
-function questionBoardPage(
-  request: Request,
-  window: NonNullable<ReturnType<typeof questionWindow>>,
-): BoardPageResponse {
-  const signedIn = questionViewer(request) !== undefined;
-  return {
-    board: questionBoard,
-    pinRevision: '1',
-    pinnedThreads: [],
-    threads: window.threads.map((value) => {
-      const replies = publicQuestionReplies(value);
-      return {
-        ...card(value, signedIn, 0),
-        comments: {
-          state: 'current',
-          cohort: 'public',
-          count: { kind: 'exact', value: replies.length },
-          lastActivityAt: replies.at(-1)?.createdAt ?? null,
-          source,
-        },
-      };
-    }),
-    next: window.next,
-    questions: window.questions,
-    rankRefreshedAt: null,
-    reactionsAsOf: null,
-    viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
-    actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
-  };
-}
-
-function boardPage(request: Request, selectedBoard: BoardPageResponse['board']): BoardPageResponse | null {
-  const signedIn = request.headers.has('authorization');
-  const cursor = new URL(request.url).searchParams.get('cursor');
-  if (selectedBoard.id === largeConversationBoardId) {
-    const start = pageOffset(cursor, 'board', largeBoardThreadCount);
-    if (start === null) return null;
-    const end = Math.min(start + conversationPageSize, largeBoardThreadCount);
-    return {
-      board: selectedBoard,
-      pinRevision: '1',
-      pinnedThreads: [],
-      threads: Array.from({ length: end - start }, (_, i) => card(largeBoardThread(start + i), signedIn, start + i)),
-      next: pageCursor('board', end, largeBoardThreadCount),
-      rankRefreshedAt: null,
-      reactionsAsOf: null,
-      viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
-      actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
-    };
-  }
-  const sparse = cursor === conversationSparseCursor;
-  const continued = cursor === conversationBoardCursor;
-  return {
-    board,
-    pinRevision: '1',
-    pinnedThreads: continued || sparse ? [] : [card(conversationReview, signedIn, 1)],
-    threads: sparse
-      ? []
-      : (continued
-          ? [conversationDiscussion]
-          : [conversationDiscussion, conversationLong, conversationFailure, conversationUntitled]
-        ).map((value) => card(value, signedIn, allThreads.indexOf(value))),
-    next: sparse ? conversationBoardCursor : continued ? null : conversationSparseCursor,
-    rankRefreshedAt: null,
-    reactionsAsOf: null,
-    viewer: { participation: signedIn ? 'allowed' : 'sign-in' },
-    actions: { createThread: signedIn ? 'allowed' : 'sign-in' },
-  };
 }
 
 function readingPage(value: Thread, request: Request): ReadingPageResponse | null {
@@ -768,41 +613,6 @@ export const routes: FakeRoute[] = [
         return { status: 200, cursor: offset ? pageCursor('replies', offset, largeThreadReplyCount) : null };
       }
       return { status: 404 };
-    },
-  },
-  {
-    method: 'GET',
-    path: /^\/v1\/audiences\/([^/]+)(\/page|\/threads)?$/,
-    story: ({ request, match }) => {
-      const selected =
-        match?.[1] === questionBoardId
-          ? questionBoard
-          : match?.[1] === largeConversationBoardId
-            ? largeBoard
-            : match?.[1] === conversationBoardId
-              ? board
-              : null;
-      if (!selected) return;
-      if (selected.id === questionBoardId && questionConcealment?.concealed && questionConcealment.denyBoard)
-        return { status: 404, code: 'not_found' };
-      if (!match?.[2]) return { status: 200, board: selected };
-      if (selected.id === questionBoardId) {
-        const window = questionWindow(request);
-        if (!window)
-          return {
-            status: 400,
-            code:
-              match[2] === '/page' && new URL(request.url).searchParams.has('cursor')
-                ? 'invalid_cursor'
-                : 'invalid_request',
-          };
-        if (match[2] === '/threads') return { status: 200, pinnedThreads: [], rankRefreshedAt: null, ...window };
-        return { status: 200, ...questionBoardPage(request, window) };
-      }
-      if (new URL(request.url).searchParams.has('questionStatus')) return { status: 400, code: 'invalid_request' };
-      if (match[2] === '/threads') return;
-      const page = boardPage(request, selected);
-      return page ? { status: 200, ...page } : { status: 400, code: 'invalid_cursor' };
     },
   },
   {

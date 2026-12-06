@@ -3,7 +3,6 @@ import type { PublicationPrepare } from '../realm-publication-preparation';
 import type { PublicationSend } from '../publication-subject-picker';
 import {
   changeRealmPublication,
-  readRealmBoards,
   readRealmPublications,
   readRealmPublicationPreparation,
 } from '../space-actions';
@@ -25,7 +24,6 @@ export function createCommunityReading(
     return {
       requireReaderOrigin: !shelves,
       transport: {
-        boards: shelves?.boards ?? ((input) => readRealmBoards({ data: { realmId, ...input } })),
         publications: shelves?.publications ?? ((input) => readRealmPublications({ data: { realmId, ...input } })),
         change,
         prepare,

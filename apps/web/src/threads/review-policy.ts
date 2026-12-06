@@ -9,13 +9,3 @@ export function canSubmitThread(purpose: ReviewBoardPurpose, subjectId: string |
 export function selectedReviewSubject(items: readonly { id: string }[]): string | null {
   return items[0]?.id ?? null;
 }
-
-export function reviewThreadHref(
-  locale: string,
-  boardId: string,
-  subjectId: string,
-  subjectTitle: string,
-  returnTo?: string,
-): string {
-  return `/${locale}/audiences/${encodeURIComponent(boardId)}/new?subject=${encodeURIComponent(subjectId)}&subjectTitle=${encodeURIComponent(subjectTitle)}${returnTo === undefined ? '' : `&returnTo=${encodeURIComponent(returnTo)}`}`;
-}

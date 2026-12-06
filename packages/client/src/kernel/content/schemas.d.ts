@@ -26,7 +26,7 @@ type ReactionCountsSlot = {
 export { strictContentSchema } from './schema-validation.ts';
 export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fence-schemas.ts';
 export declare const ContentIdSchema: import("typebox").TString;
-export declare const WatchManagementKindSchema: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+export declare const WatchManagementKindSchema: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
 export declare const WatchManagementAdviceSchema: import("typebox").TUnion<[import("typebox").TLiteral<"available">, import("typebox").TLiteral<"denied">]>;
 export declare const WatchManagementViewerSchema: import("typebox").TObject<{
     state: import("typebox").TLiteral<"current">;
@@ -37,7 +37,7 @@ export declare const WatchManagementActionsSchema: import("typebox").TObject<{
 }>;
 export declare const WatchManagementCommandSchema: import("typebox").TObject<{
     watchId: import("typebox").TString;
-    kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+    kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
     expectedRevision: import("typebox").TInteger;
 }>;
 export declare const WatchManagementItemSchema: import("typebox").TUnion<[import("typebox").TObject<{
@@ -49,40 +49,40 @@ export declare const WatchManagementItemSchema: import("typebox").TUnion<[import
     resourceId: import("typebox").TString;
     title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     place: import("typebox").TObject<{
-        boardId: import("typebox").TString;
+        placeId: import("typebox").TString;
         title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     }>;
     command: import("typebox").TObject<{
         watchId: import("typebox").TString;
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
         expectedRevision: import("typebox").TInteger;
     }>;
 }>, import("typebox").TObject<{
     id: import("typebox").TString;
     revision: import("typebox").TInteger;
     createdAt: import("typebox").TString;
-    kind: import("typebox").TLiteral<"board">;
+    kind: import("typebox").TLiteral<"publication">;
     state: import("typebox").TLiteral<"available">;
     resourceId: import("typebox").TString;
     title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-    place: import("typebox").TUnion<[import("typebox").TObject<{
-        realmId: import("typebox").TString;
-        title: import("typebox").TString;
-    }>, import("typebox").TNull]>;
+    place: import("typebox").TObject<{
+        placeId: import("typebox").TString;
+        title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+    }>;
     command: import("typebox").TObject<{
         watchId: import("typebox").TString;
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
         expectedRevision: import("typebox").TInteger;
     }>;
 }>, import("typebox").TObject<{
     id: import("typebox").TString;
-    kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+    kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
     revision: import("typebox").TInteger;
     createdAt: import("typebox").TString;
     state: import("typebox").TLiteral<"unavailable">;
     command: import("typebox").TObject<{
         watchId: import("typebox").TString;
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
         expectedRevision: import("typebox").TInteger;
     }>;
 }>]>;
@@ -103,40 +103,40 @@ export declare const WatchManagementPageSchema: import("typebox").TObject<{
         resourceId: import("typebox").TString;
         title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         place: import("typebox").TObject<{
-            boardId: import("typebox").TString;
+            placeId: import("typebox").TString;
             title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         }>;
         command: import("typebox").TObject<{
             watchId: import("typebox").TString;
-            kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+            kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
             expectedRevision: import("typebox").TInteger;
         }>;
     }>, import("typebox").TObject<{
         id: import("typebox").TString;
         revision: import("typebox").TInteger;
         createdAt: import("typebox").TString;
-        kind: import("typebox").TLiteral<"board">;
+        kind: import("typebox").TLiteral<"publication">;
         state: import("typebox").TLiteral<"available">;
         resourceId: import("typebox").TString;
         title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
-        place: import("typebox").TUnion<[import("typebox").TObject<{
-            realmId: import("typebox").TString;
-            title: import("typebox").TString;
-        }>, import("typebox").TNull]>;
+        place: import("typebox").TObject<{
+            placeId: import("typebox").TString;
+            title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+        }>;
         command: import("typebox").TObject<{
             watchId: import("typebox").TString;
-            kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+            kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
             expectedRevision: import("typebox").TInteger;
         }>;
     }>, import("typebox").TObject<{
         id: import("typebox").TString;
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
         revision: import("typebox").TInteger;
         createdAt: import("typebox").TString;
         state: import("typebox").TLiteral<"unavailable">;
         command: import("typebox").TObject<{
             watchId: import("typebox").TString;
-            kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"board">]>;
+            kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"publication">]>;
             expectedRevision: import("typebox").TInteger;
         }>;
     }>]>>;
@@ -150,13 +150,13 @@ export type WatchManagementCommand = Static<typeof WatchManagementCommandSchema>
 export type WatchManagementItem = Static<typeof WatchManagementItemSchema>;
 export type WatchManagementPage = Static<typeof WatchManagementPageSchema>;
 export declare const ReportInputSchema: import("typebox").TObject<{
-    target: import("typebox").TObject<{
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>;
-        id: import("typebox").TString;
-    }>;
     revisionId: import("typebox").TOptional<import("typebox").TString>;
     profileVersion: import("typebox").TOptional<import("typebox").TString>;
     botToken: import("typebox").TOptional<import("typebox").TString>;
+    target: import("typebox").TObject<{
+        id: import("typebox").TString;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>;
+    }>;
     reason: import("typebox").TUnion<[import("typebox").TLiteral<"off_topic">, import("typebox").TLiteral<"inappropriate">, import("typebox").TLiteral<"spam">, import("typebox").TLiteral<"illegal">, import("typebox").TLiteral<"other">]>;
     evidence: import("typebox").TOptional<import("typebox").TString>;
 }>;
@@ -203,7 +203,6 @@ export declare function ThreadViewSchema(): import("typebox").TUnsafe<Omit<Reado
     subjectIds: readonly import("./model.ts").ContentId[];
     boardId: import("./model.ts").BoardId;
     placeId: import("./model.ts").ContentId;
-    audienceId: import("./model.ts").ContentId | null;
     visibility: import("./model.ts").Visibility;
     securityRevision: import("./model.ts").SecurityRevision;
     availability: import("./model.ts").Availability;
@@ -237,58 +236,27 @@ export declare function BoardViewSchema(): import("typebox").TUnsafe<Readonly<{
     availability: import("./model.ts").Availability;
     createdAt: string;
 }>>;
-export declare function ThreadInputSchema(): import("typebox").TUnion<[import("typebox").TObject<{
-    licence: import("typebox").TString;
-    subjectIds: import("typebox").TArray<import("typebox").TString>;
-    boardId: import("typebox").TString;
-    title: import("typebox").TString;
-    body: import("typebox").TUnsafe<DocumentSnapshot>;
-    visibility: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>;
-    mediaIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
-    poll: import("typebox").TOptional<import("typebox").TObject<{
-        question: import("typebox").TString;
-        options: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
-            kind: import("typebox").TLiteral<"text">;
-            label: import("typebox").TString;
-        }>, import("typebox").TObject<{
-            kind: import("typebox").TLiteral<"subject">;
-            subjectId: import("typebox").TString;
-        }>]>>;
-        closesAt: import("typebox").TOptional<import("typebox").TString>;
-    }>>;
-    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
-    voteCitation: import("typebox").TOptional<import("typebox").TObject<{
-        questionId: import("typebox").TString;
-        units: import("typebox").TInteger;
-        revision: import("typebox").TInteger;
-    }>>;
-    voteCitations: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
-        questionId: import("typebox").TString;
-        units: import("typebox").TInteger;
-        revision: import("typebox").TInteger;
-    }>>>;
-}>, import("typebox").TObject<{
-    title: import("typebox").TString;
-    body: import("typebox").TUnsafe<DocumentSnapshot>;
-    visibility: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>;
-    mediaIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
-    poll: import("typebox").TOptional<import("typebox").TObject<{
-        question: import("typebox").TString;
-        options: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
-            kind: import("typebox").TLiteral<"text">;
-            label: import("typebox").TString;
-        }>, import("typebox").TObject<{
-            kind: import("typebox").TLiteral<"subject">;
-            subjectId: import("typebox").TString;
-        }>]>>;
-        closesAt: import("typebox").TOptional<import("typebox").TString>;
-    }>>;
-    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
-    licence: import("typebox").TString;
+export declare function ThreadInputSchema(): import("typebox").TObject<{
     placeId: import("typebox").TString;
+    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
     subjectId: import("typebox").TOptional<import("typebox").TString>;
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
-    audienceId: import("typebox").TOptional<import("typebox").TString>;
+    title: import("typebox").TString;
+    body: import("typebox").TUnsafe<DocumentSnapshot>;
+    licence: import("typebox").TString;
+    visibility: import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>;
+    mediaIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
+    poll: import("typebox").TOptional<import("typebox").TObject<{
+        question: import("typebox").TString;
+        options: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"text">;
+            label: import("typebox").TString;
+        }>, import("typebox").TObject<{
+            kind: import("typebox").TLiteral<"subject">;
+            subjectId: import("typebox").TString;
+        }>]>>;
+        closesAt: import("typebox").TOptional<import("typebox").TString>;
+    }>>;
     voteCitation: import("typebox").TOptional<import("typebox").TObject<{
         questionId: import("typebox").TString;
         units: import("typebox").TInteger;
@@ -299,7 +267,7 @@ export declare function ThreadInputSchema(): import("typebox").TUnion<[import("t
         units: import("typebox").TInteger;
         revision: import("typebox").TInteger;
     }>>>;
-}>]>;
+}>;
 export declare function PostInputSchema(): import("typebox").TObject<{
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">, import("typebox").TLiteral<"protected">]>>;
     body: import("typebox").TUnsafe<DocumentSnapshot>;
@@ -364,7 +332,6 @@ export declare function ThreadResponseSchema(): import("typebox").TObject<{
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
         placeId: import("./model.ts").ContentId;
-        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -508,22 +475,9 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
         authorId: import("typebox").TString;
         boardId: import("typebox").TString;
         placeId: import("typebox").TString;
-        audienceId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         subjectIds: import("typebox").TArray<import("typebox").TString>;
         createdAt: import("typebox").TString;
     }>;
-    board: import("typebox").TUnion<[import("typebox").TUnsafe<Readonly<{
-        id: import("./model.ts").BoardId;
-        realmId: string | null;
-        community: import("./community-presentation-model.ts").CommunityPresentation | null;
-        route: import("./model.ts").Route;
-        title: string | null;
-        purpose: 'discussion' | 'reviews';
-        visibility: import("./model.ts").Visibility;
-        securityRevision: import("./model.ts").SecurityRevision;
-        availability: import("./model.ts").Availability;
-        createdAt: string;
-    }>>, import("typebox").TNull]>;
     place: import("typebox").TUnion<[import("typebox").TObject<{
         kind: import("typebox").TLiteral<"global">;
         id: import("typebox").TString;
@@ -772,7 +726,6 @@ export declare function HistoryPageContextSchema(): import("typebox").TObject<{
     currentness: import("typebox").TObject<{
         source: import("typebox").TLiteral<"current">;
         conversation: import("typebox").TLiteral<"current">;
-        board: import("typebox").TLiteral<"current">;
         place: import("typebox").TLiteral<"current">;
         head: import("typebox").TLiteral<"current">;
         authors: import("typebox").TUnion<[import("typebox").TLiteral<"current">, import("typebox").TLiteral<"unavailable">]>;
@@ -806,22 +759,9 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
             authorId: import("typebox").TString;
             boardId: import("typebox").TString;
             placeId: import("typebox").TString;
-            audienceId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             subjectIds: import("typebox").TArray<import("typebox").TString>;
             createdAt: import("typebox").TString;
         }>;
-        board: import("typebox").TUnion<[import("typebox").TUnsafe<Readonly<{
-            id: import("./model.ts").BoardId;
-            realmId: string | null;
-            community: import("./community-presentation-model.ts").CommunityPresentation | null;
-            route: import("./model.ts").Route;
-            title: string | null;
-            purpose: 'discussion' | 'reviews';
-            visibility: import("./model.ts").Visibility;
-            securityRevision: import("./model.ts").SecurityRevision;
-            availability: import("./model.ts").Availability;
-            createdAt: string;
-        }>>, import("typebox").TNull]>;
         place: import("typebox").TUnion<[import("typebox").TObject<{
             kind: import("typebox").TLiteral<"global">;
             id: import("typebox").TString;
@@ -1070,7 +1010,6 @@ export declare function RevisionPageResponseSchema(): import("typebox").TObject<
         currentness: import("typebox").TObject<{
             source: import("typebox").TLiteral<"current">;
             conversation: import("typebox").TLiteral<"current">;
-            board: import("typebox").TLiteral<"current">;
             place: import("typebox").TLiteral<"current">;
             head: import("typebox").TLiteral<"current">;
             authors: import("typebox").TUnion<[import("typebox").TLiteral<"current">, import("typebox").TLiteral<"unavailable">]>;
@@ -2003,7 +1942,6 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
         placeId: import("./model.ts").ContentId;
-        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -2024,7 +1962,6 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
         placeId: import("./model.ts").ContentId;
-        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -2053,7 +1990,6 @@ export declare function BoardOpeningCardSchema(): import("typebox").TObject<{
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
         placeId: import("./model.ts").ContentId;
-        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -2266,7 +2202,6 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
             placeId: import("./model.ts").ContentId;
-            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;
@@ -2460,7 +2395,6 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
             placeId: import("./model.ts").ContentId;
-            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;
@@ -2733,7 +2667,6 @@ export declare const SitemapThreadPageSchema: import("typebox").TObject<{
 export declare const SubjectThreadsQuerySchema: import("typebox").TObject<{
     place: import("typebox").TString;
     kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
-    board: import("typebox").TOptional<import("typebox").TString>;
     q: import("typebox").TOptional<import("typebox").TString>;
     ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
     stars: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
@@ -2976,18 +2909,8 @@ export declare const MediaReservationInputSchema: import("typebox").TUnion<[impo
     byteCount: import("typebox").TInteger;
     sha256: import("typebox").TOptional<import("typebox").TString>;
     newThread: import("typebox").TObject<{
-        boardId: import("typebox").TString;
-        idempotencyKey: import("typebox").TString;
-    }>;
-    purpose: import("typebox").TLiteral<"post-image">;
-}>, import("typebox").TObject<{
-    mediaType: import("typebox").TUnion<[import("typebox").TLiteral<"image/avif">, import("typebox").TLiteral<"image/gif">, import("typebox").TLiteral<"image/jpeg">, import("typebox").TLiteral<"image/png">, import("typebox").TLiteral<"image/webp">]>;
-    byteCount: import("typebox").TInteger;
-    sha256: import("typebox").TOptional<import("typebox").TString>;
-    newThread: import("typebox").TObject<{
         placeId: import("typebox").TString;
         subjectId: import("typebox").TOptional<import("typebox").TString>;
-        audienceId: import("typebox").TOptional<import("typebox").TString>;
         idempotencyKey: import("typebox").TString;
     }>;
     purpose: import("typebox").TLiteral<"post-image">;

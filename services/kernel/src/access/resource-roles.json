@@ -7,7 +7,6 @@
       "realm:restore",
       "realm:ban",
       "realm:publish",
-      "board:create",
       "access:grant",
       "moderation:takedown"
     ],
@@ -17,7 +16,6 @@
       "realm:ban",
       "realm:publish",
       "realm:restore",
-      "board:create",
       "moderation:takedown"
     ],
     "community.space.owner": ["space:read", "space:manage", "space:restore"],

@@ -1,6 +1,6 @@
 {
   "shelf": {},
-  "notifications": { "reply": true, "mention": true, "thread_watch": true, "board_activity": true, "geo_subscription": true },
+  "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true },
   "spoilerLevel": 1,
   "suitability": "blur",
   "version": 1,
@@ -10,7 +10,7 @@
       { "kind": "reply", "optional": true, "default": true, "enabled": true },
       { "kind": "mention", "optional": true, "default": true, "enabled": true },
       { "kind": "thread_watch", "optional": true, "default": true, "enabled": true },
-      { "kind": "board_activity", "optional": true, "default": true, "enabled": true },
+      { "kind": "publication_activity", "optional": true, "default": true, "enabled": true },
       { "kind": "geo_subscription", "optional": true, "default": true, "enabled": true },
       { "kind": "moderation_decision", "optional": false, "default": true, "enabled": true }
     ],

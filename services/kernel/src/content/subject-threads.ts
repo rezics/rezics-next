@@ -44,7 +44,6 @@ export type SubjectThreadKind = 'discussion' | 'review';
 export type SubjectThreadPageInput = {
   place: string;
   kind: SubjectThreadKind;
-  boardId?: string;
   reviewQuery?: SubjectReviewQuery | undefined;
   includeReviewTotal?: true;
   cursor?: string;
@@ -106,7 +105,6 @@ function binding(subjectId: string, input: SubjectThreadPageInput, actor: Actor)
       placeId: input.place,
       kind: input.kind,
       viewer: actor.kind === 'account' ? actor.accountId : null,
-      ...(input.boardId === undefined ? {} : { boardId: input.boardId }),
       ...input.reviewQuery,
       ...(input.reviewQuery?.q === undefined ? {} : { reviewText: 1 }),
     },
@@ -360,7 +358,7 @@ export async function listSubjectThreads(
     if (!decoded.ok) invalidCursor(!!reviewQuery);
   }
   const pageContext = await prepareSubjectThreadContext(dependencies, subjectId, input.place, input.kind, context);
-  const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, input.boardId, context);
+  const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, context);
   const questionId = reviewQuery?.stars === undefined ? reviewQuery?.ratingQuestionId : BOOK_REVIEW_QUESTION_ID;
   const question =
     questionId === undefined ? undefined : await resolveRatingQuestionSelection(dependencies, questionId, context);

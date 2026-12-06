@@ -64,11 +64,7 @@ function BookReviewAuthoringAction({
     paged: false,
     region: ready,
   });
-  if (
-    !ready.request?.board &&
-    (entry.state === 'not_selected' ||
-      (entry.state === 'current' && ready.context.place.id === GLOBAL && entry.action === 'allowed'))
-  ) {
+  if (entry.state === 'current' && ready.context.place.id === GLOBAL && entry.action === 'allowed') {
     return session === 'signed-in' ? (
       <WriteReviewAction
         prominent
@@ -84,7 +80,7 @@ function BookReviewAuthoringAction({
       </a>
     );
   }
-  if (entry.state !== 'current' || entry.board?.id !== ready.request?.board) return null;
+  if (entry.state !== 'current') return null;
   const permitted = entry.action === 'allowed' && session === 'signed-in' && community?.reader != null;
   const signIn = entry.action === 'sign-in' && session === 'signed-out';
   if (!permitted && !signIn) return null;
@@ -93,7 +89,6 @@ function BookReviewAuthoringAction({
     placeId: ready.context.place.id,
     subjectId,
     kind: 'review',
-    ...(entry.board ? { audienceId: entry.board.id } : {}),
     ...(regionalReturn ? { returnTo: regionalReturn } : {}),
   });
   return (

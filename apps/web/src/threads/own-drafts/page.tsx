@@ -952,7 +952,7 @@ function BoundOwnDraftsPage({
               {kindLabel(selection.entry, locale)} · {documentKindLabel(selection.entry, locale)} ·{' '}
               <a
                 className="underline"
-                href={localizeHref(`/audiences/${encodeURIComponent(selection.entry.board.id)}`, { locale })}
+                href={localizeHref(selection.entry.board.realmId ? `/realms/${encodeURIComponent(selection.entry.board.realmId)}` : '/discussions', { locale })}
               >
                 {selection.entry.board.title ?? m.own_drafts_board_unavailable({}, { locale })}
               </a>
@@ -1292,7 +1292,7 @@ function BoundOwnDraftsPage({
                     {kindLabel(entry, locale)} · {documentKindLabel(entry, locale)} ·{' '}
                     <a
                       className="underline"
-                      href={localizeHref(`/audiences/${encodeURIComponent(entry.board.id)}`, { locale })}
+                      href={localizeHref(entry.board.realmId ? `/realms/${encodeURIComponent(entry.board.realmId)}` : '/discussions', { locale })}
                     >
                       {entry.board.title ?? m.own_drafts_board_unavailable({}, { locale })}
                     </a>

@@ -46,7 +46,7 @@ const { SettingsNavigationDrafts } = await import('../src/settings/reading-navig
 const { m } = await import('../src/paraglide/messages.js');
 
 const identity = { state: 'signed-in' as const, subject: 'alice', csrfToken: 'original-token' };
-const notifications = { reply: true, mention: false, thread_watch: true, board_activity: true };
+const notifications = { reply: true, mention: false, thread_watch: true, publication_activity: true };
 const page = {
   signedIn: true as const,
   accountId: 'alice',

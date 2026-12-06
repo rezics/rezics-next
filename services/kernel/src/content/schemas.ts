@@ -51,7 +51,7 @@ export { SourceFenceQuerySchema, SourceFenceResponseSchema } from './source-fenc
 export const ContentIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
-export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('board')]);
+export const WatchManagementKindSchema = t.Union([t.Literal('thread'), t.Literal('publication')]);
 export const WatchManagementAdviceSchema = t.Union([t.Literal('available'), t.Literal('denied')]);
 export const WatchManagementViewerSchema = t.Object(
   { state: t.Literal('current'), accountId: ContentIdSchema },
@@ -80,7 +80,7 @@ export const WatchManagementItemSchema = t.Union([
       state: t.Literal('available'),
       resourceId: ContentIdSchema,
       title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-      place: t.Object({ boardId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
+      place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
       command: WatchManagementCommandSchema,
     },
     closed,
@@ -88,11 +88,11 @@ export const WatchManagementItemSchema = t.Union([
   t.Object(
     {
       ...watchManagementIdentity,
-      kind: t.Literal('board'),
+      kind: t.Literal('publication'),
       state: t.Literal('available'),
       resourceId: ContentIdSchema,
       title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
-      place: t.Union([t.Object({ realmId: ContentIdSchema, title: t.String({ maxLength: 1024 }) }, closed), t.Null()]),
+      place: t.Object({ placeId: ContentIdSchema, title: t.Union([t.String({ maxLength: 1024 }), t.Null()]) }, closed),
       command: WatchManagementCommandSchema,
     },
     closed,
@@ -141,6 +141,10 @@ const reportReason = t.Union([
   t.Literal('illegal'),
   t.Literal('other'),
 ]);
+const reportCreationTarget = t.Object(
+    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('space'), t.Literal('realm'), t.Literal('account')]) },
+    closed,
+  );
 const reportInput = {
   target: reportTarget,
   revisionId: t.Optional(ContentIdSchema),
@@ -150,6 +154,7 @@ const reportInput = {
 export const ReportInputSchema = t.Object(
   {
     ...reportInput,
+    target: reportCreationTarget,
     reason: reportReason,
     evidence: t.Optional(t.String({ maxLength: 4096 })),
   },
@@ -235,9 +240,8 @@ export const ReportResponseSchema = t.Object(
                 destination: t.Union([
                   t.Object(
                     {
-                      boardId: t.String(),
-                      threadId: t.Optional(t.String()),
-                      realmId: t.Optional(t.String()),
+                      placeId: ContentIdSchema,
+                      threadId: ContentIdSchema,
                     },
                     closed,
                   ),
@@ -259,9 +263,8 @@ export const ReportResponseSchema = t.Object(
                 destination: t.Union([
                   t.Object(
                     {
-                      boardId: t.String(),
-                      threadId: t.Optional(t.String()),
-                      realmId: t.Optional(t.String()),
+                      placeId: ContentIdSchema,
+                      threadId: ContentIdSchema,
                     },
                     closed,
                   ),
@@ -470,7 +473,6 @@ export function ThreadViewSchema() {
           ...metadata,
           ...references,
           placeId: ContentIdSchema,
-          audienceId: nullableId,
           authorId: ContentIdSchema,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
           title: t.Union([t.String(), t.Null()]),
@@ -506,41 +508,25 @@ export function BoardViewSchema() {
   );
 }
 export function ThreadInputSchema() {
-  return memoizedValue(ThreadInputSchema, () => {
-    const content = {
-      title: t.String({ minLength: 1, maxLength: 1024 }),
-      body: document(),
-      visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
-      mediaIds: t.Optional(media),
-      poll: t.Optional(CommunityPollInputSchema),
-    };
-    return t.Union([
-      t.Object(
-        {
-          ...content,
-          ...references,
-          kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
-          voteCitation: t.Optional(voteCitation()),
-          voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
-        },
-        closed,
-      ),
-      t.Object(
-        {
-          ...content,
-          kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
-          licence,
-          placeId: ContentIdSchema,
-          subjectId: t.Optional(ContentIdSchema),
-          subjectIds: t.Optional(subjects),
-          audienceId: t.Optional(ContentIdSchema),
-          voteCitation: t.Optional(voteCitation()),
-          voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
-        },
-        closed,
-      ),
-    ]);
-  });
+  return memoizedValue(ThreadInputSchema, () =>
+    t.Object(
+      {
+        placeId: ContentIdSchema,
+        kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
+        subjectId: t.Optional(ContentIdSchema),
+        subjectIds: t.Optional(subjects),
+        title: t.String({ minLength: 1, maxLength: 1024 }),
+        body: document(),
+        licence,
+        visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
+        mediaIds: t.Optional(media),
+        poll: t.Optional(CommunityPollInputSchema),
+        voteCitation: t.Optional(voteCitation()),
+        voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
+      },
+      closed,
+    ),
+  );
 }
 export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>
@@ -950,7 +936,6 @@ const historyPageCurrentness = t.Object(
   {
     source: t.Literal('current'),
     conversation: t.Literal('current'),
-    board: t.Literal('current'),
     place: t.Literal('current'),
     head: t.Literal('current'),
     authors: t.Union([t.Literal('current'), t.Literal('unavailable')]),
@@ -978,13 +963,11 @@ export function HistoryPageContextSchema() {
             authorId: ContentIdSchema,
             boardId: ContentIdSchema,
             placeId: ContentIdSchema,
-            audienceId: nullableId,
             subjectIds: t.Array(ContentIdSchema, { maxItems: 128 }),
             createdAt: t.String({ format: 'date-time' }),
           },
           closed,
         ),
-        board: t.Union([BoardViewSchema(), t.Null()]),
         place: t.Union([
           t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
           t.Object({ kind: t.Literal('realm'), id: ContentIdSchema }, closed),
@@ -1371,7 +1354,6 @@ export const SubjectThreadsQuerySchema = t.Object(
   {
     place: ContentIdSchema,
     kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-    board: t.Optional(ContentIdSchema),
     q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
     ratingQuestionId: t.Optional(ContentIdSchema),
     stars: t.Optional(t.Numeric({ minimum: 1, maximum: 5, multipleOf: 1 })),
@@ -1556,7 +1538,6 @@ function SubjectThreadEntrySchema() {
           ...metadata,
           ...references,
           placeId: ContentIdSchema,
-          audienceId: nullableId,
           authorId: ContentIdSchema,
           kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
           title: t.Union([t.String(), t.Null()]),
@@ -1579,7 +1560,6 @@ function subjectThreadPublicationEntrySchema() {
     kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
   };
   const placeRequest = t.Object(request, closed);
-  const audienceRequest = t.Object({ ...request, selectedBoardId: ContentIdSchema }, closed);
   const source = t.Object(
     {
       partition: t.Integer({ minimum: 0, maximum: 4095 }),
@@ -1604,7 +1584,7 @@ function subjectThreadPublicationEntrySchema() {
           closed,
         ),
       ]),
-      board: t.Object({ initial: source, final: source }, closed),
+      policy: t.Object({ initial: source, final: source }, closed),
       access: t.Object({ initial: t.Array(source, { maxItems: 1 }), final: t.Array(source, { maxItems: 1 }) }, closed),
     },
     closed,
@@ -1616,15 +1596,13 @@ function subjectThreadPublicationEntrySchema() {
   };
   return t.Unsafe<SubjectThreadEntry>(
     t.Union([
-      t.Object({ state: t.Literal('not_selected'), request: placeRequest }, closed),
       t.Object(
         {
           state: t.Union([t.Literal('concealed'), t.Literal('unavailable')]),
-          request: t.Union([placeRequest, audienceRequest]),
+          request: placeRequest,
         },
         closed,
       ),
-      t.Object({ ...current, request: audienceRequest, board: BoardViewSchema() }, closed),
       t.Object(
         {
           ...current,
@@ -1899,19 +1877,10 @@ export const MediaReservationInputSchema = t.Union([
   ),
   t.Object(
     {
-      newThread: t.Object({ boardId: ContentIdSchema, idempotencyKey: reservationRequestId }, closed),
-      purpose: t.Literal('post-image'),
-      ...mediaReservationFields,
-    },
-    closed,
-  ),
-  t.Object(
-    {
       newThread: t.Object(
         {
           placeId: ContentIdSchema,
           subjectId: t.Optional(ContentIdSchema),
-          audienceId: t.Optional(ContentIdSchema),
           idempotencyKey: reservationRequestId,
         },
         closed,

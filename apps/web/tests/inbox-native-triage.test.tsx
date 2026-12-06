@@ -42,7 +42,7 @@ const resolveInboxItems = (page: Parameters<typeof resolveInboxItemsWithPort>[0]
 
 function notice(id: string, kind: Notice['kind']): Notice {
   const report = kind === 'moderation_decision';
-  const board = kind === 'board_activity';
+  const board = kind === 'publication_activity';
   const threadId = report ? null : kind === 'thread_watch' ? 'watched-thread' : 'thread-1';
   const postId = report ? null : 'post-1';
   const reportId = report ? 'report-1' : null;
@@ -101,7 +101,7 @@ const composed = [
   notice('reply-1', 'reply'),
   notice('mention-1', 'mention'),
   notice('thread-watch-1', 'thread_watch'),
-  notice('board-activity-1', 'board_activity'),
+  notice('board-activity-1', 'publication_activity'),
   notice('report-1', 'moderation_decision'),
 ];
 
@@ -119,7 +119,7 @@ test('Inbox uses one composed page for current disclosure, installed kinds and a
     'reply',
     'mention',
     'thread_watch',
-    'board_activity',
+    'publication_activity',
     'moderation_decision',
   ]);
   expect(page.items[0]).toMatchObject({ actorName: 'Momo', context: 'Current discussion', text: 'Update reply-1' });

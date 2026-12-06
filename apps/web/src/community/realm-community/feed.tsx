@@ -12,7 +12,7 @@ import {
   useBoardPinVisit,
 } from '../../threads/board-pins/controller';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
-import type { RealmBoard, RealmHome } from '../space';
+import type { RealmHome } from '../space';
 import type { RealmBoardRecentThread } from './recent';
 import { realmViewHref } from './views';
 import { realmDiscussionPinProducer } from './publication-controls';
@@ -100,7 +100,7 @@ export function RealmDiscussionFeed({
     key: JSON.stringify([origin.key, instance, source.generation]),
     isCurrent: () => latest.current === source && origin.isCurrent(),
   };
-  const discussion = realm.boards.find((board) => board.defaultDiscussion)?.recent;
+  const discussion = realm.discussions;
   const preview = discussion?.state === 'current' ? discussion : null;
   const selected =
     preview?.threads.flatMap((thread) =>
@@ -120,46 +120,27 @@ export function RealmDiscussionFeed({
     sourceCurrent: sourceOrigin.isCurrent,
     ...(onPinsChanged ? { onApplied: onPinsChanged } : {}),
   });
-  const pinOrder = new Map(
-    preview?.threads.flatMap((thread, index) => (thread.pinned ? [[thread.id, index] as const] : [])),
-  );
-  const rows = realm.boards
-    .flatMap((board) =>
-      board.recent?.state === 'current' ? board.recent.threads.map((thread) => ({ board, thread })) : [],
-    )
-    .sort(
-      (a, b) =>
-        (pinOrder.get(a.thread.id) ?? Number.MAX_SAFE_INTEGER) -
-          (pinOrder.get(b.thread.id) ?? Number.MAX_SAFE_INTEGER) ||
-        (b.thread.createdAt ?? '').localeCompare(a.thread.createdAt ?? ''),
-    );
-  const unavailable =
-    Boolean(realm.unavailableBoards) || realm.boards.some((board) => board.recent?.state !== 'current');
-  const partial =
-    Boolean(realm.boardNext) ||
-    realm.boards.some((board) => board.recent?.state === 'current' && !board.recent.complete);
+  const rows = preview?.threads ?? [];
+  const unavailable = discussion?.state !== 'current';
+  const partial = preview?.complete === false;
   const home = realmViewHref(path, 'home');
   const categories = realmViewHref(path, 'categories');
-  const canBrowsePublicDiscussions =
-    !partial &&
-    !unavailable &&
-    origin.publicRealm &&
-    realm.boards.some((board) => board.purpose === 'discussion' && board.visibility === 'published');
+  const canBrowsePublicDiscussions = !partial && !unavailable && origin.publicRealm;
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const heading = m.realm_board_recent();
   const unavailableMessage = m.realm_board_recent_unavailable();
 
-  function itemPresentation({ board, thread }: { board: RealmBoard; thread: RealmBoardRecentThread }) {
+  function itemPresentation(thread: RealmBoardRecentThread) {
     const boardHref = home;
     const date = thread.createdAt && Date.parse(thread.createdAt);
     const pinRow =
-      board.defaultDiscussion && pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
+      pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
     const pinStatus = pins.rowStatuses[thread.id];
     return realmDiscussionRow({
       thread,
       locale,
       boardHref,
-      publicBoard: board.visibility === 'published',
+      publicBoard: origin.publicRealm,
       origin: sourceOrigin,
       pinControl:
         pinStatus || (pinRow && pins.state.state === 'ready' && pins.state.management === 'allowed') ? (
@@ -176,7 +157,7 @@ export function RealmDiscussionFeed({
         ) : null,
       context: (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          {board.defaultDiscussion && <BoardPinBadge pinned={thread.pinned === true} />}
+          <BoardPinBadge pinned={thread.pinned === true} />
           {typeof date === 'number' && Number.isFinite(date) ? (
             <time dateTime={thread.createdAt}>{dates.format(date)}</time>
           ) : null}
@@ -187,7 +168,12 @@ export function RealmDiscussionFeed({
 
   return (
     <div data-slot="realm-discussion-feed" className="min-w-0 space-y-3">
-      <h2 className="text-lg font-semibold">{heading}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{heading}</h2>
+        <a href={`/${locale}/discussions/new/${realm.id}`} className={buttonVariants()}>
+          {m.board_start_thread()}
+        </a>
+      </div>
       <FeedResults
         regionLabel={heading}
         listAs="ol"
@@ -216,7 +202,7 @@ export function RealmDiscussionFeed({
             unavailable: unavailableMessage,
           },
         }}
-        getItemKey={({ thread }) => thread.id}
+        getItemKey={(thread) => thread.id}
         itemPresentation={itemPresentation}
         emptyActions={
           canBrowsePublicDiscussions ? (

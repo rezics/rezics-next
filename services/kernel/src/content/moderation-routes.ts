@@ -1,3 +1,4 @@
+import { readPublicationPolicy } from './publication-policy.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -40,6 +41,20 @@ import {
   OperationSchema,
   strictContentSchema,
 } from './schemas.ts';
+
+const publicationKind = t.Union([t.Literal('discussion'), t.Literal('review')]);
+const placeParams = t.Object({ placeId: ContentIdSchema }, { additionalProperties: false });
+
+async function resolvePolicy(
+  deps: { pool: Parameters<typeof readPublicationPolicy>[0] },
+  placeId: string,
+  kind: 'discussion' | 'review',
+  deadline: number,
+) {
+  const id = await readPublicationPolicy(deps.pool, { placeId, kind }, deadline);
+  if (!id) throw new ProblemError('not_found');
+  return id;
+}
 
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
 const publicationSignalState = t.Union([t.Literal('pending'), t.Literal('reviewed')]);
@@ -235,10 +250,10 @@ export function moderationRoutes(
       },
     )
     .get(
-      '/v1/audiences/:id/moderation-history',
+      '/v1/publication-places/:placeId/moderation-history',
       {
-        params,
-        query: ModerationHistoryQuerySchema,
+        params: placeParams,
+        query: t.Object({ ...ModerationHistoryQuerySchema.properties, kind: publicationKind }, { additionalProperties: false }),
         response: {
           200: withHeaders(strictContentSchema(ModerationHistoryPageSchema()), {
             ...sessionHeader(),
@@ -248,27 +263,29 @@ export function moderationRoutes(
         },
         detail: {
           operationId: 'moderation_decision.list',
-          'x-resource-types': ['content.board'],
+          'x-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'moderation:takedown',
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { id }, query, actor, request, admission, job, session, set }) => {
+      async ({ params: { placeId }, query, actor, request, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, async () => {
-          const result = await listModerationHistory(deps, id, { actor, request, deadline: job.deadline }, query);
+          const { kind, ...page } = query;
+          const policyId = await resolvePolicy(deps, placeId, kind, job.deadline);
+          const result = await listModerationHistory(deps, policyId, placeId, { actor, request, deadline: job.deadline }, page);
           session.record(result.anchor);
           return result.value;
         });
       },
     )
     .get(
-      '/v1/audiences/:id/moderation/publicationSignals',
+      '/v1/publication-places/:placeId/moderation/publicationSignals',
       {
-        params,
+        params: placeParams,
         query: t.Object(
-          { cursor: t.Optional(t.String()), state: t.Optional(publicationSignalState) },
+          { cursor: t.Optional(t.String()), state: t.Optional(publicationSignalState), kind: publicationKind },
           { additionalProperties: false },
         ),
         response: {
@@ -281,7 +298,7 @@ export function moderationRoutes(
                     t.Object(
                       {
                         id: ContentIdSchema,
-                        boardId: ContentIdSchema,
+                        placeId: ContentIdSchema,
                         postId: ContentIdSchema,
                         threadId: ContentIdSchema,
                         revisionId: ContentIdSchema,
@@ -326,21 +343,23 @@ export function moderationRoutes(
         },
         detail: {
           operationId: 'publication_frequency_signal.list',
-          'x-resource-types': ['content.board'],
+          'x-resource-types': ['community.realm', 'semantic.context'],
           'x-exposure': 'public',
           'x-action': 'moderation:read_reports',
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { id }, query, actor, request, admission, job, session, set }) => {
+      async ({ params: { placeId }, query, actor, request, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         const search = new URL(request.url).searchParams;
         if (search.getAll('cursor').length > 1 || search.getAll('state').length > 1)
           throw new ProblemError('invalid_request');
         return admission.run('normal', job, async () => {
+          const policyId = await resolvePolicy(deps, placeId, query.kind, job.deadline);
           const result = await listPublicationFrequencySignals(
             deps,
-            id,
+            policyId,
+            placeId,
             { actor, request, deadline: job.deadline },
             query.cursor,
             query.state,
@@ -351,17 +370,18 @@ export function moderationRoutes(
       },
     )
     .post(
-      customMethod('/v1/audiences/:id/moderation/publicationSignals/:signalId', 'markReviewed'),
+      customMethod('/v1/publication-places/:placeId/moderation/publicationSignals/:signalId', 'markReviewed'),
       {
         ...pointOptions,
-        params: t.Object({ id: t.String(), signalId: t.String() }, { additionalProperties: false }),
+        params: t.Object({ placeId: ContentIdSchema, signalId: ContentIdSchema }, { additionalProperties: false }),
+        query: t.Object({ kind: publicationKind }, { additionalProperties: false }),
         body: strictContentSchema(t.Object({}, { additionalProperties: false })),
         response: {
           ...writeFailures(),
           200: withHeaders(
             strictContentSchema(
               t.Object(
-                { boardId: ContentIdSchema, signalId: ContentIdSchema, reviewedAt: t.String({ format: 'date-time' }) },
+                { placeId: ContentIdSchema, signalId: ContentIdSchema, reviewedAt: t.String({ format: 'date-time' }) },
                 { additionalProperties: false },
               ),
             ),
@@ -369,37 +389,22 @@ export function moderationRoutes(
           ),
           409: problemSchema('conflict'),
         },
-        detail: detail('publication_frequency_signal.mark_reviewed', 'moderation:takedown', 'board'),
+        detail: {
+          ...detail('publication_frequency_signal.mark_reviewed', 'moderation:takedown', 'thread'),
+          'x-authority-resource-types': ['community.realm', 'semantic.context'],
+        },
       },
-      async ({ params: { id, signalId }, actor, request, admission, job, session, set }) => {
+      async ({ params: { placeId, signalId }, query, actor, request, admission, job, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return command(() =>
           admission.run('normal', job, async () => {
-            const result = await markPublicationFrequencySignalReviewed(deps, actor, id, signalId, {
+            const policyId = await resolvePolicy(deps, placeId, query.kind, job.deadline);
+            const result = await markPublicationFrequencySignalReviewed(deps, actor, policyId, placeId, signalId, {
               ...context(request, job.deadline),
               request,
             });
             session.record(result);
             return result.value;
-          }),
-        );
-      },
-    )
-    .post(
-      customMethod('/v1/audiences/:id', 'takeDown'),
-      { ...pointOptions, detail: detail('board.takedown', 'moderation:takedown', 'board') },
-      async ({ params: { id }, actor, body, request, admission, job, session }) => {
-        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-        return command(() =>
-          admission.run('normal', job, async () => {
-            const result = await takedown(
-              deps,
-              actor,
-              { target: { kind: 'board', id }, reason: body.reason },
-              context(request, job.deadline),
-            );
-            session.record(result);
-            return { securityRevision: result.value.securityRevision };
           }),
         );
       },

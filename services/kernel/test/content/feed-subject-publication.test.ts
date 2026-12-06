@@ -96,7 +96,7 @@ test('Following delivers first-published discussions through current Subject and
       const { thread } = await world.command<{ thread: { id: string; firstPost: { id: string; revisionId: string } } }>(
         'POST',
         '/v1/threads',
-        { title, visibility, subjectIds, boardId: world.mainBoardId, licence: 'MIT', body: fromPlainText(title) },
+        { title, visibility, subjectIds, placeId: world.mainTarget.realmId, licence: 'MIT', body: fromPlainText(title) },
       );
       return thread;
     };

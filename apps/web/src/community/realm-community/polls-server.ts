@@ -6,7 +6,7 @@ import { kernelClient } from '../../kernel/client';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { boardProblemCode } from '../../threads/board-reading';
+import { problemCode } from '../../kernel/problem-code';
 import { pollDirectoryCursor, pollDirectoryId, pollDirectoryStatus, type PollDirectorySearch } from './polls-address';
 
 export type PollDirectoryRead = PollDirectorySearch & { realmId: string; viewerId: string };
@@ -53,7 +53,7 @@ export const readRealmPollDirectory = createServerFn({ method: 'GET' })
           if (result.status === 401 || result.status === 403) return { state: 'denied', refreshExposure: true };
           if (result.status === 404) return { state: 'denied' };
           if (cursor !== undefined && (result.status === 400 || result.status === 409)) {
-            const code = boardProblemCode(result.error);
+            const code = problemCode(result.error);
             if (code === 'invalid_cursor' || code === 'stale_cursor') return { state: 'expired' };
           }
           if (result.status !== 200 || result.error || !result.data) return { state: 'unavailable' };

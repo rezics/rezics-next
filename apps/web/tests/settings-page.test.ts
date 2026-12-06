@@ -60,7 +60,7 @@ const profile = {
   subject: null,
 };
 
-const notifications = { reply: true, mention: true, thread_watch: true, board_activity: true };
+const notifications = { reply: true, mention: true, thread_watch: true, publication_activity: true };
 
 function present(current: Stored) {
   return { ...current, shelf: {}, notifications, page: settingsPreferencePage(notifications, current.version) };

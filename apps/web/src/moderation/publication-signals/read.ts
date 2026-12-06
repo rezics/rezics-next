@@ -32,9 +32,9 @@ export async function readNativePublicationSignals(
 ): Promise<PublicationSignalsPage> {
   try {
     return await withVerificationDeadline(async (deadline) => {
-      const response = await client.audiences({ id: input.boardId }).moderation.publicationSignals.get({
+      const response = await client['publication-places']({ placeId: input.placeId }).moderation.publicationSignals.get({
         headers: { authorization },
-        query: {
+        query: { kind: 'discussion',
           ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
           ...(input.state === undefined ? {} : { state: input.state }),
         },
@@ -50,7 +50,7 @@ export async function readNativePublicationSignals(
   }
 }
 
-export const loadBoardPublicationSignals = createServerFn({ method: 'GET' })
+export const loadPublicationSignals = createServerFn({ method: 'GET' })
   .validator(parsePublicationSignalsInput)
   .handler(async ({ data }): Promise<PublicationSignalsRead> => {
     const request = getRequest();
@@ -71,7 +71,7 @@ export const loadBoardPublicationSignals = createServerFn({ method: 'GET' })
     }
   });
 
-const nativeRead: PublicationSignalsReader = (data, signal) => loadBoardPublicationSignals({ data, signal });
+const nativeRead: PublicationSignalsReader = (data, signal) => loadPublicationSignals({ data, signal });
 
 export async function preparePublicationSignalsRead(
   client: QueryClient,

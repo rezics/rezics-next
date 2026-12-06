@@ -1,4 +1,4 @@
--- Source rows share their thread's partition. The immutable place and audience
+-- Source rows share their thread's partition. The immutable place
 -- are dispatched independently by the container statement.
 WITH RECURSIVE input AS NOT MATERIALIZED (
   SELECT k.route, k.id, :kind::text AS kind FROM jsonb_to_recordset(:keys::jsonb) AS k(route integer, id uuid)
@@ -26,9 +26,9 @@ WITH RECURSIVE input AS NOT MATERIALIZED (
     FROM content.edition WHERE route=i.route AND edition_id=i.id LIMIT 1
   ) e WHERE i.kind='edition'
 ), roots AS (
-  SELECT s.*, t.publication_place_id, t.publication_audience_id, t.visibility AS thread_visibility
+  SELECT s.*, t.publication_place_id, t.visibility AS thread_visibility
   FROM source s CROSS JOIN LATERAL (
-    SELECT publication_place_id, publication_audience_id, visibility FROM content.thread
+    SELECT publication_place_id, visibility FROM content.thread
     WHERE route=s.route AND thread_id=s.thread_id AND availability='available' LIMIT 1
   ) t
 ), ancestry AS (
@@ -54,7 +54,7 @@ WITH RECURSIVE input AS NOT MATERIALIZED (
   ) h
   WHERE a.depth < :max_posts::integer AND NOT p.post_id=ANY(a.path)
 )
-SELECT r.id, r.publication_place_id, r.publication_audience_id, r.thread_id, r.thread_visibility,
+SELECT r.id, r.publication_place_id, r.thread_id, r.thread_visibility,
        r.creator_id, r.subject_id, r.state,
        jsonb_agg(jsonb_build_object('id',a.post_id,'public',a.visibility='published',
          'selected',a.depth=1) ORDER BY a.depth) AS posts
@@ -69,7 +69,7 @@ WHERE r.thread_visibility IN ('published','protected')
       LIMIT 1
     )
   ))
-GROUP BY r.id,r.publication_place_id,r.publication_audience_id,r.thread_id,r.thread_visibility,r.creator_id,r.subject_id,r.state
+GROUP BY r.id,r.publication_place_id,r.thread_id,r.thread_visibility,r.creator_id,r.subject_id,r.state
 HAVING bool_and(a.visibility IN ('published','protected') AND a.availability='available'
                 AND a.head_availability='available')
    AND bool_or(a.parent_id IS NULL)

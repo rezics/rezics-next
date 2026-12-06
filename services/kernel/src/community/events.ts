@@ -193,10 +193,6 @@ export function COMMUNITY_EVENTS() {
           { accountId: id, realmIds: Type.Array(id, { minItems: 1, maxItems: 50 }) },
           { additionalProperties: false },
         ),
-        'com.rezics.community.realm.board-scheme.v1': Type.Object(
-          { realmId: id, revisionId: id, schemeId: id },
-          { additionalProperties: false },
-        ),
         'com.rezics.community.publication.adopted.v1': publication('adopt'),
         'com.rezics.community.publication.withdrawn.v1': publication('withdraw'),
         'com.rezics.community.publication.rejected.v1': publication('reject'),

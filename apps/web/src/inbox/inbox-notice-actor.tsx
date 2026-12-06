@@ -85,7 +85,7 @@ export function InboxNoticeActorVisual({
       ? MapPin
       : iconKind === 'report_outcome'
         ? Flag
-        : notice.watch || iconKind === 'thread_watch' || iconKind === 'board_activity'
+        : notice.watch || iconKind === 'thread_watch' || iconKind === 'publication_activity'
           ? Bell
           : iconKind === 'moderation_decision'
             ? Gavel

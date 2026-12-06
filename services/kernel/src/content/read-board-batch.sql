@@ -18,7 +18,7 @@ SELECT 'board'::text AS kind, b.board_id AS id, NULL::uuid AS thread_id,
 FROM input i
 CROSS JOIN LATERAL (
   SELECT b.board_id, b.title, b.visibility, b.security_revision, b.created_at, b.purpose, b.realm_id
-  FROM content.board b
+  FROM content.publication_policy b
   WHERE b.route = i.route AND b.board_id = i.id
   LIMIT 1
 ) b;

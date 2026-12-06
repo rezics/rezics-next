@@ -13,7 +13,6 @@ import {
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionQueryKey } from '../reader/lifetime/index';
 import { subjectCommunityVisitReturn, subjectVisitReturn } from '../features/pages/subject-visit-navigation';
-import { admittedBoardReturn } from './board-navigation';
 import type { AuthoringLocation } from './authoring-departure';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,7 +21,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export function threadCreationPreset(
   search: Record<string, unknown>,
   locale: string = getLocale(),
-): { subject?: string; subjectTitle?: string; returnTo?: string; boardReturn?: string } {
+): { subject?: string; subjectTitle?: string; returnTo?: string } {
   const subject = typeof search.subject === 'string' && uuid.test(search.subject) ? search.subject : undefined;
   const subjectTitle =
     subject && typeof search.subjectTitle === 'string' && search.subjectTitle.length <= 512
@@ -32,12 +31,10 @@ export function threadCreationPreset(
     typeof search.returnTo === 'string' && subjectVisitReturn(search.returnTo, locale) !== undefined
       ? search.returnTo
       : undefined;
-  const boardReturn = admittedBoardReturn(search.boardReturn)?.split('#', 1)[0];
   return {
     ...(subject ? { subject } : {}),
     ...(subjectTitle ? { subjectTitle } : {}),
     ...(returnTo ? { returnTo } : {}),
-    ...(boardReturn ? { boardReturn } : {}),
   };
 }
 
@@ -52,14 +49,14 @@ export function threadCreationSubjectRealm(
   const url = new URL(accepted, 'https://rezics.invalid');
   const [, , area, id, , view] = url.pathname.split('/');
   const realm = url.searchParams.get('realm');
-  if (area === 'subjects' && id === subject && view === 'discussion' && !url.searchParams.has('board') && realm)
+  if (area === 'subjects' && id === subject && view === 'discussion' && realm)
     return realm;
 }
 
 /** Include the preset and required root intent while leaving unrelated queries and anchors alone. */
 export function threadCreationNavigationContext({ pathname, search }: AuthoringLocation): string {
-  const { subject, returnTo, boardReturn } = threadCreationPreset(search);
-  const realm = boardReturn ? undefined : threadCreationSubjectRealm(subject, returnTo);
+  const { subject, returnTo } = threadCreationPreset(search);
+  const realm = threadCreationSubjectRealm(subject, returnTo);
   return JSON.stringify([pathname, subject ?? null, realm ?? null]);
 }
 

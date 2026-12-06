@@ -32,7 +32,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
         (
           await f.call(f.accounts.principal, 'PATCH', `/v1/accounts/${f.accounts.principal}/preferences`, {
             expectedVersion: 0,
-            notifications: { board_activity: false },
+            notifications: { publication_activity: false },
           })
         ).status,
       ).toBe(200);
@@ -420,7 +420,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
       if (step === 'opening') {
         expect(
           (await f.notices((source!.data as { itemId: string }).itemId)).filter(
-            (notice) => notice.kind === 'board_activity',
+            (notice) => notice.kind === 'publication_activity',
           ),
         ).toMatchObject([{ recipient_id: owner }]);
         const progress = (

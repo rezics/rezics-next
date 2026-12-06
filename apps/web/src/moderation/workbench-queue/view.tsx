@@ -13,7 +13,7 @@ import { openWorkbenchHistory, returnFromWorkbenchHistory, WorkbenchHistory } fr
 import { WorkbenchReportSelect, WorkbenchSelection } from '../workbench-selection';
 import { WorkbenchTriageSummary, WorkbenchTriageDetails, workbenchTriageIdentity } from '../workbench-triage';
 import { ModerationScope, moderationControl } from '../presentation';
-import { boardPublicationSignalsHref } from '../publication-signals/model';
+import { publicationSignalsHref } from '../publication-signals/model';
 import {
   workbenchDirectorySearch,
   workbenchCaseHref,
@@ -412,7 +412,7 @@ export function WorkbenchView({
                     variant: 'ghost',
                     className: `${control} w-full justify-start text-left`,
                   })}
-                  href={localizeHref(boardPublicationSignalsHref(scope.boardId))}
+                  href={localizeHref(publicationSignalsHref(scope.boardId))}
                   onClick={(event) => {
                     if (isCurrent?.() === false) {
                       event.preventDefault();
@@ -428,7 +428,7 @@ export function WorkbenchView({
                     )
                       return;
                     event.preventDefault();
-                    const href = localizeHref(boardPublicationSignalsHref(scope.boardId));
+                    const href = localizeHref(publicationSignalsHref(scope.boardId));
                     departure.requestNavigation(() => void router.navigate({ href }));
                   }}
                 >

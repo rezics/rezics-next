@@ -12,7 +12,7 @@ import {
 // projection never changes the actual route's queue or directory return address.
 function coordinates(search: WorkbenchSearch) {
   return workbenchSearch({
-    board: search.board,
+    place: search.place,
     realm: search.realm,
     queue: 'reports',
     targetKind: search.historyTargetKind ?? 'all',

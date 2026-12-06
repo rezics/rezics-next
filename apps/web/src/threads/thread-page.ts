@@ -3,14 +3,14 @@ export { isThreadPageCursorError } from './thread-page-errors';
 import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { DocumentMentions } from '@rezics/editor/reader';
-import { boardProblemCode } from './board-reading';
+import { problemCode } from '../kernel/problem-code';
 import { notFound } from '@tanstack/react-router';
 import { readWithin } from '../kernel/read-deadline';
 import type { VerificationConfig } from '../report/turnstile';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { boardRealmId, readBoardRealm, type BoardRealm } from './board-context';
+import { readBoardRealm, type BoardRealm } from './board-context';
 import { sameThreadSlug, threadTitle } from './thread-href';
 import { receiveThreadDocumentMedia, type ThreadDocumentMedia } from './document-media-read';
 import { receiveThreadDocumentMentions } from './thread-document-mentions';
@@ -23,8 +23,6 @@ import { readingConversationActivity, type ConversationActivityDisplay } from '.
 import { threadPageOperation } from './thread-page-advice';
 
 type ThreadResource = ReturnType<KernelClient['threads']>;
-type BoardResource = ReturnType<KernelClient['audiences']>;
-type Board = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>['board'];
 type Thread = NonNullable<Awaited<ReturnType<ThreadResource['get']>>['data']>;
 type PostPage = NonNullable<Awaited<ReturnType<ThreadResource['posts']['get']>>['data']>;
 export type ReadingPage = ReadingPageResponse;
@@ -46,11 +44,10 @@ export type AcceptedAnswerSelection = Readonly<{
   canClear?: true;
 }>;
 
-export type ThreadPublicationPlace = { id: string; kind: 'global' | 'realm'; audienceId: string | null };
+export type ThreadPublicationPlace = { id: string; kind: 'global' | 'realm' };
 
 export type LoadedThreadPage = {
   thread: Thread['thread'];
-  board?: Board;
   realm?: BoardRealm;
   publicationPlace?: ThreadPublicationPlace;
   posts: Omit<PostPage, 'posts'> & { posts: ThreadPost[] };
@@ -77,47 +74,22 @@ const answerAdviceTimeout = 10_000;
 
 function threadPublicationPlace(thread: object): ThreadPublicationPlace | undefined {
   if (!('placeId' in thread) || typeof thread.placeId !== 'string' || !uuid.test(thread.placeId)) return;
-  const audienceId = 'audienceId' in thread ? thread.audienceId : null;
-  if (audienceId !== null && (typeof audienceId !== 'string' || !uuid.test(audienceId))) return;
-  return { id: thread.placeId, kind: thread.placeId === PAGE_GLOBAL_CONTEXT ? 'global' : 'realm', audienceId };
+  return { id: thread.placeId, kind: thread.placeId === PAGE_GLOBAL_CONTEXT ? 'global' : 'realm' };
 }
 
 /** Named place context uses the admitted thread's native placement. */
 export async function readThreadPublicationContext(
   client: KernelClient,
-  thread: { boardId?: string | null },
+  thread: { placeId: string },
   authorization: string | null,
   signal: AbortSignal,
-): Promise<Pick<LoadedThreadPage, 'board' | 'realm' | 'publicationPlace'>> {
+): Promise<Pick<LoadedThreadPage, 'realm' | 'publicationPlace'>> {
   const publicationPlace = threadPublicationPlace(thread);
-  if ('placeId' in thread && !publicationPlace) return {};
-  const audienceId = publicationPlace ? publicationPlace.audienceId : thread.boardId;
-  const boardRead = audienceId
-    ? client
-        .audiences({ id: audienceId })
-        .get({
-          ...(authorization ? { headers: { authorization } } : {}),
-          fetch: { cache: 'no-store', signal },
-        })
-        .catch(() => null)
-    : null;
-  if (!publicationPlace) {
-    const result = await boardRead;
-    signal.throwIfAborted();
-    const board = result?.data?.board;
-    if (!board || board.id !== audienceId) return {};
-    const realm = await readBoardRealm(client, boardRealmId(board), authorization);
-    return { board, ...(realm ? { realm } : {}) };
-  }
-  const realmId = publicationPlace.kind === 'realm' ? publicationPlace.id : null;
-  const [result, realm] = await Promise.all([boardRead, readBoardRealm(client, realmId, authorization)]);
+  if (!publicationPlace) return {};
+  if (publicationPlace.kind === 'global') return { publicationPlace };
+  const realm = await readBoardRealm(client, publicationPlace.id, authorization);
   signal.throwIfAborted();
-  const board = result?.data?.board;
-  return {
-    publicationPlace,
-    ...(board && board.id === audienceId && boardRealmId(board) === realmId ? { board } : {}),
-    ...(realm ? { realm } : {}),
-  };
+  return { publicationPlace, ...(realm ? { realm } : {}) };
 }
 
 /** Admit only the exact answer projection supplied by the native reading page. */
@@ -150,7 +122,6 @@ function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null 
 async function readAcceptedAnswerSelection(
   client: KernelClient,
   page: ReadingPage,
-  board: Board | undefined,
   realm: BoardRealm | undefined,
   preview: AcceptedAnswerPreview | null,
   session: { authorization: string | null; viewerId: string | undefined; signal: AbortSignal },
@@ -172,13 +143,7 @@ async function readAcceptedAnswerSelection(
     thread.authorId === viewerId &&
     opening.authorId === viewerId &&
     threadPageOperation(page, { kind: 'post', id: opening.id }, 'post.revise', opening) === 'available';
-  const realmId = realm?.id ?? board?.realmId;
-  const moderationTarget =
-    board && realmId === null
-      ? { type: 'content.board', id: board.id }
-      : typeof realmId === 'string' && uuid.test(realmId)
-        ? { type: 'community.realm', id: realmId }
-        : undefined;
+  const moderationTarget = realm ? { type: 'community.realm', id: realm.id } : undefined;
   if (!canReviseOpening && !moderationTarget) return;
 
   try {
@@ -214,7 +179,7 @@ async function readAcceptedAnswerSelection(
           )
             return;
           const resource = resources[0];
-          const operation = moderationTarget.type === 'community.realm' ? 'realm.remove' : 'board.takedown';
+          const operation = 'realm.remove';
           if (
             resource?.id !== moderationTarget.id ||
             resource.type !== moderationTarget.type ||
@@ -337,7 +302,7 @@ export async function loadThreadPage(
   readingPageRead ??= readReadingPage();
   const readingPageResult = await readingPageRead;
   signal.throwIfAborted();
-  if (readingPageResult.status === 400 && boardProblemCode(readingPageResult.error) === 'invalid_cursor')
+  if (readingPageResult.status === 400 && problemCode(readingPageResult.error) === 'invalid_cursor')
     throw new ThreadPageCursorError('invalid_cursor');
   const readingPage = checkRead<ReadingPage>(readingPageResult, 'thread reading page');
   const thread = readingPage.thread;
@@ -377,7 +342,6 @@ export async function loadThreadPage(
   const acceptedAnswerSelection = await readAcceptedAnswerSelection(
     client,
     readingPage,
-    context.board,
     context.realm,
     acceptedAnswer,
     {

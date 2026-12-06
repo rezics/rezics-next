@@ -30,7 +30,6 @@ import {
   type SubjectCommunity,
 } from './subject-community';
 import {
-  communityBoardHref,
   subjectPublicationHref,
   communityRegionAnchor,
   communityRegionLinks,
@@ -83,7 +82,6 @@ function CommunityEntryPanel({
   locale,
   review,
   placeId,
-  audienceId,
   returnTo,
   retryHref,
 }: {
@@ -92,14 +90,12 @@ function CommunityEntryPanel({
   locale: string;
   review: boolean;
   placeId: string;
-  audienceId?: string;
   returnTo?: string;
   retryHref: string;
 }) {
   const options = { locale: locale as never };
-  if (!entry || entry.state === 'not_selected') return null;
-  if (entry.state === 'current' && entry.board?.id !== audienceId) return null;
-  const direct = !audienceId && !review && placeId !== GLOBAL;
+  if (!entry) return null;
+  const direct = !review && placeId !== GLOBAL;
   const unavailable = direct
     ? m.my_realms_actions_unavailable({}, options)
     : m.subject_community_board_unavailable({}, options);
@@ -127,7 +123,6 @@ function CommunityEntryPanel({
     placeId,
     subjectId: subject.id,
     kind: review ? 'review' : 'discussion',
-    ...(audienceId ? { audienceId } : {}),
     ...(returnTo ? { returnTo } : {}),
   });
   return (
@@ -291,7 +286,6 @@ function BookReviewSearch({
   const realm = base.searchParams.get('realm');
   const via = current.searchParams.get('via');
   if (realm) params.set('realm', realm);
-  if (request?.board) params.set('board', request.board);
   if (via) params.set('via', via);
   const active = request?.reviewQuery;
   const queryHref = (query: URLSearchParams) => (query.size ? `${base.pathname}?${query}` : base.pathname);
@@ -588,7 +582,7 @@ export function SubjectCommunityRegion({
       : undefined;
   const reactionsAsOf = region.state === 'ready' ? region.reactionsAsOf : null;
   const currentContext = region.state === 'ready' ? region.context : undefined;
-  const realmDiscussion = !review && currentContext?.place.kind === 'realm' && region.request?.board === undefined;
+  const realmDiscussion = !review && currentContext?.place.kind === 'realm';
   const currentSubject = currentContext?.subjectLabel ?? currentContext?.subjectId;
   const currentPlace = currentContext
     ? currentContext.place.kind === 'global'
@@ -762,19 +756,15 @@ export function SubjectCommunityRegion({
       {threads.length > 0 && (
         <FeedRows key={reading.key} data-feed-has-next={!compact && next !== null}>
           {rows.map(({ thread, key }) => {
-            const boardReturn =
-              region.request?.board && bookReviews && returnTo
-                ? communityBoardHref(locale, thread.boardId, returnTo)
-                : undefined;
             const threadHref = threadLocation(
               locale,
               thread,
               undefined,
               undefined,
               undefined,
-              boardReturn,
               undefined,
-              region.request?.board ? undefined : returnTo,
+              undefined,
+              returnTo,
             );
             const reader = community?.reader ?? null;
             const interactions = (
@@ -802,11 +792,6 @@ export function SubjectCommunityRegion({
                 </DisclosureSummary>
                 <div className="mt-2 space-y-2">
                   <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
-                  {!compact && region.request?.board && (
-                    <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
-                      {m.subject_community_board({}, options)}
-                    </a>
-                  )}
                 </div>
               </details>
             );
@@ -874,13 +859,6 @@ export function SubjectCommunityRegion({
                   </div>
                 }
                 actions={interactions}
-                trailing={
-                  compact || !region.request?.board ? null : (
-                    <a className={actionClass} href={communityBoardHref(locale, thread.boardId, returnTo)}>
-                      {m.subject_community_board({}, options)}
-                    </a>
-                  )
-                }
               />
             );
           })}
@@ -893,7 +871,6 @@ export function SubjectCommunityRegion({
           locale={locale}
           review={review}
           placeId={region.context.place.id}
-          {...(region.request?.board ? { audienceId: region.request.board } : {})}
           {...(returnTo ? { returnTo } : {})}
           retryHref={retryHref}
         />

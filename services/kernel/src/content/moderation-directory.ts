@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { routeOf } from '../route/route.ts';
 import { createHash } from 'node:crypto';
 import { AuthenticationError } from '../access/contract/authentication.ts';
@@ -114,7 +115,7 @@ export async function readNativeModerationDirectory(
   }
   // Reserve an output slot for catalogue on the initial unfiltered page.
   const limit = includeCatalogue ? Math.max(1, input.limit - 1) : input.limit;
-  let references: readonly Readonly<{ route: number; boardId: string }>[];
+  let references: readonly Readonly<{ route: number; key: string; placeId: string }>[];
   let more: boolean;
   if (authority.source === 'inventory') {
     const page = await readModerationDirectoryReferences(deps.pool, {
@@ -124,7 +125,11 @@ export async function readNativeModerationDirectory(
       deadline: context.deadline,
     });
     if (!page.coverage?.complete || page.coverage.generation !== initial.generation) return closed('stale');
-    references = page.references;
+    references = page.references.map(({ route, boardId, realmId }) => ({
+      route,
+      key: boardId,
+      placeId: realmId ?? GLOBAL_CONTEXT,
+    }));
     more = references.length === limit;
   } else {
     const page = await deps.readModerationCandidates?.({
@@ -154,15 +159,16 @@ export async function readNativeModerationDirectory(
     if (page.next && (page.items.length < limit || page.next[0] !== previous?.[0] || page.next[1] !== previous?.[1]))
       return closed('stale');
     validUntil = Math.min(validUntil, page.validUntil);
-    references = page.items.map(({ route, resourceId }) => ({ route, boardId: resourceId }));
+    references = page.items.map(({ route, resourceId }) => ({ route, key: resourceId, placeId: resourceId }));
     more = page.next !== null;
   }
   const candidates = [
     ...(includeCatalogue ? [{ kind: 'catalogue' as const }] : []),
     ...references.map((reference) => ({
-      kind: 'board' as const,
-      id: reference.boardId,
+      kind: 'publication' as const,
+      id: reference.placeId,
       route: reference.route,
+      key: reference.key,
     })),
   ];
   const observed: ModerationScopeObservation[] = [];
@@ -171,7 +177,7 @@ export async function readNativeModerationDirectory(
     // A one-item initial page can consume catalogue without losing the first
     // raw Board. The next page resumes BEFORE that unexamined reference.
     if (observed.length === input.limit) break;
-    if (scope.kind === 'board') last = [scope.route, scope.id];
+    if (scope.kind === 'publication') last = [scope.route, scope.key];
     const item = await observeNativeModerationScope(deps, actor, scope, context.deadline);
     if (item && (input.realmId === undefined || item.item.parent?.id === input.realmId)) observed.push(item);
   }
@@ -210,7 +216,7 @@ export async function readNativeModerationDirectory(
   validUntil = Math.min(validUntil, finalAuthority.validUntil);
   if (validUntil <= finalNow) return closed('stale');
   const unexamined = references.some(
-    (row) => !last || row.route > last[0] || (row.route === last[0] && row.boardId > last[1]),
+    (row) => !last || row.route > last[0] || (row.route === last[0] && row.key > last[1]),
   );
   return {
     state: 'ready',

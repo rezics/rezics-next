@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,27 +21,19 @@ import type { WatchManagementIO } from './watch-native';
 
 const controlClass = 'h-auto max-w-full whitespace-normal break-words text-start min-h-7';
 
-type BoardPlace = Readonly<{ realmId: string; title: string }> | null;
+type BoardPlace = Readonly<{ placeId: string; title: string | null }>;
 
-/** A missing place field is an older client shape, not evidence that a Board is Global. */
 function admittedBoardPlace(target: { title: string; href: string } | null): BoardPlace | undefined {
-  if (!target || !('place' in target)) return undefined;
-  const place = target.place;
-  if (place === null) return null;
-  if (
-    !place ||
-    typeof place !== 'object' ||
-    !('realmId' in place) ||
-    typeof place.realmId !== 'string' ||
-    !('title' in place) ||
-    typeof place.title !== 'string'
-  )
-    return undefined;
-  return { realmId: place.realmId, title: place.title };
+  if (!target || !('place' in target)) return;
+  const { place } = target;
+  if (!place || typeof place !== 'object' || !('placeId' in place) || typeof place.placeId !== 'string' ||
+      !('title' in place) || (typeof place.title !== 'string' && place.title !== null))
+    return;
+  return { placeId: place.placeId, title: place.title };
 }
 
 function boardPlaceLabel(place: BoardPlace) {
-  return place === null ? m.board_directory_global() : m.game_visit_realm({ realm: place.title });
+  return place.placeId === PAGE_GLOBAL_CONTEXT ? m.board_directory_global() : m.game_visit_realm({ realm: place.title ?? m.threads_untitled() });
 }
 
 const nativeWatchManagement: WatchManagementIO = {
@@ -253,7 +246,7 @@ function OwnedWatches({
         ? m.settings_watches_conflict()
         : m.settings_watches_rejected();
   const confirmedBoard =
-    state.read === 'ready' && state.kind === 'board' && (state.write === 'removed' || state.write === 'removed_current')
+    state.read === 'ready' && state.kind === 'publication' && (state.write === 'removed' || state.write === 'removed_current')
       ? boardConfirmation.current
       : null;
   return (
@@ -291,11 +284,11 @@ function OwnedWatches({
               type="button"
               className={controlClass}
               variant="outline"
-              aria-pressed={state.kind === 'board'}
+              aria-pressed={state.kind === 'publication'}
               disabled={readWaiting || state.read === 'loading' || state.command !== null || state.write === 'sending'}
               onClick={(event) => {
-                if (state.kind !== 'board') rememberWindowFocus(event);
-                void controller.selectKind('board');
+                if (state.kind !== 'publication') rememberWindowFocus(event);
+                void controller.selectKind('publication');
               }}
             >
               {m.settings_watches_board()}
@@ -368,7 +361,7 @@ function OwnedWatches({
                           candidate.kind === command.kind &&
                           candidate.revision === command.expectedRevision,
                       );
-                      const place = row?.kind === 'board' ? admittedBoardPlace(row.target) : undefined;
+                      const place = row?.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
                       boardConfirmation.current =
                         row?.target && place !== undefined ? { title: row.target.title, place } : null;
                     }
@@ -453,7 +446,7 @@ function OwnedWatches({
                 <ul className="divide-y divide-border">
                   {state.rows.map((row) => {
                     const target = row.target;
-                    const place = row.kind === 'board' ? admittedBoardPlace(target) : undefined;
+                    const place = row.kind === 'publication' ? admittedBoardPlace(target) : undefined;
                     const placeLabel = place === undefined ? null : boardPlaceLabel(place);
                     const titleId = `watch-title-${row.subscriptionId}`;
                     const placeId = `watch-place-${row.subscriptionId}`;
@@ -540,7 +533,7 @@ function OwnedWatches({
                             const command = controller.snapshot().command;
                             boardConfirmation.current =
                               command?.watchId === row.subscriptionId &&
-                              command.kind === 'board' &&
+                              command.kind === 'publication' &&
                               command.expectedRevision === row.revision &&
                               target &&
                               place !== undefined

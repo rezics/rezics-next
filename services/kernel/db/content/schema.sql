@@ -1791,15 +1791,15 @@ BEGIN
   IF NEW.kind = 'review' THEN
     INSERT INTO content.review_discovery_dependency(route,thread_id,gate_kind,gate_key)
     SELECT NEW.route, NEW.thread_id, keys.kind, keys.id
-    FROM content.board b
-    LEFT JOIN community.realm r ON r.route = get_byte(uuid_send(b.realm_id),10)*256 + get_byte(uuid_send(b.realm_id),11)
-      AND r.realm_id=b.realm_id
+    FROM (SELECT NULLIF(NEW.publication_place_id, '00000000-0000-8000-8000-000000000000') AS realm_id) place
+    LEFT JOIN community.realm r ON r.route = get_byte(uuid_send(place.realm_id),10)*256
+                                               + get_byte(uuid_send(place.realm_id),11)
+      AND r.realm_id = place.realm_id
     CROSS JOIN LATERAL (VALUES ('thread',NEW.thread_id),('post',NEW.first_post_id),
-      ('board',NEW.board_id),('subject',NEW.review_subject_id),('account',NEW.author_account_id),
-      ('realm',b.realm_id),('space',r.space_id),('context',r.context_id),
+      ('subject',NEW.review_subject_id),('account',NEW.author_account_id),
+      ('realm',place.realm_id),('space',r.space_id),('context',r.context_id),
       ('context','00000000-0000-8000-8000-000000000000'::uuid)) AS keys(kind,id)
-    WHERE b.route = get_byte(uuid_send(NEW.board_id),10)*256 + get_byte(uuid_send(NEW.board_id),11)
-      AND b.board_id=NEW.board_id AND keys.id IS NOT NULL
+    WHERE keys.id IS NOT NULL
     ON CONFLICT DO NOTHING;
   END IF;
   RETURN NEW;
@@ -2128,224 +2128,6 @@ CREATE TABLE content.authored_field_purge (
     CONSTRAINT authored_field_purge_purge_after_check CHECK (isfinite(purge_after)),
     CONSTRAINT authored_field_purge_revision_check CHECK (((revision >= 1) AND (revision <= '9007199254740991'::bigint))),
     CONSTRAINT authored_field_purge_source_version_check CHECK ((length(source_version) > 0))
-);
-
-
---
--- Name: board; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board (
-    route integer NOT NULL,
-    board_id uuid NOT NULL,
-    subject_id uuid,
-    title text NOT NULL,
-    visibility text NOT NULL,
-    security_revision bigint NOT NULL,
-    recorded_transaction_id uuid NOT NULL,
-    created_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
-    realm_id uuid,
-    purpose text DEFAULT 'discussion'::text NOT NULL,
-    pin_revision bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
-    CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
-    CONSTRAINT board_purpose_check CHECK ((purpose = ANY (ARRAY['discussion'::text, 'reviews'::text]))),
-    CONSTRAINT board_realm_id_routed_check CHECK (((realm_id IS NULL) OR (((realm_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))))),
-    CONSTRAINT board_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT board_security_revision_check CHECK ((security_revision > 0)),
-    CONSTRAINT board_title_size CHECK (((char_length(title) >= 1) AND (char_length(title) <= 1024))),
-    CONSTRAINT board_visibility_check CHECK ((visibility = ANY (ARRAY['published'::text, 'draft'::text, 'protected'::text, 'taken_down'::text])))
-);
-
-
---
--- Name: board_report_candidate; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_report_candidate (
-    route integer NOT NULL,
-    board_id uuid NOT NULL,
-    target_kind text NOT NULL,
-    target_id uuid NOT NULL,
-    report_route integer NOT NULL,
-    report_id uuid NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    CONSTRAINT board_report_candidate_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
-    CONSTRAINT board_report_candidate_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
-    CONSTRAINT board_report_candidate_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
-    CONSTRAINT board_report_candidate_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT board_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text])))
-);
-
-
---
--- Name: board_slow_actor; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_slow_actor (
-    route integer NOT NULL,
-    board_id uuid NOT NULL,
-    actor_key bytea NOT NULL,
-    posted_at timestamp with time zone,
-    next_episode bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT board_slow_actor_actor_key_check CHECK ((octet_length(actor_key) = 32)),
-    CONSTRAINT board_slow_actor_next_episode_check CHECK ((next_episode >= 0))
-);
-
-
---
--- Name: board_slow_mode; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_slow_mode (
-    route integer NOT NULL,
-    board_id uuid NOT NULL,
-    interval_seconds integer NOT NULL,
-    security_episode bigint DEFAULT 1 NOT NULL,
-    in_flight_count integer DEFAULT 0 NOT NULL,
-    CONSTRAINT board_slow_mode_in_flight_count_check CHECK ((in_flight_count >= 0)),
-    CONSTRAINT board_slow_mode_interval_seconds_check CHECK (((interval_seconds >= 0) AND (interval_seconds <= 86400))),
-    CONSTRAINT board_slow_mode_security_episode_check CHECK ((security_episode > 0))
-);
-
-
---
--- Name: board_slow_permit; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_slow_permit (
-    route integer NOT NULL,
-    board_id uuid NOT NULL,
-    actor_key bytea NOT NULL,
-    command_key bytea NOT NULL,
-    request_digest bytea NOT NULL,
-    thread_route integer NOT NULL,
-    command_kind text NOT NULL,
-    generation bigint NOT NULL,
-    security_episode bigint NOT NULL,
-    interval_seconds integer NOT NULL,
-    state text NOT NULL,
-    recovery_from_state text,
-    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    completed_at timestamp with time zone,
-    CONSTRAINT board_slow_permit_actor_key_check CHECK ((octet_length(actor_key) = 32)),
-    CONSTRAINT board_slow_permit_command_key_check CHECK ((octet_length(command_key) = 32)),
-    CONSTRAINT board_slow_permit_command_kind_check CHECK ((command_kind = ANY (ARRAY['content.thread.create'::text, 'content.post.create'::text, 'content.post.revise'::text]))),
-    CONSTRAINT board_slow_permit_generation_check CHECK ((generation > 0)),
-    CONSTRAINT board_slow_permit_interval_seconds_check CHECK (((interval_seconds >= 0) AND (interval_seconds <= 86400))),
-    CONSTRAINT board_slow_permit_recovery_from_state_check CHECK ((recovery_from_state = ANY (ARRAY['reserved'::text, 'in_flight'::text]))),
-    CONSTRAINT board_slow_permit_request_digest_check CHECK ((octet_length(request_digest) = 32)),
-    CONSTRAINT board_slow_permit_security_episode_check CHECK ((security_episode > 0)),
-    CONSTRAINT board_slow_permit_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'in_flight'::text, 'reconciling'::text, 'complete'::text, 'cancelled'::text, 'pruning'::text]))),
-    CONSTRAINT board_slow_permit_thread_route_check CHECK (((thread_route >= 0) AND (thread_route <= 65535)))
-);
-
-
---
--- Name: board_slow_ticket; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_slow_ticket (
-    route integer NOT NULL,
-    command_key bytea NOT NULL,
-    generation bigint NOT NULL,
-    board_route integer NOT NULL,
-    board_id uuid NOT NULL,
-    request_digest bytea NOT NULL,
-    command_kind text NOT NULL,
-    state text NOT NULL,
-    target_post_id uuid,
-    revision_id uuid,
-    transaction_id uuid,
-    posted_at timestamp with time zone,
-    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-    CONSTRAINT board_slow_ticket_board_route_check CHECK (((board_route >= 0) AND (board_route <= 65535))),
-    CONSTRAINT board_slow_ticket_check CHECK (((state <> 'committed'::text) OR ((target_post_id IS NOT NULL) AND (revision_id IS NOT NULL) AND (transaction_id IS NOT NULL) AND (posted_at IS NOT NULL)))),
-    CONSTRAINT board_slow_ticket_check1 CHECK (((state <> 'replayed'::text) OR ((target_post_id IS NOT NULL) AND (revision_id IS NOT NULL)))),
-    CONSTRAINT board_slow_ticket_command_key_check CHECK ((octet_length(command_key) = 32)),
-    CONSTRAINT board_slow_ticket_command_kind_check CHECK ((command_kind = ANY (ARRAY['content.thread.create'::text, 'content.post.create'::text, 'content.post.revise'::text]))),
-    CONSTRAINT board_slow_ticket_generation_check CHECK ((generation > 0)),
-    CONSTRAINT board_slow_ticket_request_digest_check CHECK ((octet_length(request_digest) = 32)),
-    CONSTRAINT board_slow_ticket_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT board_slow_ticket_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'committed'::text, 'replayed'::text, 'cancelled'::text])))
-);
-
-
---
--- Name: board_thread; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_thread (
-    route integer NOT NULL,
-    board_id uuid NOT NULL,
-    thread_id uuid NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    source_epoch integer NOT NULL,
-    source_position bigint NOT NULL,
-    source_revision_id uuid,
-    last_activity_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
-    score integer DEFAULT 0 NOT NULL,
-    active_rank double precision DEFAULT 0 NOT NULL,
-    rank_refreshed_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
-    hot_rank double precision DEFAULT 0 NOT NULL,
-    pin_slot smallint,
-    CONSTRAINT board_thread_active_rank_finite CHECK (((active_rank >= (0)::double precision) AND (active_rank < 'Infinity'::double precision))),
-    CONSTRAINT board_thread_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
-    CONSTRAINT board_thread_created_at_check CHECK (isfinite(created_at)),
-    CONSTRAINT board_thread_hot_rank_finite CHECK (((hot_rank >= (0)::double precision) AND (hot_rank < 'Infinity'::double precision))),
-    CONSTRAINT board_thread_last_activity_finite CHECK (isfinite(last_activity_at)),
-    CONSTRAINT board_thread_pin_slot_check CHECK (((pin_slot IS NULL) OR ((pin_slot >= 1) AND (pin_slot <= 5)))),
-    CONSTRAINT board_thread_rank_refreshed_finite CHECK (isfinite(rank_refreshed_at)),
-    CONSTRAINT board_thread_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT board_thread_source_epoch_check CHECK ((source_epoch > 0)),
-    CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0))
-);
-
-
---
--- Name: board_watch; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_watch (
-    route integer NOT NULL,
-    watcher_account_id uuid NOT NULL,
-    board_id uuid NOT NULL,
-    watch_id uuid NOT NULL,
-    watching boolean NOT NULL,
-    revision integer NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    CONSTRAINT board_watch_check CHECK ((route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11)))),
-    CONSTRAINT board_watch_check1 CHECK ((route = ((get_byte(uuid_send(watch_id), 10) * 256) + get_byte(uuid_send(watch_id), 11)))),
-    CONSTRAINT board_watch_created_at_check CHECK (isfinite(created_at)),
-    CONSTRAINT board_watch_revision_check CHECK ((revision > 0)),
-    CONSTRAINT board_watch_route_check CHECK (((route >= 0) AND (route <= 65535)))
-);
-
-
---
--- Name: board_watch_notice_work; Type: TABLE; Schema: content; Owner: -
---
-
-CREATE TABLE content.board_watch_notice_work (
-    route integer NOT NULL,
-    post_id uuid NOT NULL,
-    board_id uuid NOT NULL,
-    thread_id uuid NOT NULL,
-    source_epoch integer NOT NULL,
-    source_position bigint NOT NULL,
-    source_id uuid NOT NULL,
-    published_at timestamp with time zone NOT NULL,
-    cursor_created_at timestamp with time zone,
-    cursor_watch_id uuid,
-    done boolean DEFAULT false NOT NULL,
-    CONSTRAINT board_watch_notice_work_check CHECK (((cursor_created_at IS NULL) = (cursor_watch_id IS NULL))),
-    CONSTRAINT board_watch_notice_work_check1 CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
-    CONSTRAINT board_watch_notice_work_check2 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
-    CONSTRAINT board_watch_notice_work_published_at_check CHECK (isfinite(published_at)),
-    CONSTRAINT board_watch_notice_work_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT board_watch_notice_work_source_epoch_check CHECK ((source_epoch > 0)),
-    CONSTRAINT board_watch_notice_work_source_position_check CHECK ((source_position > 0))
 );
 
 
@@ -4516,7 +4298,6 @@ CREATE TABLE content.media (
     claimed_item_id uuid,
     claimed_realm_id uuid,
     knowledge_publication_generation bigint,
-    reservation_board_id uuid,
     reservation_place_id uuid,
     reservation_subject_id uuid,
     CONSTRAINT media_actual_byte_count_check CHECK (((actual_byte_count IS NULL) OR (actual_byte_count > 0))),
@@ -4542,7 +4323,7 @@ CREATE TABLE content.media (
     CONSTRAINT media_knowledge_publication_generation_check CHECK (((knowledge_publication_generation IS NULL) OR ((purpose = 'knowledge-image'::text) AND (claimed_at IS NOT NULL) AND (knowledge_publication_generation >= 0)))),
     CONSTRAINT media_measurements_check CHECK (((((state = 'reserved'::text) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = ANY (ARRAY['uploaded'::text, 'available'::text, 'rejected'::text])) AND (byte_count IS NOT NULL) AND (media_type IS NOT NULL) AND (actual_byte_count IS NOT NULL) AND (actual_byte_count = byte_count) AND (sha256 IS NOT NULL) AND (((state = 'uploaded'::text) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = 'available'::text) AND (decision IS NULL)) OR ((state = 'rejected'::text) AND (decision IS NOT NULL) AND (claimed_at IS NULL)))) OR ((purpose = 'cover'::text) AND (state = 'rejected'::text) AND (byte_count IS NULL) AND (media_type IS NULL) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (declared_sha256 IS NULL) AND (decision IS NOT NULL) AND (claimed_at IS NULL))) IS TRUE)),
     CONSTRAINT media_media_type_check CHECK ((media_type = ANY (ARRAY['image/avif'::text, 'image/gif'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
-    CONSTRAINT media_publication_binding_check CHECK ((((reservation_place_id IS NULL) AND (reservation_subject_id IS NULL)) OR ((purpose = 'post-image'::text) AND (reservation_board_id IS NOT NULL) AND (reservation_place_id IS NOT NULL)))),
+    CONSTRAINT media_publication_binding_check CHECK ((((reservation_place_id IS NULL) AND (reservation_subject_id IS NULL)) OR ((purpose = 'post-image'::text) AND (reservation_place_id IS NOT NULL)))),
     CONSTRAINT media_purpose_check CHECK ((purpose = ANY (ARRAY['post-image'::text, 'cover'::text, 'avatar'::text, 'realm-icon'::text, 'realm-banner'::text, 'knowledge-image'::text, 'zone-avatar'::text, 'zone-header-artwork'::text]))),
     CONSTRAINT media_realm_asset_check CHECK (((purpose <> ALL (ARRAY['realm-icon'::text, 'realm-banner'::text])) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL)))),
     CONSTRAINT media_realm_claim_check CHECK (((claimed_realm_id IS NULL) OR ((purpose = ANY (ARRAY['realm-icon'::text, 'realm-banner'::text])) AND (claimed_realm_id = container_id) AND (claimed_at IS NOT NULL)))),
@@ -4722,7 +4503,7 @@ CREATE TABLE content.notice (
     CONSTRAINT notice_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
     CONSTRAINT notice_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
     CONSTRAINT notice_geo_context_check CHECK ((((kind = 'geo_subscription'::text) AND (geo_context IS NOT NULL) AND (jsonb_typeof(geo_context) = 'object'::text)) OR ((kind <> 'geo_subscription'::text) AND (geo_context IS NULL)))),
-    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
+    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
     CONSTRAINT notice_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -4754,7 +4535,7 @@ CREATE TABLE content.notice_finalization (
     sent boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,
     CONSTRAINT notice_finalization_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
-    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'board_activity'::text, 'geo_subscription'::text]))),
+    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'geo_subscription'::text]))),
     CONSTRAINT notice_finalization_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
@@ -5131,6 +4912,225 @@ CREATE TABLE content.publication_frequency_window (
     CONSTRAINT publication_frequency_window_actor_key_check CHECK ((octet_length(actor_key) = 32)),
     CONSTRAINT publication_frequency_window_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT publication_frequency_window_post_ids_check CHECK (((cardinality(post_ids) >= 1) AND (cardinality(post_ids) <= 6)))
+);
+
+
+--
+-- Name: publication_policy; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_policy (
+    route integer CONSTRAINT board_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_board_id_not_null NOT NULL,
+    title text CONSTRAINT board_title_not_null NOT NULL,
+    visibility text CONSTRAINT board_visibility_not_null NOT NULL,
+    security_revision bigint CONSTRAINT board_security_revision_not_null NOT NULL,
+    recorded_transaction_id uuid CONSTRAINT board_recorded_transaction_id_not_null NOT NULL,
+    created_at timestamp with time zone DEFAULT transaction_timestamp() CONSTRAINT board_created_at_not_null NOT NULL,
+    realm_id uuid,
+    purpose text DEFAULT 'discussion'::text CONSTRAINT board_purpose_not_null NOT NULL,
+    pin_revision bigint DEFAULT 0 CONSTRAINT board_pin_revision_not_null NOT NULL,
+    CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
+    CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
+    CONSTRAINT board_purpose_check CHECK ((purpose = ANY (ARRAY['discussion'::text, 'reviews'::text]))),
+    CONSTRAINT board_realm_id_routed_check CHECK (((realm_id IS NULL) OR (((realm_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))))),
+    CONSTRAINT board_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT board_security_revision_check CHECK ((security_revision > 0)),
+    CONSTRAINT board_title_size CHECK (((char_length(title) >= 1) AND (char_length(title) <= 1024))),
+    CONSTRAINT board_visibility_check CHECK ((visibility = ANY (ARRAY['published'::text, 'draft'::text, 'protected'::text, 'taken_down'::text]))),
+    CONSTRAINT publication_policy_active CHECK ((visibility = 'published'::text)),
+    CONSTRAINT publication_policy_global_route CHECK (((realm_id IS NOT NULL) OR (route = 0)))
+);
+
+
+--
+-- Name: publication_policy_thread; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_policy_thread (
+    route integer CONSTRAINT board_thread_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_thread_board_id_not_null NOT NULL,
+    thread_id uuid CONSTRAINT board_thread_thread_id_not_null NOT NULL,
+    created_at timestamp with time zone CONSTRAINT board_thread_created_at_not_null NOT NULL,
+    source_epoch integer CONSTRAINT board_thread_source_epoch_not_null NOT NULL,
+    source_position bigint CONSTRAINT board_thread_source_position_not_null NOT NULL,
+    source_revision_id uuid,
+    last_activity_at timestamp with time zone DEFAULT transaction_timestamp() CONSTRAINT board_thread_last_activity_at_not_null NOT NULL,
+    score integer DEFAULT 0 CONSTRAINT board_thread_score_not_null NOT NULL,
+    active_rank double precision DEFAULT 0 CONSTRAINT board_thread_active_rank_not_null NOT NULL,
+    rank_refreshed_at timestamp with time zone DEFAULT transaction_timestamp() CONSTRAINT board_thread_rank_refreshed_at_not_null NOT NULL,
+    hot_rank double precision DEFAULT 0 CONSTRAINT board_thread_hot_rank_not_null NOT NULL,
+    pin_slot smallint,
+    CONSTRAINT board_thread_active_rank_finite CHECK (((active_rank >= (0)::double precision) AND (active_rank < 'Infinity'::double precision))),
+    CONSTRAINT board_thread_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
+    CONSTRAINT board_thread_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT board_thread_hot_rank_finite CHECK (((hot_rank >= (0)::double precision) AND (hot_rank < 'Infinity'::double precision))),
+    CONSTRAINT board_thread_last_activity_finite CHECK (isfinite(last_activity_at)),
+    CONSTRAINT board_thread_pin_slot_check CHECK (((pin_slot IS NULL) OR ((pin_slot >= 1) AND (pin_slot <= 5)))),
+    CONSTRAINT board_thread_rank_refreshed_finite CHECK (isfinite(rank_refreshed_at)),
+    CONSTRAINT board_thread_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT board_thread_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT board_thread_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: publication_report_candidate; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_report_candidate (
+    route integer CONSTRAINT board_report_candidate_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_report_candidate_board_id_not_null NOT NULL,
+    target_kind text CONSTRAINT board_report_candidate_target_kind_not_null NOT NULL,
+    target_id uuid CONSTRAINT board_report_candidate_target_id_not_null NOT NULL,
+    report_route integer CONSTRAINT board_report_candidate_report_route_not_null NOT NULL,
+    report_id uuid CONSTRAINT board_report_candidate_report_id_not_null NOT NULL,
+    created_at timestamp with time zone CONSTRAINT board_report_candidate_created_at_not_null NOT NULL,
+    CONSTRAINT board_report_candidate_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
+    CONSTRAINT board_report_candidate_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
+    CONSTRAINT board_report_candidate_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
+    CONSTRAINT board_report_candidate_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT board_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text])))
+);
+
+
+--
+-- Name: publication_slow_actor; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_slow_actor (
+    route integer CONSTRAINT board_slow_actor_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_slow_actor_board_id_not_null NOT NULL,
+    actor_key bytea CONSTRAINT board_slow_actor_actor_key_not_null NOT NULL,
+    posted_at timestamp with time zone,
+    next_episode bigint DEFAULT 0 CONSTRAINT board_slow_actor_next_episode_not_null NOT NULL,
+    CONSTRAINT board_slow_actor_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT board_slow_actor_next_episode_check CHECK ((next_episode >= 0))
+);
+
+
+--
+-- Name: publication_slow_mode; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_slow_mode (
+    route integer CONSTRAINT board_slow_mode_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_slow_mode_board_id_not_null NOT NULL,
+    interval_seconds integer CONSTRAINT board_slow_mode_interval_seconds_not_null NOT NULL,
+    security_episode bigint DEFAULT 1 CONSTRAINT board_slow_mode_security_episode_not_null NOT NULL,
+    in_flight_count integer DEFAULT 0 CONSTRAINT board_slow_mode_in_flight_count_not_null NOT NULL,
+    CONSTRAINT board_slow_mode_in_flight_count_check CHECK ((in_flight_count >= 0)),
+    CONSTRAINT board_slow_mode_interval_seconds_check CHECK (((interval_seconds >= 0) AND (interval_seconds <= 86400))),
+    CONSTRAINT board_slow_mode_security_episode_check CHECK ((security_episode > 0))
+);
+
+
+--
+-- Name: publication_slow_permit; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_slow_permit (
+    route integer CONSTRAINT board_slow_permit_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_slow_permit_board_id_not_null NOT NULL,
+    actor_key bytea CONSTRAINT board_slow_permit_actor_key_not_null NOT NULL,
+    command_key bytea CONSTRAINT board_slow_permit_command_key_not_null NOT NULL,
+    request_digest bytea CONSTRAINT board_slow_permit_request_digest_not_null NOT NULL,
+    thread_route integer CONSTRAINT board_slow_permit_thread_route_not_null NOT NULL,
+    command_kind text CONSTRAINT board_slow_permit_command_kind_not_null NOT NULL,
+    generation bigint CONSTRAINT board_slow_permit_generation_not_null NOT NULL,
+    security_episode bigint CONSTRAINT board_slow_permit_security_episode_not_null NOT NULL,
+    interval_seconds integer CONSTRAINT board_slow_permit_interval_seconds_not_null NOT NULL,
+    state text CONSTRAINT board_slow_permit_state_not_null NOT NULL,
+    recovery_from_state text,
+    created_at timestamp with time zone DEFAULT clock_timestamp() CONSTRAINT board_slow_permit_created_at_not_null NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() CONSTRAINT board_slow_permit_updated_at_not_null NOT NULL,
+    completed_at timestamp with time zone,
+    CONSTRAINT board_slow_permit_actor_key_check CHECK ((octet_length(actor_key) = 32)),
+    CONSTRAINT board_slow_permit_command_key_check CHECK ((octet_length(command_key) = 32)),
+    CONSTRAINT board_slow_permit_command_kind_check CHECK ((command_kind = ANY (ARRAY['content.thread.create'::text, 'content.post.create'::text, 'content.post.revise'::text]))),
+    CONSTRAINT board_slow_permit_generation_check CHECK ((generation > 0)),
+    CONSTRAINT board_slow_permit_interval_seconds_check CHECK (((interval_seconds >= 0) AND (interval_seconds <= 86400))),
+    CONSTRAINT board_slow_permit_recovery_from_state_check CHECK ((recovery_from_state = ANY (ARRAY['reserved'::text, 'in_flight'::text]))),
+    CONSTRAINT board_slow_permit_request_digest_check CHECK ((octet_length(request_digest) = 32)),
+    CONSTRAINT board_slow_permit_security_episode_check CHECK ((security_episode > 0)),
+    CONSTRAINT board_slow_permit_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'in_flight'::text, 'reconciling'::text, 'complete'::text, 'cancelled'::text, 'pruning'::text]))),
+    CONSTRAINT board_slow_permit_thread_route_check CHECK (((thread_route >= 0) AND (thread_route <= 65535)))
+);
+
+
+--
+-- Name: publication_slow_ticket; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_slow_ticket (
+    route integer CONSTRAINT board_slow_ticket_route_not_null NOT NULL,
+    command_key bytea CONSTRAINT board_slow_ticket_command_key_not_null NOT NULL,
+    generation bigint CONSTRAINT board_slow_ticket_generation_not_null NOT NULL,
+    board_route integer CONSTRAINT board_slow_ticket_board_route_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_slow_ticket_board_id_not_null NOT NULL,
+    request_digest bytea CONSTRAINT board_slow_ticket_request_digest_not_null NOT NULL,
+    command_kind text CONSTRAINT board_slow_ticket_command_kind_not_null NOT NULL,
+    state text CONSTRAINT board_slow_ticket_state_not_null NOT NULL,
+    target_post_id uuid,
+    revision_id uuid,
+    transaction_id uuid,
+    posted_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() CONSTRAINT board_slow_ticket_updated_at_not_null NOT NULL,
+    CONSTRAINT board_slow_ticket_board_route_check CHECK (((board_route >= 0) AND (board_route <= 65535))),
+    CONSTRAINT board_slow_ticket_check CHECK (((state <> 'committed'::text) OR ((target_post_id IS NOT NULL) AND (revision_id IS NOT NULL) AND (transaction_id IS NOT NULL) AND (posted_at IS NOT NULL)))),
+    CONSTRAINT board_slow_ticket_check1 CHECK (((state <> 'replayed'::text) OR ((target_post_id IS NOT NULL) AND (revision_id IS NOT NULL)))),
+    CONSTRAINT board_slow_ticket_command_key_check CHECK ((octet_length(command_key) = 32)),
+    CONSTRAINT board_slow_ticket_command_kind_check CHECK ((command_kind = ANY (ARRAY['content.thread.create'::text, 'content.post.create'::text, 'content.post.revise'::text]))),
+    CONSTRAINT board_slow_ticket_generation_check CHECK ((generation > 0)),
+    CONSTRAINT board_slow_ticket_request_digest_check CHECK ((octet_length(request_digest) = 32)),
+    CONSTRAINT board_slow_ticket_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT board_slow_ticket_state_check CHECK ((state = ANY (ARRAY['reserved'::text, 'committed'::text, 'replayed'::text, 'cancelled'::text])))
+);
+
+
+--
+-- Name: publication_watch; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_watch (
+    route integer CONSTRAINT board_watch_route_not_null NOT NULL,
+    watcher_account_id uuid CONSTRAINT board_watch_watcher_account_id_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_watch_board_id_not_null NOT NULL,
+    watch_id uuid CONSTRAINT board_watch_watch_id_not_null NOT NULL,
+    watching boolean CONSTRAINT board_watch_watching_not_null NOT NULL,
+    revision integer CONSTRAINT board_watch_revision_not_null NOT NULL,
+    created_at timestamp with time zone CONSTRAINT board_watch_created_at_not_null NOT NULL,
+    CONSTRAINT board_watch_check CHECK ((route = ((get_byte(uuid_send(watcher_account_id), 10) * 256) + get_byte(uuid_send(watcher_account_id), 11)))),
+    CONSTRAINT board_watch_check1 CHECK ((route = ((get_byte(uuid_send(watch_id), 10) * 256) + get_byte(uuid_send(watch_id), 11)))),
+    CONSTRAINT board_watch_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT board_watch_revision_check CHECK ((revision > 0)),
+    CONSTRAINT board_watch_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: publication_watch_notice_work; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.publication_watch_notice_work (
+    route integer CONSTRAINT board_watch_notice_work_route_not_null NOT NULL,
+    post_id uuid CONSTRAINT board_watch_notice_work_post_id_not_null NOT NULL,
+    board_id uuid CONSTRAINT board_watch_notice_work_board_id_not_null NOT NULL,
+    thread_id uuid CONSTRAINT board_watch_notice_work_thread_id_not_null NOT NULL,
+    source_epoch integer CONSTRAINT board_watch_notice_work_source_epoch_not_null NOT NULL,
+    source_position bigint CONSTRAINT board_watch_notice_work_source_position_not_null NOT NULL,
+    source_id uuid CONSTRAINT board_watch_notice_work_source_id_not_null NOT NULL,
+    published_at timestamp with time zone CONSTRAINT board_watch_notice_work_published_at_not_null NOT NULL,
+    cursor_created_at timestamp with time zone,
+    cursor_watch_id uuid,
+    done boolean DEFAULT false CONSTRAINT board_watch_notice_work_done_not_null NOT NULL,
+    CONSTRAINT board_watch_notice_work_check CHECK (((cursor_created_at IS NULL) = (cursor_watch_id IS NULL))),
+    CONSTRAINT board_watch_notice_work_check1 CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
+    CONSTRAINT board_watch_notice_work_check2 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT board_watch_notice_work_published_at_check CHECK (isfinite(published_at)),
+    CONSTRAINT board_watch_notice_work_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT board_watch_notice_work_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT board_watch_notice_work_source_position_check CHECK ((source_position > 0))
 );
 
 
@@ -5985,7 +5985,6 @@ CREATE TABLE content.thread (
     accepted_answer_revision_id uuid,
     discussion_subject_id uuid,
     publication_place_id uuid NOT NULL,
-    publication_audience_id uuid,
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -6103,90 +6102,82 @@ ALTER TABLE ONLY content.authored_field_purge
 
 
 --
--- Name: board board_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_policy board_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board
+ALTER TABLE ONLY content.publication_policy
     ADD CONSTRAINT board_pkey PRIMARY KEY (route, board_id);
 
 
 --
--- Name: board board_realm_subject_unique; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_report_candidate board_report_candidate_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board
-    ADD CONSTRAINT board_realm_subject_unique UNIQUE (route, realm_id, subject_id);
-
-
---
--- Name: board_report_candidate board_report_candidate_pkey; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.board_report_candidate
+ALTER TABLE ONLY content.publication_report_candidate
     ADD CONSTRAINT board_report_candidate_pkey PRIMARY KEY (route, board_id, report_id);
 
 
 --
--- Name: board_slow_actor board_slow_actor_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_actor board_slow_actor_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_actor
+ALTER TABLE ONLY content.publication_slow_actor
     ADD CONSTRAINT board_slow_actor_pkey PRIMARY KEY (route, board_id, actor_key);
 
 
 --
--- Name: board_slow_mode board_slow_mode_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_mode board_slow_mode_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_mode
+ALTER TABLE ONLY content.publication_slow_mode
     ADD CONSTRAINT board_slow_mode_pkey PRIMARY KEY (route, board_id);
 
 
 --
--- Name: board_slow_permit board_slow_permit_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_permit board_slow_permit_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_permit
+ALTER TABLE ONLY content.publication_slow_permit
     ADD CONSTRAINT board_slow_permit_pkey PRIMARY KEY (route, board_id, actor_key, command_key);
 
 
 --
--- Name: board_slow_ticket board_slow_ticket_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_ticket board_slow_ticket_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_ticket
+ALTER TABLE ONLY content.publication_slow_ticket
     ADD CONSTRAINT board_slow_ticket_pkey PRIMARY KEY (route, command_key);
 
 
 --
--- Name: board_thread board_thread_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_policy_thread board_thread_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_thread
+ALTER TABLE ONLY content.publication_policy_thread
     ADD CONSTRAINT board_thread_pkey PRIMARY KEY (route, board_id, thread_id);
 
 
 --
--- Name: board_watch_notice_work board_watch_notice_work_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_watch_notice_work board_watch_notice_work_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_watch_notice_work
+ALTER TABLE ONLY content.publication_watch_notice_work
     ADD CONSTRAINT board_watch_notice_work_pkey PRIMARY KEY (route, post_id);
 
 
 --
--- Name: board_watch board_watch_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_watch board_watch_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_watch
+ALTER TABLE ONLY content.publication_watch
     ADD CONSTRAINT board_watch_pkey PRIMARY KEY (route, watcher_account_id, board_id);
 
 
 --
--- Name: board_watch board_watch_route_watch_id_key; Type: CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_watch board_watch_route_watch_id_key; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_watch
+ALTER TABLE ONLY content.publication_watch
     ADD CONSTRAINT board_watch_route_watch_id_key UNIQUE (route, watch_id);
 
 
@@ -7383,6 +7374,14 @@ ALTER TABLE ONLY content.publication_frequency_window
 
 
 --
+-- Name: publication_policy publication_policy_place_purpose; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_policy
+    ADD CONSTRAINT publication_policy_place_purpose UNIQUE NULLS NOT DISTINCT (route, realm_id, purpose);
+
+
+--
 -- Name: reaction_contribution reaction_contribution_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -7790,161 +7789,133 @@ CREATE INDEX author_item_post_page_idx ON content.author_item USING btree (route
 -- Name: board_global_directory_page; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_global_directory_page ON content.board USING btree (route, board_id) WHERE ((realm_id IS NULL) AND (visibility = 'published'::text));
+CREATE INDEX board_global_directory_page ON content.publication_policy USING btree (route, board_id) WHERE ((realm_id IS NULL) AND (visibility = 'published'::text));
 
 
 --
 -- Name: board_global_directory_purpose_page; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_global_directory_purpose_page ON content.board USING btree (purpose, route, board_id) WHERE ((realm_id IS NULL) AND (visibility = 'published'::text));
-
-
---
--- Name: board_global_publication_policy_idx; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE UNIQUE INDEX board_global_publication_policy_idx ON content.board USING btree (purpose) WHERE ((subject_id IS NULL) AND (realm_id IS NULL));
-
-
---
--- Name: board_one_realm_reviews_idx; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE UNIQUE INDEX board_one_realm_reviews_idx ON content.board USING btree (route, realm_id) WHERE ((realm_id IS NOT NULL) AND (purpose = 'reviews'::text) AND (subject_id IS NOT NULL));
-
-
---
--- Name: board_realm_page; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE INDEX board_realm_page ON content.board USING btree (route, realm_id, board_id DESC) WHERE ((realm_id IS NOT NULL) AND (subject_id IS NOT NULL));
-
-
---
--- Name: board_realm_publication_policy_idx; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE UNIQUE INDEX board_realm_publication_policy_idx ON content.board USING btree (route, realm_id, purpose) WHERE ((subject_id IS NULL) AND (realm_id IS NOT NULL));
+CREATE INDEX board_global_directory_purpose_page ON content.publication_policy USING btree (purpose, route, board_id) WHERE ((realm_id IS NULL) AND (visibility = 'published'::text));
 
 
 --
 -- Name: board_report_candidate_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_report_candidate_page_idx ON content.board_report_candidate USING btree (route, board_id, created_at DESC, report_id DESC) INCLUDE (report_route, target_kind, target_id);
+CREATE INDEX board_report_candidate_page_idx ON content.publication_report_candidate USING btree (route, board_id, created_at DESC, report_id DESC) INCLUDE (report_route, target_kind, target_id);
 
 
 --
 -- Name: board_slow_actor_key_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_slow_actor_key_idx ON content.board_slow_actor USING btree (actor_key, route, board_id);
+CREATE INDEX board_slow_actor_key_idx ON content.publication_slow_actor USING btree (actor_key, route, board_id);
 
 
 --
 -- Name: board_slow_actor_no_post_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_slow_actor_no_post_idx ON content.board_slow_actor USING btree (route, board_id, actor_key) WHERE (posted_at IS NULL);
+CREATE INDEX board_slow_actor_no_post_idx ON content.publication_slow_actor USING btree (route, board_id, actor_key) WHERE (posted_at IS NULL);
 
 
 --
 -- Name: board_slow_actor_retention_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_slow_actor_retention_idx ON content.board_slow_actor USING btree (posted_at, route, board_id, actor_key);
+CREATE INDEX board_slow_actor_retention_idx ON content.publication_slow_actor USING btree (posted_at, route, board_id, actor_key);
 
 
 --
 -- Name: board_slow_permit_actor_key_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_slow_permit_actor_key_idx ON content.board_slow_permit USING btree (actor_key, route, board_id, command_key);
+CREATE INDEX board_slow_permit_actor_key_idx ON content.publication_slow_permit USING btree (actor_key, route, board_id, command_key);
 
 
 --
 -- Name: board_slow_permit_one_active_actor_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE UNIQUE INDEX board_slow_permit_one_active_actor_idx ON content.board_slow_permit USING btree (route, board_id, actor_key) WHERE (state = ANY (ARRAY['reserved'::text, 'in_flight'::text, 'reconciling'::text]));
+CREATE UNIQUE INDEX board_slow_permit_one_active_actor_idx ON content.publication_slow_permit USING btree (route, board_id, actor_key) WHERE (state = ANY (ARRAY['reserved'::text, 'in_flight'::text, 'reconciling'::text]));
 
 
 --
 -- Name: board_slow_permit_recovery_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_slow_permit_recovery_idx ON content.board_slow_permit USING btree (updated_at, route, board_id, actor_key, command_key) WHERE (state = ANY (ARRAY['reserved'::text, 'in_flight'::text, 'reconciling'::text]));
+CREATE INDEX board_slow_permit_recovery_idx ON content.publication_slow_permit USING btree (updated_at, route, board_id, actor_key, command_key) WHERE (state = ANY (ARRAY['reserved'::text, 'in_flight'::text, 'reconciling'::text]));
 
 
 --
 -- Name: board_slow_permit_retention_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_slow_permit_retention_idx ON content.board_slow_permit USING btree (completed_at, route, board_id, actor_key, command_key) WHERE (state = ANY (ARRAY['complete'::text, 'cancelled'::text, 'pruning'::text]));
+CREATE INDEX board_slow_permit_retention_idx ON content.publication_slow_permit USING btree (completed_at, route, board_id, actor_key, command_key) WHERE (state = ANY (ARRAY['complete'::text, 'cancelled'::text, 'pruning'::text]));
 
 
 --
 -- Name: board_thread_active_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_thread_active_page_idx ON content.board_thread USING btree (route, board_id, active_rank DESC, thread_id);
+CREATE INDEX board_thread_active_page_idx ON content.publication_policy_thread USING btree (route, board_id, active_rank DESC, thread_id);
 
 
 --
 -- Name: board_thread_hot_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_thread_hot_page_idx ON content.board_thread USING btree (route, board_id, hot_rank DESC, thread_id);
+CREATE INDEX board_thread_hot_page_idx ON content.publication_policy_thread USING btree (route, board_id, hot_rank DESC, thread_id);
 
 
 --
 -- Name: board_thread_page_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_thread_page_idx ON content.board_thread USING btree (route, board_id, created_at, thread_id);
+CREATE INDEX board_thread_page_idx ON content.publication_policy_thread USING btree (route, board_id, created_at, thread_id);
 
 
 --
 -- Name: board_thread_pin_position_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE UNIQUE INDEX board_thread_pin_position_idx ON content.board_thread USING btree (route, board_id, pin_slot) INCLUDE (thread_id) WHERE (pin_slot IS NOT NULL);
+CREATE UNIQUE INDEX board_thread_pin_position_idx ON content.publication_policy_thread USING btree (route, board_id, pin_slot) INCLUDE (thread_id) WHERE (pin_slot IS NOT NULL);
 
 
 --
 -- Name: board_thread_rank_refresh_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_thread_rank_refresh_idx ON content.board_thread USING btree (route, rank_refreshed_at, board_id, thread_id) WHERE (active_rank <> (0)::double precision);
+CREATE INDEX board_thread_rank_refresh_idx ON content.publication_policy_thread USING btree (route, rank_refreshed_at, board_id, thread_id) WHERE (active_rank <> (0)::double precision);
 
 
 --
 -- Name: board_watch_account_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_watch_account_idx ON content.board_watch USING btree (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision) WHERE watching;
+CREATE INDEX board_watch_account_idx ON content.publication_watch USING btree (route, watcher_account_id, created_at, watch_id) INCLUDE (board_id, revision) WHERE watching;
 
 
 --
 -- Name: board_watch_fanout_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_watch_fanout_idx ON content.board_watch USING btree (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching;
+CREATE INDEX board_watch_fanout_idx ON content.publication_watch USING btree (board_id, created_at, watch_id) INCLUDE (route, watcher_account_id) WHERE watching;
 
 
 --
 -- Name: board_watch_notice_retention_due; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_watch_notice_retention_due ON content.board_watch_notice_work USING btree (published_at, route);
+CREATE INDEX board_watch_notice_retention_due ON content.publication_watch_notice_work USING btree (published_at, route);
 
 
 --
 -- Name: board_watch_notice_work_expire_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX board_watch_notice_work_expire_idx ON content.board_watch_notice_work USING btree (route, published_at, post_id);
+CREATE INDEX board_watch_notice_work_expire_idx ON content.publication_watch_notice_work USING btree (route, published_at, post_id);
 
 
 --
@@ -8820,7 +8791,7 @@ CREATE INDEX subject_thread_page_idx ON content.subject_thread USING btree (rout
 -- Name: thread_one_live_review_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE UNIQUE INDEX thread_one_live_review_idx ON content.thread USING btree (route, board_id, author_account_id, review_subject_id) WHERE ((kind = 'review'::text) AND review_live AND (availability = 'available'::text) AND (visibility <> 'taken_down'::text));
+CREATE UNIQUE INDEX thread_one_live_review_idx ON content.thread USING btree (route, publication_place_id, author_account_id, review_subject_id) WHERE ((kind = 'review'::text) AND review_live AND (availability = 'available'::text) AND (visibility <> 'taken_down'::text));
 
 
 --
@@ -8894,24 +8865,24 @@ CREATE TRIGGER authored_field_purge_immutable BEFORE DELETE OR UPDATE ON content
 
 
 --
--- Name: board board_identity; Type: TRIGGER; Schema: content; Owner: -
+-- Name: publication_policy board_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER board_identity BEFORE UPDATE ON content.board FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'board_id', 'realm_id', 'subject_id', 'created_at', 'purpose');
-
-
---
--- Name: board board_publication_authority; Type: TRIGGER; Schema: content; Owner: -
---
-
-CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.board FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+CREATE TRIGGER board_identity BEFORE UPDATE ON content.publication_policy FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'board_id', 'realm_id', 'subject_id', 'created_at', 'purpose');
 
 
 --
--- Name: board_thread board_thread_identity; Type: TRIGGER; Schema: content; Owner: -
+-- Name: publication_policy board_publication_authority; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER board_thread_identity BEFORE UPDATE ON content.board_thread FOR EACH ROW EXECUTE FUNCTION content.guard_board_thread();
+CREATE TRIGGER board_publication_authority AFTER INSERT OR DELETE OR UPDATE OF visibility, security_revision, realm_id ON content.publication_policy FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+
+--
+-- Name: publication_policy_thread board_thread_identity; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER board_thread_identity BEFORE UPDATE ON content.publication_policy_thread FOR EACH ROW EXECUTE FUNCTION content.guard_board_thread();
 
 
 --
@@ -9314,10 +9285,10 @@ CREATE TRIGGER moderation_decision_publication_authority AFTER INSERT OR DELETE 
 
 
 --
--- Name: board moderation_directory_registration; Type: TRIGGER; Schema: content; Owner: -
+-- Name: publication_policy moderation_directory_registration; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER moderation_directory_registration AFTER INSERT OR DELETE OR UPDATE ON content.board FOR EACH ROW EXECUTE FUNCTION content.register_moderation_directory_reference();
+CREATE TRIGGER moderation_directory_registration AFTER INSERT OR DELETE OR UPDATE ON content.publication_policy FOR EACH ROW EXECUTE FUNCTION content.register_moderation_directory_reference();
 
 
 --
@@ -9412,10 +9383,10 @@ CREATE TRIGGER report_immutable BEFORE DELETE OR UPDATE ON content.report FOR EA
 
 
 --
--- Name: board review_census_board_source; Type: TRIGGER; Schema: content; Owner: -
+-- Name: publication_policy review_census_board_source; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER review_census_board_source AFTER INSERT OR DELETE OR UPDATE OF route, board_id, realm_id, purpose, visibility, security_revision ON content.board FOR EACH ROW EXECUTE FUNCTION content.advance_review_census_source_frontier();
+CREATE TRIGGER review_census_board_source AFTER INSERT OR DELETE OR UPDATE OF route, board_id, realm_id, purpose, visibility, security_revision ON content.publication_policy FOR EACH ROW EXECUTE FUNCTION content.advance_review_census_source_frontier();
 
 
 --
@@ -9506,7 +9477,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread F
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'publication_audience_id');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id');
 
 
 --
@@ -9539,43 +9510,43 @@ ALTER TABLE ONLY content.authored_field_purge
 
 
 --
--- Name: board board_realm_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_policy board_realm_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board
+ALTER TABLE ONLY content.publication_policy
     ADD CONSTRAINT board_realm_fk FOREIGN KEY (route, realm_id) REFERENCES community.realm(route, realm_id);
 
 
 --
--- Name: board_slow_actor board_slow_actor_route_board_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_actor board_slow_actor_route_board_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_actor
-    ADD CONSTRAINT board_slow_actor_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.board(route, board_id) ON DELETE CASCADE;
-
-
---
--- Name: board_slow_mode board_slow_mode_route_board_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.board_slow_mode
-    ADD CONSTRAINT board_slow_mode_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.board(route, board_id) ON DELETE CASCADE;
+ALTER TABLE ONLY content.publication_slow_actor
+    ADD CONSTRAINT board_slow_actor_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.publication_policy(route, board_id) ON DELETE CASCADE;
 
 
 --
--- Name: board_slow_permit board_slow_permit_route_board_id_actor_key_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_mode board_slow_mode_route_board_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_permit
-    ADD CONSTRAINT board_slow_permit_route_board_id_actor_key_fkey FOREIGN KEY (route, board_id, actor_key) REFERENCES content.board_slow_actor(route, board_id, actor_key) ON DELETE CASCADE;
+ALTER TABLE ONLY content.publication_slow_mode
+    ADD CONSTRAINT board_slow_mode_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.publication_policy(route, board_id) ON DELETE CASCADE;
 
 
 --
--- Name: board_slow_permit board_slow_permit_route_board_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+-- Name: publication_slow_permit board_slow_permit_route_board_id_actor_key_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
 --
 
-ALTER TABLE ONLY content.board_slow_permit
-    ADD CONSTRAINT board_slow_permit_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.board(route, board_id) ON DELETE CASCADE;
+ALTER TABLE ONLY content.publication_slow_permit
+    ADD CONSTRAINT board_slow_permit_route_board_id_actor_key_fkey FOREIGN KEY (route, board_id, actor_key) REFERENCES content.publication_slow_actor(route, board_id, actor_key) ON DELETE CASCADE;
+
+
+--
+-- Name: publication_slow_permit board_slow_permit_route_board_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.publication_slow_permit
+    ADD CONSTRAINT board_slow_permit_route_board_id_fkey FOREIGN KEY (route, board_id) REFERENCES content.publication_policy(route, board_id) ON DELETE CASCADE;
 
 
 --

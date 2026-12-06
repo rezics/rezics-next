@@ -42,7 +42,6 @@ import {
   type MyRealmsPage,
   type ReaderOrigin,
   type ShelfPage,
-  type RealmBoard,
   type PublishedSubject,
   type SpacePageData,
 } from './space';
@@ -63,7 +62,6 @@ import {
 import { readRealmClaim, writeRealmClaim } from './realm-claim-native';
 import { validateRealmClaimInput, type RealmClaimInput } from './realm-claim';
 import { readSetupContextDirectory, setupContextDirectorySchema } from './setup-context-native';
-import { boardChoiceReadSchema, readNativeBoardChoices } from './setup-board-native';
 import { requestLanguages } from '../kernel/languages';
 import { reportVerificationConfig } from '../report/verification-config';
 import { rulesOpeningSchema } from './realm-rules-authoring/contract';
@@ -358,19 +356,6 @@ export const searchSpaceSetupContexts = createServerFn({ method: 'GET' })
     return withSetupReader(result, prepared.reader);
   });
 
-export const readSpaceSetupBoardChoices = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => v.parse(boardChoiceReadSchema, input))
-  .handler(async ({ data }) => {
-    const prepared = await setupReadPreparation();
-    const result = await readNativeBoardChoices(
-      kernelClient(data.locale),
-      prepared.authorization,
-      requestLanguages(data.locale),
-      data,
-    );
-    return withSetupReader(result, prepared.reader);
-  });
-
 export const changeSpaceSetup = createServerFn({ method: 'POST' })
   .validator((input: unknown) => v.parse(setupCommandSchema, input))
   .handler(async ({ data }) => commandSetup(kernelClient(), await setupCredential(), data));
@@ -388,19 +373,6 @@ function validatePublicationShelf(
   return { ...shelf, category: input.category };
 }
 
-export const readRealmBoards = createServerFn({ method: 'GET' })
-  .validator(validateShelf)
-  .handler(async ({ data }): Promise<ShelfPage<RealmBoard> & { readerOrigin: ReaderOrigin }> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    const request = getRequest();
-    const result = await loadRealmShelfPageWithOrigin(kernelClient(), request, env as Partial<SessionEnv>, {
-      ...data,
-      list: 'boards',
-      languages: requestLanguages(requestLocale(request) ?? 'en'),
-    });
-    return { ...result.value, readerOrigin: result.readerOrigin };
-  });
-
 export const readRealmPublications = createServerFn({ method: 'GET' })
   .validator(validatePublicationShelf)
   .handler(async ({ data }): Promise<ShelfPage<PublishedSubject> & { readerOrigin: ReaderOrigin }> => {
@@ -408,7 +380,6 @@ export const readRealmPublications = createServerFn({ method: 'GET' })
     const request = getRequest();
     const result = await loadRealmShelfPageWithOrigin(kernelClient(), request, env as Partial<SessionEnv>, {
       ...data,
-      list: 'publications',
       languages: requestLanguages(requestLocale(request) ?? 'en'),
     });
     if (result.value.kind !== 'page') return { ...result.value, readerOrigin: result.readerOrigin };

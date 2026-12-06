@@ -3,7 +3,7 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route, :kind::text AS 
 SELECT b.security_revision::text AS native_version, '0'::text AS source_version,
        NULL::uuid AS thread_id, b.board_id, b.realm_id, NULL::uuid AS space_id,
        NULL::text AS realm_epoch, b.visibility
-FROM content.board b CROSS JOIN input i
+FROM content.publication_policy b CROSS JOIN input i
 WHERE i.kind = 'board' AND b.route = i.route AND b.board_id = i.id AND b.realm_id IS NOT NULL
 UNION ALL
 SELECT t.security_revision::text, c.source_version::text, c.thread_id, c.board_id,

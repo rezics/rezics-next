@@ -1,5 +1,5 @@
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
-import { admittedBoardReturn } from '../board-navigation';
+import { admittedPublicationReturn } from '../publication-return';
 import type { ExactRevisionIdentity } from '../exact-revision';
 import type { HistoricalReaderSource } from '../historical-reader-provenance';
 
@@ -22,7 +22,7 @@ export type HistoryReturnTarget = {
   threadId: string;
   slug: string;
   threadCursor?: string;
-  boardReturn?: string;
+  placeReturn?: string;
   historyCursor?: string;
   readerId: number;
   pageGeneration: number;
@@ -32,7 +32,7 @@ type Origin = {
   threadId: string;
   slug: string;
   threadCursor?: string;
-  boardReturn?: string;
+  placeReturn?: string;
 };
 
 type Receipt = HistoryReturnTarget & {
@@ -90,13 +90,13 @@ function currentThreadOrigin(pathname: string, search: string, locale: string): 
   if (!threadId || !slug || threadId === '.' || threadId === '..' || slug === '.' || slug === '..') return undefined;
   const params = new URLSearchParams(search);
   const cursor = params.get('cursor');
-  const boardReturn = admittedBoardReturn(params.get('boardReturn'));
+  const placeReturn = admittedPublicationReturn(params.get('placeReturn'));
   if (cursor !== null && cursor.length > maxCursorLength) return undefined;
   return {
     threadId,
     slug,
     ...(cursor !== null ? { threadCursor: cursor } : {}),
-    ...(boardReturn ? { boardReturn } : {}),
+    ...(placeReturn ? { placeReturn } : {}),
   };
 }
 
@@ -219,7 +219,7 @@ function target(receipt: Receipt): HistoryReturnTarget {
     threadId: receipt.threadId,
     slug: receipt.slug,
     ...(receipt.threadCursor !== undefined ? { threadCursor: receipt.threadCursor } : {}),
-    ...(receipt.boardReturn ? { boardReturn: receipt.boardReturn } : {}),
+    ...(receipt.placeReturn ? { placeReturn: receipt.placeReturn } : {}),
     ...(receipt.historyCursor !== undefined ? { historyCursor: receipt.historyCursor } : {}),
     readerId: receipt.readerId,
     pageGeneration: receipt.pageGeneration,
@@ -273,14 +273,14 @@ export function historyReturnTargetCurrent(
     value.threadId === receipt.threadId &&
     value.slug === receipt.slug &&
     value.threadCursor === receipt.threadCursor &&
-    value.boardReturn === receipt.boardReturn &&
+    value.placeReturn === receipt.placeReturn &&
     value.historyCursor === receipt.historyCursor &&
     value.readerId === receipt.readerId &&
     value.pageGeneration === receipt.pageGeneration &&
     origin.threadId === value.threadId &&
     origin.slug === value.slug &&
     origin.threadCursor === value.threadCursor &&
-    origin.boardReturn === value.boardReturn &&
+    origin.placeReturn === value.placeReturn &&
     current(receipt, source, locale, credentialMode);
   if (!valid) retire(value.token);
   return valid;
@@ -301,7 +301,7 @@ export function markHistoryReturnCommand(
     receipt.threadId !== value.threadId ||
     receipt.slug !== value.slug ||
     receipt.threadCursor !== value.threadCursor ||
-    receipt.boardReturn !== value.boardReturn ||
+    receipt.placeReturn !== value.placeReturn ||
     receipt.historyCursor !== value.historyCursor ||
     receipt.readerId !== value.readerId ||
     receipt.pageGeneration !== value.pageGeneration ||
@@ -339,7 +339,7 @@ export function consumeHistoryReturnCommand(input: {
     origin.threadId !== receipt.threadId ||
     origin.slug !== receipt.slug ||
     origin.threadCursor !== receipt.threadCursor ||
-    origin.boardReturn !== receipt.boardReturn ||
+    origin.placeReturn !== receipt.placeReturn ||
     new URLSearchParams(input.search).get('post') !== receipt.postId ||
     !current(receipt, input.source, input.locale, input.credentialMode)
   ) {

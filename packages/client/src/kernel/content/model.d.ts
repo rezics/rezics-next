@@ -160,7 +160,6 @@ export type ThreadView = Readonly<{
     subjectIds: readonly ContentId[];
     boardId: BoardId;
     placeId: ContentId;
-    audienceId: ContentId | null;
     visibility: Visibility;
     securityRevision: SecurityRevision;
     availability: Availability;
@@ -185,22 +184,17 @@ export type BoardView = Readonly<{
 }>;
 export type BoardRecord = Omit<BoardView, 'community'>;
 export type ThreadInput = Readonly<{
+    placeId: ContentId;
     kind?: 'discussion' | 'review';
+    subjectId?: ContentId;
+    subjectIds?: readonly ContentId[];
     title: string;
     body: unknown;
     licence: string;
-    subjectIds: readonly ContentId[];
-    boardId: BoardId;
     visibility: 'published' | 'draft' | 'protected';
     voteCitation?: ReviewVoteCitation;
     voteCitations?: ReviewVoteCitation[];
     poll?: import('./community-poll-store.ts').CommunityPollInput;
-}>;
-export type PublicationThreadInput = Omit<ThreadInput, 'boardId' | 'subjectIds'> & Readonly<{
-    placeId: string;
-    subjectId?: ContentId;
-    subjectIds?: readonly ContentId[];
-    audienceId?: string;
 }>;
 export type PostInput = Readonly<{
     threadId: ThreadId;

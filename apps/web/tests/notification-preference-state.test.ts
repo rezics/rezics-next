@@ -23,7 +23,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const csrfToken = 'A'.repeat(22);
 const idempotencyKey = '123e4567-e89b-42d3-a456-426614174000';
 const reading = { spoilerLevel: 1, suitability: 'blur', version: 7, shelf: {} };
-const optional = { reply: true, mention: true, thread_watch: true, board_activity: true };
+const optional = { reply: true, mention: true, thread_watch: true, publication_activity: true };
 const page = settingsPreferencePage(optional, 7);
 const advice = {
   viewerState: 'current',
@@ -526,8 +526,8 @@ test('delayed original and recovery reads preserve local drafts, exact replay an
 
 test('notification Save and current-read deadlines preserve original intent and fence late results', async () => {
   const receiptNotifications = { ...optional, reply: false };
-  const currentNotifications = { ...receiptNotifications, board_activity: false };
-  const lateNotifications = { ...optional, reply: false, mention: false, board_activity: true };
+  const currentNotifications = { ...receiptNotifications, publication_activity: false };
+  const lateNotifications = { ...optional, reply: false, mention: false, publication_activity: true };
   const receiptPage = settingsPreferencePage(receiptNotifications, 8);
   const currentPage = settingsPreferencePage(currentNotifications, 9);
   const asSettingsPage = (notifications: NotificationPreferences, version: number): SettingsPage => ({
@@ -875,11 +875,11 @@ test('conflict returns the current page, prunes forbidden kinds and keeps a stil
 
 test('a conflicting reset previews catalogue defaults and waits for current reset advice', async () => {
   const current = { ...optional, mention: false };
-  const defaults = { ...optional, board_activity: false };
+  const defaults = { ...optional, publication_activity: false };
   const newer = settingsPreferencePage(current, 8);
   const resetAllowed: PreferencePage = {
     ...newer,
-    kinds: newer.kinds.map((kind) => (kind.kind === 'board_activity' ? { ...kind, default: false } : kind)),
+    kinds: newer.kinds.map((kind) => (kind.kind === 'publication_activity' ? { ...kind, default: false } : kind)),
   };
   const editOnly: PreferencePage = {
     ...resetAllowed,

@@ -322,9 +322,9 @@ function nativeSource(
     history: historySource(client, authorization, signal),
     directory: nativeModerationDirectory(client, authorization, signal),
     async boardReports(boardId, cursor, selection) {
-      const result = await client.audiences({ id: boardId }).reports.get({
+      const result = await client['publication-places']({ placeId: boardId }).reports.get({
         ...headers,
-        query: { ...selection, limit: WORKBENCH_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+        query: { ...selection, kind: 'discussion', limit: WORKBENCH_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
       });
       if (result.error) throw new WorkbenchReadFailure(listFailure(result.status, result.error.value));
       if (!result.data) throw new WorkbenchReadFailure('unavailable');
@@ -543,12 +543,12 @@ export async function readWorkbenchRelatedReports(
   const report = exact.reports[0];
   if (
     exact.state !== 'ready' ||
-    exact.inspection?.currentState !== 'available' ||
-    !Array.isArray(exact.relatedCases) ||
+    !('inspection' in exact) || exact.inspection?.currentState !== 'available' ||
+    !('relatedCases' in exact) || !Array.isArray(exact.relatedCases) ||
     report?.id !== anchor.id ||
     report.target.kind !== anchor.target.kind ||
     report.target.id !== anchor.target.id ||
-    (scope.kind === 'board' && exact.inspection.destination?.boardId !== scope.boardId)
+    (scope.kind === 'board' && exact.inspection.destination?.placeId !== scope.boardId)
   )
     return [];
 

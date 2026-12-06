@@ -5,7 +5,7 @@ import { validBoardPinId, validBoardPinRevision } from '../../threads/board-pins
 
 type NativeBoardRecent = NonNullable<
   Awaited<ReturnType<ReturnType<KernelClient['realms']>['home']['get']>>['data']
->['boards']['items'][number]['recent'];
+>['discussions'];
 
 export type RealmBoardRecentThread = {
   id: string;
@@ -33,13 +33,13 @@ function publicComments(
 /** Installed Home/shelf `recent`. A missing older callable, overflow, or mismatched target stays unavailable. */
 export function presentRealmBoardRecent(
   value: NativeBoardRecent | null | undefined,
-  boardId: string,
+  placeId: string,
 ): RealmBoardRecent {
   if (value == null || value.state === 'unavailable') return { state: 'unavailable' };
   if (value.threads.length > 3) return { state: 'unavailable' };
   const threads: RealmBoardRecentThread[] = [];
   for (const item of value.threads) {
-    if (item.target.boardId !== boardId || item.target.id !== item.thread.id) return { state: 'unavailable' };
+    if (item.thread.placeId !== placeId || item.target.id !== item.thread.id) return { state: 'unavailable' };
     const { firstPost, createdAt } = item.thread;
     const engagement =
       item.interaction?.target.kind === 'thread' && item.interaction.target.id === item.thread.id && item.actions

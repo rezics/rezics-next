@@ -8,7 +8,7 @@ import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { BoardModerationHeader } from '../board-moderation-header';
 import { ModerationReadNotice, ModerationReference } from '../presentation';
 import {
-  boardPublicationSignalsHref,
+  publicationSignalsHref,
   type PublicationSignal,
   type PublicationSignalsPage,
   type PublicationSignalState,
@@ -103,7 +103,7 @@ function SignalRow({
 }
 
 export function PublicationSignalsView({
-  boardId,
+  placeId,
   cursor,
   state = 'pending',
   page,
@@ -113,7 +113,7 @@ export function PublicationSignalsView({
   onRetry,
   onNavigate,
 }: {
-  boardId: string;
+  placeId: string;
   cursor?: string | undefined;
   state?: PublicationSignalState | undefined;
   page: PublicationSignalsPage;
@@ -134,7 +134,7 @@ export function PublicationSignalsView({
   };
   const ready = page.state === 'ready';
   const queue = ready ? page.queue : state;
-  const restartHref = localizeHref(boardPublicationSignalsHref(boardId, undefined, queue));
+  const restartHref = localizeHref(publicationSignalsHref(placeId, undefined, queue));
   const first = (
     <a
       className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
@@ -155,7 +155,7 @@ export function PublicationSignalsView({
   return (
     <section className="mx-auto grid w-full min-w-0 max-w-4xl gap-5">
       <BoardModerationHeader
-        boardId={boardId}
+        boardId={placeId}
         activeTab="signals"
         title={m.moderation_signals_title()}
         description={m.moderation_signals_intro()}
@@ -175,7 +175,7 @@ export function PublicationSignalsView({
                 <a
                   key={tab}
                   className={buttonVariants({ variant: 'outline', className })}
-                  href={localizeHref(boardPublicationSignalsHref(boardId, undefined, tab))}
+                  href={localizeHref(publicationSignalsHref(placeId, undefined, tab))}
                   onClick={guard}
                 >
                   {label}
@@ -212,7 +212,7 @@ export function PublicationSignalsView({
               {page.nextCursor ? (
                 <a
                   className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
-                  href={localizeHref(boardPublicationSignalsHref(boardId, page.nextCursor, queue))}
+                  href={localizeHref(publicationSignalsHref(placeId, page.nextCursor, queue))}
                   onClick={guard}
                 >
                   {m.threads_next_page()}

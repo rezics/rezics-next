@@ -165,7 +165,7 @@ test('mounted list and exact notice independently admit native actor avatars and
   await db.admin.query(
     `INSERT INTO content.notice(route,recipient_id,notice_id,kind,source_id,actor_id,thread_id,post_id,created_at)
      SELECT $1,$2,id,kind,$4,$5,$6,$4,now()+ordinality*interval '1 second'
-     FROM unnest($3::uuid[],ARRAY['reply','mention','thread_watch','board_activity']) WITH ORDINALITY AS n(id,kind,ordinality)`,
+     FROM unnest($3::uuid[],ARRAY['reply','mention','thread_watch','publication_activity']) WITH ORDINALITY AS n(id,kind,ordinality)`,
     [routeOf(fixture.accountId), fixture.accountId, ids, target.post, actor, target.thread],
   );
   try {

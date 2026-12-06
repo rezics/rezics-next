@@ -1,0 +1,404 @@
+import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
+import { SlowModePortProvider } from './slow-mode';
+import { admittedPublicationReturn } from './publication-return';
+import { realmReadingReturn } from '../community/realm-reading-return';
+import type { QueryClient } from '@tanstack/react-query';
+import { notFound } from '@tanstack/react-router';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { startThread } from './actions';
+import { threadLocation } from './thread-href';
+import { draftFetch, PostComposer } from './composer';
+import { ReviewFields } from './review-fields';
+import type { StartedThread, VoteCitation } from './post-writes';
+import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
+import type { PublicationScope } from './publication-scope';
+import { PageHeading } from '../shell/page-heading';
+import { canSubmitThread } from './review-policy';
+import { DiscussionSubjects } from './discussion-subjects';
+import { CommunityPollFields } from './community-poll-fields';
+import { pollInputFromDraft, type CommunityPollDraft, type CommunityPollInput } from './community-poll-draft';
+import {
+  compositionDestinationPanelKey,
+  createCompositionDestinationReader,
+  type CompositionDestinationProjection,
+} from './composition-destination';
+import { CompositionDestinationPanel } from './composition-destination-panel';
+import { AuthoringDepartureProvider } from './authoring-departure';
+import {
+  observeThreadCreationReader,
+  threadCreationReaderObservationMatches,
+  ThreadCreationLifetimeProvider,
+  threadCreationEditorKey,
+  threadCreationNavigationContext,
+  useThreadCreationLifetime,
+  type ThreadCreationReaderAdmission,
+} from './thread-creation-lifetime';
+
+export async function loadAdmittedThreadComposer<Page extends { readerSubject: string }>(
+  client: QueryClient,
+  read: (expectedReaderSubject: string) => Promise<Page>,
+): Promise<Page & { readerAdmission: ThreadCreationReaderAdmission }> {
+  const observation = observeThreadCreationReader(client);
+  if (!observation) throw notFound();
+  const page = await read(observation.subject);
+  if (!threadCreationReaderObservationMatches(client, observation, page.readerSubject)) throw notFound();
+  return { ...page, readerAdmission: { observation, actualSubject: page.readerSubject } };
+}
+
+type NewThreadCompositionProps = {
+  board: ThreadComposerDestination;
+  idempotencyKey: string;
+  readerAdmission: ThreadCreationReaderAdmission;
+  returnTo?: string;
+  presetSubject?: string;
+  presetSubjectTitle?: string;
+  publication: ThreadPublication;
+  publicationLabel?: string;
+  credentialMode?: 'anonymous' | 'session' | undefined;
+};
+
+export function NewThreadComposition(props: NewThreadCompositionProps) {
+  const subjectRoot = props.publication.subjectId;
+  const destination = JSON.stringify(props.publication);
+  const context = threadCreationEditorKey(destination, props.presetSubject, subjectRoot);
+  const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
+  if (editor.context !== context) {
+    // Search navigation can reuse loader data. A replacement must never borrow the retired intent's key.
+    setEditor({ context, key: crypto.randomUUID() });
+    return null;
+  }
+  return <NewThreadEditor key={editor.context} {...props} idempotencyKey={editor.key} subjectRoot={subjectRoot} />;
+}
+
+function NewThreadEditor({
+  board,
+  idempotencyKey,
+  readerAdmission,
+  returnTo,
+  presetSubject,
+  presetSubjectTitle,
+  subjectRoot,
+  publication,
+  publicationLabel,
+  credentialMode,
+}: NewThreadCompositionProps & { subjectRoot: string | undefined }) {
+  // Loader refreshes and display-hint changes keep the original draft and immutable command key.
+  const [origin] = useState(() => ({
+    label: publicationLabel ?? board.title,
+    placeId: board.id,
+    destination: JSON.stringify(publication),
+    purpose: board.purpose,
+    publication,
+    idempotencyKey,
+    presetSubject: presetSubject ?? null,
+    presetSubjectTitle: presetSubjectTitle ?? null,
+    subjectRoot,
+    returnTo,
+  }));
+  const visit = useThreadCreationLifetime(
+    {
+      boardId: origin.destination,
+      purpose: origin.purpose,
+      initialKey: origin.idempotencyKey,
+      ...(presetSubject ? { initialSubject: presetSubject } : {}),
+    },
+    readerAdmission,
+  );
+  const { lifetime, ticket, current, bound } = visit;
+  const slowModePort = usePublicationSlowMode(lifetime.accountId ?? '', publication.kind);
+  const slowModeSource = useMemo(() => {
+    const identity = board;
+    let admitted = false;
+    let retired = false;
+    return {
+      identity,
+      current: () => {
+        const isCurrent = board === identity && lifetime.isCurrent(ticket, false);
+        if (isCurrent) admitted = true;
+        else if (admitted) retired = true;
+        return isCurrent && !retired;
+      },
+    };
+  }, [board, lifetime, ticket]);
+  const [destinationReader] = useState(() => createCompositionDestinationReader());
+  const destinationBinding = useRef<{ boardId: string; projection: CompositionDestinationProjection } | null>(null);
+  const destination = current && bound && board.id === origin.placeId ? destinationReader.read(board) : undefined;
+  const visibleDestination = destination?.community.state === 'global' ? undefined : destination;
+  destinationBinding.current = destination ? { boardId: board.id, projection: destination } : null;
+  const destinationIsCurrent = useCallback(
+    (expected: CompositionDestinationProjection) => {
+      const active = destinationBinding.current;
+      return Boolean(
+        active?.projection === expected &&
+        active.boardId === origin.placeId &&
+        lifetime.isBound(ticket, false) &&
+        lifetime.isCurrent(ticket, false),
+      );
+    },
+    [lifetime, origin.placeId, ticket],
+  );
+  useLayoutEffect(() => {
+    if (!destination) destinationReader.clear();
+  }, [Boolean(destination), destinationReader]);
+  useLayoutEffect(() => () => destinationReader.clear(), [destinationReader]);
+  const [initiallyAdmitted] = useState(() => bound);
+  const review = origin.purpose === 'reviews';
+  const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
+  const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
+  const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
+  const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
+  const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
+  const lockedSubmissionContext = useRef({
+    active: false,
+    value: undefined as ThreadSubmissionContext | undefined,
+  });
+  const renderedSubmissionContext = useRef<ThreadSubmissionContext | undefined>(undefined);
+  const editable = lifetime.isEditable(ticket);
+  const searchScope = JSON.stringify([visit.scopeKey, lifetime.accountId, lifetime.csrfToken, visit.sessionRevision]);
+
+  const handleIntentLockChange = useCallback(
+    (locked: boolean) => {
+      if (!lifetime.isCurrent(ticket)) return;
+      lockedSubmissionContext.current = locked
+        ? { active: true, value: cloneSubmissionContext(renderedSubmissionContext.current) }
+        : { active: false, value: undefined };
+      lifetime.setIntentLocked(ticket, locked);
+    },
+    [lifetime, ticket],
+  );
+  const handleSubjectChange = useCallback(
+    (next: string | null) => {
+      if (!lifetime.isEditable(ticket)) return;
+      setSubjectId(next);
+      setVoteCitations([]);
+    },
+    [lifetime, ticket],
+  );
+  const handleVoteCitationChange = useCallback(
+    (next: VoteCitation[]) => {
+      if (lifetime.isEditable(ticket)) setVoteCitations(next);
+    },
+    [lifetime, ticket],
+  );
+  const { placeId, subjectId: primarySubject } = origin.publication;
+  const publicationScope = { placeId, ...(primarySubject ? { subjectId: primarySubject } : {}) };
+  const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
+    ? origin.publication.kind === 'review'
+      ? {
+          ...publicationScope,
+          kind: 'review',
+          subjectId: origin.publication.subjectId,
+          ...(voteCitations.length === 1
+            ? { voteCitation: voteCitations[0]! }
+            : voteCitations.length
+              ? { voteCitations }
+              : {}),
+        }
+      : {
+          ...publicationScope,
+          subjectIds: discussionSubjects.map(({ id }) => id),
+          ...(poll === null ? {} : { poll }),
+        }
+    : undefined;
+  renderedSubmissionContext.current = liveSubmissionContext;
+  const submissionContext = lockedSubmissionContext.current.active
+    ? lockedSubmissionContext.current.value
+    : liveSubmissionContext;
+
+  useLayoutEffect(() => {
+    const title = `${(bound ? origin.label : null) ?? m.thread_new_heading()} – REZICS`;
+    document.title = title;
+    document.head
+      .querySelectorAll<HTMLMetaElement>('meta[property="og:title"], meta[name="twitter:title"]')
+      .forEach((meta) => meta.setAttribute('content', title));
+  }, [bound, origin.label]);
+
+  if (!initiallyAdmitted) return <p role="status">{m.thread_authoring_session_changed()}</p>;
+
+  return (
+    <ThreadCreationLifetimeProvider lifetime={lifetime}>
+      <AuthoringDepartureProvider
+        navigationContext={threadCreationNavigationContext}
+        onNavigationLeave={lifetime.depart}
+      >
+        <article className="max-w-6xl space-y-8 text-foreground">
+          <header className="space-y-3">
+            {origin.returnTo ? (
+              <a
+                data-slot="thread-create-return"
+                className="text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                href={origin.returnTo}
+              >
+                {realmReadingReturn(origin.returnTo)
+                  ? m.realm_reading_return()
+                  : admittedPublicationReturn(origin.returnTo)
+                    ? m.board_directory_discussion()
+                    : m.library_subject_return_reader()}
+              </a>
+            ) : null}
+            {bound ? (
+              <p className="text-sm font-medium text-muted-foreground">{origin.label ?? m.threads_untitled()}</p>
+            ) : null}
+            <PageHeading>{review ? m.thread_review_write() : m.thread_new_heading()}</PageHeading>
+          </header>
+          <div
+            className={
+              visibleDestination ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]' : 'min-w-0'
+            }
+          >
+            {visibleDestination ? (
+              <aside className="min-w-0 lg:col-start-2 lg:row-start-1">
+                <CompositionDestinationPanel
+                  key={compositionDestinationPanelKey(visibleDestination)}
+                  destination={visibleDestination}
+                  isCurrent={destinationIsCurrent}
+                />
+              </aside>
+            ) : null}
+            <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1" inert={!editable}>
+              {bound && origin.subjectRoot && !review && (
+                <dl data-slot="discussion-root-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                  <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
+                  <dd className="font-semibold">{origin.presetSubjectTitle ?? m.subject_value_unlabelled()}</dd>
+                </dl>
+              )}
+              {bound ? (
+                review ? (
+                  <ReviewFields
+                    key={searchScope}
+                    {...(origin.presetSubject ? { initialSubjectId: origin.presetSubject } : {})}
+                    {...(origin.presetSubjectTitle ? { initialSubjectTitle: origin.presetSubjectTitle } : {})}
+                    onSubjectChange={handleSubjectChange}
+                    onVoteCitationsChange={handleVoteCitationChange}
+                    {...(board.realmId ? { realmId: board.realmId } : {})}
+                    disabled={!editable}
+                    fixedSubject
+                    searchScope={searchScope}
+                  />
+                ) : (
+                  <DiscussionSubjects
+                    key={searchScope}
+                    value={discussionSubjects}
+                    onValueChange={(items) => {
+                      if (lifetime.isEditable(ticket))
+                        setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
+                    }}
+                    {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
+                    disabled={!editable}
+                    searchScope={searchScope}
+                  />
+                )
+              ) : (
+                <p role="status">{m.thread_authoring_session_changed()}</p>
+              )}
+              {bound && !review ? (
+                <CommunityPollFields
+                  key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
+                  value={pollDraft}
+                  onChange={setPollDraft}
+                  disabled={!editable}
+                  isEditable={() => lifetime.isEditable(ticket)}
+                />
+              ) : null}
+              <SlowModePortProvider port={slowModePort}>
+                <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
+                  initialKey={origin.idempotencyKey}
+                  titleRequired
+                  allowEmptyBody={!review && poll !== null}
+                  canSubmit={
+                    current && canSubmitThread(origin.purpose, subjectId) && (pollDraft === null || poll !== null)
+                  }
+                  openingScope={publicationScope}
+                  openingImages={!review}
+                  slowModeScopeKey={JSON.stringify([
+                    'new-thread',
+                    origin.destination,
+                    origin.purpose,
+                    subjectId,
+                    getLocale(),
+                    credentialMode,
+                  ])}
+                  {...(credentialMode === undefined ? {} : { slowModeCredentialMode: credentialMode })}
+                  slowModeSource={slowModeSource}
+                  submissionContext={submissionContext}
+                  onIntentLockChange={handleIntentLockChange}
+                  onSubmit={async ({
+                    title,
+                    body,
+                    idempotencyKey: key,
+                    mediaIds,
+                    submissionContext: originalContext,
+                  }) => {
+                    if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
+                    const result = await startThread({
+                      data: {
+                        title,
+                        body,
+                        idempotencyKey: key,
+                        ...originalContext!,
+                        ...(mediaIds.length > 0 ? { mediaIds } : {}),
+                      },
+                      headers: { 'X-CSRF-Token': lifetime.csrfToken },
+                      fetch: draftFetch(body),
+                    });
+                    if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
+                    if (result.ok)
+                      document.cookie = `rezics_draft_key=${result.thread.id}.${key}; Path=/; Max-Age=120; SameSite=Lax`;
+                    return result.ok ? { ok: true as const, value: result.thread } : result;
+                  }}
+                  onSuccess={(thread) => {
+                    if (!lifetime.isCurrent(ticket)) return;
+                    window.location.assign(
+                      threadLocation(
+                        getLocale(),
+                        thread,
+                        undefined,
+                        undefined,
+                        undefined,
+                        origin.returnTo,
+                        undefined,
+                        origin.returnTo,
+                      ),
+                    );
+                  }}
+                />
+              </SlowModePortProvider>
+            </div>
+          </div>
+        </article>
+      </AuthoringDepartureProvider>
+    </ThreadCreationLifetimeProvider>
+  );
+}
+
+type ThreadSubmissionContext =
+  | (PublicationScope & {
+      kind: 'review';
+      subjectId: string;
+      voteCitation?: VoteCitation;
+      voteCitations?: VoteCitation[];
+    })
+  | (PublicationScope & {
+      subjectId?: string;
+      subjectIds: string[];
+      poll?: CommunityPollInput;
+    });
+
+function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
+  if (!context) return undefined;
+  if ('subjectIds' in context) {
+    const poll = context.poll;
+    return {
+      ...context,
+      subjectIds: [...context.subjectIds],
+      ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
+    };
+  }
+  return {
+    ...context,
+    ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
+    ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
+  };
+}

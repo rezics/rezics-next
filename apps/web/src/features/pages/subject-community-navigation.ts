@@ -63,46 +63,31 @@ export function communityRegionReturnTo(input: {
   return subjectCommunityVisitReturn(`${url.pathname}${url.search}${url.hash}`, input.locale);
 }
 
-export function communityBoardHref(locale: string, boardId: string, returnTo?: string): string {
-  const href = `/${encodeURIComponent(locale)}/audiences/${encodeURIComponent(boardId)}`;
-  return returnTo ? `${href}?${new URLSearchParams({ returnTo })}` : href;
-}
-
 export function subjectPublicationHref(input: {
   locale: string;
   placeId: string;
   subjectId: string;
   kind: 'discussion' | 'review';
-  audienceId?: string;
   returnTo?: string;
 }): string {
-  const { locale, subjectId, placeId, kind, audienceId, returnTo } = input;
+  const { locale, subjectId, placeId, kind, returnTo } = input;
   const href = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/publish/${encodeURIComponent(placeId)}/${kind}`;
   const query = new URLSearchParams();
-  if (audienceId) query.set('audienceId', audienceId);
   if (returnTo) query.set('returnTo', returnTo);
   return query.size > 0 ? `${href}?${query}` : href;
 }
 
-/** A mounted Subject region may be restored after publication in the same selected audience. */
+/** Restore the originating Subject reading window. */
 export function subjectPublicationReturn(
   value: unknown,
   subjectIds: readonly string[],
   locale?: string,
-  audienceId?: string | null,
 ) {
   const accepted = subjectCommunityVisitReturn(value, locale);
   if (!accepted) return;
   const url = new URL(accepted, 'https://rezics.invalid');
   const [, , area, subjectId] = url.pathname.split('/');
-  const selectedAudience = url.searchParams.get('board');
-  if (
-    area === 'subjects' &&
-    subjectId &&
-    subjectIds.includes(subjectId) &&
-    (selectedAudience === null || selectedAudience === audienceId)
-  )
-    return accepted;
+  if (area === 'subjects' && subjectId && subjectIds.includes(subjectId)) return accepted;
 }
 
 /** Every link preserves the regional request's original opaque frontier and surrounding route context. */

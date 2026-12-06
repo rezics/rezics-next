@@ -11,15 +11,14 @@ import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { kernelClient } from '../kernel/client';
 import { threadTitle } from './thread-href';
-import { loadBoardPageWithAuthors, loadThreadPageWithAuthors } from '../identity/page-loaders';
+import { loadThreadPageWithAuthors } from '../identity/page-loaders';
 import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
 import type { ThreadPost, ThreadSlugRedirect } from './thread-page';
 import { readAuthorRevisionVotes, readRevisionSubjects, type RevisionVotes } from './revision-provenance';
 import { loadPostHistoryPage, type PostHistoryReadData } from './post-history-read';
 import {
-  loadNewThreadPage,
+  loadDiscussionPublicationPage,
   loadSubjectPublicationPage,
-  type NewThreadPageResult,
   type SubjectPublicationInput,
   type SubjectPublicationPageResult,
 } from './new-thread-read';
@@ -37,19 +36,6 @@ import {
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type Thread = NonNullable<Awaited<ReturnType<ThreadResource['get']>>['data']>;
 export type { ThreadPost };
-
-export type BoardPageReaderOrigin =
-  | { kind: 'session'; subject: string; csrfFingerprint: string }
-  | { kind: 'anonymous' }
-  | { kind: 'unavailable' };
-
-export type BoardPageRead = {
-  page: Awaited<ReturnType<typeof loadBoardPageWithAuthors>> & {
-    reportVerification?: VerificationConfig;
-    canReviewReports?: boolean;
-  };
-  readerOrigin: BoardPageReaderOrigin;
-};
 
 export const readReplyParent = createServerFn({ method: 'GET' })
   .validator(validateReplyParentInput)
@@ -135,64 +121,15 @@ function checkRead<T>(result: { error?: unknown; status?: number; data?: T | nul
   return result.data as NonNullable<T>;
 }
 
-export const readBoardPage = createServerFn({ method: 'GET' })
-  .validator(validatePageInput)
-  .handler(async ({ data }): Promise<BoardPageRead> => {
+export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
+  .validator((input: { placeId: string; expectedReaderSubject: string }) => {
+    if (!input || !isPublicationScopeId(input.placeId)) throw notFound();
+    const reader = validateNewThreadPageInput({ id: input.placeId, expectedReaderSubject: input.expectedReaderSubject });
+    return { placeId: input.placeId, expectedReaderSubject: reader.expectedReaderSubject };
+  })
+  .handler(({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    const request = getRequest();
-    let authorization: string | null = null;
-    let preparationCompleted = data.credentialMode !== 'session';
-    if (data.credentialMode === 'session') {
-      try {
-        await prepareSession(request, env as Partial<SessionEnv>);
-        authorization = viewerCredential(request);
-        preparationCompleted = true;
-      } catch {
-        authorization = null;
-      }
-    }
-    const subject = data.credentialMode === 'session' && preparationCompleted ? sessionSubject(request) : undefined;
-    const csrfToken = data.credentialMode === 'session' && preparationCompleted ? requestCsrfToken(request) : null;
-    const readerOrigin: BoardPageReaderOrigin =
-      authorization === null
-        ? { kind: 'anonymous' }
-        : subject
-          ? { kind: 'session', subject, csrfFingerprint: await pageReadCsrfFingerprint(csrfToken) }
-          : { kind: 'unavailable' };
-    const client = kernelClient();
-    const page = await loadBoardPageWithAuthors(client, data, authorization);
-    const canReviewReports =
-      authorization !== null &&
-      readerOrigin.kind === 'session' &&
-      (
-        await readReportQueueTargets(
-          client,
-          authorization,
-          [{ kind: 'board', id: page.board.id }],
-          request.signal,
-        ).catch(() => [])
-      ).length === 1;
-    return {
-      page: {
-        ...page,
-        canReviewReports,
-        reportVerification: reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]),
-      },
-      readerOrigin,
-    };
-  });
-
-async function pageReadCsrfFingerprint(token: string | null): Promise<string> {
-  const value = token === null ? 'null\u0000' : `token\u0000${token}`;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-export const readNewThreadPage = createServerFn({ method: 'GET' })
-  .validator(validateNewThreadPageInput)
-  .handler(async ({ data }): Promise<NewThreadPageResult> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadNewThreadPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+    return loadDiscussionPublicationPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
@@ -202,7 +139,7 @@ export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
       !isPublicationScopeId(input.placeId) ||
       (input.kind !== 'discussion' && input.kind !== 'review') ||
       !isPublicationScopeId(input.subjectId) ||
-      ('audienceId' in input && !isPublicationScopeId(input.audienceId))
+      'audienceId' in input
     )
       throw notFound();
     const reader = validateNewThreadPageInput({
@@ -213,7 +150,6 @@ export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
       placeId: input.placeId,
       subjectId: input.subjectId,
       kind: input.kind,
-      ...(input.audienceId === undefined ? {} : { audienceId: input.audienceId }),
       expectedReaderSubject: reader.expectedReaderSubject,
     };
   })

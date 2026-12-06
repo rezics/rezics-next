@@ -1,4 +1,3 @@
-import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -28,7 +27,7 @@ import {
   type SlowModeRead,
 } from '../../threads/slow-mode/contract';
 
-type Target = { placeId: string; viewerId: string; kind?: 'discussion' | 'review'; audienceId?: string };
+type Target = { placeId: string; viewerId: string; kind?: 'discussion' | 'review' };
 type Request = Target &
   (
     | { operation: 'read-watch' | 'read-slow-mode' }
@@ -53,16 +52,12 @@ function record(value: unknown): value is Record<string, unknown> {
 function validateRequest(value: unknown): Request {
   if (!record(value) || !validBoardPinId(value.placeId) || !validBoardPinId(value.viewerId))
     throw new Error('Invalid publication control target');
-  if (
-    (value.kind !== undefined && value.kind !== 'discussion' && value.kind !== 'review') ||
-    (value.audienceId !== undefined && !validBoardPinId(value.audienceId))
-  )
-    throw new Error('Invalid publication audience');
+  if ((value.kind !== undefined && value.kind !== 'discussion' && value.kind !== 'review') || 'audienceId' in value)
+    throw new Error('Invalid publication policy kind');
   const target: Target = {
     placeId: value.placeId,
     viewerId: value.viewerId,
     ...(value.kind === undefined ? {} : { kind: value.kind }),
-    ...(value.audienceId === undefined ? {} : { audienceId: value.audienceId }),
   };
   const operation = value.operation;
   if (operation === 'read-watch' || operation === 'read-slow-mode') return { ...target, operation };
@@ -89,31 +84,11 @@ function validateRequest(value: unknown): Request {
   throw new Error('Invalid publication control request');
 }
 
-type NativeResponse = Promise<{ status: number; data?: unknown; error?: unknown }>;
 type Options = {
-  query: { kind: 'discussion' | 'review'; audienceId?: string };
-  headers: { authorization: string; 'idempotency-key'?: string };
+  query: { kind: 'discussion' | 'review' };
+  headers: { authorization: string };
   fetch: { cache: 'no-store' };
 };
-type PublicationControls = {
-  watch: {
-    get(options: Options): NativeResponse;
-    put(body: { watching: boolean; expectedRevision: number }, options: Options): NativeResponse;
-  };
-  'slow-mode': {
-    get(options: Options): NativeResponse;
-    put(body: { intervalSeconds: number }, options: Options): NativeResponse;
-  };
-  'pin-advice': { post(body: BoardPinAdviceInput, options: Options): NativeResponse };
-  pins(path: { threadId: string }): { put(body: { pinned: boolean }, options: Options): NativeResponse };
-};
-
-function publicationPlace(client: KernelClient, placeId: string) {
-  return (client as unknown as { 'publication-places'(path: { placeId: string }): PublicationControls })[
-    'publication-places'
-  ]({ placeId });
-}
-
 function failure(operation: Request['operation'], status: number): Result {
   const denied = [401, 403, 404, 410].includes(status);
   switch (operation) {
@@ -136,15 +111,17 @@ function failure(operation: Request['operation'], status: number): Result {
 }
 
 async function receiveControl(data: Request, authorization: string): Promise<Result> {
-  const place = publicationPlace(kernelClient(), data.placeId);
+  const place = kernelClient()['publication-places']({ placeId: data.placeId });
   const options: Options = {
-    query: { kind: data.kind ?? 'discussion', ...(data.audienceId ? { audienceId: data.audienceId } : {}) },
+    query: { kind: data.kind ?? 'discussion' },
     headers: {
       authorization,
       ...('key' in data ? { 'idempotency-key': JSON.stringify(data.key) } : {}),
     },
     fetch: { cache: 'no-store' },
   };
+  const commandOptions =
+    'key' in data ? { ...options, headers: { authorization, 'idempotency-key': JSON.stringify(data.key) } } : undefined;
   const operation = data.operation;
   switch (operation) {
     case 'read-watch': {
@@ -159,7 +136,7 @@ async function receiveControl(data: Request, authorization: string): Promise<Res
     case 'set-watch': {
       const result = await place.watch.put(
         { watching: data.watching, expectedRevision: data.expectedRevision },
-        options,
+        commandOptions!,
       );
       const body = result.data;
       if (
@@ -179,28 +156,35 @@ async function receiveControl(data: Request, authorization: string): Promise<Res
       return policy ? { operation, value: { kind: 'available', policy } } : failure(operation, result.status);
     }
     case 'set-slow-mode': {
-      const result = await place['slow-mode'].put({ intervalSeconds: data.intervalSeconds }, options);
+      const result = await place['slow-mode'].put({ intervalSeconds: data.intervalSeconds }, commandOptions!);
       const policy = result.status === 200 && !result.error ? parseSlowModePolicy(result.data) : undefined;
       return policy?.intervalSeconds === data.intervalSeconds
         ? { operation, value: { kind: 'applied', policy } }
         : failure(operation, result.status);
     }
     case 'pin-advice': {
-      const result = await place['pin-advice'].post(data.selection, options);
+      const result = await place['pin-advice'].post(
+        { ...data.selection, selected: [...data.selection.selected] },
+        options,
+      );
       const body = result.data;
       if (result.status !== 200 || result.error || !record(body)) return failure(operation, result.status);
-      const { placeId, ...value } = body;
+      let value: unknown = body;
+      if (body.state === 'ready' && body.placeId === data.placeId) {
+        const { placeId, ...item } = body;
+        value = { ...item, boardId: placeId };
+      }
       return {
         operation,
         value: receiveBoardPinAdvice(
           { ...data.selection, boardId: data.placeId, viewerId: data.viewerId, signal: AbortSignal.timeout(10_000) },
           result.status,
-          placeId === data.placeId ? { ...value, boardId: placeId } : body,
+          value,
         ),
       };
     }
     case 'set-pin': {
-      const result = await place.pins({ threadId: data.threadId }).put({ pinned: data.pinned }, options);
+      const result = await place.pins({ threadId: data.threadId }).put({ pinned: data.pinned }, commandOptions!);
       const body = result.data;
       if (result.status !== 200 || result.error || !record(body) || body.placeId !== data.placeId)
         return failure(operation, result.status);

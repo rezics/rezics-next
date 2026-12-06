@@ -13,8 +13,7 @@ import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import subjectExists from '../semantic/subject-exists.sql';
 import { tupleRoute } from './imported-contract.ts';
 import { readFences } from './source-fences.ts';
-import { mediaParentBoard, mediaParentChain, mediaParentSnapshot, type MediaParent } from './media-parent.ts';
-import readBoardParent from './read-media-parent-board.sql';
+import { mediaParentChain, mediaParentSnapshot, type MediaParent } from './media-parent.ts';
 import parent from './read-media-parent.sql';
 import readPostAuthor from './read-post-author.sql';
 import readThreadAuthor from './read-thread-author.sql';
@@ -107,7 +106,6 @@ function realmSignature(value: RealmView | RealmHeadRow): string {
           state: value.state,
           visibility: value.visibility,
           contextId: value.context_id,
-          boardSchemeId: value.board_scheme_id,
           headRevisionId: value.head_revision_id,
           createdAt: value.created_at,
           creator: value.creator,
@@ -125,7 +123,6 @@ function realmSignature(value: RealmView | RealmHeadRow): string {
     realm.state,
     realm.visibility,
     realm.contextId,
-    realm.boardSchemeId,
     realm.headRevisionId,
     new Date(realm.createdAt).toISOString(),
     realm.creator,
@@ -449,11 +446,8 @@ async function authorizeDownload(
     const chain = await snapshot(r, (client) => disclosureChain(client, initial));
     const authority = chain.at(-1);
     if (!authority?.publication_place_id) return null;
-    const boardId = authority.publication_audience_id;
-    const board = boardId ? await snapshot(route(boardId), (client) => mediaParentBoard(client, boardId)) : null;
     const placeId = authority.publication_place_id;
     const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
-    if (board && board.realm_id !== realmId) return null;
     const accessContext = {
       pool: dependencies.pool,
       deadline: context.deadline,
@@ -495,12 +489,8 @@ async function authorizeDownload(
                 author: row.visibility === 'draft' && actor.kind === 'account' && row.kind !== 'board',
               },
               async verify({ client }, reads) {
-                const currentRows = await reads.parent(async () =>
-                  row.kind === 'board'
-                    ? mediaParentBoard(client, row.id)
-                    : parent.run(client, { route: r, id: row.id, kind: row.kind }),
-                );
-                const current = Array.isArray(currentRows) ? currentRows[0] : currentRows;
+                const currentRows = await reads.parent(() => parent.run(client, { route: r, id: row.id, kind: row.kind }));
+                const current = currentRows[0];
                 if (
                   !current ||
                   signature(current) !== signature(row) ||
@@ -526,11 +516,10 @@ async function authorizeDownload(
         accessContext,
       );
     }
-    const boardCheck = board ? await prepare(board) : null;
     const checks: AccessCheck[] = [];
     for (const node of chain) checks.push(await prepare(node));
     const publiclyVisible =
-      !original && (!board || board.visibility === 'published') && chain.every((node) => node.visibility === 'published')
+      !original && chain.every((node) => node.visibility === 'published')
       && (realmId === null || realmInitial?.visibility === 'public');
     const resource = { route: r, id: mediaId };
     const mediaCheck = await accessCheck(
@@ -573,15 +562,6 @@ async function authorizeDownload(
       },
       accessContext,
     );
-    // The remote board is never read on a media/container transaction, including
-    // when it happens to live in the same partition. No nested pool checkouts.
-    if (boardId && boardCheck) {
-      const boardVisible = await snapshot(route(boardId), async (client) => {
-        const current = await readBoardParent.run(client, { route: route(boardId), id: boardId });
-        return current !== null && signature(current) === signature(board) && (await boardCheck(client));
-      });
-      if (!boardVisible) return null;
-    }
     const currentMedia = await snapshot(r, async (client) => {
       const current = await point(client, mediaId, slot);
       if (!current || !usable(current) || signature(current) !== signature(initial)) return null;

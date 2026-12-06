@@ -925,12 +925,6 @@ function DecisionVisit({
                     {context.threadTitle || m.threads_untitled()}
                   </a>
                 ) : null}
-                <a
-                  className="flex items-center underline underline-offset-4"
-                  href={localizeHref(`/audiences/${encodeURIComponent(context.boardId)}`)}
-                >
-                  {context.boardTitle || m.threads_untitled()}
-                </a>
               </div>
             ) : (
               <p className="text-sm leading-6 text-muted-foreground">

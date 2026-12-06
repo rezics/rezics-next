@@ -104,8 +104,7 @@ The pin and unpin consumer contract, native-order presentation and pending Conte
 
 ## Accepted answers
 
-Set `CONTENT_ACCEPTED_ANSWER_BOARD_ID` in the Kernel environment to the routed UUID of one authorized discussion
-Board, then start or restart Kernel with that setting. Use an isolated Board and distinct author, moderator and
+Set `CONTENT_ACCEPTED_ANSWER_PLACE_ID` in the Kernel environment to the routed UUID of Global or an authorized Realm, then start or restart Kernel with that setting. Use an isolated Board and distinct author, moderator and
 ordinary member accounts for qualification. The moderator needs current takedown authority at the Board's Realm
 or at the Global Board. The author needs current revise authority on their opening post. The website uses its
 usual Kernel connection and Auth registration from the mounted action catalogue. When changing an explicit

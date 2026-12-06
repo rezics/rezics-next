@@ -263,7 +263,7 @@ async function mountRouted(
     component: () => createElement('h1', null, 'Thread destination'),
   });
   const preferenceWrites: NotificationPatch[] = [];
-  const originalPreferences = { reply: true, mention: true, thread_watch: true, board_activity: true };
+  const originalPreferences = { reply: true, mention: true, thread_watch: true, publication_activity: true };
   const settingsRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/en/settings',
@@ -993,7 +993,7 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
         fromThread('other-thread', 'different'),
         fromThread('sibling', 'thread'),
         fromThread('private-outcome', 'thread', 'moderation_decision'),
-        fromThread('board-update', 'thread', 'board_activity'),
+        fromThread('board-update', 'thread', 'publication_activity'),
       ];
       return resolvedThreadPage(query.kind ? [] : rows, null, query);
     },

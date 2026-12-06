@@ -27,7 +27,7 @@ export type BoardSlowReceiptReference = Readonly<{
  * to recover uncertain delivery and close a permit after a process restart.
  */
 export declare function boardSlowAdmission(deps: ContentCommandDependencies, actor: Actor, context: RequestContext, threadRoute: number, receipt: BoardSlowReceiptReference): {
-    prepare(boardId: string, time: AuthoritativeTime): Promise<void>;
+    prepare(boardId: string, placeId: string, time: AuthoritativeTime): Promise<void>;
     claim(tx: CommandTransaction, time: AuthoritativeTime, details: Readonly<{
         targetPostId: string;
         revisionId: string;
@@ -38,7 +38,7 @@ export declare function boardSlowAdmission(deps: ContentCommandDependencies, act
     recoverLatest(): Promise<void>;
     assertAllowed(time: AuthoritativeTime): void;
 };
-export declare function setBoardSlowMode(deps: ContentCommandDependencies, actor: Actor, boardId: string, intervalSeconds: number, context: RequestContext, assertPolicyCurrent?: () => Promise<void>): Promise<CommandOutcome<{
+export declare function setBoardSlowMode(deps: ContentCommandDependencies, actor: Actor, boardId: string, placeId: string, intervalSeconds: number, context: RequestContext, assertPolicyCurrent?: () => Promise<void>): Promise<CommandOutcome<{
     intervalSeconds: number;
     retryAt: null;
     nextEligibleAt: null;
@@ -58,7 +58,7 @@ export type BoardSlowModeRead = Readonly<{
     retryAfterSeconds: number;
 }>;
 /** Caller must disclose the current board both before and after this bounded read. */
-export declare function readBoardSlowMode(deps: ContentCommandDependencies, actor: Actor, boardId: string, deadline: number): Promise<BoardSlowModeRead>;
+export declare function readBoardSlowMode(deps: ContentCommandDependencies, actor: Actor, boardId: string, placeId: string, deadline: number): Promise<BoardSlowModeRead>;
 /** One bounded recovery page; board and thread checkouts never overlap. */
 export declare function recoverBoardSlowModePage(pool: Pool, pageSize?: number, now?: Date, deadline?: number): Promise<number>;
 /** Erase one bounded pseudonymous actor page after fencing in-flight commands. */

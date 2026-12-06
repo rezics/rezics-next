@@ -52,11 +52,10 @@ export function createRealmSubjectScope(pool: Pool) {
         state: string;
         visibility: string;
         context_id: string;
-        board_scheme_id: string | null;
         head_revision_id: string;
         lifecycle_version: string;
       }>(
-        `SELECT space_id,state,visibility,context_id,board_scheme_id,head_revision_id,lifecycle_version::text
+        `SELECT space_id,state,visibility,context_id,head_revision_id,lifecycle_version::text
          FROM community.realm WHERE route=$1 AND realm_id=$2`,
         [route, realm],
       ),
@@ -82,7 +81,6 @@ export function createRealmSubjectScope(pool: Pool) {
       row.state,
       row.visibility,
       row.context_id,
-      row.board_scheme_id,
       row.head_revision_id,
       row.lifecycle_version,
       realmGeneration,

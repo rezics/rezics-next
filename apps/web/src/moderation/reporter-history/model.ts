@@ -62,7 +62,6 @@ function entry(value: unknown): ReporterHistoryEntry {
   const kind = target.kind;
   if (
     kind !== 'account' &&
-    kind !== 'board' &&
     kind !== 'thread' &&
     kind !== 'post' &&
     kind !== 'subject' &&

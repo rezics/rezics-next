@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -51,6 +52,9 @@ function GlobalDiscussions() {
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
+        <Link to="/discussions/new/$placeId" params={{ placeId: PAGE_GLOBAL_CONTEXT }} className={buttonVariants()}>
+          {m.board_start_thread()}
+        </Link>
         <nav aria-label={m.board_sort_label()} className="flex gap-1">
           {(['new', 'hot'] as const).map((option) => (
             <Link

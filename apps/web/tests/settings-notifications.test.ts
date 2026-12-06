@@ -37,7 +37,7 @@ let rejectNotifications = false;
 let delayNotifications = false;
 let stored: Stored;
 
-const catalogue = { reply: true, mention: true, thread_watch: true, board_activity: true };
+const catalogue = { reply: true, mention: true, thread_watch: true, publication_activity: true };
 const notificationsPath = '/en/settings#notifications';
 const preferenceGets = () =>
   calls.filter((call) => call.method === 'GET' && call.path === '/v1/accounts/alice/preferences');

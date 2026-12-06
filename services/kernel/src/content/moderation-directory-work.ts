@@ -1,10 +1,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { WorkContext } from '../work/registry.ts';
 import { WORK_APPLICATION } from '../work/client.ts';
-import {
-  createModerationDirectoryProjectionEffect,
-  maintainModerationDirectoryPage,
-} from './moderation-directory-projection.ts';
+import { maintainModerationDirectoryPage } from './moderation-directory-projection.ts';
 
 export const MODERATION_DIRECTORY_WORKFLOW = 'content.moderation-directory.install';
 
@@ -28,7 +25,6 @@ export function registerModerationDirectoryWork(context: WorkContext): void {
     },
     { name: MODERATION_DIRECTORY_WORKFLOW },
   );
-  context.addEffects([createModerationDirectoryProjectionEffect(context.pool)]);
   context.addService(async () => {
     await context.client.enqueue({
       applicationName: WORK_APPLICATION,

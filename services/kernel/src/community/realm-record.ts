@@ -30,7 +30,6 @@ export function realmRecord(row: RealmRow): RealmView {
     state: row.state,
     visibility: row.visibility,
     contextId: row.context_id,
-    boardSchemeId: row.board_scheme_id,
     headRevisionId: row.head_revision_id,
     createdAt: new Date(row.created_at).toISOString(),
     creator: row.creator,

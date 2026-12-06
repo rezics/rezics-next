@@ -1,3 +1,4 @@
+import { publicationReturnForPlace } from '../../threads/publication-return';
 import { ThreadPublicationPin } from '../../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../../favorites/entry';
@@ -59,7 +60,7 @@ import {
   threadSearch,
   threadTitle,
 } from '../../threads/thread-href';
-import { BoardContext } from '../../threads/thread-context';
+import { PublicationContext } from '../../threads/thread-context';
 import { ThreadSubjects } from '../../threads/thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from '../../threads/thread-reading';
 import {
@@ -73,12 +74,6 @@ import { ClosedErrorPage } from '../../shell/closed';
 import { isThreadPageCursorError } from '../../threads/thread-page-errors';
 import { ThreadPageError } from '../../threads/thread-page-error';
 import { ThreadWatch } from '../../threads/thread-watch';
-import {
-  admittedBoardReturn,
-  boardReturnMatches,
-  boardReturnRestart,
-  boardPreparedSearch,
-} from '../../threads/board-navigation';
 import { PageHeading } from '../../shell/page-heading';
 import { AuthoringDepartureProvider } from '../../threads/authoring-departure';
 import {
@@ -137,7 +132,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
             ...(deps.historyReturn ? { token: deps.historyReturn } : {}),
             ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
           },
-          deps.boardReturn,
+          deps.placeReturn,
           deps.pollReturn,
           deps.subjectReturn,
         );
@@ -163,7 +158,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
             ...(deps.historyReturn ? { token: deps.historyReturn } : {}),
             ...(deps.historyRevision ? { revisionId: deps.historyRevision } : {}),
           },
-          deps.boardReturn,
+          deps.placeReturn,
           deps.pollReturn,
           deps.subjectReturn,
         );
@@ -196,14 +191,14 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
   component: ThreadPage,
   errorComponent: (props) => {
     const { id } = Route.useParams();
-    const { boardReturn } = Route.useSearch();
+    const { placeReturn } = Route.useSearch();
     if (
       props.error instanceof ThreadPageCallerRetired ||
       (props.error instanceof Error && props.error.name === 'CancelledError')
     )
       return <ThreadPage />;
     return isThreadPageCursorError(props.error) ? (
-      <ThreadPageError threadId={id} boardReturn={boardReturn} />
+      <ThreadPageError threadId={id} placeReturn={placeReturn} />
     ) : (
       <ClosedErrorPage {...props} />
     );
@@ -214,41 +209,33 @@ export function ThreadReadingHeader({
   page,
   title,
   watch,
-  boardReturn,
+  placeReturn,
   publicationReturn,
-  boardReturnCurrent = true,
+  publicationReturnCurrent = true,
   isCurrent,
 }: {
   page: ThreadReadingPage;
   title: string | null;
   watch?: ReactNode;
-  boardReturn?: string | undefined;
+  placeReturn?: string | undefined;
   publicationReturn?: string | undefined;
-  boardReturnCurrent?: boolean;
+  publicationReturnCurrent?: boolean;
   isCurrent?: () => boolean;
 }) {
   const publication = page.publicationPlace;
-  const audience = publication?.audienceId;
-  const board = !publication || (audience && page.board?.id === audience) ? page.board : undefined;
-  const origin = board || !publication ? admittedBoardReturn(boardReturn) : undefined;
-  const currentOrigin = origin && boardReturnCurrent && boardReturnMatches(origin, board?.id, getLocale());
-  const subjectReturn = boardReturnCurrent
-    ? (subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), audience) ??
-      (currentOrigin ? boardPreparedSearch({ href: origin }, getLocale()).returnTo : undefined))
+  const subjectReturn = publicationReturnCurrent
+    ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale())
     : undefined;
-  const restart = origin ? boardReturnRestart(origin) : undefined;
   return (
     <header
       data-slot="conversation-header"
       className="min-h-8 min-w-0 scroll-mt-24 space-y-5 px-1 [overflow-wrap:anywhere]"
     >
       <div data-slot="conversation-navigation" className="min-w-0 space-y-1">
-        <BoardContext
+        <PublicationContext
           realm={page.realm}
-          board={board}
           global={publication?.kind === 'global'}
-          audience={Boolean(audience)}
-          boardReturn={currentOrigin ? origin : undefined}
+          returnHref={publicationReturnCurrent && publication ? publicationReturnForPlace(placeReturn, publication.id, getLocale()) : undefined}
           prominent
         />
         {subjectReturn ? (
@@ -259,23 +246,6 @@ export function ThreadReadingHeader({
           >
             {m.subject_connections_return()}
           </a>
-        ) : null}
-        {currentOrigin ? (
-          <a
-            href={origin}
-            className="inline-flex max-w-full items-center rounded-sm px-2 py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {m.board_reading_return()}
-          </a>
-        ) : origin ? (
-          <div role="status" className="space-y-2 text-sm">
-            <p>{m.board_reading_return_unavailable()}</p>
-            {restart ? (
-              <a href={restart} className="underline underline-offset-4">
-                {m.board_reading_restart()}
-              </a>
-            ) : null}
-          </div>
         ) : null}
       </div>
       <div data-slot="conversation-identity" className="min-w-0 space-y-3">
@@ -292,18 +262,17 @@ export function ThreadReadingHeader({
           {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
             <FavoriteButton />
           ) : null}
-          {boardReturnCurrent && publication && page.thread.firstPost.availability === 'available' ? (
+          {publicationReturnCurrent && publication && page.thread.firstPost.availability === 'available' ? (
             <ThreadPublicationPin
               placeId={publication.id}
               kind={page.thread.kind}
-              {...(audience ? { audienceId: audience } : {})}
               threadId={page.thread.id}
               sourceRevisionId={page.thread.firstPost.revisionId}
               title={title ?? m.threads_untitled()}
               {...(isCurrent ? { isCurrent } : {})}
             />
           ) : null}
-          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} boardReturn={origin} />
+          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={placeReturn} />
         </div>
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3">
@@ -313,7 +282,7 @@ export function ThreadReadingHeader({
           thread={page.thread}
           posts={page.posts.posts}
           cursor={page.composed?.query.cursor}
-          boardReturn={boardReturn}
+          placeReturn={placeReturn}
           locale={getLocale()}
         />
       </div>
@@ -361,7 +330,7 @@ function ThreadPage() {
   const id = Route.useParams().id;
   const slug = Route.useParams().slug;
   const search = threadSearch(Route.useSearch());
-  const { cursor, post, boardReturn, pollReturn } = search;
+  const { cursor, post, placeReturn, pollReturn } = search;
   const locale = getLocale();
   const resume = threadLocation(
     locale,
@@ -372,7 +341,7 @@ function ThreadPage() {
       ...(search.historyReturn ? { token: search.historyReturn } : {}),
       ...(search.historyRevision ? { revisionId: search.historyRevision } : {}),
     },
-    boardReturn,
+    placeReturn,
     pollReturn,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
@@ -677,7 +646,7 @@ function ThreadPage() {
           ...(search.historyReturn ? { token: search.historyReturn } : {}),
           ...(search.historyRevision ? { revisionId: search.historyRevision } : {}),
         },
-        boardReturn,
+        placeReturn,
         pollReturn,
         search.subjectReturn,
       );
@@ -788,10 +757,10 @@ function ThreadPage() {
               <ThreadReadingHeader
                 page={visiblePage}
                 title={title}
-                boardReturn={boardReturn}
+                placeReturn={placeReturn}
                 publicationReturn={search.subjectReturn}
                 isCurrent={isCallbackCurrent}
-                boardReturnCurrent={!currentPageUnavailable}
+                publicationReturnCurrent={!currentPageUnavailable}
                 watch={
                   <ThreadWatch
                     key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
@@ -1092,7 +1061,7 @@ export function ThreadReadingPost({
     undefined,
     target.kind === 'post' ? post.id : undefined,
     undefined,
-    threadSearch(Object.fromEntries(historyOrigin.searchParams)).boardReturn,
+    threadSearch(Object.fromEntries(historyOrigin.searchParams)).placeReturn,
   );
   const replyShareTitle = target.kind === 'post' ? threadTitle : undefined;
   const replyShareHref =

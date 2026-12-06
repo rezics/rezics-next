@@ -39,7 +39,7 @@ LEFT JOIN LATERAL (
   UNION ALL
   SELECT 'board', b.board_id, NULL::uuid, NULL::uuid, NULL::uuid,
          b.visibility, b.security_revision::text, 'available'
-  FROM content.board b
+  FROM content.publication_policy b
   WHERE i.kind = 'board' AND b.route = i.route AND b.board_id = i.id
 ) a ON true
 WHERE m.media_id IS NOT NULL OR a.id IS NOT NULL;

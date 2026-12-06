@@ -37,7 +37,6 @@ const takedown = 'com.rezics.content.moderation.takedown.v1';
 const restored = 'com.rezics.content.moderation.restored.v1';
 const revisionRestricted = 'com.rezics.content.moderation.revision-restricted.v1';
 const revisionRestored = 'com.rezics.content.moderation.revision-restored.v1';
-const boardCreated = 'com.rezics.content.board.created.v1';
 const realmDiscoveryChanged = 'com.rezics.community.realm-discovery.changed.v1';
 const contentSourceTypes = [
   threadCreated,
@@ -50,14 +49,12 @@ const contentSourceTypes = [
   restored,
   revisionRestricted,
   revisionRestored,
-  boardCreated,
 ] as const;
 const communitySourceTypes = [
   'com.rezics.community.realm.created.v1',
   'com.rezics.community.realm.updated.v1',
   'com.rezics.community.realm.removed.v1',
   'com.rezics.community.realm.restored.v1',
-  'com.rezics.community.realm.board-scheme.v1',
   realmDiscoveryChanged,
   'com.rezics.community.space.created.v1',
   'com.rezics.community.space.updated.v1',
@@ -162,7 +159,6 @@ function sourceId(event: CloudEvent, data: Record<string, unknown>): string {
     event.type === revisionRestored
   )
     return String(data.targetId);
-  if (event.type === boardCreated) return String(data.boardId);
   const id = data.realmId ?? data.spaceId ?? data.id;
   if (typeof id !== 'string') throw new TypeError('Realm Subject source event has no native subject');
   return id;
@@ -321,7 +317,7 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
   const boardRoute = realmSubjectRoute(row.board);
   const board = await realmSubjectHome(pool, boardRoute, deadline, false, async (client) =>
     client.query<{ realm: string | null; visibility: string; purpose: string }>(
-      `SELECT realm_id AS realm,visibility,purpose FROM content.board WHERE route=$1 AND board_id=$2`,
+      `SELECT realm_id AS realm,visibility,purpose FROM content.publication_policy WHERE route=$1 AND board_id=$2`,
       [boardRoute, row.board],
     ),
   );
@@ -429,19 +425,6 @@ export function createRealmSubjectLifecycle(input: {
         deadline,
       );
     };
-    if (event.type === boardCreated || (event.type === takedown && data.targetKind === 'board')) {
-      const boardId = String(event.type === boardCreated ? data.boardId : data.targetId);
-      const route = realmSubjectRoute(boardId);
-      const board = await realmSubjectHome(pool, route, deadline, false, async (client) =>
-        client.query<{ realm: string | null }>(
-          `SELECT realm_id AS realm FROM content.board WHERE route=$1 AND board_id=$2`,
-          [route, boardId],
-        ),
-      );
-      const realm = board.rows[0]?.realm ?? (event.type === boardCreated ? (data.realmId as string | null) : null);
-      if (realm) await change('realm-board-set', realm);
-      return;
-    }
     if (event.type === realmDiscoveryChanged || event.type.startsWith('com.rezics.community.realm.')) {
       await change('realm', data.realmId ?? data.id);
       return;

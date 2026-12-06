@@ -1,3 +1,4 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -55,7 +56,7 @@ export type ReactionRelayBase = {
   readonly mainTarget: CreatedRealmTarget;
   call(method: string, path: string, options?: CallOptions): Promise<CallResult>;
   command<T = Record<string, any>>(method: string, path: string, body: unknown, options?: CommandOptions): Promise<T>;
-  createThread(boardId: string, title: string, visibility?: 'published' | 'draft'): Promise<ReactionTarget>;
+  createThread(boardId: string, title: string, visibility?: 'published' | 'draft' | 'protected'): Promise<ReactionTarget>;
   createRealmTarget(
     title: string,
     visibility: 'public' | 'protected',
@@ -190,11 +191,14 @@ export async function createReactionRelayBase(
     });
     const conceptId = asString(concept.subject?.id, 'Concept id');
 
+    const publicationPlaces = new Map<string, string>();
     const createThread = async (
       boardId: string,
       title: string,
-      visibility: 'published' | 'draft' = 'published',
+      visibility: 'published' | 'draft' | 'protected' = 'published',
     ): Promise<ReactionTarget> => {
+      const placeId = publicationPlaces.get(boardId);
+      if (!placeId) throw new Error('A test thread requires its admitted publication place');
       let key = idempotencyKey();
       let target = threadTarget(system.routeKey, author.accountId, key);
       const actorRoutes = new Set([routeOf(author.accountId), routeOf(other.accountId)]);
@@ -218,7 +222,7 @@ export async function createReactionRelayBase(
           body: fromPlainText(`${title} first post`),
           licence: 'CC0-1.0',
           subjectIds: [],
-          boardId,
+          placeId,
           visibility,
         },
         { key },
@@ -242,7 +246,7 @@ export async function createReactionRelayBase(
     const createRealmTarget = async (
       title: string,
       visibility: 'public' | 'protected',
-      boardVisibility: 'published' | 'protected' = 'published',
+      threadVisibility: 'published' | 'protected' = 'published',
     ): Promise<CreatedRealmTarget> => {
       const space = await command<{ space: { spaceId: string } }>('POST', '/v1/spaces', {
         title: `${title} space`,
@@ -256,20 +260,10 @@ export async function createReactionRelayBase(
         contextId: GLOBAL_CONTEXT,
       });
       const realmId = asString(realm.realm?.realmId, 'Realm id');
-      const headRevisionId = asString(realm.realm?.headRevisionId, 'Realm revision id');
-      await command(
-        'PUT',
-        `/v1/realms/${realmId}/boardScheme`,
-        { schemeId },
-        { headers: { 'if-match': JSON.stringify(headRevisionId) }, expectedStatus: 200 },
-      );
-      const board = await command<{ board: { id: string } }>('POST', `/v1/realms/${realmId}/audiences`, {
-        conceptId,
-        title: `${title} board`,
-        visibility: boardVisibility,
-      });
-      const boardId = asString(board.board?.id, 'Realm board id');
-      const target = await createThread(boardId, `${title} thread`);
+      const boardId = await readPublicationPolicy(pool, { placeId: realmId, kind: 'discussion' }, Date.now() + 5_000);
+      if (!boardId) throw new Error('Realm did not establish a discussion publication policy');
+      publicationPlaces.set(boardId, realmId);
+      const target = await createThread(boardId, `${title} thread`, threadVisibility);
       return { ...target, realmId };
     };
 

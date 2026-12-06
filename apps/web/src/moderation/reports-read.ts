@@ -134,7 +134,7 @@ export type Report = {
 };
 type ReportRecord = Omit<Report, 'target'> & { target: { kind: string; id: string } };
 export type ReportPage = { reports: Report[]; next: string | null };
-type NativeReportList = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['audiences']>['reports']['get']>>['data']>;
+type NativeReportList = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['publication-places']>['reports']['get']>>['data']>;
 type ReportSourcePage = { reports: readonly ReportRecord[]; next: string | null };
 export type ReportReadSource = {
   boardReports: (id: string, cursor?: string, selection?: ReportSelection) => Promise<ReportSourcePage>;
@@ -164,7 +164,7 @@ export type ResolvedReportTarget = { key: string; kind: Report['target']['kind']
 export type ReportInspectionRead = Readonly<{
   currentState: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable';
   reportedRevisionState: 'available' | 'taken-down' | 'erased' | 'withheld' | 'unavailable' | null;
-  destination: Readonly<{ boardId: string; threadId?: string; realmId?: string }> | null;
+  destination: Readonly<{ placeId: string; threadId: string }> | null;
   canDismiss: boolean;
   canTakeDown: boolean;
 }>;
@@ -346,7 +346,8 @@ export async function readModerationReportPage(
         !inspected ||
         (data.container
           ? !reportTargetsContainer(inspected.report, data.container)
-          : inspected.report.target.kind === 'space' || inspected.report.target.kind === 'realm')
+          : inspected.report.target.kind === 'space' || inspected.report.target.kind === 'realm' ||
+            (inspected.inspection.destination !== null && inspected.inspection.destination.placeId !== data.boardId))
       ) {
         return {
           reports: [],
@@ -373,9 +374,9 @@ export async function readModerationReportPage(
     const page = await readModerationReports(
       {
         boardReports: async (id, cursor, selection) => {
-          const result = await client.audiences({ id }).reports.get({
+          const result = await client['publication-places']({ placeId: id }).reports.get({
             ...headers,
-            query: { ...selection, limit: MODERATION_REPORTS_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+            query: { ...selection, kind: 'discussion', limit: MODERATION_REPORTS_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
           });
           return reportResult(result);
         },
@@ -406,10 +407,7 @@ export async function readModerationReportPage(
         const result = await client.threads({ id }).get(headers);
         return result.error ? null : ((result.data as ReportTargetValue | null | undefined) ?? null);
       },
-      board: async (id) => {
-        const result = await client.audiences({ id }).get(headers);
-        return result.error ? null : ((result.data as ReportTargetValue | null | undefined) ?? null);
-      },
+      board: async () => null,
     });
     const revisions = await resolveReportedRevisions(page.reports, async (postId, revisionId) => {
       const result = await nativeClient.posts({ id: postId }).revisions({ revisionId }).get(headers);

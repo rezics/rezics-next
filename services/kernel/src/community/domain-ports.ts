@@ -59,7 +59,6 @@ export type CommunityDomainPorts = Readonly<{
   readViewerActions: typeof import('../access/viewer-actions.ts').readViewerActions;
   platformRootAnchor: typeof import('../commerce/catalogue.ts').platformRootAnchor;
   createRealmPublicationPolicies: typeof import('../content/realm-discussion-destination.ts').createRealmPublicationPolicies;
-  listRealmBoards: typeof import('../content/boards.ts').listRealmBoards;
   prepareRealmRulesSelection: typeof import('../content/community-presentation-rules.ts').prepareRealmRulesSelection;
   rulesKey: typeof import('../content/community-presentation-rules.ts').rulesKey;
   readCommunityPresentations: typeof import('../content/community-presentation.ts').readCommunityPresentations;
@@ -73,8 +72,7 @@ export type CommunityDomainPorts = Readonly<{
   readExactPublishedRulesForAuthoring: typeof import('../content/reads.ts').readExactPublishedRulesForAuthoring;
   readBoardPageActionEvidence: typeof import('../content/reads.ts').readBoardPageActionEvidence;
   readExactPublishedRules: typeof import('../content/reads.ts').readExactPublishedRules;
-  createRealmHomeBoardObservationReader: typeof import('../content/realm-board-home.ts').createRealmHomeBoardObservationReader;
-  realmHomeBoardResponse: typeof import('../content/realm-board-home.ts').realmHomeBoardResponse;
+  createRealmHomeDiscussionObservationReader: typeof import('../content/realm-discussion-home.ts').createRealmHomeDiscussionObservationReader;
   exactRealmPresentationImage: typeof import('../content/realm-media.ts').exactRealmPresentationImage;
   readRealmPresentationImages: typeof import('../content/realm-media.ts').readRealmPresentationImages;
   claimRealmPresentationMedia: typeof import('../content/realm-media.ts').claimRealmPresentationMedia;
@@ -147,7 +145,6 @@ export let grantGroupRole: CommunityDomainPorts['grantGroupRole'];
 export let readViewerActions: CommunityDomainPorts['readViewerActions'];
 export let platformRootAnchor: CommunityDomainPorts['platformRootAnchor'];
 export let createRealmPublicationPolicies: CommunityDomainPorts['createRealmPublicationPolicies'];
-export let listRealmBoards: CommunityDomainPorts['listRealmBoards'];
 export let prepareRealmRulesSelection: CommunityDomainPorts['prepareRealmRulesSelection'];
 export let rulesKey: CommunityDomainPorts['rulesKey'];
 export let readCommunityPresentations: CommunityDomainPorts['readCommunityPresentations'];
@@ -161,8 +158,7 @@ export let ContentNotFoundError: CommunityDomainPorts['ContentNotFoundError'];
 export let readExactPublishedRulesForAuthoring: CommunityDomainPorts['readExactPublishedRulesForAuthoring'];
 export let readBoardPageActionEvidence: CommunityDomainPorts['readBoardPageActionEvidence'];
 export let readExactPublishedRules: CommunityDomainPorts['readExactPublishedRules'];
-export let createRealmHomeBoardObservationReader: CommunityDomainPorts['createRealmHomeBoardObservationReader'];
-export let realmHomeBoardResponse: CommunityDomainPorts['realmHomeBoardResponse'];
+export let createRealmHomeDiscussionObservationReader: CommunityDomainPorts['createRealmHomeDiscussionObservationReader'];
 export let exactRealmPresentationImage: CommunityDomainPorts['exactRealmPresentationImage'];
 export let readRealmPresentationImages: CommunityDomainPorts['readRealmPresentationImages'];
 export let claimRealmPresentationMedia: CommunityDomainPorts['claimRealmPresentationMedia'];
@@ -237,7 +233,6 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     readViewerActions,
     platformRootAnchor,
     createRealmPublicationPolicies,
-    listRealmBoards,
     prepareRealmRulesSelection,
     rulesKey,
     readCommunityPresentations,
@@ -251,8 +246,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     readExactPublishedRulesForAuthoring,
     readBoardPageActionEvidence,
     readExactPublishedRules,
-    createRealmHomeBoardObservationReader,
-    realmHomeBoardResponse,
+    createRealmHomeDiscussionObservationReader,
     exactRealmPresentationImage,
     readRealmPresentationImages,
     claimRealmPresentationMedia,

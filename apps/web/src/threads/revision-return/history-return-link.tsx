@@ -19,7 +19,7 @@ export function HistoryReturnLink({
     target.threadCursor,
     target.postId,
     { token: target.token, revisionId },
-    target.boardReturn,
+    target.placeReturn,
   );
   return (
     <Link

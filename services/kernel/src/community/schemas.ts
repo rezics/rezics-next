@@ -285,7 +285,6 @@ export function RealmSchema() {
         state: t.Literal('active'),
         visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
         contextId: id,
-        boardSchemeId: t.Union([id, t.Null()]),
         ownershipState: t.Union([t.Literal('owned'), t.Literal('orphaned')]),
         orphanedAt: t.Union([instant, t.Null()]),
         claimEligibleAt: t.Union([instant, t.Null()]),
