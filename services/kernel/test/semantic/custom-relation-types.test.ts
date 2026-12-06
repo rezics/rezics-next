@@ -354,12 +354,18 @@ test("a community Context's custom relation type shows in Global only after Glob
   expect((await call('GET', `/v1/contexts/${GLOBAL_CONTEXT}/definitions`)).head).toBe(0);
   const adopted = await install(GLOBAL_CONTEXT, extensionOf(GLOBAL_CONTEXT, { [mentorOf]: terms[mentorOf]! }), null);
   expect(adopted.head).toBe(1);
-  // The term is known, its statements are not yet Global's.
+  // Activation is already visible to Global reads. No writer has stored this derived body.
+  const selected = (await effectiveRelease(pool))!;
+  const stored = () => admin.query('SELECT digest FROM semantic.release_composite WHERE digest=$1', [selected.digest]);
+  expect((await stored()).rows).toEqual([]);
+  const detail = (await call('GET', `/v1/subjects/${mentor}`)).subject;
+  expect(detail.release).toBe(selected.digest);
+  expect(detail.relationCounts).toEqual({});
+  expect((await stored()).rows).toEqual([]);
   const empty = await relations(mentor, mentorOf, null);
   expect(empty.status).toBe(200);
   expect(empty.body.relations).toEqual([]);
   expect(empty.body).not.toHaveProperty('count');
-  expect((await call('GET', `/v1/subjects/${mentor}`)).subject.relationCounts).toEqual({});
   expect((await relations(pupils[0]!, rivalOf, null)).status).toBe(400);
 
   for (const [candidate, target] of [
@@ -457,9 +463,10 @@ test('a mounted write keeps fact meaning and the exact base across release evict
   expect(hasVerifiedReleaseDigest(reloaded!.release, layered.digest)).toBeTrue();
   expect(hasVerifiedReleaseDigest(layered.release, layered.digest)).toBeTrue();
 
+  // Facts created in the initial revision have an implicit Global accept at head one.
   await call('POST', `/v1/subjects/${subject}/candidates/${rows[0].statement_id}:accept`, {
     context: GLOBAL_CONTEXT,
-    expected_head: null,
+    expected_head: 1,
   });
   const revisions = await admin.query(
     'SELECT kind,release FROM semantic.revision WHERE route=$1 AND subject_id=$2 ORDER BY revision',

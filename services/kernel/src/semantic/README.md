@@ -1022,6 +1022,8 @@ A Context's custom relation types are one term extension: an immutable body addr
   selected layer. A stored composite read follows the native parent chain and current extension eligibility.
   Writers reuse a committed composite row in their store or register it in the extension home before persisting
   the digest elsewhere. Subject revisions, including creation, retain the base. Facts retain their selected release.
+  Global Subject Detail uses the validated effective release from its native snapshot, including when no write has
+  registered the composite.
 - The graph read is the relation and link pages: there is no separate graph endpoint.
 
 ## Search
