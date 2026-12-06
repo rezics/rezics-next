@@ -3,7 +3,7 @@ import type { KernelClock } from '../clock.ts';
 import type { PublicFilterConsumer } from '../semantic/index.ts';
 import type { SearchNativePublicationCompletionReader, SearchPublicFilterCost, SearchPublicFilterProjectionMeaning, SearchPublicFilterSource, SearchPublicFilterSourceBinding, SearchPublicFilterSourceKeyPages } from './semantic-source-port.ts';
 import type { PublicFilterConsumerContext, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
-import type { SearchWriterPublicationGuard } from './writer-guard.ts';
+import { type SearchWriterPublicationGuard } from './writer-guard.ts';
 import type { DiscoveryRegistry } from './discovery.ts';
 import { type OpenSearch } from './opensearch.ts';
 import type { CreditSearchSource } from './credit-search.ts';

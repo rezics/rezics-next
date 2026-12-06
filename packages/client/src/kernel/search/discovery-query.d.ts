@@ -1,4 +1,4 @@
-import type { DiscoveryEngineResult, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
+import type { DiscoveryEngineHit, DiscoveryEngineResult, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
 import { type DiscoveryDocumentValue } from './discovery-documents.ts';
 import { type OpenSearch } from './opensearch.ts';
 import type { SearchSortValue } from './cursor.ts';
@@ -56,3 +56,5 @@ export declare function queryDiscoveryCandidates(search: OpenSearch, registry: D
 }>;
 /** Canonical discovery DTO decoder. */
 export declare function readDiscoveryEngineResult(body: unknown, registry: DiscoveryRegistry, physicalTarget: string, plan: DiscoveryQueryPlan): DiscoveryEngineResult;
+/** Decode the exact auxiliary projection selected by anonymous Home. */
+export declare function readHomeOrderEngineHits(body: unknown, registry: DiscoveryRegistry, index: string, size: number, after?: readonly SearchSortValue[]): DiscoveryEngineHit[];

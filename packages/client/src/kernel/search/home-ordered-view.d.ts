@@ -23,6 +23,7 @@ export type HomeOrderedRead = Readonly<{
     after?: readonly SearchSortValue[];
     cutAt: number;
     read(after: readonly SearchSortValue[] | undefined, size: number): Promise<readonly DiscoveryEngineHit[]>;
+    owner<T>(keys: number, read: () => Promise<T>): Promise<T>;
     cursor(after: readonly SearchSortValue[]): Promise<string>;
     finish(): Promise<void>;
 }>;
