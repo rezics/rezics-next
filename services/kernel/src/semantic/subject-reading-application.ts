@@ -1236,6 +1236,7 @@ async function projectSummaries(
 // Native Subject projection and related identity reads moved behind the supplied-port application.
 export type SubjectReadRow = {
   has_global_properties: boolean | null;
+  has_published_book_summary: boolean | null;
   has_members: boolean;
   native_revision: boolean | null;
   id: string;
@@ -1647,7 +1648,7 @@ async function readSubjectNative(
         if (!component) return null;
         const rows = listed(
           (await readSubjectStatement.run(
-            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v4'),
+            preparedStatementClient(client, readSubjectStatement['~standard'].query.text, 'semantic_subject_detail_v5'),
             {
               route,
               subject_id: subjectId,
@@ -1935,8 +1936,13 @@ async function readSubjectNative(
         row.source && 'source' in row.source && typeof row.source.source === 'string' ? [row.source] : [],
       ),
     );
+  // A missing private card on the holder snapshot can only skip the accelerator.
+  // The native Summary still reads its current data and authorization.
   const publishedSummary =
-    active && rows[0]!.type === 'schema:Book' && !snapshot.members.length
+    active &&
+    rows[0]!.type === 'schema:Book' &&
+    rows[0]!.has_published_book_summary !== false &&
+    !snapshot.members.length
       ? await summaries.readPublishedBookSummary?.(id, active.digest)
       : undefined;
   const summary =

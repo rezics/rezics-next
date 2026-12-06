@@ -128,6 +128,7 @@ test('native Book card delivery warms locale changes and statement visibility be
       language: 'ja',
     });
     expect(stockDetail.reconstructed).toBeGreaterThan(0);
+    expect(stockDetail.published).toBe(0);
     expect((await read([book, retained])).size).toBe(0);
     await effect.run(original);
     const publishedDetail = await detail();
