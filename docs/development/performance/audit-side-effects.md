@@ -399,6 +399,22 @@ drained the new holder's checkpoint. The integrated Source withdrawal control pa
 [Definition receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/definitions/verification.md) ·
 [Integrated Detail receipt](../../../.temp/neon-performance-audit/side-effects-wave-2/detail-integrated.log)
 
+## Reuse locked Library export capture and recheck time
+
+Library export opens each page with its owner capture locked for update and its matching native source
+generation locked for share in the same serializable transaction. Page close reuses those observations and
+removes the repeated capture lookup, source initialization, and generation read. Time can still invalidate
+MAL, Bangumi, and VNDB evidence without a source write. Page close checks that time again before returning
+any records or continuation.
+
+Approved run `mxc979o4-a123caa1` passed both clock cases, including advancing the clock after the
+page's initial evidence query. The mounted assertion observed one capture read, one generation read,
+and two separate evidence queries across that race, with a stale result and no records or manifest.
+The full file reported seven passes and two failures at archive recovery validation and a command receipt
+conflict. Both failures were also present in the first candidate run, before the clock fixtures were isolated.
+[Library export owner](../../../services/kernel/src/library/library-export.ts) ·
+[Native clock and query-count receipt](../../../.temp/neon-performance-audit/side-effects-wave-2/export-native-final.log)
+
 ## Derive Context relation overlays from current Global changes
 
 Global adoption currently reads the before and after view of every registered Context in the command.
