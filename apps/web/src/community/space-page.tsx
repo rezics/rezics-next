@@ -217,8 +217,8 @@ export function RealmShelf({
   const { state, subject, csrfToken } = application.session;
   const lifetime = useSpacePageLifetime();
   const locale = application.locale;
-  const coordinate = realmReadingSelection(returnTo);
-  const selection = coordinate.node === 'characters' ? {} : coordinate;
+  const { node, ...coordinate } = realmReadingSelection(returnTo);
+  const selection = node === 'characters' ? {} : { ...coordinate, node };
   const returnAddress = returnTo?.split('#', 1)[0];
   const visit = `${realm.id}:${returnAddress ?? ''}:${selection.node ?? ''}:${selection.cursor ?? ''}`;
   const lease = useMemo(() => ({ active: true, connected: false }), [visit, lifetime, locale, frozen]);
