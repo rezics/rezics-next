@@ -656,9 +656,13 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       expect(selected.feedItems.map(({ key }) => key.id)).toEqual([subjects[kind]!]);
     }
     if (orderedView) {
+      let sourceState: FeedPage['sources']['discovery'] | undefined;
+      let orderedFailure: DiscoveryServingObservation | undefined;
       const publicFirst = await eventually(
         async () => {
           const first = await page(undefined, 'home', 1, undefined, false);
+          sourceState = first.sources.discovery;
+          if (serving?.homeCost) orderedFailure = serving;
           if (!first.next) return;
           const position = await decodeFeedCursor(
             mounted.tokens!,
@@ -668,7 +672,7 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
           );
           return typeof position.discovery === 'string' && isHomeViewCursor(position.discovery) ? first : undefined;
         },
-        () => console.info('Published ordered Home readiness', serving),
+        () => console.info('Published ordered Home readiness', { sourceState, orderedFailure, serving }),
       );
       const [publicSecond, duplicate] = await Promise.all([
         page(undefined, 'home', 1, publicFirst.next!, false),

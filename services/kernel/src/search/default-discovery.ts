@@ -113,6 +113,7 @@ export type DiscoveryServingObservation = Readonly<{
   generationState?: string;
   captureRole?: 'enrollment' | 'serving';
   witness?: PublicFilterCaptureWitness | undefined;
+  homeCost?: ReturnType<ReturnType<typeof createHomeOrderBudget>['observedCost']>;
   remainingAtStartMs?: number;
   stage: 'allocation' | 'capture' | 'query' | 'current' | 'presentation' | 'repair' | 'capability' | 'final';
   result:
@@ -839,43 +840,64 @@ export function createDefaultDiscoverySearch(
               const scope = { target: activeGeneration, release: current };
               const continuation = cursor && (await decodeHomeViewCursor(config.keys, binding, scope, cursor, now));
               const budget = createHomeOrderBudget(config.search, deadline);
-              const view = await budget.run(() =>
-                readPublishedHomeView(config.pool, scope, deadline, continuation ? continuation.id : undefined),
+              async function observed<T>(stage: 'capture' | 'query' | 'current' | 'final', run: () => Promise<T>) {
+                try {
+                  return await run();
+                } catch (error) {
+                  config.observeServing?.({
+                    generation,
+                    stage,
+                    result: error instanceof ProblemError ? error.code : 'dependency_unavailable',
+                    homeCost: budget.observedCost(),
+                  });
+                  throw error;
+                }
+              }
+              const view = await observed('capture', () =>
+                budget.run(() =>
+                  readPublishedHomeView(config.pool, scope, deadline, continuation ? continuation.id : undefined),
+                ),
               );
               if (!view || (continuation && continuation.expiresAt !== view.expiresAt)) return;
               const query = compileDiscoveryConsumerCapture(plan, current, registry).query;
               return {
                 ...(continuation && { after: continuation.after }),
                 cutAt: view.cutAt,
-                async read(after, size) {
-                  const hits = await budget.run(() =>
-                    readHomeViewPage({
-                      pool: config.pool,
-                      search: budget.search,
-                      registry,
-                      scope,
-                      view,
-                      query,
-                      size,
-                      deadline,
-                      ...(after && { after }),
-                    }),
-                  );
-                  budget.raw(hits.length);
-                  return hits;
-                },
-                owner: budget.owner,
+                read: (after, size) =>
+                  observed('query', async () => {
+                    const hits = await budget.run(() =>
+                      readHomeViewPage({
+                        pool: config.pool,
+                        search: budget.search,
+                        registry,
+                        scope,
+                        view,
+                        query,
+                        size,
+                        deadline,
+                        ...(after && { after }),
+                      }),
+                    );
+                    budget.raw(hits.length);
+                    return hits;
+                  }),
+                owner: (keys, read) => observed('current', () => budget.owner(keys, read)),
                 cursor: (after) => encodeHomeViewCursor(config.keys, binding, scope, view, after, now),
-                async finish() {
-                  if (Date.now() >= view.expiresAt) throw new ProblemError('search_restart_required');
-                  await budget.run(confirmCapability);
-                  const search = searchBeforeDeadline(budget.search, { deadline: Math.min(view.expiresAt, deadline) });
-                  if (!(await discoveryAliasMatches(search, scope.target)))
-                    throw new ProblemError('search_restart_required');
-                  const retained = await budget.run(() => readPublishedHomeView(config.pool, scope, deadline, view.id));
-                  if (!isDeepStrictEqual(retained, view) || Date.now() >= view.expiresAt)
-                    throw new ProblemError('search_restart_required');
-                },
+                finish: () =>
+                  observed('final', async () => {
+                    if (Date.now() >= view.expiresAt) throw new ProblemError('search_restart_required');
+                    await budget.run(confirmCapability);
+                    const search = searchBeforeDeadline(budget.search, {
+                      deadline: Math.min(view.expiresAt, deadline),
+                    });
+                    if (!(await discoveryAliasMatches(search, scope.target)))
+                      throw new ProblemError('search_restart_required');
+                    const retained = await budget.run(() =>
+                      readPublishedHomeView(config.pool, scope, deadline, view.id),
+                    );
+                    if (!isDeepStrictEqual(retained, view) || Date.now() >= view.expiresAt)
+                      throw new ProblemError('search_restart_required');
+                  }),
               };
             },
           }),

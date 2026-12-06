@@ -18,7 +18,8 @@ const transactionControl = /^\s*(?:BEGIN|COMMIT|ROLLBACK|SET LOCAL)\b/i;
 export function createHomeOrderBudget(engine: OpenSearch, deadline: number) {
   const cost = { bytes: 0, rows: 0, candidates: 0, inputKeys: 0, accessPoints: 0, dependencyPoints: 0 };
   const check = () => {
-    if (publicFilterBudgetExceeded(cost, cost.candidates, PUBLIC_FILTER_PREPARATION_INPUT_LIMIT)) throw ready();
+    const inputs = Math.max(cost.candidates, cost.inputKeys);
+    if (publicFilterBudgetExceeded(cost, inputs, PUBLIC_FILTER_PREPARATION_INPUT_LIMIT)) throw ready();
   };
   const bytes = (value: number) => {
     cost.bytes += value;
@@ -79,6 +80,7 @@ export function createHomeOrderBudget(engine: OpenSearch, deadline: number) {
   return {
     search,
     run,
+    observedCost: () => ({ ...cost }),
     raw(candidates: number) {
       cost.candidates += candidates;
       cost.rows += candidates;
