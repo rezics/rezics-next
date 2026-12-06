@@ -503,6 +503,13 @@ Reconstructing an older delta against a newer local decision can leave a suppres
 key refresh can copy the stale suppression with a newer revision and prevent the correct tombstone
 from applying.
 
+The native receiver SQL reproduced this loss. A holder refresh at revision 12 retained a suppression
+after both directions refused its revision 11 tombstone. Repeating the tombstone at revision 12
+cleared the outward row and left the inverse suppressed. A receiver's publication claim only
+authorizes the attempted write. The membership result needs independent version evidence before
+the worker can settle the claim.
+[Membership and order precedence control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/membership-precedence-sql.log)
+
 The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
 historical replay would have to preserve the triggering editorial and security revisions and seek the
 local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an
@@ -529,6 +536,32 @@ ordered limit. A caller's source watermark only proves coverage under its own co
 During repair, the affected read can wait under its budget and return an explicit retry outcome. Keep
 current Context and Source checks at disclosure. Clear a range only for the active generation after the
 job has receipts for both receiver sides. Confirm count omission and cursor behavior on affected reads.
+
+The receiving contract records a publication and its monotone generation at each affected holder
+or target property. A write must match and lock that pending generation in the same receiving
+transaction as the page. A settlement records the terminal generation even when a provisional arm
+has yet to arrive. A delayed delivery cannot reopen it or partially arm the other addressed ranges. A qualified
+read seeks the first pending property at or above its requested property and checks equality. An
+unqualified inverse checks the anchor prefix. In a disposable PostgreSQL probe, a plain existence
+check examined 100,001 rows for a missing anchor. The ordered seek examined zero rows for the same
+miss. The hit, property miss and unqualified probes visited at most one index tuple each.
+
+The native reader and receiver tests exercised a committed sparse change while forward and inverse
+reads were held. The Global result remained available. A blocked inverse could start with no row
+and no property in its request. Detail used the same gate, and the Work release card returned
+its affected field as unavailable. A stale receiving write failed, and settling only the outward
+side left the inverse held.
+
+Ordinary identity PREPARE checks these claims on its native receiving partition before claiming the
+identity bridge. The armer checks the current redirect and bridge before recording a hold. These
+checks run in serializable commands in the same home as their effects. Both competing commit orders
+left exactly one owner in the native probe. Waiting after identity takes its link-write fence can
+deadlock. The source worker must acknowledge all receiver arms before its first projection write.
+An unsuccessful preflight releases its provisional arms and retries with a newer attempt. It must
+recover the generation and per-home receipts after restart. Resolve the current terminal again when
+restarting a refused preflight. Before enabling the worker, qualify the exclusion for other paths
+that can publish an identity destination.
+[Receiver scope and exclusion evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/receipt.md)
 
 The disposable PostgreSQL probe withheld both directions for missing edge membership, including a
 property-unspecified inverse and a transferred survivor. A stale completion and a single receiver commit

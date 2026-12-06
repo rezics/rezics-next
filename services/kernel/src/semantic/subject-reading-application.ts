@@ -87,6 +87,7 @@ import { readBookDetailBirthKeyword } from './book-detail-birth.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
 import readSubjectStatement from './read-subject.sql';
 import readHiddenStatement from './subject-read-hidden.sql';
+import { requireRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
 import readSourceMembers from './source-records-members.sql';
 import { loadRelated, loadRelatedIdentities, readRelated as readRelatedNative } from './related-subject-read.ts';
@@ -1718,6 +1719,12 @@ async function readSubjectNative(
           return retryFreshness();
         if (properties.length > 0 && rows[0]!.has_global_properties !== false) {
           const relations = properties.filter((property) => isRelationProperty(release, property));
+          if (context !== GLOBAL_SUBJECT_CONTEXT)
+            await requireRelationRanges(
+              client,
+              relations.map((property) => ({ route, subject: subjectId, inbound: false, property })),
+              terminal ? 'merged-member' : 'subject',
+            );
           const scalarViews = await propertySlotViews(
             client,
             subjectId,

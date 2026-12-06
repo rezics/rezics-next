@@ -5,6 +5,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { currentRelationFacts, currentRelationKey, type CurrentRelationCandidate } from './current-relations.ts';
 import { readSubjectSummaries, type SubjectSummary } from './summaries.ts';
 import { effectiveSlotFacts } from './slots.ts';
+import { pendingRelationRanges } from './relation-receiver-coverage.ts';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Statement } from './item.ts';
@@ -201,12 +202,29 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
           homes.set(home, batch);
         }
         for (const [home, batch] of homes) {
-          const local = (await partitionReadClient(client, home)) as CommandTransaction;
+          const local = await partitionReadClient(client, home);
           clientsByHome.set(home, local);
+          const pending = new Set(
+            (context === GLOBAL_CONTEXT
+              ? []
+              : await pendingRelationRanges(
+                  local,
+                  batch.flatMap((subject) =>
+                    (requested.get(subject) ?? [])
+                      .filter((property) => isRelationProperty(input.release, property))
+                      .map((property) => ({ route: routeOf(subject)!, subject, inbound: false, property })),
+                  ),
+                )
+            ).map(({ subject, property }) => `${subject}\0${property}`),
+          );
           for (const id of batch) {
             const fields = new Map<string, SelectedField>();
             for (const property of requested.get(id) ?? []) {
               if (isRelationProperty(input.release, property)) {
+                if (pending.has(`${id}\0${property}`)) {
+                  fields.set(property, { facts: [], withheld: false, unavailable: true });
+                  continue;
+                }
                 const rows = (await listOutboundLinks.run(local, {
                   context_id: context,
                   route: routeOf(id)!,
@@ -272,7 +290,7 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
         await applyWorkReleaseCardFieldFences(client, input.routeKey, clientsByHome, scalarFields);
 
         for (const [home, candidates] of relationCandidatesByPartition) {
-          const local = (await partitionReadClient(client, home)) as CommandTransaction;
+          const local = await partitionReadClient(client, home);
           for (let offset = 0; offset < candidates.length; offset += 500) {
             const batch = candidates.slice(offset, offset + 500);
             const current = await currentRelationFacts(

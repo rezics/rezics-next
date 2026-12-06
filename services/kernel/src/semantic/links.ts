@@ -60,6 +60,12 @@ import {
 import listInboundLinksByProperty from './list-inbound-links-by-property.sql';
 import listInboundLinks from './list-inbound-links.sql';
 import { PageCursorError } from './page.ts';
+import {
+  requireCurrentRelationReceiver,
+  requireRelationRanges,
+  type RelationPublication,
+  type RelationRange,
+} from './relation-receiver-coverage.ts';
 import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
@@ -270,7 +276,7 @@ function newestOutboundChanges(envelopes: readonly Envelope[]): Map<number, Stor
   return grouped;
 }
 
-async function applyChanges(pool: Pool, changes: StoredChange[]): Promise<void> {
+async function applyChanges(pool: Pool, changes: StoredChange[], publication?: RelationPublication): Promise<void> {
   // Relay batches, key re-emissions, visibility changes, and redirects can all span receiving homes.
   const grouped = new Map<number, StoredChange[]>();
   for (const change of changes) {
@@ -280,10 +286,15 @@ async function applyChanges(pool: Pool, changes: StoredChange[]): Promise<void> 
     grouped.set(partition, list);
   }
   for (const partition of [...grouped.keys()].sort((a, b) => a - b))
-    await applyChangesAtHome(pool, partition, grouped.get(partition)!);
+    await applyChangesAtHome(pool, partition, grouped.get(partition)!, publication);
 }
 
-async function applyChangesAtHome(pool: Pool, partition: number, changes: StoredChange[]): Promise<void> {
+async function applyChangesAtHome(
+  pool: Pool,
+  partition: number,
+  changes: StoredChange[],
+  publication?: RelationPublication,
+): Promise<void> {
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
     const key = JSON.stringify([
@@ -331,6 +342,12 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
         if (redirect) forwarded.push({ ...change, subjectId: redirect, route: routeOf(redirect)! });
         else local.push(change);
       }
+      if (publication)
+        await requireCurrentRelationReceiver(
+          tx,
+          publication,
+          local.map(({ route, subjectId: subject, property }) => ({ route, subject, property, inbound: true })),
+        );
       // One upsert per target route: the statement binds a single route parameter.
       for (const route of [...new Set(local.map((change) => change.route))].sort((a, b) => a - b))
         await upsertInboundLinks.run(tx, {
@@ -367,11 +384,15 @@ async function applyChangesAtHome(pool: Pool, partition: number, changes: Stored
           : [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
       };
     });
-    await applyChanges(pool, command.value);
+    await applyChanges(pool, command.value, publication);
   }
 }
 
-async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[]): Promise<void> {
+async function applyOutboundChanges(
+  pool: Pool,
+  changes: StoredOutboundChange[],
+  publication?: RelationPublication,
+): Promise<void> {
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
     const group = routes.get(change.route) ?? [];
@@ -413,6 +434,12 @@ async function applyOutboundChanges(pool: Pool, changes: StoredOutboundChange[])
       const partition = partitionOf(route);
       const options = { partition, clientId: LINK_PROJECTION_CLIENT, roleSources };
       await runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
+        if (publication)
+          await requireCurrentRelationReceiver(
+            tx,
+            publication,
+            page.map(({ subjectId: subject, property }) => ({ route, subject, property, inbound: false })),
+          );
         await upsertOutboundLinks.run(tx, {
           route,
           transaction_id: transactionId,
@@ -813,11 +840,20 @@ async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Pr
   }
 }
 
-async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
+/** Apply a link publication through the existing receiver upserts and receiving custody. */
+export async function applyRelationProjection(
+  pool: Pool,
+  envelopes: readonly Envelope[],
+  publication?: RelationPublication,
+): Promise<void> {
   const outbound = newestOutboundChanges(envelopes);
   for (const partition of [...outbound.keys()].sort((a, b) => a - b))
-    await applyOutboundChanges(pool, outbound.get(partition)!);
-  await applyChanges(pool, newestChanges(envelopes));
+    await applyOutboundChanges(pool, outbound.get(partition)!, publication);
+  await applyChanges(pool, newestChanges(envelopes), publication);
+}
+
+async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
+  await applyRelationProjection(pool, envelopes);
   const merges = envelopes.flatMap((envelope) =>
     envelope.events.flatMap((event) => {
       if (event.type !== SUBJECT_MERGED) return [];
@@ -896,6 +932,7 @@ async function currentRelationStatements(
   context: string,
   routeKey: Uint8Array,
   deadline: number,
+  range: RelationRange,
 ): Promise<Map<string, Statement>> {
   if (entries.length === 0 && context === GLOBAL_CONTEXT) return new Map();
   const homes = new Set(entries.map((entry) => partitionOf(routeOf(entry.subject)!)));
@@ -903,6 +940,7 @@ async function currentRelationStatements(
     pool,
     async (client) => {
       const defaults = await requireRelationContextDefaults(client, context);
+      if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
       if (entries.length === 0) return [];
       // Bind every addressed source home on one snapshot before probing current native facts.
       await partitionReadClients(client, [...homes]);
@@ -1146,6 +1184,7 @@ export async function listSubjectLinks(
   if (options.qualifier && options.limit > 20) throw new RangeError('Qualified link pages accept at most 20 rows');
   const deadline = options.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const context = options.context ?? GLOBAL_CONTEXT;
+  const range = { route, subject: options.subject, inbound: true, property: options.property };
   const languages = options.languages ?? languageRanges(null, options.language);
   const binding = {
     operation: 'subject.links',
@@ -1189,6 +1228,7 @@ export async function listSubjectLinks(
         const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
         if (!identity) throw new SubjectNotFoundError();
         if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
+        if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
         if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
         const afterSource = typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID;
         const afterStatement = typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID;
@@ -1402,7 +1442,7 @@ export async function listSubjectLinks(
     pendingMembers = await pendingMergeSources(pool, snapshot.scannedMembers, deadline);
   }
   const page = snapshot.page;
-  const statements = await currentRelationStatements(pool, page.links, context, options.routeKey, deadline);
+  const statements = await currentRelationStatements(pool, page.links, context, options.routeKey, deadline, range);
   const includeLabels = options.includeLabels ?? options.property !== null;
   const summaryRelease =
     includeLabels || options.type || options.authorizeSummary
@@ -1597,6 +1637,7 @@ export async function listSubjectRelations(
     throw new RangeError('Invalid relation page limit');
   const deadline = options.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const context = options.context ?? GLOBAL_CONTEXT;
+  const range = { route, subject: options.subject, inbound: false, property: options.property };
   const languages = options.languages ?? languageRanges(null, options.language);
   const binding = {
     operation: 'subject.relations',
@@ -1630,6 +1671,7 @@ export async function listSubjectRelations(
       const identity = await readAuthorizedSubjectIdentity(pool, client, route, options.subject, authorize);
       if (!identity) throw new SubjectNotFoundError();
       if (identity.redirect) throw new SubjectRedirectError(options.subject, identity.redirect);
+      if (context !== GLOBAL_CONTEXT) await requireRelationRanges(client, [range]);
       if (cursor && cursor.epoch !== identity.epoch) throw new PageCursorError('stale');
       const scanLimit = options.type ? 4 * options.limit : options.limit;
       const parameters = {
@@ -1782,6 +1824,7 @@ export async function listSubjectRelations(
     context,
     options.routeKey,
     deadline,
+    range,
   );
   const currentRelations = page.relations.flatMap((entry): SubjectRelation[] => {
     const statement = statements.get(`${options.subject}/${entry.statement.id}`);

@@ -12519,6 +12519,24 @@ CREATE TABLE semantic.relation_context_slot (
 
 
 --
+-- Name: relation_receiver_coverage; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.relation_receiver_coverage (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    inbound boolean NOT NULL,
+    property text NOT NULL,
+    publication_id uuid NOT NULL,
+    generation integer NOT NULL,
+    pending boolean NOT NULL,
+    CONSTRAINT relation_receiver_coverage_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT relation_receiver_coverage_generation_check CHECK ((generation > 0)),
+    CONSTRAINT relation_receiver_coverage_property_check CHECK ((property <> ''::text))
+);
+
+
+--
 -- Name: release_composite; Type: TABLE; Schema: semantic; Owner: -
 --
 
@@ -15178,6 +15196,14 @@ ALTER TABLE ONLY semantic.relation_context_slot
 
 
 --
+-- Name: relation_receiver_coverage relation_receiver_coverage_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.relation_receiver_coverage
+    ADD CONSTRAINT relation_receiver_coverage_pkey PRIMARY KEY (route, subject_id, inbound, property, publication_id);
+
+
+--
 -- Name: release_composite release_composite_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -16998,6 +17024,13 @@ CREATE INDEX record_source_set_native_transaction ON semantic.record_source_set 
 --
 
 CREATE UNIQUE INDEX redirect_erasure_key ON semantic.redirect USING btree (erasure_key, route);
+
+
+--
+-- Name: relation_receiver_pending; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX relation_receiver_pending ON semantic.relation_receiver_coverage USING btree (route, subject_id, inbound, property) WHERE pending;
 
 
 --

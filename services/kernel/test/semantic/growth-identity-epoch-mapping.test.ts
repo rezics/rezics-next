@@ -7,9 +7,10 @@ import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { moveMergePage } from '../../src/semantic/merge-moves.ts';
 import { runCommand } from '../../src/command/command.ts';
+import { armRelationReceiver, settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import inbound from '../../src/semantic/upsert-inbound-links.sql';
@@ -823,3 +824,52 @@ test('missing native link projection custody cannot turn an empty withdrawal int
     await f.close();
   }
 }, 180_000);
+
+test('identity preparation and relation publication cannot both claim the same receiving anchor', async () => {
+  const fixture = await createIdentityMappingFixture({ poolMax: 1 });
+  try {
+    const original = (await fixture.create('Receiver before identity', 0x7410)).subject.id;
+    const survivor = (await fixture.create('Identity receiving subject', 0x7411)).subject.id;
+    const ranges = [original, survivor].map((subject) => ({
+      route: routeOf(subject)!,
+      subject,
+      inbound: true,
+      property: 'schema:author',
+    }));
+    const id = newId(ranges[0]!.route);
+    const partition = partitionOf(ranges[0]!.route);
+    const intent = {
+      kind: 'merge' as const,
+      redirected: original,
+      survivor,
+      release: release.digest,
+    };
+    async function arm(generation: number) {
+      return (
+        await runCommand(fixture.pool, { partition }, async (tx) => ({
+          value: await armRelationReceiver(tx, { id, generation }, ranges),
+          events: [{ type: LINKS_PROJECTED, data: { subjects: [original, survivor] } }],
+        }))
+      ).value;
+    }
+    expect(await arm(1)).toBe(true);
+    await expect(fixture.prepare(intent)).rejects.toMatchObject({
+      code: 'identity_epoch_unavailable',
+      message: 'A local relation projection is publishing',
+    });
+    await runCommand(fixture.pool, { partition }, async (tx) => {
+      await settleRelationReceiver(tx, { id, generation: 1 }, ranges);
+      return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [original, survivor] } }] };
+    });
+    const job = await fixture.prepare(intent);
+    const bridges = await fixture.admin.query(
+      `SELECT terminal::text FROM semantic.identity_epoch_prearm_bridge
+       WHERE partition_no=$1 AND job_id=$2 ORDER BY terminal`,
+      [partition, job.jobId],
+    );
+    expect(bridges.rows.map((row) => row.terminal)).toEqual([original, survivor].sort());
+    expect(await arm(2)).toBe(false);
+  } finally {
+    await fixture.close();
+  }
+}, 30_000);

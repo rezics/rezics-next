@@ -9,6 +9,7 @@ export type SubjectLinkWaitReason =
   | 'deadline'
   | 'checkpoint-deadline'
   | 'merge-deadline'
+  | 'context-relation-publication'
   | 'merge'
   | `${'local' | 'foreign'}-checkpoint-${'missing' | 'uninitialized' | 'zero-position' | 'epoch' | 'position'}`
   | `foreign-checkpoint-missing/${MissingCheckpointSource}/${MissingCheckpointScan}/effects-${EffectsCheckpoint}`;

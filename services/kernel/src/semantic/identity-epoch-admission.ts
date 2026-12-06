@@ -9,6 +9,7 @@ import {
 } from './identity-epoch-prearm.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import prepare from './identity-epoch-admission-prepare.sql';
+import pendingRelationReceivers from './identity-epoch-admission-relation-pending.sql';
 import custodyPrepare from './identity-epoch-admission-custody-prepare.sql';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import {
@@ -127,6 +128,18 @@ export function createIdentityAdmissionOperations(
       'identity_epoch_unavailable',
       'Native identity preparation is not current or local capacity is occupied',
     );
+  async function prepareReceivingHome(
+    tx: CommandTransaction,
+    home: number,
+    job: IdentityJobRef,
+    scope: string,
+    measured?: Work,
+  ) {
+    const pending = await measuredQuery(tx, pendingRelationReceivers.sql, [home, job.jobId], measured);
+    if (pending.rowCount)
+      throw new IdentityEpochStoreError('identity_epoch_unavailable', 'A local relation projection is publishing');
+    await measuredQuery(tx, prepare.sql, [home, job.jobId, job.epoch.toString(), scope], measured);
+  }
   const stale = () => new IdentityEpochStoreError('identity_effect_stale', 'Native identity preparation basis changed');
   const wake = (job: IdentityJobRef) => ({
     type: IDENTITY_EPOCH_ADMITTED,
@@ -567,7 +580,7 @@ export function createIdentityAdmissionOperations(
             })),
         ),
       ]);
-      await tx.query(prepare.sql, [home, data.job.jobId, data.job.epoch.toString(), data.scope]);
+      await prepareReceivingHome(tx, home, data.job, data.scope);
       await tx.query(record.sql, [home, transactionId, data.job.jobId, 'prepared']);
       await recordPreparedIdentityPrearm(tx, data.job, data.scope, transactionId);
       if (
@@ -733,14 +746,12 @@ export function createIdentityAdmissionOperations(
       await cmd().runCommand(pool, command, async (tx) => {
         await measuredQuery(tx, selectControl.sql, [home], measured);
         // Acquire always checks the irreversible local fence, even after an earlier successful receipt.
-        if (stage === 'prepared') await assertIdentityGenerationCapacity(tx, home, ref.jobId);
-        if (stage !== 'closed')
-          await measuredQuery(
-            tx,
-            (stage === 'prepared' ? prepare : acquire).sql,
-            [home, ref.jobId, ref.epoch.toString(), scope],
-            measured,
-          );
+        if (stage === 'prepared') {
+          await assertIdentityGenerationCapacity(tx, home, ref.jobId);
+          await prepareReceivingHome(tx, home, ref, scope, measured);
+        } else if (stage === 'acquired') {
+          await measuredQuery(tx, acquire.sql, [home, ref.jobId, ref.epoch.toString(), scope], measured);
+        }
         const duplicate = (
           await measuredQuery(tx, receipt.sql, [home, ref.jobId, ref.epoch.toString(), stage], measured)
         ).rows[0];
