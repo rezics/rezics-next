@@ -68,6 +68,7 @@ import {
   readHomeViewPage,
   readPublishedHomeView,
 } from './home-ordered-view.ts';
+import { createHomeOrderBudget } from './home-order-budget.ts';
 import {
   createDefaultPublicFilterRuntime,
   searchBeforeDeadline,
@@ -837,37 +838,41 @@ export function createDefaultDiscoverySearch(
                 return;
               const scope = { target: activeGeneration, release: current };
               const continuation = cursor && (await decodeHomeViewCursor(config.keys, binding, scope, cursor, now));
-              const view = await readPublishedHomeView(
-                config.pool,
-                scope,
-                deadline,
-                continuation ? continuation.id : undefined,
+              const budget = createHomeOrderBudget(config.search, deadline);
+              const view = await budget.run(() =>
+                readPublishedHomeView(config.pool, scope, deadline, continuation ? continuation.id : undefined),
               );
               if (!view || (continuation && continuation.expiresAt !== view.expiresAt)) return;
               const query = compileDiscoveryConsumerCapture(plan, current, registry).query;
               return {
                 ...(continuation && { after: continuation.after }),
                 cutAt: view.cutAt,
-                read: (after, size) =>
-                  readHomeViewPage({
-                    pool: config.pool,
-                    search: config.search,
-                    registry,
-                    scope,
-                    view,
-                    query,
-                    size,
-                    deadline,
-                    ...(after && { after }),
-                  }),
+                async read(after, size) {
+                  const hits = await budget.run(() =>
+                    readHomeViewPage({
+                      pool: config.pool,
+                      search: budget.search,
+                      registry,
+                      scope,
+                      view,
+                      query,
+                      size,
+                      deadline,
+                      ...(after && { after }),
+                    }),
+                  );
+                  budget.raw(hits.length);
+                  return hits;
+                },
+                owner: budget.owner,
                 cursor: (after) => encodeHomeViewCursor(config.keys, binding, scope, view, after, now),
                 async finish() {
                   if (Date.now() >= view.expiresAt) throw new ProblemError('search_restart_required');
-                  await confirmCapability();
-                  const search = searchBeforeDeadline(config.search, { deadline: Math.min(view.expiresAt, deadline) });
+                  await budget.run(confirmCapability);
+                  const search = searchBeforeDeadline(budget.search, { deadline: Math.min(view.expiresAt, deadline) });
                   if (!(await discoveryAliasMatches(search, scope.target)))
                     throw new ProblemError('search_restart_required');
-                  const retained = await readPublishedHomeView(config.pool, scope, deadline, view.id);
+                  const retained = await budget.run(() => readPublishedHomeView(config.pool, scope, deadline, view.id));
                   if (!isDeepStrictEqual(retained, view) || Date.now() >= view.expiresAt)
                     throw new ProblemError('search_restart_required');
                 },

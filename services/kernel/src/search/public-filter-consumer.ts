@@ -1,4 +1,9 @@
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
+import {
+  PUBLIC_FILTER_PREPARATION_BYTE_LIMIT,
+  PUBLIC_FILTER_PREPARATION_INPUT_LIMIT,
+  publicFilterBudgetExceeded,
+} from './public-filter-budget.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
@@ -142,8 +147,7 @@ const PUBLIC_FILTER_REPAIR_INPUT_LIMIT = 64;
 const PUBLIC_FILTER_REPAIR_INPUT_RESERVE = 768;
 const PUBLIC_FILTER_REPAIR_HOME_LIMIT = 128;
 const SUBJECT_PUBLICATION_REPAIR_PAGES_PER_TURN = 4;
-const PUBLIC_FILTER_PREPARATION_BYTE_LIMIT = 4 * 1024 * 1024;
-export const PUBLIC_FILTER_PREPARATION_INPUT_LIMIT = 1000;
+export { PUBLIC_FILTER_PREPARATION_INPUT_LIMIT } from './public-filter-budget.ts';
 export const PUBLIC_FILTER_PREPARATION_INPUT_RESERVE = 128;
 
 function freeze<T>(value: T): T {
@@ -1152,13 +1156,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (!Number.isSafeInteger(context.deadline) || context.deadline <= Date.now())
         throw new ConsumerFailure('deadline');
       const inputs = Math.max(maintenance ? cost.inputKeys : cost.candidates, preparationInputKeys);
-      if (
-        cost.inputKeys > inputLimit ||
-        cost.accessPoints + cost.dependencyPoints > 16 + 8 * Math.max(inputs, 1) ||
-        cost.bytes > PUBLIC_FILTER_PREPARATION_BYTE_LIMIT ||
-        cost.rows > 64 + 16 * Math.max(inputs, 1)
-      )
-        throw new ConsumerFailure('source_pending');
+      if (publicFilterBudgetExceeded(cost, inputs, inputLimit)) throw new ConsumerFailure('source_pending');
     };
     const fundSql = (query: string, values: unknown[] | (() => unknown[]) = []) => {
       check();

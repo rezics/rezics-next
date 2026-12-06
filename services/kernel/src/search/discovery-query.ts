@@ -1,5 +1,5 @@
-import type { DiscoveryEngineResult, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
-import { parseDiscoveryHit, type DiscoveryDocumentValue } from './discovery-documents.ts';
+import type { DiscoveryEngineHit, DiscoveryEngineResult, DiscoveryRegistry, DiscoveryUnionKey } from './discovery.ts';
+import { parseDiscoveryHit, parseHomeOrderSubjectHit, type DiscoveryDocumentValue } from './discovery-documents.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import type { SearchSortValue } from './cursor.ts';
@@ -225,6 +225,39 @@ export function readDiscoveryEngineResult(
       };
     }),
   };
+}
+
+/** Decode the exact auxiliary projection selected by anonymous Home. */
+export function readHomeOrderEngineHits(
+  body: unknown,
+  registry: DiscoveryRegistry,
+  index: string,
+  size: number,
+  after?: readonly SearchSortValue[],
+): DiscoveryEngineHit[] {
+  assertCompleteSearch(body);
+  if (!record(body) || !record(body.hits) || !Array.isArray(body.hits.hits) || body.hits.hits.length > size)
+    malformed();
+  const seen = new Set<string>();
+  let previous = after;
+  return body.hits.hits.map((hit: unknown) => {
+    const { key, name, sourcePosition, revision } = parseHomeOrderSubjectHit(registry, hit);
+    if (
+      !record(hit) ||
+      hit._index !== index ||
+      !tuple(hit.sort, 'name') ||
+      hit.sort[0] !== name ||
+      hit.sort[1] !== key.id ||
+      hit.sort[2] !== key.kind ||
+      hit.sort[3] !== hit._id ||
+      seen.has(`${key.kind}:${key.id}`) ||
+      (previous && compareDiscoveryTuple(previous, hit.sort, 'name') >= 0)
+    )
+      malformed();
+    previous = hit.sort;
+    seen.add(`${key.kind}:${key.id}`);
+    return { key, index, sourcePosition, revision, matched: [], sort: hit.sort };
+  });
 }
 
 /** Inner hits are third-party engine output: each credited-name document must parse as one exact witness. */

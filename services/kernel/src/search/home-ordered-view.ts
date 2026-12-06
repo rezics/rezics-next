@@ -6,7 +6,8 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding, type SearchSortValue } from './cursor.ts';
 import type { DiscoveryEngineHit, DiscoveryRegistry } from './discovery.ts';
-import { discoveryNameSort, readDiscoveryEngineResult } from './discovery-query.ts';
+import { HOME_ORDER_SOURCE_FIELDS } from './discovery-documents.ts';
+import { discoveryNameSort, readHomeOrderEngineHits } from './discovery-query.ts';
 import { homeOrderObservation, homeOrderTaskGroup, lockHomeOrderRead } from './home-order-lock.ts';
 import { discoveryIndexName } from './indices.ts';
 import { decode, encode } from './public-filter-codec.ts';
@@ -26,6 +27,7 @@ export type HomeOrderedRead = Readonly<{
   after?: readonly SearchSortValue[];
   cutAt: number;
   read(after: readonly SearchSortValue[] | undefined, size: number): Promise<readonly DiscoveryEngineHit[]>;
+  owner<T>(keys: number, read: () => Promise<T>): Promise<T>;
   cursor(after: readonly SearchSortValue[]): Promise<string>;
   finish(): Promise<void>;
 }>;
@@ -245,6 +247,7 @@ export function readHomeViewPage(input: {
         {
           query,
           pit: { id: view.pit },
+          _source: HOME_ORDER_SOURCE_FIELDS,
           sort: discoveryNameSort,
           size,
           track_total_hits: false,
@@ -263,12 +266,7 @@ export function readHomeViewPage(input: {
       if (response.status !== 200 || response.body?.pit_id !== view.pit || Date.now() >= deadline)
         throw new ProblemError('search_restart_required');
       const index = discoveryIndexName(scope.target.prefix, scope.target.generation);
-      const { hits } = readDiscoveryEngineResult(response.body, registry, index, {
-        sort: 'name',
-        size,
-        filter: {},
-        ...(after && { after }),
-      });
+      const hits = readHomeOrderEngineHits(response.body, registry, index, size, after);
       if (hits.some(({ key }) => key.owner !== 'semantic' || !kinds.has(key.kind)))
         throw new ProblemError('search_restart_required');
       return hits;

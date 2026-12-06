@@ -205,6 +205,8 @@ erasure fence new engine reads and drain admitted database holders before deleti
 native coordinating and shard tasks tagged to that view before settling retirement, including after a lost local
 connection. Each raw window holds one read-only PostgreSQL checkout for the engine request. Card disclosure and signing
 follow after releasing it. Measure the checkout hold time and the worker's publication cost alongside serving WAL.
+The windows fetch only identity, source position, security revision and native name-order evidence. One Search allowance
+charges those windows, current Source and Access work, and the closing proof. Exceeding it withholds the page and cursor.
 
 ### Cost: Home and Subject conversation activity assembly
 

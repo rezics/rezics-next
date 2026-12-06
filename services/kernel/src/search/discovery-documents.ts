@@ -47,6 +47,7 @@ export function hasDiscoveryDocumentFormat(mappings: unknown): boolean {
   );
 }
 const COMMON_FIELDS = ['identity', 'document_format', 'owner', 'kind', 'id', 'route', 'partition', 'source_position'];
+export const HOME_ORDER_SOURCE_FIELDS = [...COMMON_FIELDS, 'type', 'security_revision', 'name_sort'];
 const ACCOUNT_FIELDS = [
   ...COMMON_FIELDS,
   'account_kind',
@@ -609,6 +610,40 @@ export function parseDiscoveryHit(registry: DiscoveryRegistry, hit: unknown) {
     return { key, document };
   } catch {
     throw new SearchUnavailableError('OpenSearch discovery identity is missing or malformed');
+  }
+}
+
+/** Home fetches only identity, position, revision and native ordering evidence. */
+export function parseHomeOrderSubjectHit(registry: DiscoveryRegistry, hit: unknown) {
+  try {
+    if (!record(hit) || typeof hit._id !== 'string') throw new TypeError('Missing discovery hit identity');
+    const key = parseDiscoveryDocumentId(registry, hit._id);
+    const source = hit._source;
+    if (
+      key.owner !== 'semantic' ||
+      !record(source) ||
+      !exactFields(source, HOME_ORDER_SOURCE_FIELDS) ||
+      source.document_format !== DISCOVERY_DOCUMENT_FORMAT ||
+      source.identity !== hit._id ||
+      source.owner !== key.owner ||
+      source.kind !== key.kind ||
+      source.type !== key.kind ||
+      source.id !== key.id ||
+      source.route !== key.route ||
+      source.partition !== partitionOf(key.route) ||
+      !decimalVersion(source.source_position) ||
+      !safeInteger(source.security_revision) ||
+      !nullableText(source.name_sort)
+    )
+      throw new TypeError('Invalid Home ordering evidence');
+    return {
+      key,
+      name: source.name_sort,
+      sourcePosition: source.source_position,
+      revision: String(source.security_revision),
+    };
+  } catch {
+    throw new SearchUnavailableError('OpenSearch Home ordering evidence is missing or malformed');
   }
 }
 
