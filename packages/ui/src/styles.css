@@ -7,6 +7,41 @@
 @import './hitbox.css';
 
 @layer components {
+  [data-slot='loading-feedback'] {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: 3px;
+    overflow: hidden;
+    pointer-events: none;
+    direction: ltr;
+    background: color-mix(in oklab, var(--primary) 30%, var(--background));
+  }
+
+  [data-slot='loading-feedback'] > span {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot='loading-feedback'] > span {
+      width: 30%;
+      @apply animate-indeterminate;
+    }
+  }
+
+  @media (forced-colors: active) {
+    [data-slot='loading-feedback'] {
+      forced-color-adjust: none;
+      background: Canvas;
+    }
+
+    [data-slot='loading-feedback'] > span {
+      background: Highlight;
+    }
+  }
+
   [data-slot='native-disclosure-summary'] {
     list-style: none;
     cursor: pointer;

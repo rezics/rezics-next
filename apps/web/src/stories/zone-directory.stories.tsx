@@ -214,6 +214,7 @@ export const HistoryReturnAfterWithdrawal: Story = {
         canvas.findByRole('region', { name: m.route_loading_page(), busy: true }),
       ]);
       await expect(pending).toBeVisible();
+      await expect(canvas.queryByRole('progressbar', { name: m.route_loading_page() })).toBeNull();
       expect(canvas.queryByRole('list', { name: heading })).toBeNull();
       expect(canvas.queryByRole('link', { name: entryLink })).toBeNull();
 

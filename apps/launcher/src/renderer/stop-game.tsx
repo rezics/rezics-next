@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +17,7 @@ import { Failure, useAction } from './actions';
 export function StopGame({ sessionId }: { sessionId: string }) {
   const [open, setOpen] = useState(false);
   const stop = useAction();
+  useLoadingFeedback(open && stop.pending, 'cover');
 
   return (
     <AlertDialog

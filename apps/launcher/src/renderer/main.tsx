@@ -8,6 +8,7 @@ import {
   type Session,
 } from '@rezics/launcher-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -612,7 +613,13 @@ if (!root) throw new Error('Launcher root element is missing.');
 createRoot(root).render(
   <StrictMode>
     <CSPProvider disableStyleElements>
-      {window.launcher ? <Launcher /> : <p role="alert">Open this page in the REZICS Launcher desktop app.</p>}
+      {window.launcher ? (
+        <LoadingFeedbackProvider label="Loading">
+          <Launcher />
+        </LoadingFeedbackProvider>
+      ) : (
+        <p role="alert">Open this page in the REZICS Launcher desktop app.</p>
+      )}
     </CSPProvider>
   </StrictMode>,
 );

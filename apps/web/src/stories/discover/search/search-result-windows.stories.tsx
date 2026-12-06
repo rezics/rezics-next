@@ -8,6 +8,7 @@ import {
   type FixtureWindowRead,
 } from '../../../kernel/fake/collection-search-window';
 import {
+  holdSearchResultWindow,
   searchWindowFinal,
   searchWindowGap,
   searchWindowKey,
@@ -113,13 +114,26 @@ export const WindowNavigation: Story = {
   play: async ({ args, canvasElement }) => {
     const region = await searchStoryResults(canvasElement);
     const canvas = within(region);
+    const page = within(canvasElement);
+    const progress = { name: m.route_loading_page() };
+    const title = { exact: true, selector: '[data-content-item-slot="title"] span' };
     await expectWindow(args, region, 0, 10, 10);
     for (const start of [10, 20]) {
       const more = canvas.getByRole('link', { name: m.search_more() });
       more.focus();
       await expect(more).toHaveFocus();
-      await userEvent.keyboard('{Enter}');
+      const release = holdSearchResultWindow(fixtureCursor(searchWindowKey(args.dataset), start));
+      try {
+        await expect(page.queryByRole('progressbar', progress)).toBeNull();
+        await userEvent.keyboard('{Enter}');
+        await expect(await page.findByRole('progressbar', progress)).toBeVisible();
+        await expect(canvas.getByText(fixtureWindowTitle(start - 10), title)).toBeVisible();
+        await expect(canvas.queryByText(fixtureWindowTitle(start), title)).toBeNull();
+      } finally {
+        release();
+      }
       await expectWindow(args, region, start, 10, start + 10);
+      await expect(page.queryByRole('progressbar', progress)).toBeNull();
       await expect(canvas.queryByRole('link', { name: fixtureWindowTitle(start - 10) })).toBeNull();
     }
     const previous = canvas.getByRole('link', { name: m.search_window_previous() });

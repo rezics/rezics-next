@@ -108,15 +108,23 @@ export const CommunityReviewStars: Story = {
     await expect(leading.querySelectorAll('[data-slot="book-rating-mark"]')).toHaveLength(5);
     await expect(leading.querySelector('[data-slot="subject-community-preview"]')).toBeNull();
 
+    const progress = { name: m.route_loading_page() };
     const whileReviewsLoad = async (activate: () => Promise<unknown>) => {
       const current = list();
       const title = context.canvasElement.querySelector('[data-slot="subject-header"]')!;
       const count = current.querySelector('[data-slot="book-review-window"]');
+      await expect(canvas.queryByRole('progressbar', progress)).toBeNull();
       const hold = holdClassicBookReviewPage();
       try {
         await activate();
         await waitFor(() => expect(current).toHaveAttribute('aria-busy', 'true'));
         await hold.started;
+        const bar = await canvas.findByRole('progressbar', progress);
+        await expect(bar).toBeVisible();
+        const bounds = bar.getBoundingClientRect();
+        await expect(bounds.top).toBe(0);
+        await expect(bounds.width).toBe(context.canvasElement.ownerDocument.documentElement.clientWidth);
+        await expect(bounds.height).toBeGreaterThan(0);
         await expect(title).toBeVisible();
         await expect(list()).toBe(current);
         await expect(canvas.queryByText(m.route_loading_detail(), { exact: true })).toBeNull();
@@ -124,6 +132,7 @@ export const CommunityReviewStars: Story = {
       } finally {
         hold.release();
       }
+      await waitFor(() => expect(canvas.queryByRole('progressbar', progress)).toBeNull());
     };
 
     await whileReviewsLoad(() => userEvent.click(band(4)));

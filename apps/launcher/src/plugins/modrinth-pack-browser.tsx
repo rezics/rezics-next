@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCallback, useId, useMemo, useState } from 'react';
-import { Failure, Pager, Pending, usePaging, useRemote } from '../renderer/actions';
+import { Failure, Pager, useCatalogueRead, usePaging } from '../renderer/actions';
 import type { DesktopApi } from '../shared/desktop';
 
 export type PackBrowserApi = Pick<DesktopApi, 'searchModrinthPacks' | 'listModrinthPackVersions'>;
@@ -24,7 +24,7 @@ export function ModrinthPackBrowser({
   const [project, setProject] = useState<ModrinthProject>();
   const pages = usePaging();
   const load = useCallback(() => api.searchModrinthPacks(query, pages.cursor), [api, query, pages.cursor]);
-  const results = useRemote(load, api);
+  const results = useCatalogueRead(load, api, project ? 'hidden' : 'activity');
   const next = results.data?.nextCursor;
 
   if (project)
@@ -66,7 +66,6 @@ export function ModrinthPackBrowser({
           Search
         </Button>
       </form>
-      {results.pending && <Pending>Loading Modrinth packs…</Pending>}
       <Failure error={results.error} retry={results.reload} />
       {!results.error && results.data?.items.length === 0 && <p className="muted">No packs matched this search.</p>}
       {results.data && !results.error && (
@@ -118,7 +117,7 @@ function PackVersions({
     [api, project.id, pages.cursor],
   );
   const scope = useMemo(() => ({ api, project: project.id }), [api, project.id]);
-  const results = useRemote(load, scope);
+  const results = useCatalogueRead(load, scope);
   const next = results.data?.nextCursor;
   return (
     <section className="grid gap-3" aria-label="Modrinth pack versions">
@@ -128,7 +127,6 @@ function PackVersions({
           Back to pack results
         </Button>
       </div>
-      {results.pending && <Pending>Loading pack releases…</Pending>}
       <Failure error={results.error} retry={results.reload} />
       {!results.error && results.data?.items.length === 0 && (
         <p className="muted">No compatible .mrpack releases were listed.</p>

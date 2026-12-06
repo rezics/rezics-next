@@ -169,7 +169,8 @@ paths were unreached because Kernel never became ready. No reached product failu
 - **Decision**: During a same-scope reload, keep the committed body and metadata until the current result
   settles. A confirmed refusal or a known change of scope retires the affected body, metadata and callbacks
   together. Recovery admits a new native reading with current locale, viewer and CSRF provenance and starts
-  from the current admitted continuation.
+  from the current admitted continuation. The application shell renders the shared top loading indicator for
+  foreground route and explicit query reads while no covering loading state is visible.
   [Loaded-content continuity](../development/feature-design.md#keep-loaded-content-visible-during-updates)
   Preserve native observation timestamps and subject action advice; route viewer identity supplies no subject grants.
   Question directory and caption-history windows share the existing Stay/Leave control; an equal address

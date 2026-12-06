@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Spinner } from '@rezics/ui/shadcn/spinner';
@@ -41,6 +42,17 @@ export function useRemote<T>(load: () => Promise<T>, scope?: object) {
     };
   }, [read]);
   return { ...read.result, reload };
+}
+
+/** Catalogue reads are foreground work. Event-driven reads keep using useRemote. */
+export function useCatalogueRead<T>(
+  load: () => Promise<T>,
+  scope?: object,
+  feedback: 'activity' | 'cover' | 'hidden' = 'activity',
+) {
+  const read = useRemote(load, scope);
+  useLoadingFeedback(read.pending && feedback !== 'hidden', feedback === 'cover' ? 'cover' : 'activity');
+  return read;
 }
 
 export function useAction() {

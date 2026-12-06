@@ -1,4 +1,6 @@
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
+import { NavigationLoadingFeedback } from '../shell/loading-feedback';
+import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { createRootRouteWithContext, isNotFound, Scripts, useRouter, useRouterState } from '@tanstack/react-router';
 import type { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
 import type { QueryClient } from '@tanstack/react-query';
@@ -177,21 +179,24 @@ const clientLoadRecovery = String.raw`(() => {
 export function ApplicationShell({ children }: { children: ReactNode }) {
   const readerNavigation = useReaderNavigationHost();
   return (
-    <LibraryApplicationBoundary>
-      <ReaderNavigationContext value={readerNavigation}>
-        <SettingsAmbientProvider ambient={performanceAmbient.settings}>
-          <InboxAmbientProvider ambient={performanceAmbient.inbox}>
-            <LocaleNavigationProvider>
-              <RecentSearchBinding>
-                <AppShell navigation={commerceNavigation} subjectPurchase={subjectPurchaseRegions}>
-                  {children}
-                </AppShell>
-              </RecentSearchBinding>
-            </LocaleNavigationProvider>
-          </InboxAmbientProvider>
-        </SettingsAmbientProvider>
-      </ReaderNavigationContext>
-    </LibraryApplicationBoundary>
+    <LoadingFeedbackProvider label={m.route_loading_page()}>
+      <NavigationLoadingFeedback />
+      <LibraryApplicationBoundary>
+        <ReaderNavigationContext value={readerNavigation}>
+          <SettingsAmbientProvider ambient={performanceAmbient.settings}>
+            <InboxAmbientProvider ambient={performanceAmbient.inbox}>
+              <LocaleNavigationProvider>
+                <RecentSearchBinding>
+                  <AppShell navigation={commerceNavigation} subjectPurchase={subjectPurchaseRegions}>
+                    {children}
+                  </AppShell>
+                </RecentSearchBinding>
+              </LocaleNavigationProvider>
+            </InboxAmbientProvider>
+          </SettingsAmbientProvider>
+        </ReaderNavigationContext>
+      </LibraryApplicationBoundary>
+    </LoadingFeedbackProvider>
   );
 }
 

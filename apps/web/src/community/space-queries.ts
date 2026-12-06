@@ -1,4 +1,5 @@
 import { queryOptions, useQueryClient } from '@tanstack/react-query';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { personalRead, publicRead, readQueryKey } from '../kernel/query';
 import type { ReadCredentialMode } from '../kernel/credential';
 import { locateRealmPage, readSpacePage } from './space-actions';
@@ -60,6 +61,7 @@ export function useShelfList<T extends { id: string }>(
   });
   const [failedRead, setFailedRead] = useState<FailedShelfRead | null>(null);
   const [busy, setBusy] = useState(false);
+  useLoadingFeedback(busy && (!lifetime || lifetime.current()));
   const generation = useRef(0);
   const mounted = useRef(true);
   const active = useRef<{ token: object; generation: number } | null>(null);

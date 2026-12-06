@@ -1,6 +1,7 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionEditReview } from './showcase-collection/edit-review';
@@ -312,6 +313,7 @@ function CollectionPageLifetime({
   const [editing, setEditing] = useState(false);
   const [saveConfirmed, setSaveConfirmed] = useState(false);
   const [readingMembers, setReadingMembers] = useState(false);
+  useLoadingFeedback(readingMembers);
   const membersReadActive = useRef(false);
   const [adding, setAdding] = useState(false);
   const [moveChoice, setMoveChoice] = useState<CollectionMoveChoice | null>(null);

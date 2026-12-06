@@ -2,7 +2,7 @@ import type { InstalledOpenSourceRelease, Instance, OpenSourceArtifactIdentity }
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
-import { Failure, Pager, Pending, usePaging, useRemote } from './actions';
+import { Failure, Pager, Pending, useCatalogueRead, usePaging } from './actions';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 
 type InstalledReleaseApi = Pick<DesktopApi, 'readInstalledOpenSourceRelease'> & OpenSourceReviewApi;
@@ -24,19 +24,21 @@ export function InstalledReleaseCatalogue({
   instance,
   back,
   backLabel = 'Back to game',
+  inDialog = false,
   onInstall,
 }: {
   api: InstalledReleaseApi;
   instance: Instance;
   back: () => void;
   backLabel?: string;
+  inDialog?: boolean;
   onInstall?: (instance: Instance) => void;
 }) {
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.readInstalledOpenSourceRelease(instance.id, cursor), [api, cursor, instance.id]);
   const scope = useMemo(() => ({ api, instanceId: instance.id }), [api, instance.id]);
-  const read = useRemote(load, scope);
+  const read = useCatalogueRead(load, scope, inDialog ? 'cover' : 'activity');
   const result = read.error ? undefined : read.data;
   const installed = read.data?.installed;
   const replacements = onInstall && result?.status === 'unavailable' ? result.replacements : undefined;
@@ -73,7 +75,7 @@ export function InstalledReleaseCatalogue({
           </div>
         </dl>
       )}
-      {read.pending && <Pending>Checking published releases…</Pending>}
+      {inDialog && read.pending && <Pending>Checking published releases…</Pending>}
       <Failure error={read.error} retry={read.reload} />
       {result?.status === 'unknown' ? (
         <Failure error={installedStatus.unknown} retry={read.reload} />

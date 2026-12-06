@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
@@ -31,6 +32,7 @@ export function ClosedErrorPage({ error, reset }: { error: unknown; reset?: () =
   const active = useRef(false);
   const mounted = useRef(true);
   const [retrying, setRetrying] = useState(false);
+  useLoadingFeedback(retrying);
   const failure = routeRetryFailure(router);
   const retryFailed = useSyncExternalStore(
     failure.subscribe,

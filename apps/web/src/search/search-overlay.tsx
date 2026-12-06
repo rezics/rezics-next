@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentProps } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { parseSearch, stringifySearch } from '../router-search';
@@ -104,15 +105,18 @@ const resultHeading = (locale: string) => (
 function SearchOverlayResultsView(props: ComponentProps<typeof SearchPage>) {
   // The result view can suspend while the visit's query observer stays mounted.
   return (
-    <Suspense
-      fallback={
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.header_search_loading()}
-        </p>
-      }
-    >
+    <Suspense fallback={<SearchOverlayLoading />}>
       <SearchPage {...props} />
     </Suspense>
+  );
+}
+
+function SearchOverlayLoading() {
+  useLoadingFeedback(true, 'cover');
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {m.header_search_loading()}
+    </p>
   );
 }
 

@@ -1,4 +1,5 @@
 import { Asset, Outlet, useRouter, useRouterState, useTags } from '@tanstack/react-router';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../kernel/platform-closed';
@@ -59,6 +60,7 @@ function useWithdrawnPublicReading(retaining: boolean) {
 export function CurrentReadingOutlet({ children }: { children?: ReactNode }) {
   const router = useRouter();
   const continuity = useReadingContinuity();
+  useLoadingFeedback(continuity === 'owned', 'cover');
   const layout = useRouterState({
     select: (state) =>
       continuity === 'replace'

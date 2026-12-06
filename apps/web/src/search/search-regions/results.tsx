@@ -50,6 +50,7 @@ export type SearchResultsRegionProps = {
   type?: string | undefined;
   selectedFacets: Record<string, string[]>;
   data?: ResultData | undefined;
+  pendingWindow?: SearchPageData | undefined;
   continuationAllowed?: boolean;
   invalid?: boolean;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
@@ -78,6 +79,7 @@ export function SearchResultsRegion({
   type,
   selectedFacets,
   data,
+  pendingWindow,
   continuationAllowed = true,
   invalid = false,
   onRetry,
@@ -215,19 +217,39 @@ export function SearchResultsRegion({
         }}
         tabIndex={-1}
         aria-label={m.search_results({}, options)}
+        aria-busy={data?.recovery?.status === 'loading' || undefined}
         data-search-results
         onClick={onResultLink}
       >
         {personal?.recoveryView}
-        {data?.recovery &&
-        data.recovery.status !== 'ready' &&
-        data.queryState &&
-        !(
-          ['loading', 'sparse', 'exhausted', 'index-not-ready', 'source-not-ready', 'unavailable'].includes(
-            data.recovery.status,
-          ) &&
-          (data.discovery || result)
-        ) ? (
+        {pendingWindow ? (
+          <div inert>
+            {pendingWindow.discovery ? (
+              <DiscoveryResults
+                state={pendingWindow.discovery}
+                locale={locale}
+                yearProperties={pendingWindow.yearProperties}
+                factDefinitions={pendingWindow.conditionMetadata?.properties}
+              />
+            ) : (
+              <ResultList
+                hits={pendingWindow.result?.subjects ?? []}
+                locale={locale}
+                hitTypes={pendingWindow.hitTypes}
+                yearProperties={pendingWindow.yearProperties}
+                factDefinitions={pendingWindow.conditionMetadata?.properties}
+              />
+            )}
+          </div>
+        ) : data?.recovery &&
+          data.recovery.status !== 'ready' &&
+          data.queryState &&
+          !(
+            ['loading', 'sparse', 'exhausted', 'index-not-ready', 'source-not-ready', 'unavailable'].includes(
+              data.recovery.status,
+            ) &&
+            (data.discovery || result)
+          ) ? (
           <SearchRecovery
             state={data.recovery}
             retryHref={hrefFor(retryState ?? data.queryState)}
