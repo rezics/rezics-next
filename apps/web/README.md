@@ -3281,15 +3281,14 @@ values. Rendering is linear in the one bounded DTO: two images with at most twel
 document of at most 65,536 canonical UTF-8 bytes.
 
 `SpacePage` presents one dominant community identity through `RealmHomeHeader`, using the existing shared native
-image, count, rules and credit parts. Follow and Join/Leave sit beside that identity, followed by boards and published
-subjects. Matching Space and community names share one heading and description; a differing Space name and summary
-remain compact routed context above the community identity. The Space address and routed identity remain stable.
+image, count, rules and credit parts. The Realm supplies the heading and About copy. The header contains the
+discussion and membership actions, plus the subscription controls described in
+[Space and Realm page composition](src/community/space-page-lifetime.md#public-page-composition).
 Native concealed/erased images and rules may be `none` even with a selected reference; optional failures remain
 unavailable. Members display only the supplied current count/version or unknown, without a fabricated zero.
 `RealmMembership` retains its separate native personal state and all existing admission/pending behavior; neither
-the count nor presentation join metadata supplies an action. Its status uses a card foreground/background pair,
-and outline controls explicitly own their background and ink in both themes. Space identity text uses the shared
-placeholder pair and a uniform cover scrim, independent of arbitrary image placeholder colours.
+the count nor presentation join metadata supplies an action. Space identity text uses the shared placeholder pair
+and a uniform cover scrim, independent of arbitrary image placeholder colours.
 
 An active orphan's `governanceReadOnly` freezes writes without revoking its independent read authority. The same
 native presentation read and final Realm/Space checks may disclose its current title, description, selected images,

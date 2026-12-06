@@ -52,7 +52,7 @@ export const Member: Story = {
     const view = within(within(context.canvasElement).getByRole('main'));
     await expect(await view.findByRole('heading', { name: interfaceRealmTitle })).toBeVisible();
     const membership = within(await view.findByRole('region', { name: m.realm_membership_label() }));
-    await expect(await membership.findByText(m.realm_state_member())).toBeVisible();
+    await expect(await membership.findByText(m.realm_joined())).toBeVisible();
     const navigation = within(await view.findByRole('navigation', { name: m.realm_view_navigation() }));
     await expect(navigation.queryByRole('link', { name: m.realm_view_settings() })).toBeNull();
     await expect(view.queryByRole('heading', { name: m.realm_view_settings() })).toBeNull();

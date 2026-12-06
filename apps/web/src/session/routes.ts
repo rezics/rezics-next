@@ -31,7 +31,7 @@ import {
   nativeReturnTarget,
   readNativeHandoffCompletion,
 } from './native-handoff';
-import type { Session } from './store';
+import type { Login, Session } from './store';
 
 const invalid = () => problem(400, 'invalid_request', 'Invalid Request');
 const redirect = (location: string, status = 303) => new Response(null, { status, headers: { location } });
@@ -60,6 +60,10 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   const native = nativeLoginBinding(url, env.NATIVE_SIGN_IN_ORIGIN, sharedLinksEnabled);
   const switches = url.searchParams.getAll('switch_account');
   const switchAccount = switches.length > 0;
+  const screens = url.searchParams.getAll('screen');
+  const signUp = screens.length > 0;
+  if (signUp && (screens.length !== 1 || screens[0] !== 'signup' || native || switchAccount || resumeRecovery))
+    throw invalid();
   if (
     switchAccount &&
     (native || switches.length !== 1 || switches[0] !== '1' || url.searchParams.getAll('return_to').length > 1)
@@ -88,7 +92,10 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     code_challenge_method: 'S256',
   });
   const chooseAccount = switchAccount || resumeRecovery;
-  const location = chooseAccount ? new URL(`/login${authorization.search}`, env.AUTH_ISSUER) : authorization;
+  const location =
+    signUp || chooseAccount
+      ? new URL(`${signUp ? '/signup' : '/login'}${authorization.search}`, env.AUTH_ISSUER)
+      : authorization;
   // The Auth login page consumes this choice and removes it before resuming ordinary /authorize.
   if (chooseAccount) location.searchParams.set('prompt', 'select_account');
   const id = randomId();

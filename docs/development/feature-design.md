@@ -109,6 +109,10 @@ licensing and destructive effects. Remove repeated headings and explanations of 
 design, transport, projection, native, bounds and readback mechanics with the owner. Use existing inline disclosure
 for useful uncommon detail.
 
+Use the action's label on a control that requires an account. Activating it while signed out opens the shared
+account dialog. For gated content or a gated composer, explain what is available there and provide a sign-in link
+that returns to the same destination.
+
 Keep a few essential global sidebar destinations and a compact list of actual subscriptions. Take subscription
 destinations solely from the shared native follow contract. Keep task-specific tools in their views or menus.
 Future personalization should extend useful defaults. Version content declarations, including a kind's filter

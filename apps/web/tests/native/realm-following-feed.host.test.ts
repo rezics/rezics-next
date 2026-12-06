@@ -107,10 +107,11 @@ nativeTest(
         .flatMap(({ follows }) => follows)
         .filter(({ state }) => state === 'following');
     expect(await subscriptions()).toHaveLength(0);
-    const follow = realmPage.getByRole('region', { name: 'Space following' });
-    await follow.getByRole('button', { name: 'Follow', exact: true }).click();
-    const unfollow = follow.getByRole('button', { name: 'Unfollow', exact: true });
-    await unfollow.waitFor({ state: 'visible' });
+    const more = realmPage.getByRole('button', { name: 'Space actions', exact: true });
+    const bell = realmPage.getByRole('button', { name: 'Manage notifications', exact: true });
+    await more.click();
+    await realmPage.getByRole('menuitem', { name: 'Follow', exact: true }).click();
+    await bell.waitFor({ state: 'visible' });
     const edges = await waitFor(async () => {
       const records = await subscriptions();
       return records.some(({ targetId }) => targetId === space.spaceId) ? records : undefined;
@@ -166,8 +167,9 @@ nativeTest(
     await home.getByRole('link', { name: title, exact: true }).waitFor({ state: 'visible' });
 
     // Establish a fresh native read only after the item was positively observed.
-    await unfollow.click();
-    await follow.getByRole('button', { name: 'Follow', exact: true }).waitFor({ state: 'visible' });
+    await bell.click();
+    await realmPage.getByRole('menuitem', { name: 'Unfollow', exact: true }).click();
+    await bell.waitFor({ state: 'hidden' });
     await waitFor(async () => {
       const feed = await readThreadFromFeed();
       return feed.ready && !feed.found && (await subscriptions()).length === 0 ? true : undefined;
@@ -217,13 +219,15 @@ nativeTest(
     const page = journey.continueOnPage();
     page.setDefaultTimeout(30_000);
     const membership = page.locator('[data-member-state="none"]');
-    const follow = page.getByRole('region', { name: 'Space following', exact: true });
+    const more = page.getByRole('button', { name: 'Space actions', exact: true });
+    const bell = page.getByRole('button', { name: 'Manage notifications', exact: true });
     await browserExpect(page).toHaveURL(realmUrl);
     await browserExpect(membership).toBeVisible();
     expect((await readMembership()).state).toBe('none');
     const actionStart = stack.kernelRequests().length;
-    await follow.getByRole('button', { name: 'Follow', exact: true }).click();
-    await browserExpect(follow.getByRole('button', { name: 'Unfollow', exact: true })).toBeVisible();
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Follow', exact: true }).click();
+    await browserExpect(bell).toBeVisible();
     expect((await readFollow()).follow).toMatchObject({
       targetId: space.spaceId,
       state: 'following',
@@ -234,7 +238,8 @@ nativeTest(
       await nativeFollowingJson(stack, viewer, `/v1/follows/${targetId}`, { method: 'PUT', key: fixtureKey() });
 
     const manageUrl = new URL('/en/library/following?kind=space', stack.web).href;
-    const manage = follow.getByRole('link', { name: 'Manage following', exact: true });
+    await bell.click();
+    const manage = page.getByRole('menuitem', { name: 'Manage following', exact: true });
     await browserExpect(manage).toHaveAttribute('href', '/en/library/following?kind=space');
     await manage.click();
     await browserExpect(page).toHaveURL(manageUrl);

@@ -1,6 +1,7 @@
 import { useId, type Ref } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { m } from '../paraglide/messages.js';
@@ -11,6 +12,20 @@ export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | nu
 
 const membershipActionClass =
   'h-auto min-h-9 max-w-full py-2 text-start whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+
+export function RealmJoinedAction({ disabled, onLeave }: { disabled: boolean; onLeave: () => void }) {
+  return (
+    <Menu
+      title={m.realm_joined()}
+      entries={[{ type: 'item', label: m.realm_leave(), onSelect: onLeave }]}
+      trigger={
+        <Button type="button" variant="outline" disabled={disabled} className="pointer-coarse:min-h-11">
+          {m.realm_joined()}
+        </Button>
+      }
+    />
+  );
+}
 
 /** Realm standing has no shadcn equivalent; compose its Badge and Button controls. */
 export function RealmParticipationView({
@@ -26,6 +41,7 @@ export function RealmParticipationView({
   admittedAction,
   leaveRecovery = false,
   summaryRef,
+  compact = false,
 }: {
   state: MemberState | 'loading' | 'unavailable';
   visibility: RealmHome['visibility'] | 'unknown';
@@ -39,6 +55,7 @@ export function RealmParticipationView({
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
   leaveRecovery?: boolean;
   summaryRef?: Ref<HTMLElement>;
+  compact?: boolean;
 }) {
   const headingId = useId();
   const pending = state === 'pending';
@@ -47,15 +64,23 @@ export function RealmParticipationView({
       ref={summaryRef}
       tabIndex={-1}
       className="min-w-0"
-      aria-labelledby={headingId}
+      aria-label={compact ? m.realm_membership_label() : undefined}
+      aria-labelledby={compact ? undefined : headingId}
       data-slot="realm-membership"
       data-member-state={state}
       aria-busy={busy || refresh === 'checking'}
     >
-      <ContentItemFrame as="div" className="min-w-0 space-y-4 p-4 text-start [overflow-wrap:anywhere]">
-        <ContentItemHeading id={headingId} className="text-lg leading-snug font-semibold sm:text-xl">
-          {m.realm_membership_label()}
-        </ContentItemHeading>
+      <ContentItemFrame
+        as="div"
+        className={
+          compact ? 'min-w-0 space-y-2 text-start' : 'min-w-0 space-y-4 p-4 text-start [overflow-wrap:anywhere]'
+        }
+      >
+        {compact ? null : (
+          <ContentItemHeading id={headingId} className="text-lg leading-snug font-semibold sm:text-xl">
+            {m.realm_membership_label()}
+          </ContentItemHeading>
+        )}
         <div data-content-item-slot="state" className="min-w-0 space-y-2 empty:hidden">
           {pending ? (
             <Badge variant="secondary" className="h-auto min-h-5 max-w-full whitespace-normal text-start">
@@ -105,10 +130,16 @@ export function RealmParticipationView({
           data-content-item-slot="actions"
           className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden"
         >
-          {state === 'member' && !problem ? (
+          {compact &&
+          state === 'member' &&
+          !problem &&
+          !leaveRecovery &&
+          (admittedAction === undefined || admittedAction === 'leave') ? (
+            <RealmJoinedAction disabled={!ready || busy} onLeave={() => onChange('leave')} />
+          ) : state === 'member' && !problem ? (
             <>
               <Badge className="h-auto min-h-5 max-w-full whitespace-normal text-start">
-                {memberLabel ?? m.realm_state_member()}
+                {memberLabel ?? (compact ? m.realm_joined() : m.realm_state_member())}
               </Badge>
               {!leaveRecovery && (admittedAction === undefined || admittedAction === 'leave') ? (
                 <Button
@@ -132,7 +163,7 @@ export function RealmParticipationView({
             <Button
               key="join"
               type="button"
-              className={membershipActionClass}
+              className={compact ? 'pointer-coarse:min-h-11' : membershipActionClass}
               disabled={!ready || busy}
               onClick={() => onChange('join')}
             >
