@@ -1218,11 +1218,29 @@ allowance's remaining bytes before each dispatch. The raw source projection carr
 identity, position, security revision and order proof. Current disclosure still reads card fields
 from their owner.
 
+The retained page funds its point and row ceilings on the larger of native candidates and actual
+preparation inputs. The shared reader funds its ceilings on the larger of raw candidates and actual
+owner visits. The worker's publication adds no credit to a foreground page. At the route maximum
+of 20 cards, the raw ceiling is 123 candidates across three windows. Opening and closing current
+checks can each visit all 123. Content can reopen up to 20 selected cards once. These at most 266
+owner visits bound one page to 2,144 Access and dependency points and 4,320 returned rows. The
+absolute limits remain 1,000 inputs and 4 MiB.
+
 A loopback transport control used three 1.30 MB replies and a 0.45 MB current Source query result.
 The initial window and first refill fit, and the second refill crossed the single 4 MiB allowance.
-The same three windows fit when the control omitted the Source read. The approved mounted Home
-fixture drops its own database and index at completion. The historical retained comparison and
-the private checkout controls cover different workloads, with no matched serving and worker price.
+The same three windows fit when the control omitted the Source read. On the bundled native engine,
+three writer-normalized Book, Series and Edition documents produced identical decoded raw hits
+under both projections. The responses were 2,559 bytes with the full source and 2,114 bytes with
+the 11-field projection. The approved mounted Home fixture drops its own database and index at
+completion. The historical retained comparison and the private checkout controls cover different
+workloads, with no matched serving and worker price.
+
+The first budget candidate funded the current and closing owner reads only with raw candidate
+counts. The mounted fixture reached an active publication and timed out waiting for a shared
+first page. Charging each owner visit against the input limit and also using those visits in the
+point and row formulas restored the existing mounted behavior. Native check
+`mxc737wk-412bdef4` passed 364 assertions, including concurrent cursor reuse, application expiry,
+held-lease drain, ambiguous task evidence, and exact physical retirement.
 
 A private PostgreSQL 19.0 control held the read-only checkout for one second. The closer refused to
 settle while it was held and acquired the advisory lock after rollback. The reader emitted zero WAL
