@@ -61,6 +61,24 @@ The current evidence supports multiple causes: repeated read work, external wait
 and serialized durable writes. It does not support a wholesale Access replacement. Invalidating less is desirable
 only when a strict read still proves all the data that determines its public result, including relevant negatives.
 
+## December performance audit intake
+
+The audit reviewed `40d15c0ea0adf`. The follow-up starts from the published merge `51ee6a110ad05`, which brings in
+Book performance work through `33f1be2ddc4f4`. Reuse the native controls linked below. Recheck a diagnosis against the
+merged entry point before changing it, and judge throughput with the existing correct-result and freshness workload.
+
+| Mechanism | Evidence and next decision |
+| --- | --- |
+| Create role-frontier contention | The existing held-transaction control blocked independent homes on the native role subject frontier. Deferring a future grant's frontier bump let independent homes commit while the control stayed open, and same-home protection held. Due promotion batched 14 writes into two with the same resulting state. Use the existing [Create controls](transactions-and-web.md#future-role-grants-and-cross-home-book-creation). Price mixed demand and retry causes separately. |
+| Admission and contention retries | The merged code includes the configured queue limit and Book Create's reserved return during backoff. Count Detail permit acquisitions through the normal HTTP entry. Compare listener topologies on the same binary, fixtures and aggregate caps before attributing a gain to additional processes. See [capacity](capacity.md#why-the-later-full-mixed-window-refused-work). |
+| Search and Home protocol work | Measure statements, checkout and main-thread cost for ready, retained, filtered and empty pages separately. Recheck candidate pruning on the installed generation: the relation builder can append disclosed statements after initializing an empty list. Preserve ranking, continuation and the independent FINAL proof. See [read paths](read-paths.md). |
+| Ordinary publication | The merged runner configures Subject transport parking and Discovery folds writer maintenance notices into checkpoints. Verify real transport occupancy, exact settlement and publication age together. Price cold generation separately. Keep the two independently owned receipts in the accounting. See [indexing and relays](indexing-and-relays.md). |
+| Web and Reader | The global Subject subview drops the reader round trip. Board coverage retains reader identity. Realm Home already closes on selected heads. The existing Content Part-path function supplies the next Reader control. Compare full ancestry, capability and read count on the mounted navigation path. See [Web critical paths](transactions-and-web.md) and [Reader ancestry](reader-ancestry.md). |
+| Physical scale and other modules | Pin the logical mix, resident footprint, storage growth, shard fanout and maintenance before sizing. Reuse the [audit inventory](../../research/universal-scalability-audit.md) as a queue, then verify the current source and native growth per owner. |
+
+The audit's projected multipliers remain hypotheses. Use the same admitted workload in both arms and require correct
+bodies, ordered results, durable replay, and bounded publication lag before crediting a system-wide gain.
+
 ## Coverage still open
 
 This pass examined the current front-door Detail/Search/Create mix, ordinary index publication and several
