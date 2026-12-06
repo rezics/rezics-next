@@ -1,4 +1,4 @@
-import { matchSparseSubjectKeys } from '../../src/search/generation-publication-sparse.ts';
+import { matchVerifiedSubjectTotal } from '../../src/search/generation-publication-sparse.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, activeRelease } from '../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../src/work/client.ts';
@@ -285,16 +285,23 @@ test('native keyed visibility rejects omissions, engine extras and stale externa
   );
   await writeIndexActions(search, index, expected);
   expect(await assertNativeGenerationActionsVisible(search, index, expected)).toBe(1);
-  const pages: number[] = [];
-  expect(await matchSparseSubjectKeys(search, index, new Set([id]), (size) => pages.push(size))).toBe(true);
-  expect(pages).toEqual([1, 0]);
-  expect(await matchSparseSubjectKeys(search, index, new Set(), () => {})).toBe(false);
+  expect(await matchVerifiedSubjectTotal(search, index, expected.length)).toBe(true);
+  const extraId = '018f0000-0000-7000-8000-000000000002';
+  // Every physical document counts, including one without a mapped source ID.
+  await search.request('PUT', `/${index}/_doc/${extraId}`, {}, { query: { refresh: true } });
+  expect(await assertNativeGenerationActionsVisible(search, index, expected)).toBe(1);
+  expect(await matchVerifiedSubjectTotal(search, index, expected.length)).toBe(false);
   await expect(
     assertNativeGenerationActionsVisible(search, index, [{ op: 'delete', id, version: 3n }]),
   ).rejects.toBeInstanceOf(GenerationReconciliationMismatch);
   await writeIndexActions(search, index, [{ op: 'delete', id, version: 3n }]);
   expect(await assertNativeGenerationActionsVisible(search, index, [{ op: 'delete', id, version: 3n }])).toBe(0);
-  expect(await matchSparseSubjectKeys(search, index, new Set([id]), () => {})).toBe(false);
+  expect(await matchVerifiedSubjectTotal(search, index, 0)).toBe(false);
+  // A same-count replacement must still pass the exact winner checks first.
+  expect(await matchVerifiedSubjectTotal(search, index, expected.length)).toBe(true);
+  await expect(assertNativeGenerationActionsVisible(search, index, expected)).rejects.toBeInstanceOf(
+    GenerationReconciliationMismatch,
+  );
 });
 
 test('wide Subject PIT rows reach current home verification within the native response bound', async () => {
