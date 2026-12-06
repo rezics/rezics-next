@@ -936,6 +936,13 @@ matcher added a median 95 microseconds per request for eight Books and
 41 distinct inputs. That CPU comparison excludes OpenSearch transport,
 the native Source and the complete HTTP response.
 
+The approved mounted Catalogue test `mxc4z2fq-3e5b9ab1` returned two exact Book
+rows and no continuation. A repeated request returned the same complete rows
+before a gate on the physical index's Analyze request fired. The focused matcher
+and engine suites passed 17 tests. Withdrawal retains the independent native
+owner controls. The mounted warm case measures request reuse during a stable cut.
+[Mounted regression](../../../services/kernel/test/search/current-text-coverage-native.test.ts)
+
 A historical single-client retention test used one matcher, a deterministic analyzer and
 32,768 distinct values. Between 4,096 and 32,768 values, live objects after
 forced garbage collection increased by about 172,000 on the previous matcher
