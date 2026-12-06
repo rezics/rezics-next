@@ -477,6 +477,16 @@ mounted 74-registration edit went from 105 to 102 SQL statements and retained di
 Run `mxccmjsy-4c847e36` also verified both receiving directions, mixed-layer reversal and replay.
 [Edge and command-time evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-counts/receipt.md)
 
+An ordered registration page now reads the current intent and any applicable Context default in one
+statement. Explicit intent uses its own decision. In the absence of explicit intent the page still
+checks the Context owner grant at the authoritative command time. The writer holds one page of
+defaults and resumes at its last registration. A native SQL comparison matched the former decisions
+for 75 ordered registrations, including at the instant an owner grant expired.
+Mounted run `mxcdvegf-5691ce66` matched the 74-registration sparse rows and the native disclosure
+checks while reducing the write from 102 SQL statements to 100. The two registration pages each
+use one query for both decisions.
+[Context page SQL comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/intent-page-sql.log)
+
 Moving the remaining fanout requires a completeness check before ordered selection. An explicit
 replacement may select the same candidate as Global. When Global drops that candidate, the community
 layer needs a positive row even if local intent stays unchanged. A new Global key can also require
