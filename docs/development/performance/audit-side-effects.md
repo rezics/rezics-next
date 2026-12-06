@@ -245,6 +245,16 @@ sparse cap alone postpones the full rescan and enlarges the exclusive hold.
 [Discovery owner contract](../../../services/kernel/src/search/discovery-index.md#build-catch-up-and-publication) ·
 [Subject sparse proof](../../../services/kernel/src/search/generation-publication-sparse.ts)
 
+The Subject receiver now certifies an exact bounded cut funded by its live preparation budget. It checks every
+occupied home's Source authority and document winner, then verifies the exact physical total under the same
+all-copy checkpoint. Growth beyond the funded limit continues through the paged fenced path. A fresh proof
+budget can fund at most 92 raw keys. PostgreSQL and private OpenSearch passed ten generation-owner cases.
+The owned Search worker separately activated an exact 33-Book cut and served all 33 authored IDs from the alias.
+Its durable receipt covered the active generation and final Source home. In eight alternating two-shard pairs
+the isolated physical complement changed from two requests and 1,728 response bytes to one request and 161
+bytes. Median elapsed was 5.85 → 1.78 ms for that stage.
+[Native cold Subject control and prices](../../../.temp/neon-performance-audit/side-effects-wave-1/cold-subject)
+
 ## Bound maintenance without moving its authority
 
 **Definitions.** Retain immutable bodies in bounded caches. Keep verified identity on a weak map keyed by the
@@ -270,7 +280,13 @@ in envelope and event order and can depend on their admitted row. Keep native tr
 and the existing workflow ownership and checkpoint conditions. Generalize across callback boundaries only after
 the owner API declares and tests that callbacks are independent of each other's rows. Price real ready group
 sizes, replay, duplicate workflow IDs and a throw in the middle of the batch.
-[Effects admission and transfer](../../../services/kernel/src/events/effects.ts)
+The relay now batches up to 128 contiguous receipt-only admissions and keeps the original singleton insert.
+In 11 alternating PostgreSQL pairs, eight such inserts changed from 1.818 to 0.730 ms median and 128 changed
+from 24.426 to 5.489 ms. These local measurements cover the receipt transaction through rollback and exclude
+workflow transport. Approved native run `mxc6c2ex-2f2e56e5` passed seven relay cases, including two bounded
+batches per 130-row admission, identical replay and rollback before checkpoint movement.
+[Effects admission and transfer](../../../services/kernel/src/events/effects.ts) ·
+[Native relay and transaction receipts](../../../.temp/neon-performance-audit/side-effects-wave-1/effects-admission)
 
 The current Auth consent worker already replaces the original all-clients walk with one due account/client page
 per default tick. It advances the native cursor and checks for residue before completion in the same transaction.
