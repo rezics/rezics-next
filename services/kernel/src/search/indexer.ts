@@ -168,6 +168,7 @@ const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
   CANONICAL_GENERATION_DELIVERED,
   CANONICAL_GENERATION_REBUILD_CONTINUED,
   SEMANTIC_LOCATOR_ADVANCED,
+  SEARCH_IDENTITY_WRITER_CHANGED,
 ]);
 
 async function readDiscoverySubjectKeys(
@@ -208,6 +209,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
         partition,
         intake,
         ...(trace ? { trace } : {}),
+        checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED,
         noEffects: (envelopes) =>
           envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
         apply: async (envelopes) => {
