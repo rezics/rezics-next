@@ -3117,12 +3117,15 @@ export function createNativePublicFilterSourceBinding(
           // may silently drop a previously indexed Account.
           next = await nextAccountRepair(next, db, cost);
         } else if (state.phase === 'account' && state.subject !== null) {
-          account = replay?.account ?? (await ports.access.readAccountRepair(db, state.subject, context));
+          // Access already compares two native observations. Reopen that proof
+          // once and compare a retained input when replaying an original page.
           const current = await ports.access.readAccountRepair(db, state.subject, context);
+          const original = replay?.account;
+          account = original ?? current;
           if (
             account.head.partition !== state.partition ||
             account.head.epoch !== owner.epoch ||
-            !isDeepStrictEqual({ ...current, position: account.position }, account)
+            (original && !isDeepStrictEqual({ ...current, position: original.position }, original))
           )
             throw new BindingError('configuration_changed');
           cost.inputKeys += 2;
