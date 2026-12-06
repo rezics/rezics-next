@@ -7,6 +7,7 @@ import { type AgentSelfSource as CandidateAgentSelfSource } from './fences.ts';
 import { type Item } from './item.ts';
 import { type ItemTypeDetails } from './public-subject-facts.ts';
 export { readItemDetails, readItemTypes, readLabels, type ItemTypeDetails } from './public-subject-facts.ts';
+import { type DefinitionReleaseSelection } from './definition-release-read.ts';
 export { writeFacts } from './write-facts.ts';
 export declare const CREATE_SUBJECT = "subject.create";
 /** Retries reach the partition holding their receipt while each attempt gets a new subject id. */
@@ -31,10 +32,7 @@ export declare function createSubject(pool: Pool, options: {
     idempotencyKey: string;
     digest: Uint8Array;
     item: unknown;
-    release: {
-        digest: string;
-        release: Release;
-    };
+    release: DefinitionReleaseSelection;
     authorize?: AccessCheck;
     authorization?: CommandAuthorization;
     deadline?: number;
