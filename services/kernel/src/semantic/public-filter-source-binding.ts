@@ -433,7 +433,10 @@ export type PublicFilterSourceBinding = Readonly<{
   ): Promise<
     | (Extract<NativePublicFilterPreparation, { status: 'begun' }> & {
         rankedOpen: Readonly<
-          ({ rankedOwner: RankedBookPitOwner } | { retry: () => Promise<RankedBookOpen | PublicFilterBindingFailure> }) & {
+          (
+            | { rankedOwner: RankedBookPitOwner }
+            | { retry: () => Promise<RankedBookOpen | PublicFilterBindingFailure> }
+          ) & {
             cost: PublicFilterCost;
           }
         >;
@@ -1236,6 +1239,7 @@ function restoreDefinition(
   };
 }
 const handoffServingPit = readFileSync(new URL('./public-filter-source-handoff-pit.sql', import.meta.url), 'utf8');
+const mixedReconciliation = readFileSync(new URL('./public-filter-mixed-reconcile.sql', import.meta.url), 'utf8');
 const handoffCurrentPopulation = /\/\* handoff-current-population \*\/[\s\S]*?\/\* end-handoff-current-population \*\//;
 const handoffDiscoveryBookPit = handoffServingPit.replace(
   handoffCurrentPopulation,
@@ -4032,18 +4036,15 @@ export function createNativePublicFilterSourceBinding(
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
         if (mixed && usePublishedCoverage === 'reconcile') {
-          // A background caller needs only the original population job. A
-          // settled baseline is enough; the request owns any new serving cut.
-          const covered = await db.query(
-            `/* semantic.native-keyed:1:4 */
-             SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4)`,
-            [
-              consumer.physicalTarget,
-              consumer.incarnation,
-              resolved.definition.readDefinition,
-              ports.search.encodeConsumer(consumer),
-            ],
-          );
+          // The exact-scope fallback can retain a settled original with newer
+          // native work. An unpublished Book view needs a fresh enrollment
+          // when that original can no longer pass the publication proof.
+          const covered = await db.query(mixedReconciliation, [
+            consumer.physicalTarget,
+            consumer.incarnation,
+            resolved.definition.readDefinition,
+            ports.search.encodeConsumer(consumer),
+          ]);
           if (covered.rowCount) throw new BindingError('owner_unavailable');
         }
         const bookList = !mixed && snapshot === 'pit' && 'bookTypeList' in capture && capture.bookTypeList === true;

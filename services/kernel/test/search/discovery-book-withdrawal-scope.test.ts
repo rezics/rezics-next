@@ -2,6 +2,7 @@ import { test } from 'bun:test';
 import pg from 'pg';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
@@ -48,6 +49,11 @@ import {
   discoveryBookWithdrawalScope,
 } from '../../src/semantic/public-filter-discovery-book-withdrawals.ts';
 import { retainDiscoveryCopyIntent, settleDiscoveryBookWithdrawal } from '../../src/search/discovery-copy-intent.ts';
+
+const mixedReconciliation = readFileSync(
+  new URL('../../src/semantic/public-filter-mixed-reconcile.sql', import.meta.url),
+  'utf8',
+);
 
 test('native Discovery shape preserves mixed page eligibility and capture refusals', async () => {
   const url = process.env.DATABASE_URL;
@@ -638,6 +644,53 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal(originalParent[0]?.registration, registration);
     assert.deepEqual(await readMixedParent(null), originalParent);
     assert.deepEqual(await readMixedParent(uid()), []);
+    const alreadyEnrolled = async () =>
+      (await q(mixedReconciliation, physicalTarget, target.uuid, namedId, clauses(namedId))).rowCount === 1;
+    assert.equal(await alreadyEnrolled(), true);
+    await q('SAVEPOINT cold_book_reconciliation');
+    await q(
+      `INSERT INTO search.public_filter_coverage_baseline
+       (partition_no,registration,bootstrap,source_home,source_epoch,source_position,
+        creation_position,native_enqueue_revision,receipt,predecessor,root)
+       VALUES (0,$1,$2,11,$3,0,0,0,$4,$4,$4)`,
+      registration,
+      parent,
+      epoch,
+      root,
+    );
+    await q(
+      `INSERT INTO search.public_filter_coverage_home
+       (partition_no,registration,source_home,source_epoch,baseline_bootstrap,acknowledged_baseline,
+        acknowledged_observation,acknowledged_execution,acknowledged_settlement,relevant_position,
+        acknowledged_position,native_enqueue_revision,native_revision,last_change_generation,behind)
+       VALUES (0,$1,11,$2,$3,$3,$4,'execution','settlement',0,0,1,1,3,true)`,
+      registration,
+      epoch,
+      parent,
+      observation,
+    );
+    assert.equal(await alreadyEnrolled(), true, 'an already published Book keeps its original baseline');
+    await q('DELETE FROM search.discovery_book_view WHERE prefix=$1', target.prefix);
+    assert.equal(
+      (
+        await q(
+          'SELECT bootstrap FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4)',
+          physicalTarget,
+          target.uuid,
+          namedId,
+          clauses(namedId),
+        )
+      ).rows[0]?.bootstrap,
+      parent,
+    );
+    assert.equal(await alreadyEnrolled(), false, 'an unpublished dirty Book may enroll a new baseline');
+    await q(
+      'DELETE FROM search.public_filter_coverage_home WHERE partition_no=0 AND registration=$1 AND source_home=11',
+      registration,
+    );
+    assert.equal(await alreadyEnrolled(), true, 'an unpublished clean baseline still proceeds to publication');
+    await q('ROLLBACK TO cold_book_reconciliation');
+    await q('RELEASE cold_book_reconciliation');
     const readNamedOriginal = async () =>
       (
         await q(
