@@ -32,7 +32,6 @@ export declare function startHostedPublicationActivation(deps: HostedPublication
 /** Advance at most 20 distinct exact targets. A restart captures a fresh fixed
  * vector first and reuses the same immutable candidate generation. */
 export declare function advanceHostedPublicationActivationAuthority(deps: HostedPublicationActivationDependencies, actorInput: Actor, catalogueId: string, stageId: string, context: HostedCommandContext): Promise<CommandOutcome<HostedPublicationActivationProgress>>;
-/** Compare only recorded dependency homes and keep their row locks through the
- * descriptor/root/publication CAS, receipt, event and COMMIT. A stale vector
- * schedules a new authority pass without rebuilding the candidate. */
+/** Keep the recorded authority-home locks through the catalogue CAS, receipt,
+ * event and commit. A stale vector can restart only a current candidate. */
 export declare function activateHostedPublicationCandidate(deps: HostedPublicationActivationDependencies, actorInput: Actor, catalogueId: string, stageId: string, context: HostedCommandContext): Promise<CommandOutcome<HostedPublicationActivationProgress>>;

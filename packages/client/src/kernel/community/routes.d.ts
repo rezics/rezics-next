@@ -9843,6 +9843,11 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                             state: 'unavailable';
                                         };
                                     })[];
+                                    defaultDiscussion?: import("../content/model.ts").BoardRecord & {
+                                        recent: import("../content/realm-community.ts").RealmCommunityRecent | {
+                                            state: 'unavailable';
+                                        };
+                                    };
                                     next: string | null;
                                 }>;
                                 publications: {
@@ -9893,6 +9898,10 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         };
                                     }[];
                                     next: string | null;
+                                    category?: {
+                                        id: string;
+                                        key: "characters";
+                                    };
                                 };
                                 viewer: {
                                     readability: "allowed";
@@ -10054,6 +10063,11 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         state: 'unavailable';
                                     };
                                 })[];
+                                defaultDiscussion?: import("../content/model.ts").BoardRecord & {
+                                    recent: import("../content/realm-community.ts").RealmCommunityRecent | {
+                                        state: 'unavailable';
+                                    };
+                                };
                                 next: string | null;
                             }>;
                             400: Response | {
@@ -12355,6 +12369,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         query: {
                             cursor?: string;
                             languages?: string[];
+                            category?: "characters";
                         };
                         headers: unknown;
                         response: {
@@ -12406,6 +12421,10 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     };
                                 }[];
                                 next: string | null;
+                                category?: {
+                                    id: string;
+                                    key: "characters";
+                                };
                             };
                             400: Response | {
                                 type: unknown;

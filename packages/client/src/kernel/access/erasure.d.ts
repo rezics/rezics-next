@@ -42,6 +42,9 @@ export type ErasureStatus = {
 export declare function acknowledgeErasure(deps: {
     pool: Pool;
     clock?: () => Date;
+    deadline?: number;
+    /** The participant may lock its native completion evidence in the receiving transaction. */
+    verify?: (tx: CommandTransaction) => Promise<void>;
 }, input: {
     accountId: string;
     participant: string;

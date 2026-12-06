@@ -2598,6 +2598,11 @@ references. Content resolves the default discussion destination and reauthorizes
 Subject before execute or replay. It retains the primary Subject on the thread and on every opening revision.
 The discussion's visibility and moderation follow the Realm and Content authority checks.
 
+The Web composer is addressed by Realm and Subject. Its loader reads current Subject discussion entry advice
+with the signed-in reader before loading the destination's rules, media and posting-frequency controls. It checks
+the destination security revision again and binds the editor to that reader. The originating Subject window remains
+the return address, including its cursor. The Board storage authority remains internal to the opening command.
+
 An authenticated Realm member can open a readable Character or Concept, start a discussion, and follow
 the Subject. A published opening reaches that Subject's current followers through the existing Following
 delivery and current disclosure. Tag and category navigation can point to the same Subject identity;

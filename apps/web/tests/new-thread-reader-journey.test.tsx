@@ -29,6 +29,7 @@ type Entry = {
   page: LoadedPage;
   presetSubject?: string;
   presetSubjectTitle?: string;
+  realmSubjectId?: string;
   returnTo?: string;
 };
 
@@ -46,6 +47,7 @@ function CompositionHost({ entries }: { entries: Entry[] }) {
           readerAdmission={entry.page.readerAdmission}
           {...(entry.presetSubject ? { presetSubject: entry.presetSubject } : {})}
           {...(entry.presetSubjectTitle ? { presetSubjectTitle: entry.presetSubjectTitle } : {})}
+          {...(entry.realmSubjectId ? { realmSubjectId: entry.realmSubjectId } : {})}
           {...(entry.returnTo ? { returnTo: entry.returnTo } : {})}
         />
       ))}
@@ -610,22 +612,77 @@ test.each(['discussion', 'reviews'] as const)(
 
 test('a Realm Subject discussion publishes through its Realm and canonical Subject', async () => {
   const client = await queryClientWith(ownerA);
-  const { page } = await preparePage(client, {
-    boardId: id(8),
-    purpose: 'discussion',
-    readerSubject: ownerA.subject,
-    preparedSubject: ownerA.subject,
-  });
+  const [{ loadAdmittedThreadComposer }, { loadRealmSubjectThreadPage }] = await Promise.all([
+    import('../src/routes/boards/$id_.new'),
+    import('../src/threads/new-thread-read'),
+  ]);
+  const board = { ...boardFor(id(8), 'discussion', 'Reading Realm'), visibility: 'published' };
+  const realmId = board.realmId!;
   const subject = id(30);
-  const returnTo = `/en/subjects/${subject}/faye-valentine/discussion?realm=${page.board.realmId}#subject-community-threads`;
+  const seen: string[] = [];
+  let createThread = 'denied';
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      seen.push(`${url.pathname}${url.search}`);
+      expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
+      if (url.pathname === `/v1/boards/${board.id}`) return Response.json({ board });
+      return Response.json({
+        threads: [],
+        next: null,
+        reactionsAsOf: null,
+        context: {
+          subject: {
+            id: subject,
+            label: { value: 'Faye Valentine', language: 'en' },
+            source: { partition: 0, epoch: 1, position: '1' },
+          },
+          place: { kind: 'realm', id: realmId, title: 'Reading Realm', spaceId: id(700), headRevisionId: id(701) },
+          kind: 'discussion',
+        },
+        entry: {
+          state: 'current',
+          request: { subjectId: subject, placeId: realmId, kind: 'discussion', selectedBoardId: board.id },
+          board,
+          actions: { createThread },
+        },
+      });
+    }) as typeof fetch,
+  });
+  const prepare = () => {
+    const session = preparedSession(ownerA.subject);
+    return loadAdmittedThreadComposer(client, (expectedReaderSubject) =>
+      loadRealmSubjectThreadPage(kernel, session.request, session.env, {
+        realmId,
+        subjectId: subject,
+        expectedReaderSubject,
+      }),
+    );
+  };
+  const expectedRead = `/v1/subjects/${subject}/threads?place=${realmId}&kind=discussion&limit=1`;
+  await expect(prepare()).rejects.toMatchObject({ isNotFound: true });
+  expect(seen).toEqual([expectedRead]);
+  createThread = 'allowed';
+  const page = await prepare();
+  expect(seen).toEqual([expectedRead, expectedRead, `/v1/boards/${board.id}`]);
+  const returnTo = `/en/subjects/${subject}/faye-valentine/discussion?realm=${realmId}#subject-community-threads`;
   const browser = await mountCompositions(client, [
-    { key: 'scoped-discussion', page, presetSubject: subject, presetSubjectTitle: 'Faye Valentine', returnTo },
+    {
+      key: 'scoped-discussion',
+      page,
+      presetSubject: page.subject.id,
+      presetSubjectTitle: page.subject.label ?? '',
+      realmSubjectId: page.subject.id,
+      returnTo,
+    },
   ]);
   try {
     await browser.render();
     await browser.settle(() => !!browser.title() && !!browser.editor());
     expect(browser.host.querySelector('[data-slot="discussion-root-subject"] dd')?.textContent).toBe('Faye Valentine');
     expect(browser.host.querySelector('[data-slot="thread-create-return"]')?.getAttribute('href')).toBe(returnTo);
+    expect(browser.host.querySelector('a[href*="/boards/"]')).toBeNull();
     expect(browser.host.querySelector('button[aria-label*="Faye Valentine"]')).toBeNull();
     await browser.fill('A question about Faye', 'Where does her story begin?');
     await browser.submit();
@@ -642,8 +699,8 @@ test('a Realm Subject discussion publishes through its Realm and canonical Subje
     });
     await browser.settle(() => browser.navigation.length === 1);
     const thread = new URL(browser.navigation[0]!, 'https://site.test');
-    const board = new URL(thread.searchParams.get('boardReturn')!, 'https://site.test');
-    expect(board.searchParams.get('returnTo')).toBe(returnTo);
+    const destination = new URL(thread.searchParams.get('boardReturn')!, 'https://site.test');
+    expect(destination.searchParams.get('returnTo')).toBe(returnTo);
   } finally {
     await browser.dispose();
     client.clear();

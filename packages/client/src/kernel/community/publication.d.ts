@@ -1,6 +1,7 @@
 import type { Actor } from '../request/access.ts';
 import type { SpaceDependencies } from './space.ts';
 import type { CommunityAmbient } from './ambient.ts';
+import type { RealmCategory } from './realm-categories.ts';
 export type PublicationDependencies = SpaceDependencies & CommunityAmbient;
 export type PublicationContext = Readonly<{
     idempotencyKey: string;
@@ -101,4 +102,4 @@ export declare function listPublications(deps: PublicationDependencies, realmId:
  * The consumer must call current() after hydration and withhold the entire
  * observation when it fails. A replacement head cannot reuse the old summary.
  */
-export declare function preparePublicationPage(deps: PublicationDependencies, realmId: string, context: PublicationReadContext, query?: PublicationQuery): Promise<PublicationSelection | null>;
+export declare function preparePublicationPage(deps: PublicationDependencies, realmId: string, context: PublicationReadContext, query?: PublicationQuery, category?: RealmCategory): Promise<PublicationSelection | null>;

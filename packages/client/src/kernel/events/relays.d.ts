@@ -52,8 +52,10 @@ export declare function startRelays(pool: Pool, relays: Relay[], options?: {
     intervalMs?: number;
     concurrency?: number;
     paused?: boolean;
-    /** Count active and parked homes together when allowing transport to release its grant. */
+    /** Count active homes and ordinary transport waits against this admission limit. */
     maxTransportHomes?: number;
+    /** Bound extra homes waiting only for visibility of a dispatched effect. */
+    maxParkedVisibilityHomes?: number;
     /** Observe an ordinary scan and the lifetime of its scheduler grant. */
     observeSchedule?: (observation: RelayScheduleObservation) => void;
     /** Observe native batch phases within recorded scheduler grants. */

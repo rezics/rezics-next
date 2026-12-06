@@ -58,6 +58,9 @@ export type SubjectErasureSourcePage = Readonly<{
     error: SubjectErasureSourceOverflow['error'] | null;
     funding: number;
 }> | Readonly<{
+    status: 'restart';
+    cost: PublicFilterCost;
+}> | Readonly<{
     status: 'unavailable';
     cost: PublicFilterCost;
 }>;

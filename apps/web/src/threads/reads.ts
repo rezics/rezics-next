@@ -1,5 +1,4 @@
 import type { KernelClient } from '@rezics/client';
-import type { DocumentMentions } from '@rezics/editor/reader';
 import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -14,14 +13,15 @@ import { kernelClient } from '../kernel/client';
 import { threadTitle } from './thread-href';
 import { loadBoardPageWithAuthors, loadThreadPageWithAuthors } from '../identity/page-loaders';
 import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-status';
-import type { PageAuthors } from '../identity/read';
-import type { BoardRealm } from './board-context';
-import type { ThreadSubject } from './subjects';
-import type { LoadedThreadPage, ThreadPost, ThreadSlugRedirect } from './thread-page';
+import type { ThreadPost, ThreadSlugRedirect } from './thread-page';
 import { readAuthorRevisionVotes, readRevisionSubjects, type RevisionVotes } from './revision-provenance';
 import { loadPostHistoryPage, type PostHistoryReadData } from './post-history-read';
-import type { ThreadDocumentMedia } from './document-media-read';
-import { loadNewThreadPage, type NewThreadPageResult } from './new-thread-read';
+import {
+  loadNewThreadPage,
+  loadRealmSubjectThreadPage,
+  type NewThreadPageResult,
+  type RealmSubjectThreadPageResult,
+} from './new-thread-read';
 import { loadReplyParent, validateReplyParentInput } from './reply-parent-read';
 import {
   historicalReadEnvelope,
@@ -32,11 +32,8 @@ import {
   type HistoricalReadTarget,
 } from './historical-reader-provenance';
 
-type BoardResource = ReturnType<KernelClient['boards']>;
 type ThreadResource = ReturnType<KernelClient['threads']>;
-type Board = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>;
 type Thread = NonNullable<Awaited<ReturnType<ThreadResource['get']>>['data']>;
-type PostPage = LoadedThreadPage['posts'];
 export type { ThreadPost };
 
 export type BoardPageReaderOrigin =
@@ -194,6 +191,28 @@ export const readNewThreadPage = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<NewThreadPageResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     return loadNewThreadPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+  });
+
+export const readRealmSubjectThreadPage = createServerFn({ method: 'GET' })
+  .validator((input: { realmId: string; subjectId: string; expectedReaderSubject: string }) => {
+    const routedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+    if (
+      !input ||
+      typeof input.realmId !== 'string' ||
+      !routedId.test(input.realmId) ||
+      typeof input.subjectId !== 'string' ||
+      !routedId.test(input.subjectId)
+    )
+      throw notFound();
+    const reader = validateNewThreadPageInput({
+      id: input.realmId,
+      expectedReaderSubject: input.expectedReaderSubject,
+    });
+    return { realmId: input.realmId, subjectId: input.subjectId, expectedReaderSubject: reader.expectedReaderSubject };
+  })
+  .handler(async ({ data }): Promise<RealmSubjectThreadPageResult> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return loadRealmSubjectThreadPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 /** The thread read that decides the slug. A redirect stops here and does not read posts. */

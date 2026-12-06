@@ -82,6 +82,11 @@ export function communityEntryHref(input: {
   return `/${encodeURIComponent(input.locale)}/boards/${encodeURIComponent(input.boardId)}/new?${query}`;
 }
 
+export function realmSubjectComposerHref(locale: string, realmId: string, subjectId: string, returnTo: string): string {
+  const root = `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(realmId)}`;
+  return `${root}/subjects/${encodeURIComponent(subjectId)}/new-discussion?${new URLSearchParams({ returnTo })}`;
+}
+
 /** Every link preserves the regional request's original opaque frontier and surrounding route context. */
 export function communityRegionLinks(input: { href: string; paged: boolean; node?: string; region: CommunityRegion }) {
   const [address, hash] = input.href.split('#');

@@ -93,10 +93,26 @@ export async function startThreadRequest(
   if (!authorization) throw new Error('A signed-in session is required to post.');
   try {
     const destination =
-      input.realmId === undefined ? { boardId: input.boardId } : { realmId: input.realmId, subjectId: input.subjectId };
-    // The pinned client declaration still describes the Board arm of this endpoint.
-    // Keep the installed transport and its typed response while the contract is regenerated.
-    type PinnedBody = Parameters<KernelClient['threads']['post']>[0];
+      input.realmId !== undefined
+        ? {
+            realmId: input.realmId,
+            subjectId: input.subjectId,
+            ...(subjectIds.length > 0 ? { subjectIds } : {}),
+            ...(input.poll ? { poll: input.poll } : {}),
+          }
+        : input.kind === 'review'
+          ? {
+              boardId: input.boardId,
+              kind: 'review' as const,
+              subjectIds,
+              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
+              ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
+            }
+          : {
+              boardId: input.boardId,
+              subjectIds,
+              ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}),
+            };
     const result = await client.threads.post(
       {
         ...destination,
@@ -108,20 +124,9 @@ export async function startThreadRequest(
             : 'licence' in input
               ? (input.licence ?? 'LicenseRef-rezics-terms')
               : 'LicenseRef-rezics-terms',
-        ...(input.kind === 'review'
-          ? {
-              kind: 'review' as const,
-              subjectIds,
-              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
-              ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
-            }
-          : {
-              ...(input.realmId === undefined || subjectIds.length > 0 ? { subjectIds } : {}),
-              ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}),
-            }),
         visibility: input.kind === undefined ? (input.visibility ?? 'published') : 'published',
         ...(input.mediaIds === undefined || input.mediaIds.length === 0 ? {} : { mediaIds: input.mediaIds }),
-      } as PinnedBody,
+      },
       {
         headers: { authorization, 'idempotency-key': JSON.stringify(input.idempotencyKey) } as {
           'idempotency-key': string;

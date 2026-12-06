@@ -14622,21 +14622,10 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                     licence: string;
                     subjectIds: string[];
                     boardId: string;
-                    kind?: "discussion" | "review";
                     title: string;
                     body: import("@rezics/document").DocumentSnapshot;
                     visibility: "draft" | "protected" | "published";
                     mediaIds?: string[];
-                    voteCitation?: {
-                        questionId: string;
-                        units: number;
-                        revision: number;
-                    };
-                    voteCitations?: {
-                        questionId: string;
-                        units: number;
-                        revision: number;
-                    }[];
                     poll?: {
                         question: string;
                         options: ({
@@ -14648,6 +14637,38 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                         })[];
                         closesAt?: string;
                     };
+                    kind?: "discussion" | "review";
+                    voteCitation?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    };
+                    voteCitations?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    }[];
+                } | {
+                    title: string;
+                    body: import("@rezics/document").DocumentSnapshot;
+                    visibility: "draft" | "protected" | "published";
+                    mediaIds?: string[];
+                    poll?: {
+                        question: string;
+                        options: ({
+                            kind: "text";
+                            label: string;
+                        } | {
+                            kind: "subject";
+                            subjectId: string;
+                        })[];
+                        closesAt?: string;
+                    };
+                    kind?: "discussion";
+                    licence: string;
+                    realmId: string;
+                    subjectId: string;
+                    subjectIds?: string[];
                 };
                 params: {};
                 query: unknown;

@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 export type FeedActivityTarget = Readonly<{
-    type: 'subject' | 'collection' | 'space';
+    type: 'subject' | 'collection' | 'space' | 'realm_category';
     id: string;
 }>;
 export type FeedActivityObject = Readonly<{

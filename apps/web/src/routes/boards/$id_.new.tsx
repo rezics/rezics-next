@@ -40,7 +40,6 @@ import {
   threadCreationEditorKey,
   threadCreationNavigationContext,
   threadCreationPreset,
-  threadCreationSubjectRealm,
   useThreadCreationLifetime,
   type ThreadCreationReaderAdmission,
 } from '../../threads/thread-creation-lifetime';
@@ -65,26 +64,34 @@ export async function loadAdmittedNewThreadPage(
   id: string,
   read: (expectedReaderSubject: string) => Promise<Awaited<ReturnType<typeof readNewThreadPage>>>,
 ): Promise<Awaited<ReturnType<typeof readNewThreadPage>> & { readerAdmission: ThreadCreationReaderAdmission }> {
+  return loadAdmittedThreadComposer(client, async (subject) => {
+    const page = await read(subject);
+    if (page.board.id !== id) throw notFound();
+    return page;
+  });
+}
+
+export async function loadAdmittedThreadComposer<Page extends { readerSubject: string }>(
+  client: QueryClient,
+  read: (expectedReaderSubject: string) => Promise<Page>,
+): Promise<Page & { readerAdmission: ThreadCreationReaderAdmission }> {
   const observation = observeThreadCreationReader(client);
   if (!observation) throw notFound();
   const page = await read(observation.subject);
-  if (
-    page.board.id !== id ||
-    page.readerSubject !== observation.subject ||
-    !threadCreationReaderObservationMatches(client, observation, page.readerSubject)
-  )
-    throw notFound();
+  if (!threadCreationReaderObservationMatches(client, observation, page.readerSubject)) throw notFound();
   return { ...page, readerAdmission: { observation, actualSubject: page.readerSubject } };
 }
 
 function NewThreadPage() {
   const { board, idempotencyKey, readerAdmission } = Route.useLoaderData();
   const { subject: presetSubject, subjectTitle: presetSubjectTitle, returnTo, boardReturn } = Route.useSearch();
+  const { credentialMode } = Route.useRouteContext();
   return (
     <NewThreadComposition
       board={board}
       idempotencyKey={idempotencyKey}
       readerAdmission={readerAdmission}
+      credentialMode={credentialMode}
       {...(returnTo ? { returnTo } : {})}
       {...(boardReturn ? { boardReturn } : {})}
       {...(presetSubject ? { presetSubject } : {})}
@@ -101,16 +108,12 @@ type NewThreadCompositionProps = {
   boardReturn?: string;
   presetSubject?: string;
   presetSubjectTitle?: string;
+  realmSubjectId?: string;
+  credentialMode?: 'anonymous' | 'session' | undefined;
 };
 
 export function NewThreadComposition(props: NewThreadCompositionProps) {
-  const subjectRoot =
-    props.board.purpose === 'discussion' &&
-    props.board.realmId &&
-    !props.boardReturn &&
-    threadCreationSubjectRealm(props.presetSubject, props.returnTo) === props.board.realmId
-      ? props.presetSubject
-      : undefined;
+  const subjectRoot = props.realmSubjectId;
   const context = threadCreationEditorKey(props.board.id, props.presetSubject, subjectRoot);
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
@@ -130,6 +133,7 @@ function NewThreadEditor({
   presetSubject,
   presetSubjectTitle,
   subjectRoot,
+  credentialMode,
 }: NewThreadCompositionProps & { subjectRoot: string | undefined }) {
   // Loader refreshes and display-hint changes keep the original draft and immutable command key.
   const [origin] = useState(() => {
@@ -164,7 +168,6 @@ function NewThreadEditor({
     readerAdmission,
   );
   const { lifetime, ticket, current, bound } = visit;
-  const { credentialMode } = Route.useRouteContext();
   const slowModeSource = useMemo(() => {
     const identity = board;
     let admitted = false;
@@ -310,6 +313,7 @@ function NewThreadEditor({
                   key={compositionDestinationPanelKey(destination)}
                   destination={destination}
                   isCurrent={destinationIsCurrent}
+                  realmDiscussion={Boolean(origin.subjectRoot)}
                 />
               </aside>
             ) : null}
@@ -429,7 +433,7 @@ function NewThreadEditor({
               />
             </div>
           </div>
-          {bound ? (
+          {bound && !origin.subjectRoot ? (
             <Link
               to="/boards/$id"
               params={{ id: origin.boardId }}

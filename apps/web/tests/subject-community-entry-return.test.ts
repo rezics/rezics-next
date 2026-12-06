@@ -202,16 +202,16 @@ test('ordinary Realm Discussion exposes starting and following even in an empty 
   const href = /data-slot="community-entry-start"[^>]*href="([^"]+)"/.exec(html)?.[1]?.replaceAll('&amp;', '&');
   expect(href).toBeDefined();
   const composer = new URL(href!, 'https://site.test');
-  expect(composer.pathname).toBe(`/en/boards/${boardId}/new`);
+  expect(composer.pathname).toBe(`/en/realms/${realmId}/subjects/${subjectId}/new-discussion`);
   const preset = threadCreationPreset(Object.fromEntries(composer.searchParams), 'en');
-  expect(preset.subject).toBe(subjectId);
+  expect(preset.subject).toBeUndefined();
   expect(preset.returnTo).toBe(
     `${address}&cursor=${encodeURIComponent(cursor)}&node=threads#subject-community-threads`,
   );
-  expect(threadCreationSubjectRealm(preset.subject, preset.returnTo, 'en')).toBe(realmId);
+  expect(threadCreationSubjectRealm(subjectId, preset.returnTo, 'en')).toBe(realmId);
   expect(threadCreationSubjectRealm(boardId, preset.returnTo, 'en')).toBeUndefined();
   expect(
-    threadCreationSubjectRealm(preset.subject, preset.returnTo?.replace('#', `&board=${boardId}#`), 'en'),
+    threadCreationSubjectRealm(subjectId, preset.returnTo?.replace('#', `&board=${boardId}#`), 'en'),
   ).toBeUndefined();
   const signIn = await render({ ...native, action: 'sign-in' });
   expect(signIn).toContain(`/auth/sign-in?return_to=${encodeURIComponent(href!)}`);

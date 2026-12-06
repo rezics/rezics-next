@@ -22,6 +22,22 @@ export type PublicFilterQueriedObservation = Readonly<{
         generation: bigint;
     }>;
 }>;
+/** An invocation-local Source check on Search's closing transaction. */
+export type RetainedSourceRepairTerminal = Readonly<{
+    bootstrap: string;
+    step: string;
+    predecessor: string;
+    initialCustody?: Pick<Extract<SourceBindingCustodyResult, {
+        status: 'found';
+    }>, 'definition' | 'queried' | 'covered' | 'execution'>;
+    confirm(client: Pick<Pool, 'query'>): Promise<boolean>;
+}>;
+export type SourceBindingRepairSettlementRequest = Readonly<{
+    queried: PublicFilterQueriedObservation;
+    execution: string;
+    commitReceiverManifest?: true;
+    retainedSourceTerminal?: RetainedSourceRepairTerminal;
+}>;
 export type PublicFilterConsumerUnavailable = Readonly<{
     status: 'unready' | 'unavailable';
     reason: 'registration_missing' | 'incarnation_changed' | 'observation_lost' | 'source_pending' | 'routing_incomplete' | 'deadline' | 'dependency_unavailable';
@@ -133,11 +149,7 @@ export type PublicFilterSearchBindingPort = Readonly<{
         bootstrap: PrivacyReductionStart;
         snapshot: 'pit' | 'prepared';
     }>): Promise<SourceBindingGenerationResult>;
-    readRepairSettlement(pool: Pool, request: Readonly<{
-        queried: PublicFilterQueriedObservation;
-        execution: string;
-        commitReceiverManifest?: true;
-    }>, context: PublicFilterConsumerContext): Promise<SourceBindingSettlementResult>;
+    readRepairSettlement(pool: Pool, request: SourceBindingRepairSettlementRequest, context: PublicFilterConsumerContext): Promise<SourceBindingSettlementResult>;
     withRepairAllowance<T>(spent: PublicFilterCost, work: () => Promise<T>, maintenance?: boolean): Promise<T>;
 }>;
 /** Access supplies current Account repair inputs, authorization and deadline classification. */

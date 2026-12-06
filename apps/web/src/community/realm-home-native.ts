@@ -68,9 +68,7 @@ export function bindNativeRealmHomeOperations(
 }
 
 function boards(page: NativeRealmBoardWindow, realmId: string): RealmBoard[] {
-  const { defaultDiscussion } = page as NativeRealmBoardWindow & {
-    defaultDiscussion?: NativeRealmBoardWindow['items'][number];
-  };
+  const { defaultDiscussion } = page;
   const rows = defaultDiscussion ? [...page.items, defaultDiscussion] : page.items;
   if (page.items.length > 20 || rows.some((item) => item.realmId !== realmId))
     throw new Error('Realm home board source changed');
@@ -291,7 +289,7 @@ function categoryIdentity(
   page: NativeRealmPublicationPage,
   category: RealmPublicationCategory | undefined,
 ): RealmCategoryIdentity | null {
-  const identity = 'category' in page ? page.category : undefined;
+  const identity = page.category;
   if (identity === undefined) return null;
   if (
     category === undefined ||

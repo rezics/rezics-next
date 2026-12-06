@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { type CommandAuthorization, type CommandOutcome } from '../command/command.ts';
 import type { Access, Actor, Resource } from '../request/access.ts';
 import { type RealmParticipationCheck } from '../community/participation.ts';
-import type { ContentCommandValue, PostBlockRevisionInput, PostInput, RequestContext, RevisionInput, ThreadInput } from './model.ts';
+import type { ContentCommandValue, PostBlockRevisionInput, PostInput, RealmSubjectThreadInput, RequestContext, RevisionInput, ThreadInput } from './model.ts';
 import { type BoardSlowReceiptReference } from './board-slow.ts';
 export type { ReviewVoteCitation } from './model.ts';
 export { DocumentTooLargeError, InvalidDocumentError } from './document.ts';
@@ -14,7 +14,7 @@ export type ContentCommandDependencies = Readonly<{
     clock: () => Date;
 }>;
 export type ThreadTarget = Resource;
-type ThreadCreationInput = ThreadInput & Readonly<{
+type ThreadCreationInput = (ThreadInput | RealmSubjectThreadInput) & Readonly<{
     mediaIds?: readonly string[];
 }>;
 export declare class ContentNotFoundError extends Error {

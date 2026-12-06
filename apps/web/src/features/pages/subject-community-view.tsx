@@ -32,6 +32,7 @@ import {
 import {
   communityBoardHref,
   communityEntryHref,
+  realmSubjectComposerHref,
   communityRegionAnchor,
   communityRegionLinks,
   communityRegionReturnTo,
@@ -81,7 +82,7 @@ function CommunityEntryPanel({
   subject,
   locale,
   review,
-  direct = false,
+  realmId,
   returnTo,
   retryHref,
 }: {
@@ -89,12 +90,13 @@ function CommunityEntryPanel({
   subject: { id: string; label: string };
   locale: string;
   review: boolean;
-  direct?: boolean;
+  realmId?: string;
   returnTo?: string;
   retryHref: string;
 }) {
   const options = { locale: locale as never };
   if (!entry || entry.state === 'not_selected') return null;
+  const direct = realmId !== undefined;
   const unavailable = direct
     ? m.my_realms_actions_unavailable({}, options)
     : m.subject_community_board_unavailable({}, options);
@@ -117,13 +119,16 @@ function CommunityEntryPanel({
         </a>
       </div>
     );
-  const composer = communityEntryHref({
-    locale,
-    boardId: entry.board.id,
-    subjectId: subject.id,
-    subjectLabel: subject.label,
-    ...(returnTo ? { returnTo } : {}),
-  });
+  const composer =
+    realmId && returnTo
+      ? realmSubjectComposerHref(locale, realmId, subject.id, returnTo)
+      : communityEntryHref({
+          locale,
+          boardId: entry.board.id,
+          subjectId: subject.id,
+          subjectLabel: subject.label,
+          ...(returnTo ? { returnTo } : {}),
+        });
   return (
     <div
       data-slot="community-entry"
@@ -649,7 +654,7 @@ export function SubjectCommunityRegion({
             subject={subject}
             locale={locale}
             review={false}
-            direct
+            realmId={currentContext.place.id}
             {...(returnTo ? { returnTo } : {})}
             retryHref={retryHref}
           />

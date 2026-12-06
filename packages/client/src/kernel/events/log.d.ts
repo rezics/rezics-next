@@ -64,7 +64,10 @@ export type ProjectionProgress = {
 };
 /** Observe the normal projection path without selecting the diagnostic read path. */
 export type ProjectionTrace = {
-    phase: 'read' | 'read_busy' | 'apply' | 'apply_complete' | 'checkpoint' | 'checkpoint_busy' | 'checkpoint_advanced';
+    phase: 'read' | 'read_busy' | 'apply' | 'apply_complete' | 'checkpoint' | 'checkpoint_busy';
+} | {
+    phase: 'checkpoint_advanced';
+    committedThrough?: string;
 } | {
     phase: 'read_complete';
     checkpointBefore: string;
@@ -104,4 +107,6 @@ export declare function projectBatch(pool: Pool, options: {
     trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** An empty singleton event owned by this consumer that can extend a successful checkpoint. */
+    checkpointMaintenanceEvent?: string;
 }): Promise<BatchResult>;

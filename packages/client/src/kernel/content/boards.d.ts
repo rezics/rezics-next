@@ -44,8 +44,11 @@ export declare function prepareRealmRead(dependencies: ContentBoardDependencies,
 export declare function readRealmBoard(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext): Promise<Anchored<BoardView | null>>;
 /** Keyset page of one Realm's boards. Candidate ids carry no authority; each
  * returned item goes through the current board and Realm disclosure checks. */
-export declare function selectRealmBoardPage(dependencies: ContentBoardDependencies, realmId: string, context: ReadContext, input?: RealmBoardPageInput): Promise<Readonly<{
+export declare function selectRealmBoardPage(dependencies: ContentBoardDependencies, realmId: string, context: ReadContext, input?: RealmBoardPageInput & {
+    includeDefaultDiscussion?: boolean;
+}): Promise<Readonly<{
     ids: readonly string[];
+    defaultDiscussionId?: string;
     next: string | null;
     anchor: AnchoredPosition;
 }>>;

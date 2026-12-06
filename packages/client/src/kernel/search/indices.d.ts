@@ -22,11 +22,13 @@ export type DiscoveryPhysicalIdentity = Readonly<{
     incarnation: string | null;
     calendarFormat: number | null;
     searchTextMapping?: unknown;
+    oneServingCopy?: true;
 }>;
 /** Read both native identity components from one physical index observation. */
 declare function readPhysicalSearchIdentity(search: OpenSearch, index: string, alias?: string, options?: {
-    work: SearchRequestWork;
+    work?: SearchRequestWork;
     lexical?: boolean;
+    servingCopies?: true;
 }): Promise<DiscoveryPhysicalIdentity | null>;
 export declare const readDiscoveryPhysicalIdentity: typeof readPhysicalSearchIdentity;
 /** Bind the calendar coordinate version to the same physical observation as the native UUID. */
@@ -37,6 +39,12 @@ export declare function discoveryPhysicalTargetMatches(search: OpenSearch, targe
     uuid: string;
     incarnation: string;
 }>, mode?: 'current' | 'historical'): Promise<boolean>;
+export declare function matchDiscoveryPhysicalTarget(search: OpenSearch, target: Readonly<{
+    prefix: string;
+    generation: number;
+    uuid: string;
+    incarnation: string;
+}>, mode?: 'current' | 'historical', servingCopies?: true): Promise<DiscoveryPhysicalIdentity | null>;
 /** Read the bounded name-sort writer format from one physical generation's native mapping metadata. */
 export declare function readSubjectSortFormat(search: OpenSearch, prefix: string, generation: number): Promise<number | null>;
 type SubjectMappingObservation = {
