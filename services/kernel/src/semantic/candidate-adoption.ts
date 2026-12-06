@@ -201,7 +201,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           subject: options.subject,
           route,
           revision,
-          release: options.release.digest,
+          baseDigest: options.release.baseDigest ?? options.release.digest,
           kind: 'adopt',
           transactionId,
         });

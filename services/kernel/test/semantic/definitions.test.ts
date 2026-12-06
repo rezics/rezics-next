@@ -10,6 +10,7 @@ import {
   termPrefix,
   type Extension,
 } from '@rezics/definitions/extension';
+import { runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
@@ -23,6 +24,7 @@ import {
   activeRelease,
   boundedActiveRelease,
   layeredRelease,
+  readReleaseLayer,
   readSubjectRevisionReleases,
 } from '../../src/semantic/definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../../src/semantic/contract/subject-values.ts';
@@ -155,7 +157,7 @@ test('a steward publishes a release once and anyone reads it by digest, immutabl
   expect(read.body).toEqual({ digest, release: body.release });
   expect(await readSubjectRevisionReleases(pool, digest, GLOBAL_CONTEXT, true)).toEqual({
     active: null,
-    layer: { digest, release: body.release },
+    layer: { digest, release: body.release, baseDigest: digest },
   });
   expect(read.response.headers.get('etag')).toBe(`"${digest}"`);
   expect(read.response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
@@ -395,4 +397,76 @@ test('Global Subject revision reads bind both heads while keeping their historic
     await snapshot.query('ROLLBACK');
     snapshot.release();
   }
+});
+
+test('rolled back composite registration cannot authorize a later write', async () => {
+  const pending = Promise.withResolvers<string>();
+  const abort = Promise.withResolvers<void>();
+  const failure = new Error('roll back registration');
+  const first = runCommand(pool, { partition: 0 }, async (tx) => {
+    try {
+      const held = (await activeGlobalRelease(tx, true))!;
+      expect(held.global.digest).not.toBe(held.active.digest);
+      expect(await readReleaseLayer(tx, held.global.digest)).toEqual(held.global);
+      pending.resolve(held.global.digest);
+      await abort.promise;
+      throw failure;
+    } catch (error) {
+      pending.reject(error);
+      throw error;
+    }
+  });
+  const rolledBack = expect(first).rejects.toThrow(failure.message);
+  let digest: string;
+  try {
+    digest = await pending.promise;
+    expect(await readReleaseLayer(pool, digest)).toBeNull();
+  } finally {
+    abort.resolve();
+    await rolledBack;
+  }
+
+  const observe = async () => {
+    const statements: string[] = [];
+    const connections: { count: number } = { count: 0 };
+    const result = await withQueryAccounting(
+      {
+        connection(dispatch) {
+          connections.count++;
+          return dispatch();
+        },
+        query(sql, _operands, dispatch) {
+          statements.push(sql);
+          return dispatch();
+        },
+      },
+      () => activeGlobalRelease(pool, true),
+    );
+    return { result, statements, connections: connections.count };
+  };
+  const firstWriters = await Promise.all([observe(), observe()]);
+  for (const writer of firstWriters) expect(writer.result?.global.digest).toBe(digest);
+  const inserted = firstWriters.find(({ statements }) =>
+    statements.some((sql) => sql.includes('INSERT INTO semantic.release_composite')),
+  );
+  expect(inserted).toBeDefined();
+  expect(await readReleaseLayer(pool, digest)).toEqual(inserted!.result!.global);
+  expect(
+    (
+      await admin.query(
+        "SELECT type FROM core.outbox WHERE type='com.rezics.semantic.composite.registered.v1' AND data->>'digest'=$1",
+        [digest],
+      )
+    ).rows,
+  ).toHaveLength(1);
+
+  const present = await observe();
+  expect(present.result).toEqual(inserted!.result);
+  expect(present.statements.filter((sql) => sql.includes('semantic.release_composite'))).toHaveLength(1);
+  expect(present.statements.some((sql) => sql.includes('INSERT INTO semantic.release_composite'))).toBeFalse();
+  expect(present.statements.length).toBeLessThan(inserted!.statements.length);
+  console.info(
+    `COMPOSITE_REGISTRATION present=${present.statements.length} queries/${present.connections} checkouts ` +
+      `miss=${inserted!.statements.length} queries/${inserted!.connections} checkouts`,
+  );
 });

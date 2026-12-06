@@ -16,7 +16,6 @@ import { redirectOf } from './subject-redirect.ts';
 import { SubjectRedirectError, SubjectNotFoundError } from './contract/subject-errors.ts';
 import { initializeRevisionAuthorship, revisionResource, StaleRevisionAuthorshipError } from './authorship.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
-import { baseOf } from './definition-release-read.ts';
 import { SUBJECT_REVISED } from './events.ts';
 import { itemFacts, isRelationProperty, SubjectInputError, type Violation } from './item.ts';
 import { rejectContent, rejectBulkContent } from './rules.ts';
@@ -151,6 +150,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
   );
   if (errors.length) throw new SubjectInputError(errors);
   const revision = subject.revision + 1;
+  const baseDigest = options.release.baseDigest ?? options.release.digest;
   const candidate = derivedId(CANDIDATE_NS, `${options.subject}\n${revision}`, route);
   const body = structuredClone(input.fact.body);
   const replacement = options.install ? await options.install({ candidate, revision, body }) : undefined;
@@ -189,7 +189,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
       route,
       subject_id: options.subject,
       revision,
-      release: baseOf(options.release.digest),
+      release: baseDigest,
       transaction_id: transactionId,
       source: options.source ?? accountSource(tx, [options.subject, ...input.items.map((item) => item.id)]),
     });
@@ -198,7 +198,7 @@ export async function writeProposal(tx: CommandTransaction, transactionId: strin
     await updateSubjectRelease.run(tx, {
       route,
       subject_id: options.subject,
-      release: baseOf(options.release.digest),
+      release: baseDigest,
     });
     await insertCandidate.run(tx, {
       route,
