@@ -435,24 +435,35 @@ conflict. Both failures were also present in the first candidate run, before the
 
 ## Derive Context relation overlays from current Global changes
 
-Global adoption currently reads the before and after view of every registered Context in the command.
-Each stored layer is a difference from Global. If Global adds a target while a Context continues to suppress
-the slot, the Context still owes a new suppression for that target. Skipping Contexts with the same local
-selection would leak Global links into their inverse views. The command also collects record-source meaning
-from visible facts during these reads. An isolated test of the sparse difference produced one suppression
-when the Global target appeared, none for inheritance, and one removal when the Global target disappeared.
+Global adoption captures registered Context defaults before the edit in 64-key native pages. It observes each
+Context's unchanged adoption and rejection intent once against both disclosed Global views. The command reads
+each distinct replacement within a page once, retains its candidate disclosure and Source membership, and skips
+the sparse diff when the Context inherits both Global views without a rejection. Synchronous changes still commit
+in the original holder command and use the same ordered link events. With 74 registered Contexts, the paired
+mounted Global adoption dispatched 1,411 SQL statements on the control and 105 on the candidate. The candidate
+used two registration/default pages and two overlay pages. Both arms checked exact sparse rows, including a live
+suppression after the first page, and checked forward and inverse results after contribution withdrawal and
+restoration. Runs `mxcas37t-206a65bb` and `mxcaog7h-028877c8` also reproduced the same two wider fixture
+failures in identity publication and the viewer-action catalogue.
 
-Batch the exact Context facts, defaults, and acceptances as a control for the current event protocol. To remove
-the foreground fanout, give the relation index a Global slot delta and independently stored per-Context
-override intent. Apply explicit replace, suppress, and per-candidate rejection against the exact Global head at
-read time. A worker may materialize affected layers in bounded pages behind a cursor, with a live head
-comparison or a restart when a selected index is behind the changed slot. Keep record-source custody for facts
-that actually contributed to a command artifact. Prove sparse layers and exact holder and target paging against
-suppress, replace, inherit, newer local edits, deleted Context creators, replay, and withdrawal before switching.
+Moving the remaining fanout requires readiness at both ordered seek boundaries. A newly Global-selected target can
+require a new suppression even when the Context intent is unchanged. A removed Global target may become a new
+local positive when an explicit replacement selected the same candidate. The readers choose their limit and
+continuation before current Source disclosure. A later fact check can remove a stale candidate and cannot recover
+a positive absent from the ordered input.
+
+Live selection can store every explicit local replacement as an independent positive and apply Context defaults,
+adoption and inherited rejection to the ordered Global input before taking the page. A worker can instead project
+the changes for each changed Global key using the Context intent at the triggering revision, with a completion
+witness for the exact observing holder and target ranges. That witness must cover missing rows, inbound-only
+qualifier targets and all continuation commits. A source checkpoint reached after the first event cannot establish
+the continuation's completion. Keep the late Source and disclosure checks. Compare exact small pages while
+deferring Context projection, then exercise a newer local edit, replay, hidden or unavailable Contexts, and immediate
+withdrawal before switching either reader.
 [Global adoption](../../../services/kernel/src/semantic/candidate-adoption.ts) ·
 [Slot disclosure](../../../services/kernel/src/semantic/slots.ts) ·
 [Sparse relation deltas](../../../services/kernel/src/semantic/link-changes.ts) ·
-[Isolated sparse-layer control](../../../.temp/neon-performance-audit/side-effects-wave-2/relation-context-overlay/probe.log)
+[Context adoption receipts](../../../.temp/neon-performance-audit/side-effects-wave-3/context-adoption/receipt.md)
 
 ## Smaller shortcuts and execution order
 
