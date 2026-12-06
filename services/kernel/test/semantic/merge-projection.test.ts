@@ -5,7 +5,9 @@ import { runCommand } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { LINKS_CHANGED, SUBJECT_MERGED } from '../../src/semantic/events.ts';
 import { linkProjection, listSubjectLinks } from '../../src/semantic/links.ts';
+import { subjectLinksCovered } from '../../src/semantic/link-freshness.ts';
 import { redirectOf } from '../../src/semantic/merges.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -134,6 +136,32 @@ const links = (id: string, seen: Parameters<typeof listSubjectLinks>[2]['seen'] 
     seen,
     ...(cursor === undefined ? {} : { cursor }),
   });
+
+test('an anchored and caught-up read still refuses an unfinished merge', async () => {
+  const [survivor, member] = (await subjects(2)) as [string, string];
+  const home = partition(survivor);
+  const route = routeOf(survivor)!;
+  const {
+    rows: [checkpoint],
+  } = await pool.query<{ epoch: number; position: string }>(
+    `INSERT INTO core.consumer_checkpoint (partition_no,consumer,epoch,position)
+     SELECT partition_no,'semantic_links',epoch,position FROM core.partition WHERE partition_no=$1
+     RETURNING epoch,position::text`,
+    [home],
+  );
+  const anchor = { partition: home, epoch: checkpoint!.epoch, position: BigInt(checkpoint!.position) };
+  const covered = () => withReadTransaction(pool, (client) => subjectLinksCovered(client, [], survivor, false, anchor));
+
+  expect(await covered()).toBe(true);
+  await pool.query('INSERT INTO semantic.merge_member (route,subject_id,member_id) VALUES ($1,$2,$3)', [
+    route,
+    survivor,
+    member,
+  ]);
+  expect(await covered()).toBe(false);
+  await pool.query("UPDATE semantic.merge_member SET phase='done' WHERE route=$1 AND subject_id=$2", [route, survivor]);
+  expect(await covered()).toBe(true);
+});
 
 test('a merge moves more than one page and remains behind until its last page', async () => {
   const [survivor, id] = (await subjects(2)) as [string, string];

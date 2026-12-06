@@ -151,16 +151,17 @@ export async function subjectLinksCovered(
     'semantic_subject_link_checkpoint_v2',
   );
   const requirements = linkRequirements(anchor ? [...seen, anchor] : seen, observeMissing);
-  const includePending = !anchor && requirements.partitions.length > 0;
-  const checkpoint = (input: ReturnType<typeof linkRequirements>) =>
+  const hasRequirements = requirements.partitions.length > 0;
+  const checkpoint = (input: ReturnType<typeof linkRequirements>, includePending: boolean) =>
     readLinkCheckpoint.run(transport, {
       ...input,
       include_pending: includePending,
       route: routeOf(subject)!,
       subject_id: subject,
     });
-  let behind = requirements.partitions.length ? await checkpoint(requirements) : null;
-  if (includePending) {
+  let behind = hasRequirements ? await checkpoint(requirements, true) : null;
+  // If no checkpoint is behind, the same statement has already examined the pending merge.
+  if (hasRequirements && (!anchor || behind === null || behind.pending_merge)) {
     observe?.(behind?.pending_merge ? 'merge' : behind ? checkpointWaitReason(behind, subject) : 'deadline');
     return behind === null;
   }
@@ -181,7 +182,7 @@ export async function subjectLinksCovered(
       ),
       observeMissing,
     );
-    behind = otherRequirements.partitions.length ? await checkpoint(otherRequirements) : null;
+    behind = otherRequirements.partitions.length ? await checkpoint(otherRequirements, false) : null;
   }
   if (behind) {
     const reason = checkpointWaitReason(behind, subject);
