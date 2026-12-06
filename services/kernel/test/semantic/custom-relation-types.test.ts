@@ -606,6 +606,7 @@ test("a Context's term resolution reads a bounded number of rows however many te
   const growing = (await call('POST', '/v1/contexts', { labels: { en: 'Growing' } })).context.id;
   const named = termPrefix(growing);
   const holder = await character('Holder', 'ex:Faction');
+  await drain();
   const used = `${named}:used`;
   let head = 0;
   const report = await checkGrowth(growth, {
