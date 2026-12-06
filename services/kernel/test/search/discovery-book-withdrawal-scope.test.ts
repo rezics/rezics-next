@@ -54,6 +54,10 @@ const mixedReconciliation = readFileSync(
   new URL('../../src/semantic/public-filter-mixed-reconcile.sql', import.meta.url),
   'utf8',
 );
+const mixedPendingOriginal = readFileSync(
+  new URL('../../src/semantic/public-filter-mixed-pending-original.sql', import.meta.url),
+  'utf8',
+);
 
 test('native Discovery shape preserves mixed page eligibility and capture refusals', async () => {
   const url = process.env.DATABASE_URL;
@@ -649,6 +653,24 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal(await alreadyEnrolled(), true);
     await q('SAVEPOINT cold_book_reconciliation');
     await q(
+      "UPDATE search.public_filter_observation SET consumer_work='fixture' WHERE (partition_no,observation)=(0,$1)",
+      observation,
+    );
+    const setSourceAck = async (after: number) => {
+      // The isolated fixture only seeds the selector's persisted ACK frontier.
+      await q("SET LOCAL session_replication_role='replica'");
+      await q(
+        "UPDATE semantic.public_filter_repair_step SET ack_after=$2 WHERE (partition_no,bootstrap,execution)=(0,$1,'execution')",
+        parent,
+        after,
+      );
+      await q("SET LOCAL session_replication_role='origin'");
+    };
+    const pendingOriginal = async (reconcile: boolean) =>
+      (await q(mixedPendingOriginal, registration, clauses(namedId), namedId, physicalTarget, target.uuid, reconcile))
+        .rows;
+    const retainedPartial = [{ bootstrap: parent, complete: false }];
+    await q(
       `INSERT INTO search.public_filter_coverage_baseline
        (partition_no,registration,bootstrap,source_home,source_epoch,source_position,
         creation_position,native_enqueue_revision,receipt,predecessor,root)
@@ -670,7 +692,22 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       observation,
     );
     assert.equal(await alreadyEnrolled(), true, 'an already published Book keeps its original baseline');
+    await setSourceAck(12);
+    assert.deepEqual(await pendingOriginal(true), retainedPartial, 'keep an already published partial Book ACK');
     await q('DELETE FROM search.discovery_book_view WHERE prefix=$1', target.prefix);
+    assert.deepEqual(await pendingOriginal(false), retainedPartial, 'ordinary readers preserve exact repair custody');
+    assert.deepEqual(
+      await pendingOriginal(true),
+      [],
+      'background Book enrollment can progress past a stale partial ACK',
+    );
+    await setSourceAck(11);
+    assert.deepEqual(
+      await pendingOriginal(true),
+      retainedPartial,
+      'a home outside the Source ACK prefix cannot supersede it',
+    );
+    await setSourceAck(4096);
     assert.equal(
       (
         await q(
@@ -689,6 +726,8 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       registration,
     );
     assert.equal(await alreadyEnrolled(), true, 'an unpublished clean baseline still proceeds to publication');
+    await setSourceAck(12);
+    assert.deepEqual(await pendingOriginal(true), retainedPartial, 'keep an unchanged partial Book ACK');
     await q('ROLLBACK TO cold_book_reconciliation');
     await q('RELEASE cold_book_reconciliation');
     const readNamedOriginal = async () =>
