@@ -14,7 +14,7 @@ import { threadLocation } from '../../threads/thread-href';
 import { boardPreparedSearch, boardRequestHref, boardReturnMatches } from '../../threads/board-navigation';
 import { draftFetch, PostComposer } from '../../threads/composer';
 import { ReviewFields } from '../../threads/review-fields';
-import type { VoteCitation } from '../../threads/post-writes';
+import type { StartedThread, VoteCitation } from '../../threads/post-writes';
 import { readNewThreadPage } from '../../threads/reads';
 import { PageHeading } from '../../shell/page-heading';
 import { canSubmitThread } from '../../threads/review-policy';
@@ -361,7 +361,7 @@ function NewThreadEditor({
                   isEditable={() => lifetime.isEditable(ticket)}
                 />
               ) : null}
-              <PostComposer
+              <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                 initialKey={origin.idempotencyKey}
                 titleRequired
                 allowEmptyBody={!review && poll !== null}
@@ -396,7 +396,7 @@ function NewThreadEditor({
                   getLocale(),
                   credentialMode,
                 ])}
-                slowModeCredentialMode={credentialMode}
+                {...(credentialMode === undefined ? {} : { slowModeCredentialMode: credentialMode })}
                 slowModeSource={slowModeSource}
                 submissionContext={submissionContext}
                 onIntentLockChange={handleIntentLockChange}
