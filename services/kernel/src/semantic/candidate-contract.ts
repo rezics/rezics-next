@@ -1,4 +1,4 @@
-import type { Release } from '@rezics/definitions';
+import type { DefinitionReleaseSelection } from './definition-release-read.ts';
 import type { BatchReference, Source } from '@rezics/definitions/bulk';
 import type { PoolClient } from 'pg';
 import type { CommandAuthorization } from '../command/command.ts';
@@ -26,7 +26,7 @@ export type ProposalStatementOptions = {
   actor: AccountActor;
   idempotencyKey: string;
   digest: Uint8Array;
-  release: { digest: string; release: Release };
+  release: DefinitionReleaseSelection;
   authorization: CommandAuthorization;
   deadline: number;
   clock?: () => Date;
@@ -59,7 +59,7 @@ export type CandidateAdoptionOptions = EditorialWriteOptions & {
   mode: Adoption['mode'];
   selection: { candidate: string; rank: 'normal' | 'preferred' | 'deprecated' }[];
   expectedHead: number | null;
-  release: { digest: string; release: Release };
+  release: DefinitionReleaseSelection;
 };
 
 export type PageOptions = {

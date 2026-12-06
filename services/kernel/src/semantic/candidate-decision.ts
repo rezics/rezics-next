@@ -9,7 +9,7 @@ import type { Pool } from 'pg';
 import type { CandidateDecisionOptions } from './candidate-contract.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
 import { redirectOf } from './subject-redirect.ts';
-import { activeRelease, readRelease, layeredRelease } from './definition-release-read.ts';
+import { activeRelease, readReleaseLayer, layeredRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { termContext } from '@rezics/definitions/extension';
 import { SUBJECT_REVISED } from './events.ts';
@@ -62,6 +62,7 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
       type CandidateRow = {
         revision: number;
         release: string;
+        base_release?: string;
         candidate_id: string;
         property: string;
         slot_id: string;
@@ -101,8 +102,9 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
           throw new SubjectInputError([{ pointer: '/candidate', code: 'unsupported' }]);
       }
 
-      const publicationRelease = await readRelease(tx, candidate.release);
-      if (!publicationRelease) throw new Error('Candidate release is missing');
+      const publication = await readReleaseLayer(tx, candidate.release);
+      if (!publication) throw new Error('Candidate release is missing');
+      const publicationRelease = publication.release;
       const finishFollowsReservation = await reserveSelectedFollowsDecision(
         tx,
         candidate.property,
@@ -155,7 +157,7 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
           subject: options.subject,
           route,
           revision,
-          release: candidate.release,
+          baseDigest: candidate.base_release ?? publication.baseDigest,
           kind: options.decision,
           transactionId,
         });

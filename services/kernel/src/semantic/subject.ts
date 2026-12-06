@@ -61,7 +61,7 @@ import { initializeRevisionAuthorship, revisionResource } from './authorship.ts'
 import { creationDeclares } from '../access/parent-creation.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
-import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
+import { hasVerifiedReleaseDigest, type DefinitionReleaseSelection } from './definition-release-read.ts';
 
 function composedDomain(pool?: Pool) {
   return resolvedSemanticDomain(pool);
@@ -101,7 +101,7 @@ export async function createSubject(
     idempotencyKey: string;
     digest: Uint8Array;
     item: unknown;
-    release: { digest: string; release: Release };
+    release: DefinitionReleaseSelection;
     authorize?: AccessCheck;
     authorization?: CommandAuthorization;
     deadline?: number;
@@ -257,6 +257,7 @@ async function writeSubjectNative(
             .map(({ language, slot_id, log_seq, body }) => ({ language, slot_id, log_seq, body })),
         )
       : null;
+  const baseDigest = options.release.baseDigest ?? options.release.digest;
   await insertSubject.run(tx, {
     route,
     subject_id: subjectId,
@@ -265,13 +266,13 @@ async function writeSubjectNative(
     current_facts: facts.filter(
       (fact) => fact.kind !== 'statement' || !isRelationProperty(options.release.release, fact.property!),
     ).length,
-    current_release: options.release.digest,
+    current_release: baseDigest,
     canonical_book_labels: canonicalBookLabels,
   });
   await createRevision.run(tx, {
     route,
     subject_id: subjectId,
-    release: options.release.digest,
+    release: baseDigest,
     transaction_id: transactionId,
     source: options.source ?? accountSource(tx, statementSubjects),
   });

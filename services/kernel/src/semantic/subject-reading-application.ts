@@ -1545,7 +1545,7 @@ async function readSubjectNative(
   summaries: SubjectReadOptions = {},
 ): Promise<{
   result: SubjectReadResult;
-  activeRevisionRelease: Release | undefined;
+  globalRevisionRelease?: { digest: string; release: Release };
   sourceDisclosure?: SubjectSourceDisclosure;
 } | null> {
   const route = routeOf(id);
@@ -2115,7 +2115,7 @@ async function readSubjectNative(
       selectedSynopsis = { kind: 'unavailable' };
   }
   return {
-    activeRevisionRelease: active?.digest === layerDigest ? active.release : undefined,
+    ...(context === GLOBAL_SUBJECT_CONTEXT && { globalRevisionRelease: { digest: layerDigest, release } }),
     ...(publicDetail && importedSources.length
       ? {
           sourceDisclosure: {
@@ -2322,11 +2322,6 @@ async function readSubjectPage(
   if (!read) return { kind: 'not-found' };
   const { result } = read;
 
-  const readRevisionRelease = async () => {
-    const release = await ports.readRelease(pool, result.subject.release);
-    if (!release) throw new Error('Subject revision release is missing');
-    return release;
-  };
   const { propertyIds, subjectIds } = relatedIds(result.subject);
   const relatedList = [...subjectIds];
   const readableIds = relatedList.length <= 256 ? relatedList.filter((id) => routeOf(id) !== null) : [];
@@ -2335,10 +2330,13 @@ async function readSubjectPage(
     input.context === GLOBAL_SUBJECT_CONTEXT &&
     result.subject.type === 'schema:Book' &&
     readableIds.length > 0;
-  // The globally active base is immutable. Composed releases retain their live custody lookup.
-  const revisionRelease =
-    (reuseSnapshotVisibility ? read.activeRevisionRelease : undefined) ??
-    (shareCurrentBase ? undefined : await readRevisionRelease());
+  // The Global snapshot already validated the exact effective release for this Subject.
+  // Other Contexts still resolve the stored digest through their current native custody.
+  const release =
+    read.globalRevisionRelease?.digest === result.subject.release
+      ? read.globalRevisionRelease.release
+      : await ports.readRelease(pool, result.subject.release);
+  if (!release) throw new Error('Subject revision release is missing');
   if (relatedList.length > 256) throw new TypeError('A related read accepts at most 256 ids');
   let references: Awaited<ReturnType<typeof readRelatedNative>> = {};
   if (readableIds.length) {
@@ -2359,10 +2357,6 @@ async function readSubjectPage(
   }
   const referencedIds = Object.entries(references).map(([id, value]) => value.redirect ?? id);
   const active = input.includeViewerActions || referencedIds.length ? await ports.readActiveRelease(pool) : null;
-  // A fresh activation proves the exact immutable base is still present. Historical
-  // and composed digests retain the same native revision-release lookup.
-  const release =
-    revisionRelease ?? (active?.digest === result.subject.release ? active.release : await readRevisionRelease());
   const related: SubjectReadingPageAnswer['related'] = {};
   for (const property of propertyIds) {
     const definition = release.properties[property];

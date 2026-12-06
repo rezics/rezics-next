@@ -340,8 +340,85 @@ A deferred removal from another leaf wrote one `fact` disposition with the origi
 home and transaction. Rollback removed that disposition. These probes cover the Fact lookup
 and row-trigger boundaries. Physical activation still requires the larger mixed-workload
 comparison and parent-only statement enforcement in the owner contract.
+Approved run `mxc86ppq-64da4d2d` passed the Book birth, local Fact erasure, and three Subject Source
+cases. A later Subject read lacked its local checkpoint, and two contribution fixtures failed before
+reaching purge. The disposable leaf tests separately exercised exact ordinary retention and the
+migration down/up round trip.
 [Fact erasure owner](../../../services/kernel/src/semantic/README.md#distinct-origins-in-the-erasure-source-directory) ·
-[Original trigger and pruning control](../../../.temp/neon-performance-audit/side-effects-wave-1/physical-partitioning/fact-route.log)
+[Fact route and erasure receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/fact-route/receipt.md)
+
+## Share application alarms within the owning database lease
+
+Checkout, queries, callback work, and transaction cleanup subscribe to one absolute application deadline.
+Access reuses the alarm when it calls the same bounded checkout and the checkout deadline is equal or sooner.
+A shorter independent checkout or Access deadline still has its own alarm. The owner keeps track of dispatched work,
+rolls back a settled open transaction when possible, and discards a checkout with uncertain native work or COMMIT.
+
+Seven alternating Bun pairs used an immediate database delegate to isolate application cost. For 96 SELECTs plus
+BEGIN and COMMIT, alarm creation fell from 100 to one and median wrapper CPU fell from 133.42 to 108.36 μs
+per transaction. With an equal-deadline Access delegate, the same counts fell from 196 to one and CPU from
+234.59 to 170.24 μs. These prices exclude PostgreSQL execution and the network.
+Approved run `mxc86n3s-94cc647c` passed all five focused files, including native statement cancellation,
+transaction cleanup, the List reader, and the mounted Detail Source withdrawal race.
+[Application alarm probes](../../../.temp/neon-performance-audit/side-effects-wave-2/read-lease-alarm) ·
+[Database lifetime](../../../services/kernel/src/database/bounded-read-lifetime.ts) ·
+[Access deadline](../../../services/kernel/src/access/deadline.ts)
+
+Keep a PostgreSQL-side statement timeout. In a disposable PostgreSQL 18.6 control with the pinned driver, the
+backend still executed the same query 140 ms after the client timed out and released its checkout with an error.
+A timeout calculated before dispatch also let a statement finish 1,032 ms into a 600 ms lease after queueing.
+A static two-statement Simple Query calculated its timeout at dequeue and measured 0.200 to 0.141 ms median
+against two separate exchanges. Before adopting this exchange on the mounted Search path, prove shorter native
+timeouts, both statements' work admission, snapshot semantics, restored session settings, and safe handoff or
+discard on each error. The extended-protocol prototype corrupted prepared-statement name reuse after an error.
+In a separate PostgreSQL 19.0 probe, a simple `SELECT 1; BEGIN` returned to the pool with transaction
+status `T` because the lease tracked only the leading SQL command. Before using multi-statement exchanges,
+track successful completion from PostgreSQL's ReadyForQuery status. A server error can reach the driver before
+ReadyForQuery, so an errored exchange still needs confirmed settlement or disposal before handoff.
+[Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log) ·
+[Native checkout status probe](../../../.temp/neon-performance-audit/side-effects-wave-2/read-ready-state/probe.log)
+
+## Keep Definition bodies bounded and observe committed lineage
+
+Each process retains up to 16 published bodies, 16 composed bodies, and 64 extension bodies. A weak
+verification record follows the lifetime of the exact frozen body. A write that stores a composed digest
+checks its native registration in the relevant store. The extension home emits a registration event only
+when its insert succeeds. A later read can recover the exact published base through the stored parent chain
+after eviction, and ordinary Subject birth stores that base on the revision while facts retain their own
+effective release. In the focused native control, an existing composite costs six queries and two checkouts,
+versus 13 queries and three checkouts for a missing one.
+
+Global Detail resolves the exact effective release in the Subject snapshot and uses that body for labels.
+The previous route tried to read the effective digest back from the store before any writer had registered it.
+The paired mounted control observed HTTP 500 on the previous source and HTTP 200 on the candidate, with no
+composite row and the new term available. The late Subject/Source and related target decisions still run.
+Run `mxc8zrk7-4e55b182` passed the mounted relations and compact-decision growth files after the fixture
+drained the new holder's checkpoint. The integrated Source withdrawal control passed 61 assertions in
+`mxc8zvvl-ee948a67` with the shared read deadline and Fact routing changes.
+[Definition owner](../../../services/kernel/src/semantic/README.md) ·
+[Definition receipts](../../../.temp/neon-performance-audit/side-effects-wave-2/definitions/verification.md) ·
+[Integrated Detail receipt](../../../.temp/neon-performance-audit/side-effects-wave-2/detail-integrated.log)
+
+## Derive Context relation overlays from current Global changes
+
+Global adoption currently reads the before and after view of every registered Context in the command.
+Each stored layer is a difference from Global. If Global adds a target while a Context continues to suppress
+the slot, the Context still owes a new suppression for that target. Skipping Contexts with the same local
+selection would leak Global links into their inverse views. The command also collects record-source meaning
+from visible facts during these reads. An isolated test of the sparse difference produced one suppression
+when the Global target appeared, none for inheritance, and one removal when the Global target disappeared.
+
+Batch the exact Context facts, defaults, and acceptances as a control for the current event protocol. To remove
+the foreground fanout, give the relation index a Global slot delta and independently stored per-Context
+override intent. Apply explicit replace, suppress, and per-candidate rejection against the exact Global head at
+read time. A worker may materialize affected layers in bounded pages behind a cursor, with a live head
+comparison or a restart when a selected index is behind the changed slot. Keep record-source custody for facts
+that actually contributed to a command artifact. Prove sparse layers and exact holder and target paging against
+suppress, replace, inherit, newer local edits, deleted Context creators, replay, and withdrawal before switching.
+[Global adoption](../../../services/kernel/src/semantic/candidate-adoption.ts) ·
+[Slot disclosure](../../../services/kernel/src/semantic/slots.ts) ·
+[Sparse relation deltas](../../../services/kernel/src/semantic/link-changes.ts) ·
+[Isolated sparse-layer control](../../../.temp/neon-performance-audit/side-effects-wave-2/relation-context-overlay/probe.log)
 
 ## Smaller shortcuts and execution order
 
@@ -351,12 +428,10 @@ comparison and parent-only statement enforcement in the owner contract.
   rejection. A common term that yields few returned hits still has to trigger the same work limit.
   [Follow closure](../../../services/kernel/src/library/follow-discovery.ts#L54) ·
   [Terminal iterator gate](../../../services/kernel/src/search/terminal-discovery-window.ts#L124)
-- A shared database deadline still owes safe cancellation and pool cleanup, including an uncertain COMMIT.
-  A batched rate reservation still owes the cross-replica request budget even when the admitted write rolls back.
-  Try a checkout-owned timer and existing rollback/drain rules for the former, and credits atomically reserved
-  from the native counter with no overspend across workers for the latter. Test timeout before and after native
-  dispatch, healthy reuse after rollback, concurrent replicas and restart with unused credits. Charge any stricter
-  effective rate from stranded credits before adopting it. [Database lifetime](../../../services/kernel/src/database/bounded-read-lifetime.ts#L163) ·
+- A batched rate reservation still owes the cross-replica request budget even when the admitted write rolls back.
+  Try credits atomically reserved from the native counter with no overspend across workers. Test rollback,
+  concurrent replicas, and restart with unused credits. Charge any stricter effective rate from stranded credits
+  before adopting it.
   [Native rate admission](../../../services/kernel/src/access/write-rate.ts#L36)
 - First test equal deferred birth inputs alongside one narrow Search closing witness and measure the remaining
   role-frontier contention on exact source. Run an independent Home or publication probe where a ready native
