@@ -41,7 +41,7 @@ export function pendingLayout(matches: readonly { routeId: string }[]): PendingL
 const block = 'rounded-lg bg-muted motion-safe:animate-pulse motion-reduce:animate-none';
 
 /** A fixed decorative shape, independent of underlying result size or retired loader data. */
-export function RouteLoading({ layout = 'page' }: { layout?: PendingLayout }) {
+export function RouteLoading({ layout = 'page' }: { layout?: PendingLayout | undefined }) {
   const label =
     layout === 'feed'
       ? m.route_loading_feed()
@@ -108,19 +108,19 @@ export function RouteLoading({ layout = 'page' }: { layout?: PendingLayout }) {
   );
 }
 
-function RouterPendingPage() {
+function RouterPendingPage({ layout }: { layout?: PendingLayout | undefined }) {
   const router = useRouter();
   const pending = useRouterState({
     select: (state) => {
       const retry = pendingRouteRetries.get(router);
-      return retry?.current() ? retry.content : pendingLayout(state.matches);
+      return retry?.current() ? retry.content : (layout ?? pendingLayout(state.matches));
     },
     structuralSharing: false,
   });
   return typeof pending === 'string' ? <RouteLoading layout={pending} /> : pending;
 }
 
-export function PendingPage() {
+export function PendingPage({ layout }: { layout?: PendingLayout | undefined } = {}) {
   const router = useRouter({ warn: false });
-  return router ? <RouterPendingPage /> : <RouteLoading />;
+  return router ? <RouterPendingPage layout={layout} /> : <RouteLoading layout={layout} />;
 }

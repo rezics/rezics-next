@@ -49,7 +49,7 @@ import {
 import { isOrdinarySavedQuery, savedQueryDirectoryReturn } from '../../library/saved-query-results';
 
 export const Route = createFileRoute('/collections/$id')({
-  staticData: { publicCache: true },
+  staticData: { publicCache: true, readingWindowSearch: /^(?:(?:cursor|type|layout)$|[frl]\.)/ },
   validateSearch: (search: Record<string, unknown>) => {
     const { cursor } = v.parse(
       v.object({

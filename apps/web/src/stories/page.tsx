@@ -234,7 +234,7 @@ export function PageStory({
       context: { queryClient, credentialMode },
       history: createMemoryHistory({ initialEntries: [entry] }),
       defaultPendingComponent: PendingPage,
-      defaultPendingMs: 0,
+      defaultPendingMs: Infinity,
       parseSearch,
       stringifySearch,
       ssr: {},

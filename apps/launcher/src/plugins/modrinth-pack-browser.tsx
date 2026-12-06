@@ -3,7 +3,7 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { Failure, Pager, Pending, usePaging, useRemote } from '../renderer/actions';
 import type { DesktopApi } from '../shared/desktop';
 
@@ -24,7 +24,7 @@ export function ModrinthPackBrowser({
   const [project, setProject] = useState<ModrinthProject>();
   const pages = usePaging();
   const load = useCallback(() => api.searchModrinthPacks(query, pages.cursor), [api, query, pages.cursor]);
-  const results = useRemote(load);
+  const results = useRemote(load, api);
   const next = results.data?.nextCursor;
 
   if (project)
@@ -68,9 +68,9 @@ export function ModrinthPackBrowser({
       </form>
       {results.pending && <Pending>Loading Modrinth packs…</Pending>}
       <Failure error={results.error} retry={results.reload} />
-      {!results.pending && results.data?.items.length === 0 && <p className="muted">No packs matched this search.</p>}
-      {!results.pending && (
-        <ul className="rows">
+      {!results.error && results.data?.items.length === 0 && <p className="muted">No packs matched this search.</p>}
+      {results.data && !results.error && (
+        <ul className="rows" aria-busy={results.pending || undefined}>
           {results.data?.items.map((result) => (
             <li key={result.id} className="row-item">
               <div className="row-content">
@@ -81,7 +81,7 @@ export function ModrinthPackBrowser({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={disabled}
+                  disabled={disabled || results.pending}
                   aria-label={`Versions for ${result.title}`}
                   onClick={() => setProject(result)}
                 >
@@ -117,7 +117,8 @@ function PackVersions({
     () => api.listModrinthPackVersions(project.id, pages.cursor),
     [api, project.id, pages.cursor],
   );
-  const results = useRemote(load);
+  const scope = useMemo(() => ({ api, project: project.id }), [api, project.id]);
+  const results = useRemote(load, scope);
   const next = results.data?.nextCursor;
   return (
     <section className="grid gap-3" aria-label="Modrinth pack versions">
@@ -129,11 +130,11 @@ function PackVersions({
       </div>
       {results.pending && <Pending>Loading pack releases…</Pending>}
       <Failure error={results.error} retry={results.reload} />
-      {!results.pending && results.data?.items.length === 0 && (
+      {!results.error && results.data?.items.length === 0 && (
         <p className="muted">No compatible .mrpack releases were listed.</p>
       )}
-      {!results.pending && (
-        <ul className="rows">
+      {results.data && !results.error && (
+        <ul className="rows" aria-busy={results.pending || undefined}>
           {results.data?.items.map((release) => (
             <li key={release.id} className="row-item">
               <div className="row-content">
@@ -146,7 +147,7 @@ function PackVersions({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={disabled}
+                  disabled={disabled || results.pending}
                   aria-label={`Preview ${release.title}`}
                   onClick={() => select(release)}
                 >

@@ -46,6 +46,29 @@ visual order and geometry of the visible controls on the matched viewport.
    states that motivated it, such as keyboard navigation on a shelf or a missing count in an action row.
    Verify that one change reaches both callers and that each retains its own data and navigation.
 
+## Keep loaded content visible during updates
+
+For a filter, sort, pagination action or background refresh within the same reading scope, keep the last
+successful render while the replacement is pending. Preserve the page frame, title, controls, focus and
+unrelated data. Update the smallest affected region when fresh data arrives. Give that region its own pending
+and retry states. Design any progress animation at the same boundary and respect reduced-motion preferences.
+
+Use a skeleton for a region that has no usable data yet. If the previous rows or count stay visible during a
+filter change, keep them associated with the applied filter until the replacement arrives. A failed optional
+refresh can leave the last successful read in place with local recovery. Waiting for a response leaves the
+current authorization decision in effect. When a response confirms denial or withdrawal, remove the affected
+content, metadata and actions together. An observed account change, sign-out or change of resource, locale or
+disclosure scope takes effect as soon as it is known. [Web page states](../goals/web.capabilities.md#page-states)
+
+Exercise the pending state with an intentionally delayed response. Check that already visible content and focus
+survive, only the affected region reports busy, and the latest request owns the final result. Verify the initial
+load and a change of reading scope separately.
+
+[React Suspense and already revealed content](https://react.dev/reference/react/Suspense#preventing-already-revealed-content-from-hiding) ·
+[TanStack Query on retaining the previous result](https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries) ·
+[TanStack Query on background fetching](https://tanstack.com/query/latest/docs/framework/react/guides/background-fetching-indicators) ·
+[TanStack Router on stale loader data](https://tanstack.com/router/latest/docs/guide/data-loading#choosing-background-vs-blocking-stale-reloads)
+
 ## Research and capacity
 
 - For an established interface, survey about twenty mainstream products, including Chinese and international

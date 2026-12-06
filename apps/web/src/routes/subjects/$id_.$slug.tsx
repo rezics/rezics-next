@@ -8,11 +8,12 @@ import { validatePageBoard, validatePageNode, validatePageRealm } from '../../fe
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { isView } from '@rezics/composition';
+import { isView, literaryReaderType } from '@rezics/composition';
 import { catalogueFileSourceId } from '../../features/catalogue/catalogue-file-reader/navigation';
 import { subjectHead } from '../../features/pages/subject-head';
 import { subjectTabs } from '../../features/pages/views';
 import { subjectPageRealm } from '../../features/pages/subject-page-summary';
+import { subjectBody } from '../../features/pages/subject-read';
 import { postSubjectRatingForm, type SubjectRatingFormHint } from '../../features/pages/rating-actions';
 import {
   subjectCanonicalQuery,
@@ -334,8 +335,17 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
           : undefined,
       ]),
     );
+    const reading = subjectBody(page.page);
+    const currentHref = location.publicHref;
     return {
       ...data,
+      currentHref,
+      publicBookReview:
+        !deps.realm &&
+        !deps.board &&
+        reader === null &&
+        !!reading &&
+        literaryReaderType(reading.subject.type, reading.summary?.types),
       shareCard: page.shareCard,
       realm: deps.realm,
       paths: address?.paths ?? data.paths,

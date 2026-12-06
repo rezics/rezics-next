@@ -94,7 +94,7 @@ function ProfileActivitySearchVisit({
   else if (admission === 'available') {
     if (!valid) state = { state: 'invalid' };
     else if (rows.isError) state = { state: 'unavailable' };
-    else if (!rows.isFetching && owner !== null) state = rows.data;
+    else if (owner !== null) state = rows.data;
   }
 
   return (

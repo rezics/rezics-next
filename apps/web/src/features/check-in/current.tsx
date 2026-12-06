@@ -58,7 +58,7 @@ function ScopePanel({
     refetchOnReconnect: 'always',
   });
   const current = () => mounted.current && viewer.current();
-  const data = !read.isFetching && !read.isError && viewer.current() && read.data?.kind === 'ready' ? read.data : null;
+  const data = !read.isError && viewer.current() && read.data?.kind === 'ready' ? read.data : null;
   const canSubmit = viewer.csrfToken !== null && !busy && !read.isFetching;
   const subjectId = checkInSubjectFromInput(
     subjectAddress,
@@ -93,11 +93,11 @@ function ScopePanel({
   }
 
   return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-4">
+    <section aria-labelledby={heading} aria-busy={read.isFetching || undefined} className="min-w-0 space-y-4">
       <h2 id={heading} className="text-lg font-semibold wrap-anywhere">
         {title}
       </h2>
-      {read.isPending || read.isFetching ? (
+      {read.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.checkin_scope_loading()}
         </p>

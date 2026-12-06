@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { browserObservation } from '../session';
 import { useReaderAddress, useReaderResponseOrigin, type ReaderOrigin } from '../session/reader';
 import type { ParsedReleaseSearch } from './release-search';
@@ -73,7 +73,13 @@ export function useReleaseWindowQuery(locale: string, raw: Record<string, unknow
       isCurrent: () => matches() && address.isCurrent() && store.getSnapshot() === observation && responseCurrent(),
     };
   }
-  const waiting = !matches() || query.isFetching || readCount() < current.minimum || !address.isCurrent();
+  const currentWindow = matches() && readCount() >= current.minimum && address.isCurrent();
+  const [revealed, setRevealed] = useState<typeof current>();
+  if (!query.isFetching && currentWindow) {
+    const next = query.isSuccess && query.data.state.status === 'ready' ? current : undefined;
+    if (revealed !== next) setRevealed(next);
+  }
+  const waiting = !currentWindow || (query.isFetching && revealed !== current);
   const criteria = JSON.stringify(Object.entries(raw).filter(([name]) => name !== 'cursor'));
   const form = useRef<{ criteria: string; parsed: ParsedReleaseSearch } | undefined>(undefined);
   if (query.data?.parsed) form.current = { criteria, parsed: query.data.parsed };

@@ -4,6 +4,8 @@ import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/
 import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';
 import { isView, literaryReaderType, type PageContinuation, type View } from '@rezics/composition';
 import { useQuery } from '@tanstack/react-query';
+import { useContext } from 'react';
+import { ReadingUpdateContext, bookReviewWindowSearch } from '../../shell/reading-continuity';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
@@ -141,7 +143,7 @@ const readView = createServerFn({ method: 'GET', strict: false })
   });
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
-  staticData: { publicCache: false },
+  staticData: { publicCache: false, readingWindowSearch: bookReviewWindowSearch },
   staleTime: 0,
   gcTime: 0,
   shouldReload: true,
@@ -303,8 +305,16 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
             ...(deps.via ? { via: deps.via } : {}),
           })}`
         : undefined;
+    const currentHref = location.publicHref;
     return {
       ...canonical,
+      currentHref,
+      publicBookReview:
+        view === 'reviews' &&
+        !deps.realm &&
+        !deps.board &&
+        reader === null &&
+        literaryReaderType(frame.type, frame.summary?.types),
       reader,
       view,
       page: loaded.page,
@@ -360,6 +370,7 @@ function SubjectViewRoute() {
     detailIdentity,
     verification,
     communityQueryKey,
+    currentHref: readingHref,
   } = Route.useLoaderData();
   const browserSession = useSession();
   const { state: session } = browserSession;
@@ -374,8 +385,9 @@ function SubjectViewRoute() {
     enabled: currentReader,
   });
   const reader = personal.reader;
+  const location = useLocation();
+  const currentHref = useContext(ReadingUpdateContext) ? readingHref : location.publicHref;
   const reviewSession = session === 'unknown' ? 'unavailable' : session;
-  const currentHref = useLocation().publicHref;
   const navigate = Route.useNavigate();
   const nonce = useRouter().options.ssr?.nonce;
   const locale = getLocale();

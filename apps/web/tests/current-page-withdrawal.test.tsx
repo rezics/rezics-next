@@ -65,7 +65,7 @@ test('withdrawal keeps infrastructure and removes every reader-owned metadata fo
   expect(publicReadingWithdrawn({ pathname: '/en/settings', isLoading: true, matches: [] })).toBe(false);
 });
 
-test('the production router boundary withdraws content, metadata and callbacks and admits only the replacement', async () => {
+test('a same-reading reload keeps content and metadata until the current outcome arrives', async () => {
   let load = async () => ({ label: 'Old reading', cursor: 'old-native-frontier' });
   let callback: (() => Promise<void>) | undefined;
   const late = deferred<string>();
@@ -135,17 +135,19 @@ test('the production router boundary withdraws content, metadata and callbacks a
     await act(async () => {
       refresh = router.invalidate({ sync: true });
     });
-    expect(host.textContent).not.toContain('Old reading');
-    expect(host.querySelector('a[href*="old-native-frontier"]')).toBeNull();
-    expect(document.title).not.toBe('Old reading');
-    expect(document.querySelector('meta[name="description"]')).toBeNull();
-    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(host.textContent).toContain('Old reading');
+    expect(host.querySelector('a[href*="old-native-frontier"]')).not.toBeNull();
+    expect(document.title).toBe('Old reading');
+    expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('Old reading');
+    expect(retired).not.toContain('old-native-frontier');
+    await act(async () => {
+      replacement.resolve({ label: 'Current reading', cursor: 'new-native-frontier' });
+      await refresh;
+    });
     expect(retired).toContain('old-native-frontier');
     await act(async () => {
       late.resolve('Retired completion');
       await oldCompletion;
-      replacement.resolve({ label: 'Current reading', cursor: 'new-native-frontier' });
-      await refresh;
     });
     expect(host.textContent).toContain('Current reading');
     expect(host.textContent).not.toContain('Retired completion');
@@ -170,6 +172,135 @@ test('the production router boundary withdraws content, metadata and callbacks a
     expect(host.querySelector('a')?.getAttribute('href')).toBe('?cursor=recovered-native-frontier');
   } finally {
     await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test('an in-scope filter and repeat read preserve the mounted UI until the current permission refusal', async () => {
+  const first = '/subjects/one/book/reviews';
+  const selected = `${first}?stars=4`;
+  const readingData = (label: string) => ({ label });
+  const filter = deferred<ReturnType<typeof readingData>>();
+  const refresh = deferred<void>();
+  let requests = 0;
+  const rootRoute = createRootRoute({
+    component: () => (
+      <>
+        <CurrentReadingHead />
+        <CurrentReadingOutlet />
+      </>
+    ),
+  });
+  const reviews = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/subjects/$id/$slug/reviews',
+    staticData: { readingWindowSearch: /^stars$/ },
+    validateSearch: (search: Record<string, unknown>) => ({ stars: search.stars }),
+    loaderDeps: ({ search }) => ({ stars: search.stars }),
+    loader: ({ location }) => {
+      if (location.publicHref === first) return readingData('All reviews');
+      if (++requests === 1) return filter.promise;
+      return refresh.promise.then(() => {
+        throw new PageReadError('dependency_unavailable', 403);
+      });
+    },
+    errorComponent: () => <p role="alert">Current access denied</p>,
+    head: ({ loaderData }) => ({ meta: [{ title: loaderData?.label }] }),
+    component: () => <h1>{reviews.useLoaderData().label}</h1>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([reviews]),
+    history: createMemoryHistory({ initialEntries: [first] }),
+    defaultPendingMs: Infinity,
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await router.load();
+    await act(async () => root.render(<RouterProvider router={router} />));
+    const heading = host.querySelector('h1')!;
+    let selecting!: Promise<void>;
+    await act(async () => {
+      selecting = router.navigate({ href: selected });
+    });
+    expect(requests).toBe(1);
+    expect(host.querySelector('h1')).toBe(heading);
+    expect(document.title).toBe('All reviews');
+
+    let reloading!: Promise<void>;
+    await act(async () => {
+      reloading = router.invalidate({ sync: true });
+    });
+    expect(requests).toBe(2);
+    expect(host.querySelector('h1')).toBe(heading);
+    expect(document.title).toBe('All reviews');
+    await act(async () => {
+      filter.resolve(readingData('Superseded review window'));
+      refresh.resolve();
+      await Promise.all([selecting, reloading]);
+    });
+    expect(host.textContent).toContain('Current access denied');
+    expect(host.textContent).not.toContain('All reviews');
+    expect(host.textContent).not.toContain('Superseded review window');
+    expect(document.title).toBe(m.public_read_denied());
+  } finally {
+    await act(async () => root.unmount());
+    router.history.destroy();
+    host.remove();
+  }
+});
+
+test('an observed account change retires a retained page before the native read settles', async () => {
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { sessionQueryKey } = await import('../src/session/browser-state');
+  const client = new QueryClient();
+  client.setQueryData(sessionQueryKey, { state: 'signed-in', subject: 'reader-a', csrfToken: 'token-a' });
+  const replacement = deferred<string>();
+  let requests = 0;
+  const rootRoute = createRootRoute({ component: CurrentReadingOutlet });
+  const reading = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/collections/$id',
+    loader: () => (++requests === 1 ? 'Previously admitted content' : replacement.promise),
+    component: () => <h1>{reading.useLoaderData()}</h1>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([reading]),
+    history: createMemoryHistory({ initialEntries: ['/collections/private'] }),
+    defaultPendingMs: Infinity,
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await router.load();
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      ),
+    );
+    let refreshing!: Promise<void>;
+    await act(async () => {
+      refreshing = router.invalidate({ sync: true });
+    });
+    expect(host.textContent).toContain('Previously admitted content');
+    await act(async () => {
+      client.setQueryData(sessionQueryKey, { state: 'signed-out' });
+    });
+    expect(host.textContent).not.toContain('Previously admitted content');
+    expect(host.querySelector('[data-route-pending]')).not.toBeNull();
+    await act(async () => {
+      replacement.resolve('Current public content');
+      await refreshing;
+    });
+    expect(host.querySelector('h1')?.textContent).toBe('Current public content');
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    router.history.destroy();
     host.remove();
   }
 });

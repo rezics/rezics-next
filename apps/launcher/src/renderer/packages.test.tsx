@@ -3,7 +3,7 @@ import type { CatalogPackage, Page } from '@rezics/launcher-contract';
 import { Window } from 'happy-dom';
 import { act, type ComponentProps } from 'react';
 
-test('a failed continuation does not show another catalogue page or reuse its cursor', async () => {
+test('a pending catalogue continuation retains the visible page and a failure retires its cursor', async () => {
   const window = new Window();
   const globals = {
     window,
@@ -52,6 +52,9 @@ test('a failed continuation does not show another catalogue page or reuse its cu
     expect(window.document.body.textContent).toContain('Harbor');
     await act(async () => button('Next page')?.click());
     expect(listPackages).toHaveBeenLastCalledWith('native-game', '', 'second-page');
+    expect(window.document.body.textContent).toContain('Harbor');
+    expect(window.document.querySelector('ul[aria-busy="true"]')).not.toBeNull();
+    expect(button('Next page')?.disabled).toBe(true);
     await act(async () => failed.reject(new Error('Catalogue unavailable')));
 
     expect(window.document.body.textContent).toContain('Catalogue unavailable');

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { isPreparingReadError } from '../session/unavailable';
-import { PendingPage } from './pending';
+import { PendingPage, pendingLayout } from './pending';
+import { ReadingUpdateContext, useReadingContinuity } from './reading-continuity';
 
 export { createDefaultReaderQueryClient, DefaultReaderProvider } from './default-reader';
 
@@ -23,7 +24,7 @@ export function ownsCurrentPublicReading(pathname: string): boolean {
   );
 }
 
-/** A loader starting again withdraws the admitted reading before any replacement can complete. */
+/** A failed or out-of-scope reading cannot supply the current public metadata. */
 export function publicReadingWithdrawn(route: ReadingRoute): boolean {
   return (
     ownsCurrentPublicReading(route.pathname) &&
@@ -42,9 +43,10 @@ function readingPending({ isLoading, matches }: Pick<ReadingRoute, 'isLoading' |
   return false;
 }
 
-function useWithdrawnPublicReading() {
+function useWithdrawnPublicReading(retaining: boolean) {
   return useRouterState({
     select: (state) =>
+      !retaining &&
       publicReadingWithdrawn({
         pathname: state.resolvedLocation?.pathname ?? state.location.pathname,
         isLoading: state.isLoading,
@@ -53,13 +55,18 @@ function useWithdrawnPublicReading() {
   });
 }
 
-/** Unmount old reader-owned controls and their pending work while the original loader rereads. */
+/** Keep accepted routes mounted while their same-scope replacement is pending. */
 export function CurrentReadingOutlet({ children }: { children?: ReactNode }) {
-  const withdrawn = useWithdrawnPublicReading();
-  const pending = useRouterState({ select: readingPending });
-  // Error/not-found matches still mount their native boundary and recovery actions.
-  if (withdrawn && pending) return <PendingPage />;
-  return children ?? <Outlet />;
+  const router = useRouter();
+  const continuity = useReadingContinuity();
+  const layout = useRouterState({
+    select: (state) =>
+      continuity === 'replace'
+        ? pendingLayout(router.getMatchedRoutes(state.location.pathname)[0].map((route) => ({ routeId: route.id })))
+        : undefined,
+  });
+  if (layout) return <PendingPage layout={layout} />;
+  return <ReadingUpdateContext value={continuity === 'retain'}>{children ?? <Outlet />}</ReadingUpdateContext>;
 }
 
 type Tag = ReturnType<typeof useTags>[number];
@@ -81,7 +88,8 @@ export function currentReadingTags(tags: readonly Tag[], withdrawn: boolean): Ta
 export function CurrentReadingHead() {
   const tags = useTags();
   const router = useRouter();
-  const withdrawn = useWithdrawnPublicReading();
+  const continuity = useReadingContinuity();
+  const withdrawn = useWithdrawnPublicReading(continuity === 'retain');
   const pending = useRouterState({ select: readingPending });
   const missing = useRouterState({
     select: (state) => state.matches.some((match) => match.status === 'notFound' || match._notFound),
