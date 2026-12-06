@@ -319,3 +319,64 @@ test('native resource role inverse work stays bounded across current, historical
     await fixture.close();
   }
 }, 120_000);
+
+test('future standing grants use their due horizon until they become current', async () => {
+  const now = new Date(Date.now() + 300_000);
+  const earlier = new Date(now.getTime() + 1_000);
+  const scheduled = new Date(now.getTime() + 2_000);
+  const later = new Date(now.getTime() + 3_000);
+  const at = await mintReadTime(pool, () => now);
+  const atEarlier = await mintReadTime(pool, () => earlier);
+  const role = 'content.board.standing-test';
+  const first = newId(0x1010);
+  const second = newId(0x1011);
+  const startsFirst = newId(0x1012);
+  const startsNext = newId(0x1013);
+  const startsLast = newId(0x1014);
+  const selector = { subject: ACTIVE_ACCOUNTS, grantRole: role, at, after: null, limit: 1 };
+  const merged = { subjects: [ACTIVE_ACCOUNTS], grantRoles: [role], at, after: null, limit: 1 };
+
+  await completeInstallation(now.toISOString());
+  await insertRole(pool, ACTIVE_ACCOUNTS, first, '(,)', role);
+  await insertRole(pool, ACTIVE_ACCOUNTS, second, '(,)', role);
+  const initial = await readCurrentResourceRoleCandidates(pool, selector);
+  if (initial.status !== 'ready' || !initial.after) throw new Error('Expected an active standing role continuation');
+
+  await insertRole(pool, ACTIVE_ACCOUNTS, startsNext, `[${scheduled.toISOString()},)`, role);
+  const bounded = await readCurrentResourceRoleCandidates(pool, selector);
+  if (bounded.status !== 'ready' || !bounded.after) throw new Error('Expected a bounded standing role continuation');
+  expect(bounded.frontier.version).toBe(initial.frontier.version);
+  expect(new Date(bounded.frontier.validUntil!).getTime()).toBe(scheduled.getTime());
+  expect(await readCurrentResourceRoleCandidates(pool, { ...selector, after: initial.after })).toEqual(unavailable);
+  const boundedMerge = await readResourceRoleCandidates(pool, merged);
+  expect(boundedMerge).toMatchObject({ status: 'ready', validUntil: scheduled.getTime() });
+
+  await insertRole(pool, ACTIVE_ACCOUNTS, startsLast, `[${later.toISOString()},)`, role);
+  expect(await readCurrentResourceRoleCandidates(pool, selector)).toEqual(bounded);
+  expect(await readResourceRoleCandidates(pool, merged)).toEqual(boundedMerge);
+  expect(await readCurrentResourceRoleCandidates(pool, { ...selector, after: bounded.after })).toMatchObject({
+    status: 'ready',
+    items: [{ resourceId: second }],
+    after: null,
+  });
+
+  await insertRole(pool, ACTIVE_ACCOUNTS, startsFirst, `[${earlier.toISOString()},)`, role);
+  expect(await readCurrentResourceRoleCandidates(pool, { ...selector, after: bounded.after })).toEqual(unavailable);
+  expect(await readResourceRoleCandidates(pool, merged)).toMatchObject({
+    status: 'ready',
+    validUntil: earlier.getTime(),
+  });
+  expect(await readCurrentResourceRoleCandidates(pool, { ...selector, at: atEarlier })).toEqual(unavailable);
+  expect(await readResourceRoleCandidates(pool, { ...merged, at: atEarlier })).toEqual(unavailable);
+
+  await advance(earlier.toISOString());
+  const promoted = await readCurrentResourceRoleCandidates(pool, { ...selector, at: atEarlier, limit: 20 });
+  if (promoted.status !== 'ready') throw new Error('Expected the exact standing role to become current');
+  expect(promoted.items.map(({ resourceId }) => resourceId)).toEqual([first, second, startsFirst]);
+  expect(promoted.frontier.version).not.toBe(initial.frontier.version);
+  expect(await readResourceRoleCandidates(pool, { ...merged, at: atEarlier, limit: 20 })).toMatchObject({
+    status: 'ready',
+    items: [{ resourceId: first }, { resourceId: second }, { resourceId: startsFirst }],
+    validUntil: scheduled.getTime(),
+  });
+});

@@ -1048,7 +1048,9 @@ BEGIN
     DELETE FROM access.current_resource_role_due WHERE route=OLD.route AND interval_key=OLD.erasure_key;
   END IF;
   -- A new interval key has no dependent rows. An update already removed its old keys above.
-  IF TG_OP <> 'DELETE' THEN PERFORM access.index_current_resource_role(NEW, false); END IF;
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM access.index_current_resource_role(NEW, false, TG_OP = 'INSERT');
+  END IF;
   RETURN NULL;
 END; $$;
 
@@ -2123,6 +2125,17 @@ $$;
 --
 
 CREATE FUNCTION access.index_current_resource_role(source access.resource_role_grant, replace_existing boolean) RETURNS void
+    LANGUAGE sql
+    AS $$
+ SELECT access.index_current_resource_role(source, replace_existing, false)
+$$;
+
+
+--
+-- Name: index_current_resource_role(access.resource_role_grant, boolean, boolean); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.index_current_resource_role(source access.resource_role_grant, replace_existing boolean, defer_future_insert boolean) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE anchor timestamptz;
@@ -2132,7 +2145,12 @@ BEGIN
   ON CONFLICT DO NOTHING;
   UPDATE access.current_resource_role_frontier SET version=version+1
   WHERE route=source.route AND resource_id=source.resource_id RETURNING processed_at INTO STRICT anchor;
-  PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+  -- A new future interval only adds due boundaries. Inverse readers include
+  -- the earliest due boundary in their witness. The due worker advances the
+  -- subject frontier when it makes the interval current.
+  IF (defer_future_insert AND isfinite(lower(source.valid)) AND lower(source.valid)>anchor) IS NOT TRUE THEN
+    PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+  END IF;
   IF replace_existing THEN
     DELETE FROM access.current_resource_role_key WHERE route=source.route AND interval_key=source.erasure_key;
     DELETE FROM access.current_resource_role_due WHERE route=source.route AND interval_key=source.erasure_key;

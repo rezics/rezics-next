@@ -4,13 +4,14 @@
 
 ## Create: long, shared exclusive sections
 
-- **Source-proved:** [identity birth gate](../../../services/kernel/src/command/gate.ts) locks the identity namespace
-  stripe `home % 64`. The waiting path can acquire a session lock, prepare fresh authority while holding it,
-  and transfer it into a transaction lock. Different homes can share a stripe, and the transaction holds the lock
-  through completion. At a stripe the offered lock occupancy is approximately `arrival rate × mean hold time`;
-  also inspect skew, tail hold times and complete retries. 64 stripes do not imply 64 independent hot objects.
-- **Measured:** All 12 sampled HTTP-to-HTTP heavyweight blocker pairs in one mixed sample mapped to the identity
-  birth gate. That sample did not establish a false collision for every pair or the share of all wait time.
+- **Current writer:** [identity birth gate](../../../services/kernel/src/command/gate.ts) keys the native advisory
+  lock by the exact command home. Commit `571a41ceefd64` introduced the certified home birth and replaced the
+  old `home % 64` key. The waiting path can acquire a session lock, prepare fresh authority while holding it,
+  and transfer that lock to the writing transaction. The transaction releases it on completion. At each
+  actual home, compare arrival rate, hold time, skew and complete retries.
+- **Historical measurement:** All 12 sampled HTTP-to-HTTP heavyweight blocker pairs in one mixed sample mapped
+  to the earlier identity-birth gate. Its keys used `home % 64`. Individual collision causes and the share
+  of all waiting time remain unverified for that sample.
   A separate registered 100/s Create window recorded 1,562 serialization failures across attempts including retries
   and 1,902 durable commits. Attempts and unique grants or commits are different units.
 - **Measured separately:** In 12 sequential Book creates, deferred-constraint checking wrote 15 erasure sources,
@@ -21,11 +22,10 @@
   components, relevant WAL records fell 21 → 3 and record bytes 1,323 → 222 at the median. This is not a mixed
   throughput or commit-latency measurement.
 
-First compare independent creations in the same home, different homes sharing a stripe, and different stripes.
-Capture key identity, acquisition-to-commit time, retry causes, WAL, and correct durable outcomes. Narrow the lock
-scope or protected work only after proving global namespace identity uniqueness, deduplication, late authority,
-erasure and uncertain-commit replay. Keep transactional provenance and outbox atomic with native state. Do not
-lower isolation, remove constraints, or weaken durable commit based on a throughput sample.
+Compare creations in the same home and in distinct homes, including historical stripe siblings. Capture key
+identity, acquisition-to-commit time, retry causes, WAL and correct durable outcomes. Any change to protected
+work must preserve global namespace identity uniqueness, deduplication, current authority, erasure and
+uncertain-commit replay. The transaction commits provenance and outbox atomically with native state.
 
 [PostgreSQL explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html) documents advisory
 lock scope. Its [serialization retry guidance](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html)
@@ -47,6 +47,14 @@ locator and source membership counts matched by role and store for each input, a
 idempotent replays returned the original Subject. Median deferred-constraint time was 3.82/3.75 ms and
 p95 was 7.99/8.00 ms. Median self time of the targeted role function was 2.12 ms in each arm. The smaller
 statement count did not justify adopting the candidate or running a mixed-load qualification.
+
+A focused tagged and word-counted Book replay on `7b82c68dc255d` timed nested SQL during the mandatory
+constraint drain. In the two warmed observations the twelve exact basis and fence reads together took
+0.166 and 0.161 ms. The role union, provenance read and completed-home update brought the combined totals
+to 0.379 and 0.369 ms. The twelve locator insert statements took 3.045 and 2.894 ms including their Source
+record triggers. Pre-COMMIT validation took 6.48 and 5.36 ms. The remaining work includes genuine per-role
+locator and immutable Source writes. The measured read cost leaves little room for a cross-trigger authority cache.
+[Per-statement deltas](../../../.temp/book-create-constraint-sql/native.log#L13)
 
 The deferred source-set member trigger can visit several fact leaves that carry the same inherited
 account and role. A second candidate joined the same leaves to their existing locators and registered
@@ -77,6 +85,28 @@ returned the original Subject. Median deferred-check time moved from 4.59 to 4.3
 The warm final reference block was 4.19 ms against 4.46 and 4.38 ms in the two
 candidate blocks. Whole-request medians were 32.13 and 31.38 ms. The comparison
 did not establish a repeatable saving worth a trigger and schema migration.
+
+### Future role grants and cross-home Book creation
+
+A controlled ordinary Book test held the first writer immediately before COMMIT. A second writer on a
+different home waited on that first transaction inside resource role initialization. The wait reproduced for
+same-stripe and distinct-stripe historical placements and also for a different author. PostgreSQL's lock log
+identified `access.current_resource_role_subject_frontier` in `touch_current_resource_role_subject`. Initial
+revision authorship uses the author route. The standing classification role uses the shared route zero.
+
+A fresh grant with a finite lower bound after its resource projection point only adds a due interval. The
+inverse readers bind their current evidence to the earliest matching due boundary. An earlier due can shorten
+that interval. At the boundary the readers wait for due promotion, which updates current keys and the subject
+frontier together. The Access writer defers the shared subject update only for that fresh future insert.
+Immediate grants, mutations, installation and due promotion keep the existing update path.
+
+The candidate returned 201 for each of three independent-home requests while the first transaction remained
+open. The independent requests took 145, 89 and 64 ms in the final observations. The same-home writer waited
+for the first transaction. The held control used the normal Book HTTP handler, preserved durable replay and
+priced a specific lock. Mixed throughput and representative tail remain unmeasured.
+[Control](../../../.temp/book-current-birth-home/wait.log#L6) ·
+[PostgreSQL lock context](../../../.temp/book-current-birth-home/source/.temp/book-retain-wait/birth-wait-db.log#L528) ·
+[Final overlap](../../../.temp/book-role-overlap-final/native.log#L6)
 
 ### Book Create with and without the ordinary worker on A
 
@@ -123,7 +153,7 @@ At least **20,677** ordinary leases both started and finished inside the interva
 
 As a deliberately favorable comparison, credit the entire measured executor time of that blocking call, the identity initializer and deferred closure, across all roles through drain, as direct session savings inside the window. Their sum is **88.556 seconds**. At least **148.165 session-seconds** of the deficit remain under that accounting. A narrower writer could still remove that time by preventing retries or releasing *other* leases earlier. Compare distinct homes on the same stripe, distinct stripes and a true-hot home with ordinary workers on. Join original, attempt, key, holder and waiter intervals to identify which extra acquisitions or hold time actually disappear. Preserve exact replay, authority, total order on each true home, deferred validation and durable outbox in each arm. [Matched workload and native SQL scope](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/historical-throughput/ordinary-critical-cut.md)
 
-Consider routing a ready writer by the existing physical birth stripe before taking its PostgreSQL lease. The application gate is keyed by pool and home; `beginIdentityBirthTransaction` still waits on `home % 64` on the checked-out connection. A per-stripe notifier can avoid loading that connection while another HTTP writer holds the stripe. The database lock, current preparation after admission, exact replay and commit remain authoritative, including after a notifier failure. Grant this design all 39.173 seconds of the recorded completed blocking statements at no new cost. The ordinary cell would still need at least **197.549 additional session-seconds** of held work to disappear at fixed prices. Giving away all four disjoint Source-set SQL statements as well (7.597 seconds across all roles through drain) still leaves **189.95 session-seconds**, or **94.97 ms per target original**. These optimistic credits cannot establish the unrecorded cost of aborted statements. A real gain of this magnitude would require fewer or shorter other leases, including followers and retries, beyond the measured blocking statements themselves. Pair the same actor/key schedules across all four listeners and identify which other leases disappear; a moved wait with the same effective gate service leaves the true-home limit unchanged. [Native gate and queue keys](../../../services/kernel/src/command/gate.ts) · [Retained blocking-statement counters](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/historical-throughput/contained-statement-comparison.json) · [Source-set costs and independent hot-home bound](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/prepare-independent-command/decision.md)
+The historical stripe layout suggested routing a ready writer by its physical birth stripe before taking a PostgreSQL lease. The application gate used pool and home, while the native transaction used `home % 64`. That proposal addressed the earlier lock key. The current native gate uses the exact home. Grant the historical proposal all 39.173 seconds of the recorded completed blocking statements at no new cost. The ordinary cell would still need at least **197.549 additional session-seconds** of held work to disappear at fixed prices. Giving away all four disjoint Source-set SQL statements as well (7.597 seconds across all roles through drain) still leaves **189.95 session-seconds**, or **94.97 ms per target original**. These optimistic credits cannot establish the unrecorded cost of aborted statements. A real gain of this magnitude would require fewer or shorter other leases, including followers and retries, beyond the measured blocking statements themselves. Pair the same actor/key schedules across all four listeners and identify which other leases disappear; a moved wait with the same effective gate service leaves the true-home limit unchanged. [Native gate and queue keys](../../../services/kernel/src/command/gate.ts) · [Retained blocking-statement counters](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/historical-throughput/contained-statement-comparison.json) · [Source-set costs and independent hot-home bound](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/prepare-independent-command/decision.md)
 
 VoltDB executes a parameterized transactional procedure where its data live and batches its internal SQL. It distinguishes single-partition and multi-partition procedures by the data the procedure actually needs. The transferable design for a new, single-label Book is a single-original native writer for the write and proof steps under the existing transaction. Pass immutable prepared arguments once. Inside the transaction preserve release and authority observations, the fresh-versus-replay decision, exact response, Source and erasure checks, shared ordered basis and outbox. The release pointer and shared basis keep their real dependencies even when a client supplies a single home. Commit each original separately and leave physical index publication on the independent workers. Its possible additional gain is fewer client turns while a connection and the ordered gate are occupied. A correlated 40001 can still repeat the entire writer. Compare complete lease occupancy and time until the next same-home writer can enter under the same retry cohort, including errors. On the separate hot cohort, changing only COMMIT-to-reply would require it to fall from 9.534 to below 3.549 ms. The 40/s input requires a mean serial interval below 25 ms with margin. A reduced statement count alone cannot establish either lower writer occupancy or a shorter same-home interval. [VoltDB stored procedures](https://docs.voltdb.com/UsingVoltDB/DesignProcAnatomy.php) · [Procedure partition scope](https://metrics.voltdb.com/v11docs/UsingVoltDB/ddlref_createprocjava.php) · [Create callback](../../../services/kernel/src/semantic/subject.ts) · [Independent commit and hot-home test](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/prepare-independent-command/decision.md)
 
