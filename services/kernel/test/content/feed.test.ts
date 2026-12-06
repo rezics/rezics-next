@@ -484,7 +484,7 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
       mounted = deps;
       return createKernel(deps);
     },
-    { isolatedAuth: true, localShowcaseBoardCreation: true },
+    { isolatedAuth: true },
   );
   const { runtime } = driver.fixtures;
   const prefix = `feed-kind-${randomUUID().replaceAll('-', '').slice(0, 20)}-`;
@@ -703,29 +703,6 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
     const second = await page('schema:Book', 'home', 1, first.next!);
     expect(second.feedItems[0]).toMatchObject({ source: 'continue', key: { id: book, kind: 'schema:Book' } });
 
-    const concept = await driver.request(
-      'editor',
-      'POST',
-      '/v1/subjects',
-      { type: 'skos:Concept', labels: { en: 'Selected Home question board concept' } },
-      key(),
-    );
-    expect(concept.status, JSON.stringify(concept.body)).toBe(201);
-    await driver.fixtures.grantAccount(curator, ['board:create']);
-    const reviewBoard = await driver.fixtures.send(
-      curator,
-      'POST',
-      '/v1/audiences',
-      {
-        conceptId: (concept.body.subject as { id: string }).id,
-        title: 'Selected Home question review board',
-        purpose: 'reviews',
-        visibility: 'published',
-      },
-      key(),
-    );
-    expect(reviewBoard.status, JSON.stringify(reviewBoard.body)).toBe(201);
-    const reviewBoardId = (reviewBoard.body.board as { id: string }).id;
     const vote = await driver.fixtures.send(
       curator,
       'PUT',
@@ -744,8 +721,8 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
         title: 'Selected Home question review',
         body: fromPlainText('A current review witness for Home.'),
         licence: 'CC-BY-4.0',
-        boardId: reviewBoardId,
-        subjectIds: [book],
+        placeId: GLOBAL_CONTEXT,
+        subjectId: book,
         visibility: 'published',
         voteCitation: {
           questionId: STANDARD_QUESTION_ID,
@@ -756,6 +733,7 @@ test('First-public Home serves bibliographic Discovery with Search closed and bi
       key(),
     );
     expect(selectedReview.status, JSON.stringify(selectedReview.body)).toBe(201);
+    expect(selectedReview.body.thread).toMatchObject({ placeId: GLOBAL_CONTEXT, kind: 'review', subjectIds: [book] });
 
     const selectedQuestionFirst = await eventually(async () => {
       const result = await page('schema:Book', 'home', 20, undefined, true, undefined, STANDARD_QUESTION_ID);
