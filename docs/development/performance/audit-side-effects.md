@@ -268,6 +268,16 @@ the isolated physical complement changed from two requests and 1,728 response by
 bytes. Median elapsed was 5.85 → 1.78 ms for that stage.
 [Native cold Subject control and prices](../../../.temp/neon-performance-audit/side-effects-wave-1/cold-subject)
 
+Discovery now joins population and reconciliation for untouched cold home rows when the same owner cut proves
+raw absence and the physical generation has no matching documents. The native census distinguishes raw absence
+from visible absence. The updated path keeps all per-home receipts and replay, including the final inventory
+check. Four native tests and 131 assertions covered a real first Account birth, withheld raw rows, movement,
+physical recreation, and final replay. Across eight alternating 500-frontier PostgreSQL comparisons, the
+checkpoint operation changed from 13.69 to 5.24 ms median, with logical WAL changing from about 469.5 to
+202.9 kB. The measurement covers checkpoint work, with full first-ready latency still to be measured.
+[Discovery owner contract](../../../services/kernel/src/search/discovery-index.md#build-catch-up-and-publication) ·
+[Native empty-home tests and price](../../../.temp/neon-performance-audit/side-effects-wave-1/cold-discovery)
+
 ## Bound maintenance without moving its authority
 
 **Definitions.** Retain immutable bodies in bounded caches. Keep verified identity on a weak map keyed by the
