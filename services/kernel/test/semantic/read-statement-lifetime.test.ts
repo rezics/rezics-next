@@ -1,9 +1,30 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
-import { withReadStatement, withReadTransaction } from '../../src/semantic/read.ts';
+import { withReadStatement, withReadTransaction, withStaticReadStatement } from '../../src/semantic/read.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+
+test('the static exchange enforces a shorter native timeout and returns the original idle session', async () => {
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  const unexpected = () => Promise.reject(new Error('The standalone statement must use one exchange'));
+  const read = (sql: string) => withStaticReadStatement(pool, sql, (rows) => rows, unexpected, Date.now() + 1000);
+  const state = async () =>
+    (await pool.query("SELECT pg_backend_pid() AS pid,current_setting('statement_timeout') AS timeout")).rows;
+  try {
+    await pool.query("SET statement_timeout='70ms'");
+    const initial = await state();
+    expect(await read("SELECT current_setting('statement_timeout')")).toEqual([['70ms']]);
+    await expect(read('SELECT pg_sleep(2)')).rejects.toMatchObject({ reason: 'deadline' });
+    expect(await state()).toEqual(initial);
+    await expect(read('SELECT * FROM pg_catalog.semantic_read_missing_static_source')).rejects.toMatchObject({
+      code: '42P01',
+    });
+    expect(await state()).toEqual(initial);
+  } finally {
+    await pool.end();
+  }
+});
 
 test('a native statement restores the checked-out session timeout and preserves a settled source error', async () => {
   const pool = new pg.Pool({ connectionString: url, max: 1 });

@@ -1,7 +1,7 @@
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
+import pg, { type PoolClient } from 'pg';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import {
   applyExtension,
@@ -271,6 +271,55 @@ test('bootstrap activates a release only when none is active', async () => {
   const active = (await activeRelease(pool))!;
   expect(await bootstrapRelease(pool, release('9.0.0'))).toBe(active.digest);
   expect((await activeRelease(pool))!.head).toBe(active.head);
+});
+
+test('a mounted warm Definition head uses one exchange and metered observations retain separate statements', async () => {
+  const current = (await activeRelease(pool))!;
+  const observed = new Map<PoolClient, PoolClient['query']>();
+  const requests: string[] = [];
+  function observe(client: PoolClient) {
+    if (observed.has(client)) return;
+    observed.set(client, client.query);
+    client.query = new Proxy(client.query, {
+      apply(query, receiver, args) {
+        const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
+        if (text?.includes('semantic.definition_activation') || text?.includes("set_config('statement_timeout'"))
+          requests.push(text);
+        return Reflect.apply(query, receiver, args);
+      },
+    });
+  }
+  pool.on('acquire', observe);
+  try {
+    const mounted = await call('GET', '/v1/definitions/active');
+    expect(mounted.response.status).toBe(200);
+    expect(mounted.body).toEqual({ digest: current.digest, head: current.head });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toContain("set_config('statement_timeout'");
+    expect(requests[0]).toContain('semantic.definition_activation');
+    requests.length = 0;
+
+    const accounted: string[] = [];
+    const metered = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _operands, dispatch) {
+          accounted.push(sql);
+          return dispatch();
+        },
+      },
+      () => activeRelease(pool, 'native'),
+    );
+    expect(metered).toEqual(current);
+    expect(accounted).toHaveLength(3);
+    expect(accounted[0]).toContain("set_config('statement_timeout'");
+    expect(accounted[0]).not.toContain('semantic.definition_activation');
+    expect(accounted[1]).toContain('semantic.definition_activation');
+    expect(accounted[2]).toContain("set_config('statement_timeout'");
+  } finally {
+    pool.off('acquire', observe);
+    for (const [client, query] of observed) client.query = query;
+  }
 });
 
 test('the kernel contract documents the definition operations', () => {

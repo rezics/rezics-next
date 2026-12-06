@@ -12,7 +12,7 @@ import {
   throwAccessUnavailable,
 } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
-import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { hasQueryAccounting, withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 
 export { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable };
@@ -125,6 +125,51 @@ export function withReadStatement<T>(
       }
     },
     { ...readLifetimeOptions, discardOnExpiry: true },
+  );
+}
+
+/** Run one fixed, parameter-free SELECT with a local timeout in one Simple Query exchange. */
+export function withStaticReadStatement<T>(
+  pool: Pool,
+  sql: string,
+  decode: (rows: (string | null)[][]) => T,
+  read: (client: PoolClient) => Promise<T>,
+  deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
+): Promise<T> {
+  // The meter may refuse the setup reply before admitting the next statement.
+  if (currentReadSnapshot(pool) || hasQueryAccounting()) return withReadStatement(pool, read, deadline);
+  requireAccessDeadline(deadline);
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client) => {
+      if (client.getTransactionStatus() !== 'I') {
+        client.release(true);
+        throw new AccessUnavailableError('overloaded');
+      }
+      const timeout = Math.max(1, Math.min(2_147_483_647, Math.floor(deadline - Date.now())));
+      const result = await client.query<(string | null)[]>({
+        // A Simple Query's implicit transaction restores the previous session timeout on success or error.
+        text: `SELECT set_config('statement_timeout',
+          CASE WHEN current_setting('statement_timeout') <> '0'
+            AND current_setting('statement_timeout')::interval <= ${timeout} * interval '1 millisecond'
+            THEN current_setting('statement_timeout') ELSE '${timeout}ms' END, true);
+          ${sql}`,
+        rowMode: 'array',
+        types: { getTypeParser: () => (value: string) => value },
+      });
+      if (
+        !Array.isArray(result) ||
+        result.length !== 2 ||
+        result[0].rows.length !== 1 ||
+        result[1].command !== 'SELECT'
+      ) {
+        client.release(true);
+        throw new Error('A native statement exchange returned unexpected results');
+      }
+      return decode(result[1].rows);
+    },
+    readLifetimeOptions,
   );
 }
 

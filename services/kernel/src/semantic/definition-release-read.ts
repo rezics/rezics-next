@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import { memoizedValue } from '../memoized.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { DefinitionInputError, DefinitionNotFoundError } from './contract/definition-values.ts';
@@ -22,7 +23,7 @@ import readCommunity from './context-read-community.sql';
 import readContextOwner from './context-read-creator.sql';
 import pointer from './extension-active.sql';
 import read from './extension-read.sql';
-import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadStatement, withReadTransaction, withStaticReadStatement } from './read.ts';
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 /** Immutable bodies are cheap to reuse, but the process owns only its recent working set. */
@@ -161,11 +162,22 @@ function activeHead(db: Db, mode?: 'native') {
 }
 
 // A missing pointer is authoritative. Only a present pointer with an uncached body needs another snapshot.
-async function cachedActiveRelease(db: Db, mode?: 'native'): Promise<ActiveRelease | null | undefined> {
-  const head = await activeHead(db, mode);
+function cachedActiveReleaseFromHead(head: Awaited<ReturnType<typeof activeHead>>): ActiveRelease | null | undefined {
   if (!head) return null;
   const release = releases.get(head.digest);
   return release && { ...head, release };
+}
+
+async function cachedActiveRelease(db: Db, mode?: 'native') {
+  return cachedActiveReleaseFromHead(await activeHead(db, mode));
+}
+
+function routeZeroReleasePointer() {
+  return memoizedValue(routeZeroReleasePointer, () => {
+    if (releasePointer.params.length !== 1 || releasePointer.params[0] !== 'route')
+      throw new TypeError('Unexpected native release pointer operands');
+    return releasePointer.sql.replace(/\$1\b/g, '0');
+  });
 }
 
 export async function activeRelease(
@@ -174,7 +186,13 @@ export async function activeRelease(
   deadline?: number,
 ): Promise<ActiveRelease | null> {
   if (pool instanceof Pool) {
-    const active = await withReadStatement(pool, (db) => cachedActiveRelease(db, mode), deadline);
+    const active = await withStaticReadStatement(
+      pool,
+      routeZeroReleasePointer(),
+      (rows) => cachedActiveReleaseFromHead(releasePointer['~standard'].query.decode(rows)),
+      (db) => cachedActiveRelease(db, mode),
+      deadline,
+    );
     if (active !== undefined) return active;
   }
   // A cold body and its pointer still come from the same snapshot.

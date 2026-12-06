@@ -106,6 +106,10 @@ export function withQueryAccounting<T>(accounting: QueryAccounting, run: () => P
   return queryAccounting.run(accounting, run);
 }
 
+export function hasQueryAccounting(): boolean {
+  return queryAccounting.getStore() !== undefined;
+}
+
 /** An owner with its own query meter returns its measured cost to the caller. */
 export function withoutQueryAccounting<T>(run: () => Promise<T>): Promise<T> {
   return queryAccounting.run(undefined, run);
