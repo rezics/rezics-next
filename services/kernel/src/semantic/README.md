@@ -2684,6 +2684,19 @@ locator's partition and erasure key. Their generated keys increase across all ho
 uses a home-first lookup so independent creations acquire read predicates on their own home
 ranges. A key from another home yields an absent native record.
 
+Fact erasure and ordinary record retention use the logical store `fact` in their exact
+mutation authority. The deferred removal trigger receives that store as an argument and
+records the same store, source home, erasure key and native transaction in the disposition.
+The Fact Source lookup and local minimizer seek `(route / 16, erasure_key)` and carry the
+same home's raw half-open route range for partition pruning.
+
+Fact writes enter through `semantic.fact`. Its statement transition tables process term
+heads and canonical name changes for the whole write statement. Physical route leaves
+require parent-only write enforcement, including protection against direct leaf truncation,
+and qualification of mixed reads, writes, replay, erasure, vacuum and index build costs
+at a scale larger than cache. The ISBN lookup starts from the ISBN across all routes, so
+measure its candidate seek in any proposed leaf layout.
+
 The physical `erasure_locator` queue minimizes one account/role/physical record. It is not the
 identity of a Source delivery. `erasure_source_record` retains every authentic transaction and
 source-position pair at each native delivery position. Its generated `origin_key` encodes that

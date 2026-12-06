@@ -311,18 +311,27 @@ test('repeated native Source capture keeps one write-basis row and reopens a com
     );
     expect(enrolled.rows).toEqual(stores.map((store) => ({ store, present: true })));
     const otherHome = (home + 1) % 4096;
-    await client.query("SELECT semantic.record_erasure_locator($1,$2,'actor','revision',$3,$4,NULL)", [
-      otherHome,
-      actor.accountId,
-      revision.key,
-      revision.tx,
-    ]);
-    const misplaced = await client.query(
-      `SELECT native_present FROM semantic.erasure_source_record
-       WHERE partition_no=$1 AND account_id=$2 AND store='revision' AND record_key=$3 AND role='actor'`,
-      [otherHome, actor.accountId, revision.key],
+    const fact = (
+      await client.query<{ key: string }>(
+        "SELECT erasure_key::text AS key FROM semantic.fact WHERE route=$1 AND subject_id=$2 AND kind='label'",
+        [route, id],
+      )
+    ).rows[0]!;
+    await client.query(
+      `SELECT semantic.record_erasure_locator($1,$2,'actor',source.store,source.key,$3,NULL)
+       FROM (VALUES ('revision',$4::bigint),('fact',$5::bigint)) AS source(store,key)`,
+      [otherHome, actor.accountId, revision.tx, revision.key, fact.key],
     );
-    expect(misplaced.rows).toEqual([{ native_present: false }]);
+    const misplaced = await client.query(
+      `SELECT store,native_present FROM semantic.erasure_source_record
+       WHERE partition_no=$1 AND account_id=$2 AND record_key=ANY($3::bigint[]) AND role='actor'
+       ORDER BY store`,
+      [otherHome, actor.accountId, [revision.key, fact.key]],
+    );
+    expect(misplaced.rows).toEqual([
+      { store: 'fact', native_present: false },
+      { store: 'revision', native_present: false },
+    ]);
     const capture = () =>
       client.query("SELECT semantic.capture_erasure_roles($1,'revision',$2,$3)", [home, revision.key, revision.tx]);
     const row = async () =>
