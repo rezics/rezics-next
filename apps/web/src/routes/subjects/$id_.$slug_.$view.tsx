@@ -24,6 +24,7 @@ import {
   subjectCanonicalQuery,
   subjectRequestReader,
   subjectKernelClient,
+  subjectVerification,
   subjectPageQuery,
   subjectFrameQuery,
   canonicalRedirect,
@@ -50,7 +51,6 @@ import { pageHeadContext } from '../../shell/head-context';
 import { subjectRouteSearchLimit, subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { SubjectCandidateCuration } from '../../features/pages/curate-view';
 import { SubjectViewError } from '../../subject/view-error';
-import { env } from 'cloudflare:workers';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 
 const viewLabel = {
@@ -104,7 +104,6 @@ const readView = createServerFn({ method: 'GET', strict: false })
       throw notFound();
     const cursor = validateViewCursor('cursor' in input ? input.cursor : undefined);
     return {
-      realm: validatePageRealm('realm' in input ? input.realm : undefined),
       reader: 'reader' in input && typeof input.reader === 'string' ? input.reader : null,
       id: input.id,
       slug: input.slug,
@@ -117,24 +116,10 @@ const readView = createServerFn({ method: 'GET', strict: false })
   .handler(async ({ data }) => {
     const signal = getRequest().signal;
     signal.throwIfAborted();
-    const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
-    const verification = {
-      sitekey: config.TURNSTILE_SITE_KEY ?? '',
-      scriptUrl:
-        (import.meta.env.DEV && config.TURNSTILE_SCRIPT_URL) ||
-        'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
-    };
-    if (data.realm)
-      return {
-        href: `/${data.locale}/subjects/${data.id}/${data.slug}`,
-        paths: {} as Record<string, string>,
-        verification,
-      };
     const { loadContextSubject } = await import('../../features/pages/context-subject');
-    const { client, authorization } = await subjectKernelClient(data.locale, data.realm, data.reader, signal);
+    const { client, authorization } = await subjectKernelClient(data.locale, undefined, data.reader, signal);
     signal.throwIfAborted();
     const canonical = await loadContextSubject(client, data.id, data.locale, {
-      realm: data.realm,
       authorization,
       signal,
     });
@@ -146,7 +131,7 @@ const readView = createServerFn({ method: 'GET', strict: false })
     return {
       href: canonical.value.href,
       paths: subjectViewPaths(canonical.value.paths, data.view),
-      verification,
+      verification: await subjectVerification(),
     };
   });
 
@@ -291,25 +276,27 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         : { q: deps.q, ratingQuestionId: deps.ratingQuestionId, stars: deps.stars },
       view,
     );
-    let canonical = await awaitSubjectRoute(signal, () =>
-      readView({
-        data: {
-          realm: deps.realm,
-          reader,
-          id: params.id,
-          slug: params.slug,
-          view,
-          locale: getLocale(),
-          search: keepSearch('', location.searchStr, location.hash),
-          cursor,
-        },
-        signal,
-      }),
-    );
+    const locale = getLocale();
+    const canonical = deps.realm
+      ? undefined
+      : await awaitSubjectRoute(signal, () =>
+          readView({
+            data: {
+              reader,
+              id: params.id,
+              slug: params.slug,
+              view,
+              locale,
+              search: keepSearch('', location.searchStr, location.hash),
+              cursor,
+            },
+            signal,
+          }),
+        );
     // Reuse the current native reading for the head, never a retained navigation result.
     const communityQuery = subjectViewPagesQuery(
       params.id,
-      getLocale(),
+      locale,
       view,
       cursor,
       deps.realm,
@@ -327,18 +314,19 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         ),
       );
       if (overview.kind !== 'page') throw notFound();
-      throw redirect(canonicalRedirect(canonical.href, location.searchStr, location.hash, 302));
+      const href = canonical?.href ?? `/${locale}/subjects/${params.id}/${params.slug}`;
+      throw redirect(canonicalRedirect(href, location.searchStr, location.hash, 302));
     }
     if (loaded.kind === 'redirect') {
       if (loaded.target === 'account')
         throw redirect({
-          href: keepSearch(accountHref(getLocale(), loaded.id, view), location.searchStr, location.hash),
+          href: keepSearch(accountHref(locale, loaded.id, view), location.searchStr, location.hash),
           statusCode: 301,
           headers: { 'Cache-Control': 'private, no-store' },
         });
       const survivor = await readSubjectCanonicalQuery(
         context.queryClient,
-        subjectCanonicalQuery(loaded.id, getLocale(), deps.realm, reader),
+        subjectCanonicalQuery(loaded.id, locale, deps.realm, reader),
         signal,
       );
       if (survivor.kind === 'missing') throw notFound();
@@ -348,13 +336,18 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         headers: { 'Cache-Control': 'private, no-store' },
       });
     }
-    if (deps.realm) {
-      const address = contextSubjectAddress(loaded.overview, getLocale());
+    let href: string;
+    let paths: ReturnType<typeof subjectViewPaths>;
+    if (canonical) {
+      ({ href, paths } = canonical);
+    } else {
+      const address = contextSubjectAddress(loaded.overview, locale);
       if (address.slug !== params.slug)
         throw redirect(canonicalRedirect(subjectUrlForView(address, view), location.searchStr, location.hash));
-      canonical = { ...canonical, href: address.href, paths: subjectViewPaths(address.paths, view) };
+      href = address.href;
+      paths = subjectViewPaths(address.paths, view);
     }
-    const frame = subjectFrame(loaded.overview, getLocale());
+    const frame = subjectFrame(loaded.overview, locale);
     if (!frame) throw notFound();
     const tabs = subjectTabs(loaded.overview);
     if (
@@ -363,7 +356,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     ) {
       const survivor = await readSubjectCanonicalQuery(
         context.queryClient,
-        subjectCanonicalQuery(params.id, getLocale(), deps.realm, reader),
+        subjectCanonicalQuery(params.id, locale, deps.realm, reader),
         signal,
       );
       if (survivor.kind === 'missing') throw notFound();
@@ -372,15 +365,15 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     const type = subjectPageType(loaded.overview);
     const [typeData, relations] = await awaitSubjectRoute(signal, () =>
       Promise.all([
-        context.queryClient.ensureQueryData(subjectFrameQuery(type ?? '', getLocale())),
+        context.queryClient.ensureQueryData(subjectFrameQuery(type ?? '', locale)),
         deps.streamProperty
-          ? context.queryClient.ensureQueryData(subjectRelationsQuery(pageRelationProperties(loaded.page), getLocale()))
+          ? context.queryClient.ensureQueryData(subjectRelationsQuery(pageRelationProperties(loaded.page), locale))
           : Promise.resolve(undefined),
       ]),
     );
     const nextHref =
       loaded.next !== undefined
-        ? `${canonical.href}/${encodeURIComponent(view)}?${new URLSearchParams({
+        ? `${href}/${encodeURIComponent(view)}?${new URLSearchParams({
             ...(loaded.node ? { node: loaded.node } : {}),
             cursor: loaded.next,
             ...(deps.realm ? { realm: deps.realm } : {}),
@@ -393,7 +386,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     const currentHref = location.publicHref;
     return {
       kind: 'composed' as const,
-      ...canonical,
+      href,
+      paths,
+      verification: canonical?.verification ?? loaded.verification,
       currentHref,
       publicBookReview:
         view === 'reviews' &&

@@ -358,9 +358,12 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       const result = await withComposedCommunity(client, { kind: 'page', page }, signal);
       assertSubjectPageReadActive(signal);
       if (result.kind !== 'page') return result;
+      const verification = data.realm ? await subjectVerification() : undefined;
+      assertSubjectPageReadActive(signal);
       return {
         ...enriched,
         shareCard,
+        ...(verification ? { verification } : {}),
         page: result.page,
         overview: communityOverview(loaded.overview),
       };

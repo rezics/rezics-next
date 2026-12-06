@@ -2,7 +2,12 @@ import { expect, mock, test } from 'bun:test';
 import { subjectReadServerFixture } from './subject-read-server-fixture';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
-import { subjectOriginalLanguage, type SubjectOverviewAddress, type TypeDirectoryFrame } from '@rezics/composition';
+import {
+  subjectOriginalLanguage,
+  type SelectedContext,
+  type SubjectOverviewAddress,
+  type TypeDirectoryFrame,
+} from '@rezics/composition';
 import * as start from '../.storybook/react-start';
 import { QUESTION } from '../src/features/pages/subject-ratings-ids';
 import { subjectHref } from '../src/subject/subject-href';
@@ -35,11 +40,24 @@ let bookOverview:
       outcome?: number;
     }
   | undefined;
+let realmView: { context: SelectedContext; missing: boolean; views: (string | undefined)[] } | undefined;
+const verification = {
+  sitekey: 'realm-test-site-key',
+  scriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+};
 const native = createKernelClient('https://kernel.test', {
   fetch: async (input, init) => {
     const path = new URL(String(input)).pathname;
     calls.push({ path, signal: init!.signal!, authorization: new Headers(init?.headers).get('authorization') });
     const book = bookOverview;
+    if (realmView && path === '/v1/pages:read') {
+      const { target } = JSON.parse(String(init?.body));
+      expect(target.realm).toBe(realmView.context.population.kind === 'realm' ? realmView.context.population.id : null);
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer token');
+      realmView.views.push(target.view);
+      if (realmView.missing && target.view) return new Response(null, { status: 404 });
+      return Response.json({ ...recordedOverview, context: realmView.context });
+    }
     if (book && path === `/v1/subjects/${recordedSubject.subject.id}`) {
       book.canonicalRequestCount = serverSignals.length;
       return Response.json(recordedSubject);
@@ -95,7 +113,7 @@ mock.module('../src/session/request', () => ({
 }));
 mock.module('@tanstack/react-start', () => ({ ...start, createServerFn: server.createServerFn }));
 mock.module('@tanstack/react-start/server', () => ({ ...start, getRequest: server.getRequest }));
-mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('cloudflare:workers', () => ({ env: { TURNSTILE_SITE_KEY: verification.sitekey } }));
 const kernel = await import('../src/kernel/client');
 mock.module('../src/kernel/client', () => ({ ...kernel, kernelClient: () => native }));
 const {
@@ -207,6 +225,64 @@ test.each([false, true])('Book editions subview only resolves a request reader w
     bookOverview = undefined;
   }
 });
+
+test.each(['canonical', 'stale-slug', 'missing-view'] as const)(
+  'Realm editions subview keeps signed reads and canonical repair without a verification request (%s)',
+  async (mode) => {
+    const { Route } = await import('../src/routes/subjects/$id_.$slug_.$view');
+    const load = Route.options.loader;
+    if (typeof load !== 'function') throw new Error('Expected the Subject subview route loader');
+    const client = new QueryClient();
+    const realm = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e03';
+    const context = {
+      id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e04',
+      population: { kind: 'realm', id: realm, title: 'Reading' },
+    } as const;
+    const fixture = { context, missing: mode === 'missing-view', views: [] as (string | undefined)[] };
+    realmView = fixture;
+    calls.length = serverSignals.length = 0;
+    const { params, href } = subjectHref(
+      { id: recordedSubject.subject.id, label: recordedSubject.subject.labels.en },
+      'en',
+    );
+    const searchStr = `?realm=${realm}`;
+    try {
+      const result = await Promise.resolve(
+        load({
+          params: { ...params, slug: mode === 'stale-slug' ? 'old-title' : params.slug, view: 'editions' },
+          deps: { realm },
+          location: { searchStr, hash: '#reading', publicHref: `${href}/editions${searchStr}#reading` },
+          context: { queryClient: client },
+          abortController: new AbortController(),
+        } as never),
+      ).catch((error) => error);
+      expect(fixture.views).toEqual(['editions', undefined]);
+      expect(calls.filter(({ path }) => path === `/v1/subjects/${params.id}`)).toHaveLength(0);
+      if (mode === 'canonical') {
+        expect(result).toMatchObject({
+          kind: 'composed',
+          href,
+          reader: 'reader',
+          page: { requestedReader: 'reader', context },
+          verification,
+          communityQueryKey: ['subject-view-pages', params.id, 'en', 'editions', null, realm, null, 'reader', null],
+        });
+        expect(serverSignals).toHaveLength(3);
+      } else {
+        if (!(result instanceof Response)) throw new Error('Expected a canonical or overview redirect');
+        expect(result.status).toBe(mode === 'stale-slug' ? 301 : 302);
+        expect(result.headers.get('location')).toBe(
+          `${href}${mode === 'stale-slug' ? '/editions' : ''}${searchStr}#reading`,
+        );
+        expect(result.headers.get('cache-control')).toBe('private, no-store');
+        expect(serverSignals).toHaveLength(mode === 'stale-slug' ? 2 : 3);
+      }
+    } finally {
+      realmView = undefined;
+      client.clear();
+    }
+  },
+);
 
 test.each([null, undefined])(
   'the canonical Book frame only falls back when the page did not attempt it (%s)',

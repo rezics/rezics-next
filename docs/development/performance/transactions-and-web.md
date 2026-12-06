@@ -366,6 +366,12 @@ loader test observed two server-function calls before the canonical read on the 
 and one after the change. A Board subview kept the reader call and its reader identity. This measures a removed
 round trip. Browser latency, warm frames and the separate Community path have their own evidence.
 
+Realm subviews carry Turnstile configuration with the admitted page response. The signed reader lookup and
+reader-bound query stay in the existing order. The admitted overview still supplies Realm-specific canonical
+paths, and an unavailable view still checks its overview before redirecting. The focused loader test counts
+three server functions for a canonical Realm view including its type frame, two for a stale slug, and three
+for overview repair. It verifies the same signed native view and overview reads in all three cases.
+
 Measure cold and warm navigation at fixed RTT, identify when content is actionable, and count serial requests.
 Return reusable public type-frame data with the admitted read, or start it early only when the type and version
 are already known public inputs. Verify redirects, shell, visible page, authorization and revocations on the
