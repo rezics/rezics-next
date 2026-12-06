@@ -22,6 +22,7 @@ export type QueryAccounting = Readonly<{
     connection<T>(dispatch: () => Promise<T>): Promise<T>;
 }>;
 export declare function withQueryAccounting<T>(accounting: QueryAccounting, run: () => Promise<T>): Promise<T>;
+export declare function hasQueryAccounting(): boolean;
 /** An owner with its own query meter returns its measured cost to the caller. */
 export declare function withoutQueryAccounting<T>(run: () => Promise<T>): Promise<T>;
 /** Writers serialized by a native session lock can queue locally before reserving a pool slot. */
