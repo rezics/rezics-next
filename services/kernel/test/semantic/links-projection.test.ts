@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { createPool } from '../../src/database/pool.ts';
+import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
 import { LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
@@ -196,7 +196,19 @@ test('the relay writes mixed Context layers in one batch per receiver', async ()
     },
   ]);
 
-  expect(await projection.run(holderPartition)).toMatchObject({ status: 'read' });
+  let provenanceReads = 0;
+  const result = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _parameters, dispatch) {
+        if (sql.includes("l.store='candidate'") && sql.includes('semantic.erasure_locator')) provenanceReads++;
+        return dispatch();
+      },
+    },
+    () => projection.run(holderPartition),
+  );
+  expect(result).toMatchObject({ status: 'read' });
+  expect(provenanceReads).toBe(2);
   const publishes = await admin.query<{ partition_no: number; count: number }>(
     `SELECT partition_no, count(*)::integer AS count FROM core.outbox
      WHERE partition_no=ANY($1::integer[]) AND type=$2 GROUP BY partition_no ORDER BY partition_no`,

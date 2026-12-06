@@ -9,6 +9,7 @@ import {
   type LegacyCommandOptions,
 } from '../command/command.ts';
 import { withReadTransaction } from './read.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition, type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { SEMANTIC_ERASURE_STORES, SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
 export { SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
@@ -68,24 +69,6 @@ export type SemanticCopyRole = { account_id: string; role: string };
 
 export const bindSemanticProducerRolesSql = `${sourceRoleInsert}
       SELECT $1,$2,account_id,role FROM unnest($3::uuid[],$4::text[]) AS input(account_id,role) ON CONFLICT DO NOTHING`;
-
-/** Exact source/provenance join before opening the receiving home. */
-async function semanticCopyRoles(
-  client: CommandTransaction,
-  subjectId: string,
-  candidateId: string,
-): Promise<SemanticCopyRole[]> {
-  const { routeOf, partitionOf } = await import('../route/route.ts');
-  const route = routeOf(subjectId)!;
-  const result = await client.query<SemanticCopyRole>(
-    `SELECT DISTINCT l.account_id::text,l.role
-    FROM semantic.candidate c JOIN semantic.erasure_locator l
-      ON l.partition_no=$1 AND l.store='candidate' AND l.record_key=c.erasure_key
-    WHERE c.route=$2 AND c.subject_id=$3 AND c.candidate_id=$4`,
-    [partitionOf(route), route, subjectId, candidateId],
-  );
-  return result.rows;
-}
 
 const identityErasureRoleSelect = `SELECT l.account_id::text,l.role FROM semantic.identity_epoch_job j
      JOIN semantic.erasure_locator l
@@ -180,9 +163,40 @@ export async function runSemanticCopyCommand<T>(
     return body(tx, transactionId, roles);
   };
   if (!roleSources?.length) return runCommand(pool, commandOptions, (tx, context) => receive(tx, context, []));
-  const readRoles = (client: CommandTransaction) =>
-    Promise.all(roleSources.map(({ subjectId, candidateId }) => semanticCopyRoles(client, subjectId, candidateId)));
-  if (roleSources.length === 1) return runCommandWithPreparation(pool, commandOptions, readRoles, receive);
+  const sources = new Map<string, { index: number; route: number; subjectId: string; candidateId: string }>();
+  const addresses = roleSources.map(({ subjectId, candidateId }) => {
+    const key = `${subjectId}/${candidateId}`;
+    const known = sources.get(key);
+    if (known) return known.index;
+    const index = sources.size;
+    sources.set(key, { index, route: routeOf(subjectId)!, subjectId, candidateId });
+    return index;
+  });
+  const unique = [...sources.values()];
+  const readRoles = async (client: CommandTransaction) => {
+    const roles: SemanticCopyRole[][] = unique.map(() => []);
+    const result = await client.query<SemanticCopyRole & { address: number }>(
+      `SELECT (source.ordinality - 1)::integer AS address, roles.*
+       FROM unnest($1::integer[],$2::integer[],$3::uuid[],$4::uuid[]) WITH ORDINALITY
+         AS source(partition_no,route,subject_id,candidate_id,ordinality)
+       CROSS JOIN LATERAL (
+         SELECT DISTINCT l.account_id::text, l.role
+         FROM semantic.candidate c
+         JOIN semantic.erasure_locator l
+           ON l.partition_no=source.partition_no AND l.store='candidate' AND l.record_key=c.erasure_key
+         WHERE (c.route,c.subject_id,c.candidate_id)=(source.route,source.subject_id,source.candidate_id)
+       ) AS roles`,
+      [
+        unique.map(({ route }) => partitionOf(route)),
+        unique.map(({ route }) => route),
+        unique.map(({ subjectId }) => subjectId),
+        unique.map(({ candidateId }) => candidateId),
+      ],
+    );
+    for (const { address, ...role } of result.rows) roles[address]!.push(role);
+    return addresses.map((address) => roles[address]!);
+  };
+  if (unique.length === 1) return runCommandWithPreparation(pool, commandOptions, readRoles, receive);
 
   const roles = await readRoles(pool);
   return runCommand(pool, commandOptions, (tx, context) => receive(tx, context, roles));
