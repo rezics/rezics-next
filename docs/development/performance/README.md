@@ -64,8 +64,9 @@ only when a strict read still proves all the data that determines its public res
 ## December performance audit intake
 
 The audit reviewed `40d15c0ea0adf`. The follow-up starts from the published merge `51ee6a110ad05`, which brings in
-Book performance work through `33f1be2ddc4f4`. Reuse the native controls linked below. Recheck a diagnosis against the
-merged entry point before changing it, and judge throughput with the existing correct-result and freshness workload.
+Book performance work through `33f1be2ddc4f4`. Minimize analysis tokens by using the owner entry point and the smallest
+existing native control that can disprove each diagnosis. Use the existing correct-result and freshness workload
+for throughput qualification after the focused checks pass.
 
 | Mechanism | Evidence and next decision |
 | --- | --- |
@@ -79,8 +80,8 @@ merged entry point before changing it, and judge throughput with the existing co
 The audit's projected multipliers remain hypotheses. Use the same admitted workload in both arms and require correct
 bodies, ordered results, durable replay, and bounded publication lag before crediting a system-wide gain.
 
-The native Book candidate control observed one activation statement per warm relation-release read, down from
-three. Both observations still read the live head. An uncached release body retains a separate consistent snapshot,
+The native Book candidate control observed one SQL command per warm relation-release read, down from three.
+Both observations still read the live head. An uncached release body retains a separate consistent snapshot,
 and a caller holding a Semantic snapshot retains that snapshot. [Native regression](../../../services/kernel/test/semantic/book-card-publication-store.test.ts) ·
 [Post-merge A results](capacity.md#post-merge-mixed-diagnostic)
 
