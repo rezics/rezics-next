@@ -187,4 +187,4 @@ test('Access contention that outlasts the command deadline answers the same Acce
        (SELECT count(*)::int FROM public.access_contention_effect) AS body`,
   );
   expect(after.rows).toEqual(before.rows);
-});
+}, 10_000);

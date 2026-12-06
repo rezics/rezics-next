@@ -3,15 +3,14 @@ import { test } from 'bun:test';
 import { Pool } from 'pg';
 import { enterCommandGate } from '../../src/command/gate.ts';
 
-test('serialization retries wait across homes while other homes can make first attempts', async () => {
+test('the same home waits while an independent home can enter', async () => {
   const pool = new Pool();
-  const group = Symbol('create');
   const until = Date.now() + 5000;
-  const firstRetry = await enterCommandGate(pool, 1, until, group);
-  assert(firstRetry.status === 'acquired');
+  const first = await enterCommandGate(pool, 1, until);
+  assert(first.status === 'acquired');
 
   let entered = false;
-  const secondRetry = enterCommandGate(pool, 2, until, group).then((gate) => {
+  const waiting = enterCommandGate(pool, 1, until).then((gate) => {
     entered = true;
     return gate;
   });
@@ -20,23 +19,29 @@ test('serialization retries wait across homes while other homes can make first a
   unrelated.release();
   assert.equal(entered, false);
 
-  firstRetry.release();
-  const next = await secondRetry;
+  first.release();
+  const next = await waiting;
   assert(next.status === 'acquired');
   next.release();
   await pool.end();
 });
 
-test('a retry reaching its group deadline releases its home for the next attempt', async () => {
+test('a timed-out waiter leaves the holder and the next waiter in order', async () => {
   const pool = new Pool();
-  const group = Symbol('create');
-  const first = await enterCommandGate(pool, 1, Date.now() + 5000, group);
+  const first = await enterCommandGate(pool, 1, Date.now() + 5000);
   assert(first.status === 'acquired');
-  const expired = await enterCommandGate(pool, 2, Date.now() + 20, group);
+  const expired = await enterCommandGate(pool, 1, Date.now() + 20);
   assert.equal(expired.status, 'deadline');
-  const home = await enterCommandGate(pool, 2, Date.now() + 5000);
+  let entered = false;
+  const waiting = enterCommandGate(pool, 1, Date.now() + 5000).then((gate) => {
+    entered = true;
+    return gate;
+  });
+  await Promise.resolve();
+  assert.equal(entered, false);
+  first.release();
+  const home = await waiting;
   assert(home.status === 'acquired');
   home.release();
-  first.release();
   await pool.end();
 });

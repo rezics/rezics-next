@@ -118,7 +118,6 @@ export type PrincipalCommandReceipt = { kind: string; key: string; digest: Uint8
 export type PrincipalCommandOptions = PrincipalCommandIdentity & {
   partition: number;
   deadline?: number;
-  serializationRetryGroup?: symbol;
   receipt?: PrincipalCommandReceipt;
   authorization?: CommandAuthorization | undefined;
   /** Trusted service configuration only, never a request timestamp. */
@@ -571,7 +570,6 @@ async function waitForWritable(pool: Pool, partition: number, deadline: number):
 export type LegacyCommandOptions = {
   partition: number;
   deadline?: number;
-  serializationRetryGroup?: symbol;
   /** Ordinary callers may release their admission during backoff after the attempt has closed. */
   waitForContentionRetry?: (wait: () => Promise<void>) => Promise<void>;
   basis?: CommandBasis;
@@ -818,7 +816,6 @@ async function executeCommand<T>(
   const deadline = dispatch || publisher ? declaredDeadline : Math.min(declaredDeadline, deadlineFor(2_147_483_647));
   if (!Number.isSafeInteger(deadline)) throw new TypeError('Invalid command deadline');
   let contentionAttempts = 0;
-  let retryGroup: symbol | undefined;
   let lastAccessContention: AccessUnavailableError | undefined;
   let singleAttemptCount = 0;
   const coordinatesBirth =
@@ -855,9 +852,7 @@ async function executeCommand<T>(
       };
       if (!coordinatesBirth) await prepare();
       dispatch?.checkpoint();
-      const gate = await measureCommandPhase('gate_wait', () =>
-        enterCommandGate(pool, partition, deadline, retryGroup),
-      );
+      const gate = await measureCommandPhase('gate_wait', () => enterCommandGate(pool, partition, deadline));
       if (gate.status !== 'acquired') throw new CommandUnavailableError(gate.status, partition);
       commandPhase('transaction_pool_wait');
       const ordinary = !dispatch && !publisher;
@@ -1228,8 +1223,6 @@ async function executeCommand<T>(
             discardConnection(client, rollbackError as Error);
             throw rollbackError;
           }
-          if (error instanceof Error && 'code' in error && error.code === '40001')
-            retryGroup = options.serializationRetryGroup;
           throw error;
         } finally {
           releaseCommandHistory(tx);
