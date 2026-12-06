@@ -159,7 +159,7 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
         {evidence.board ? (
           <a
             className="block text-muted-foreground underline underline-offset-4"
-            href={localizeHref(`/boards/${encodeURIComponent(evidence.board.id)}`)}
+            href={localizeHref(`/audiences/${encodeURIComponent(evidence.board.id)}`)}
           >
             {evidence.board.title || m.threads_untitled()}
           </a>

@@ -164,7 +164,7 @@ export async function editionMetadataFixture() {
     );
     const { board } = await checked<{ board: { id: string } }>(
       creator,
-      `/v1/realms/${realm.realmId}/boards`,
+      `/v1/realms/${realm.realmId}/audiences`,
       'POST',
       {
         conceptId: subjectId,

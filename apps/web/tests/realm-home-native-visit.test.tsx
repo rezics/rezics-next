@@ -841,11 +841,9 @@ test('Characters continue through a sparse category page and open Discussion wit
   await router.load();
   await paint(page, source, undefined, true);
   const category = host.querySelector('[data-slot="realm-community-characters"]')!;
-  const boards = host.querySelector('[data-slot="realm-community-boards"]')!;
-  expect(Array.from(category.parentElement!.children).indexOf(category)).toBeLessThan(
-    Array.from(category.parentElement!.children).indexOf(boards),
-  );
-  expect(boards.textContent).toContain('Existing Board');
+  expect(category).not.toBeNull();
+  expect(host.querySelector('[data-slot="realm-community-boards"]')).toBeNull();
+  expect(host.textContent).not.toContain('Existing Board');
   expect(category.textContent).toContain(m.character_person_page_empty());
   expect(followTargets).toContain(identity.id);
   expect(reads).toMatchObject([{ realmId: id(1), category: 'characters' }]);
@@ -1228,7 +1226,7 @@ test.each(['en', 'zh-Hant', 'ja'] as const)(
       m.realm_board_recent_unavailable(),
     );
     const destination = new URL(link.href, 'https://site.test');
-    expect(destination.pathname).toBe(`/${locale}/boards/${id(80)}`);
+    expect(destination.pathname).toBe(`/${locale}/audiences/${id(80)}`);
     expect(destination.searchParams.get('returnTo')).toBe(`${returnTo}#realm-board-${id(80)}`);
     const thread = new URL(
       threadLocation(
@@ -1445,6 +1443,49 @@ test('installed Home and Board shelf mappings retain native recent and Board vis
   });
 });
 
+test('Realm Home receives the native pin generation and keeps older pins above newer discussions', async () => {
+  native = fixture(0, 'anonymous');
+  const placePolicyId = id(80);
+  const opening = (threadId: string, title: string, createdAt: string, pinned: boolean) => ({
+    thread: { id: threadId, title, createdAt },
+    target: { kind: 'thread' as const, id: threadId, boardId: placePolicyId },
+    comments: { state: 'unavailable' as const },
+    pinned,
+  });
+  native.boards.defaultDiscussion = {
+    id: placePolicyId,
+    realmId: id(1),
+    route: 1,
+    securityRevision: '1',
+    createdAt: '2026-10-01T00:00:00Z',
+    title: 'Native Realm',
+    purpose: 'discussion',
+    visibility: 'published',
+    availability: 'available',
+    recent: {
+      state: 'current',
+      complete: true,
+      pinRevision: '7',
+      threads: [
+        opening(id(81), 'Pinned older discussion', '2026-10-02T00:00:00Z', true),
+        opening(id(82), 'Newer discussion', '2026-10-03T00:00:00Z', false),
+      ],
+    },
+  } as NonNullable<typeof native.boards.defaultDiscussion>;
+  session = { state: 'signed-out', subject: '', csrfToken: '' };
+  router.history.push('/en/spaces/realm?view=home');
+  await router.load();
+  const page = await readNativeRealmHome(operations, input);
+  expect(page.realm?.boards.find((row) => row.defaultDiscussion)?.recent).toMatchObject({
+    pinRevision: '7',
+    threads: [{ id: id(81), pinned: true }, { id: id(82) }],
+  });
+  await paint(page, operations, undefined, true);
+  const links = [...host.querySelectorAll('[data-content-item-link="realm-discussion-link"]')];
+  expect(links.map((link) => link.textContent)).toEqual(['Pinned older discussion', 'Newer discussion']);
+  expect(host.querySelector('[data-slot="realm-discussion-feed"]')?.textContent).toContain(m.board_pin_badge());
+});
+
 test('the initial public native Board link is canonical and recent discussion retains the supplying shelf', async () => {
   native = fixture(1, 'anonymous');
   native.boards.items.push({
@@ -1474,7 +1515,7 @@ test('the initial public native Board link is canonical and recent discussion re
 
   const board = host.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
   expect(board.textContent).toBe(native.boards.items[0]!.title);
-  expect(board.getAttribute('href')).toBe(`/en/boards/${id(80)}`);
+  expect(board.getAttribute('href')).toBe(`/en/audiences/${id(80)}`);
   const recent = host.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
   const boardReturn = new URL(recent.href).searchParams.get('boardReturn')!;
   expect(new URL(boardReturn, recent.origin).searchParams.get('returnTo')).toBe(
@@ -1507,7 +1548,7 @@ test('an admitted anonymous native Board stays mounted when the initial browser 
     client.setQueryData(sessionModule.sessionQuery.queryKey, session);
   });
   expect(boardLink()?.textContent).toBe('Published Board');
-  expect(boardLink()?.getAttribute('href')).toBe(`/en/boards/${id(80)}`);
+  expect(boardLink()?.getAttribute('href')).toBe(`/en/audiences/${id(80)}`);
 
   await settle(() => client.setQueryData(sessionModule.sessionQuery.queryKey, { ...session }));
   expect(boardLink()).toBeNull();

@@ -73,7 +73,7 @@ async function createBoard(): Promise<{ board: Board; realmId: string }> {
     },
   });
   await json(author, 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const { board } = await json<{ board: Board }>(author, 'POST', `/v1/realms/${realm.realmId}/boards`, {
+  const { board } = await json<{ board: Board }>(author, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Pinned discussion',
     visibility: 'protected',
@@ -135,11 +135,11 @@ test.serial(
     const { board, realmId } = await createBoard();
     const threads: Thread[] = [];
     for (let index = 0; index < 8; index++) threads.push(await createThread(board.id, `Pin candidate ${index}`));
-    expect((await json<{ threads: Thread[] }>(member(), 'GET', `/v1/boards/${board.id}/threads`)).threads).toHaveLength(
+    expect((await json<{ threads: Thread[] }>(member(), 'GET', `/v1/audiences/${board.id}/threads`)).threads).toHaveLength(
       8,
     );
 
-    const memberAttempt = await request(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[0]!.id}/pin`, {
+    const memberAttempt = await request(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`, {
       pinned: true,
     });
     expect(memberAttempt.status).toBe(403);
@@ -161,7 +161,7 @@ test.serial(
       const result = await request(
         member(),
         'POST',
-        `/v1/boards/${board.id}/threads/${threads[index]!.id}/pin`,
+        `/v1/audiences/${board.id}/threads/${threads[index]!.id}/pin`,
         {
           pinned: true,
         },
@@ -172,7 +172,7 @@ test.serial(
     // Competing commands for the last slot serialize on the native board row.
     const attempts = await Promise.all(
       [6, 7].map((index) =>
-        request(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[index]!.id}/pin`, { pinned: true }),
+        request(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[index]!.id}/pin`, { pinned: true }),
       ),
     );
     expect(attempts.map((response) => response.status).sort()).toEqual([200, 409]);
@@ -181,19 +181,19 @@ test.serial(
     const existing = await json<{ pinPosition: number }>(
       member(),
       'POST',
-      `/v1/boards/${board.id}/threads/${threads[0]!.id}/pin`,
+      `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`,
       { pinned: true },
     );
     expect(existing.pinPosition).toBe(5);
-    await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
-    await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
+    await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
+    await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
     const pinned = [threads[2]!.id, fifth.id, threads[4]!.id, threads[1]!.id, threads[0]!.id];
     type Page = { pinnedThreads: Thread[]; threads: Thread[]; next: string | null };
     const page = (sort: string, cursor?: string | null) =>
       json<Page>(
         member(),
         'GET',
-        `/v1/boards/${board.id}/threads?limit=1&sort=${sort}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        `/v1/audiences/${board.id}/threads?limit=1&sort=${sort}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
       );
     let retainedCursor = '';
     for (const sort of ['newest', 'oldest', 'active', 'hot']) {
@@ -213,22 +213,22 @@ test.serial(
         cursor = result.next;
       }
       expect(seen).toEqual(new Set(ordinary.map(({ id }) => id)));
-      const stalePath = `/v1/boards/${board.id}/threads?limit=1&sort=${sort}&cursor=${encodeURIComponent(first.next!)}`;
+      const stalePath = `/v1/audiences/${board.id}/threads?limit=1&sort=${sort}&cursor=${encodeURIComponent(first.next!)}`;
       // True no-ops, with fresh receipt keys, preserve the native observation.
-      await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[0]!.id}/pin`, { pinned: true });
-      await json(member(), 'POST', `/v1/boards/${board.id}/threads/${ordinary[0]!.id}/pin`, { pinned: false });
+      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`, { pinned: true });
+      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${ordinary[0]!.id}/pin`, { pinned: false });
       expect((await request(member(), 'GET', stalePath)).status).toBe(200);
-      await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
+      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
       expect((await request(member(), 'GET', stalePath)).status).toBe(400);
       const unpinned = await page(sort);
-      await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
+      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
       expect((await request(member(), 'GET', stalePath)).status).toBe(400); // ABA is stale too.
       expect(
         (
           await request(
             member(),
             'GET',
-            `/v1/boards/${board.id}/threads?sort=${sort}&cursor=${encodeURIComponent(unpinned.next!)}`,
+            `/v1/audiences/${board.id}/threads?sort=${sort}&cursor=${encodeURIComponent(unpinned.next!)}`,
           )
         ).status,
       ).toBe(400);
@@ -257,7 +257,7 @@ test.serial(
         },
       };
     };
-    const racingRead = request(member(), 'GET', `/v1/boards/${board.id}/threads?limit=1`);
+    const racingRead = request(member(), 'GET', `/v1/audiences/${board.id}/threads?limit=1`);
     try {
       await Promise.race([
         entered.promise,
@@ -265,13 +265,13 @@ test.serial(
           throw new Error('Read missed cohort barrier');
         }),
       ]);
-      await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
+      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
     } finally {
       released.resolve();
       system.access.prepareReadDecisions = prepare;
     }
     expect((await racingRead).status).toBe(400);
-    await json(member(), 'POST', `/v1/boards/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
+    await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
     retainedCursor = (await page('newest')).next!;
 
     // Inert native projection references force a sparse page to exhaust its entire
@@ -297,11 +297,11 @@ test.serial(
       reason: 'Hide pinned thread',
     });
     expect(hiddenDown.status).toBe(200);
-    const hiddenPin = await request(member(), 'POST', `/v1/boards/${board.id}/threads/${hidden.id}/pin`, {
+    const hiddenPin = await request(member(), 'POST', `/v1/audiences/${board.id}/threads/${hidden.id}/pin`, {
       pinned: true,
     });
     expect(hiddenPin.status).toBe(404);
-    const afterHide = await json<{ pinnedThreads: Thread[] }>(member(), 'GET', `/v1/boards/${board.id}/threads`);
+    const afterHide = await json<{ pinnedThreads: Thread[] }>(member(), 'GET', `/v1/audiences/${board.id}/threads`);
     expect(afterHide.pinnedThreads.map(({ id }) => id)).toEqual(pinned.filter((id) => id !== hidden.id));
 
     // Realm bans require the fixture's curation role to be withdrawn first.
@@ -316,7 +316,7 @@ test.serial(
     const replay = await request(
       member(),
       'POST',
-      `/v1/boards/${board.id}/threads/${threads[0]!.id}/pin`,
+      `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`,
       {
         pinned: true,
       },
@@ -326,7 +326,7 @@ test.serial(
     const concealedRealm = await request(
       member(),
       'GET',
-      `/v1/boards/${board.id}/threads?cursor=${encodeURIComponent(retainedCursor)}`,
+      `/v1/audiences/${board.id}/threads?cursor=${encodeURIComponent(retainedCursor)}`,
     );
     expect(concealedRealm.status).toBe(404);
     const concealedBody = await concealedRealm.text();

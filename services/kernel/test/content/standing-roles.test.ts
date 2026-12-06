@@ -62,8 +62,9 @@ async function seedContent(creatorId: string) {
     );
     await client.query(
       `INSERT INTO content.thread
-      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id)
-     VALUES ($1,$2,$3,$4,'Standing role thread','published',1,$5,$6)`,
+      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
+     VALUES ($1,$2,$3,$4,'Standing role thread','published',1,$5,$6,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [thread.route, thread.id, creatorId, board.id, transactionId, post.id],
     );
     await client.query(

@@ -79,7 +79,7 @@ export const readExactRevision = createServerFn({ method: 'GET' })
       !request.signal.aborted
     ) {
       try {
-        const result = await client.boards({ id: recoveryBoardId }).get({
+        const result = await client.audiences({ id: recoveryBoardId }).get({
           ...(authorization ? { headers: { authorization } } : {}),
           fetch: { cache: 'no-store', signal: request.signal },
         });

@@ -142,7 +142,7 @@ export async function moderationRealmFixture() {
     const { board } = await checked<{ board: { id: string } }>(
       owner,
       'POST',
-      `/v1/realms/${realm.realmId}/boards`,
+      `/v1/realms/${realm.realmId}/audiences`,
       { conceptId: concept.id, title: 'Moderation boundary board', visibility: 'published' },
       201,
     );

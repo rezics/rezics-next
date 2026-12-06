@@ -1,15 +1,20 @@
 import { type ContentBoardDependencies } from './boards.ts';
 import type { BoardOpeningCard } from './board-page.ts';
 import type { BoardRecord, ReadContext } from './model.ts';
-export type RealmCommunityThread = Pick<BoardOpeningCard, 'thread' | 'target' | 'comments' | 'interaction' | 'actions'>;
+export type RealmCommunityThread = Pick<BoardOpeningCard, 'thread' | 'target' | 'comments' | 'interaction' | 'actions'> & Readonly<{
+    pinned: boolean;
+}>;
 export type RealmCommunityRecent = Readonly<{
     state: 'current';
+    pinRevision: string;
     threads: readonly RealmCommunityThread[];
     complete: boolean;
 }>;
 export declare function RealmCommunityRecentSchema(): import("typebox").TObject<{
     state: import("typebox").TLiteral<"current">;
+    pinRevision: import("typebox").TString;
     threads: import("typebox").TArray<import("typebox").TObject<{
+        pinned: import("typebox").TBoolean;
         actions: import("typebox").TObject<{
             reply: import("typebox").TUnion<[import("typebox").TLiteral<"allowed">, import("typebox").TLiteral<"denied">, import("typebox").TLiteral<"sign-in">, import("typebox").TLiteral<"unavailable">]>;
             react: import("typebox").TUnion<[import("typebox").TLiteral<"allowed">, import("typebox").TLiteral<"denied">, import("typebox").TLiteral<"sign-in">, import("typebox").TLiteral<"unavailable">]>;
@@ -74,6 +79,8 @@ export declare function RealmCommunityRecentSchema(): import("typebox").TObject<
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
+            placeId: import("./model.ts").ContentId;
+            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;
@@ -104,6 +111,7 @@ export declare function observeRealmCommunity(deps: ContentBoardDependencies, bo
     recent: Map<string, Readonly<{
         state: 'current';
         complete: boolean;
+        pinRevision: string;
         threads: readonly Readonly<{
             thread: import("./reads.ts").ThreadView;
             target: Readonly<{
@@ -114,6 +122,7 @@ export declare function observeRealmCommunity(deps: ContentBoardDependencies, bo
             comments: {
                 state: 'unavailable';
             } | import("./community-projection/index.ts").CommunityComments;
+            pinned: boolean;
         }>[];
     }>>;
     current(): Promise<boolean>;

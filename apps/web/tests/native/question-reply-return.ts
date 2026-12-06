@@ -92,7 +92,7 @@ async function readAnsweredBoardEvidence(
   filteredPage.set('questionStatus', 'answered');
   const cursor = window.searchParams.get('cursor');
   if (cursor) filteredPage.set('cursor', cursor);
-  const path = `/v1/boards/${boardId}/page`;
+  const path = `/v1/audiences/${boardId}/page`;
   const [filtered, unfiltered, selection] = await Promise.all([
     read(`${path}?${filteredPage}`, 'alice'),
     read(`${path}?${firstPage}`, 'alice'),

@@ -33,7 +33,7 @@ export function BoardModerationHeader({
   admitted: boolean;
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
-  const boardHref = boardId ? localizeHref(`/boards/${encodeURIComponent(boardId)}`) : undefined;
+  const boardHref = boardId ? localizeHref(`/audiences/${encodeURIComponent(boardId)}`) : undefined;
   const queuePath = boardHref ? `${boardHref}/moderation` : '';
   const query = new URLSearchParams(selection);
   if (threadId) query.set('thread', threadId);

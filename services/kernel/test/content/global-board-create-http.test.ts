@@ -111,7 +111,7 @@ async function grant(accountId: string, action: string, resource = global) {
 }
 
 async function createBoard(purpose: 'discussion' | 'reviews', visibility = 'published', key = crypto.randomUUID()) {
-  return call('POST', '/v1/boards', {
+  return call('POST', '/v1/audiences', {
     bearer: governance.bearer,
     key,
     body: { conceptId, title: 'Global ' + purpose, purpose, visibility },
@@ -358,7 +358,7 @@ test.serial(
       purpose: 'reviews',
       visibility: 'published',
     });
-    expect(publishedResult.response.headers.get('location')).toBe('/v1/boards/' + published.id);
+    expect(publishedResult.response.headers.get('location')).toBe('/v1/audiences/' + published.id);
     const protectedResult = await createBoard('reviews', 'protected');
     expect(protectedResult.response.status).toBe(201);
     const protectedBoard = protectedResult.value.board as Board;
@@ -391,10 +391,10 @@ test.serial(
     const discussion = await postThread(discussionBoard, 'discussion');
     const hiddenDiscussion = await postThread(protectedDiscussion, 'discussion');
     expect(
-      (await call('GET', '/v1/boards/' + published.id + '/threads')).value.threads.map((t: { id: string }) => t.id),
+      (await call('GET', '/v1/audiences/' + published.id + '/threads')).value.threads.map((t: { id: string }) => t.id),
     ).toEqual([review.id]);
     expect(
-      (await call('GET', '/v1/boards/' + discussionBoard.id + '/threads')).value.threads.map(
+      (await call('GET', '/v1/audiences/' + discussionBoard.id + '/threads')).value.threads.map(
         (t: { id: string }) => t.id,
       ),
     ).toEqual([discussion.id]);
@@ -415,8 +415,8 @@ test.serial(
         [protectedDiscussion, hiddenDiscussion],
       ] as const) {
         for (const path of [
-          '/v1/boards/' + board.id,
-          '/v1/boards/' + board.id + '/threads',
+          '/v1/audiences/' + board.id,
+          '/v1/audiences/' + board.id + '/threads',
           '/v1/threads/' + thread.id,
         ]) {
           const hidden = await call('GET', path, { bearer });
@@ -431,9 +431,9 @@ test.serial(
       [protectedBoard, hiddenReview],
       [protectedDiscussion, hiddenDiscussion],
     ] as const) {
-      expect((await call('GET', '/v1/boards/' + board.id, { bearer: outsider.bearer })).response.status).toBe(200);
+      expect((await call('GET', '/v1/audiences/' + board.id, { bearer: outsider.bearer })).response.status).toBe(200);
       expect(
-        (await call('GET', '/v1/boards/' + board.id + '/threads', { bearer: outsider.bearer })).value.threads.map(
+        (await call('GET', '/v1/audiences/' + board.id + '/threads', { bearer: outsider.bearer })).value.threads.map(
           (t: { id: string }) => t.id,
         ),
       ).toEqual([thread.id]);
@@ -455,19 +455,19 @@ test.serial(
     // A board:create grant on a different place does not reach Global Context.
     await grant(outsider.accountId, 'board:create', { route: 0x5678, id: newId(0x5678) });
     const before = await snapshot();
-    const denied = await call('POST', '/v1/boards', { bearer: outsider.bearer, key: crypto.randomUUID(), body });
+    const denied = await call('POST', '/v1/audiences', { bearer: outsider.bearer, key: crypto.randomUUID(), body });
     expect(denied.response.status).toBe(403);
     expect(denied.value.code).toBe('forbidden');
     expect(await snapshot()).toEqual(before);
-    expect((await call('POST', '/v1/boards', { key: crypto.randomUUID(), body })).response.status).toBe(401);
-    expect((await call('POST', '/v1/boards', { bearer: governance.bearer, body })).response.status).toBe(400);
+    expect((await call('POST', '/v1/audiences', { key: crypto.randomUUID(), body })).response.status).toBe(401);
+    expect((await call('POST', '/v1/audiences', { bearer: governance.bearer, body })).response.status).toBe(400);
     for (const invalid of [
       { ...body, realmId: null },
       { ...body, visibility: 'draft' },
       { ...body, purpose: undefined },
     ]) {
       expect(
-        (await call('POST', '/v1/boards', { bearer: governance.bearer, key: crypto.randomUUID(), body: invalid }))
+        (await call('POST', '/v1/audiences', { bearer: governance.bearer, key: crypto.randomUUID(), body: invalid }))
           .response.status,
       ).toBe(400);
     }
@@ -478,7 +478,7 @@ test.serial(
       [routeOf(hiddenConcept), hiddenConcept],
     );
     const beforeHidden = await snapshot();
-    const unreadable = await call('POST', '/v1/boards', {
+    const unreadable = await call('POST', '/v1/audiences', {
       bearer: governance.bearer,
       key: crypto.randomUUID(),
       body: { ...body, conceptId: hiddenConcept },
@@ -488,7 +488,7 @@ test.serial(
     expect(await snapshot()).toEqual(beforeHidden);
     const withoutScope = await issue('governance@global-boards.test', ['subject:read']);
     const beforePolicy = await snapshot();
-    const missingScope = await call('POST', '/v1/boards', { bearer: withoutScope, key: crypto.randomUUID(), body });
+    const missingScope = await call('POST', '/v1/audiences', { bearer: withoutScope, key: crypto.randomUUID(), body });
     expect(missingScope.response.status).toBe(403);
     expect(await snapshot()).toEqual(beforePolicy);
     const account = (await readAccount(db.pool, routeOf(governance.accountId)!, governance.accountId))!;

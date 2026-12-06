@@ -48,19 +48,30 @@ function imageFields(fields: Record<string, unknown>) {
   return { ...shared, sha256: fields.sha256 as string };
 }
 
-function futureThread(value: unknown): { boardId: string; idempotencyKey: string } {
+function futureThread(value: unknown) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalidRequest();
   const thread = value as Record<string, unknown>;
+  const { idempotencyKey, placeId, subjectId, audienceId } = thread;
+  if (typeof idempotencyKey !== 'string' || !uuid.test(idempotencyKey)) throw invalidRequest();
   const keys = Object.keys(thread);
   if (
-    keys.length !== 2 ||
-    typeof thread.boardId !== 'string' ||
-    !contentId.test(thread.boardId) ||
-    typeof thread.idempotencyKey !== 'string' ||
-    !uuid.test(thread.idempotencyKey)
+    keys.every((key) => ['idempotencyKey', 'placeId', 'subjectId', 'audienceId'].includes(key)) &&
+    typeof placeId === 'string' &&
+    contentId.test(placeId) &&
+    (!('subjectId' in thread) || (typeof subjectId === 'string' && contentId.test(subjectId))) &&
+    (!('audienceId' in thread) || (typeof audienceId === 'string' && contentId.test(audienceId)))
   )
-    throw invalidRequest();
-  return { boardId: thread.boardId, idempotencyKey: thread.idempotencyKey };
+    return {
+      newThread: {
+        placeId,
+        ...(typeof subjectId === 'string' ? { subjectId } : {}),
+        ...(typeof audienceId === 'string' ? { audienceId } : {}),
+        idempotencyKey,
+      },
+    };
+  if (keys.length === 2 && typeof thread.boardId === 'string' && contentId.test(thread.boardId))
+    return { newThread: { boardId: thread.boardId, idempotencyKey } };
+  throw invalidRequest();
 }
 
 type SiteReservation =
@@ -146,7 +157,7 @@ async function reservationInput(request: Request): Promise<SiteReservation> {
     return { containerId: fields.containerId, ...shared, purpose: shared.purpose };
   }
   if (shared.purpose !== 'post-image') throw invalidRequest();
-  return { newThread: futureThread(fields.newThread), ...shared, purpose: 'post-image' };
+  return { ...futureThread(fields.newThread), ...shared, purpose: 'post-image' };
 }
 
 function publicMedia({ id, state, mediaType, byteCount, sha256, containerId }: Media) {

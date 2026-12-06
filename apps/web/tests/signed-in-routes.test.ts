@@ -23,7 +23,7 @@ const routes = [
   ['library/progress.$id.tsx', '/library/progress/example'],
   ['settings.tsx', '/settings'],
   ['collections/new.tsx', '/collections/new'],
-  ['boards/$id_.new.tsx', '/boards/example/new'],
+  ['boards/$id_.new.tsx', '/audiences/example/new'],
   ['orders/$id.tsx', '/orders/example'],
   ['curate/presentation.tsx', '/curate/presentation'],
   ['realms/index.tsx', '/realms'],
@@ -515,7 +515,7 @@ lifetimeTest(
         '/offers/example',
         '/subjects/example',
         '/collections/example',
-        '/boards/example',
+        '/audiences/example',
       ])
         expect(blocked(robots, `/${locale}${path}`), path).toBe(false);
     }

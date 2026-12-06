@@ -93,6 +93,7 @@ export async function setBoardThreadPin(
   actor: Actor,
   input: BoardPinInput,
   context: RequestContext,
+  assertPolicyCurrent?: () => Promise<void>,
 ) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
   if (typeof input.pinned !== 'boolean') throw new TypeError('Invalid board pin state');
@@ -117,6 +118,7 @@ export async function setBoardThreadPin(
     resource: { route: boardRoute, id: input.boardId },
     denied: () => new GrantDeniedError(),
     async prepare(attempt) {
+      await assertPolicyCurrent?.();
       const board = await readContentRow(dependencies.pool, context.deadline, input.boardId, 'board', input.boardId);
       if (!board) throw new ContentNotFoundError();
       const thread = await readContentRow(

@@ -47,7 +47,7 @@ let counter = 0;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type Data<F extends (...args: never[]) => unknown> = NonNullable<
   Awaited<ReturnType<F>> extends { data: infer D } ? D : never
@@ -301,8 +301,8 @@ const fake = Bun.serve({
       authorization: request.headers.get('authorization'),
     });
     if (request.method === 'GET') {
-      if (url.pathname === `/v1/boards/${id(1)}`) return json(board);
-      if (url.pathname === `/v1/boards/${id(1)}/page`) {
+      if (url.pathname === `/v1/audiences/${id(1)}`) return json(board);
+      if (url.pathname === `/v1/audiences/${id(1)}/page`) {
         const signedIn = request.headers.has('authorization');
         if (signedIn) {
           onBoardReaderRequest?.();
@@ -321,7 +321,7 @@ const fake = Bun.serve({
         } satisfies BoardPageResponse;
         return json(page);
       }
-      if (url.pathname === `/v1/boards/${id(1)}/threads`) {
+      if (url.pathname === `/v1/audiences/${id(1)}/threads`) {
         const page: Threads = { threads: [current.thread], next: null };
         return json(page);
       }
@@ -522,7 +522,7 @@ test(
       () => reading.reject(new Error('No signed-in Board read after hydration')),
       120_000,
     );
-    const opening = open(`/en/boards/${id(1)}`, true, {
+    const opening = open(`/en/audiences/${id(1)}`, true, {
       subject: id(90),
       waitUntil: 'domcontentloaded',
     }).then((opened) => {
@@ -546,7 +546,7 @@ test(
       await ready.waitFor();
       await ready.press('Enter');
       expect(await page.getByRole('menuitem', { name: 'Discussions', exact: true }).getAttribute('href')).toBe(
-        `/en/boards/${id(1)}`,
+        `/en/audiences/${id(1)}`,
       );
       expect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
       await page.getByRole('menuitem', { name: 'Report this board', exact: true }).press('Enter');
@@ -591,7 +591,7 @@ test(
   'a Board moderator sees the queue for the exact admitted Board',
   async () => {
     reset();
-    const { page, access } = await open(`/en/boards/${id(1)}`, true, {
+    const { page, access } = await open(`/en/audiences/${id(1)}`, true, {
       subject: 'board-moderator',
       waitUntil: 'domcontentloaded',
     });
@@ -620,11 +620,11 @@ test(
 test(
   'a public Board menu keeps its localized discussion and report entry points',
   async () => {
-    const { page } = await open(`/fr/boards/${id(1)}`, false, { locale: 'fr' });
+    const { page } = await open(`/fr/audiences/${id(1)}`, false, { locale: 'fr' });
     try {
       await page.getByRole('button', { name: 'Actions du forum', exact: true }).click();
       expect(await page.getByRole('menuitem', { name: 'Discussions', exact: true }).getAttribute('href')).toBe(
-        `/fr/boards/${id(1)}`,
+        `/fr/audiences/${id(1)}`,
       );
       await page.getByRole('menuitem', { name: 'Signaler ce forum', exact: true }).waitFor();
       expect(await page.getByRole('menuitem', { name: 'Signalements de modération', exact: true }).count()).toBe(0);

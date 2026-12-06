@@ -40,7 +40,7 @@ function preparePreview() {
       });
       return Response.json(page);
     }
-    if (url.pathname === `/v1/boards/${thread.boardId}/page`) {
+    if (url.pathname === `/v1/audiences/${thread.boardId}/page`) {
       const page: BoardPageResponse = await response.json();
       const threads: BoardPageResponse['threads'] = page.threads.map((card) => {
         const post = card.thread.firstPost;

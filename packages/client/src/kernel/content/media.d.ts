@@ -63,9 +63,14 @@ export type MediaReservationInput = MediaReservationFields & (Readonly<{
 }> | Readonly<{
     purpose: 'post-image';
     newThread: Readonly<{
-        boardId: string;
         idempotencyKey: string;
-    }>;
+    } & ({
+        boardId: string;
+    } | {
+        placeId: string;
+        subjectId?: string;
+        audienceId?: string;
+    })>;
     containerId?: never;
 }>);
 export type NewThreadMediaTarget = Readonly<{
@@ -105,6 +110,11 @@ type ClaimMediaBase = Readonly<{
     containerId: ThreadId | PostId;
     author: Actor;
     boardId?: string;
+    publication?: Readonly<{
+        placeId: string;
+        subjectId?: string;
+        audienceId?: string;
+    }>;
 }>;
 export type ClaimMediaInput = ClaimMediaBase & (Readonly<{
     itemId: PostId;

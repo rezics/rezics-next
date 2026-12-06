@@ -341,7 +341,7 @@ const historyMarkup = (page: HistoryPage, index = 0) =>
 test('an unavailable exact revision carries only an independently admitted Board identity', async () => {
   const boardId = current.thread.boardId;
   const exactPath = `/v1/posts/${selected.id}/revisions/${selected.revisionId}`;
-  const boardPath = `/v1/boards/${boardId}`;
+  const boardPath = `/v1/audiences/${boardId}`;
   const target = { kind: 'exact-revision', ...identity, locale: 'en', credentialMode: 'anonymous' } as const;
   const binding = createHistoricalReadBinding(undefined, target, 1, 0, 1);
   const calls: Request[] = [];

@@ -189,8 +189,8 @@ const fake = Bun.serve({
         status: 302,
         headers: { location: url.searchParams.get('post_logout_redirect_uri') ?? issuer },
       });
-    if (url.pathname === `/v1/boards/${boardId}`) return json(board);
-    if (url.pathname === `/v1/boards/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
+    if (url.pathname === `/v1/audiences/${boardId}`) return json(board);
+    if (url.pathname === `/v1/audiences/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
     if (url.pathname === `/v1/threads/${threadId}`) return json(thread);
     if (url.pathname === `/v1/threads/${threadId}/posts`) return json({ posts: [post], next: null });
     return json({ error: 'not_found' }, 404);
@@ -297,7 +297,7 @@ function decode(png: Buffer) {
   };
 }
 
-const board_ = (locale: string) => `/${locale}/boards/${boardId}`;
+const board_ = (locale: string) => `/${locale}/audiences/${boardId}`;
 const thread_ = (locale: string) => `/${locale}/threads/${threadId}`;
 
 // The word each locale uses for a person's own collection of books, anime, games and recipes, and the words that

@@ -263,7 +263,7 @@ export async function createReactionRelayBase(
         { schemeId },
         { headers: { 'if-match': JSON.stringify(headRevisionId) }, expectedStatus: 200 },
       );
-      const board = await command<{ board: { id: string } }>('POST', `/v1/realms/${realmId}/boards`, {
+      const board = await command<{ board: { id: string } }>('POST', `/v1/realms/${realmId}/audiences`, {
         conceptId,
         title: `${title} board`,
         visibility: boardVisibility,

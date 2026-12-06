@@ -50,7 +50,7 @@ export async function loadBoardPageWithAuthors(
     },
     ...(authorization ? { headers: { authorization } } : {}),
   };
-  const result = await client.boards({ id: data.id }).page.get(query);
+  const result = await client.audiences({ id: data.id }).page.get(query);
   if (data.questionStatus && result.status === 400 && boardProblemCode(result.error) === 'invalid_request')
     throw notFound();
   const response = checkRead<BoardPageResponse>(result, 'board opening page', {

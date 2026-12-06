@@ -43,7 +43,7 @@ async function readingPage(): Promise<ThreadReadingPage> {
     fetch: async (input, init) => {
       const path = new URL(new Request(input, init).url).pathname;
       if (path.endsWith('/posts')) return Response.json(posts);
-      if (path.includes('/boards/')) return Response.json(board);
+      if (path.includes('/audiences/')) return Response.json(board);
       if (path.endsWith('/accounts')) return Response.json(accounts);
       return Response.json(thread);
     },

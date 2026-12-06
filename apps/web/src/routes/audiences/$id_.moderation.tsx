@@ -35,7 +35,7 @@ import {
   prepareModerationAppealRead,
 } from '../../moderation/appeals-read-model';
 
-export const Route = createFileRoute('/boards/$id_/moderation')({
+export const Route = createFileRoute('/audiences/$id_/moderation')({
   beforeLoad: requireSignedIn,
   pendingMs: 0,
   pendingMinMs: 0,
@@ -144,7 +144,7 @@ function ModerationReportsRoute() {
     }
     // The existing router departure decision admits the continuation. Stay and
     // rejected navigation discard only this focus request, preserving every form.
-    void navigate({ to: '/boards/$id/moderation', params: { id }, search }).then(
+    void navigate({ to: '/audiences/$id/moderation', params: { id }, search }).then(
       () => {
         if (continuationFocus.current === intent && appealNavigationContext(router.state.location) !== intent.context)
           continuationFocus.current = null;
@@ -166,7 +166,7 @@ function ModerationReportsRoute() {
       continuationFocus={continuationFocus}
       onRestart={() =>
         void navigate({
-          to: '/boards/$id/moderation',
+          to: '/audiences/$id/moderation',
           params: { id },
           search: { ...selection, tab: 'appeals', ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
         })
@@ -180,14 +180,14 @@ function ModerationReportsRoute() {
       navigation={reportNavigation}
       onSelection={(value) =>
         navigate({
-          to: '/boards/$id/moderation',
+          to: '/audiences/$id/moderation',
           params: { id },
           search: { ...value, ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
         })
       }
       onRestart={() =>
         void navigate({
-          to: '/boards/$id/moderation',
+          to: '/audiences/$id/moderation',
           params: { id },
           search: { ...selection, ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
         })
@@ -228,7 +228,7 @@ function ModerationReportsPending() {
       selection={selection}
       onSelection={(value: ReportSelection) =>
         navigate({
-          to: '/boards/$id/moderation',
+          to: '/audiences/$id/moderation',
           params: { id },
           search: { ...value, ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
         })
@@ -286,7 +286,7 @@ function ModerationReportsError({ reset, error }: ErrorComponentProps) {
         onNext={(cursor) => {
           if (!current()) return;
           void navigate({
-            to: '/boards/$id/moderation',
+            to: '/audiences/$id/moderation',
             params: { id },
             search: { ...selection, tab: 'appeals', ...(thread ? { thread } : {}), ...(post ? { post } : {}), cursor },
           });
@@ -294,7 +294,7 @@ function ModerationReportsError({ reset, error }: ErrorComponentProps) {
         onRestart={() => {
           if (!current()) return;
           void navigate({
-            to: '/boards/$id/moderation',
+            to: '/audiences/$id/moderation',
             params: { id },
             search: { ...selection, tab: 'appeals', ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
           });
@@ -312,7 +312,7 @@ function ModerationReportsError({ reset, error }: ErrorComponentProps) {
       selection={selection}
       onSelection={(value: ReportSelection) =>
         navigate({
-          to: '/boards/$id/moderation',
+          to: '/audiences/$id/moderation',
           params: { id },
           search: { ...value, ...(thread ? { thread } : {}), ...(post ? { post } : {}) },
         })

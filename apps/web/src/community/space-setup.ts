@@ -197,7 +197,7 @@ export async function commandSetup(
       const data = read(
         await client
           .realms({ realmId: command.realmId })
-          .boards.post({ title, conceptId, visibility, purpose }, { headers }),
+          .audiences.post({ title, conceptId, visibility, purpose }, { headers }),
       );
       return failed(data) ? data : { kind: 'board', id: data.board.id };
     }

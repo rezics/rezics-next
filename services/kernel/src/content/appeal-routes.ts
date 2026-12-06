@@ -356,7 +356,7 @@ export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: App
     },
   };
   const board = pointRoutes.get(
-    '/v1/boards/:id/appeals',
+    '/v1/audiences/:id/appeals',
     {
       ...listOptions,
       detail: {

@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { BoardPageResponse, KernelClient, ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
@@ -106,6 +107,8 @@ function thread(
   };
   return {
     id: threadId,
+    placeId: PAGE_GLOBAL_CONTEXT,
+    audienceId: conversationBoardId,
     boardId: conversationBoardId,
     route: index,
     authorId: opening.authorId,
@@ -769,7 +772,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/page|\/threads)?$/,
+    path: /^\/v1\/audiences\/([^/]+)(\/page|\/threads)?$/,
     story: ({ request, match }) => {
       const selected =
         match?.[1] === questionBoardId

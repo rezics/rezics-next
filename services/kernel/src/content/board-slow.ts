@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
-import { resourceAuthorization, deadlineClient } from './access-port.ts';
+import { accessExplicitCheck, commandAccessContext, deadlineClient, resourceAuthorization } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import {
   authoritativeTimeValue,
@@ -12,7 +12,6 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
-import { accessExplicitCheck } from './access-port.ts';
 import type { Actor, AccessExplicitCheck, AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { ContentCommandDependencies } from './commands.ts';
@@ -913,13 +912,14 @@ export async function setBoardSlowMode(
   boardId: string,
   intervalSeconds: number,
   context: RequestContext,
+  assertPolicyCurrent?: () => Promise<void>,
 ) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
   if (!Number.isInteger(intervalSeconds) || intervalSeconds < 0 || intervalSeconds > 86400)
     throw new BoardSlowModeInputError();
   const board = resource(boardId);
   const identity = principalCommandIdentity(actor);
-  const authorization = resourceAuthorization({
+  const base = resourceAuthorization({
     access: deps.access,
     actor,
     action: 'moderation:takedown',
@@ -935,6 +935,24 @@ export async function setBoardSlowMode(
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(board.route) },
   });
+  let explicit: AccessExplicitCheck | undefined;
+  const authorization =
+    assertPolicyCurrent === undefined
+      ? base
+      : {
+          ...base,
+          async prepare(attempt: Parameters<NonNullable<typeof base.prepare>>[0]) {
+            await assertPolicyCurrent();
+            explicit = await accessExplicitCheck(
+              deps.access,
+              actor,
+              'moderation:takedown',
+              board,
+              commandAccessContext({ pool: deps.pool, deadline: context.deadline }, attempt),
+            );
+            return base.prepare!(attempt);
+          },
+        };
   return runCommand(
     deps.pool,
     {
@@ -951,7 +969,9 @@ export async function setBoardSlowMode(
           .digest(),
       },
     },
-    async (tx) => {
+    async (tx, command) => {
+      const decision = await explicit?.(tx, command.time);
+      const exempt = decision === undefined || (decision.allowed && decision.explicit);
       const current = await tx.query<{ interval_seconds: number; in_flight_count: number }>(
         `SELECT interval_seconds,in_flight_count FROM content.board_slow_mode
          WHERE route=$1 AND board_id=$2 FOR UPDATE`,
@@ -975,7 +995,7 @@ export async function setBoardSlowMode(
           retryAt: null,
           nextEligibleAt: null,
           canChange: true,
-          exempt: true,
+          exempt,
           admissionState: 'ready' as const,
           retryAfterSeconds: 0,
         },

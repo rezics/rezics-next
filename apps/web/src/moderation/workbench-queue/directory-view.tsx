@@ -177,7 +177,7 @@ export function ModerationDirectory({
                 <a
                   className="inline-flex max-w-full items-center break-words px-2 underline underline-offset-4"
                   href={localizeHref(
-                    scope.kind === 'board' ? `/boards/${encodeURIComponent(scope.id)}` : '/moderation/catalogue',
+                    scope.kind === 'board' ? `/audiences/${encodeURIComponent(scope.id)}` : '/moderation/catalogue',
                   )}
                   onClick={(event) => {
                     if (!live()) event.preventDefault();

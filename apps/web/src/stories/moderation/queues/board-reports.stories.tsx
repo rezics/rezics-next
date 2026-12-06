@@ -25,7 +25,7 @@ const meta = {
     viewport: { options: queueViewports },
   },
   render: (args) => (
-    <PatternStory visitor="Signed In" path="/boards/community/moderation">
+    <PatternStory visitor="Signed In" path="/audiences/community/moderation">
       <AppShell>
         <ModerationReportsView {...args} />
       </AppShell>
@@ -107,7 +107,7 @@ const appeal = {
 export const Appeals: Story = {
   tags: ['!dev'],
   render: () => (
-    <PatternStory visitor="Signed In" path="/boards/community/moderation?tab=appeals">
+    <PatternStory visitor="Signed In" path="/audiences/community/moderation?tab=appeals">
       <AppShell>
         <ModerationAppealsView
           appeals={[
@@ -271,7 +271,7 @@ export const ReportsAppealsReturn: Story = {
       ).getByRole('link', { name });
     const expectSelection = async (link: HTMLElement, tab: string | null) => {
       const url = new URL(link.getAttribute('href')!, window.location.origin);
-      await expect(url.pathname).toMatch(/\/boards\/community\/moderation$/);
+      await expect(url.pathname).toMatch(/\/audiences\/community\/moderation$/);
       await expect(url.searchParams.get('tab')).toBe(tab);
       await expect(url.searchParams.get('status')).toBe('pending');
       await expect(url.searchParams.get('targetKind')).toBe('post');

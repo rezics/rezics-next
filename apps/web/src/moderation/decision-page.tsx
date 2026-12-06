@@ -927,7 +927,7 @@ function DecisionVisit({
                 ) : null}
                 <a
                   className="flex items-center underline underline-offset-4"
-                  href={localizeHref(`/boards/${encodeURIComponent(context.boardId)}`)}
+                  href={localizeHref(`/audiences/${encodeURIComponent(context.boardId)}`)}
                 >
                   {context.boardTitle || m.threads_untitled()}
                 </a>

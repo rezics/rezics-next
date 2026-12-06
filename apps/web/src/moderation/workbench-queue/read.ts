@@ -322,7 +322,7 @@ function nativeSource(
     history: historySource(client, authorization, signal),
     directory: nativeModerationDirectory(client, authorization, signal),
     async boardReports(boardId, cursor, selection) {
-      const result = await client.boards({ id: boardId }).reports.get({
+      const result = await client.audiences({ id: boardId }).reports.get({
         ...headers,
         query: { ...selection, limit: WORKBENCH_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
       });

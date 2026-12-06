@@ -107,13 +107,13 @@ const fake = Bun.serve({
       });
     if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
-    if (url.pathname === `/v1/boards/${errorId}` || url.pathname === `/v1/boards/${errorId}/threads`)
+    if (url.pathname === `/v1/audiences/${errorId}` || url.pathname === `/v1/audiences/${errorId}/threads`)
       return json(problem(500, 'internal_error'), 500);
-    if (url.pathname === `/v1/boards/${closedId}` || url.pathname === `/v1/boards/${closedId}/threads`)
+    if (url.pathname === `/v1/audiences/${closedId}` || url.pathname === `/v1/audiences/${closedId}/threads`)
       return json(problem(403, 'platform_closed'), 403);
     if (request.method !== 'GET') return json(problem(404, 'not_found'), 404);
-    if (url.pathname === `/v1/boards/${boardId}`) return json(board);
-    if (url.pathname === `/v1/boards/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
+    if (url.pathname === `/v1/audiences/${boardId}`) return json(board);
+    if (url.pathname === `/v1/audiences/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
     if (url.pathname === `/v1/threads/${threadId}`) return json(thread);
     if (url.pathname === `/v1/threads/${threadId}/posts`) return json({ posts: [post], next: null });
     return json(problem(404, 'not_found'), 404);
@@ -183,7 +183,7 @@ test(
     const location = new URL(library.headers.get('location')!, origin);
     expect(location.pathname).toBe('/auth/sign-in');
     expect(location.searchParams.get('return_to')).toBe('/en/library');
-    for (const path of [`/en/boards/${boardId}`, `/en/threads/${threadId}`, '/en/search', '/en/missing'])
+    for (const path of [`/en/audiences/${boardId}`, `/en/threads/${threadId}`, '/en/search', '/en/missing'])
       styles.push(await headingStyle(path));
     expect(styles.every((style) => style.family === styles[0]!.family)).toBe(true);
     expect(styles.every((style) => style.size === styles[0]!.size)).toBe(true);
@@ -204,12 +204,12 @@ test(
         message: 'The page you requested could not be found.',
       },
       {
-        path: `/en/boards/${errorId}`,
+        path: `/en/audiences/${errorId}`,
         heading: 'Something went wrong',
         message: 'Please try again.',
       },
       {
-        path: `/en/boards/${closedId}`,
+        path: `/en/audiences/${closedId}`,
         heading: 'Not open yet',
         message: 'This part of REZICS is not open yet.',
       },

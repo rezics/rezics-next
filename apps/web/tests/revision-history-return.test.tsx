@@ -256,7 +256,7 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     [cursor, page([otherRevision, targetRevision], null)],
   ]);
   const boardReturn =
-    '/en/boards/00000000-0000-4000-8000-000000000001?cursor=opaque%2Bpage&sort=hot#board-thread-00000000-0000-4000-8000-000000000002--ordinary-1';
+    '/en/audiences/00000000-0000-4000-8000-000000000001?cursor=opaque%2Bpage&sort=hot#board-thread-00000000-0000-4000-8000-000000000002--ordinary-1';
   const view = await mount(
     `/en/threads/${selected.threadId}/prepared?cursor=thread-page&post=${selected.id}&boardReturn=${encodeURIComponent(boardReturn)}`,
   );

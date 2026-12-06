@@ -63,7 +63,7 @@ function CommunityExample({ state }: { state: CommunityState }) {
           fetch: Object.assign(
             (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): ReturnType<typeof fetch> => {
               const url = new URL(new Request(input, init).url);
-              if (presentation && url.pathname === `/v1/boards/${id}`) {
+              if (presentation && url.pathname === `/v1/audiences/${id}`) {
                 const community: CommunityPresentation =
                   state === 'presentation'
                     ? presentation
@@ -99,13 +99,13 @@ function CommunityExample({ state }: { state: CommunityState }) {
     <BoardCommunity
       page={shown}
       sort="active"
-      participation={<BoardParticipation community={shown.community} returnTo={`/${getLocale()}/boards/${id}`} />}
+      participation={<BoardParticipation community={shown.community} returnTo={`/${getLocale()}/audiences/${id}`} />}
       start={
         <BoardStartThread
           board={shown.board}
           advice={shown.actions.createThread}
           viewer={shown.viewer}
-          returnTo={`/${getLocale()}/boards/${id}`}
+          returnTo={`/${getLocale()}/audiences/${id}`}
         />
       }
     />

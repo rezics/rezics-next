@@ -78,7 +78,7 @@ async function observeTargets(
   boards.forEach((target, i) => {
     const board = disclosedBoards[i]?.value;
     if (board?.availability === 'available' && board.visibility !== 'taken_down')
-      output.set(key(target), { state: 'available', label: board.title, href: `/v1/boards/${target.id}` });
+      output.set(key(target), { state: 'available', label: board.title, href: `/v1/audiences/${target.id}` });
   });
   const postHomes = new Map<number, string[]>();
   for (const target of unique.filter((target) => target.kind === 'post')) {

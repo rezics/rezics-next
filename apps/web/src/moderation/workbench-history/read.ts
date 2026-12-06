@@ -3,7 +3,7 @@ import type { ModerationDecision } from '../decision-read';
 import type { WorkbenchSearch } from '../workbench-queue/scope';
 
 type NativePage = NonNullable<
-  Awaited<ReturnType<ReturnType<KernelClient['boards']>['moderation-history']['get']>>['data']
+  Awaited<ReturnType<ReturnType<KernelClient['audiences']>['moderation-history']['get']>>['data']
 >;
 /** Retain only the installed moderator list fields used by the bounded receiver. */
 export type HistoryEntry = Pick<
@@ -33,7 +33,7 @@ export function historySource(client: KernelClient, authorization: string, signa
   return {
     async page(boardId, query) {
       signal?.throwIfAborted();
-      const result = await client.boards({ id: boardId })['moderation-history'].get({ ...options, query });
+      const result = await client.audiences({ id: boardId })['moderation-history'].get({ ...options, query });
       signal?.throwIfAborted();
       return { ...result, source: new Headers(result.headers).get(SESSION_HEADER) };
     },

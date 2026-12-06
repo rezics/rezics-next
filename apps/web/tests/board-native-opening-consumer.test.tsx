@@ -43,7 +43,7 @@ test('the installed typed opening supplies five pins, twenty ordinary cards, con
     'Bearer reader',
   );
   expect(calls).toHaveLength(1);
-  expect(new URL(calls[0]!.url).pathname).toBe(`/v1/boards/${boardOpeningId}/page`);
+  expect(new URL(calls[0]!.url).pathname).toBe(`/v1/audiences/${boardOpeningId}/page`);
   expect(calls[0]!.headers.get('authorization')).toBe('Bearer reader');
   expect(page.threads.pinnedThreads).toHaveLength(5);
   expect(page.threads.threads).toHaveLength(20);
@@ -312,13 +312,13 @@ test('the pin owner refreshes the installed opening once, preserving native new 
   });
   const result = await readBoardPinBoardRequest(
     { boardId: boardOpeningId, sort: 'new', cursor: boardOpeningCursor },
-    new Request('https://site.test/en/boards'),
+    new Request('https://site.test/en/audiences'),
     {},
     client,
     true,
   );
   expect(calls).toHaveLength(1);
-  expect(calls[0]!.pathname).toBe(`/v1/boards/${boardOpeningId}/page`);
+  expect(calls[0]!.pathname).toBe(`/v1/audiences/${boardOpeningId}/page`);
   expect(calls[0]!.searchParams.get('sort')).toBe('new');
   expect(calls[0]!.searchParams.get('cursor')).toBe(boardOpeningCursor);
   expect(result.state).toBe('ready');

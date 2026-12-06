@@ -1,9 +1,7 @@
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { m } from '../paraglide/messages.js';
 import { boardCommunitySource, type CommunityPresentation } from './board-community-source';
-import type { NewThreadPageResult } from './new-thread-read';
-
-type Board = NewThreadPageResult['board'];
+import type { ThreadComposerDestination } from './new-thread-read';
 type RulesSlot = CommunityPresentation['rules'];
 export type CompositionRulesValue = Extract<RulesSlot, { state: 'available' }>['value'];
 
@@ -103,13 +101,13 @@ export function sameCompositionRulesIdentity(
 
 /** A per-visit, one-snapshot projection cache. The latest outline is reused by revision identity. */
 export function createCompositionDestinationReader() {
-  let lastBoard: Board | undefined;
+  let lastBoard: ThreadComposerDestination | undefined;
   let lastProjection: CompositionDestinationProjection | undefined;
   let outlineKey: string | undefined;
   let outline = emptyOutline;
 
   return {
-    read(board: Board): CompositionDestinationProjection {
+    read(board: ThreadComposerDestination): CompositionDestinationProjection {
       if (board === lastBoard && lastProjection) return lastProjection;
 
       const source = boardCommunitySource(board);

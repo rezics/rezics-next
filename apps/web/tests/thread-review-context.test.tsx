@@ -73,7 +73,7 @@ function view(value: ThreadReviewContextValue, posts: readonly ThreadPost[] = [p
       thread={{ id: threadId, title: 'A careful review' }}
       posts={posts}
       cursor="opaque:/+?="
-      boardReturn="/en/boards/77777777-7777-4777-8777-777777777777?sort=active"
+      boardReturn="/en/audiences/77777777-7777-4777-8777-777777777777?sort=active"
       locale="en"
     />,
   );

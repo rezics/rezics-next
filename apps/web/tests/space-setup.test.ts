@@ -76,7 +76,7 @@ test('a permitted launch uses returned identities, command headers and resolved 
         addressed = true;
         return Response.json({ space: { ...space, address: 'quiet-novels', headRevisionId: nextKey } });
       }
-      if (path.endsWith('/boards')) return Response.json(boardRecording, { status: 201 });
+      if (path.endsWith('/audiences')) return Response.json(boardRecording, { status: 201 });
       if (path.endsWith('/boardScheme')) {
         realm.boardSchemeId = schemeId;
         return Response.json({ realm: { ...realm, headRevisionId: nextKey } });

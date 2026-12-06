@@ -441,8 +441,9 @@ async function createSource(boardId: string): Promise<{ threadId: string; event:
   const fixture = await runCommand(db.pool, { partition: partitionOf(sourceRoute) }, async (tx, context) => {
     await tx.query(
       `INSERT INTO content.thread
-       (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at)
-       VALUES ($1, $2, $3, $4, 'Anchor', 'published', 1, $5, $6)`,
+       (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
+       VALUES ($1, $2, $3, $4, 'Anchor', 'published', 1, $5, $6,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [sourceRoute, threadId, authorId, boardId, context.transactionId, createdAt],
     );
     return {
@@ -697,7 +698,7 @@ test.serial(
     const operation = async (_growthDb: GrowthDatabase, _scale: number, repetition: number) => {
       const conceptId = measuredConcepts[repetition];
       if (!conceptId) throw new Error(`No fresh concept was prepared for board creation ${repetition}`);
-      const result = await request('POST', `/v1/realms/${boardHost.id}/boards`, {
+      const result = await request('POST', `/v1/realms/${boardHost.id}/audiences`, {
         bearer,
         key: randomUUID(),
         body: { conceptId, title: 'Growth board', visibility: 'published' },
@@ -728,7 +729,7 @@ test.serial(
       async () => {
         if (!diagnosticAvailable) throw new Error('No fresh diagnostic concept remains');
         diagnosticAvailable = false;
-        const result = await request('POST', `/v1/realms/${boardHost.id}/boards`, {
+        const result = await request('POST', `/v1/realms/${boardHost.id}/audiences`, {
           bearer,
           key: randomUUID(),
           body: { conceptId: diagnosticConcept, title: 'Growth board', visibility: 'published' },
@@ -761,7 +762,7 @@ test.serial(
     const operation = async (_growthDb: GrowthDatabase, _scale: number, repetition: number) => {
       const boardId = readBoards[repetition];
       if (!boardId) throw new Error(`No fresh Realm board was prepared for read ${repetition}`);
-      const result = await request('GET', `/v1/boards/${boardId}`, { bearer });
+      const result = await request('GET', `/v1/audiences/${boardId}`, { bearer });
       expect(result.response.status).toBe(200);
       expect(result.value.board).toMatchObject({ id: boardId, realmId: boardHost.id });
       return result;
@@ -769,7 +770,7 @@ test.serial(
     const diagnostic = async () => {
       const boardId = readBoards.at(-1);
       if (!boardId) throw new Error('No Realm board remains for diagnostics');
-      const result = await request('GET', `/v1/boards/${boardId}`, { bearer });
+      const result = await request('GET', `/v1/audiences/${boardId}`, { bearer });
       expect(result.response.status).toBe(200);
       return result;
     };
@@ -852,7 +853,7 @@ test.serial(
           expect(ascending.candidates.map(({ id }) => id)).toEqual(onBoard.ascendingPage);
           expect(ascending.next).not.toBeNull();
 
-          const oldest = await request('GET', `/v1/boards/${boardId}/threads?limit=20&sort=oldest`, { bearer });
+          const oldest = await request('GET', `/v1/audiences/${boardId}/threads?limit=20&sort=oldest`, { bearer });
           if (oldest.response.status !== 200)
             throw new Error(`Oldest listing failed with ${oldest.response.status}: ${JSON.stringify(oldest.value)}`);
           if (oldest.value.threads.length !== 20)
@@ -868,7 +869,7 @@ test.serial(
         const onBoard = onBoards.at(-1);
         if (!boardId || !onBoard?.cursor) throw new Error('No spare ascending board page was prepared for diagnostics');
         const ascending = await pageBoardCandidates(db.pool, boardId, onBoard.cursor, 20, 'asc');
-        const oldest = await request('GET', `/v1/boards/${boardId}/threads?limit=20&sort=oldest`, { bearer });
+        const oldest = await request('GET', `/v1/audiences/${boardId}/threads?limit=20&sort=oldest`, { bearer });
         return { ascending, oldest };
       },
     );
@@ -938,7 +939,7 @@ test.serial(
     const queryPath = (query: string, cursor?: string) => {
       const parameters = new URLSearchParams({ limit: '1', sort: 'newest', query });
       if (cursor !== undefined) parameters.set('cursor', cursor);
-      return `/v1/boards/${boardId}/threads?${parameters.toString()}`;
+      return `/v1/audiences/${boardId}/threads?${parameters.toString()}`;
     };
 
     const report = await checkWithDiagnostics(

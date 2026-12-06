@@ -170,6 +170,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   const {
     board: _board,
     realm: _realm,
+    publicationPlace: _publicationPlace,
     documentMedia: _documentMedia,
     documentMediaProjection: _documentMediaProjection,
     mentionProjection: _mentionProjection,
@@ -185,6 +186,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   void [
     _board,
     _realm,
+    _publicationPlace,
     _documentMedia,
     _documentMediaProjection,
     _mentionProjection,
@@ -251,7 +253,7 @@ export function ThreadReading({
 }) {
   const location = useLocation();
   const router = useRouter();
-  const { boardReturn, pollReturn } = threadSearch(location.search);
+  const { boardReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -789,6 +791,8 @@ export function ThreadReading({
                     undefined,
                     undefined,
                     boardReturn,
+                    pollReturn,
+                    subjectReturn,
                   )}
                   className={buttonVariants({
                     variant: 'outline',

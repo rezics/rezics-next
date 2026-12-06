@@ -50,7 +50,7 @@ const fake = Bun.serve({
         ? json({ admitted: ['personal_library', 'collections'] })
         : json({ error: 'invalid_token' }, 401);
     }
-    if (url.pathname === '/v1/boards') return json({ boards: [], next: null });
+    if (url.pathname === '/v1/audiences') return json({ boards: [], next: null });
     const issuer = `${url.origin}/auth`;
     const authenticated = async (form: URLSearchParams) => {
       try {
@@ -287,7 +287,7 @@ test.serial(
     const origin = await site();
     for (const [entry, heading] of [
       ['/en/books', own.books_catalogue_title!],
-      ['/en/boards?purpose=reviews', own.board_directory_heading!],
+      ['/en/audiences?purpose=reviews', own.board_directory_heading!],
     ] as const) {
       for (const surface of ['rail', 'drawer', 'tabs'] as const) {
         const page = await open(entry, { viewport: surface === 'rail' ? desktop : phone });

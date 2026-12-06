@@ -8,7 +8,7 @@ const start = await import('@tanstack/react-start');
 const startServer = await import('@tanstack/react-start/server');
 const storyStart = await import('../.storybook/react-start');
 const environment: Record<string, unknown> = {};
-let actionRequest = new Request('https://site.test/en/boards/moderation');
+let actionRequest = new Request('https://site.test/en/audiences/moderation');
 mock.module('cloudflare:workers', () => ({ env: environment }));
 mock.module('@tanstack/react-start/server', () => ({ ...startServer, ...storyStart, getRequest: () => actionRequest }));
 mock.module('@tanstack/react-start', () => ({
@@ -26,7 +26,7 @@ mock.module('@tanstack/react-start', () => ({
           const headers = new Headers(input?.headers);
           headers.set('cookie', `__Host-rezics_session=${'a'.repeat(43)}`);
           headers.set('origin', 'https://site.test');
-          actionRequest = new Request('https://site.test/en/boards/moderation', {
+          actionRequest = new Request('https://site.test/en/audiences/moderation', {
             method: input?.data ? 'POST' : 'GET',
             headers,
           });
@@ -178,7 +178,7 @@ test('The actual AppealResolution form freezes an uncertain command and explicit
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/boards/moderation' });
+  const window = new Window({ url: 'https://site.test/en/audiences/moderation' });
   const globals = {
     window,
     document: window.document,

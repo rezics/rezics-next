@@ -143,9 +143,9 @@ test('Subject discussion and review summaries keep native read destinations and 
     '/fr/threads/third/alpha-last',
   ];
   const boardHrefs = [
-    '/fr/boards/board%20%2F%2B%3F%3D%23%E7%89%88%25',
-    '/fr/boards/another-board',
-    '/fr/boards/third-board',
+    '/fr/audiences/board%20%2F%2B%3F%3D%23%E7%89%88%25',
+    '/fr/audiences/another-board',
+    '/fr/audiences/third-board',
   ];
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);

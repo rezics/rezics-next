@@ -51,7 +51,7 @@ function ContextExample({ direction = 'ltr', realm, board, prominent = false }: 
       ),
     });
     const realmRoute = createRoute({ getParentRoute: () => root, path: '/realms/$id', component: () => null });
-    const boardRoute = createRoute({ getParentRoute: () => root, path: '/boards/$id', component: () => null });
+    const boardRoute = createRoute({ getParentRoute: () => root, path: '/audiences/$id', component: () => null });
     return createRouter({
       routeTree: root.addChildren([realmRoute, boardRoute]),
       history: createMemoryHistory({ initialEntries: [`/${locale}/`] }),
@@ -94,7 +94,7 @@ const meta = {
     const trail = within(context).getByRole('list');
     const expected = [
       ...(args.realm ? [{ path: `/realms/${args.realm.id}`, title: args.realm.title }] : []),
-      ...(args.board ? [{ path: `/boards/${args.board.id}`, title: args.board.title ?? m.threads_untitled() }] : []),
+      ...(args.board ? [{ path: `/audiences/${args.board.id}`, title: args.board.title ?? m.threads_untitled() }] : []),
     ];
     await expect(links).toHaveLength(expected.length);
     await expect(context.querySelectorAll('svg')).toHaveLength(args.realm && args.board ? 1 : 0);

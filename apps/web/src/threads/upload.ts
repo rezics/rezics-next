@@ -7,7 +7,13 @@ import type { UploadedImage } from '@rezics/editor';
 import type { Media, ReservationInput } from '../media/kernel';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 import { UploadRefusal } from './upload-vocabulary';
-import type { MediaReservationIntent, UploadResponseWait, UploadStage, UploadStageUpdate } from './upload-vocabulary';
+import type {
+  FutureThreadMediaTarget,
+  MediaReservationIntent,
+  UploadResponseWait,
+  UploadStage,
+  UploadStageUpdate,
+} from './upload-vocabulary';
 
 export { UploadRefusal } from './upload-vocabulary';
 export type {
@@ -34,8 +40,7 @@ const maxWait = 60_000;
 const maxReads = 32;
 
 type ReservedMedia = Pick<Media, 'id' | 'state' | 'mediaType' | 'byteCount' | 'containerId'>;
-type FutureThread = { boardId: string; idempotencyKey: string };
-type PostReserveTarget = string | { containerId: string } | { newThread: FutureThread };
+type PostReserveTarget = string | { containerId: string } | { newThread: FutureThreadMediaTarget };
 type ReserveTarget = PostReserveTarget | { realmId: string } | { zoneId: string };
 type ImagePurpose = MediaReservationIntent['body']['purpose'];
 

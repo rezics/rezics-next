@@ -66,7 +66,6 @@ export function createContinueReads(
           {
             pool: deps.pool,
             access: deps.access,
-            contentAccess: deps.access,
             tokens: deps.tokens,
             clock: deps.clock ?? systemClock,
           },

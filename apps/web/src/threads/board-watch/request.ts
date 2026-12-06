@@ -50,7 +50,7 @@ export function validateBoardWatchSet(input: unknown): BoardWatchSetInput {
 
 /** The private route typing is not published yet; this small adapter consumes its mounted OpenAPI shape. */
 function nativeWatch(client: KernelClient, boardId: string): NativeBoardWatch | undefined {
-  const board = client.boards({ id: boardId }) as unknown as { watch?: NativeBoardWatch };
+  const board = client.audiences({ id: boardId }) as unknown as { watch?: NativeBoardWatch };
   const watch = board.watch;
   if (!watch || typeof watch.page?.get !== 'function' || typeof watch.put !== 'function') return undefined;
   return watch;

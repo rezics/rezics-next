@@ -32,9 +32,9 @@ test.serial(
       threads.push(createdThread.thread);
     }
     const target = threads[0]!;
-    await world.checked('POST', `/v1/boards/${boardId}/threads/${target.id}/pin`, { pinned: true }, 200);
+    await world.checked('POST', `/v1/audiences/${boardId}/threads/${target.id}/pin`, { pinned: true }, 200);
 
-    const first = await world.call('GET', `/v1/boards/${boardId}/page?sort=new`);
+    const first = await world.call('GET', `/v1/audiences/${boardId}/page?sort=new`);
     expect(first.response.status, first.text).toBe(200);
     expect(first.value.pinRevision).toBe('1');
     expect(first.value.pinnedThreads.map((card: { thread: { id: string } }) => card.thread.id)).toEqual([target.id]);
@@ -45,7 +45,7 @@ test.serial(
         sourceRevisionId: card.thread.firstPost.revisionId,
       }),
     );
-    const pinAdvicePath = `/v1/boards/${boardId}/pin-advice`;
+    const pinAdvicePath = `/v1/audiences/${boardId}/pin-advice`;
     const pinAdviceInput = { selected, pinRevision: first.value.pinRevision };
     const advice = await world.call('POST', pinAdvicePath, pinAdviceInput);
     expect(advice.response.status, advice.text).toBe(200);
@@ -87,10 +87,10 @@ test.serial(
     expect(reading.value.thread.firstPost.body).toBeDefined();
 
     const continuedPath = first.value.next
-      ? `/v1/boards/${boardId}/page?sort=new&cursor=${encodeURIComponent(first.value.next)}`
+      ? `/v1/audiences/${boardId}/page?sort=new&cursor=${encodeURIComponent(first.value.next)}`
       : undefined;
-    await world.checked('POST', `/v1/boards/${boardId}/threads/${target.id}/pin`, { pinned: false }, 200);
-    const after = await world.call('GET', `/v1/boards/${boardId}/page?sort=new`);
+    await world.checked('POST', `/v1/audiences/${boardId}/threads/${target.id}/pin`, { pinned: false }, 200);
+    const after = await world.call('GET', `/v1/audiences/${boardId}/page?sort=new`);
     expect(after.response.status, after.text).toBe(200);
     expect(after.value.pinRevision).toBe('2');
     expect(after.value.pinnedThreads).toEqual([]);

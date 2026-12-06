@@ -9,7 +9,7 @@ import * as bridge from '../.storybook/react-start';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/boards/one/moderation' });
+const window = new Window({ url: 'https://site.test/en/audiences/one/moderation' });
 const globals = {
   window,
   document: window.document,
@@ -118,7 +118,7 @@ const { ModerationReportsPage } = await import('../src/moderation/reports-page')
 const { ModerationAppealsPage } = await import('../src/moderation/appeals-tab');
 const { DecisionPageView } = await import('../src/moderation/decision-page');
 const { ReporterStatusCurrent } = await import('../src/moderation/reporter-status-view');
-const { Route: boardRoute } = await import('../src/routes/boards/$id_.moderation');
+const { Route: boardRoute } = await import('../src/routes/audiences/$id_.moderation');
 const { Route: decisionRoute } = await import('../src/routes/moderation/decisions.$id');
 const { Route: reporterRoute } = await import('../src/routes/moderation/reports.$id');
 const { prepareModerationReportRead } = await import('../src/moderation/reports-read');

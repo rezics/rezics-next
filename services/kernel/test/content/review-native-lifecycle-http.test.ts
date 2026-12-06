@@ -273,7 +273,7 @@ test('Ratings and reviews: native vote citations remain immutable through review
   });
   expect(JSON.stringify(deletedThread.value)).not.toContain('Original cited review review body.');
   expectStatus(await f.call('GET', `/v1/posts/${original.postId}/revisions/${original.revisionId}`), 404);
-  expectStatus(await f.call('GET', `/v1/boards/${f.boardId}`), 200);
+  expectStatus(await f.call('GET', `/v1/audiences/${f.boardId}`), 200);
 
   const replacement = await createReview(f, f.author, originalSubject, 'Replacement cited review', changedVote);
   const beforeConflictRestore = await snapshot(f, f.author, originalSubject);

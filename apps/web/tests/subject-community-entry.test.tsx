@@ -46,6 +46,6 @@ test('hydrated Subject creation follows native entry.current Board, not a card b
   expect(html).toContain('data-slot="community-entry-start"');
   expect(html).toContain(m.subject_community_review());
   expect(html).toContain(entry.board.id);
-  expect(html).not.toContain(`/boards/${thread.boardId}/new`);
+  expect(html).not.toContain(`/audiences/${thread.boardId}/new`);
   expect(html).not.toContain('data-slot="create-thread"');
 });

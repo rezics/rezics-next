@@ -800,7 +800,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       const boardResponse = await checked('Growth board creation', {
         actor: owner,
         method: 'POST',
-        path: `/v1/realms/${realm.realmId}/boards`,
+        path: `/v1/realms/${realm.realmId}/audiences`,
         key: nextKey(),
         body: { conceptId: concept.id, title: 'Growth probe board', visibility: 'published' },
       });
@@ -836,7 +836,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       const initialPage = await request({
         actor: member,
         method: 'GET',
-        path: `/v1/boards/${boardId}/threads?sort=hot&limit=2`,
+        path: `/v1/audiences/${boardId}/threads?sort=hot&limit=2`,
       });
       if (initialPage.status !== 200) return fixtureError('Growth hot probe read', initialPage);
       const threadIds = (

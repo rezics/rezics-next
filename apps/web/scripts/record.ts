@@ -293,8 +293,9 @@ async function seedThread(
     { partition: partitionOf(route) },
     async (tx: { query: (sql: string, values: readonly unknown[]) => Promise<unknown> }) => {
       await tx.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at)
-       VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6,$7)`,
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
+       VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6,$7,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
         [route, threadId, input.accountId, boardId, title, opening.post, at],
       );
       for (const [index, post] of posts.entries()) {
@@ -473,9 +474,9 @@ async function recordBoardRealm(input: {
   });
   const recorded = new Map<string, JsonObject>();
   for (const [name, path] of [
-    ['board-realm', `/v1/boards/${boardId}`],
+    ['board-realm', `/v1/audiences/${boardId}`],
     ['board-realm-realm', `/v1/realms/${realmId}`],
-    ['board-realm-threads', `/v1/boards/${boardId}/threads`],
+    ['board-realm-threads', `/v1/audiences/${boardId}/threads`],
     ['board-realm-thread', `/v1/threads/${threadId}`],
     ['board-realm-thread-posts', `/v1/threads/${threadId}/posts`],
   ] as const)
@@ -1581,8 +1582,8 @@ async function main(): Promise<void> {
     if (recorded.get('missing-subject-page')?.code !== 'not_found')
       throw new Error(`missing-subject-page is not not_found: ${JSON.stringify(recorded.get('missing-subject-page'))}`);
   }
-  await expectStatus('board', `/v1/boards/${boardId}`, 200);
-  await expectStatus('board-threads', `/v1/boards/${boardId}/threads`, 200);
+  await expectStatus('board', `/v1/audiences/${boardId}`, 200);
+  await expectStatus('board-threads', `/v1/audiences/${boardId}/threads`, 200);
   await expectStatus('thread', `/v1/threads/${threadId}`, 200);
   await expectStatus('thread-posts', `/v1/threads/${threadId}/posts`, 200);
 

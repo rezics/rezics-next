@@ -31,17 +31,17 @@ const boardOperationChecks = [
     'board pages under newest, oldest, active and hot, with their disclosure passes, stay within the written bound as threads, boards and hidden candidates grow',
   ],
   [
-    'Board newest HTTP query and disclosure (`routes.ts:/v1/boards/:id/threads`)',
+    'Board newest HTTP query and disclosure (`routes.ts:/v1/audiences/:id/threads`)',
     'test/content/boards-http.test.ts',
     'checkGrowth proves the declared three-scale machine-independent bound',
   ],
   [
-    'Board hot HTTP page (`routes.ts:/v1/boards/:id/threads?sort=hot`)',
+    'Board hot HTTP page (`routes.ts:/v1/audiences/:id/threads?sort=hot`)',
     'test/content/board-hot-http.test.ts',
     'the hot page stays within its bound as boards and threads grow',
   ],
   [
-    'Board active HTTP page (`routes.ts:/v1/boards/:id/threads?sort=active`)',
+    'Board active HTTP page (`routes.ts:/v1/audiences/:id/threads?sort=active`)',
     'test/content/board-ranking.test.ts',
     'active board pages keep constant cost as boards and threads grow',
   ],
@@ -66,7 +66,7 @@ const boardOperationChecks = [
     'Realm board keyset listing stays bounded as other Realms add boards',
   ],
   [
-    'Protected Realm thread page (`routes.ts:/v1/boards/:id/threads`)',
+    'Protected Realm thread page (`routes.ts:/v1/audiences/:id/threads`)',
     'test/content/realm-boards.test.ts',
     'a settled protected Realm member reads its boards, threads and posts',
   ],

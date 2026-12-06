@@ -122,7 +122,7 @@ test('native parent and isolated worker retain current board sale authority and 
     200,
   );
   const board = await value<{ board: { id: string } }>(
-    call(author.bearer, `/v1/realms/${realmId}/boards`, 'POST', {
+    call(author.bearer, `/v1/realms/${realmId}/audiences`, 'POST', {
       conceptId: concept.subject.id,
       title: 'Protected authority board',
       visibility: 'protected',
@@ -195,10 +195,10 @@ test('native parent and isolated worker retain current board sale authority and 
     valid: '(,)',
   };
   async function readable(status: number) {
-    const parent = await call(reader.bearer, `/v1/boards/${boardId}`);
+    const parent = await call(reader.bearer, `/v1/audiences/${boardId}`);
     const isolated = await child.send({
       kind: 'http',
-      url: `https://content.test/v1/boards/${boardId}`,
+      url: `https://content.test/v1/audiences/${boardId}`,
       method: 'GET',
       headers: [['authorization', `Bearer ${reader.bearer}`]],
     });
@@ -211,10 +211,10 @@ test('native parent and isolated worker retain current board sale authority and 
   await readable(404);
   await value(call(grantor.bearer, '/v1/grants', 'POST', grant), 201);
   await readable(200);
-  const anonymous = await app.handle(new Request(`https://content.test/v1/boards/${boardId}`));
+  const anonymous = await app.handle(new Request(`https://content.test/v1/audiences/${boardId}`));
   const anonymousChild = await child.send({
     kind: 'http',
-    url: `https://content.test/v1/boards/${boardId}`,
+    url: `https://content.test/v1/audiences/${boardId}`,
     method: 'GET',
     headers: [],
   });
@@ -277,10 +277,10 @@ test('native parent and isolated worker retain current board sale authority and 
     ),
   ).toBe(true);
   await system.nativeAuth.internal.revokeSessions(reader.actor.accountId);
-  const revoked = await call(reader.bearer, `/v1/boards/${boardId}`);
+  const revoked = await call(reader.bearer, `/v1/audiences/${boardId}`);
   const revokedChild = await child.send({
     kind: 'http',
-    url: `https://content.test/v1/boards/${boardId}`,
+    url: `https://content.test/v1/audiences/${boardId}`,
     method: 'GET',
     headers: [['authorization', `Bearer ${reader.bearer}`]],
   });

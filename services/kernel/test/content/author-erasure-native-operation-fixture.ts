@@ -177,7 +177,7 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
     await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, author, 200, 'PUT', {
       'if-match': JSON.stringify(realm.headRevisionId),
     });
-    const { board } = await command(`/v1/realms/${realm.realmId}/boards`, {
+    const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
       conceptId: concept.id,
       title: 'Native author erasure',
       visibility: 'published',

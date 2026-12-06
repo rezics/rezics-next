@@ -808,7 +808,7 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
   const sorts: Record<string, Json> = {};
   for (const sort of ['hot', 'active', 'newest'] as const) {
     const page = requireStatus(
-      await kernel(stack, 'GET', `/v1/boards/${community.boardId}/threads`, { query: { sort, limit: '20' } }),
+      await kernel(stack, 'GET', `/v1/audiences/${community.boardId}/threads`, { query: { sort, limit: '20' } }),
       `${sort} board page`,
     );
     const threads = Array.isArray(page.threads) ? (page.threads as Json[]) : [];
@@ -925,18 +925,18 @@ async function walkRealmsAndSpaces(context: WalkContext): Promise<Json> {
     bearer: member.bearer,
   });
   const slowMode = requireStatus(
-    await kernel(stack, 'PUT', `/v1/boards/${community.boardId}/slowMode`, {
+    await kernel(stack, 'PUT', `/v1/audiences/${community.boardId}/slowMode`, {
       bearer: developer.bearer,
       body: { intervalSeconds: 5 },
     }),
     'slow mode',
   );
   const slowRead = requireStatus(
-    await kernel(stack, 'GET', `/v1/boards/${community.boardId}/slowMode`, { bearer: member.bearer }),
+    await kernel(stack, 'GET', `/v1/audiences/${community.boardId}/slowMode`, { bearer: member.bearer }),
     'slow mode read',
   );
   if (slowRead.intervalSeconds !== 5) throw new Error(`slow mode interval ${String(slowRead.intervalSeconds)}`);
-  await kernel(stack, 'PUT', `/v1/boards/${community.boardId}/slowMode`, {
+  await kernel(stack, 'PUT', `/v1/audiences/${community.boardId}/slowMode`, {
     bearer: developer.bearer,
     body: { intervalSeconds: 0 },
   });
@@ -1371,7 +1371,7 @@ async function walkHomeDiscovery(context: WalkContext): Promise<Json> {
   if (!html.includes('<main')) throw new Error('Home omitted main');
   const discovery = await kernel(stack, 'GET', '/v1/realms/discovery', { query: { sort: 'trending', limit: '20' } });
   const boardPage = requireStatus(
-    await kernel(stack, 'GET', `/v1/boards/${showcase.boardId}/page`),
+    await kernel(stack, 'GET', `/v1/audiences/${showcase.boardId}/page`),
     'seeded board opening',
   );
   const thread = requireStatus(
@@ -1432,12 +1432,12 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
   });
   if (suspendedThread.status === 201)
     throw new Error('suspended account published a thread; correct result is 401 or 403');
-  const protectedAnonymous = await kernel(stack, 'GET', `/v1/boards/${protectedBoardId}/threads`);
-  const protectedOutsider = await kernel(stack, 'GET', `/v1/boards/${protectedBoardId}/threads`, {
+  const protectedAnonymous = await kernel(stack, 'GET', `/v1/audiences/${protectedBoardId}/threads`);
+  const protectedOutsider = await kernel(stack, 'GET', `/v1/audiences/${protectedBoardId}/threads`, {
     bearer: outsider.bearer,
   });
   if (member.accountId) await grantBoardRead(stack, developer, protectedBoardId, member.accountId);
-  const protectedMember = await kernel(stack, 'GET', `/v1/boards/${protectedBoardId}/threads`, {
+  const protectedMember = await kernel(stack, 'GET', `/v1/audiences/${protectedBoardId}/threads`, {
     bearer: member.bearer,
   });
   const publishedAnonymous = requireStatus(
@@ -1519,7 +1519,7 @@ async function walkBoardPaging(context: WalkContext): Promise<Json> {
   const sorts: Record<string, Json> = {};
   for (const sort of ['hot', 'active', 'newest'] as const) {
     const page = requireStatus(
-      await kernel(stack, 'GET', `/v1/boards/${community.boardId}/threads`, { query: { sort, limit: '20' } }),
+      await kernel(stack, 'GET', `/v1/audiences/${community.boardId}/threads`, { query: { sort, limit: '20' } }),
       `${sort} board page`,
     );
     const threads = Array.isArray(page.threads) ? (page.threads as Json[]) : [];
@@ -1604,7 +1604,7 @@ async function walkLateRevocation(context: WalkContext): Promise<Json> {
     'late-revocation baseline revision',
   );
   requireStatus(
-    await kernel(stack, 'POST', `/v1/boards/${boardId}:takeDown`, {
+    await kernel(stack, 'POST', `/v1/audiences/${boardId}:takeDown`, {
       bearer: developer.bearer,
       body: { reason: 'Content walk late Board revocation' },
     }),
@@ -1621,7 +1621,7 @@ async function walkLateRevocation(context: WalkContext): Promise<Json> {
     throw new Error(`taken-down board revision HTTP ${afterRevision.status}; correct result is 404 with no item`);
   const pages: Record<string, Json> = {};
   for (const sort of ['hot', 'active', 'newest'] as const) {
-    const page = await kernel(stack, 'GET', `/v1/boards/${boardId}/threads`, { query: { sort, limit: '20' } });
+    const page = await kernel(stack, 'GET', `/v1/audiences/${boardId}/threads`, { query: { sort, limit: '20' } });
     if (page.status === 200 && pageContains(page.value, created.threadId))
       throw new Error(`${sort} page disclosed the revoked thread`);
     pages[sort] = { status: page.status, disclosed: pageContains(page.value, created.threadId) };
@@ -1871,7 +1871,7 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
     );
     await signInThroughIssuer(signed, context.stack, context.member.email, context.member.password);
     await signed.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
-    const composer = `${context.stack.web}/en/boards/${context.community.boardId}/new?subject=${encodeURIComponent(context.showcase.workId)}&returnTo=${encodeURIComponent(`/en/subjects/${context.showcase.workId}`)}`;
+    const composer = `${context.stack.web}/en/audiences/${context.community.boardId}/new?subject=${encodeURIComponent(context.showcase.workId)}&returnTo=${encodeURIComponent(`/en/subjects/${context.showcase.workId}`)}`;
     const compose = await signed.goto(composer, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await signed.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
     const heading = await signed.locator('h1').first().textContent();

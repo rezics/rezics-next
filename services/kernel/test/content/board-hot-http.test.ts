@@ -56,7 +56,7 @@ type ListedPage = {
 type RankSort = 'hot' | 'active';
 
 function listing(boardId: string, values: Record<string, string> = {}): string {
-  return `/v1/boards/${boardId}/threads?${new URLSearchParams(values)}`;
+  return `/v1/audiences/${boardId}/threads?${new URLSearchParams(values)}`;
 }
 
 async function get(urlPath: string): Promise<{ response: Response; body: ListedPage }> {
@@ -87,8 +87,9 @@ async function createSourceThread(boardId: string, createdAt: string): Promise<{
     await tx.query(
       `INSERT INTO content.thread
         (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-         recorded_transaction_id, first_post_id, created_at)
-       VALUES ($1, $2, $3, $4, 'Hot thread', 'published', 1, $5, $6, $7)`,
+         recorded_transaction_id, first_post_id, created_at, publication_place_id, publication_audience_id)
+       VALUES ($1, $2, $3, $4, 'Hot thread', 'published', 1, $5, $6, $7,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [sourceRoute, threadId, authorId, boardId, context.transactionId, itemId, createdAt],
     );
     await tx.query(
@@ -247,7 +248,7 @@ async function rankedBoard(): Promise<string> {
 }
 
 test.serial(
-  'GET /v1/boards/{id}/threads?sort=hot lists by hot rank and sort=active by active rank, each with a keyset cursor bound to its sort',
+  'GET /v1/audiences/{id}/threads?sort=hot lists by hot rank and sort=active by active rank, each with a keyset cursor bound to its sort',
   async () => {
     const boardId = await rankedBoard();
     const hot = await keyset(boardId, 'hot');
@@ -271,7 +272,7 @@ test.serial(
 test.serial(
   'active and hot responses declare rankRefreshedAt, and every item passes the final disclosure check',
   async () => {
-    const operation = openApiDocument(kernel).paths['/v1/boards/{id}/threads']?.get;
+    const operation = openApiDocument(kernel).paths['/v1/audiences/{id}/threads']?.get;
     expect(operation?.operationId).toBe('board_threads.list');
     expect(operation?.['x-exposure']).toBe('public');
     expect(operation?.['x-action']).toBe('thread:read');

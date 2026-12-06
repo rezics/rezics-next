@@ -116,7 +116,7 @@ async function createBoard(driver: CommunityDriver, fixture: Fixture, realmId: s
     driver,
     actor,
     'POST',
-    `/v1/realms/${realmId}/boards`,
+    `/v1/realms/${realmId}/audiences`,
     { conceptId: conceptResponse.value!.subject.id, title: 'Erasure notices', visibility: 'published' },
     undefined,
     [201],

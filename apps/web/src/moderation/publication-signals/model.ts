@@ -82,7 +82,7 @@ export function boardPublicationSignalsHref(
   cursor?: string,
   state: PublicationSignalState = 'pending',
 ): string {
-  const path = `/boards/${encodeURIComponent(boardId)}/moderation/signals`;
+  const path = `/audiences/${encodeURIComponent(boardId)}/moderation/signals`;
   const search = new URLSearchParams();
   if (state !== 'pending') search.set('state', state);
   if (cursor) search.set('cursor', cursor);

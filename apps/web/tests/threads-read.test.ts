@@ -7,7 +7,7 @@ import { loadBoardPageWithAuthors, loadThreadPageWithAuthors } from '../src/iden
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { threadHref } from '../src/threads/thread-href';
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type Data<F extends (...args: never[]) => unknown> = NonNullable<
   Awaited<ReturnType<F>> extends { data: infer D } ? D : never
@@ -155,7 +155,7 @@ test('a protected board page uses the member credential for its single opening r
     boards: () => ({
       page: {
         get: async (options?: { query?: Record<string, string>; headers?: { authorization?: string } }) => {
-          reads.push({ path: '/v1/boards/member/page', authorization: options?.headers?.authorization });
+          reads.push({ path: '/v1/audiences/member/page', authorization: options?.headers?.authorization });
           expect(options?.query).toEqual({ sort: 'active' });
           return { data: boardPage([memberThread as ThreadRead['thread']], null, { ...board.board, realmId }) };
         },
@@ -168,7 +168,7 @@ test('a protected board page uses the member credential for its single opening r
   expect(page.board).toMatchObject({ id: id(1), realmId });
   expect(page.threads.threads).toEqual([memberThread]);
   expect(page.authors?.[id(90)]).toMatchObject({ state: 'available', id: id(90), displayName: 'Reader' });
-  expect(reads).toEqual([{ path: '/v1/boards/member/page', authorization }]);
+  expect(reads).toEqual([{ path: '/v1/audiences/member/page', authorization }]);
 });
 
 test('the Board reader retains per-card count, freshness, and action witnesses without enriching the page', async () => {
@@ -217,7 +217,7 @@ test('a board page preserves kernel order and follows the emitted cursor', async
     boards: () => ({
       page: {
         get: async (options?: { query?: Record<string, string> }) => {
-          requests.push({ path: `/v1/boards/${id(1)}/page`, ...(options?.query ? { query: options.query } : {}) });
+          requests.push({ path: `/v1/audiences/${id(1)}/page`, ...(options?.query ? { query: options.query } : {}) });
           const pages = [boardPage([first.thread, second.thread], pageCursor), boardPage([last.thread])];
           return { data: pages[pageNumber++] };
         },
@@ -237,8 +237,8 @@ test('a board page preserves kernel order and follows the emitted cursor', async
   expect(secondPage.threads.threads.map((value) => value.title)).toEqual(['Last reading']);
   expect(secondPage.threads.next).toBeNull();
   expect(requests).toEqual([
-    { path: `/v1/boards/${id(1)}/page`, query: { sort: 'new' } },
-    { path: `/v1/boards/${id(1)}/page`, query: { cursor: pageCursor, sort: 'new' } },
+    { path: `/v1/audiences/${id(1)}/page`, query: { sort: 'new' } },
+    { path: `/v1/audiences/${id(1)}/page`, query: { cursor: pageCursor, sort: 'new' } },
   ]);
 });
 

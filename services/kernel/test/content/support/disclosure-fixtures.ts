@@ -216,8 +216,9 @@ export async function seedDisclosureDistractors(
     await client.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-          recorded_transaction_id, first_post_id, availability)
-       SELECT $1, thread_id, $2, $3, 'Unrelated disclosure', 'published', 1, transaction_id, post_id, 'available'
+          recorded_transaction_id, first_post_id, availability, publication_place_id, publication_audience_id)
+       SELECT $1, thread_id, $2, $3, 'Unrelated disclosure', 'published', 1, transaction_id, post_id, 'available',
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3
        FROM unnest($4::uuid[], $5::uuid[], $6::uuid[]) AS row(thread_id, post_id, transaction_id)`,
       [route, authorId, distractorBoardId, threadIds, postIds, transactionIds],
     );

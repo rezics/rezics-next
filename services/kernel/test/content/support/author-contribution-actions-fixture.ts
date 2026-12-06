@@ -18,7 +18,7 @@ export async function createAuthorContributionActionsFixture() {
       200,
     );
     const discussionBoard = (
-      await f.checked('POST', '/v1/boards', {
+      await f.checked('POST', '/v1/audiences', {
         bearer: f.author.bearer,
         body: {
           conceptId: f.boardConceptId,

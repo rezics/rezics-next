@@ -126,7 +126,7 @@ test("a suspended account's earlier bearer reads nothing while anonymous reads a
     `/v1/posts/${post.id}/revisions`,
     `/v1/threads/${thread.id}/posts`,
   ];
-  const boardPaths = [`/v1/boards/${board.id}`, `/v1/boards/${board.id}/threads?limit=2`];
+  const boardPaths = [`/v1/audiences/${board.id}`, `/v1/audiences/${board.id}/threads?limit=2`];
   const publicBefore = await evidence();
   for (const persona of personas) {
     if (persona === 'suspended') {
@@ -395,7 +395,7 @@ async function page(
 ): Promise<Page> {
   const query = new URLSearchParams({ limit: '2', sort });
   if (cursor !== undefined) query.set('cursor', cursor);
-  return json(persona, `/v1/boards/${board.id}/threads?${query}`) as Promise<Page>;
+  return json(persona, `/v1/audiences/${board.id}/threads?${query}`) as Promise<Page>;
 }
 
 function order(items: WalkItem[], sort: 'newest' | 'active', at: number) {
@@ -460,10 +460,10 @@ test('author and moderator walk board pages with their own cursors without repea
       ['moderator', first.author.next!],
     ] as const) {
       const query = new URLSearchParams({ limit: '2', sort, cursor: foreign });
-      await failure(await read(persona, `/v1/boards/${board.id}/threads?${query}`), 'invalid_request');
+      await failure(await read(persona, `/v1/audiences/${board.id}/threads?${query}`), 'invalid_request');
       const tampered = `${foreign.slice(0, Math.floor(foreign.length / 2))}${foreign[Math.floor(foreign.length / 2)] === 'A' ? 'B' : 'A'}${foreign.slice(Math.floor(foreign.length / 2) + 1)}`;
       query.set('cursor', tampered);
-      await failure(await read(persona, `/v1/boards/${board.id}/threads?${query}`), 'invalid_request');
+      await failure(await read(persona, `/v1/audiences/${board.id}/threads?${query}`), 'invalid_request');
     }
     expect(await evidence()).toEqual(beforeBadCursors);
     const revoked = expectedInitial[3]!;

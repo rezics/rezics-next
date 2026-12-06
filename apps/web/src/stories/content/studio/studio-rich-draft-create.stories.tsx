@@ -60,7 +60,7 @@ function fixture(scenario: Scenario, generation: number) {
           mediaIds: command.mediaIds,
           savedAt: '2026-11-14T07:00:00Z',
         },
-        native: { threadId: id(3), boardId: command.boardId, licence: command.licence, subjectIds: command.subjectIds },
+        native: { threadId: id(3), boardId: command.audienceId ?? command.placeId, licence: command.licence, subjectIds: command.subjectIds },
         visibility: 'draft',
         permissions: { edit: true, publish: true },
       };

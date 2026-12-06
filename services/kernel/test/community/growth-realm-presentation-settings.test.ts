@@ -158,7 +158,7 @@ for (const axis of axes)
           expect(revision.rows).toEqual([{ predecessor: command.predecessor, presentation: body.presentation }]);
         }
         if (['adopt', 'replay', 'stale', 'hidden', 'revoked-replay'].includes(branch)) {
-          const board = await f.call('GET', `/v1/boards/${s.boardId}`);
+          const board = await f.call('GET', `/v1/audiences/${s.boardId}`);
           expect(board.response.status, board.text).toBe(200);
           if (branch === 'hidden') {
             expect(board.value.board.community.rules).toEqual({ state: 'none', value: null });

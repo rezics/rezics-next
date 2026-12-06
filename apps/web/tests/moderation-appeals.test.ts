@@ -143,7 +143,7 @@ test('installed appeal HTTP statuses preserve closed, stale and unavailable outc
       'Bearer reviewer',
       id(900),
     );
-    expect(requested?.url).toContain('/v1/boards/' + id(1) + '/appeals');
+    expect(requested?.url).toContain('/v1/audiences/' + id(1) + '/appeals');
     expect(new URL(requested!.url).searchParams.get('cursor')).toBe('opaque+failed/page==');
     expect(page.state).toBe(expected);
     expect(page.appeals.length).toBe(0);
@@ -225,7 +225,7 @@ test('pending appeals offer resolution only when the viewer can resolve and is n
 
 test('the appeals tab is addressable and keeps reports as the default tab', async () => {
   const reportsPage = await Bun.file(new URL('../src/moderation/reports-page.tsx', import.meta.url)).text();
-  const route = await Bun.file(new URL('../src/routes/boards/$id_.moderation.tsx', import.meta.url)).text();
+  const route = await Bun.file(new URL('../src/routes/audiences/$id_.moderation.tsx', import.meta.url)).text();
   const markup = renderToStaticMarkup(createElement(ModerationAppealsView, { appeals: [], targets: [], next: null }));
   expect(markup).toContain('aria-current="page"');
   expect(markup).toContain('href="?"');
@@ -340,7 +340,7 @@ test('The default private Appeals route recovers bounded reads and retires priva
   const { moderationAppealInput, appealPageIsCurrent, createAppealReadLifetime, prepareModerationAppealRead } =
     await import('../src/moderation/appeals-read-model');
   const { m } = await import('../src/paraglide/messages.js');
-  const route = await Bun.file(new URL('../src/routes/boards/$id_.moderation.tsx', import.meta.url)).text();
+  const route = await Bun.file(new URL('../src/routes/audiences/$id_.moderation.tsx', import.meta.url)).text();
   expect(route).toContain('<ModerationAppealsPage');
   expect(route).toContain('moderationAppealInput(params.id, deps)');
   // Abort admission moved to the shared original-observation preparation, before and after read.
@@ -371,7 +371,7 @@ test('The default private Appeals route recovers bounded reads and retires priva
         expect(request.cache).toBe('no-store');
         if (path === `/v1/posts/${id(50)}`)
           return Response.json({ code: 'not_found', detail: 'NEVER DISCLOSE TARGET' }, { status: 404 });
-        expect([`/v1/boards/${id(1)}/appeals`, `/v1/threads/${id(2)}/appeals`]).toContain(path);
+        expect([`/v1/audiences/${id(1)}/appeals`, `/v1/threads/${id(2)}/appeals`]).toContain(path);
         if (gate) await gate;
         if (mode === 'unavailable')
           return Response.json({ code: 'dependency_unavailable', detail: 'NEVER DISCLOSE' }, { status: 503 });
@@ -475,7 +475,7 @@ test('The default private Appeals route recovers bounded reads and retires priva
   expect(failed.appeals).toEqual([]);
   expect(failed.targets).toEqual([]);
   expect(failed.next).toBeNull();
-  const window = new Window({ url: 'https://site.test/en/boards/moderation?tab=appeals' });
+  const window = new Window({ url: 'https://site.test/en/audiences/moderation?tab=appeals' });
   const globals = {
     window,
     document: window.document,

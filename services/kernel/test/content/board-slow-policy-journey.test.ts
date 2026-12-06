@@ -12,7 +12,7 @@ type ActorName = 'author' | 'other' | 'moderator';
 let f: Awaited<ReturnType<typeof postPublicationFixture>>;
 let threads: Awaited<ReturnType<typeof f.thread>>[];
 
-const path = () => `/v1/boards/${f.board.id}/slowMode`;
+const path = () => `/v1/audiences/${f.board.id}/slowMode`;
 const key = () => crypto.randomUUID();
 
 async function call(

@@ -154,11 +154,11 @@ const kernel = Bun.serve({
       recordKernelCall(request, url);
       return Response.json(homeFeed(homeSize, Number(url.searchParams.get('limit'))));
     }
-    if (request.method === 'GET' && url.pathname === `/v1/boards/${boardId}`) {
+    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}`) {
       recordKernelCall(request, url);
       return Response.json({ board });
     }
-    if (request.method === 'GET' && url.pathname === `/v1/boards/${boardId}/page`) {
+    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}/page`) {
       recordKernelCall(request, url);
       return Response.json({
         ...opening,
@@ -311,10 +311,10 @@ test('board page stays within its bound as s grows', async () => {
     boardSize = s;
     kernelCalls.length = 0;
     authCalls.length = 0;
-    const response = await fetch(`${origin}/en/boards/${boardId}`);
+    const response = await fetch(`${origin}/en/audiences/${boardId}`);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain(`>Discussion ${Math.min(s, 20) - 1}</`);
-    expect(kernelCalls).toEqual([`GET /v1/boards/${boardId}/page?sort=active`]);
+    expect(kernelCalls).toEqual([`GET /v1/audiences/${boardId}/page?sort=active`]);
     expect(authCalls).toEqual([]);
   }
 }, 300_000);
@@ -324,7 +324,7 @@ test('thread page stays within its bound as s grows', async () => {
     postSize = s;
     threadId = contentId(801 + s);
     const path = `${origin}/en${threadHref({ id: threadId, title: threadTitle })}`;
-    const reading = [`GET /v1/threads/${threadId}/reading-page`, `GET /v1/boards/${boardId}`];
+    const reading = [`GET /v1/threads/${threadId}/reading-page`, `GET /v1/audiences/${boardId}`];
     for (const expected of [[`GET /v1/threads/${threadId}`, ...reading], reading]) {
       kernelCalls.length = 0;
       authCalls.length = 0;

@@ -50,7 +50,7 @@ export async function loadBoardDiscussionSearch(
   data: ReturnType<typeof validateSearchInput>,
   signal: AbortSignal,
 ): Promise<BoardDiscussionSearchResult> {
-  const resource = client.boards({ id: data.id });
+  const resource = client.audiences({ id: data.id });
   const fetch = { credentials: 'omit', cache: 'no-store', signal } as const;
   const boardRead = await resource.get({ fetch });
   if (boardRead.status === 403 || boardRead.status === 404) throw notFound();

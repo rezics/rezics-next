@@ -69,7 +69,7 @@ test('Appeals Next preserves forms on Reports metadata and Stay, focuses admitte
     ...startServer,
     ...bridge,
     getRequest: () =>
-      new Request('https://site.test/en/boards/moderation?tab=appeals', {
+      new Request('https://site.test/en/audiences/moderation?tab=appeals', {
         headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
       }),
   }));
@@ -79,7 +79,7 @@ test('Appeals Next preserves forms on Reports metadata and Stay, focuses admitte
   const { sessionQuery, useSession } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const browserSession: ReturnType<typeof useSession> = originalSession;
-  const window = new Window({ url: 'https://site.test/en/boards/moderation?tab=appeals' });
+  const window = new Window({ url: 'https://site.test/en/audiences/moderation?tab=appeals' });
   const globals = {
     window,
     document: window.document,
@@ -135,7 +135,7 @@ test('Appeals Next preserves forms on Reports metadata and Stay, focuses admitte
       const path = new URL(request.url).pathname;
       if (path === `/v1/posts/${targetId}`)
         return Response.json({ code: 'not_found', detail: 'NEVER DISCLOSE TARGET' }, { status: 404 });
-      expect(path).toBe(`/v1/boards/${input.boardId}/appeals`);
+      expect(path).toBe(`/v1/audiences/${input.boardId}/appeals`);
       expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
         limit: '20',
         ...(expectedCursor ? { cursor: expectedCursor } : {}),
@@ -170,17 +170,17 @@ test('Appeals Next preserves forms on Reports metadata and Stay, focuses admitte
     expect(unavailable.state).toBe('unavailable');
     const { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvider } =
       await import('@tanstack/react-router');
-    const { Route } = await import('../src/routes/boards/$id_.moderation');
+    const { Route } = await import('../src/routes/audiences/$id_.moderation');
     const { default: userEvent } = await import(
       Bun.resolveSync('@testing-library/user-event', dirname(Bun.resolveSync('storybook/test', import.meta.dir)))
     );
     const user = userEvent.setup({ document: window.document });
     const parent = createRootRoute({ component: Outlet });
-    const route = Route.update({ getParentRoute: () => parent, path: '/boards/$id/moderation' } as never);
+    const route = Route.update({ getParentRoute: () => parent, path: '/audiences/$id/moderation' } as never);
     const router = createRouter({
       routeTree: parent.addChildren([route]),
       context: { queryClient: cache },
-      history: createMemoryHistory({ initialEntries: [`/boards/${input.boardId}/moderation?tab=appeals`] }),
+      history: createMemoryHistory({ initialEntries: [`/audiences/${input.boardId}/moderation?tab=appeals`] }),
     });
     host.tabIndex = -1;
     const stopShellFocus = router.subscribe('onResolved', () => host.focus());
@@ -206,7 +206,7 @@ test('Appeals Next preserves forms on Reports metadata and Stay, focuses admitte
     const readsBeforeMetadata = calls.length;
     await act(async () =>
       router.navigate({
-        to: '/boards/$id/moderation',
+        to: '/audiences/$id/moderation',
         params: { id: input.boardId },
         search: { tab: 'appeals', order: 'oldest', status: 'resolved', targetKind: 'thread' },
       }),
@@ -237,7 +237,7 @@ test('Appeals Next preserves forms on Reports metadata and Stay, focuses admitte
     queueNext = 'failure';
     expectedCursor = undefined;
     await act(async () =>
-      router.navigate({ to: '/boards/$id/moderation', params: { id: input.boardId }, search: { tab: 'appeals' } }),
+      router.navigate({ to: '/audiences/$id/moderation', params: { id: input.boardId }, search: { tab: 'appeals' } }),
     );
     expect(document.activeElement).toBe(host);
     mode = 'unavailable';

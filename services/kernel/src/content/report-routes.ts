@@ -349,7 +349,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
     response: { 200: withHeaders(strictContentSchema(ReportPageResponseSchema), privateHeaders()), ...readFailures() },
   };
   const board = created.get(
-    '/v1/boards/:id/reports',
+    '/v1/audiences/:id/reports',
     {
       ...listOptions,
       detail: {

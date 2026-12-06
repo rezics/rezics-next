@@ -50,7 +50,7 @@ test.serial(
     expect(replay.value!.realm.headRevisionId).toBe(head);
     expect((await patch(target.realmId, initial.headRevisionId, { presentation })).response.status).toBe(412);
 
-    const board = await world.call('GET', `/v1/boards/${target.boardId}`);
+    const board = await world.call('GET', `/v1/audiences/${target.boardId}`);
     expect(board.response.status, board.text).toBe(200);
     expect(board.value!.board.realmId).toBe(target.realmId);
     const community = board.value!.board.community;
@@ -73,7 +73,7 @@ test.serial(
     });
     expect(edited.response.status, edited.text).toBe(200);
     expect(edited.value!.post.revisionId).not.toBe(pin.revisionId);
-    const after = await world.call('GET', `/v1/boards/${target.boardId}`);
+    const after = await world.call('GET', `/v1/audiences/${target.boardId}`);
     expect(after.response.status, after.text).toBe(200);
     expect(after.value!.board.community.rules.value.revisionId).toBe(pin.revisionId);
     expect(serializeDocument(after.value!.board.community.rules.value.body)).toBe(serializeDocument(original.body));
@@ -94,7 +94,7 @@ test.serial(
       name: 'Current Realm presentation',
       description: '',
     });
-    const list = await world.call('GET', `/v1/realms/${target.realmId}/boards`);
+    const list = await world.call('GET', `/v1/realms/${target.realmId}/audiences`);
     expect(list.response.status, list.text).toBe(200);
     expect(
       list.value!.items.find((item: { id: string }) => item.id === target.boardId).community.rules.value.revisionId,
@@ -144,7 +144,7 @@ test.serial(
       { bearer: world.governance.bearer, expectedStatus: 200 },
     );
     expect(hidden).toBeDefined();
-    const board = await world.call('GET', `/v1/boards/${target.boardId}`);
+    const board = await world.call('GET', `/v1/audiences/${target.boardId}`);
     expect(board.response.status, board.text).toBe(200);
     expect(board.value!.board.community.rules).toEqual({ state: 'none', value: null });
     expect(board.value!.board.community.avatar).toEqual({ state: 'none', value: null });
@@ -152,10 +152,10 @@ test.serial(
 
     const protectedRealm = await patch(target.realmId, head, { visibility: 'protected' });
     expect(protectedRealm.response.status, protectedRealm.text).toBe(200);
-    const lost = await world.call('GET', `/v1/boards/${target.boardId}`);
+    const lost = await world.call('GET', `/v1/audiences/${target.boardId}`);
     expect(lost.response.status, lost.text).toBe(404);
     expect(lost.text).not.toContain(target.realmId);
-    const owner = await world.call('GET', `/v1/boards/${target.boardId}`, { bearer: world.author.bearer });
+    const owner = await world.call('GET', `/v1/audiences/${target.boardId}`, { bearer: world.author.bearer });
     expect(owner.response.status, owner.text).toBe(200);
     expect(owner.value!.board.community).toMatchObject({
       realmId: target.realmId,

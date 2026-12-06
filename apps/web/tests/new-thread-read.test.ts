@@ -3,7 +3,7 @@ import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client';
 import { loadNewThreadPage } from '../src/threads/new-thread-read';
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type Board = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>['board'];
 const boardId = '00000000-0000-4000-8000-000000000001';
 const accessToken = 'current-server-session-secret';
@@ -45,7 +45,7 @@ function session(
     },
   } as unknown as SessionEnv;
   const request = (cookie = '__Host-rezics_session=' + 'a'.repeat(43)) =>
-    new Request(`https://site.test/en/boards/${boardId}/new`, { headers: { cookie } });
+    new Request(`https://site.test/en/audiences/${boardId}/new`, { headers: { cookie } });
   return { env, request, reads: () => reads };
 }
 
@@ -63,7 +63,7 @@ function transport(answer: () => Response | Promise<Response> = () => Response.j
 function expectBoardRead(calls: Request[]) {
   expect(calls).toHaveLength(1);
   expect(calls[0]!.method).toBe('GET');
-  expect(calls[0]!.url).toBe(`https://kernel.test/v1/boards/${boardId}`);
+  expect(calls[0]!.url).toBe(`https://kernel.test/v1/audiences/${boardId}`);
   expect(calls[0]!.headers.get('authorization')).toBe(`Bearer ${accessToken}`);
   expect(calls[0]!.body).toBeNull();
 }

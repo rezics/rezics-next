@@ -39,7 +39,7 @@ export type ReviewEntryVisit = {
   readonly target: ReviewEntryTarget;
   readonly ready: boolean;
   readonly connection: { owner: object | null; connected: boolean; sequence: number };
-  readonly pending: { realms: ReviewEntryReadTicket | null; boards: ReviewEntryReadTicket | null };
+  pending: ReviewEntryReadTicket | null;
   retired: boolean;
   readGeneration: number;
   navigationClaimed: boolean;
@@ -48,7 +48,6 @@ export type ReviewEntryVisit = {
 export type ReviewEntryReadTicket = {
   readonly visit: ReviewEntryVisit;
   readonly generation: number;
-  readonly kind: 'realms' | 'boards';
   readonly controller: AbortController;
 };
 
@@ -163,8 +162,7 @@ export function retireReviewEntryVisit(visit: ReviewEntryVisit) {
   if (visit.retired) return;
   visit.retired = true;
   visit.connection.connected = false;
-  if (visit.pending.realms) cancelReviewEntryRead(visit.pending.realms);
-  if (visit.pending.boards) cancelReviewEntryRead(visit.pending.boards);
+  if (visit.pending) cancelReviewEntryRead(visit.pending);
   visit.source.visits.delete(visit);
 }
 
@@ -179,7 +177,7 @@ function createVisit(client: QueryClient, source: SessionSource, target: ReviewE
     target,
     ready: readySession(target.session, snapshot),
     connection: { owner: null, connected: false, sequence: 0 },
-    pending: { realms: null, boards: null },
+    pending: null,
     retired: false,
     readGeneration: 0,
     navigationClaimed: false,
@@ -234,27 +232,23 @@ export function useWriteReviewVisit(target: ReviewEntryTarget): ReviewEntryVisit
   return visit;
 }
 
-export function beginReviewEntryRead(
-  visit: ReviewEntryVisit,
-  kind: ReviewEntryReadTicket['kind'],
-): ReviewEntryReadTicket | null {
-  if (!visit.ready || !reviewEntryVisitIsCurrent(visit) || visit.pending[kind]) return null;
+export function beginReviewEntryRead(visit: ReviewEntryVisit): ReviewEntryReadTicket | null {
+  if (!visit.ready || !reviewEntryVisitIsCurrent(visit) || visit.pending) return null;
   const ticket: ReviewEntryReadTicket = {
     visit,
     generation: ++visit.readGeneration,
-    kind,
     controller: new AbortController(),
   };
-  visit.pending[kind] = ticket;
+  visit.pending = ticket;
   return ticket;
 }
 
 export function reviewEntryReadIsCurrent(ticket: ReviewEntryReadTicket) {
-  return reviewEntryVisitIsCurrent(ticket.visit) && ticket.visit.pending[ticket.kind] === ticket;
+  return reviewEntryVisitIsCurrent(ticket.visit) && ticket.visit.pending === ticket;
 }
 
 export function finishReviewEntryRead(ticket: ReviewEntryReadTicket) {
-  if (ticket.visit.pending[ticket.kind] === ticket) ticket.visit.pending[ticket.kind] = null;
+  if (ticket.visit.pending === ticket) ticket.visit.pending = null;
 }
 
 export function cancelReviewEntryRead(ticket: ReviewEntryReadTicket) {
@@ -262,9 +256,10 @@ export function cancelReviewEntryRead(ticket: ReviewEntryReadTicket) {
   finishReviewEntryRead(ticket);
 }
 
-export function claimReviewEntryNavigation(ticket: ReviewEntryReadTicket) {
-  if (ticket.kind !== 'boards' || !reviewEntryReadIsCurrent(ticket) || ticket.visit.navigationClaimed) return false;
-  ticket.visit.navigationClaimed = true;
+export function claimReviewEntryNavigation(visit: ReviewEntryVisit) {
+  if (!reviewEntryVisitIsCurrent(visit) || visit.navigationClaimed) return false;
+  visit.navigationClaimed = true;
+  if (visit.pending) cancelReviewEntryRead(visit.pending);
   return true;
 }
 

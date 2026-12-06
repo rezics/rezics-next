@@ -128,12 +128,12 @@ const fake = Bun.serve({
     if (request.method !== 'GET') return json(problem, 404);
     if (url.pathname === '/v1/accounts')
       return json({ accounts: [{ id: author, handle: 'reader', displayName: null, state: 'active' }] });
-    const board = /^\/v1\/boards\/([^/]+)$/.exec(url.pathname);
+    const board = /^\/v1\/audiences\/([^/]+)$/.exec(url.pathname);
     if (board?.[1] && boards.has(board[1]))
       return json({
         board: { ...metadata, id: board[1], purpose: 'discussion', availability: 'available', ...boards.get(board[1]) },
       });
-    const boardThreads = /^\/v1\/boards\/([^/]+)\/threads$/.exec(url.pathname);
+    const boardThreads = /^\/v1\/audiences\/([^/]+)\/threads$/.exec(url.pathname);
     if (boardThreads?.[1] && boards.has(boardThreads[1])) {
       const own = [...threadBoards].filter(([, boardId]) => boardId === boardThreads[1]);
       return json({
@@ -238,13 +238,13 @@ test(
           expect(await context(page)).toEqual({
             links: [
               { text: realm, href: `/${locale}/realms/${realmId}` },
-              { text: 'Reading room', href: `/${locale}/boards/${realmBoardId}` },
+              { text: 'Reading room', href: `/${locale}/audiences/${realmBoardId}` },
             ],
             above: true,
             label,
           });
           expect(count(`/v1/realms/${realmId}`)).toBe(1);
-          expect(count(`/v1/boards/${realmBoardId}`)).toBe(1);
+          expect(count(`/v1/audiences/${realmBoardId}`)).toBe(1);
           expect(calls.filter((call) => call.path.startsWith('/v1/realms/'))).toHaveLength(1);
           expect(calls.find((call) => call.path === `/v1/realms/${realmId}`)?.language).toStartWith(locale);
           expect(await page.locator('main article > header h1').innerText()).toBe(titles.get(threadId));
@@ -265,14 +265,14 @@ test(
       ['zh-Hans', '读书俱乐部'],
     ] as const) {
       calls.length = 0;
-      const page = await open(`/${locale}/boards/${realmBoardId}`);
+      const page = await open(`/${locale}/audiences/${realmBoardId}`);
       try {
         const line = await context(page);
         expect(line.links).toEqual([{ text: realm, href: `/${locale}/realms/${realmId}` }]);
         expect(line.above).toBe(true);
         expect(await page.locator('main h1').innerText()).toBe('Reading room');
         expect(count(`/v1/realms/${realmId}`)).toBe(1);
-        expect(count(`/v1/boards/${realmBoardId}`)).toBe(1);
+        expect(count(`/v1/audiences/${realmBoardId}`)).toBe(1);
         expect(calls.filter((call) => call.path.startsWith('/v1/realms/'))).toHaveLength(1);
       } finally {
         await page.context().close();
@@ -287,7 +287,7 @@ test(
   async () => {
     // No Realm: no Realm read at all, and the thread page keeps only its board link.
     calls.length = 0;
-    let page = await open(`/en/boards/${plainBoardId}`);
+    let page = await open(`/en/audiences/${plainBoardId}`);
     try {
       expect((await context(page)).links).toEqual([]);
       expect(await page.locator('main h1').innerText()).toBe('Open floor');
@@ -296,7 +296,7 @@ test(
     }
     page = await open(`/en/threads/${plainThreadId}`);
     try {
-      expect((await context(page)).links).toEqual([{ text: 'Open floor', href: `/en/boards/${plainBoardId}` }]);
+      expect((await context(page)).links).toEqual([{ text: 'Open floor', href: `/en/audiences/${plainBoardId}` }]);
       expect(await page.locator('main h1').innerText()).toBe('A plain thread');
     } finally {
       await page.context().close();
@@ -304,7 +304,7 @@ test(
     expect(calls.filter((call) => call.path.startsWith('/v1/realms/'))).toHaveLength(0);
 
     // A Realm that cannot be read, by error or because it is gone, is left out of the line.
-    page = await open(`/en/boards/${brokenBoardId}`);
+    page = await open(`/en/audiences/${brokenBoardId}`);
     try {
       expect((await context(page)).links).toEqual([]);
       expect(await page.locator('main h1').innerText()).toBe('Back room');
@@ -312,7 +312,7 @@ test(
     } finally {
       await page.context().close();
     }
-    page = await open(`/en/boards/${missingBoardId}`);
+    page = await open(`/en/audiences/${missingBoardId}`);
     try {
       expect((await context(page)).links).toEqual([]);
       expect(await page.locator('main h1').innerText()).toBe('Side room');
@@ -321,7 +321,7 @@ test(
     }
     page = await open(`/en/threads/${brokenThreadId}`);
     try {
-      expect((await context(page)).links).toEqual([{ text: 'Back room', href: `/en/boards/${brokenBoardId}` }]);
+      expect((await context(page)).links).toEqual([{ text: 'Back room', href: `/en/audiences/${brokenBoardId}` }]);
       expect(await page.locator('main h1').innerText()).toBe('A thread beside a broken Realm');
       expect(await page.locator('main').innerText()).toContain('Contribution 1');
     } finally {

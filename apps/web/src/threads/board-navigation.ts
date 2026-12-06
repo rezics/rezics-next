@@ -51,7 +51,7 @@ export function boardRequestHref(locale: string, boardId: string, search: BoardS
   if (search.sort !== undefined) query.set('sort', search.sort);
   if (search.questionStatus !== undefined) query.set('questionStatus', search.questionStatus);
   if (search.returnTo !== undefined) query.set('returnTo', search.returnTo);
-  return `/${locale}/boards/${encodeURIComponent(boardId)}${query.size ? `?${query}` : ''}`;
+  return `/${locale}/audiences/${encodeURIComponent(boardId)}${query.size ? `?${query}` : ''}`;
 }
 
 export function boardRowAnchor(threadId: string, occurrence: BoardRowOccurrence): string {
@@ -73,7 +73,7 @@ export function admittedBoardReturn(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > addressLimit) return;
   const admitted = returnTarget(value, navigationOrigin);
   const url = new URL(admitted, navigationOrigin);
-  const match = /^\/([^/]+)\/boards\/([^/]+)$/.exec(url.pathname);
+  const match = /^\/([^/]+)\/audiences\/([^/]+)$/.exec(url.pathname);
   if (!match || !locales.some((locale) => locale === match[1]) || !validBoardPinId(match[2])) return;
   const keys = [...url.searchParams.keys()];
   if (
@@ -100,7 +100,7 @@ export function boardRowReturn(
   const url = new URL(href, navigationOrigin);
   const search = boardSearch(Object.fromEntries(url.searchParams), reading.locale);
   if (
-    url.pathname !== `/${reading.locale}/boards/${reading.boardId}` ||
+    url.pathname !== `/${reading.locale}/audiences/${reading.boardId}` ||
     search.query !== undefined ||
     search.questionStatus !== reading.questionStatus ||
     (search.sort ?? 'active') !== reading.sort ||
@@ -112,7 +112,7 @@ export function boardRowReturn(
 
 export function boardReturnMatches(href: string, boardId: string | undefined, locale: string): boolean {
   const admitted = admittedBoardReturn(href);
-  return !!admitted && new URL(admitted, navigationOrigin).pathname === `/${locale}/boards/${boardId}`;
+  return !!admitted && new URL(admitted, navigationOrigin).pathname === `/${locale}/audiences/${boardId}`;
 }
 
 export function boardPreparedSearch(navigation: BoardPreparedNavigation | undefined, locale: string): BoardSearch {

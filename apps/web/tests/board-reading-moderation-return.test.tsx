@@ -140,7 +140,7 @@ test('every installed sort keeps native ordinary order and a same-origin return 
     });
     expect(captured).toMatchObject({ boardId, sort, locale: 'en', cursor: continuationCursor });
     const href = boardReadingHref(captured!);
-    expect(href.startsWith('/en/boards/')).toBe(true);
+    expect(href.startsWith('/en/audiences/')).toBe(true);
     expect(href).not.toContain(sender.csrfToken);
     expect(href).not.toContain('Readable title');
     expect(parseBoardReadingReturn({ ...captured, title: 'secret' })).toMatchObject({ boardId, sort });
@@ -263,7 +263,7 @@ test('a new disclosed author replaces leftover metadata; denied pin reads keep o
 test('thread return is board/sort/continuation only; session replacement drops retry identity', () => {
   const reading = captureBoardReadingReturn({ boardId, sort: 'new', locale: 'de', cursor: 'opaque+frontier' });
   expect(boardReadingHref(reading!)).toBe(
-    `/de/boards/${boardId}?sort=new&cursor=${encodeURIComponent('opaque+frontier')}`,
+    `/de/audiences/${boardId}?sort=new&cursor=${encodeURIComponent('opaque+frontier')}`,
   );
   expect(parseBoardReadingReturn({ version: 1, boardId, sort: 'new', locale: 'de', csrf: sender.csrfToken })).toEqual({
     version: 1,

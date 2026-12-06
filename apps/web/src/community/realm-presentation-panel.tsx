@@ -2,12 +2,14 @@ import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
+import { draftFetch } from '../threads/composer';
 import { uploadRealmImage, resumeRealmImageUpload } from '../threads/upload';
 import {
   readRealmAppearanceSettings,
   changeRealmAppearanceSettings,
   resolveRealmAppearanceChoice,
   readRealmRulesAuthoring,
+  publishRulesOpening,
 } from './space-actions';
 import { RealmAppearanceSettings } from './realm-presentation-settings';
 import type { RealmAppearanceAdapter, RealmAppearanceRead } from './realm-presentation';
@@ -27,8 +29,9 @@ export function RealmAppearancePanel({ realmId }: { realmId: string }) {
           ? changeRealmAppearanceSettings({ data, headers: { 'X-CSRF-Token': csrfToken } })
           : Promise.resolve({ kind: 'denied' }),
       select: (data) => resolveRealmAppearanceChoice({ data }),
-      prepareRules: (targetRealm, cursor, signal) =>
-        readRealmRulesAuthoring({ data: { realmId: targetRealm, ...(cursor ? { cursor } : {}) }, signal }),
+      prepareRules: (targetRealm, signal) => readRealmRulesAuthoring({ data: { realmId: targetRealm }, signal }),
+      publishRules: (data, token) =>
+        publishRulesOpening({ data, headers: { 'X-CSRF-Token': token }, fetch: draftFetch(data.body) }),
       upload: (targetRealm, slot, file, signal, key) =>
         uploadRealmImage(targetRealm, slot === 'avatar' ? 'realm-icon' : 'realm-banner', file, signal, key),
       resume: resumeRealmImageUpload,

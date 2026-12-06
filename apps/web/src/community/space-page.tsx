@@ -10,6 +10,7 @@ import { SpaceFollowSection, type SpaceFollowSession } from './space-follow-sect
 import { RealmCommunityBoards } from './realm-community/boards';
 import { RealmCharacters } from './realm-community/characters';
 import { RealmDiscussionFeed } from './realm-community/feed';
+import { RealmDiscussionSlowMode, RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout } from '../features/feed/community-feed-layout';
 import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
@@ -218,7 +219,8 @@ export function RealmShelf({
   const lifetime = useSpacePageLifetime();
   const locale = application.locale;
   const { node, ...coordinate } = realmReadingSelection(returnTo);
-  const selection = node === 'characters' ? {} : { ...coordinate, node };
+  const selection: { node?: 'boards' | 'publications'; cursor?: string; focus?: string } =
+    node === 'publications' || (node === 'boards' && shown !== 'publications') ? { ...coordinate, node } : {};
   const returnAddress = returnTo?.split('#', 1)[0];
   const visit = `${realm.id}:${returnAddress ?? ''}:${selection.node ?? ''}:${selection.cursor ?? ''}`;
   const lease = useMemo(() => ({ active: true, connected: false }), [visit, lifetime, locale, frozen]);
@@ -428,6 +430,7 @@ export function SpacePage(props: {
   realmAppearance?: ReactNode;
   lifecycleAdapter?: ContainerLifecycleAdapter;
   realmClaimAdapter?: RealmClaimAdapter;
+  onDiscussionPinsChanged?: () => void;
 }) {
   const { application } = props;
   const { state, subject, csrfToken } = application.session;
@@ -549,6 +552,7 @@ function SpaceHome({
   realmAppearance,
   lifecycleAdapter,
   realmClaimAdapter,
+  onDiscussionPinsChanged,
   viewer,
   followSession,
   shelfGeneration,
@@ -782,6 +786,13 @@ function SpaceHome({
   const bannerSrc =
     previewSrc ??
     (banner && bannerVariant ? coverSrc(banner.media, bannerVariant.format, bannerVariant.width) : undefined);
+  const discussionControls = useMemo(
+    () => ({
+      key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
+      isCurrent: () => !lifetime || (lifetime.current() && lifetime.matchesPage(page)),
+    }),
+    [lifetime, localizedHref, page, shelfGeneration],
+  );
   return (
     <article
       ref={pageRoot}
@@ -879,12 +890,12 @@ function SpaceHome({
               locale={locale}
               path={localizedHref.split(/[?#]/u, 1)[0]!}
               origin={{
-                key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
+                ...discussionControls,
                 reader: managementReader && page.realm.credentialMode === 'session' ? viewer : null,
-                isCurrent: () => !lifetime || (lifetime.current() && lifetime.matchesPage(page)),
                 signedIn: application.session.state === 'signed-in',
                 publicRealm: page.realm.visibility === 'public',
               }}
+              {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <aside
               className="min-w-0 space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5 xl:sticky xl:top-[calc(var(--shell-header-height)+1rem)]"
@@ -892,6 +903,14 @@ function SpaceHome({
             >
               <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
               <RealmHomeDetails realm={page.realm} summary />
+              {onDiscussionPinsChanged && page.realm.nativeObservation ? (
+                <RealmDiscussionWatch
+                  placeId={page.realm.id}
+                  returnTo={readingReturn}
+                  session={application.session}
+                  authority={discussionControls}
+                />
+              ) : null}
             </aside>
           </CommunityFeedLayout>
         ) : null}
@@ -923,10 +942,7 @@ function SpaceHome({
             onReadingChange={updateReadingReturn}
           />
         ) : null}
-        {page.realm &&
-        !realmRemoved &&
-        readable &&
-        (!visit || currentView === 'categories' || currentView === 'publications') ? (
+        {page.realm && !realmRemoved && readable && (!visit || currentView === 'publications') ? (
           <RealmShelf
             realm={page.realm}
             frozen={frozen}
@@ -935,7 +951,7 @@ function SpaceHome({
             onCompleted={onRealmCompleted}
             shelfGeneration={shelfGeneration}
             application={application}
-            {...(visit ? { shown: currentView === 'categories' ? 'boards' : 'publications' } : {})}
+            {...(visit ? { shown: 'publications' } : {})}
           />
         ) : null}
         {showViews && currentView === 'settings' && !admitted ? (
@@ -995,6 +1011,9 @@ function SpaceHome({
             </header>
           ) : null}
           {settingsOpen && setupAdmitted ? <SpaceSetupEntry spaceId={page.space.id} read={setup} /> : null}
+          {settingsOpen && onDiscussionPinsChanged && page.realm && managementReader && viewer ? (
+            <RealmDiscussionSlowMode placeId={page.realm.id} viewerId={viewer} authority={discussionControls} />
+          ) : null}
           {settingsOpen && reportTargets.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               <CommunityQueueLinks targets={reportTargets} />

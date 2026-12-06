@@ -587,7 +587,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/page|\/threads)?$/,
+    path: /^\/v1\/audiences\/([^/]+)(\/page|\/threads)?$/,
     story: ({ request, match }) => {
       const board = threadKinds.map(peopleBoard).find((row) => row.id === match![1]);
       if (!board) return;

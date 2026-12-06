@@ -179,8 +179,9 @@ async function fixture(
       [boardRoute, board, realm, subject, protectedBoard ? 'protected' : 'published'],
     );
     await client.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id)
-    VALUES ($1,$2,$3,$4,'Private title','published',1,$2,$5)`,
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
+    VALUES ($1,$2,$3,$4,'Private title','published',1,$2,$5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [threadRoute, thread, author, board, post],
     );
     await client.query(
@@ -290,7 +291,7 @@ test('a board taken down after its check and before post preparation discloses n
     const path = surfaces(f)[index]!;
     const result = await heldRead(path, f, async () => {
       expect(
-        await call('POST', `/v1/boards/${f.board}:takeDown`, moderatorToken, { reason: 'Privacy reduced' }),
+        await call('POST', `/v1/audiences/${f.board}:takeDown`, moderatorToken, { reason: 'Privacy reduced' }),
       ).toMatchObject({ status: 200 });
     });
     await hidden(path, f, result);

@@ -43,7 +43,7 @@ test('Board and Subject cards admit real thread-owned images attached to the exa
       { headers: { 'if-match': JSON.stringify(post.revisionId) } },
     );
 
-    const board = await world.call('GET', `/v1/boards/${boardId}/page?sort=new`, { bearer: null });
+    const board = await world.call('GET', `/v1/audiences/${boardId}/page?sort=new`, { bearer: null });
     expect(board.response.status, JSON.stringify(board.value)).toBe(200);
     const opening = board.value.threads.find((card: { thread: { id: string } }) => card.thread.id === threadId);
     expect(opening?.media.state).toBe('available');

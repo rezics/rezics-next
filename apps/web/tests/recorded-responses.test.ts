@@ -39,7 +39,7 @@ test('each recorded JSON response type-checks against the kernel client', async 
     "type SubjectReactionsResponse = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['reactions']['get']>>['data']>;",
     // The generated client declarations do not carry the subject's own-reaction route yet.
     "type SubjectOwnReactionResponse = { kind: 'like' | 'love' | 'laugh' | 'insightful' | 'sad' | null };",
-    "type BoardResource = ReturnType<KernelClient['boards']>;",
+    "type BoardResource = ReturnType<KernelClient['audiences']>;",
     "type BoardResponse = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>;",
     "type BoardThreadsResponse = NonNullable<Awaited<ReturnType<BoardResource['threads']['get']>>['data']>;",
     "type AccountsResponse = NonNullable<Awaited<ReturnType<KernelClient['accounts']['get']>>['data']>;",
@@ -88,7 +88,7 @@ test('each recorded JSON response type-checks against the kernel client', async 
     "type SpaceResponse = Data<ReturnType<ReturnType<KernelClient['spaces']>['get']>>;",
     "type RealmRoutes = ReturnType<KernelClient['realms']>;",
     "type RealmResponse = Data<ReturnType<RealmRoutes['get']>>;",
-    "type RealmBoardsResponse = Data<ReturnType<RealmRoutes['boards']['get']>>;",
+    "type RealmBoardsResponse = Data<ReturnType<RealmRoutes['audiences']['get']>>;",
     "type RealmPublicationsResponse = Data<ReturnType<RealmRoutes['publications']['get']>>;",
     "type RealmMemberResponse = Data<ReturnType<RealmRoutes['members']['me']['get']>>;",
     'type RealmSubjectsResponse = { subjects: Record<string, SubjectResponse> };',

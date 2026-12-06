@@ -357,7 +357,7 @@ test('Edition byte disclosure repeats native seller authority and every reachabl
       f.value(
         f.wire(
           f.publisher,
-          `/v1/boards/${f.boardId}:takeDown`,
+          `/v1/audiences/${f.boardId}:takeDown`,
           'POST',
           { reason: 'Withhold board' },
           undefined,

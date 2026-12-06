@@ -138,7 +138,7 @@ test('measure the UTC boundary gap in native Board publication frequency review'
          VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
         [routeOf(boardId), boardId, base.other.accountId, crypto.randomUUID()],
       );
-      const list = await base.call('GET', `/v1/boards/${boardId}/moderation/publicationSignals`, {
+      const list = await base.call('GET', `/v1/audiences/${boardId}/moderation/publicationSignals`, {
         bearer: base.other.bearer,
       });
       expect(list.response.status).toBe(200);
@@ -400,7 +400,7 @@ test('settles exact Board shadow observations without changing the human signal 
        VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
       [routeOf(crossing.boardId), crossing.boardId, base.other.accountId, crypto.randomUUID()],
     );
-    const path = `/v1/boards/${crossing.boardId}/moderation/publicationSignals`;
+    const path = `/v1/audiences/${crossing.boardId}/moderation/publicationSignals`;
     const queue = await base.call('GET', path, { bearer: base.other.bearer });
     expect(queue.response.status).toBe(200);
     expect(queue.value).toEqual({ state: 'pending', items: [], nextCursor: null, viewer: { markReviewed: 'denied' } });
@@ -605,7 +605,7 @@ test('rapid first publication is idempotent and separately visible to a current 
   try {
     const { pool } = base.system.database;
     const { mainBoardId: boardId } = base;
-    const path = `/v1/boards/${boardId}/moderation/publicationSignals`;
+    const path = `/v1/audiences/${boardId}/moderation/publicationSignals`;
     const clock = Math.ceil(Date.now() / 60_000) * 60_000 + 500;
     expect((await base.call('GET', path)).response.status).toBe(401);
     expect((await base.call('GET', path, { bearer: base.other.bearer })).response.status).toBe(404);
@@ -857,7 +857,7 @@ test('the native worker returns public classification to the board moderator and
        VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
       [routeOf(publicBoard), publicBoard, base.other.accountId, crypto.randomUUID()],
     );
-    const visible = await base.call('GET', `/v1/boards/${publicBoard}/moderation/publicationSignals`, {
+    const visible = await base.call('GET', `/v1/audiences/${publicBoard}/moderation/publicationSignals`, {
       bearer: base.other.bearer,
     });
     expect(visible.response.status).toBe(200);

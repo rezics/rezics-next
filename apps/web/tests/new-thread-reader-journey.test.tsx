@@ -1,3 +1,5 @@
+import { fromPlainText } from '@rezics/document';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -5,7 +7,11 @@ import { act, StrictMode, useState } from 'react';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import type { startThread } from '../src/threads/actions';
-import type { NewThreadPageResult } from '../src/threads/new-thread-read';
+import type {
+  NewThreadPageResult,
+  SubjectPublicationPageResult,
+  ThreadComposerDestination,
+} from '../src/threads/new-thread-read';
 import type { ThreadCreationReaderAdmission } from '../src/threads/thread-creation-lifetime';
 import type { SessionEnv } from '../src/session/client';
 
@@ -20,20 +26,23 @@ const ownerA = { state: 'signed-in' as const, subject: id(40), csrfToken: 'brows
 const ownerB = { state: 'signed-in' as const, subject: id(41), csrfToken: 'browser-csrf-b' };
 const vote = { questionId: '00000000-0000-7000-8000-000000000001', units: 14, revision: 8 };
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type Board = NonNullable<Awaited<ReturnType<BoardResource['get']>>['data']>['board'];
-type LoadedPage = NewThreadPageResult & { readerAdmission: ThreadCreationReaderAdmission };
+type LoadedPage = Omit<NewThreadPageResult, 'board'> & {
+  board: ThreadComposerDestination;
+  readerAdmission: ThreadCreationReaderAdmission;
+};
 type Purpose = 'discussion' | 'reviews';
 type Entry = {
   key: string;
   page: LoadedPage;
   presetSubject?: string;
   presetSubjectTitle?: string;
-  realmSubjectId?: string;
+  publication?: SubjectPublicationPageResult['publication'];
   returnTo?: string;
 };
 
-let Composition: typeof import('../src/routes/boards/$id_.new').NewThreadComposition | undefined;
+let Composition: typeof import('../src/routes/audiences/$id_.new').NewThreadComposition | undefined;
 
 function CompositionHost({ entries }: { entries: Entry[] }) {
   if (!Composition) return null;
@@ -47,7 +56,7 @@ function CompositionHost({ entries }: { entries: Entry[] }) {
           readerAdmission={entry.page.readerAdmission}
           {...(entry.presetSubject ? { presetSubject: entry.presetSubject } : {})}
           {...(entry.presetSubjectTitle ? { presetSubjectTitle: entry.presetSubjectTitle } : {})}
-          {...(entry.realmSubjectId ? { realmSubjectId: entry.realmSubjectId } : {})}
+          {...(entry.publication ? { publication: entry.publication } : {})}
           {...(entry.returnTo ? { returnTo: entry.returnTo } : {})}
         />
       ))}
@@ -103,7 +112,7 @@ function preparedSession(subject: string | undefined, csrfToken: string | null =
       }),
     },
   } as unknown as SessionEnv;
-  const request = new Request(`https://site.test/en/boards/${id(1)}/new`, {
+  const request = new Request(`https://site.test/en/audiences/${id(1)}/new`, {
     headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
   });
   return { env, request, reads: () => reads };
@@ -114,7 +123,7 @@ async function preparePage(
   options: { boardId: string; purpose: Purpose; readerSubject: string; preparedSubject: string; title?: string },
 ) {
   const [{ loadAdmittedNewThreadPage }, { loadNewThreadPage }] = await Promise.all([
-    import('../src/routes/boards/$id_.new'),
+    import('../src/routes/audiences/$id_.new'),
     import('../src/threads/new-thread-read'),
   ]);
   const session = preparedSession(options.preparedSubject);
@@ -139,7 +148,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/boards/board-one/new', width: 1280, height: 900 });
+  const window = new Window({ url: 'https://site.test/en/audiences/board-one/new', width: 1280, height: 900 });
   const initialTitle = initial[0]?.page.board.title ?? 'New thread';
   const titleTag = window.document.createElement('title');
   titleTag.textContent = `${initialTitle} – REZICS`;
@@ -191,7 +200,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
       import('../src/threads/actions'),
       import('../src/threads/review-vote-read'),
       import('../src/session/query'),
-      import('../src/routes/boards/$id_.new'),
+      import('../src/routes/audiences/$id_.new'),
     ]);
   Composition = route.NewThreadComposition;
   setLocale('en', { reload: false });
@@ -238,7 +247,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
   });
   const boardRoute = router.createRoute({
     getParentRoute: () => rootRoute,
-    path: '/boards/$id',
+    path: '/audiences/$id',
     component: () => <p>Board</p>,
   });
   const appRouter = router.createRouter({
@@ -383,7 +392,7 @@ test('the public discussion check hides a private same-title thread and keeps th
       headers: authorization ? { authorization } : {},
       fetch: (async (input, init) => {
         const request = new Request(input, init);
-        if (new URL(request.url).pathname !== `/v1/boards/${page.board.id}/page`)
+        if (new URL(request.url).pathname !== `/v1/audiences/${page.board.id}/page`)
           return new Response(null, { status: 404 });
         // Bun's Request constructor reports include even when fetch receives omit.
         requests.push({ request, credentials: init?.credentials });
@@ -409,7 +418,7 @@ test('the public discussion check hides a private same-title thread and keeps th
     expect(requests).toHaveLength(1);
     const { request, credentials } = requests[0]!;
     expect(request.method).toBe('GET');
-    expect(request.url).toBe(`https://kernel.test/v1/boards/${page.board.id}/page?sort=active`);
+    expect(request.url).toBe(`https://kernel.test/v1/audiences/${page.board.id}/page?sort=active`);
     expect(request.headers.has('cookie')).toBe(false);
     expect(request.headers.has('authorization')).toBe(false);
     expect(credentials).toBe('omit');
@@ -486,7 +495,7 @@ test('the production admission adapter binds prepared actual provenance and hydr
 
 test('the actual prepared subject must match the original observed reader before the board GET', async () => {
   const client = await queryClientWith(ownerA);
-  const { loadAdmittedNewThreadPage } = await import('../src/routes/boards/$id_.new');
+  const { loadAdmittedNewThreadPage } = await import('../src/routes/audiences/$id_.new');
   const { loadNewThreadPage } = await import('../src/threads/new-thread-read');
   const session = preparedSession(ownerB.subject);
   const calls: Request[] = [];
@@ -510,7 +519,7 @@ test('the actual prepared subject must match the original observed reader before
 test('a delayed original board response is discarded if its observed session changes before admission', async () => {
   const client = await queryClientWith(ownerA);
   const [{ loadAdmittedNewThreadPage }, { loadNewThreadPage }, { sessionQuery }] = await Promise.all([
-    import('../src/routes/boards/$id_.new'),
+    import('../src/routes/audiences/$id_.new'),
     import('../src/threads/new-thread-read'),
     import('../src/session/query'),
   ]);
@@ -552,6 +561,9 @@ test.each(['discussion', 'reviews'] as const)(
       page,
       presetSubject: id(30),
       presetSubjectTitle: `${purpose} subject`,
+      ...(purpose === 'reviews'
+        ? { publication: { placeId: PAGE_GLOBAL_CONTEXT, subjectId: id(30), kind: 'review' } }
+        : {}),
     };
     const browser = await mountCompositions(client, [entry]);
     try {
@@ -561,6 +573,7 @@ test.each(['discussion', 'reviews'] as const)(
       if (purpose === 'reviews') {
         await browser.settle(() => browser.voteReads.length === 1);
         expect(browser.voteReads[0]!.subjectId).toBe(id(30));
+        expect(browser.host.querySelector('input[type="file"]')).toBeNull();
         await act(async () => {
           browser.voteReads[0]!.work.resolve(vote);
           await Promise.resolve();
@@ -578,16 +591,21 @@ test.each(['discussion', 'reviews'] as const)(
 
       const write = browser.writes[0]!;
       expect(write.data).toMatchObject({
-        boardId,
         title: `A ${purpose} thread`,
         idempotencyKey: page.idempotencyKey,
       });
       expect(write.csrf).toBe(ownerA.csrfToken);
       if (purpose === 'discussion') {
-        expect(write.data).toMatchObject({ subjectIds: [id(30)] });
+        expect(write.data).toMatchObject({ placeId: page.board.realmId, audienceId: boardId, subjectIds: [id(30)] });
         expect(write.data).not.toHaveProperty('voteCitation');
       } else {
-        expect(write.data).toMatchObject({ kind: 'review', subjectId: id(30), voteCitation: vote });
+        expect(write.data).toMatchObject({
+          placeId: PAGE_GLOBAL_CONTEXT,
+          kind: 'review',
+          subjectId: id(30),
+          voteCitation: vote,
+        });
+        expect(write.data).not.toHaveProperty('boardId');
       }
       expect(typeof write.input.fetch).toBe('function');
       expect(calls).toHaveLength(1);
@@ -610,145 +628,214 @@ test.each(['discussion', 'reviews'] as const)(
   },
 );
 
-test('a Realm Subject discussion publishes through its Realm and canonical Subject', async () => {
-  const client = await queryClientWith(ownerA);
-  const [{ loadAdmittedThreadComposer }, { loadRealmSubjectThreadPage }] = await Promise.all([
-    import('../src/routes/boards/$id_.new'),
-    import('../src/threads/new-thread-read'),
-  ]);
-  const board = { ...boardFor(id(8), 'discussion', 'Reading Realm'), visibility: 'published' };
-  const realmId = board.realmId!;
-  const subject = id(30);
-  const seen: string[] = [];
-  let createThread = 'denied';
-  const kernel = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      const request = new Request(input, init);
-      const url = new URL(request.url);
-      seen.push(`${url.pathname}${url.search}`);
-      expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
-      if (url.pathname === `/v1/boards/${board.id}`) return Response.json({ board });
-      return Response.json({
-        threads: [],
-        next: null,
-        reactionsAsOf: null,
-        context: {
-          subject: {
-            id: subject,
-            label: { value: 'Faye Valentine', language: 'en' },
-            source: { partition: 0, epoch: 1, position: '1' },
+test.each(['ordinary', 'exact'] as const)(
+  'a Realm Subject discussion publishes with %s scope',
+  async (mode) => {
+    const client = await queryClientWith(ownerA);
+    const [{ loadAdmittedThreadComposer }, { loadSubjectPublicationPage }] = await Promise.all([
+      import('../src/routes/audiences/$id_.new'),
+      import('../src/threads/new-thread-read'),
+    ]);
+    const realmId = id(800);
+    const audienceId = mode === 'exact' ? id(801) : undefined;
+    const selectedAudience = audienceId === undefined ? {} : { audienceId };
+    const spaceId = id(700);
+    const community = {
+      realmId,
+      spaceId,
+      contextId: id(704),
+      name: 'Reading Realm',
+      description: '',
+      avatar: { state: 'none', value: null },
+      banner: { state: 'none', value: null },
+      members: { state: 'unknown', count: null, version: null },
+      rules: {
+        state: 'available',
+        value: {
+          postId: id(705),
+          revisionId: id(706),
+          sha256: 'a'.repeat(64),
+          licence: 'MIT',
+          body: fromPlainText('Keep the Subject of each discussion clear.', 'text'),
+        },
+      },
+      join: { membership: 'member', action: 'leave' },
+    };
+    const subject = id(30);
+    const seen: string[] = [];
+    let createThread = 'denied';
+    let observedAudience = audienceId;
+    const kernel = createKernelClient('https://kernel.test', {
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        seen.push(`${url.pathname}${url.search}`);
+        expect(request.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
+        expect(url.pathname).toBe(`/v1/subjects/${subject}/threads`);
+        return Response.json({
+          threads: [],
+          next: null,
+          reactionsAsOf: null,
+          context: {
+            subject: {
+              id: subject,
+              label: { value: 'Faye Valentine', language: 'en' },
+              source: { partition: 0, epoch: 1, position: '1' },
+            },
+            place: { kind: 'realm', id: realmId, title: 'Reading Realm', spaceId, headRevisionId: id(701) },
+            kind: 'discussion',
           },
-          place: { kind: 'realm', id: realmId, title: 'Reading Realm', spaceId: id(700), headRevisionId: id(701) },
-          kind: 'discussion',
-        },
-        entry: {
-          state: 'current',
-          request: { subjectId: subject, placeId: realmId, kind: 'discussion', selectedBoardId: board.id },
-          board,
-          actions: { createThread },
-        },
-      });
-    }) as typeof fetch,
-  });
-  const prepare = () => {
-    const session = preparedSession(ownerA.subject);
-    return loadAdmittedThreadComposer(client, (expectedReaderSubject) =>
-      loadRealmSubjectThreadPage(kernel, session.request, session.env, {
-        realmId,
-        subjectId: subject,
-        expectedReaderSubject,
-      }),
-    );
-  };
-  const expectedRead = `/v1/subjects/${subject}/threads?place=${realmId}&kind=discussion&limit=1`;
-  await expect(prepare()).rejects.toMatchObject({ isNotFound: true });
-  expect(seen).toEqual([expectedRead]);
-  createThread = 'allowed';
-  const page = await prepare();
-  expect(seen).toEqual([expectedRead, expectedRead, `/v1/boards/${board.id}`]);
-  const returnTo = `/en/subjects/${subject}/faye-valentine/discussion?realm=${realmId}#subject-community-threads`;
-  const browser = await mountCompositions(client, [
-    {
-      key: 'scoped-discussion',
-      page,
-      presetSubject: page.subject.id,
-      presetSubjectTitle: page.subject.label ?? '',
-      realmSubjectId: page.subject.id,
-      returnTo,
-    },
-  ]);
-  try {
-    await browser.render();
-    await browser.settle(() => !!browser.title() && !!browser.editor());
-    expect(browser.host.querySelector('[data-slot="discussion-root-subject"] dd')?.textContent).toBe('Faye Valentine');
-    expect(browser.host.querySelector('[data-slot="thread-create-return"]')?.getAttribute('href')).toBe(returnTo);
-    expect(browser.host.querySelector('a[href*="/boards/"]')).toBeNull();
-    expect(browser.host.querySelector('button[aria-label*="Faye Valentine"]')).toBeNull();
-    await browser.fill('A question about Faye', 'Where does her story begin?');
-    await browser.submit();
-    await browser.settle(() => browser.writes.length === 1);
-    const write = browser.writes[0]!;
-    expect(write.data).toMatchObject({ realmId: page.board.realmId, subjectId: subject, subjectIds: [] });
-    expect(write.data).not.toHaveProperty('boardId');
-    await act(async () => {
-      write.work.resolve({
-        ok: true,
-        thread: { id: id(50), title: 'A question about Faye' },
-      } as Awaited<ReturnType<typeof startThread>>);
-      await Promise.resolve();
+          entry: {
+            state: 'current',
+            request: {
+              subjectId: subject,
+              placeId: realmId,
+              kind: 'discussion',
+              ...(observedAudience === undefined ? {} : { selectedBoardId: observedAudience }),
+            },
+            ...(observedAudience === undefined
+              ? { policy: { title: 'Reading Realm discussions', community, revision: '1' } }
+              : {
+                  board: {
+                    id: observedAudience,
+                    realmId,
+                    title: 'Reading Realm discussions',
+                    purpose: 'discussion',
+                    community,
+                  },
+                }),
+            actions: { createThread },
+          },
+        });
+      }) as typeof fetch,
     });
-    await browser.settle(() => browser.navigation.length === 1);
-    const thread = new URL(browser.navigation[0]!, 'https://site.test');
-    const destination = new URL(thread.searchParams.get('boardReturn')!, 'https://site.test');
-    expect(destination.searchParams.get('returnTo')).toBe(returnTo);
-  } finally {
-    await browser.dispose();
-    client.clear();
-  }
-}, 15_000);
+    const prepare = () => {
+      const session = preparedSession(ownerA.subject);
+      return loadAdmittedThreadComposer(client, (expectedReaderSubject) =>
+        loadSubjectPublicationPage(kernel, session.request, session.env, {
+          placeId: realmId,
+          subjectId: subject,
+          kind: 'discussion',
+          ...selectedAudience,
+          expectedReaderSubject,
+        }),
+      );
+    };
+    const selector = audienceId === undefined ? '' : `&board=${audienceId}`;
+    const expectedRead = `/v1/subjects/${subject}/threads?place=${realmId}&kind=discussion${selector}&limit=1`;
+    await expect(prepare()).rejects.toMatchObject({ isNotFound: true });
+    expect(seen).toEqual([expectedRead]);
+    createThread = 'allowed';
+    observedAudience = mode === 'ordinary' ? id(802) : undefined;
+    await expect(prepare()).rejects.toMatchObject({ isNotFound: true });
+    observedAudience = audienceId;
+    const page = await prepare();
+    expect(seen).toEqual([expectedRead, expectedRead, expectedRead]);
+    expect(page).not.toHaveProperty('board');
+    expect(page.destination).toEqual({
+      id: audienceId ?? realmId,
+      realmId,
+      title: 'Reading Realm discussions',
+      purpose: 'discussion',
+      community,
+    });
+    const returnTo = `/en/subjects/${subject}/faye-valentine/discussion?realm=${realmId}${selector}#subject-community-threads`;
+    const browser = await mountCompositions(client, [
+      {
+        key: 'scoped-discussion',
+        page: { ...page, board: page.destination },
+        presetSubject: page.subject.id,
+        presetSubjectTitle: page.subject.label ?? '',
+        publication: page.publication,
+        returnTo,
+      },
+    ]);
+    try {
+      await browser.render();
+      await browser.settle(() => !!browser.title() && !!browser.editor());
+      expect(browser.host.querySelector('[data-slot="discussion-root-subject"] dd')?.textContent).toBe(
+        'Faye Valentine',
+      );
+      expect(browser.host.querySelector('[data-slot="thread-create-return"]')?.getAttribute('href')).toBe(returnTo);
+      expect(browser.host.querySelector('a[href*="/audiences/"]')).toBeNull();
+      expect(browser.host.querySelector('button[aria-label*="Faye Valentine"]')).toBeNull();
+      await browser.fill('A question about Faye', 'Where does her story begin?');
+      await browser.submit();
+      await browser.settle(() => browser.writes.length === 1);
+      const write = browser.writes[0]!;
+      expect(write.data).toMatchObject({ placeId: realmId, subjectId: subject, ...selectedAudience, subjectIds: [] });
+      if (audienceId === undefined) expect(write.data).not.toHaveProperty('audienceId');
+      expect(write.data).not.toHaveProperty('boardId');
+      await act(async () => {
+        write.work.resolve({
+          ok: true,
+          thread: { id: id(50), title: 'A question about Faye' },
+        } as Awaited<ReturnType<typeof startThread>>);
+        await Promise.resolve();
+      });
+      await browser.settle(() => browser.navigation.length === 1);
+      const thread = new URL(browser.navigation[0]!, 'https://site.test');
+      expect(thread.searchParams.get('subjectReturn')).toBe(returnTo);
+      expect(thread.searchParams.has('boardReturn')).toBe(false);
+    } finally {
+      await browser.dispose();
+      client.clear();
+    }
+  },
+  15_000,
+);
 
-test('the scoped composer dispatches the installed thread command with only Realm and Subject destination operands', async () => {
-  const [{ startThreadRequest }, { fromPlainText }] = await Promise.all([
-    import('../src/threads/post-writes'),
-    import('@rezics/document'),
-  ]);
-  const session = preparedSession(ownerA.subject);
-  const seen: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      const request = new Request(input, init);
-      seen.push(request);
-      return Response.json({ thread: { id: id(51), title: 'Direct opening' } }, { status: 201 });
-    }) as typeof fetch,
-  });
-  const draft = {
-    realmId: id(1),
-    subjectId: id(2),
-    subjectIds: [id(3)],
-    title: 'Direct opening',
-    idempotencyKey: crypto.randomUUID(),
-    body: fromPlainText('A response in the same Realm.'),
-    mediaIds: [id(4)],
-  };
-  expect(
-    await startThreadRequest(draft, session.request, session.env, client, () => ({ ok: false, reason: 'unavailable' })),
-  ).toMatchObject({ ok: true, thread: { id: id(51) } });
-  expect(seen).toHaveLength(1);
-  const call = seen[0]!;
-  expect(call.method).toBe('POST');
-  expect(new URL(call.url).pathname).toBe('/v1/threads');
-  expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(draft.idempotencyKey));
-  const body = await call.json();
-  expect(body).toMatchObject({
-    realmId: draft.realmId,
-    subjectId: draft.subjectId,
-    subjectIds: draft.subjectIds,
-    mediaIds: draft.mediaIds,
-    body: draft.body,
-    visibility: 'published',
-  });
-  expect(body).not.toHaveProperty('boardId');
-});
+test.each(['ordinary', 'exact'] as const)(
+  'the receiving thread command sends the %s publication scope',
+  async (mode) => {
+    const [{ startThreadRequest }, { fromPlainText }] = await Promise.all([
+      import('../src/threads/post-writes'),
+      import('@rezics/document'),
+    ]);
+    const session = preparedSession(ownerA.subject);
+    const seen: Request[] = [];
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        seen.push(request);
+        return Response.json({ thread: { id: id(51), title: 'Direct opening' } }, { status: 201 });
+      }) as typeof fetch,
+    });
+    const draft = {
+      placeId: id(1),
+      subjectId: id(2),
+      ...(mode === 'exact' ? { audienceId: id(5) } : {}),
+      subjectIds: [id(3)],
+      title: 'Direct opening',
+      idempotencyKey: crypto.randomUUID(),
+      body: fromPlainText('A response in the same Realm.'),
+      mediaIds: [id(4)],
+    };
+    expect(
+      await startThreadRequest(draft, session.request, session.env, client, () => ({
+        ok: false,
+        reason: 'unavailable',
+      })),
+    ).toMatchObject({ ok: true, thread: { id: id(51) } });
+    expect(seen).toHaveLength(1);
+    const call = seen[0]!;
+    expect(call.method).toBe('POST');
+    expect(new URL(call.url).pathname).toBe('/v1/threads');
+    expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(draft.idempotencyKey));
+    const body = await call.json();
+    expect(body).toMatchObject({
+      placeId: draft.placeId,
+      subjectId: draft.subjectId,
+      subjectIds: draft.subjectIds,
+      mediaIds: draft.mediaIds,
+      body: draft.body,
+      visibility: 'published',
+    });
+    if (draft.audienceId) expect(body).toMatchObject({ audienceId: draft.audienceId, kind: 'discussion' });
+    else expect(body).not.toHaveProperty('audienceId');
+    expect(body).not.toHaveProperty('boardId');
+  },
+);
 
 test('observer and fetch notifications keep the original visit; equal replacement fences delayed work from a fresh owner', async () => {
   const client = await queryClientWith(ownerA);
@@ -775,7 +862,8 @@ test('observer and fetch notifications keep the original visit; equal replacemen
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     expect(browser.writes[0]!.data).toMatchObject({
-      boardId: id(5),
+      placeId: first.page.board.realmId,
+      audienceId: id(5),
       kind: 'review',
       subjectId: id(31),
       idempotencyKey: first.page.idempotencyKey,
@@ -849,7 +937,8 @@ test('observer and fetch notifications keep the original visit; equal replacemen
     await browser.submit();
     await browser.settle(() => browser.writes.length === 2);
     expect(browser.writes[1]!.data).toMatchObject({
-      boardId: id(6),
+      placeId: second.page.board.realmId,
+      audienceId: id(6),
       subjectIds: [id(32)],
       idempotencyKey: second.page.idempotencyKey,
     });
@@ -915,7 +1004,8 @@ test('an old unavailable command result and finally cannot alter a fresh owner v
     expect(browser.host.textContent).not.toContain(first.page.board.title);
     expect(browser.host.textContent).toContain('Fresh B selector');
     expect(browser.writes[0]!.data).toMatchObject({
-      boardId: id(8),
+      placeId: first.page.board.realmId,
+      audienceId: id(8),
       idempotencyKey: first.page.idempotencyKey,
       subjectIds: [id(33)],
     });
@@ -993,7 +1083,7 @@ test.each([
     expect(browser.window.document.title).not.toContain(loaded.page.board.title);
     expect(browser.window.document.head.innerHTML).not.toContain(loaded.page.board.title);
     expect(browser.writes).toHaveLength(0);
-    expect(browser.host.querySelector('a[href*="/boards/"]')).toBeNull();
+    expect(browser.host.querySelector('a[href*="/audiences/"]')).toBeNull();
   } finally {
     await browser.dispose();
     client.clear();
@@ -1062,7 +1152,8 @@ test('the discussion composer publishes a poll without fabricated commentary', a
     await browser.submit();
     await browser.settle(() => browser.writes.length === 1);
     expect(browser.writes[0]!.data).toMatchObject({
-      boardId: page.board.id,
+      placeId: page.board.realmId,
+      audienceId: page.board.id,
       poll: {
         question: 'Who is your favourite character?',
         options: [

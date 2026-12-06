@@ -36,7 +36,7 @@ function boardReadMode(client: QueryClient, routeMode: ReadCredentialMode): Read
   return session.state === 'signed-in' && session.subject ? 'session' : routeMode;
 }
 
-export const Route = createFileRoute('/boards/$id')({
+export const Route = createFileRoute('/audiences/$id')({
   staticData: { publicCache: true },
   validateSearch: boardSearch,
   // The router passes unvalidated keys through, so read the sort through the same check again.

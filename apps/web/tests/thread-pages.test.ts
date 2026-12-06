@@ -50,7 +50,7 @@ test('the actual board feed uses heading-style titles and the available opening 
     fetch: async (input, init) => {
       const path = new URL(new Request(input, init).url).pathname;
       paths.push(path);
-      if (path === `/v1/boards/${boardRecording.board.id}/page`) {
+      if (path === `/v1/audiences/${boardRecording.board.id}/page`) {
         const author = (id: string) => {
           const account = accountsRecording.accounts.find((entry) => entry.id === id);
           return account
@@ -103,7 +103,7 @@ test('the actual board feed uses heading-style titles and the available opening 
   expect(html).toMatch(/<h3\b(?=[^>]*data-content-item-slot="title")(?=[^>]*data-slot="board-feed-card")[^>]*>/u);
   expect(html).toContain(`href="/en/threads/${row.id}/thread?boardReturn=`);
   expect(html).not.toContain('Letters from B-612');
-  expect(paths).toEqual([`/v1/boards/${boardRecording.board.id}/page`]);
+  expect(paths).toEqual([`/v1/audiences/${boardRecording.board.id}/page`]);
 });
 
 test('scrolling a thread at 390 shows the shell header once, at the top of the viewport', () => {

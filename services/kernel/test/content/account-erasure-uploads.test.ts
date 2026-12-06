@@ -211,7 +211,7 @@ async function thread(persona: Persona) {
     await ok(personas.staff, 'POST', '/v1/subjects', { type: 'skos:Concept', labels: { en: 'Upload erasure board' } })
   ).subject.id;
   const board = (
-    await ok(personas.staff, 'POST', '/v1/boards', {
+    await ok(personas.staff, 'POST', '/v1/audiences', {
       conceptId: concept,
       title: 'Uploads',
       purpose: 'discussion',

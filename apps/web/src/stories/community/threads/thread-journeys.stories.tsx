@@ -22,7 +22,7 @@ import { threadHref } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
 import { mountedReplyEditor } from './reply-editor-interaction';
 
-const boardPath = `/boards/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationBoardCursor)}`;
+const boardPath = `/audiences/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationBoardCursor)}`;
 const meta = {
   title: 'Community/Threads/Thread Journeys',
   id: 'walks-community-board-thread',
@@ -61,7 +61,7 @@ export const BoardBranchReplyReturn: Story = {
     const link = within(row).getByRole('link', { name: conversationDiscussion.title! });
     const origin = new URL(link.getAttribute('href')!, 'https://story.test').searchParams.get('boardReturn')!;
     const returnUrl = new URL(origin, 'https://story.test');
-    await expect(returnUrl.pathname).toBe(`/${getLocale()}/boards/${conversationBoardId}`);
+    await expect(returnUrl.pathname).toBe(`/${getLocale()}/audiences/${conversationBoardId}`);
     await expect(returnUrl.searchParams.get('sort')).toBe('hot');
     await expect(returnUrl.searchParams.get('cursor')).toBe(conversationBoardCursor);
     await expect(returnUrl.hash).toBe(`#${rowAnchor}`);
@@ -162,7 +162,7 @@ export const InspectExactReviewCitation: Story = {
 
 export const FollowSparseBoardContinuation: Story = {
   tags: ['interaction'],
-  args: { path: `/boards/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationSparseCursor)}` },
+  args: { path: `/audiences/${conversationBoardId}?sort=hot&cursor=${encodeURIComponent(conversationSparseCursor)}` },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: conversationBoardTitle });
@@ -191,7 +191,7 @@ async function assertReplacingPage(canvas: HTMLElement, selector: string) {
 
 export const PageThroughLargeBoard: Story = {
   tags: ['!dev', 'interaction'],
-  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: '/boards/' + largeConversationBoardId },
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: '/audiences/' + largeConversationBoardId },
   play: ({ canvasElement }) => assertReplacingPage(canvasElement, '[data-board-occurrence^="ordinary-"]'),
 };
 

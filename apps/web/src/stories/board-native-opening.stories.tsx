@@ -53,14 +53,14 @@ function Opening({ state }: { state: State }) {
       page={query.data}
       sort="hot"
       participation={(page) => (
-        <BoardParticipation community={page.community} returnTo={`/${locale}/boards/${boardOpeningId}`} />
+        <BoardParticipation community={page.community} returnTo={`/${locale}/audiences/${boardOpeningId}`} />
       )}
       start={(page) => (
         <BoardStartThread
           board={page.board}
           advice={page.actions.createThread}
           viewer={page.viewer}
-          returnTo={`/${locale}/boards/${boardOpeningId}`}
+          returnTo={`/${locale}/audiences/${boardOpeningId}`}
         />
       )}
     />
@@ -107,7 +107,7 @@ export const InvalidCursorRestart: Story = {
   args: { state: 'restart' },
   play: async ({ canvasElement }) => {
     const restart = await within(canvasElement).findByRole('link', { name: m.board_reading_restart() });
-    await expect(restart).toHaveAttribute('href', `/${getLocale()}/boards/${boardOpeningId}?sort=hot`);
+    await expect(restart).toHaveAttribute('href', `/${getLocale()}/audiences/${boardOpeningId}?sort=hot`);
     restart.focus();
     await expect(restart).toHaveFocus();
   },

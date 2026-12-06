@@ -374,7 +374,7 @@ export async function createGrowthAppealBoundariesFixture() {
     async function listAppeals(boardId: string, bearer: string, cursor?: string) {
       const query = new URLSearchParams({ limit: '2' });
       if (cursor) query.set('cursor', cursor);
-      return call('GET', `/v1/boards/${boardId}/appeals?${query}`, { bearer });
+      return call('GET', `/v1/audiences/${boardId}/appeals?${query}`, { bearer });
     }
 
     const authorityOffsets = new Map<string, number>();

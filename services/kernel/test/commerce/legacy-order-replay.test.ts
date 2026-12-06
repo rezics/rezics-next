@@ -128,7 +128,7 @@ beforeAll(async () => {
     200,
   );
   const board = await value<{ board: { id: string } }>(
-    wire(seller(), `/v1/realms/${realm.realm.realmId}/boards`, 'POST', {
+    wire(seller(), `/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
       conceptId: subject.subject.id,
       title: 'Sale board',
       visibility: 'published',

@@ -158,7 +158,7 @@ async function observeLayout(canvasElement: HTMLElement, protectedBoard = false)
       await expect(heading.textContent).toBe(title);
       await expect(heading.scrollHeight).toBeLessThanOrEqual(heading.clientHeight + 1);
       await expect(primary).toHaveAttribute('aria-labelledby', heading.id);
-      await expect(primary).toHaveAttribute('href', `/${getLocale()}/boards/${boardId}`);
+      await expect(primary).toHaveAttribute('href', `/${getLocale()}/audiences/${boardId}`);
       await expect(primary.contains(action)).toBe(false);
       await expect(action.getBoundingClientRect().top).toBeGreaterThanOrEqual(metadata.getBoundingClientRect().bottom);
       for (const fact of [
@@ -180,7 +180,7 @@ async function observeContribution(canvasElement: HTMLElement, purpose: BoardDir
         : m.board_directory_discuss_named({ title, subject: contribution.subjectTitle }),
   });
   const destination = new URL(action.getAttribute('href')!, window.location.origin);
-  await expect(destination.pathname).toBe(`/${getLocale()}/boards/${boardId}/new`);
+  await expect(destination.pathname).toBe(`/${getLocale()}/audiences/${boardId}/new`);
   await expect(Object.fromEntries(destination.searchParams)).toEqual(contribution);
   await expect(action.textContent).toBe(
     purpose === 'reviews' ? m.subject_community_review() : m.subject_community_discuss(),
@@ -234,7 +234,7 @@ export const SuppliedProtectedFacts: Story = {
     const view = within(canvasElement);
     await expect(view.getByRole('link', { name: m.board_directory_open_named({ title }) })).toHaveAttribute(
       'href',
-      `/${getLocale()}/boards/${boardId}`,
+      `/${getLocale()}/audiences/${boardId}`,
     );
     await expect(
       view.queryByRole('link', {
@@ -272,7 +272,7 @@ export const KeyboardDestinations: Story = {
       await userEvent.tab();
       await expect(control).toHaveFocus();
     }
-    await expect(view.getByRole('link', { name: title })).toHaveAttribute('href', `/${getLocale()}/boards/${boardId}`);
+    await expect(view.getByRole('link', { name: title })).toHaveAttribute('href', `/${getLocale()}/audiences/${boardId}`);
   },
 };
 
@@ -282,7 +282,7 @@ function directoryDestination(link: HTMLElement) {
 async function observePageControl(canvasElement: HTMLElement, name: string, cursor: string) {
   const link = within(canvasElement).getByRole('link', { name });
   const url = directoryDestination(link);
-  await expect(url.pathname).toBe(`/${getLocale()}/boards`);
+  await expect(url.pathname).toBe(`/${getLocale()}/audiences`);
   await expect(Object.fromEntries(url.searchParams)).toEqual({ purpose: 'reviews', cursor, ...contribution });
   link.focus();
   await userEvent.keyboard('{Enter}');

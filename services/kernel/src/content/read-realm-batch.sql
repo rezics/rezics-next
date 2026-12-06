@@ -13,5 +13,9 @@ CROSS JOIN LATERAL (
   JOIN community.realm_revision r
     ON r.route = h.route AND r.realm_id = h.realm_id AND r.revision_id = h.head_revision_id
   WHERE h.route = i.route AND h.realm_id = i.id
+    AND EXISTS (
+      SELECT 1 FROM community.space s
+      WHERE s.route = h.route AND s.space_id = h.space_id AND s.state = 'active'
+    )
   LIMIT 1
 ) h;

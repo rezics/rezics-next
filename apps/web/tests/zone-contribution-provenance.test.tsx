@@ -4,7 +4,6 @@ import {
   ContributionProvenance,
   type RealmExplanationOwnerView,
 } from '../src/features/zones/contribution-preview/provenance';
-import { threadCreationPreset } from '../src/threads/thread-creation-lifetime';
 
 const zoneId = '01940000-0000-7000-8000-000000000010';
 const realmId = '01940000-0000-7000-8000-000000000020';
@@ -13,6 +12,7 @@ const boardId = '01940000-0000-7000-8000-000000000040';
 const postId = '01940000-0000-7000-8000-000000000050';
 const revisionId = '01940000-0000-7000-8000-000000000060';
 const returnTo = `/en/zones/${zoneId}/guide/meeting`;
+const composerHref = `/en/subjects/${subjectId}/publish/${realmId}/discussion?audienceId=${boardId}`;
 const note = { realmId, boardId, subjectId, postId, revisionId, text: 'Read the final chapter next week.' };
 const owner: RealmExplanationOwnerView = {
   realmId,
@@ -56,13 +56,7 @@ test('a public title correction keeps the exact Realm revision and admits only t
     expect(html).toContain(note.text);
     expect(html).toContain(`href="/en/posts/${postId}/revisions/${revisionId}"`);
   }
-  const composer = corrected.match(new RegExp(`href="(/en/boards/${boardId}/new\\?[^"]+)"`))?.[1];
-  expect(typeof composer).toBe('string');
-  const url = new URL(composer!.replaceAll('&amp;', '&'), 'https://rezics.invalid');
-  expect(threadCreationPreset(Object.fromEntries(url.searchParams))).toEqual({
-    subject: subjectId,
-    subjectTitle: 'The Lantern Atlas',
-  });
+  expect(corrected).toContain(`href="${composerHref}"`);
 });
 
 test('a visitor or another Board cannot receive the private note or revision', () => {
@@ -89,5 +83,5 @@ test('an independently disclosed note does not grant creation on the protected B
   });
   expect(html).toContain(note.text);
   expect(html).toContain(revisionId);
-  expect(html).not.toContain(`/en/boards/${boardId}/new`);
+  expect(html).not.toContain(composerHref);
 });

@@ -368,7 +368,7 @@ lifetimeTest(
     const paths = [
       `/en/spaces/${spaceAddress.address}`,
       `/en/realms/${realmId}`,
-      `/en/boards/${boardId}`,
+      `/en/audiences/${boardId}`,
       threadPath,
       `/en/collections/${collectionId}`,
     ];
@@ -442,12 +442,12 @@ lifetimeTest(
     const origin = await site();
     reset();
     const page = await signedInPage(origin);
-    await page.goto(`${origin}/en/boards/${boardId}`);
+    await page.goto(`${origin}/en/audiences/${boardId}`);
     await page.locator('html[data-hydrated]').waitFor();
-    await page.locator(`a[href="/en/boards/${boardId}/new"]`).waitFor();
+    await page.locator(`a[href="/en/audiences/${boardId}/new"]`).waitFor();
     await page.waitForLoadState('networkidle');
-    const boardReads = kernelCalls.filter((call) => call.path === `/v1/boards/${boardId}`);
-    const threadListReads = kernelCalls.filter((call) => call.path.startsWith(`/v1/boards/${boardId}/threads`));
+    const boardReads = kernelCalls.filter((call) => call.path === `/v1/audiences/${boardId}`);
+    const threadListReads = kernelCalls.filter((call) => call.path.startsWith(`/v1/audiences/${boardId}/threads`));
     expect(boardReads).toHaveLength(2);
     expect(threadListReads).toHaveLength(2);
     expect(boardReads.map((call) => call.authorization)).toEqual([null, null]);

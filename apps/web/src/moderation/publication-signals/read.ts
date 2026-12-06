@@ -32,7 +32,7 @@ export async function readNativePublicationSignals(
 ): Promise<PublicationSignalsPage> {
   try {
     return await withVerificationDeadline(async (deadline) => {
-      const response = await client.boards({ id: input.boardId }).moderation.publicationSignals.get({
+      const response = await client.audiences({ id: input.boardId }).moderation.publicationSignals.get({
         headers: { authorization },
         query: {
           ...(input.cursor === undefined ? {} : { cursor: input.cursor }),

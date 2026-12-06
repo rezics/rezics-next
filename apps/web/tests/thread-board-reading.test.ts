@@ -29,7 +29,7 @@ test('the worker graph loads website scopes without a TypeScript URL suffix', as
 });
 
 test('reply continuation keeps the exact supplied cursor and one first-page restart', () => {
-  const boardReturn = `/en/boards/${boardId}?sort=new`;
+  const boardReturn = `/en/audiences/${boardId}?sort=new`;
   const next = threadLocation('en', { id: threadId, title: 'A note for the local showcase' }, 'opaque+/cursor==');
   expect(next).toBe(
     `/en/threads/${threadId}/a-note-for-the-local-showcase?cursor=${encodeURIComponent('opaque+/cursor==')}`,

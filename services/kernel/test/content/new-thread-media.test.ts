@@ -18,6 +18,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { threadTarget } from '../../src/content/commands.ts';
+import { setupContent } from '../../src/content/setup.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openGrowthDatabase, checkGrowth, type GrowthDatabase } from '../support/growth.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
@@ -58,6 +59,8 @@ let auth: AuthService;
 let app: ReturnType<typeof createKernel>;
 let boardId: string;
 let otherBoardId: string;
+let primarySubjectId: string;
+let differentSubjectId: string;
 let authorBearer: string;
 let otherBearer: string;
 let issuer: string;
@@ -251,16 +254,27 @@ beforeAll(async () => {
     otherBearer,
   );
   expect(concept.response.status, JSON.stringify(concept.body)).toBe(201);
+  primarySubjectId = concept.body.subject.id;
+  const differentSubject = await call(
+    'POST',
+    '/v1/subjects',
+    { type: 'skos:Concept', labels: { en: 'A different opening subject' } },
+    randomUUID(),
+    otherBearer,
+  );
+  expect(differentSubject.response.status, JSON.stringify(differentSubject.body)).toBe(201);
+  differentSubjectId = differentSubject.body.subject.id;
+  await setupContent(db.pool);
   const boardInput = {
     conceptId: concept.body.subject.id,
     purpose: 'discussion',
     visibility: 'published',
     title: 'New thread media',
   };
-  const board = await call('POST', '/v1/boards', boardInput, randomUUID(), otherBearer);
+  const board = await call('POST', '/v1/audiences', boardInput, randomUUID(), otherBearer);
   expect(board.response.status, JSON.stringify(board.body)).toBe(201);
   boardId = board.body.board.id;
-  const otherBoard = await call('POST', '/v1/boards', boardInput, randomUUID(), otherBearer);
+  const otherBoard = await call('POST', '/v1/audiences', boardInput, randomUUID(), otherBearer);
   expect(otherBoard.response.status, JSON.stringify(otherBoard.body)).toBe(201);
   otherBoardId = otherBoard.body.board.id;
   await db.admin.query(
@@ -449,6 +463,55 @@ test('an ordinary member reserves and claims the opening image on its exact Glob
   });
   expect(existingContainer.response.status).toBe(201);
   expect(existingContainer.body.media.containerId).toBe(target.id);
+});
+
+test('opening media is bound to its exact publication place and primary Subject', async () => {
+  const { boardId: _policy, subjectIds: _subjects, ...opening } = threadInput();
+  const scope = { placeId: GLOBAL_CONTEXT, subjectId: primarySubjectId };
+  async function scopedImage() {
+    const key = randomUUID();
+    const target = threadTarget(routeKey, authorId, key);
+    const reservation = await call('POST', '/v1/media', {
+      newThread: { ...scope, idempotencyKey: key },
+      purpose: 'post-image',
+      mediaType: 'image/png',
+      byteCount: 256,
+      sha256: hash,
+    });
+    expect(reservation.response.status, JSON.stringify(reservation.body)).toBe(201);
+    const media = reservation.body.media;
+    expect(media.containerId).toBe(target.id);
+    const complete = await call('POST', `/v1/media/${media.id}:complete`, completion(media));
+    expect(complete.response.status, JSON.stringify(complete.body)).toBe(200);
+    await markAvailable(media.id);
+    return { key, target, media };
+  }
+
+  const refused = await scopedImage();
+  const before = await rowCounts(refused.target.route);
+  const wrong = await call(
+    'POST',
+    '/v1/threads',
+    {
+      ...opening,
+      ...scope,
+      subjectId: differentSubjectId,
+      mediaIds: [refused.media.id],
+    },
+    refused.key,
+  );
+  expect([wrong.response.status, wrong.body.code]).toEqual([409, 'media_unavailable']);
+  expect(await rowCounts(refused.target.route)).toEqual(before);
+  const { key, target, media } = await scopedImage();
+  const created = await call('POST', '/v1/threads', { ...opening, ...scope, mediaIds: [media.id] }, key);
+  expect(created.response.status, JSON.stringify(created.body)).toBe(201);
+  expect(created.body.thread).toMatchObject({
+    id: target.id,
+    placeId: GLOBAL_CONTEXT,
+    audienceId: null,
+    subjectIds: [primarySubjectId],
+    firstPost: { mediaIds: [media.id] },
+  });
 });
 
 test('a legacy opening image requires its original Board and committed reservation', async () => {

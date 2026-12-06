@@ -181,8 +181,9 @@ async function makeAnchor(options: { partition?: number; tag?: string } = {}): P
     [route, actorId, newId(route), Array.from({ length: 1000 }, () => newId(route))]);
   await db!.admin.query(`INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
     VALUES ($1,$2,$3,'Growth media board','published',1,$4)`, [route, boardId, actorId, newId(route)]);
-  await db!.admin.query(`INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,$4,'Growth media thread','published',1,$5)`, [route, threadId, actorId, boardId, newId(route)]);
+  await db!.admin.query(`INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+    VALUES ($1,$2,$3,$4,'Growth media thread','published',1,$5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`, [route, threadId, actorId, boardId, newId(route)]);
   await db!.admin.query(`INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_release)
     VALUES ($1,$2,'schema:Book',$3,'seed') ON CONFLICT (route,subject_id) DO NOTHING`, [route, threadId, newId(route)]);
   for (const [resource, action] of [[threadId, 'media:create'], [threadId, 'post:create'], [boardId, 'board:read'],

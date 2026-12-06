@@ -2150,7 +2150,6 @@ CREATE TABLE content.board (
     CONSTRAINT board_check CHECK ((route = ((get_byte(uuid_send(board_id), 10) * 256) + get_byte(uuid_send(board_id), 11)))),
     CONSTRAINT board_pin_revision_check CHECK ((pin_revision >= 0)),
     CONSTRAINT board_purpose_check CHECK ((purpose = ANY (ARRAY['discussion'::text, 'reviews'::text]))),
-    CONSTRAINT board_realm_default_scope CHECK (((subject_id IS NOT NULL) OR ((realm_id IS NOT NULL) AND (purpose = 'discussion'::text)))),
     CONSTRAINT board_realm_id_routed_check CHECK (((realm_id IS NULL) OR (((realm_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'::text) AND (route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))))),
     CONSTRAINT board_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT board_security_revision_check CHECK ((security_revision > 0)),
@@ -4518,6 +4517,8 @@ CREATE TABLE content.media (
     claimed_realm_id uuid,
     knowledge_publication_generation bigint,
     reservation_board_id uuid,
+    reservation_place_id uuid,
+    reservation_subject_id uuid,
     CONSTRAINT media_actual_byte_count_check CHECK (((actual_byte_count IS NULL) OR (actual_byte_count > 0))),
     CONSTRAINT media_avatar_owner_check CHECK (((purpose <> 'avatar'::text) OR ((container_id = uploader_id) AND (source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL)))),
     CONSTRAINT media_byte_count_check CHECK (((byte_count >= 1) AND (byte_count <= 20971520))),
@@ -4541,6 +4542,7 @@ CREATE TABLE content.media (
     CONSTRAINT media_knowledge_publication_generation_check CHECK (((knowledge_publication_generation IS NULL) OR ((purpose = 'knowledge-image'::text) AND (claimed_at IS NOT NULL) AND (knowledge_publication_generation >= 0)))),
     CONSTRAINT media_measurements_check CHECK (((((state = 'reserved'::text) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = ANY (ARRAY['uploaded'::text, 'available'::text, 'rejected'::text])) AND (byte_count IS NOT NULL) AND (media_type IS NOT NULL) AND (actual_byte_count IS NOT NULL) AND (actual_byte_count = byte_count) AND (sha256 IS NOT NULL) AND (((state = 'uploaded'::text) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = 'available'::text) AND (decision IS NULL)) OR ((state = 'rejected'::text) AND (decision IS NOT NULL) AND (claimed_at IS NULL)))) OR ((purpose = 'cover'::text) AND (state = 'rejected'::text) AND (byte_count IS NULL) AND (media_type IS NULL) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (declared_sha256 IS NULL) AND (decision IS NOT NULL) AND (claimed_at IS NULL))) IS TRUE)),
     CONSTRAINT media_media_type_check CHECK ((media_type = ANY (ARRAY['image/avif'::text, 'image/gif'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
+    CONSTRAINT media_publication_binding_check CHECK ((((reservation_place_id IS NULL) AND (reservation_subject_id IS NULL)) OR ((purpose = 'post-image'::text) AND (reservation_board_id IS NOT NULL) AND (reservation_place_id IS NOT NULL)))),
     CONSTRAINT media_purpose_check CHECK ((purpose = ANY (ARRAY['post-image'::text, 'cover'::text, 'avatar'::text, 'realm-icon'::text, 'realm-banner'::text, 'knowledge-image'::text, 'zone-avatar'::text, 'zone-header-artwork'::text]))),
     CONSTRAINT media_realm_asset_check CHECK (((purpose <> ALL (ARRAY['realm-icon'::text, 'realm-banner'::text])) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL)))),
     CONSTRAINT media_realm_claim_check CHECK (((claimed_realm_id IS NULL) OR ((purpose = ANY (ARRAY['realm-icon'::text, 'realm-banner'::text])) AND (claimed_realm_id = container_id) AND (claimed_at IS NOT NULL)))),
@@ -5982,6 +5984,8 @@ CREATE TABLE content.thread (
     accepted_answer_post_id uuid,
     accepted_answer_revision_id uuid,
     discussion_subject_id uuid,
+    publication_place_id uuid NOT NULL,
+    publication_audience_id uuid,
     CONSTRAINT thread_accepted_answer_check CHECK ((((accepted_answer_post_id IS NULL) AND (accepted_answer_revision_id IS NULL)) OR ((answer_selection_id IS NOT NULL) AND (kind = 'discussion'::text) AND (accepted_answer_post_id IS NOT NULL) AND (accepted_answer_revision_id IS NOT NULL) AND (first_post_id IS NOT NULL) AND (accepted_answer_post_id <> first_post_id)))),
     CONSTRAINT thread_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT thread_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -7797,17 +7801,17 @@ CREATE INDEX board_global_directory_purpose_page ON content.board USING btree (p
 
 
 --
+-- Name: board_global_publication_policy_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX board_global_publication_policy_idx ON content.board USING btree (purpose) WHERE ((subject_id IS NULL) AND (realm_id IS NULL));
+
+
+--
 -- Name: board_one_realm_reviews_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE UNIQUE INDEX board_one_realm_reviews_idx ON content.board USING btree (route, realm_id) WHERE ((realm_id IS NOT NULL) AND (purpose = 'reviews'::text));
-
-
---
--- Name: board_realm_default_discussion_idx; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE UNIQUE INDEX board_realm_default_discussion_idx ON content.board USING btree (route, realm_id) WHERE (subject_id IS NULL);
+CREATE UNIQUE INDEX board_one_realm_reviews_idx ON content.board USING btree (route, realm_id) WHERE ((realm_id IS NOT NULL) AND (purpose = 'reviews'::text) AND (subject_id IS NOT NULL));
 
 
 --
@@ -7815,6 +7819,13 @@ CREATE UNIQUE INDEX board_realm_default_discussion_idx ON content.board USING bt
 --
 
 CREATE INDEX board_realm_page ON content.board USING btree (route, realm_id, board_id DESC) WHERE ((realm_id IS NOT NULL) AND (subject_id IS NOT NULL));
+
+
+--
+-- Name: board_realm_publication_policy_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX board_realm_publication_policy_idx ON content.board USING btree (route, realm_id, purpose) WHERE ((subject_id IS NULL) AND (realm_id IS NOT NULL));
 
 
 --
@@ -9495,7 +9506,7 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread F
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'publication_audience_id');
 
 
 --

@@ -89,7 +89,7 @@ test('a direct Board moderator and a Realm reader have independent queue admissi
     },
   });
   expect(await observe(reader)).toBeNull();
-  const queue = await w.call('GET', `/v1/boards/${boardId}/reports`, undefined, { bearer: moderator.bearer });
+  const queue = await w.call('GET', `/v1/audiences/${boardId}/reports`, undefined, { bearer: moderator.bearer });
   expect(queue.response.status).toBe(200);
   await finishInstallation();
   await finishAccessInstallation();

@@ -19,7 +19,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await f?.close();
 });
-const path = () => `/v1/boards/${f.boardId}/watch`;
+const path = () => `/v1/audiences/${f.boardId}/watch`;
 const management = (id: string, kind = 'board', limit = 20) => `/v1/accounts/${id}/watches?kind=${kind}&limit=${limit}`;
 async function publication(postId: string) {
   return (await f.envelope(postId)).events.find(Boolean)!;
@@ -265,7 +265,7 @@ test('one private reader pages explicit kinds, conceals unavailable targets and 
 test('board stop and restart rotate the private episode identity and reject stale CAS revisions', async () => {
   const reader = f.accounts.actor;
   const route = routeOf(reader)!;
-  const boardPath = `/v1/boards/${f.boardId}/watch`;
+  const boardPath = `/v1/audiences/${f.boardId}/watch`;
   await f.db.admin.query('DELETE FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
   expect((await f.call(reader, 'GET', boardPath)).value).toEqual({ watching: false, revision: 0 });
   expect((await f.call(reader, 'PUT', boardPath, { watching: true, expectedRevision: 0 })).value).toEqual({

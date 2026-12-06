@@ -44,7 +44,7 @@ test('only public page routes opt into publicCache', async () => {
     '/search',
     '/realms/$id',
     '/spaces/$address',
-    '/boards/$id',
+    '/audiences/$id',
     '/threads/$id_/$slug',
     '/subjects/$id_/$slug',
     '/subjects/$id_/$slug_/$view',
@@ -65,7 +65,7 @@ test('only public page routes opt into publicCache', async () => {
     '/orders/$id',
     '/curate/presentation',
     '/collections/new',
-    '/boards/$id_/new',
+    '/audiences/$id_/new',
     '/threads/$id_/new',
   ]) {
     expect(publicRoutes.has(path), `${path} must remain outside publicCache`).toBe(false);

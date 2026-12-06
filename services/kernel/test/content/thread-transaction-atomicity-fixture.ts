@@ -167,7 +167,7 @@ export async function createGlobalBoard(
   input: { readonly title: string; readonly visibility: 'published' | 'protected' },
 ): Promise<ContentBoard> {
   await grantByHttp(kernel, governance, GLOBAL_CONTEXT_RESOURCE, creator.actor.accountId, ['board:create']);
-  const created = await call<BoardResponse>(kernel, creator, 'POST', '/v1/boards', {
+  const created = await call<BoardResponse>(kernel, creator, 'POST', '/v1/audiences', {
     conceptId,
     title: input.title,
     purpose: 'discussion',

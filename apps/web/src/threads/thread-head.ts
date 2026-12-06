@@ -158,7 +158,7 @@ export function threadPageHead(page: ThreadHeadPage) {
   const crumbs = [
     ...(page.realm ? [{ name: page.realm.title, path: `/realms/${encodeURIComponent(page.realm.id)}` }] : []),
     ...(page.board
-      ? [{ name: page.board.title || m.threads_untitled(), path: `/boards/${encodeURIComponent(page.board.id)}` }]
+      ? [{ name: page.board.title || m.threads_untitled(), path: `/audiences/${encodeURIComponent(page.board.id)}` }]
       : []),
     { name: title, path },
   ];
@@ -198,7 +198,7 @@ export function threadPageHead(page: ThreadHeadPage) {
 export function boardPageHead(page: BoardHeadPage) {
   const locale = getLocale();
   const title = page.board.title || m.threads_untitled();
-  const path = `/boards/${encodeURIComponent(page.board.id)}`;
+  const path = `/audiences/${encodeURIComponent(page.board.id)}`;
   const context = contextFor(path);
   const description = page.realm
     ? m.board_meta_description_realm({ title, realm: page.realm.title })

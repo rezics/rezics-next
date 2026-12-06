@@ -424,7 +424,7 @@ async function walkPersonas(stack: Origins, identities: Identities, evidence: Ev
       await page.goBack();
     } else {
       await page.locator('[data-slot="realm-board-link"]').first().click();
-      await page.waitForURL(/\/en\/boards\//);
+      await page.waitForURL(/\/en\/audiences\//);
       evidence.sequence.push('anonymous-open-board');
       const thread = page.locator('a[href*="/threads/"]').first();
       await expect(thread).toBeVisible();

@@ -214,7 +214,7 @@ export async function startNativeNotificationFixture(): Promise<NativeNotificati
     async function createBoard(visibility: 'published' | 'protected', title: string) {
       const result = await json<{ board: { id: string; route?: number } }>(
         stack,
-        `/v1/realms/${realmId}/boards`,
+        `/v1/realms/${realmId}/audiences`,
         'governor',
         'POST',
         { conceptId, title, visibility },

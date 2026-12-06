@@ -64,27 +64,45 @@ export function communityRegionReturnTo(input: {
 }
 
 export function communityBoardHref(locale: string, boardId: string, returnTo?: string): string {
-  const href = `/${encodeURIComponent(locale)}/boards/${encodeURIComponent(boardId)}`;
+  const href = `/${encodeURIComponent(locale)}/audiences/${encodeURIComponent(boardId)}`;
   return returnTo ? `${href}?${new URLSearchParams({ returnTo })}` : href;
 }
 
-/** The composer opens with the exact Subject preset and the regional return; the Board stays its path operand. */
-export function communityEntryHref(input: {
+export function subjectPublicationHref(input: {
   locale: string;
-  boardId: string;
+  placeId: string;
   subjectId: string;
-  subjectLabel: string | null;
+  kind: 'discussion' | 'review';
+  audienceId?: string;
   returnTo?: string;
 }): string {
-  const query = new URLSearchParams({ subject: input.subjectId });
-  if (input.subjectLabel) query.set('subjectTitle', input.subjectLabel);
-  if (input.returnTo) query.set('returnTo', input.returnTo);
-  return `/${encodeURIComponent(input.locale)}/boards/${encodeURIComponent(input.boardId)}/new?${query}`;
+  const { locale, subjectId, placeId, kind, audienceId, returnTo } = input;
+  const href = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subjectId)}/publish/${encodeURIComponent(placeId)}/${kind}`;
+  const query = new URLSearchParams();
+  if (audienceId) query.set('audienceId', audienceId);
+  if (returnTo) query.set('returnTo', returnTo);
+  return query.size > 0 ? `${href}?${query}` : href;
 }
 
-export function realmSubjectComposerHref(locale: string, realmId: string, subjectId: string, returnTo: string): string {
-  const root = `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(realmId)}`;
-  return `${root}/subjects/${encodeURIComponent(subjectId)}/new-discussion?${new URLSearchParams({ returnTo })}`;
+/** A mounted Subject region may be restored after publication in the same selected audience. */
+export function subjectPublicationReturn(
+  value: unknown,
+  subjectIds: readonly string[],
+  locale?: string,
+  audienceId?: string | null,
+) {
+  const accepted = subjectCommunityVisitReturn(value, locale);
+  if (!accepted) return;
+  const url = new URL(accepted, 'https://rezics.invalid');
+  const [, , area, subjectId] = url.pathname.split('/');
+  const selectedAudience = url.searchParams.get('board');
+  if (
+    area === 'subjects' &&
+    subjectId &&
+    subjectIds.includes(subjectId) &&
+    (selectedAudience === null || selectedAudience === audienceId)
+  )
+    return accepted;
 }
 
 /** Every link preserves the regional request's original opaque frontier and surrounding route context. */

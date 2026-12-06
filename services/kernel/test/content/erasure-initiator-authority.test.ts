@@ -113,7 +113,7 @@ async function fixture(): Promise<Scenario> {
     'PUT',
     realm.realm.headRevisionId,
   );
-  const board = await setup<{ board: { id: string } }>(actorToken, `/v1/realms/${realm.realm.realmId}/boards`, {
+  const board = await setup<{ board: { id: string } }>(actorToken, `/v1/realms/${realm.realm.realmId}/audiences`, {
     conceptId: concept.subject.id,
     title: 'Erasure fixture',
     visibility: 'published',

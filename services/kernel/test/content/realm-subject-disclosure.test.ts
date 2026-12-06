@@ -54,7 +54,7 @@ test('current exact openings disclose aligned discussion and review evidence, ne
   try {
     const target = world.mainTarget;
     await link(world, target);
-    const reviews = await world.command('POST', `/v1/realms/${target.realmId}/boards`, {
+    const reviews = await world.command('POST', `/v1/realms/${target.realmId}/audiences`, {
       conceptId: world.conceptId,
       title: 'Native reviews',
       purpose: 'reviews',

@@ -178,8 +178,8 @@ const fake = Bun.serve({
         status: 302,
         headers: { location: url.searchParams.get('post_logout_redirect_uri') ?? issuer },
       });
-    if (url.pathname === `/v1/boards/${boardId}`) return json(board);
-    if (url.pathname === `/v1/boards/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
+    if (url.pathname === `/v1/audiences/${boardId}`) return json(board);
+    if (url.pathname === `/v1/audiences/${boardId}/threads`) return json({ threads: [thread.thread], next: null });
     if (url.pathname === `/v1/threads/${threadId}`) return json(thread);
     if (url.pathname === `/v1/threads/${threadId}/posts`) return json({ posts: [post], next: null });
     return json({ error: 'not_found' }, 404);
@@ -253,7 +253,7 @@ function signedInState(): Promise<NonNullable<BrowserContextOptions['storageStat
   return signedIn;
 }
 
-const pages = (locale: string) => [`/${locale}/boards/${boardId}`, `/${locale}/threads/${threadId}`];
+const pages = (locale: string) => [`/${locale}/audiences/${boardId}`, `/${locale}/threads/${threadId}`];
 
 async function visible(page: Page, name: string, exact = true): Promise<boolean> {
   const control = page.getByRole('banner').getByRole('button', { name, exact });

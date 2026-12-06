@@ -209,7 +209,7 @@ async function createCommunity(
     stack,
     owner,
     'POST',
-    `/v1/realms/${realm.realmId}/boards`,
+    `/v1/realms/${realm.realmId}/audiences`,
     { conceptId, title: boardTitle, visibility: 'published' },
     201,
   );

@@ -29,13 +29,13 @@ test('reads the thread board once regardless of post count and tolerates a missi
               ),
             );
           if (path.endsWith('/posts')) return Response.json({ ...posts, posts: posts.posts.slice(0, count) });
-          if (path.includes('/boards/')) return missing ? new Response(null, { status: 404 }) : Response.json(board);
+          if (path.includes('/audiences/')) return missing ? new Response(null, { status: 404 }) : Response.json(board);
           return Response.json(thread);
         },
       });
       const page = await loadThreadPage(client, request, {}, { id: thread.thread.id }, verification);
       expect(calls).toHaveLength(2);
-      expect(calls.filter((path) => path.endsWith(`/boards/${thread.thread.boardId}`))).toHaveLength(1);
+      expect(calls.filter((path) => path.endsWith(`/audiences/${thread.thread.boardId}`))).toHaveLength(1);
       expect(page.board?.title).toBe(missing ? undefined : board.board.title);
     }
   }
@@ -47,7 +47,7 @@ test('the thread head, subjects, composer and post anchors provide a compact acc
   const composer = await Bun.file(new URL('../src/threads/composer.tsx', import.meta.url)).text();
   const context = await Bun.file(new URL('../src/threads/thread-context.tsx', import.meta.url)).text();
   expect(route).toContain('<BoardContext');
-  expect(context).toContain('to="/boards/$id"');
+  expect(context).toContain('to="/audiences/$id"');
   const head = route.split('<header')[1]!.split('</header>')[0]!;
   expect(head).not.toContain('<Byline');
   expect(head).not.toContain('createdAt');

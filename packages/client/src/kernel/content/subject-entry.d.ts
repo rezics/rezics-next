@@ -17,21 +17,8 @@ export type SubjectThreadEntryRequest = (SubjectThreadEntryRequestBase & Readonl
 type SelectedEntryRequest = SubjectThreadEntryRequestBase & Readonly<{
     selectedBoardId: string;
 }>;
-export type SubjectThreadEntry = Readonly<{
-    state: 'not_selected';
-    request: SubjectThreadEntryRequestBase & Readonly<{
-        selectedBoardId?: undefined;
-    }>;
-}> | Readonly<{
-    state: 'concealed';
-    request: SelectedEntryRequest;
-}> | Readonly<{
-    state: 'unavailable';
-    request: SelectedEntryRequest;
-}> | Readonly<{
+type CurrentSubjectThreadEntry = Readonly<{
     state: 'current';
-    request: SelectedEntryRequest;
-    board: BoardView;
     actions: Readonly<{
         createThread: BoardEntryAdvice;
     }>;
@@ -47,7 +34,28 @@ export type SubjectThreadEntry = Readonly<{
             final: readonly SourcePosition[];
         }>;
     }>;
-}>;
+}> & (Readonly<{
+    request: SelectedEntryRequest;
+    board: BoardView;
+}> | Readonly<{
+    request: SubjectThreadEntryRequestBase & {
+        selectedBoardId?: undefined;
+    };
+    policy: {
+        title: string | null;
+        community: BoardView['community'];
+        revision: string;
+    };
+}>);
+export type SubjectThreadEntry = Readonly<{
+    state: 'not_selected';
+    request: SubjectThreadEntryRequestBase & Readonly<{
+        selectedBoardId?: undefined;
+    }>;
+}> | Readonly<{
+    state: 'concealed' | 'unavailable';
+    request: SubjectThreadEntryRequest;
+}> | CurrentSubjectThreadEntry;
 export type SourcePosition = Readonly<{
     partition: number;
     epoch: number;
@@ -59,8 +67,7 @@ type EntryFinish = Readonly<{
     anchors: readonly AnchoredPosition[];
 }>;
 export declare function projectSubjectThreadCreateAdvice(actor: Actor, participation: BoardEntryAdvice, allowed: boolean): BoardEntryAdvice;
-/** An ordinary Realm discussion visit uses its default destination. Explicit
- * selections keep their exact Subject association. Both renew posting evidence. */
+/** Ordinary Subject visits use their place's publication policy and current place posting authority. */
 export declare function prepareSubjectThreadEntry(dependencies: SubjectThreadEntryDependencies, subjectContext: SubjectThreadContext, selectedBoardId: string | undefined, context: ReadContext): Promise<Readonly<{
     initial: SubjectThreadEntry;
     finish(): Promise<EntryFinish>;

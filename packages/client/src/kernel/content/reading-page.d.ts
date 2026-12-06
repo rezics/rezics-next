@@ -37,6 +37,8 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
         boardId: import("./model.ts").BoardId;
+        placeId: import("./model.ts").ContentId;
+        audienceId: import("./model.ts").ContentId | null;
         visibility: import("./model.ts").Visibility;
         securityRevision: import("./model.ts").SecurityRevision;
         availability: import("./model.ts").Availability;
@@ -310,9 +312,8 @@ export type ReadingPageDependencies = ContentReadDependencies & Pick<ContentRunt
     routeKey: Uint8Array;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
 }>;
-/** A consumer-selected, exact native reference. `placeId` is the current Board identity.
- * Subject selections also retain the Subject key; the Board's current Realm or Global home
- * is observed from that Board, and the thread need not share the Board's native route. */
+/** A consumer-selected, exact native reference. `placeId` binds the selection scope.
+ * Subject selections retain the exact Subject and publication place. */
 export type SelectedReadingCardReference = Readonly<{
     type: 'content.thread';
     id: string;
@@ -440,7 +441,6 @@ export declare function createContentReadingCardBatch(dependencies: ReadingPageD
 }>): Promise<ContentReadingCardBatch>;
 /** Opening consumes one list slot only on the first page; continuations are already past it. */
 export declare function readingPageRawLimit(cursor?: string): number;
-/** One disclosed opening plus the next raw native reply interval, with bounded personal state. */
 export declare function readContentReadingPage(dependencies: ReadingPageDependencies, threadId: string, actor: Actor, deadline: number, cursor?: string): Promise<{
     value: {
         target: {
@@ -467,6 +467,8 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];
             boardId: import("./model.ts").BoardId;
+            placeId: import("./model.ts").ContentId;
+            audienceId: import("./model.ts").ContentId | null;
             visibility: import("./model.ts").Visibility;
             securityRevision: import("./model.ts").SecurityRevision;
             availability: import("./model.ts").Availability;

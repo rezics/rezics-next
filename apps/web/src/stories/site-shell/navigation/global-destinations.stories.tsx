@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PageStory } from '../../page';
 
-type Entry = '/books' | '/boards?purpose=reviews';
+type Entry = '/books' | '/audiences?purpose=reviews';
 
 const meta = {
   title: 'Site Shell/Navigation/Global Destinations',
@@ -12,4 +12,4 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BookCatalogue: Story = { args: { entry: '/books' } };
-export const BoardReviews: Story = { args: { entry: '/boards?purpose=reviews' } };
+export const BoardReviews: Story = { args: { entry: '/audiences?purpose=reviews' } };

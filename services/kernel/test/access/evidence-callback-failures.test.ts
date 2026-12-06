@@ -465,7 +465,7 @@ test('real board HTTP read classifies resource evidence failures and hides their
     const before = await effects();
     const log = spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const response = await app.handle(new Request(`http://kernel.test/v1/boards/${boardId}`));
+      const response = await app.handle(new Request(`http://kernel.test/v1/audiences/${boardId}`));
       expect(reads).toBe(3);
       expect(response.status).toBe(reason ? 503 : 404);
       const body = await response.json();

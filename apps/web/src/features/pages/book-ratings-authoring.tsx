@@ -10,9 +10,9 @@ import { BookRatingStars } from './book-rating-stars';
 import { OverviewSection } from './overview-section';
 import { SubjectRatingControl } from './rating-control';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
-import { communityEntryHref, communityRegionReturnTo } from './subject-community-navigation';
+import { communityRegionReturnTo, subjectPublicationHref } from './subject-community-navigation';
 import { SubjectCommunityContext, useSubjectCommunity } from './subject-community-view';
-import { suppliedRatingSources } from './subject-ratings';
+import { GLOBAL, suppliedRatingSources } from './subject-ratings';
 import {
   RatingControlContext,
   RatingSourceStatus,
@@ -64,7 +64,11 @@ function BookReviewAuthoringAction({
     paged: false,
     region: ready,
   });
-  if (entry.state === 'not_selected' && !ready.request?.board) {
+  if (
+    !ready.request?.board &&
+    (entry.state === 'not_selected' ||
+      (entry.state === 'current' && ready.context.place.id === GLOBAL && entry.action === 'allowed'))
+  ) {
     return session === 'signed-in' ? (
       <WriteReviewAction
         prominent
@@ -80,15 +84,16 @@ function BookReviewAuthoringAction({
       </a>
     );
   }
-  if (entry.state !== 'current' || ready.request?.board !== entry.board.id) return null;
+  if (entry.state !== 'current' || entry.board?.id !== ready.request?.board) return null;
   const permitted = entry.action === 'allowed' && session === 'signed-in' && community?.reader != null;
   const signIn = entry.action === 'sign-in' && session === 'signed-out';
   if (!permitted && !signIn) return null;
-  const composer = communityEntryHref({
+  const composer = subjectPublicationHref({
     locale,
-    boardId: entry.board.id,
+    placeId: ready.context.place.id,
     subjectId,
-    subjectLabel: subjectTitle,
+    kind: 'review',
+    ...(entry.board ? { audienceId: entry.board.id } : {}),
     ...(regionalReturn ? { returnTo: regionalReturn } : {}),
   });
   return (

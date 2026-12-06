@@ -458,8 +458,9 @@ test('Author erasure request stays within its bound as p grows', async () => {
   await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
     await tx.query(
       `INSERT INTO content.thread
-         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at)
-         VALUES ($1, $2, $3, $4, 'Growth erasure thread', 'published', 1, $5, $6)`,
+         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
+         VALUES ($1, $2, $3, $4, 'Growth erasure thread', 'published', 1, $5, $6,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [route, threadId, actor.accountId, boardId, transactionId, '2000-01-01T00:00:00.000Z'],
     );
     for (const post of postRows) {
@@ -601,8 +602,9 @@ test('Author erasure binding and status stays within its bound as P grows', asyn
   await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
     await tx.query(
       `INSERT INTO content.thread
-         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at)
-         VALUES ($1, $2, $3, $4, 'Growth operation thread', 'published', 1, $5, '2000-01-01T00:00:00.000Z')`,
+         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
+         VALUES ($1, $2, $3, $4, 'Growth operation thread', 'published', 1, $5, '2000-01-01T00:00:00.000Z',
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [route, threadId, actor.accountId, boardId, transactionId],
     );
     await tx.query(

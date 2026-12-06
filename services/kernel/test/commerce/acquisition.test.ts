@@ -103,7 +103,7 @@ beforeAll(async () => {
   );
   expect(boardScheme.status).toBe(200);
   const board = await value<{ board: { id: string } }>(
-    wire(`/v1/realms/${realm.realm.realmId}/boards`, {
+    wire(`/v1/realms/${realm.realm.realmId}/audiences`, {
       conceptId: subjectId,
       title: 'Acquisition board',
       visibility: 'published',

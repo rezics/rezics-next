@@ -236,7 +236,7 @@ nativeTest(
     }
 
     const { subject: boardConcept } = await makeSubject('skos:Concept', 'W13 Book reviews');
-    const { board } = await write<{ board: { id: string } }>('bob', '/v1/boards', {
+    const { board } = await write<{ board: { id: string } }>('bob', '/v1/audiences', {
       conceptId: boardConcept.id,
       title: 'W13 Book reviews',
       purpose: 'reviews',

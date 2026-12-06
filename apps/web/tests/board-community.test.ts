@@ -105,7 +105,7 @@ test('removed openings and denied sources never become hidden previews, fabricat
     const denied = createKernelClient('https://kernel.test', {
       fetch: (input, init) => {
         const url = new URL(new Request(input, init).url);
-        const refuse = url.pathname === `/v1/boards/${continuationBoardId}/page`;
+        const refuse = url.pathname === `/v1/audiences/${continuationBoardId}/page`;
         return refuse
           ? Promise.resolve(
               Response.json({ code: status === 404 ? 'not_found' : 'dependency_unavailable' }, { status }),

@@ -90,7 +90,7 @@ export async function openQuestionFromRealm({
 }) {
   const realmUrl = await joinQuestionRealm({ page, web, fixture, activate, waitForMembership, stage });
   const realm = new URL(realmUrl);
-  const boardPath = `/en/boards/${fixture.boardId}`;
+  const boardPath = `/en/audiences/${fixture.boardId}`;
   stage('Open the same Realm’s Categories and exact question Board');
   const categories = page.getByRole('navigation', { name: 'Realm pages', exact: true });
   await activate(categories.getByRole('link', { name: 'Categories', exact: true }));

@@ -64,11 +64,11 @@ const savedGlobals = new Map(
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
-const { Route } = await import('../src/routes/boards/index');
+const { Route } = await import('../src/routes/audiences/index');
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
 const boardRoute = Route.update({
-  id: '/boards/',
-  path: '/boards/',
+  id: '/audiences/',
+  path: '/audiences/',
   getParentRoute: () => rootRoute,
   head: () => ({}),
 } as never);
@@ -80,7 +80,7 @@ const awayRoute = createRoute({
 const routeTree = rootRoute.addChildren([boardRoute, awayRoute]);
 const cursor = 'signed:current/+opaque=';
 const subject = '01a17a3b-0884-721b-91ef-d7ffd7bb58e4';
-const entries = `/boards/?${new URLSearchParams({ purpose: 'reviews', cursor, subject, subjectTitle: 'Original' })}`;
+const entries = `/audiences/?${new URLSearchParams({ purpose: 'reviews', cursor, subject, subjectTitle: 'Original' })}`;
 const originalLocale = getLocale();
 
 function deferred<T>() {
@@ -224,7 +224,7 @@ test('focus, pointer use, request identity changes and navigation cancel a pendi
       if (cancel === 'identity')
         await act(async () =>
           view.router.navigate({
-            to: '/boards',
+            to: '/audiences',
             search: { purpose: 'reviews', cursor, subject, subjectTitle: 'Changed' },
           }),
         );

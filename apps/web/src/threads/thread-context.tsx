@@ -13,6 +13,8 @@ import { ConversationContextBreadcrumb, type ConversationContextCrumb } from './
 export function BoardContext({
   realm,
   board,
+  global = false,
+  audience = false,
   prominent = false,
   boardReturn,
   reviewContext,
@@ -22,6 +24,8 @@ export function BoardContext({
 }: {
   realm?: BoardRealm | undefined;
   board?: { id: string; title: string | null } | undefined;
+  global?: boolean;
+  audience?: boolean;
   prominent?: boolean;
   boardReturn?: string | undefined;
   reviewContext?: ThreadReviewContextValue | undefined;
@@ -29,7 +33,7 @@ export function BoardContext({
   posts?: readonly ThreadPost[] | undefined;
   cursor?: string | null | undefined;
 }) {
-  if (!realm && !board && !(reviewContext && thread && posts)) return null;
+  if (!realm && !global && !board && !(reviewContext && thread && posts)) return null;
   const origin = admittedBoardReturn(boardReturn);
   const boardHref = origin && boardReturnMatches(origin, board?.id, getLocale()) ? origin : undefined;
   const items: ConversationContextCrumb[] = [];
@@ -39,11 +43,19 @@ export function BoardContext({
       label: realm.title,
       link: { render: <Link to="/realms/$id" params={{ id: realm.id }} /> },
     });
+  if (global)
+    items.push({
+      key: 'place',
+      label: m.board_directory_global(),
+      link: { render: <Link to="/discussions" /> },
+    });
   if (board)
     items.push({
       key: 'board',
-      label: board.title ?? m.threads_untitled(),
-      link: boardHref ? { href: boardHref } : { render: <Link to="/boards/$id" params={{ id: board.id }} /> },
+      label: audience
+        ? `${m.work_rating_audience()}${board.title ? ` · ${board.title}` : ''}`
+        : (board.title ?? m.threads_untitled()),
+      link: boardHref ? { href: boardHref } : { render: <Link to="/audiences/$id" params={{ id: board.id }} /> },
     });
 
   return (
@@ -53,7 +65,9 @@ export function BoardContext({
         leading={
           prominent ? (
             <Avatar aria-hidden="true" size="sm">
-              <AvatarFallback>{initials(realm?.title ?? board?.title ?? '')}</AvatarFallback>
+              <AvatarFallback>
+                {initials(realm?.title ?? board?.title ?? (global ? m.board_directory_global() : ''))}
+              </AvatarFallback>
             </Avatar>
           ) : null
         }

@@ -52,7 +52,7 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
         const path = url.pathname;
         const response = (data: unknown, status = 200) =>
           Response.json(data, { status, headers: { [SESSION_HEADER]: 'illustrative-native-session' } });
-        if (path === '/v1/boards/board-1/moderation-history') {
+        if (path === '/v1/audiences/board-1/moderation-history') {
           if (supplied.state !== 'ready')
             return response(
               { code: supplied.state === 'stale' ? 'invalid_cursor' : supplied.state },
@@ -80,7 +80,7 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
             },
             targetContext: { state: 'concealed' },
           });
-        if (path === '/v1/boards/board-1/reports') return response({ reports: [], next: null });
+        if (path === '/v1/audiences/board-1/reports') return response({ reports: [], next: null });
         return response({ code: 'not_found' }, 404);
       }) as typeof fetch,
     });

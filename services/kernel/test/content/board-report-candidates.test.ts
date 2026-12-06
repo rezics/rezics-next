@@ -87,11 +87,11 @@ test('a post report reaches its board, keeps exact lists and disappears on curre
   const permission = await grant(target.postId, 'moderation:read_reports');
   const first = await report(target.postId, read.value!.post.revisionId);
   const second = await report(target.postId, read.value!.post.revisionId);
-  const board = await queue(`/v1/boards/${target.boardId}/reports?limit=1`);
+  const board = await queue(`/v1/audiences/${target.boardId}/reports?limit=1`);
   expect(board.value!.reports.map((entry: { id: string }) => entry.id)).toEqual([second]);
   expect(board.value!.next).toBeString();
   const next = await queue(
-    `/v1/boards/${target.boardId}/reports?limit=1&cursor=${encodeURIComponent(board.value!.next)}`,
+    `/v1/audiences/${target.boardId}/reports?limit=1&cursor=${encodeURIComponent(board.value!.next)}`,
   );
   expect(next.value!.reports.map((entry: { id: string }) => entry.id)).toEqual([first]);
   const exact = await queue(`/v1/posts/${target.postId}/reports`);
@@ -100,13 +100,13 @@ test('a post report reaches its board, keeps exact lists and disappears on curre
   expect((await queue(`/v1/threads/${target.threadId}/reports`)).value!.reports).toEqual([]);
 
   await fixture.command('POST', '/v1/grants:revoke', permission, { bearer: fixture.governance.bearer });
-  const denied = await queue(`/v1/boards/${target.boardId}/reports?limit=1`);
+  const denied = await queue(`/v1/audiences/${target.boardId}/reports?limit=1`);
   expect(denied.value!.reports).toEqual([]);
   expect(denied.value!.next).toBeString();
   expect(denied.text).not.toContain(second);
   expect(denied.text).not.toContain('Submitted evidence');
   const deniedNext = await queue(
-    `/v1/boards/${target.boardId}/reports?limit=1&cursor=${encodeURIComponent(denied.value!.next)}`,
+    `/v1/audiences/${target.boardId}/reports?limit=1&cursor=${encodeURIComponent(denied.value!.next)}`,
   );
   expect(deniedNext.value).toEqual({ reports: [], next: null });
 }, 60_000);
@@ -130,7 +130,7 @@ test('an edited reported post retains its original readable revision and accepts
     },
     { bearer: fixture.author.bearer, expectedStatus: 200 },
   );
-  const board = await queue(`/v1/boards/${target.boardId}/reports`);
+  const board = await queue(`/v1/audiences/${target.boardId}/reports`);
   expect(board.value!.reports.find((entry: { id: string }) => entry.id === reportId)?.revisionId).toBe(revisionId);
   const reported = await fixture.call('GET', `/v1/posts/${target.postId}/revisions/${revisionId}`, {
     bearer: fixture.other.bearer,

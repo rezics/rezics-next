@@ -157,7 +157,7 @@ function directlyVisible(text: string) {
 }
 function noResult() {
   expect(host.textContent).not.toContain(m.space_setup_complete());
-  expect(host.querySelector(`a[href*="/boards/"]`)).toBeNull();
+  expect(host.querySelector(`a[href*="/audiences/"]`)).toBeNull();
 }
 afterEach(async () => {
   if (root)
@@ -362,7 +362,7 @@ test('result keeps supplied context, placement and visibility with independent O
     expect(result.textContent).toContain(text);
   const open = result.querySelector<HTMLAnchorElement>('[data-content-item-slot="actions"] a')!;
   expect(open.textContent?.trim()).toBe(m.space_setup_open_board());
-  expect(open.getAttribute('href')).toBe(localizeUrl(new URL(`/boards/${boardId}`, 'https://site.test')).pathname);
+  expect(open.getAttribute('href')).toBe(localizeUrl(new URL(`/audiences/${boardId}`, 'https://site.test')).pathname);
   const home = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
     (node) => node.textContent?.trim() === m.space_setup_home(),
   )!;
@@ -529,7 +529,7 @@ test('a withheld Context name remains unavailable in a supplied creation result 
   expect(result.textContent).not.toContain(context.label);
   expect(result.textContent).not.toContain(context.id);
   expect(result.querySelector('a')?.getAttribute('href')).toBe(
-    localizeUrl(new URL(`/boards/${boardId}`, 'https://site.test')).pathname,
+    localizeUrl(new URL(`/audiences/${boardId}`, 'https://site.test')).pathname,
   );
 });
 

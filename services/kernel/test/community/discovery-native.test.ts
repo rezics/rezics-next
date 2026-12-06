@@ -87,7 +87,7 @@ async function community(visibility: 'public' | 'protected' = 'public') {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
     },
   });
-  const { board } = await call(`/v1/realms/${realm.realmId}/boards`, {
+  const { board } = await call(`/v1/realms/${realm.realmId}/audiences`, {
     conceptId: concept.id,
     title: 'Discussion',
     visibility: 'published',

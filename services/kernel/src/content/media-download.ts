@@ -8,6 +8,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import type { AccessCheck, Actor, AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import subjectExists from '../semantic/subject-exists.sql';
 import { tupleRoute } from './imported-contract.ts';
@@ -446,14 +447,17 @@ async function authorizeDownload(
     }
     if (initial.purpose !== 'post-image') return null;
     const chain = await snapshot(r, (client) => disclosureChain(client, initial));
-    const boardId = chain.at(-1)?.board_id;
-    if (!boardId) return null;
-    const board = await snapshot(route(boardId), (client) => mediaParentBoard(client, boardId));
+    const authority = chain.at(-1);
+    if (!authority?.publication_place_id) return null;
+    const boardId = authority.publication_audience_id;
+    const board = boardId ? await snapshot(route(boardId), (client) => mediaParentBoard(client, boardId)) : null;
+    const placeId = authority.publication_place_id;
+    const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
+    if (board && board.realm_id !== realmId) return null;
     const accessContext = {
       pool: dependencies.pool,
       deadline: context.deadline,
     };
-    let realmId: string | null = board.realm_id;
     let realmInitial: RealmView | null = null;
     let realmCheck: AccessCheck | null = null;
     let realmRoute: number | null = null;
@@ -522,11 +526,12 @@ async function authorizeDownload(
         accessContext,
       );
     }
-    const boardCheck = await prepare(board);
+    const boardCheck = board ? await prepare(board) : null;
     const checks: AccessCheck[] = [];
     for (const node of chain) checks.push(await prepare(node));
     const publiclyVisible =
-      !original && board.visibility === 'published' && chain.every((node) => node.visibility === 'published');
+      !original && (!board || board.visibility === 'published') && chain.every((node) => node.visibility === 'published')
+      && (realmId === null || realmInitial?.visibility === 'public');
     const resource = { route: r, id: mediaId };
     const mediaCheck = await accessCheck(
       dependencies.access,
@@ -570,11 +575,13 @@ async function authorizeDownload(
     );
     // The remote board is never read on a media/container transaction, including
     // when it happens to live in the same partition. No nested pool checkouts.
-    const boardVisible = await snapshot(route(boardId), async (client) => {
-      const current = await readBoardParent.run(client, { route: route(boardId), id: boardId });
-      return current !== null && signature(current) === signature(board) && (await boardCheck(client));
-    });
-    if (!boardVisible) return null;
+    if (boardId && boardCheck) {
+      const boardVisible = await snapshot(route(boardId), async (client) => {
+        const current = await readBoardParent.run(client, { route: route(boardId), id: boardId });
+        return current !== null && signature(current) === signature(board) && (await boardCheck(client));
+      });
+      if (!boardVisible) return null;
+    }
     const currentMedia = await snapshot(r, async (client) => {
       const current = await point(client, mediaId, slot);
       if (!current || !usable(current) || signature(current) !== signature(initial)) return null;
@@ -586,7 +593,7 @@ async function authorizeDownload(
     });
     if (!currentMedia) return null;
     if (realmId !== null) {
-      if (realmRoute === null || !realmInitial || !realmCheck || board.realm_id !== realmId) return null;
+      if (realmRoute === null || !realmInitial || !realmCheck) return null;
       const currentRealm = await snapshot(realmRoute, async (client) => {
         const time = await mintReadTime(client);
         try {

@@ -95,7 +95,7 @@ async function community(visibility: 'public' | 'protected') {
     201,
   );
   const { board } = await json<{ board: { id: string } }>(
-    await call('POST', `/v1/realms/${realm.realmId}/boards`, fixture.owner, {
+    await call('POST', `/v1/realms/${realm.realmId}/audiences`, fixture.owner, {
       conceptId: concept.id,
       title: 'Ban board',
       visibility: 'published',
@@ -144,8 +144,8 @@ function reads(c: Awaited<ReturnType<typeof community>>) {
   const unknown = newId(routeOf(c.realm.realmId)!);
   const pairs = [
     [realmPath(c.realm), `/v1/realms/${unknown}`],
-    [`${realmPath(c.realm)}/boards`, `/v1/realms/${unknown}/boards`],
-    [`/v1/boards/${c.board.id}`, `/v1/boards/${unknown}`],
+    [`${realmPath(c.realm)}/boards`, `/v1/realms/${unknown}/audiences`],
+    [`/v1/audiences/${c.board.id}`, `/v1/audiences/${unknown}`],
     [`/v1/threads/${c.thread.id}`, `/v1/threads/${unknown}`],
     [`/v1/posts/${c.thread.firstPost.id}`, `/v1/posts/${unknown}`],
     [`${realmPath(c.realm)}/publications`, `/v1/realms/${unknown}/publications`],
@@ -155,7 +155,7 @@ function reads(c: Awaited<ReturnType<typeof community>>) {
     ],
   ];
   for (const sort of ['newest', 'active', 'hot'])
-    pairs.push([`/v1/boards/${c.board.id}/threads?sort=${sort}`, `/v1/boards/${unknown}/threads?sort=${sort}`]);
+    pairs.push([`/v1/audiences/${c.board.id}/threads?sort=${sort}`, `/v1/audiences/${unknown}/threads?sort=${sort}`]);
   return pairs as [string, string][];
 }
 async function hidden(c: Awaited<ReturnType<typeof community>>) {

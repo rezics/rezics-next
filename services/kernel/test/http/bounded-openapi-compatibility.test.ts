@@ -125,8 +125,8 @@ test('generation preserves actual self-parsing declarations and never invents a 
   const kernel = createKernel({ pool, routeKey: new Uint8Array(32) });
   const native = toOpenAPISchema(kernel, { staticFile: false });
   const document = openApiDocument(kernel);
-  const board = document.paths['/v1/boards']!.post!.requestBody!;
-  const nativeBody = native.paths['/v1/boards']!.post!.requestBody as { content: Record<string, unknown> };
+  const board = document.paths['/v1/audiences']!.post!.requestBody!;
+  const nativeBody = native.paths['/v1/audiences']!.post!.requestBody as { content: Record<string, unknown> };
   expect(nativeBody.content['application/json']).toEqual(board.content!['application/json']);
   const rawDetail = { ...detail, 'x-body-mode': 'raw' };
   const app = createApp({ pool }).post('/raw-openapi', { detail: rawDetail }, ({ body }) => [...(body as Uint8Array)]);
@@ -369,8 +369,8 @@ test.each([1, 8, 64])('body ingress only consults the selected route with %i unr
 
 test('all mounted body routes use the shared cap or an explicitly listed bounded parser', async () => {
   const ownParsers = new Set([
-    'POST /v1/boards',
-    'POST /v1/realms/:realmId/boards',
+    'POST /v1/audiences',
+    'POST /v1/realms/:realmId/audiences',
     'POST /v1/threads',
     'POST /v1/threads/:id/posts',
     'POST /v1/posts/:id/revisions',

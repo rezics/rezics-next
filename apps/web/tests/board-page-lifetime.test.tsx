@@ -41,7 +41,7 @@ let mockReaderSession: Session | undefined;
 mock.module('@tanstack/react-start', () => startApi);
 mock.module('@tanstack/react-start/server', () => ({
   ...startApi,
-  getRequest: () => new Request('https://site.test/en/boards'),
+  getRequest: () => new Request('https://site.test/en/audiences'),
 }));
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
 
@@ -58,7 +58,7 @@ mock.module('../src/threads/reads', () => ({
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/boards' });
+const window = new Window({ url: 'https://site.test/en/audiences' });
 window.document.documentElement.lang = 'en';
 const globals = {
   window,
@@ -94,7 +94,7 @@ const { createKernelClient } = await import('@rezics/client');
 const { fromPlainText } = await import('@rezics/document');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { sessionQuery } = await import('../src/session/query');
-const { Route } = await import('../src/routes/boards/$id');
+const { Route } = await import('../src/routes/audiences/$id');
 const { loadBoardPageWithAuthors } = await import('../src/identity/page-loaders');
 
 type RouterMode = {
@@ -134,14 +134,14 @@ function makeRouter(client: InstanceType<typeof QueryClient>, options: RouterMod
     credentialMode: ReadCredentialMode;
   }>()({ component: Outlet });
   const boardRoute = Route.update({
-    id: '/boards/$id',
-    path: '/boards/$id',
+    id: '/audiences/$id',
+    path: '/audiences/$id',
     getParentRoute: () => root,
   } as never);
   const routeTree = root.addChildren([boardRoute]);
   const history = createMemoryHistory({
     initialEntries: [
-      `/boards/${options.id}${options.cursor === undefined && options.sort === undefined ? '' : `?${new URLSearchParams({ ...(options.cursor === undefined ? {} : { cursor: options.cursor }), ...(options.sort === undefined ? {} : { sort: options.sort }) })}`}`,
+      `/audiences/${options.id}${options.cursor === undefined && options.sort === undefined ? '' : `?${new URLSearchParams({ ...(options.cursor === undefined ? {} : { cursor: options.cursor }), ...(options.sort === undefined ? {} : { sort: options.sort }) })}`}`,
     ],
   });
   const router = createRouter({
@@ -189,7 +189,7 @@ async function pageFor(
     fetch: async (inputUrl, init) => {
       const request = new Request(inputUrl, init);
       const { pathname } = new URL(request.url);
-      if (pathname === `/v1/boards/${input.id}/page`) {
+      if (pathname === `/v1/audiences/${input.id}/page`) {
         const threads = threadsRecording.threads.map((thread) => ({
           ...thread,
           boardId: input.id,
@@ -395,7 +395,7 @@ test('a transferred public Board and its signed-in reload can share a counter wi
     expect(admitted.actions.createThread).toBe('allowed');
     const action = host.querySelector('[data-slot="create-thread"]');
     expect(action?.textContent).toBe('Start a new thread');
-    expect(action?.getAttribute('href')).toBe(`/boards/${boardA}/new`);
+    expect(action?.getAttribute('href')).toBe(`/audiences/${boardA}/new`);
   } finally {
     await act(async () => browserRoot.unmount());
     host.remove();
@@ -431,7 +431,7 @@ test('an anonymous Board recovers after the session changes during a route commi
       client.setQueryData(sessionQuery.queryKey, { ...session, subject: null });
     });
     const { pending: navigation } = await start(() =>
-      router.navigate({ to: '/boards/$id', params: { id: boardA }, search: { sort: 'hot' } }),
+      router.navigate({ to: '/audiences/$id', params: { id: boardA }, search: { sort: 'hot' } }),
     );
     expect(calls[1]?.input).toEqual({ id: boardA, sort: 'hot', credentialMode: 'anonymous' });
     await resolveRead(1, 'Hot window');
@@ -507,7 +507,7 @@ test('Complete Board listing page caller lifetime through actual route/query/ren
   visible(anonymousHost, 'Signed in initial');
   const startThread = anonymousHost.querySelector('[data-slot="create-thread"]');
   expect(startThread?.textContent).toBe('Start a new thread');
-  expect(startThread?.getAttribute('href')).toBe('/boards/' + boardA + '/new');
+  expect(startThread?.getAttribute('href')).toBe('/audiences/' + boardA + '/new');
   expect(anonymousRouter.options.context.credentialMode).toBe('anonymous');
 
   // A same-account CSRF replacement retires the ready result and its private query entry, then a fresh visit works.
@@ -590,7 +590,7 @@ test('Complete Board listing page caller lifetime through actual route/query/ren
   const routeChangeDone = resolved(anonymousRouter);
   const { pending: routeChange } = await start(() =>
     anonymousRouter.navigate({
-      to: '/boards/$id',
+      to: '/audiences/$id',
       params: { id: boardA },
       search: { cursor: 'native-cursor-2', sort: 'hot' },
     }),
@@ -615,7 +615,7 @@ test('Complete Board listing page caller lifetime through actual route/query/ren
   const boardChangeDone = resolved(anonymousRouter);
   const { pending: boardChange } = await start(() =>
     anonymousRouter.navigate({
-      to: '/boards/$id',
+      to: '/audiences/$id',
       params: { id: boardB },
       search: { cursor: 'native-cursor-2', sort: 'hot' },
     }),

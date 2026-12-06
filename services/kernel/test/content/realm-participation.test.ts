@@ -250,7 +250,7 @@ async function createSubject(type: string, inScheme?: string) {
 }
 
 async function createBoard(realm: Realm, title: string): Promise<Board> {
-  const result = await call('POST', `/v1/realms/${realm.realmId}/boards`, {
+  const result = await call('POST', `/v1/realms/${realm.realmId}/audiences`, {
     bearer: moderator.bearer,
     key: crypto.randomUUID(),
     body: { conceptId, title, visibility: 'published' },
@@ -567,12 +567,12 @@ test.serial('protected Realm members write and anonymous callers and nonmembers 
   const postId = created.value.thread.firstPost.id as string;
 
   await expectAnonymousAndNonmemberHidden(
-    `/v1/realms/${protectedRealm.realmId}/boards`,
-    `/v1/realms/${newId(routeOf(protectedRealm.realmId)!)}/boards`,
+    `/v1/realms/${protectedRealm.realmId}/audiences`,
+    `/v1/realms/${newId(routeOf(protectedRealm.realmId)!)}/audiences`,
   );
   await expectAnonymousAndNonmemberHidden(
-    `/v1/boards/${protectedBoard.id}`,
-    `/v1/boards/${newId(protectedBoard.route)}`,
+    `/v1/audiences/${protectedBoard.id}`,
+    `/v1/audiences/${newId(protectedBoard.route)}`,
   );
   await expectAnonymousAndNonmemberHidden(`/v1/threads/${threadId}`, `/v1/threads/${newId(routeOf(threadId)!)}`);
   await expectAnonymousAndNonmemberHidden(`/v1/posts/${postId}`, `/v1/posts/${newId(routeOf(postId)!)}`);

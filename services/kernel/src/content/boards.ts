@@ -232,27 +232,28 @@ export async function listBoardOpeningThreads(
 
 export const BOARD_RECENT_THREAD_LIMIT = 3;
 
-/** A small original newest prefix, using the Board opening's native ordered
- * candidate source and exact disclosure. No pins, refills, rank or history reads.
- * Retain private source witnesses through the containing page's foreign work.
- */
+/** A bounded Home preview takes ordered pins first, then distinct newest candidates. */
 export async function observeBoardRecentThreads(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
 ) {
   const decisions = await prepareBoardPageDecisions(dependencies, context);
-  const selected = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, (client) =>
-    pageBoardThreadKeys.run(client, {
+  const selected = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, async (client) => {
+    const pinRevision = await readBoardPinRevision(client, boardId);
+    const pinned = await readBoardPins(client, boardId);
+    const newest = await pageBoardThreadKeys.run(client, {
       route: routeOf(boardId)!,
       board_id: boardId,
       created_at: 'infinity',
       thread_id: '00000000-0000-0000-0000-000000000000',
       limit: BOARD_RECENT_THREAD_LIMIT + 1,
-    }),
-  );
-  if (!selected) throw new ContentNotFoundError();
-  const ids = selected.candidate.slice(0, BOARD_RECENT_THREAD_LIMIT).map((row) => row.thread_id);
+    });
+    const ordered = [...new Set([...pinned, ...newest.map((row) => row.thread_id)])];
+    return { pinRevision, pinned, ordered };
+  });
+  if (!selected || selected.candidate.pinRevision === null) throw new ContentNotFoundError();
+  const ids = selected.candidate.ordered.slice(0, BOARD_RECENT_THREAD_LIMIT);
   const initial = await discloseBoardPageThreads(
     dependencies,
     boardId,
@@ -269,8 +270,11 @@ export async function observeBoardRecentThreads(
   );
   return {
     threads,
-    complete: selected.candidate.length <= BOARD_RECENT_THREAD_LIMIT,
+    complete: selected.candidate.ordered.length <= BOARD_RECENT_THREAD_LIMIT,
+    pinRevision: selected.candidate.pinRevision,
+    pinned: new Set(threads.filter(({ id }) => selected.candidate.pinned.includes(id)).map(({ id }) => id)),
     async current() {
+      const finalDecisions = await prepareBoardPageDecisions(dependencies, context);
       const final = await discloseBoardPageThreads(
         dependencies,
         boardId,
@@ -278,9 +282,18 @@ export async function observeBoardRecentThreads(
         ids,
         new Map(),
         context,
-        await prepareBoardPageDecisions(dependencies, context),
+        finalDecisions,
       );
       if (!final.parentAllowed || final.boardAnchor.epoch !== initial.boardAnchor.epoch) return false;
+      const pin = await readBoardPageCandidateSnapshot(dependencies, boardId, context, finalDecisions, (client) =>
+        readBoardPinRevision(client, boardId),
+      );
+      if (
+        !pin ||
+        pin.candidate !== selected.candidate.pinRevision ||
+        pin.anchor.anchor.epoch !== final.boardAnchor.epoch
+      )
+        return false;
       const byId = new Map(
         final.items.flatMap(({ value, anchor }) => (value ? [[value.id, { value, anchor }] as const] : [])),
       );

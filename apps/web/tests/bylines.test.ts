@@ -203,8 +203,8 @@ const fake = Bun.serve({
     if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
     if (url.pathname.startsWith('/v1/')) calls.push(url.pathname);
     if (request.method !== 'GET') return json(problem, 404);
-    if (url.pathname === `/v1/boards/${boardId}`) return json({ board });
-    if (url.pathname === `/v1/boards/${boardId}/page`) return json(boardPage);
+    if (url.pathname === `/v1/audiences/${boardId}`) return json({ board });
+    if (url.pathname === `/v1/audiences/${boardId}/page`) return json(boardPage);
     // The canonical thread route checks its slug against this read.
     if (url.pathname === `/v1/threads/${threadId}`) return json({ thread: threads[0] });
     if (url.pathname === `/v1/threads/${failedThreadId}`) return json({ thread: failedThread });
@@ -305,7 +305,7 @@ test(
   "a board's thread list shows who started each thread and when",
   async () => {
     calls.length = 0;
-    const page = await open(`/en/boards/${boardId}`);
+    const page = await open(`/en/audiences/${boardId}`);
     try {
       const items = page.locator('main li[data-thread-id] [data-slot="board-thread-meta"]');
       expect(await items.count()).toBe(3);

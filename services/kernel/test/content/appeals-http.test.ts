@@ -284,7 +284,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
     await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(threadId)!, id: threadId });
     await deliver();
-    const path = `/v1/boards/${boardId}/appeals`;
+    const path = `/v1/audiences/${boardId}/appeals`;
     const seen: string[] = [];
     let next: string | null = null;
     do {
@@ -356,7 +356,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
     await deliver();
 
-    const boardPath = `/v1/boards/${boardId}/appeals?limit=100`;
+    const boardPath = `/v1/audiences/${boardId}/appeals?limit=100`;
     const reviewerBoard = await call('GET', boardPath, undefined, undefined, fixture.recipient);
     const deciderBoard = await call('GET', boardPath, undefined, undefined, fixture.principal);
     expect(reviewerBoard.response.status).toBe(200);
@@ -411,14 +411,14 @@ describe('minimal appeals through HTTP and committed effects', () => {
       expect((await resolve(item.appealId, outcome)).response.status).toBe(200);
       const pageBeforeSelection = await call(
         'GET',
-        `/v1/boards/${boardId}/appeals?limit=1`,
+        `/v1/audiences/${boardId}/appeals?limit=1`,
         undefined,
         undefined,
         fixture.recipient,
       );
       const exact = await call(
         'GET',
-        `/v1/boards/${boardId}/appeals?limit=1&inspect=${item.appealId}`,
+        `/v1/audiences/${boardId}/appeals?limit=1&inspect=${item.appealId}`,
         undefined,
         undefined,
         fixture.recipient,
@@ -445,7 +445,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     await deliver();
     const resolvedInspection = await call(
       'GET',
-      `/v1/boards/${boardId}/appeals?limit=1&inspect=${cases[0]!.appealId}`,
+      `/v1/audiences/${boardId}/appeals?limit=1&inspect=${cases[0]!.appealId}`,
       undefined,
       undefined,
       fixture.recipient,
@@ -462,7 +462,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     });
     const concealedInspection = await call(
       'GET',
-      `/v1/boards/${boardId}/appeals?inspect=${newId(routeOf(boardId)!)}`,
+      `/v1/audiences/${boardId}/appeals?inspect=${newId(routeOf(boardId)!)}`,
       undefined,
       undefined,
       fixture.recipient,
@@ -482,7 +482,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     await fixture.grant(fixture.recipient, 'moderation:takedown', { route: routeOf(id)!, id });
     await deliver();
 
-    const path = `/v1/boards/${boardId}/appeals`;
+    const path = `/v1/audiences/${boardId}/appeals`;
     const before = await call('GET', path, undefined, undefined, fixture.recipient);
     expect(before.response.status).toBe(200);
     expect(before.body.appeals.find((item: { id: string }) => item.id === created.id)).toMatchObject({
@@ -522,7 +522,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     );
     let result: Awaited<ReturnType<typeof call>> | undefined;
     try {
-      result = await call('GET', `/v1/boards/${boardId}/appeals`, undefined, undefined, fixture.recipient);
+      result = await call('GET', `/v1/audiences/${boardId}/appeals`, undefined, undefined, fixture.recipient);
     } finally {
       await db.admin.query('UPDATE core.partition SET write_state=$2,moved_to=$3 WHERE partition_no=$1', [
         sourcePartition,
@@ -612,7 +612,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
           if (operation === 'list') {
             const result = await call(
               'GET',
-              `/v1/boards/${growthBoard}/appeals?limit=2`,
+              `/v1/audiences/${growthBoard}/appeals?limit=2`,
               undefined,
               undefined,
               fixture.recipient,

@@ -1,3 +1,5 @@
+import { readRealm } from '../community/realm-read.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { memoizedValue } from '../memoized.ts';
 import { readAccountDiscoverySummaries, readViewerActions } from './access-port.ts';
 import type { ViewerActionBindings } from '../access/content-adapter.ts';
@@ -275,9 +277,8 @@ export type ReadingPageDependencies = ContentReadDependencies &
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
   }>;
 
-/** A consumer-selected, exact native reference. `placeId` is the current Board identity.
- * Subject selections also retain the Subject key; the Board's current Realm or Global home
- * is observed from that Board, and the thread need not share the Board's native route. */
+/** A consumer-selected, exact native reference. `placeId` binds the selection scope.
+ * Subject selections retain the exact Subject and publication place. */
 export type SelectedReadingCardReference =
   | Readonly<{
       type: 'content.thread';
@@ -436,6 +437,8 @@ function threadWitness(thread: ThreadView) {
     thread.licence,
     thread.subjectIds,
     thread.boardId,
+    thread.placeId,
+    thread.audienceId,
     thread.visibility,
     thread.securityRevision,
     thread.availability,
@@ -620,6 +623,7 @@ type SelectedThreadSource = {
   state: 'current' | 'withheld';
   witness?: string;
   placeWitness?: string;
+  publicationPlaceId?: string;
   threadSecurityRevision?: string;
   placeSecurityRevision?: string;
   openingPostId?: string;
@@ -645,6 +649,34 @@ type SelectedPlaceSource = {
   witness?: string;
   securityRevision?: string;
 };
+
+async function readSelectedPlace(
+  dependencies: ReadingPageDependencies,
+  scopeId: string,
+  publicationPlaceId: string,
+  context: ReadContext,
+): Promise<SelectedPlaceSource & { anchor?: AnchoredPosition }> {
+  if (scopeId !== publicationPlaceId) {
+    const board = await readBoard(dependencies, scopeId, context);
+    return board.value
+      ? {
+          state: 'current',
+          witness: boardWitness(board.value),
+          securityRevision: board.value.securityRevision,
+          anchor: board.anchor,
+        }
+      : { state: 'withheld' };
+  }
+  if (scopeId === GLOBAL_CONTEXT) return { state: 'current', witness: GLOBAL_CONTEXT, securityRevision: '1' };
+  const realm = await readRealm(dependencies, context.actor, scopeId, context);
+  return realm
+    ? {
+        state: 'current',
+        witness: JSON.stringify([realm.realmId, realm.spaceId, realm.visibility, realm.headRevisionId]),
+        securityRevision: realm.headRevisionId,
+      }
+    : { state: 'withheld' };
+}
 
 type ReadingCardReactionTarget = Readonly<{ type: 'content.thread' | 'content.post'; id: string }>;
 
@@ -888,18 +920,15 @@ export async function createContentReadingCardBatch(
     const thread = initialThreads
       ? initialThreads.get(group.threadId)!
       : await readSelectedThread(dependencies, group.threadId, group.subjectId, actor, deadline);
-    if (!thread.value || thread.value.firstPost.availability === 'withheld' || thread.value.boardId !== group.placeId)
+    if (
+      !thread.value ||
+      thread.value.firstPost.availability === 'withheld' ||
+      (thread.value.placeId !== group.placeId && thread.value.boardId !== group.placeId)
+    )
       continue;
     let placeSource = places.get(group.placeId);
     if (!placeSource) {
-      const observedPlace = await readBoard(dependencies, group.placeId, context);
-      placeSource = observedPlace.value
-        ? {
-            state: 'current',
-            witness: boardWitness(observedPlace.value),
-            securityRevision: observedPlace.value.securityRevision,
-          }
-        : { state: 'withheld' };
+      placeSource = await readSelectedPlace(dependencies, group.placeId, thread.value.placeId, context);
       places.set(group.placeId, placeSource);
     }
     if (placeSource.state !== 'current' || !placeSource.witness) continue;
@@ -910,6 +939,7 @@ export async function createContentReadingCardBatch(
       state: 'current' as const,
       witness: threadWitness(thread.value),
       placeWitness: placeSource.witness,
+      publicationPlaceId: thread.value.placeId,
       threadSecurityRevision: thread.value.securityRevision,
       placeSecurityRevision: placeSource.securityRevision,
       openingPostId: opening.id,
@@ -938,7 +968,7 @@ export async function createContentReadingCardBatch(
     }
     const revisionId = 'revisionId' in entry ? entry.revisionId : null;
     if (revisionId !== reference.sourceRevisionId) throw sourceChanged();
-    if ('boardId' in entry && entry.boardId !== reference.placeId) {
+    if (group.publicationPlaceId !== reference.placeId && 'boardId' in entry && entry.boardId !== reference.placeId) {
       postSources.push({ reference, state: 'withheld' });
       continue;
     }
@@ -1124,7 +1154,7 @@ export async function createContentReadingCardBatch(
           if (
             !thread.value ||
             thread.value.firstPost.availability === 'withheld' ||
-            thread.value.boardId !== group.placeId
+            (thread.value.placeId !== group.placeId && thread.value.boardId !== group.placeId)
           ) {
             group.state = 'withheld';
             continue;
@@ -1134,16 +1164,9 @@ export async function createContentReadingCardBatch(
         }
         for (const group of groups.values()) {
           if (group.state !== 'current' || finalPlaces.has(group.placeId)) continue;
-          const place = await readBoard(dependencies, group.placeId, context);
-          const observed: SelectedPlaceSource = place.value
-            ? {
-                state: 'current',
-                witness: boardWitness(place.value),
-                securityRevision: place.value.securityRevision,
-              }
-            : { state: 'withheld' };
+          const observed = await readSelectedPlace(dependencies, group.placeId, group.publicationPlaceId!, context);
           finalPlaces.set(group.placeId, observed);
-          if (place.value) finalAnchors.push(place.anchor);
+          if (observed.anchor) finalAnchors.push(observed.anchor);
           if (observed.state === 'current' && observed.witness !== group.placeWitness) throw sourceChanged();
           if (observed.state === 'withheld')
             for (const related of groups.values()) if (related.placeId === group.placeId) related.state = 'withheld';
@@ -1340,6 +1363,18 @@ export function readingPageRawLimit(cursor?: string): number {
 }
 
 /** One disclosed opening plus the next raw native reply interval, with bounded personal state. */
+/** Read the policy revision used by activity and controls after native Thread disclosure. */
+async function observeReadingPolicy(dependencies: ReadingPageDependencies, thread: ThreadView, deadline: number) {
+  return snapshot(dependencies, thread.boardId, { deadline }, async (client) => {
+    const route = routeOf(thread.boardId)!;
+    const result = await client.query<{ security_revision: string; realm_id: string | null; visibility: string }>(
+      'SELECT security_revision::text, realm_id, visibility FROM content.board WHERE route=$1 AND board_id=$2',
+      [route, thread.boardId],
+    );
+    return result.rows[0] ?? null;
+  });
+}
+
 export async function readContentReadingPage(
   dependencies: ReadingPageDependencies,
   threadId: string,
@@ -1358,8 +1393,7 @@ export async function readContentReadingPage(
     : readThread(dependencies, threadId, { actor, deadline }));
   if (!firstThread.value) throw new ContentNotFoundError();
   if (firstThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
-  const firstBoard = await readBoard(dependencies, firstThread.value.boardId, { actor, deadline });
-  if (!firstBoard.value) throw new ContentNotFoundError();
+  const firstPolicy = await observeReadingPolicy(dependencies, firstThread.value, deadline);
   const selected = await readReplyPage(dependencies, threadId, actor, deadline, firstThread.value.firstPost.id, cursor);
   const thread = firstThread.value;
   const activity = await selectReadingPageActivity(
@@ -1368,8 +1402,8 @@ export async function readContentReadingPage(
       threadId: thread.id,
       boardId: thread.boardId,
       threadSecurityRevision: thread.securityRevision,
-      boardSecurityRevision: firstBoard.value.securityRevision,
-      realmId: firstBoard.value.realmId,
+      boardSecurityRevision: firstPolicy.value?.security_revision ?? thread.securityRevision,
+      realmId: thread.placeId === GLOBAL_CONTEXT ? null : thread.placeId,
     },
     deadline,
   );
@@ -1419,7 +1453,7 @@ export async function readContentReadingPage(
     target: {
       threadId,
       boardId: thread.boardId,
-      boardSecurityRevision: firstBoard.value.securityRevision,
+      boardSecurityRevision: firstPolicy.value?.security_revision ?? thread.securityRevision,
     },
     viewer:
       actor.kind === 'account' ? { kind: 'account' as const, id: actor.accountId } : { kind: 'anonymous' as const },
@@ -1603,11 +1637,10 @@ export async function readContentReadingPage(
     finalThread.value.firstPost.id,
     cursor,
   );
-  const finalBoard = await readBoard(dependencies, finalThread.value.boardId, { actor, deadline });
-  if (!finalBoard.value) throw new ContentNotFoundError();
+  const finalPolicy = await observeReadingPolicy(dependencies, finalThread.value, deadline);
   if (
     threadWitness(thread) !== threadWitness(finalThread.value) ||
-    boardWitness(firstBoard.value) !== boardWitness(finalBoard.value) ||
+    JSON.stringify(firstPolicy.value) !== JSON.stringify(finalPolicy.value) ||
     threadPostSelectionWitness(selected.page) !== threadPostSelectionWitness(finalSelection.page) ||
     replyWitness(replies, selected.page.nextCursor !== null) !==
       replyWitness(finalSelection.replies, finalSelection.page.nextCursor !== null)
@@ -1658,7 +1691,11 @@ export async function readContentReadingPage(
     throw error;
   });
   const output: Static<ReturnType<typeof ReadingPageResponseSchema>> = {
-    target: { threadId, boardId: thread.boardId, boardSecurityRevision: finalBoard.value.securityRevision },
+    target: {
+      threadId,
+      boardId: thread.boardId,
+      boardSecurityRevision: finalPolicy.value?.security_revision ?? finalThread.value.securityRevision,
+    },
     viewer:
       actor.kind === 'account' ? { kind: 'account' as const, id: actor.accountId } : { kind: 'anonymous' as const },
     query: { cursor: cursor ?? null, limit: READING_PAGE_REPLY_LIMIT as typeof READING_PAGE_REPLY_LIMIT },
@@ -1699,7 +1736,7 @@ export async function readContentReadingPage(
     anchors: [
       finalThread.anchor,
       finalSelection.page.anchor,
-      finalBoard.anchor,
+      finalPolicy.anchor,
       ...confirmedActivity.anchors,
       ...(pollMarker?.value ? [pollMarker.anchor] : []),
       ...(answer ? [answer.anchor] : []),

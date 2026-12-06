@@ -251,7 +251,7 @@ test('Space source retains continuity and the actual controls show original date
       const path = new URL(String(url)).pathname;
       if (path.includes('/spaceAddresses/')) return Response.json({ spaceId: source.spaceId });
       if (path.includes('/spaces/')) return Response.json({ space: { ...spaceRecording.space, realmId } });
-      if (path.endsWith('/boards') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+      if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
       return Response.json({ realm: { ...realmRecording.realm, ...source } });
     },
   });

@@ -116,7 +116,7 @@ async function fixture() {
     200,
   );
   const board = await value<{ board: { id: string } }>(
-    wire(token, `/v1/realms/${realm.realm.realmId}/boards`, 'POST', {
+    wire(token, `/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
       conceptId: concept.subject.id,
       title: 'Edition board',
       visibility: 'published',

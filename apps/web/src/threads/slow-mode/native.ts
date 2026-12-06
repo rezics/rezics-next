@@ -13,7 +13,7 @@ import {
 
 /** Direct installed method, with no legacy route aliases or optional generated casts. */
 export function nativeBoardSlowMode(client: KernelClient, boardId: string) {
-  return client.boards({ id: boardId }).slowMode;
+  return client.audiences({ id: boardId }).slowMode;
 }
 
 function readOutcome(status: number, body: unknown): SlowModeRead {

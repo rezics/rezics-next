@@ -153,9 +153,9 @@ const fake = Bun.serve({
       const ids = url.searchParams.get('ids')?.split(',').filter(Boolean) ?? [];
       return json({ accounts: ids.flatMap((accountId) => (accounts.has(accountId) ? [accounts.get(accountId)] : [])) });
     }
-    if (url.pathname === `/v1/boards/${boardId}`)
+    if (url.pathname === `/v1/audiences/${boardId}`)
       return json({ board: { ...metadata, id: boardId, title: 'Reading room', availability: 'available' } });
-    if (url.pathname === `/v1/boards/${boardId}/threads`) return json({ threads, next: null });
+    if (url.pathname === `/v1/audiences/${boardId}/threads`) return json({ threads, next: null });
     if (url.pathname === `/v1/threads/${threadId}`) return json({ thread: threads[0] });
     if (url.pathname === `/v1/threads/${threadId}/posts`) return json({ posts, next: null });
     return json(problem, 404);
@@ -224,7 +224,7 @@ test(
       } finally {
         await thread.context().close();
       }
-      const board = await open(`/${locale}/boards/${boardId}`);
+      const board = await open(`/${locale}/audiences/${boardId}`);
       try {
         const rows = board.locator('main ul > li');
         expect(await rows.count()).toBe(4);
@@ -273,7 +273,7 @@ test(
         await page.context().close();
       }
     }
-    const board = await open('/en/boards/' + boardId);
+    const board = await open('/en/audiences/' + boardId);
     try {
       expect(await board.locator('main ul > li').nth(2).innerText()).toContain('Unknown account');
     } finally {

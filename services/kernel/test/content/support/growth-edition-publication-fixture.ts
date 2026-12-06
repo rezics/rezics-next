@@ -99,7 +99,7 @@ export async function growthEditionPublicationFixture() {
       200,
     );
     const board = await checked<{ board: { id: string } }>(
-      call(`/v1/realms/${realm.realm.realmId}/boards`, 'POST', {
+      call(`/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
         conceptId: concept.subject.id,
         title: 'Edition board',
         visibility: 'published',

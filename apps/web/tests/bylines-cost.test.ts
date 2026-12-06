@@ -102,7 +102,7 @@ function recordingClient(
         }
         metrics.K += 1;
         calls.push(url);
-        if (url.pathname === `/v1/boards/${boardId}/page`) {
+        if (url.pathname === `/v1/audiences/${boardId}/page`) {
           const author = (
             authorId: string,
           ): Extract<BoardPageResponse['threads'][number]['authors']['thread'], { state: 'available' }> => ({
@@ -255,7 +255,7 @@ test('Board and thread pages consume composed authors with bounded thread rows',
         expect(page.threads.threads).toHaveLength(size);
         expect(Object.keys(page.authors ?? {})).toHaveLength(authorCount);
         expect(identity).toHaveLength(0);
-        expect(calls.map((url) => url.pathname)).toEqual([`/v1/boards/${boardId}/page`]);
+        expect(calls.map((url) => url.pathname)).toEqual([`/v1/audiences/${boardId}/page`]);
         expect(metrics).toEqual({ K: 1, D: 0, R: 0, A: 0 });
       }
       {
@@ -278,7 +278,7 @@ test('Board and thread pages consume composed authors with bounded thread rows',
         expect(recorded.data.cost.authors).toBeLessThanOrEqual(21);
         // Page and separate Board context; composed authors add no consumer read.
         expect(calls.filter((url) => url.pathname !== '/v1/accounts')).toHaveLength(2);
-        expect(calls.filter((url) => url.pathname === `/v1/boards/${boardId}`)).toHaveLength(1);
+        expect(calls.filter((url) => url.pathname === `/v1/audiences/${boardId}`)).toHaveLength(1);
         expect(metrics).toEqual({ K: 2, D: 1, R: 0, A: 0 });
       }
     }
@@ -292,7 +292,7 @@ test('an empty board makes no identity read', async () => {
   const page = await loadBoardPageWithAuthors(recorded.client, { id: boardId });
   expect(page.authors).toEqual({});
   expect(calls.some((url) => url.pathname === '/v1/accounts')).toBe(false);
-  expect(calls.map((url) => url.pathname)).toEqual([`/v1/boards/${boardId}/page`]);
+  expect(calls.map((url) => url.pathname)).toEqual([`/v1/audiences/${boardId}/page`]);
   expect(metrics).toEqual({ K: 1, D: 0, R: 0, A: 0 });
 });
 

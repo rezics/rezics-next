@@ -15,7 +15,7 @@ import canonicalize from 'canonicalize';
 import {
   createResourceCreationManifest,
   initializeResourceGrants,
-  prepareRealmDiscussionDestination,
+  createRealmPublicationPolicies,
   parentCreationAuthorization,
   resourceAuthorization,
   accessCommandAttempt,
@@ -267,7 +267,6 @@ export async function createRealm(
       return !!row;
     },
   );
-  const discussion = prepareRealmDiscussionDestination(resource, creator);
   const creation = {
     async validate(tx: CommandTransaction, target: Readonly<Resource>, time: AuthoritativeTime) {
       if (!inserted.has(tx)) return false;
@@ -290,10 +289,7 @@ export async function createRealm(
       deadline: context.deadline,
       resource,
       creation,
-      manifest: createResourceCreationManifest([
-        { resource, type: 'community.realm', creator, creation },
-        discussion.entry,
-      ]),
+      manifest: createResourceCreationManifest([{ resource, type: 'community.realm', creator, creation }]),
     },
   });
   return runCommand(
@@ -338,7 +334,7 @@ export async function createRealm(
       });
       inserted.add(tx);
       await initializeResourceGrants(tx, { resource, type: 'community.realm', creator });
-      await discussion.create(tx, body.title);
+      await createRealmPublicationPolicies(tx, resource, body.title);
       await createRealmCategories(tx, resource);
       return {
         value: { realmId: resource.id, revisionId: revision },

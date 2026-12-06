@@ -76,8 +76,9 @@ async function thread(boardId: string, text = 'current searchable sentinel', at 
   const body = Buffer.from(JSON.stringify(fromPlainText(text)));
   await runCommand(db.pool, { partition: partitionOf(threadRoute) }, async (tx) => {
     await tx.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at)
-     VALUES ($1,$2,$3,$4,'Current title','published',1,$2,$5,$6)`,
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
+     VALUES ($1,$2,$3,$4,'Current title','published',1,$2,$5,$6,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [threadRoute, id, fixture.actor, boardId, post, at],
     );
     await tx.query(
@@ -123,7 +124,7 @@ async function get(path: string, token?: string) {
   return { response, body: await response.json() };
 }
 function path(id: string, values: Record<string, string> = {}) {
-  return `/v1/boards/${id}/threads?${new URLSearchParams(values)}`;
+  return `/v1/audiences/${id}/threads?${new URLSearchParams(values)}`;
 }
 async function invalid(url: string, token?: string) {
   const result = await get(url, token);
@@ -140,13 +141,13 @@ async function invalid(url: string, token?: string) {
 // When: read Board metadata and its thread window without a session.
 // Then: return the native envelopes; reject out-of-range limits and unknown sorts.
 test('board metadata and listing mount once with the actual read action and plural envelope', async () => {
-  const operation = openApiDocument(app).paths['/v1/boards/{id}/threads']?.get;
+  const operation = openApiDocument(app).paths['/v1/audiences/{id}/threads']?.get;
   expect(operation?.operationId).toBe('board_threads.list');
   expect(operation?.['x-action']).toBe('thread:read');
   expect(actionCatalogue(app).get('thread:read')?.anonymous).toBe(true);
-  expect(app.routes.filter((r) => r.path === '/v1/boards/:id')).toHaveLength(1);
+  expect(app.routes.filter((r) => r.path === '/v1/audiences/:id')).toHaveLength(1);
   const id = await board();
-  const detail = await get(`/v1/boards/${id}`);
+  const detail = await get(`/v1/audiences/${id}`);
   expect(detail.response.status).toBe(200);
   expect(Object.keys(detail.body.board).sort()).toEqual(
     [
@@ -262,7 +263,7 @@ test('every returned candidate passes current thread root and board disclosure w
     await state(kind, target, 'published');
   }
   await state('board', id, 'protected');
-  for (const url of [`/v1/boards/${id}`, path(id)]) expect((await get(url)).response.status).toBe(404);
+  for (const url of [`/v1/audiences/${id}`, path(id)]) expect((await get(url)).response.status).toBe(404);
   await state('board', id, 'taken_down');
   expect((await get(path(id))).response.status).toBe(404);
 });
@@ -289,8 +290,8 @@ test('hidden board and unknown board give identical404 without content or sessio
   const id = await board();
   await state('board', id, 'protected');
   for (const suffix of ['', '/threads']) {
-    const hidden = await get(`/v1/boards/${id}${suffix}`);
-    const missing = await get(`/v1/boards/${newId(boardRoute)}${suffix}`);
+    const hidden = await get(`/v1/audiences/${id}${suffix}`);
+    const missing = await get(`/v1/audiences/${newId(boardRoute)}${suffix}`);
     expect(hidden.response.status).toBe(404);
     expect(missing.response.status).toBe(404);
     expect({ ...hidden.body, request_id: null }).toEqual({ ...missing.body, request_id: null });
@@ -422,8 +423,9 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
           [boardRoute, boardIds, [fixture.actor, fixture.recipient]],
         );
         await client.query(
-          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at)
-           SELECT $1::integer, thread_id, $2::uuid, board_id, 'Current title', 'published', 1, thread_id, post_id, '2026-10-24T00:00:00.000Z'::timestamptz
+          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
+           SELECT $1::integer, thread_id, $2::uuid, board_id, 'Current title', 'published', 1, thread_id, post_id, '2026-10-24T00:00:00.000Z'::timestamptz,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = row.board_id), '00000000-0000-8000-8000-000000000000'::uuid), row.board_id
            FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS row(board_id, thread_id, post_id)`,
           [threadRoute, fixture.actor, boardIds, threadIds, postIds],
         );

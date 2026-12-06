@@ -34,7 +34,7 @@ test('only the original exact PUT body acknowledges; malformed/opposite results 
     );
     expect(result.kind).toBe(body === policy ? 'applied' : 'unknown');
     expect(calls).toHaveLength(1);
-    expect(new URL(calls[0]!.url).pathname).toBe(`/v1/boards/${boardId}/slowMode`);
+    expect(new URL(calls[0]!.url).pathname).toBe(`/v1/audiences/${boardId}/slowMode`);
     expect(calls[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(boardId));
     expect(calls[0]!.headers.get('authorization')).toBe('Bearer original');
   }

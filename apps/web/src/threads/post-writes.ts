@@ -6,6 +6,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
 import type { CommunityPollInput } from './community-poll-draft';
+import type { PublicationScope } from './publication-scope';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 export type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];
@@ -20,6 +21,13 @@ type StartThreadBase = {
 };
 
 export type VoteCitation = { questionId: string; units: number; revision: number };
+type ReviewFields = {
+  kind: 'review';
+  subjectId: string;
+  subjectIds?: never;
+  voteCitation?: VoteCitation;
+  voteCitations?: VoteCitation[];
+};
 type DiscussionFields = {
   kind?: undefined;
   voteCitation?: undefined;
@@ -29,32 +37,20 @@ type DiscussionFields = {
 };
 export type StartThreadInput = StartThreadBase &
   (
-    | ({ boardId: string; realmId?: never } & (
-        | {
-            kind: 'review';
-            subjectId: string;
-            subjectIds?: never;
-            voteCitation?: VoteCitation;
-            voteCitations?: VoteCitation[];
-          }
-        | {
-            kind: 'rules';
-            licence: 'LicenseRef-rezics-terms';
-            subjectIds?: never;
-            subjectId?: never;
-            voteCitation?: never;
-          }
+    | ({ boardId: string; placeId?: never; audienceId?: never } & (
+        | ReviewFields
         | (DiscussionFields &
             ({ subjectIds: string[]; subjectId?: never } | { subjectId?: string; subjectIds?: never }))
       ))
-    | (DiscussionFields & { boardId?: never; realmId: string; subjectId: string; subjectIds?: string[] })
+    | ({ boardId?: never } & PublicationScope &
+        (ReviewFields | (DiscussionFields & { subjectId?: string; subjectIds?: string[] })))
   );
 
 /** Validate without coercion, deduplication or truncation; order is part of the command intent. */
 export function discussionSubjectIds(input: object): string[] {
   if ('subjectIds' in input) {
     const ids = input.subjectIds;
-    if (('subjectId' in input && !('realmId' in input)) || !Array.isArray(ids) || ids.length > 128)
+    if (('subjectId' in input && !('placeId' in input)) || !Array.isArray(ids) || ids.length > 128)
       throw new Error('Invalid discussion subjects');
     const seen = new Set<string>();
     for (const id of ids) {
@@ -64,7 +60,7 @@ export function discussionSubjectIds(input: object): string[] {
     }
     return [...ids];
   }
-  if ('realmId' in input) return [];
+  if ('placeId' in input) return [];
   // Keep the original single-preset caller contract; the native command repeats reference validation.
   if (!('subjectId' in input) || input.subjectId === undefined) return [];
   if (typeof input.subjectId !== 'string' || !uuid.test(input.subjectId)) throw new Error('Invalid discussion subject');
@@ -86,44 +82,39 @@ export async function startThreadRequest(
   refusal: Refusal,
 ): Promise<{ ok: true; thread: StartedThread } | WriteFailure> {
   if (input.kind === 'review' && 'subjectIds' in input) throw new Error('Invalid review draft');
-  const subjectIds =
-    input.kind === 'review' ? [input.subjectId] : input.kind === 'rules' ? [] : discussionSubjectIds(input);
+  const subjectIds = input.kind === 'review' ? [input.subjectId] : discussionSubjectIds(input);
   await prepareSession(request, sessionEnv);
   const authorization = viewerCredential(request);
   if (!authorization) throw new Error('A signed-in session is required to post.');
   try {
-    const destination =
-      input.realmId !== undefined
+    const citations =
+      input.kind === 'review'
         ? {
-            realmId: input.realmId,
-            subjectId: input.subjectId,
-            ...(subjectIds.length > 0 ? { subjectIds } : {}),
-            ...(input.poll ? { poll: input.poll } : {}),
+            kind: 'review' as const,
+            ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
+            ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
           }
-        : input.kind === 'review'
-          ? {
-              boardId: input.boardId,
-              kind: 'review' as const,
-              subjectIds,
-              ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
-              ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
-            }
-          : {
-              boardId: input.boardId,
-              subjectIds,
-              ...(input.kind === undefined && input.poll ? { poll: input.poll } : {}),
-            };
+        : undefined;
+    const poll = input.kind === undefined && input.poll ? { poll: input.poll } : {};
+    const destination =
+      input.placeId !== undefined
+        ? {
+            placeId: input.placeId,
+            ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
+            ...(input.audienceId === undefined ? {} : { audienceId: input.audienceId }),
+            ...(citations ?? {
+              ...(input.audienceId === undefined ? {} : { kind: 'discussion' as const }),
+              ...(subjectIds.length > 0 ? { subjectIds } : {}),
+            }),
+            ...poll,
+          }
+        : { boardId: input.boardId, subjectIds, ...citations, ...poll };
     const result = await client.threads.post(
       {
         ...destination,
         title: input.title,
         body: input.body,
-        licence:
-          input.kind === 'rules'
-            ? input.licence
-            : 'licence' in input
-              ? (input.licence ?? 'LicenseRef-rezics-terms')
-              : 'LicenseRef-rezics-terms',
+        licence: 'licence' in input ? (input.licence ?? 'LicenseRef-rezics-terms') : 'LicenseRef-rezics-terms',
         visibility: input.kind === undefined ? (input.visibility ?? 'published') : 'published',
         ...(input.mediaIds === undefined || input.mediaIds.length === 0 ? {} : { mediaIds: input.mediaIds }),
       },

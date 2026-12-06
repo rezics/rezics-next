@@ -1,10 +1,11 @@
 import type { Actor } from '../../request/access.ts';
 import { AuthenticationError } from '../../access/contract/authentication.ts';
 import { ProblemError } from '../../http/problem-error.ts';
+import { readRealm } from '../../community/realm-read.ts';
+import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import {
   ContentNotFoundError,
   discloseThreads,
-  readBoard,
   readPost,
   readThreadSearchMetadata,
   readCitationDisclosure,
@@ -141,6 +142,7 @@ export function createNativeFeedPorts(
   const content = { ...deps, access: deps.contentAccess };
   const contextSources = new Map<string, Readonly<{ thread: ThreadView; post?: PostEntry }>>();
   const activitySources = new Map<string, ActivityRef>();
+  const spacePlacements = new Map<string, { realmId: string; spaceId: string }>();
   const categoryMatches = new Map<string, NonNullable<Awaited<ReturnType<typeof prepareRealmCategoryMatch>>>>();
   const contextWitnesses = new Map<string, string>();
   let contextReferences: Array<FeedContentContextReference & { source: 'discovery' | 'following' }> = [];
@@ -205,21 +207,20 @@ export function createNativeFeedPorts(
           deadline,
         );
         if (!match) return null;
-        const board = (await readBoard(content, thread.boardId, { actor, deadline })).value;
-        if (board?.realmId !== match.realmId) return null;
+        if (thread.placeId !== match.realmId) return null;
         categoryMatches.set(activity.id, match);
       }
+      if (followingSpace && followingSpace.realmId !== thread.placeId) return null;
       if (activity.target.type === 'space') {
-        if (followingSpace && activity.target.id !== followingSpace.spaceId) return null;
         if (followingSpace) {
-          if (!(await followingSpace.containsBoard(thread.boardId))) return null;
+          if (activity.target.id !== followingSpace.spaceId) return null;
         } else {
-          const board = (await readBoard(content, thread.boardId, { actor, deadline })).value;
-          if (!board || board.community?.spaceId !== activity.target.id) return null;
+          if (thread.placeId === GLOBAL_CONTEXT) return null;
+          const realm = await readRealm(content, actor, thread.placeId, { deadline });
+          if (!realm || realm.spaceId !== activity.target.id) return null;
+          spacePlacements.set(activity.id, { realmId: realm.realmId, spaceId: realm.spaceId });
         }
       }
-      if (followingSpace && activity.target.type !== 'space' && !(await followingSpace.containsBoard(thread.boardId)))
-        return null;
       let entry = thread.firstPost;
       let postAt = thread.createdAt;
       if (object.kind === 'post') {
@@ -667,7 +668,8 @@ export function createNativeFeedPorts(
                 (!visibleSubjects?.has(discussionSubject) || !thread.subjectIds.includes(discussionSubject))) ||
               (categoryMatches.has(reference.key) &&
                 (original?.firstPost.availability !== 'available' ||
-                  thread.boardId !== original.boardId ||
+                  thread.placeId !== original.placeId ||
+                  thread.audienceId !== original.audienceId ||
                   thread.firstPost.revisionId !== original.firstPost.revisionId))
             ) {
               concealed.add(reference.key);
@@ -874,10 +876,12 @@ export function createNativeFeedPorts(
         const stillFollowing = await Promise.all(
           current.map(async (item) => {
             const activity = activitySources.get(item.id);
-            return (
-              activity?.target.type !== 'realm_category' ||
-              ((await categoryCurrent(item, live, deadline)) && (await supported(activity, live, deadline)))
-            );
+            if (activity?.target.type === 'realm_category')
+              return (await categoryCurrent(item, live, deadline)) && (await supported(activity, live, deadline));
+            const placement = spacePlacements.get(item.id);
+            if (!placement) return true;
+            const realm = await readRealm(content, live, placement.realmId, { deadline });
+            return realm?.spaceId === placement.spaceId;
           }),
         );
         return current.filter((_, index) => stillFollowing[index]);

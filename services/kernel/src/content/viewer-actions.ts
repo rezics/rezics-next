@@ -2,13 +2,14 @@ import type { ViewerActionResource, ViewerActionResources } from '../access/view
 import { prepareReadDecisions } from './access-port.ts';
 import type { AccessClient, ReadDecisions } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import sources from './viewer-actions.sql';
 import containers from './viewer-actions-containers.sql';
 import editions from './viewer-actions-edition.sql';
 
 // Native chain() admits the selected post and at most 32 reply ancestors.
-// Each of 100 references has one board, thread, Realm, Space, creator and subject.
+// Each of 100 references has one thread and at most one audience, Realm, Space, creator and subject.
 export const CONTENT_VIEWER_REFERENCE_LIMIT = 100;
 export const CONTENT_VIEWER_CHAIN_LIMIT = 33;
 export const CONTENT_VIEWER_POST_LIMIT = CONTENT_VIEWER_REFERENCE_LIMIT * CONTENT_VIEWER_CHAIN_LIMIT;
@@ -23,7 +24,8 @@ export const CONTENT_VIEWER_STATEMENT_LIMIT = 6 + 3 + 2 * CONTENT_VIEWER_FORMULA
 type Kind = 'board' | 'thread' | 'post' | 'edition';
 type Source = {
   id: string;
-  board_id: string;
+  publication_place_id: string;
+  publication_audience_id: string | null;
   thread_id: string;
   thread_visibility: string;
   creator_id: string | null;
@@ -33,6 +35,7 @@ type Source = {
 };
 type Container = {
   id: string;
+  audience_id: string | null;
   public: boolean;
   realm_id: string | null;
   realm_public: boolean | null;
@@ -108,7 +111,16 @@ function resource(kind: Kind): ViewerActionResource {
                     sources.params.map((name) => input[name as keyof typeof input]),
                   )
                 ).rows;
-          const boards = kind === 'board' ? [...ids] : unique(rows.map((row) => row.board_id));
+          const containerKeys =
+            kind === 'board'
+              ? ids.map((id) => ({ id, audience_route: routeOf(id)!, audience_id: id }))
+              : rows.map(({ id, publication_place_id: place, publication_audience_id: audience }) => ({
+                  id,
+                  place_route: routeOf(place)!,
+                  place_id: place,
+                  audience_route: audience ? routeOf(audience)! : null,
+                  audience_id: audience,
+                }));
           const accounts =
             actor.kind === 'account'
               ? unique([
@@ -116,7 +128,7 @@ function resource(kind: Kind): ViewerActionResource {
                   ...(actor.requestedBy?.split(':')[3] ? [actor.requestedBy.split(':')[3]!] : []),
                 ])
               : [];
-          const containerInput = { routes: routes(boards), ids: boards, accounts, at };
+          const containerInput = { keys: JSON.stringify(containerKeys), accounts, at, global_id: GLOBAL_CONTEXT };
           const parents = (
             await client.query<Container>(
               containers.sql,
@@ -139,9 +151,18 @@ function resource(kind: Kind): ViewerActionResource {
             return Object.fromEntries(
               readableParents.map((row) => [row.id, row.public && (!row.realm_id || row.realm_public === true)]),
             );
-          const boardAccess = await allowed(decisions, client, time, 'board:read', 'content.board', readableParents);
+          const audienceAccess = await allowed(
+            decisions,
+            client,
+            time,
+            'board:read',
+            'content.board',
+            readableParents.flatMap((row) => (row.audience_id ? [{ id: row.audience_id, public: row.public }] : [])),
+          );
           const parentMap = new Map(
-            readableParents.filter((row) => boardAccess.has(row.id)).map((row) => [row.id, row]),
+            readableParents
+              .filter((row) => !row.audience_id || audienceAccess.has(row.audience_id))
+              .map((row) => [row.id, row]),
           );
           const threadAccess = await allowed(
             decisions,
@@ -200,7 +221,7 @@ function resource(kind: Kind): ViewerActionResource {
           const creators = new Set(editionEvidence.filter((row) => !row.public).map((row) => row.id));
           return Object.fromEntries(
             rows.flatMap((row) => {
-              const parent = parentMap.get(row.board_id);
+              const parent = parentMap.get(row.id);
               if (
                 !parent ||
                 !threadAccess.has(row.thread_id) ||

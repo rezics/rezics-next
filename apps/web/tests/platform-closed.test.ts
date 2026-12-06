@@ -235,8 +235,8 @@ const fake = Bun.serve({
 
     const closedReadPath =
       url.pathname === `/v1/subjects/${subjectId}` ||
-      url.pathname === `/v1/boards/${boardId}` ||
-      url.pathname === `/v1/boards/${boardId}/threads` ||
+      url.pathname === `/v1/audiences/${boardId}` ||
+      url.pathname === `/v1/audiences/${boardId}/threads` ||
       url.pathname === `/v1/threads/${threadId}` ||
       url.pathname === `/v1/threads/${threadId}/posts` ||
       url.pathname === '/v1/subjects:search' ||
@@ -262,9 +262,9 @@ const fake = Bun.serve({
         },
         related: {},
       });
-    if (request.method === 'GET' && url.pathname === `/v1/boards/${boardId}`)
+    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}`)
       return json({ board: { ...metadata, id: boardId, title: 'Reading room', availability: 'available' } });
-    if (request.method === 'GET' && url.pathname === `/v1/boards/${boardId}/threads`)
+    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}/threads`)
       return json({ threads: [], next: null });
     if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}`)
       return json({
@@ -411,8 +411,8 @@ test(
   async () => {
     reset();
     closedReads = true;
-    await expectClosedPage(`/en/boards/${boardId}`);
-    await expectClosedPage(`/ja/boards/${boardId}`, 'ja');
+    await expectClosedPage(`/en/audiences/${boardId}`);
+    await expectClosedPage(`/ja/audiences/${boardId}`, 'ja');
   },
   timeout,
 );
@@ -425,7 +425,7 @@ test(
     closedReads = true;
     for (const path of [
       `/en/subjects/${subjectId}`,
-      `/en/boards/${boardId}`,
+      `/en/audiences/${boardId}`,
       threadPath,
       '/en/search?q=stars',
       `/en/offers/${offerId}`,
@@ -442,7 +442,7 @@ test(
     for (const startThread of [true, false]) {
       reset();
       writeRefusal = 'platform_closed';
-      const path = startThread ? `/en/boards/${boardId}/new` : threadPath;
+      const path = startThread ? `/en/audiences/${boardId}/new` : threadPath;
       const page = await open(path);
       try {
         await editor(page).waitFor({ state: 'visible' });

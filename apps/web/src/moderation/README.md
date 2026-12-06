@@ -92,7 +92,7 @@ Refresh without rows or resolution actions.
 The local public directory contract in `workbench-queue/directory.ts` is backed by the installed
 `nativeModerationDirectory` adapter and generated `GET /v1/me/moderation-directory` call. Unselected discovery reads
 that native page and admits its supplied scope labels and queue advice; it does not fall back to
-`GET /v1/me/realms` or `GET /v1/realms/{id}/boards` for moderator-scope coverage. A sparse page with continuation
+`GET /v1/me/realms` or `GET /v1/realms/{id}/audiences` for moderator-scope coverage. A sparse page with continuation
 does not establish complete coverage. See
 [Installed producer bindings and remaining limits](#installed-producer-bindings-and-remaining-limits) for the current
 binding and acceptance boundaries.
@@ -287,9 +287,9 @@ Native dismissal advice may still permit resolving the report when its current t
 
 ## Board publication signals
 
-The standalone Board review destination at `/boards/{id}/moderation/signals` is reachable from admitted Board
+The standalone Board review destination at `/audiences/{id}/moderation/signals` is reachable from admitted Board
 Reports and the Board Workbench. The read delegates authorization and target disclosure to the native
-`GET /v1/boards/{id}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
+`GET /v1/audiences/{id}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
 10-item page. The normal entry opens Pending. Reviewed opens the same Board's retained reviewed signals. Changing
 the queue starts at its first page, and pagination retains the current queue and opaque cursor. The route owns the
 signed-in visit, Board, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,

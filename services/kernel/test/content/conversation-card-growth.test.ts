@@ -273,8 +273,9 @@ async function grow(axis: Axis, population: Population, scale: number): Promise<
   if (axis === 'unrelated-content') {
     await database.admin.query(
       `INSERT INTO content.thread
-         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at)
-       SELECT $1, item.thread_id, $2, $3, 'Unrelated growth thread', 'published', 1, item.transaction_id, $4
+         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
+       SELECT $1, item.thread_id, $2, $3, 'Unrelated growth thread', 'published', 1, item.transaction_id, $4,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3
          FROM unnest($5::uuid[], $6::uuid[]) AS item(thread_id, transaction_id)`,
       [contentRoute, world.base.author.accountId, boardId, '2020-01-01T00:00:00Z', ids, transactions],
     );

@@ -48,7 +48,7 @@ export const Feed: Story = {
 };
 
 export const Realm: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`/boards/${interfaceBoardId}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/audiences/${interfaceBoardId}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { level: 1, name: interfaceBoardTitle });

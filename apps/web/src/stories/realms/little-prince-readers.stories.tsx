@@ -42,7 +42,7 @@ const board = boardRealmRecording.board.title;
 const thread = boardRealmThreadRecording.thread.title;
 const boardId = boardRealmRecording.board.id;
 const realmPath = `/realms/${littlePrinceRealm.realmId}`;
-const boardPath = `/boards/${boardId}`;
+const boardPath = `/audiences/${boardId}`;
 const threadPath = threadHref(boardRealmThreadRecording.thread);
 
 function boardReturn() {

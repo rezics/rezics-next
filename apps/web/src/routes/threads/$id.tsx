@@ -41,6 +41,7 @@ export const Route = createFileRoute('/threads/$id')({
         },
         deps.boardReturn,
         deps.pollReturn,
+        deps.subjectReturn,
       );
       caller.assertReadCurrent();
       caller.retireFromRouteChange();

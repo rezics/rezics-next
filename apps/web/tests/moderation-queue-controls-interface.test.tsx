@@ -34,7 +34,7 @@ async function withView(
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/boards/community/moderation' });
+  const window = new Window({ url: 'https://site.test/en/audiences/community/moderation' });
   const globals = {
     window,
     document: window.document,
@@ -105,7 +105,7 @@ test('the Board review tabs keep the discussion and report filters while leaving
     const appeals = navigation.querySelector('a')!;
     expect(appeals.textContent).toBe(m.moderation_appeals_tab());
     const destination = new URL(appeals.href);
-    expect(destination.pathname).toBe('/en/boards/community%20%2F%3F/moderation');
+    expect(destination.pathname).toBe('/en/audiences/community%20%2F%3F/moderation');
     expect(Object.fromEntries(destination.searchParams)).toEqual({
       tab: 'appeals',
       thread: scope.threadId,
@@ -182,7 +182,7 @@ test('Moderator queue navigation and filter controls remain independently access
       expect(links[tab === 'reports' ? 0 : 1]!.getAttribute('aria-current')).toBe('page');
       expect(links[tab === 'reports' ? 0 : 1]!.className).toContain('border-primary');
       const back = host.querySelector('header a')!;
-      expect(back.getAttribute('href')).toBe('/en/boards/community%20%2F%3F');
+      expect(back.getAttribute('href')).toBe('/en/audiences/community%20%2F%3F');
       const { fieldset, selects, reset, summary } = controls(host);
       expect(fieldset.querySelector('legend')?.textContent).toBe(m.moderation_filter_label());
       expect(selects.map((select) => select.value)).toEqual(['pending', 'post', 'oldest']);
@@ -222,10 +222,10 @@ test('Moderator queue navigation and filter controls remain independently access
       expect(calls).toEqual([]);
     }
     expect(destinations).toEqual([
-      '/en/boards/community%20%2F%3F',
+      '/en/audiences/community%20%2F%3F',
       expectedReports,
       expectedAppeals,
-      '/en/boards/community%20%2F%3F',
+      '/en/audiences/community%20%2F%3F',
       expectedReports,
       expectedAppeals,
     ]);

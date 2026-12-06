@@ -370,7 +370,7 @@ export function ExactRevisionCaller({
     )
       return;
 
-    router.clearCache({ filter: (match) => match.routeId === '/boards/$id' && match.params.id === recovery.boardId });
+    router.clearCache({ filter: (match) => match.routeId === '/audiences/$id' && match.params.id === recovery.boardId });
     const search = boardPreparedSearch({ href: recoveryHref }, locale);
     if (!search.query) {
       const query = boardPageQuery(recovery.boardId, search.cursor, search.sort, credentialMode, search.questionStatus);

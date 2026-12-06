@@ -30,7 +30,7 @@ const ZERO_ID = '00000000-0000-0000-0000-000000000000';
 type SourceKey = { route: number; boardId: string };
 
 function binding(purpose: GlobalBoardDirectoryInput['purpose'], limit: number): ListCursorBinding {
-  return { route: 'GET /v1/boards', viewer: null, query: { purpose: purpose ?? null, limit } };
+  return { route: 'GET /v1/audiences', viewer: null, query: { purpose: purpose ?? null, limit } };
 }
 
 async function position(

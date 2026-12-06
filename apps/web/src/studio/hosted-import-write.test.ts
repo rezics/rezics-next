@@ -36,7 +36,7 @@ const ambiguous = { ok: false, error: { kind: 'uncertain', message: 'Response lo
 const stale = { ok: false, error: { kind: 'stale', message: 'Head changed' } } as const;
 const destination = (headRevisionId: string) => ({
   ok: true as const,
-  value: { headRevisionId, boardId: catalogueId, licence: 'LicenseRef-rezics-terms', subjectIds: [] },
+  value: { headRevisionId, placeId: catalogueId, audienceId: null, licence: 'LicenseRef-rezics-terms', subjectIds: [] },
 });
 
 test('import retries lost creation and placement results with the same sealed writes', async () => {

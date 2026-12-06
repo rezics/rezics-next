@@ -357,7 +357,7 @@ test('thread and post like or love reactions referencing a subject do not qualif
   const board = await fixture.request(
     'alice',
     'POST',
-    `/v1/realms/${realmId}/boards`,
+    `/v1/realms/${realmId}/audiences`,
     {
       conceptId: concept.id,
       title: 'Reaction controls',

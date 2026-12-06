@@ -344,7 +344,7 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
             )
           );
           await seedGovernanceAuthority(pool, 0, GLOBAL_CONTEXT, moderator.id, ['board:create']);
-          const { board } = await setup<{ board: { id: string } }>('POST', '/v1/boards', {
+          const { board } = await setup<{ board: { id: string } }>('POST', '/v1/audiences', {
             conceptId,
             title: `Controlled ${visibility} reviews`,
             purpose: 'reviews',
@@ -492,7 +492,7 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
         );
         const response = await send(
           'POST',
-          `/v1/realms/${fixture!.privateRealmId}/boards`,
+          `/v1/realms/${fixture!.privateRealmId}/audiences`,
           options.actor,
           {
             conceptId,
@@ -531,7 +531,7 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
         });
         if (request.kind === 'board') params.set('sort', request.sort);
         const path =
-          request.kind === 'board' ? `/v1/boards/${request.boardId}/threads` : `/v1/threads/${request.threadId}/posts`;
+          request.kind === 'board' ? `/v1/audiences/${request.boardId}/threads` : `/v1/threads/${request.threadId}/posts`;
         return result(await send('GET', `${path}?${params}`, request.actor), (json) => page<{ id: string }>(json));
       },
       async holdPage(request: PageRequest) {

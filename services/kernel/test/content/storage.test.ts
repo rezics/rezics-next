@@ -56,6 +56,8 @@ async function thread(client: pg.PoolClient, thread_id = newId(route)) {
     thread_id,
     author_account_id: author,
     board_id: board,
+    publication_place_id: '00000000-0000-8000-8000-000000000000',
+    publication_audience_id: board,
     title: 'Kokoro',
     visibility: 'published',
     security_revision: 1,

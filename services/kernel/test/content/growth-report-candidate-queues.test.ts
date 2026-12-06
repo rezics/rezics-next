@@ -41,7 +41,7 @@ function pagePath(selection: string, cursor?: string): string {
   const query = new URLSearchParams({ limit: String(fixture.pageLimit) });
   for (const [key, value] of new URLSearchParams(selection)) query.set(key, value);
   if (cursor !== undefined) query.set('cursor', cursor);
-  return `/v1/boards/${fixture.boardId}/reports?${query}`;
+  return `/v1/audiences/${fixture.boardId}/reports?${query}`;
 }
 
 async function readPage(path: string, bearer?: string) {
@@ -196,7 +196,7 @@ test('board selected report pages stay bounded across unrelated candidate and re
   expect(invalidCredential.response.status).toBe(400);
 
   const foreignPage = await fixture.callQueue(
-    `/v1/boards/${fixture.foreign.boardId}/reports?limit=${fixture.pageLimit}`,
+    `/v1/audiences/${fixture.foreign.boardId}/reports?limit=${fixture.pageLimit}`,
   );
   expect(foreignPage.response.status).toBe(200);
   expect(reports(foreignPage.value).map((entry) => entry.id)).toContain(fixture.foreignReport.id);

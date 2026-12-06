@@ -1,4 +1,4 @@
-import { planReads, platformRegistry, type CompositionDocument, type PageContinuation } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument, type PageContinuation } from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { Fixtures, KernelRecording } from '../fake';
@@ -51,6 +51,8 @@ export function communityThread(
     route: 1,
     authorId: communityAuthor.id,
     kind,
+    placeId: PAGE_GLOBAL_CONTEXT,
+    audienceId: boardId,
     boardId,
     title:
       kind === 'review'
@@ -193,7 +195,7 @@ export function communityThreadPage(
   };
 }
 
-type Board = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['boards']>['get']>>['data']>['board'];
+type Board = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['audiences']>['get']>>['data']>['board'];
 export function communityBoard(kind: CommunityKind): Board {
   return {
     id: id(kind === 'review' ? '80' : '90'),
@@ -241,11 +243,17 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   if (cursor !== null && cursor !== 'community-next') return { status: 400 };
   const place = query.get('place') ?? GLOBAL;
   const selected = query.get('board');
+  const action = request.headers.has('authorization') ? 'allowed' : 'sign-in';
   const entry =
     selected === null
-      ? undefined
+      ? {
+          state: 'current' as const,
+          request: { subjectId: subject.id, placeId: place, kind },
+          policy: { title: communityBoard(kind).title, community: null, revision: '1' },
+          actions: { createThread: action },
+        }
       : selected === communityCurrentEntry(kind, subject, place).board.id
-        ? communityCurrentEntry(kind, subject, place, request.headers.has('authorization') ? 'allowed' : 'sign-in')
+        ? communityCurrentEntry(kind, subject, place, action)
         : {
             state: 'concealed' as const,
             request: { subjectId: subject.id, placeId: place, kind, selectedBoardId: selected },
@@ -317,5 +325,5 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 export const routes: FakeRoute[] = [
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/threads$/, story: subjectThreads, fixture: subjectThreads },
-  { method: 'GET', path: /^\/v1\/boards\/([^/]+)$/, story: boardRead, fixture: boardRead },
+  { method: 'GET', path: /^\/v1\/audiences\/([^/]+)$/, story: boardRead, fixture: boardRead },
 ];

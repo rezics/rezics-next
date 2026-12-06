@@ -213,10 +213,10 @@ export function HomeFeedControls({
         )}
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <a
-            href={`/${locale}/boards`}
+            href={`/${locale}/discussions`}
             className={`${buttonVariants({ variant: 'ghost' })} h-auto min-h-10 whitespace-normal px-2 text-muted-foreground sm:px-3`}
           >
-            {m.board_directory_heading({}, options)}
+            {m.board_directory_discussion({}, options)}
           </a>
           <Button
             ref={trigger}

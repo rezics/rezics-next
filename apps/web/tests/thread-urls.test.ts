@@ -51,8 +51,8 @@ const fake = Bun.serve({
         posts: url.searchParams.has('cursor') ? [reply] : [thread.firstPost, reply],
         next: 'page-two',
       });
-    if (path === `/v1/boards/${board.id}`) return Response.json({ board });
-    if (path === `/v1/boards/${board.id}/threads`)
+    if (path === `/v1/audiences/${board.id}`) return Response.json({ board });
+    if (path === `/v1/audiences/${board.id}/threads`)
       return Response.json({ threads: empty ? [] : [{ ...thread, replyCount: 7 }], next: 'page-two' });
     if (path === '/v1/realms/realm-one')
       return Response.json({ realm: { realmId: 'realm-one', title: 'Star readers' } });
@@ -128,7 +128,7 @@ test('every thread link uses the shared canonical href, including board, agent, 
   const { threadHref } = await import('../src/threads/thread-href');
   expect(threadHref(thread)).toBe(canonical.slice(3));
   expect(threadHref({ id: thread.id, title: null })).toBe(`/threads/${thread.id}/thread`);
-  const page = await read(`/en/boards/${board.id}`);
+  const page = await read(`/en/audiences/${board.id}`);
   expect(page.html).toContain(canonical);
   for (const file of ['routes/boards/$id.tsx', 'routes/boards/$id_.new.tsx', 'features/pages/account.tsx']) {
     const source = await Bun.file(join(app, 'src', file)).text();
@@ -181,7 +181,7 @@ test('thread head describes the opening, article card and one forum/breadcrumb g
 });
 
 test('board head names board and Realm, embeds CollectionPage and breadcrumbs, and noindexes empty or later pages', async () => {
-  const page = await read(`/en/boards/${board.id}`);
+  const page = await read(`/en/audiences/${board.id}`);
   expect(page.html).toContain('Reading room – REZICS');
   expect(meta(page.html, 'description')).toContain('Reading room');
   expect(meta(page.html, 'description')).toContain('Star readers');
@@ -189,10 +189,10 @@ test('board head names board and Realm, embeds CollectionPage and breadcrumbs, a
   expect(data).toHaveLength(1);
   expect(data[0]['@graph'].map((node: any) => node['@type'])).toEqual(['CollectionPage', 'BreadcrumbList']);
   expect(meta(page.html, 'robots')).toBeUndefined();
-  expect(meta((await read(`/en/boards/${board.id}?cursor=page-two`)).html, 'robots')).toBe('noindex, follow');
+  expect(meta((await read(`/en/audiences/${board.id}?cursor=page-two`)).html, 'robots')).toBe('noindex, follow');
   empty = true;
   try {
-    expect(meta((await read(`/en/boards/${board.id}`)).html, 'robots')).toBe('noindex, follow');
+    expect(meta((await read(`/en/audiences/${board.id}`)).html, 'robots')).toBe('noindex, follow');
   } finally {
     empty = false;
   }

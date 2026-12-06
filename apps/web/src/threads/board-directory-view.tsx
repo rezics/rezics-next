@@ -180,7 +180,7 @@ export function BoardDirectory({ request, contribution, result, previous, onNavi
             <ul className="space-y-1">
               {result.boards.map((board) => {
                 const title = board.title ?? m.threads_untitled();
-                const href = `/${locale}/boards/${encodeURIComponent(board.id)}`;
+                const href = `/${locale}/audiences/${encodeURIComponent(board.id)}`;
                 const write =
                   contribution &&
                   board.realmId === null &&

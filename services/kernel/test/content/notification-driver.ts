@@ -408,7 +408,7 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
     watchBoard(boardId, actor) {
       return request(
         'PUT',
-        `/v1/boards/${boardId}/watch`,
+        `/v1/audiences/${boardId}/watch`,
         actor,
         { watching: true, expectedRevision: 0 },
         JSON.stringify(crypto.randomUUID()),

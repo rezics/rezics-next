@@ -82,7 +82,7 @@ function mountedCommunity(paged: boolean, board?: string): SubjectCommunity {
 
 async function mountedReturn(entry: string, paged: boolean): Promise<string | null> {
   const section = await mountedSection(mountedCommunity(paged, boardId), entry, paged);
-  const href = section.match(/href="([^"]*\/boards\/[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+  const href = section.match(/href="([^"]*\/audiences\/[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
   return href ? new URL(href, 'https://site.test').searchParams.get('returnTo') : null;
 }
 
@@ -137,7 +137,7 @@ async function mountedSection(
 
 test('the creation entry renders each native state distinctly and offers the composer only for allowed advice', async () => {
   const entry = `/en/subjects/${subjectId}/book?realm=${realmId}`;
-  const composer = `/en/boards/${boardId}/new`;
+  const composer = `/en/subjects/${subjectId}/publish/${realmId}/discussion`;
   const options = { locale: 'en' } as const;
   const render = async (creation?: CommunityEntry) => {
     const community = mountedCommunity(false, boardId);
@@ -159,7 +159,7 @@ test('the creation entry renders each native state distinctly and offers the com
   const link = /data-slot="community-entry-start"[^>]*href="([^"]+)"/.exec(allowed)?.[1]?.replaceAll('&amp;', '&');
   expect(link).toBeDefined();
   expect(new URL(link!, 'https://site.test').pathname).toBe(composer);
-  expect(new URL(link!, 'https://site.test').searchParams.get('subject')).toBe(subjectId);
+  expect(new URL(link!, 'https://site.test').searchParams.get('audienceId')).toBe(boardId);
   expect(new URL(link!, 'https://site.test').searchParams.get('returnTo')).toBeTruthy();
 
   const signIn = await render(current('sign-in'));
@@ -169,6 +169,7 @@ test('the creation entry renders each native state distinctly and offers the com
   const denied = await render(current('denied'));
   expect(denied).toContain(m.subject_community_entry_denied({}, options));
   expect(denied).not.toContain('data-slot="community-entry-start"');
+  expect(await render({ ...current('allowed'), board: { id: subjectId, title: null } })).not.toContain(composer);
 
   const concealed = await render({ state: 'concealed' });
   expect(concealed).toContain('data-state="concealed"');
@@ -192,7 +193,7 @@ test('ordinary Realm Discussion exposes starting and following even in an empty 
   };
   const native = {
     state: 'current' as const,
-    board: { id: boardId, title: 'Realm destination' },
+    policy: { title: 'Realm destination', revision: '1' },
     action: 'allowed' as const,
   };
   const html = await render(native);
@@ -202,7 +203,7 @@ test('ordinary Realm Discussion exposes starting and following even in an empty 
   const href = /data-slot="community-entry-start"[^>]*href="([^"]+)"/.exec(html)?.[1]?.replaceAll('&amp;', '&');
   expect(href).toBeDefined();
   const composer = new URL(href!, 'https://site.test');
-  expect(composer.pathname).toBe(`/en/realms/${realmId}/subjects/${subjectId}/new-discussion`);
+  expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${realmId}/discussion`);
   const preset = threadCreationPreset(Object.fromEntries(composer.searchParams), 'en');
   expect(preset.subject).toBeUndefined();
   expect(preset.returnTo).toBe(
@@ -266,7 +267,7 @@ test('a Board visit and its composer keep the current Subject region return', as
   expect(communityRegionAnchor('../private')).toBeUndefined();
 
   const board = new URL(communityBoardHref('en', boardId, returnTo), 'https://site.test');
-  expect(board.pathname).toBe(`/en/boards/${boardId}`);
+  expect(board.pathname).toBe(`/en/audiences/${boardId}`);
   expect(subjectCommunityVisitReturn(board.searchParams.get('returnTo'), 'en')).toBe(returnTo);
   expect(threadCreationPreset({ returnTo }, 'en').returnTo).toBe(returnTo);
   expect(threadCreationPreset({ returnTo: 'https://outside.test/' }, 'en').returnTo).toBeUndefined();
@@ -343,9 +344,9 @@ test('a Book review keeps its exact Thread and filtered Subject continuation', a
   expect(href).toBeDefined();
   const thread = new URL(href!, 'https://site.test');
   expect(thread.pathname).toBe(`/en/threads/${threadId}/mounted-discussion`);
-  const origin = thread.searchParams.get('boardReturn');
-  expect(origin).toBeTruthy();
-  const returnTo = boardPreparedSearch(origin ? { href: origin } : undefined, 'en').returnTo;
+  expect(thread.searchParams.get('boardReturn')).toBeNull();
+  const returnTo = thread.searchParams.get('subjectReturn');
+  expect(returnTo).toBeTruthy();
   const returned = new URL(returnTo!, 'https://site.test');
   expect(returned.pathname).toBe(address);
   expect(returned.hash).toBe('#subject-community-reviews');

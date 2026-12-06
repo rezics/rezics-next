@@ -18,10 +18,12 @@ import { readAuthorRevisionVotes, readRevisionSubjects, type RevisionVotes } fro
 import { loadPostHistoryPage, type PostHistoryReadData } from './post-history-read';
 import {
   loadNewThreadPage,
-  loadRealmSubjectThreadPage,
+  loadSubjectPublicationPage,
   type NewThreadPageResult,
-  type RealmSubjectThreadPageResult,
+  type SubjectPublicationInput,
+  type SubjectPublicationPageResult,
 } from './new-thread-read';
+import { isPublicationScopeId } from './publication-scope';
 import { loadReplyParent, validateReplyParentInput } from './reply-parent-read';
 import {
   historicalReadEnvelope,
@@ -193,26 +195,31 @@ export const readNewThreadPage = createServerFn({ method: 'GET' })
     return loadNewThreadPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
-export const readRealmSubjectThreadPage = createServerFn({ method: 'GET' })
-  .validator((input: { realmId: string; subjectId: string; expectedReaderSubject: string }) => {
-    const routedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
+  .validator((input: SubjectPublicationInput) => {
     if (
       !input ||
-      typeof input.realmId !== 'string' ||
-      !routedId.test(input.realmId) ||
-      typeof input.subjectId !== 'string' ||
-      !routedId.test(input.subjectId)
+      !isPublicationScopeId(input.placeId) ||
+      (input.kind !== 'discussion' && input.kind !== 'review') ||
+      !isPublicationScopeId(input.subjectId) ||
+      ('audienceId' in input && !isPublicationScopeId(input.audienceId))
     )
       throw notFound();
     const reader = validateNewThreadPageInput({
-      id: input.realmId,
+      id: input.placeId,
       expectedReaderSubject: input.expectedReaderSubject,
     });
-    return { realmId: input.realmId, subjectId: input.subjectId, expectedReaderSubject: reader.expectedReaderSubject };
+    return {
+      placeId: input.placeId,
+      subjectId: input.subjectId,
+      kind: input.kind,
+      ...(input.audienceId === undefined ? {} : { audienceId: input.audienceId }),
+      expectedReaderSubject: reader.expectedReaderSubject,
+    };
   })
-  .handler(async ({ data }): Promise<RealmSubjectThreadPageResult> => {
+  .handler(async ({ data }): Promise<SubjectPublicationPageResult> => {
     setResponseHeader('cache-control', 'private, no-store');
-    return loadRealmSubjectThreadPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+    return loadSubjectPublicationPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 /** The thread read that decides the slug. A redirect stops here and does not read posts. */

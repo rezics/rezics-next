@@ -52,7 +52,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)$/,
+    path: /^\/v1\/audiences\/([^/]+)$/,
     story: ({ recordings, match }) => {
       const { boardId } = historyRecords(recordings);
       return match?.[1] === boardId ? recordings['thread-history-board'] : undefined;

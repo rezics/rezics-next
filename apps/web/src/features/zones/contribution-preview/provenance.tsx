@@ -3,7 +3,7 @@ import type { RealmBoard } from '../../../community/space';
 import { subjectHref } from '../../../subject/subject-href';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { catalogueEntries } from '../../catalogue/catalogue-entry';
-import { communityEntryHref } from '../../pages/subject-community-navigation';
+import { subjectPublicationHref } from '../../pages/subject-community-navigation';
 import type { CommunityRegion } from '../../pages/subject-community';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 
@@ -45,7 +45,13 @@ export function ContributionProvenance({
   const local = currentExplanation(owner, subject.id);
   const currentNote = local?.note;
   const destination = local?.canCompose
-    ? communityEntryHref({ locale, boardId: local.board.id, subjectId: subject.id, subjectLabel: subject.label })
+    ? subjectPublicationHref({
+        locale,
+        placeId: local.realmId,
+        audienceId: local.audienceId,
+        subjectId: subject.id,
+        kind: 'discussion',
+      })
     : undefined;
   const catalogueHref = subjectHref(subject, locale).href;
 
@@ -106,12 +112,13 @@ function currentExplanation(owner: RealmExplanationOwnerView | undefined, subjec
     request.threadKind !== 'discussion' ||
     request.board !== board.id ||
     entry?.state !== 'current' ||
-    entry.board.id !== board.id
+    entry.board?.id !== board.id
   )
     return;
   const { note } = owner;
   return {
-    board,
+    realmId,
+    audienceId: board.id,
     note: note?.subjectId === subjectId && note.realmId === realmId && note.boardId === board.id ? note : undefined,
     canCompose: entry.action === 'allowed',
   };

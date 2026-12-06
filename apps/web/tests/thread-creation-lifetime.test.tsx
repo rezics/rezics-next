@@ -39,7 +39,7 @@ async function mountPage(initial: PageConfig) {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/boards/board-one/new', width: 1280, height: 900 });
+  const window = new Window({ url: 'https://site.test/en/audiences/board-one/new', width: 1280, height: 900 });
   const globals = {
     window,
     document: window.document,
@@ -75,7 +75,7 @@ async function mountPage(initial: PageConfig) {
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { sessionQuery } = await import('../src/session/query');
   const { observeThreadCreationReader, threadCreationPreset } = await import('../src/threads/thread-creation-lifetime');
-  const { NewThreadComposition } = await import('../src/routes/boards/$id_.new');
+  const { NewThreadComposition } = await import('../src/routes/audiences/$id_.new');
   const actions = await import('../src/threads/actions');
   const voteRead = await import('../src/threads/review-vote-read');
   const { m } = await import('../src/paraglide/messages.js');
@@ -144,14 +144,14 @@ async function mountPage(initial: PageConfig) {
   let routeRead: ReturnType<typeof deferred<void>> | undefined;
   const composeRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/boards/$id/new',
+    path: '/audiences/$id/new',
     validateSearch: threadCreationPreset,
     loader: () => routeRead?.promise,
     component: ComposePage,
   });
   const boardRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/boards/$id',
+    path: '/audiences/$id',
     component: () => <p>Board</p>,
   });
   const initialSearch = new URLSearchParams({
@@ -162,7 +162,7 @@ async function mountPage(initial: PageConfig) {
   const router = createRouter({
     routeTree: rootRoute.addChildren([composeRoute, boardRoute]),
     history: createMemoryHistory({
-      initialEntries: [`/boards/${initial.boardId}/new?${initialSearch}`],
+      initialEntries: [`/audiences/${initial.boardId}/new?${initialSearch}`],
     }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -284,7 +284,7 @@ test('real new-thread composition preserves a selected review citation and retri
       (link) => link.textContent?.trim() === page.m.board_threads_heading(),
     );
     const backAddress = new URL(backToBoard!.getAttribute('href')!, 'https://site.test');
-    expect(backAddress.pathname).toBe(`/boards/${id(1)}`);
+    expect(backAddress.pathname).toBe(`/audiences/${id(1)}`);
     expect(backAddress.searchParams.get('returnTo')).toBe(
       `/en/subjects/${id(2)}/work/reviews?realm=${id(18)}#subject-community-reviews`,
     );
@@ -314,7 +314,7 @@ test('real new-thread composition preserves a selected review citation and retri
     expect(page.writes[0]!.csrf).toBe(owner.csrfToken);
     await act(async () => page.writes[0]!.work.reject(new Error('Response lost after commit')));
     await page.settle(() => page.host.textContent?.includes(page.m.thread_write_unavailable()) === true);
-    await page.go(`/boards/${id(1)}/new?subject=${id(4)}`);
+    await page.go(`/audiences/${id(1)}/new?subject=${id(4)}`);
     await page.choose('stay');
     expect(page.host.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true');
     expect(page.writes).toHaveLength(1);
@@ -337,7 +337,7 @@ test('real new-thread composition preserves a selected review citation and retri
     const acknowledged = new URL(page.navigation[0]!, 'https://site.test');
     expect(acknowledged.pathname).toBe(`/en/threads/${id(9)}/a-review-title`);
     const boardReturn = new URL(acknowledged.searchParams.get('boardReturn')!, 'https://site.test');
-    expect(boardReturn.pathname).toBe(`/en/boards/${id(1)}`);
+    expect(boardReturn.pathname).toBe(`/en/audiences/${id(1)}`);
     expect(boardReturn.searchParams.get('returnTo')).toBe(
       `/en/subjects/${id(2)}/work/reviews?realm=${id(18)}#subject-community-reviews`,
     );
@@ -439,7 +439,7 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
         page.host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled === false,
     );
     const original = { title: page.title(), body: page.editor()!.innerHTML };
-    const href = (subject: string) => `/boards/${id(21)}/new?subject=${subject}`;
+    const href = (subject: string) => `/audiences/${id(21)}/new?subject=${subject}`;
     await act(async () => page.router.navigate({ href: `${href(id(22))}&subjectTitle=New+hint&unrelated=1#anchor` }));
     original.title!.focus();
     await page.go(href(id(24)));
@@ -467,7 +467,7 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
     expect(page.writes[0]!.data).toMatchObject({ subjectIds: [id(24)] });
     expect(page.writes[0]!.data.idempotencyKey).not.toBe(id(23));
     const replacementRead = page.pauseRead();
-    await page.go(`/boards/${id(25)}/new`);
+    await page.go(`/audiences/${id(25)}/new`);
     await page.choose('leave');
     await page.resolveWrite(0, { ok: true, thread: { id: id(28), title: 'Late thread' } } as Awaited<
       ReturnType<typeof startThread>
@@ -765,7 +765,7 @@ test('retired page attachments ignore late reservation stages after departure an
       await page.settle(() => posts === 1);
       const staleRemove = button(page.m.editor_dismiss_upload());
       if (reason === 'departure') {
-        await page.go(`/boards/${id(101)}`);
+        await page.go(`/audiences/${id(101)}`);
         await page.choose('leave');
       } else {
         await act(async () => {
@@ -787,8 +787,8 @@ test('retired page attachments ignore late reservation stages after departure an
       });
       expect(puts).toBe(0);
       expect(page.host.querySelector('[role="img"]')).toBeNull();
-      if (reason !== 'departure') await page.go(`/boards/${id(101)}`);
-      await page.go(`/boards/${id(101)}/new`);
+      if (reason !== 'departure') await page.go(`/audiences/${id(101)}`);
+      await page.go(`/audiences/${id(101)}/new`);
       await page.settle(() => !!page.editor());
       await attach();
       await page.settle(() => page.host.querySelector('[role="img"]') !== null);

@@ -47,7 +47,7 @@ async function adopt(selected: Community, scheme: string) {
 async function create(selected: Community, concept: string) {
   const { board } = await f.call<{ board: { id: string; realmId: string } }>(
     'POST',
-    `/v1/realms/${selected.realm.realmId}/boards`,
+    `/v1/realms/${selected.realm.realmId}/audiences`,
     201,
     f.owner,
     { conceptId: concept, title: 'Fixed classified board', visibility: 'published' },
@@ -304,14 +304,14 @@ for (const axis of axes) {
         if (!target) throw new Error('Missing prepared board creation target');
         const empty = await f.call<{ items: unknown[]; next: string | null }>(
           'GET',
-          `/v1/realms/${target.realm.realmId}/boards?limit=2`,
+          `/v1/realms/${target.realm.realmId}/audiences?limit=2`,
           200,
         );
         expect(empty).toMatchObject({ items: [], next: null });
         const board = await create(target, concept);
         const { items, next } = await f.call<{ items: { id: string }[]; next: string | null }>(
           'GET',
-          `/v1/realms/${target.realm.realmId}/boards?limit=2`,
+          `/v1/realms/${target.realm.realmId}/audiences?limit=2`,
           200,
         );
         expect(items.map(({ id }) => id)).toEqual([board]);
@@ -330,24 +330,24 @@ for (const axis of axes) {
           ['PUT', `/v1/realms/${selected.realm.realmId}/boardScheme`, { schemeId: scheme }],
           [
             'POST',
-            `/v1/realms/${selected.realm.realmId}/boards`,
+            `/v1/realms/${selected.realm.realmId}/audiences`,
             { conceptId: concept, title: 'Refused board', visibility: 'published' },
           ],
         ] as const) {
           const denied = await f.call(method, path, 403, f.outsider, body, method === 'PUT' ? before : undefined);
           expect(denied).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
         }
-        await f.call('GET', `/v1/realms/${selected.realm.realmId}/boards?limit=2`, 404, f.outsider);
+        await f.call('GET', `/v1/realms/${selected.realm.realmId}/audiences?limit=2`, 404, f.outsider);
         const { items, next } = await f.call<{ items: { id: string }[]; next: string | null }>(
           'GET',
-          `/v1/realms/${selected.realm.realmId}/boards?limit=2`,
+          `/v1/realms/${selected.realm.realmId}/audiences?limit=2`,
           200,
         );
         expect(items.map(({ id }) => id)).toEqual(boards.slice(0, 2));
         expect(next).toBeString();
         const tail = await f.call<{ items: { id: string }[]; next: string | null }>(
           'GET',
-          `/v1/realms/${selected.realm.realmId}/boards?limit=2&cursor=${encodeURIComponent(next!)}`,
+          `/v1/realms/${selected.realm.realmId}/audiences?limit=2&cursor=${encodeURIComponent(next!)}`,
           200,
         );
         expect(tail.items.map(({ id }) => id)).toEqual(boards.slice(2));

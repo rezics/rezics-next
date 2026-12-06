@@ -62,7 +62,7 @@ test('native history transports independent operands and reads one exact receipt
   expect(result.selected?.state).toBe('ready');
   expect(requests).toHaveLength(2);
   const url = new URL(requests[0]!.url);
-  expect(url.pathname).toBe('/v1/boards/board-one/moderation-history');
+  expect(url.pathname).toBe('/v1/audiences/board-one/moderation-history');
   expect(url.searchParams.get('cursor')).toBe('history:original');
   expect(url.searchParams.get('targetKind')).toBe('post');
   expect(url.searchParams.get('limit')).toBe('20');

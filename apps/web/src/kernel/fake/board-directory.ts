@@ -30,7 +30,7 @@ export function prepareBoardDirectory(shouldFailNext = false) {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: '/v1/boards',
+    path: '/v1/audiences',
     story: ({ request }) => {
       const fixture = active;
       if (!fixture) return;

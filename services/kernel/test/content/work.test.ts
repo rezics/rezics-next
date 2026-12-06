@@ -816,7 +816,7 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
     await call(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, owner.bearer, 'PUT', {
       'if-match': JSON.stringify(realm.headRevisionId),
     });
-    const { board } = await call(`/v1/realms/${realm.realmId}/boards`, {
+    const { board } = await call(`/v1/realms/${realm.realmId}/audiences`, {
       conceptId: concept.id,
       title: 'Work board',
       visibility: 'published',

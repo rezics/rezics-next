@@ -715,7 +715,7 @@ export async function buildBoardAndThreads(
     resources,
     'unrelated',
     'POST',
-    `/v1/realms/${realm.realmId}/boards`,
+    `/v1/realms/${realm.realmId}/audiences`,
     { conceptId: concept.id, title: 'Erasure fixture board', visibility: 'published' },
   );
 

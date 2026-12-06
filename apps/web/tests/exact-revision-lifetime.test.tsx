@@ -360,7 +360,7 @@ test('an unavailable answer only returns with both a same-entry receipt and a na
         ...(choice === 'denied' ? {} : { recoveryBoardId: selected.boardId }),
       });
       expect(visit.host.textContent).toContain(m.exact_revision_unavailable());
-      expect(visit.host.querySelector('a[href*="/boards/"]')?.getAttribute('href')).toBe(
+      expect(visit.host.querySelector('a[href*="/audiences/"]')?.getAttribute('href')).toBe(
         choice === 'trusted' ? origin : undefined,
       );
       visit.hiddenNow();

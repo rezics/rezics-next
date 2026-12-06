@@ -52,7 +52,7 @@ not increment Content's pin revision; the current cursor remains usable unless a
 
 ## Remaining producer binding
 
-Web binds the installed `KernelClient.boards({ id }).slowMode` methods and their response DTO directly.
+Web binds the installed `KernelClient.audiences({ id }).slowMode` methods and their response DTO directly.
 The declaration is `packages/client/src/kernel/content/routes.d.ts` at declaration head `3c86494744`.
 Only a valid original PUT body with the requested interval acknowledges the command. A malformed or opposite successful
 body remains unknown; no GET follows PUT to infer acknowledgement. Point readers preserve pending independently of

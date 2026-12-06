@@ -113,7 +113,7 @@ test('guarded paths are derived from route files that call requireSignedIn', asy
   expect(paths).toContain('/realms');
   expect(paths).toContain('/settings');
   expect(paths).toContain('/library/collections');
-  expect(paths).toContain('/boards/$id/new');
+  expect(paths).toContain('/audiences/$id/new');
 });
 
 test('a violation reports the story file, export name, and guarded path', () => {

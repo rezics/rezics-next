@@ -74,7 +74,7 @@ export const Home: Story = {
 
 function boardPath() {
   const returnTo = `/${getLocale()}${spacePath}?node=boards#realm-board-${interfaceBoardId}`;
-  return `/boards/${interfaceBoardId}?${new URLSearchParams({ returnTo })}`;
+  return `/audiences/${interfaceBoardId}?${new URLSearchParams({ returnTo })}`;
 }
 
 export const Boards: Story = {

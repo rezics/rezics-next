@@ -20,7 +20,7 @@ afterEach(async () => {
 
 test('private Board companion admits exact revisions and keeps current state separate from original receipts', async () => {
   const account = f.accounts.principal;
-  const watch = `/v1/boards/${f.boardId}/watch`;
+  const watch = `/v1/audiences/${f.boardId}/watch`;
   const page = `${watch}/page`;
   const read = () => f.call(account, 'GET', page);
   const initial = await read();
@@ -89,7 +89,7 @@ test('private Board companion admits exact revisions and keeps current state sep
 
 test('watch-page advice stays read-only and revoked authority cannot create or replay a receipt', async () => {
   const account = f.accounts.principal;
-  const watch = `/v1/boards/${f.boardId}/watch`;
+  const watch = `/v1/audiences/${f.boardId}/watch`;
   const command = { watching: true, expectedRevision: 0 };
   const key = crypto.randomUUID();
   await f.db.admin.query(
@@ -115,7 +115,7 @@ test('watch-page advice stays read-only and revoked authority cannot create or r
 
 test('suspended watch owners and failing native Board dependencies never become revision zero', async () => {
   const account = f.accounts.recipient;
-  const path = `/v1/boards/${f.boardId}/watch/page`;
+  const path = `/v1/audiences/${f.boardId}/watch/page`;
   await suspendAccount(f.db.pool, account);
   expect(await f.call(account, 'GET', path)).toMatchObject({ status: 403 });
 
@@ -131,7 +131,7 @@ test('suspended watch owners and failing native Board dependencies never become 
 
 test('watch-page revision and Board concealment changes between source observations fail closed', async () => {
   const account = f.accounts.principal;
-  const path = `/v1/boards/${f.boardId}/watch/page`;
+  const path = `/v1/audiences/${f.boardId}/watch/page`;
   const revisionGate = interceptBoardSnapshot(f.db.pool, f.boardId, 3, 'pause');
   try {
     const pending = f.call(account, 'GET', path);
@@ -177,9 +177,9 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
       const owner = f.accounts.actor;
       const ownerRoute = routeOf(owner)!;
       const boardRoute = routeOf(f.boardId)!;
-      const path = `/v1/boards/${f.boardId}/watch/page`;
+      const path = `/v1/audiences/${f.boardId}/watch/page`;
       expect(
-        await f.call(owner, 'PUT', `/v1/boards/${f.boardId}/watch`, { watching: true, expectedRevision: 0 }),
+        await f.call(owner, 'PUT', `/v1/audiences/${f.boardId}/watch`, { watching: true, expectedRevision: 0 }),
       ).toMatchObject({ status: 200, value: { watching: true, revision: 1 } });
       const report = await checkGrowth(f.db, {
         name: `mounted Board watch companion: ${population}`,

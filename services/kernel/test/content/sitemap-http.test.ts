@@ -134,8 +134,9 @@ async function thread(boardId: string, state: ThreadState = {}, at = instant()):
   const body = Buffer.from(JSON.stringify(fromPlainText('sitemap body')));
   await runCommand(db.pool, { partition: partitionOf(threadRoute) }, async (tx) => {
     await tx.query(
-      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at)
-       VALUES ($1,$2,$3,$4,'Sitemap thread',$5,1,$2,$6,$7)`,
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
+       VALUES ($1,$2,$3,$4,'Sitemap thread',$5,1,$2,$6,$7,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [threadRoute, id, accountId, boardId, state.thread ?? 'published', post, at],
     );
     await tx.query(

@@ -8808,7 +8808,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 reports: {
                     get: {
@@ -9799,7 +9799,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 "moderation-history": {
                     get: {
@@ -9920,7 +9920,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 moderation: {
                     publicationSignals: {
@@ -10042,7 +10042,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 moderation: {
                     publicationSignals: {
@@ -10186,7 +10186,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 $takeDown: {
                     post: {
@@ -11427,7 +11427,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 appeals: {
                     get: {
@@ -12745,7 +12745,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 watch: {
                     page: {
@@ -12883,7 +12883,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 watch: {
                     get: {
@@ -13006,7 +13006,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 watch: {
                     put: {
@@ -13569,7 +13569,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 slowMode: {
                     get: {
@@ -13668,7 +13668,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 slowMode: {
                     put: {
@@ -13802,7 +13802,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             get: {
                 body: unknown;
                 params: {};
@@ -13905,7 +13905,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             post: {
                 body: {
                     conceptId: string;
@@ -14068,7 +14068,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     v1: {
         realms: {
             ":realmId": {
-                boards: {
+                audiences: {
                     post: {
                         body: {
                             conceptId: string;
@@ -14235,7 +14235,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     v1: {
         realms: {
             ":realmId": {
-                boards: {
+                audiences: {
                     get: {
                         body: unknown;
                         params: {
@@ -14654,11 +14654,22 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                         })[];
                         closesAt?: string;
                     };
-                    kind?: "discussion";
+                    kind?: "discussion" | "review";
                     licence: string;
-                    realmId: string;
-                    subjectId: string;
+                    placeId: string;
+                    subjectId?: string;
                     subjectIds?: string[];
+                    audienceId?: string;
+                    voteCitation?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    };
+                    voteCitations?: {
+                        questionId: string;
+                        units: number;
+                        revision: number;
+                    }[];
                 };
                 params: {};
                 query: unknown;
@@ -14673,6 +14684,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             authorId: import("./model.ts").ContentId;
                             kind: 'discussion' | 'review';
                             title: string | null;
+                            placeId: import("./model.ts").ContentId;
+                            audienceId: import("./model.ts").ContentId | null;
                             visibility: import("./model.ts").Visibility;
                             securityRevision: import("./model.ts").SecurityRevision;
                             availability: import("./model.ts").Availability;
@@ -14693,6 +14706,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             licence: string;
                             subjectIds: readonly import("./model.ts").ContentId[];
                             boardId: import("./model.ts").BoardId;
+                            placeId: import("./model.ts").ContentId;
+                            audienceId: import("./model.ts").ContentId | null;
                             visibility: import("./model.ts").Visibility;
                             securityRevision: import("./model.ts").SecurityRevision;
                             availability: import("./model.ts").Availability;
@@ -14844,6 +14859,220 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
+        realms: {
+            ":realmId": {
+                "rules-openings": {
+                    post: {
+                        body: {
+                            expectedHead: string;
+                            title: string;
+                            body: import("@rezics/document").DocumentSnapshot;
+                        };
+                        params: {
+                            realmId: string;
+                        };
+                        query: unknown;
+                        headers: {
+                            "idempotency-key": string;
+                        };
+                        response: {
+                            200: {
+                                thread: {
+                                    id: import("./model.ts").ThreadId;
+                                    route: import("./model.ts").Route;
+                                    authorId: import("./model.ts").ContentId;
+                                    kind: 'discussion' | 'review';
+                                    title: string | null;
+                                    licence: string;
+                                    subjectIds: readonly import("./model.ts").ContentId[];
+                                    boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
+                                    visibility: import("./model.ts").Visibility;
+                                    securityRevision: import("./model.ts").SecurityRevision;
+                                    availability: import("./model.ts").Availability;
+                                    createdAt: string;
+                                    firstPost: import("./reads.ts").ItemView;
+                                };
+                                post: import("./reads.ts").ItemView;
+                            };
+                            201: {
+                                thread: Omit<Readonly<{
+                                    id: import("./model.ts").ThreadId;
+                                    route: import("./model.ts").Route;
+                                    authorId: import("./model.ts").ContentId;
+                                    kind: 'discussion' | 'review';
+                                    title: string | null;
+                                    licence: string;
+                                    subjectIds: readonly import("./model.ts").ContentId[];
+                                    boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
+                                    visibility: import("./model.ts").Visibility;
+                                    securityRevision: import("./model.ts").SecurityRevision;
+                                    availability: import("./model.ts").Availability;
+                                    createdAt: string;
+                                    firstPost: import("./model.ts").PostEntry;
+                                }>, "firstPost"> & Readonly<{
+                                    firstPost: import("./reads.ts").PostEntry;
+                                }> & {
+                                    readonly viewerReaction?: ("downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote") | null;
+                                } & {
+                                    readonly reactions?: {
+                                        readonly downvote?: number;
+                                        readonly insightful?: number;
+                                        readonly laugh?: number;
+                                        readonly like?: number;
+                                        readonly love?: number;
+                                        readonly sad?: number;
+                                        readonly upvote?: number;
+                                    };
+                                } & Readonly<{
+                                    reviewContext?: import("./model.ts").FeedReviewContext;
+                                }>;
+                                reactionsAsOf?: {
+                                    epoch: number;
+                                    position: string;
+                                } | null;
+                                authorErasure?: {
+                                    authorId: string;
+                                    mayErase: boolean;
+                                };
+                                post: import("./reads.ts").PostEntry & {
+                                    readonly viewerReaction?: ("downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote") | null;
+                                } & {
+                                    readonly reactions?: {
+                                        readonly downvote?: number;
+                                        readonly insightful?: number;
+                                        readonly laugh?: number;
+                                        readonly like?: number;
+                                        readonly love?: number;
+                                        readonly sad?: number;
+                                        readonly upvote?: number;
+                                    };
+                                };
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            412: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            413: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            429: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                                readonly retryAt?: string;
+                                readonly intervalSeconds?: number;
+                            };
+                            500: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
         threads: {
             ":id": {
                 get: {
@@ -14864,6 +15093,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                 licence: string;
                                 subjectIds: readonly import("./model.ts").ContentId[];
                                 boardId: import("./model.ts").BoardId;
+                                placeId: import("./model.ts").ContentId;
+                                audienceId: import("./model.ts").ContentId | null;
                                 visibility: import("./model.ts").Visibility;
                                 securityRevision: import("./model.ts").SecurityRevision;
                                 availability: import("./model.ts").Availability;
@@ -15485,6 +15716,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     licence: string;
                                     subjectIds: readonly import("./model.ts").ContentId[];
                                     boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
                                     visibility: import("./model.ts").Visibility;
                                     securityRevision: import("./model.ts").SecurityRevision;
                                     availability: import("./model.ts").Availability;
@@ -16485,6 +16718,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         title: string | null;
                                         authorId: string;
                                         boardId: string;
+                                        placeId: string;
+                                        audienceId: string | null;
                                         subjectIds: string[];
                                         createdAt: string;
                                     };
@@ -16499,7 +16734,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         securityRevision: import("./model.ts").SecurityRevision;
                                         availability: import("./model.ts").Availability;
                                         createdAt: string;
-                                    }>;
+                                    }> | null;
                                     place: {
                                         kind: "global";
                                         id: string;
@@ -17077,13 +17312,13 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
-            ":id": {
+        "publication-places": {
+            ":placeId": {
                 threads: {
                     get: {
                         body: unknown;
                         params: {
-                            id: string;
+                            placeId: string;
                         };
                         query: {
                             cursor?: string;
@@ -17091,6 +17326,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
                             questionStatus?: "answered" | "no-public-replies" | "unaccepted";
+                            kind: "discussion" | "review";
+                            audienceId?: string;
                         };
                         headers: unknown;
                         response: {
@@ -17104,6 +17341,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     licence: string;
                                     subjectIds: readonly import("./model.ts").ContentId[];
                                     boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
                                     visibility: import("./model.ts").Visibility;
                                     securityRevision: import("./model.ts").SecurityRevision;
                                     availability: import("./model.ts").Availability;
@@ -17135,6 +17374,179 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     licence: string;
                                     subjectIds: readonly import("./model.ts").ContentId[];
                                     boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
+                                    visibility: import("./model.ts").Visibility;
+                                    securityRevision: import("./model.ts").SecurityRevision;
+                                    availability: import("./model.ts").Availability;
+                                    createdAt: string;
+                                    firstPost: import("./model.ts").PostEntry;
+                                }>, "firstPost"> & Readonly<{
+                                    firstPost: import("./reads.ts").PostEntry;
+                                }> & {
+                                    readonly viewerReaction?: ("downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote") | null;
+                                } & {
+                                    readonly reactions?: {
+                                        readonly downvote?: number;
+                                        readonly insightful?: number;
+                                        readonly laugh?: number;
+                                        readonly like?: number;
+                                        readonly love?: number;
+                                        readonly sad?: number;
+                                        readonly upvote?: number;
+                                    };
+                                } & Readonly<{
+                                    reviewContext?: import("./model.ts").FeedReviewContext;
+                                }>)[];
+                                questions?: {
+                                    threadId: string;
+                                    status: "answered" | "no-public-replies" | "unaccepted";
+                                }[];
+                                next: string | null;
+                                rankRefreshedAt: string | null;
+                                placeId: string;
+                            };
+                            400: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            404: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            422: Response | {
+                                type: 'validation';
+                                code: 'validation';
+                                title: 'Validation Error';
+                                status: 422;
+                                detail?: string;
+                                on: string;
+                                found?: unknown;
+                                property?: string;
+                                expected?: unknown;
+                                errors?: {
+                                    message?: string;
+                                    [key: string]: unknown;
+                                }[];
+                            };
+                            500: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                            };
+                            503: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                        };
+                        error: never;
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        audiences: {
+            ":id": {
+                threads: {
+                    get: {
+                        body: unknown;
+                        params: {
+                            id: string;
+                        };
+                        query: {
+                            cursor?: string;
+                            limit?: string | number;
+                            sort?: "active" | "hot" | "newest" | "oldest";
+                            query?: string;
+                            questionStatus?: "answered" | "no-public-replies" | "unaccepted";
+                        };
+                        headers: unknown;
+                        response: {
+                            200: {
+                                pinnedThreads: (Omit<Readonly<{
+                                    id: import("./model.ts").ThreadId;
+                                    route: import("./model.ts").Route;
+                                    authorId: import("./model.ts").ContentId;
+                                    kind: 'discussion' | 'review';
+                                    title: string | null;
+                                    licence: string;
+                                    subjectIds: readonly import("./model.ts").ContentId[];
+                                    boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
+                                    visibility: import("./model.ts").Visibility;
+                                    securityRevision: import("./model.ts").SecurityRevision;
+                                    availability: import("./model.ts").Availability;
+                                    createdAt: string;
+                                    firstPost: import("./model.ts").PostEntry;
+                                }>, "firstPost"> & Readonly<{
+                                    firstPost: import("./reads.ts").PostEntry;
+                                }> & {
+                                    readonly viewerReaction?: ("downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote") | null;
+                                } & {
+                                    readonly reactions?: {
+                                        readonly downvote?: number;
+                                        readonly insightful?: number;
+                                        readonly laugh?: number;
+                                        readonly like?: number;
+                                        readonly love?: number;
+                                        readonly sad?: number;
+                                        readonly upvote?: number;
+                                    };
+                                } & Readonly<{
+                                    reviewContext?: import("./model.ts").FeedReviewContext;
+                                }>)[];
+                                threads: (Omit<Readonly<{
+                                    id: import("./model.ts").ThreadId;
+                                    route: import("./model.ts").Route;
+                                    authorId: import("./model.ts").ContentId;
+                                    kind: 'discussion' | 'review';
+                                    title: string | null;
+                                    licence: string;
+                                    subjectIds: readonly import("./model.ts").ContentId[];
+                                    boardId: import("./model.ts").BoardId;
+                                    placeId: import("./model.ts").ContentId;
+                                    audienceId: import("./model.ts").ContentId | null;
                                     visibility: import("./model.ts").Visibility;
                                     securityRevision: import("./model.ts").SecurityRevision;
                                     availability: import("./model.ts").Availability;
@@ -17243,7 +17655,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 page: {
                     get: {
@@ -17282,6 +17694,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
                                         boardId: import("./model.ts").BoardId;
+                                        placeId: import("./model.ts").ContentId;
+                                        audienceId: import("./model.ts").ContentId | null;
                                         visibility: import("./model.ts").Visibility;
                                         securityRevision: import("./model.ts").SecurityRevision;
                                         availability: import("./model.ts").Availability;
@@ -17486,6 +17900,8 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
                                         boardId: import("./model.ts").BoardId;
+                                        placeId: import("./model.ts").ContentId;
+                                        audienceId: import("./model.ts").ContentId | null;
                                         visibility: import("./model.ts").Visibility;
                                         securityRevision: import("./model.ts").SecurityRevision;
                                         availability: import("./model.ts").Availability;
@@ -17776,7 +18192,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 "pin-advice": {
                     post: {
@@ -17891,7 +18307,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 threads: {
                     ":threadId": {
@@ -18814,7 +19230,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
 } & {
     v1: {
         sitemap: {
-            boards: {
+            audiences: {
                 get: {
                     body: unknown;
                     params: {};
@@ -19006,7 +19422,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
     };
 } & {
     v1: {
-        boards: {
+        audiences: {
             ":id": {
                 get: {
                     body: unknown;

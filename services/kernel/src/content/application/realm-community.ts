@@ -16,7 +16,7 @@ export function createRealmCommunity<
 >(ports: RealmCommunityPorts<D, C, B, T, M, S>) {
   return { observe };
   async function observe(deps: D, boards: readonly B[], context: C) {
-    if (boards.length > 20) throw new RangeError('Realm community accepts at most twenty Boards');
+    if (boards.length > 21) throw new RangeError('Realm community accepts twenty audiences and one default policy');
     const observations = new Map<string, Awaited<ReturnType<typeof ports.recent>>>();
     for (const board of boards) {
       if (board.availability !== 'available') continue;
@@ -51,10 +51,12 @@ export function createRealmCommunity<
       recent.set(boardId, {
         state: 'current',
         complete: observation.complete,
+        pinRevision: observation.pinRevision,
         threads: observation.threads.map((thread) => ({
           thread,
           target: { kind: 'thread', id: thread.id, boardId },
           comments: comments.get(thread.id) ?? { state: 'unavailable' },
+          pinned: observation.pinned.has(thread.id),
         })),
       });
     }

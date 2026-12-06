@@ -79,7 +79,7 @@ function setup(size: number, signedIn: boolean, address: string | null = 'atlas'
             votes: {},
           },
         });
-      if (url.pathname === `/v1/realms/${realm}/boards`)
+      if (url.pathname === `/v1/realms/${realm}/audiences`)
         return page(size, (index) => ({
           id: id(1000 + index),
           route: 1,
@@ -168,7 +168,7 @@ test('the Realm page reads its fixed set once, however many boards, publications
         'GET /v1/spaceAddresses/atlas',
         `GET /v1/spaces/${space}`,
         `GET /v1/realms/${realm}`,
-        `GET /v1/realms/${realm}/boards`,
+        `GET /v1/realms/${realm}/audiences`,
         `GET /v1/realms/${realm}/publications`,
         ...Array.from(
           { length: Math.min(size, COVER_ROW_LIMIT) },

@@ -530,7 +530,7 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
     );
     const board = await nativeRequest<{ board: { id: string } }>(
       native,
-      `/v1/realms/${realm.body.realm.realmId}/boards`,
+      `/v1/realms/${realm.body.realm.realmId}/audiences`,
       'POST',
       bearer,
       { conceptId: concept.body.subject.id, title: 'Edition sale growth board', visibility: 'published' },

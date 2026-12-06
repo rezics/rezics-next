@@ -15,7 +15,7 @@ const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', k
 const issuerKeys = await generateKeyPair('ES256', { extractable: true });
 const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
 
-const boardApiPath = `/v1/boards/${boardOpeningId}`;
+const boardApiPath = `/v1/audiences/${boardOpeningId}`;
 const boardPageApiPath = `${boardApiPath}/page`;
 const opening = boardOpeningExample('current', 0);
 const board = { ...opening.board, realmId: null, community: null };
@@ -132,7 +132,7 @@ afterAll(async () => {
   await server?.stop();
 });
 const moreLink = (page: Page) => page.locator('main a[href*="cursor="]');
-const boardPath = `/boards/${boardOpeningId}`;
+const boardPath = `/audiences/${boardOpeningId}`;
 const titles = (page: Page) => page.locator('main h3 a[href*="/threads/"]').allTextContents();
 const rankTime = (page: Page) => page.locator(`[data-slot="board-sort-toolbar"] time[datetime="${rankRefreshedAt}"]`);
 const sortNav = (page: Page, name: string) => page.getByRole('navigation', { name, exact: true });

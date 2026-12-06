@@ -1,11 +1,17 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import type { PageAuthors } from '../identity/read';
 import type { RevisionDocumentMedia } from './exact-revision-media';
 import type { ThreadSubject } from './subjects';
 
 type PostResource = ReturnType<KernelClient['posts']>;
-export type NativeHistoryPage = NonNullable<Awaited<ReturnType<PostResource['revisions']['get']>>['data']>;
-export type HistoryContext = NativeHistoryPage['page'];
+type TransportHistoryPage = NonNullable<Awaited<ReturnType<PostResource['revisions']['get']>>['data']>;
+type TransportHistoryContext = TransportHistoryPage['page'];
+export type HistoryContext = Omit<TransportHistoryContext, 'conversation' | 'board'> & {
+  conversation: TransportHistoryContext['conversation'] & { placeId: string; audienceId: string | null };
+  board: TransportHistoryContext['board'] | null;
+};
+export type NativeHistoryPage = Omit<TransportHistoryPage, 'page'> & { page: HistoryContext };
 export type HistoryScore = HistoryContext['reviewScores']['items'][number];
 export type HistoryComparison = HistoryContext['navigation']['compareToHead'][number];
 
@@ -58,16 +64,22 @@ export function projectHistoryContext(page: HistoryContext) {
 
 /** Native context and destinations must belong to this page, never merely a matching URL. */
 export function historyContextMatches(
-  response: NativeHistoryPage,
+  response: TransportHistoryPage | NativeHistoryPage,
   postId: string,
   reader: { authorization: string | null; subject: string | undefined },
-) {
+): response is NativeHistoryPage {
   const page = response.page;
   if (!!reader.authorization !== !!reader.subject) return false;
+  const conversation = page.conversation;
   if (
+    !('placeId' in conversation) ||
+    !('audienceId' in conversation) ||
     page.head.postId !== postId ||
-    page.conversation.boardId !== page.board.id ||
-    (page.place.kind === 'realm' ? page.place.id !== page.board.realmId : page.board.realmId !== null) ||
+    conversation.placeId !== page.place.id ||
+    (page.place.kind === 'global' && page.place.id !== PAGE_GLOBAL_CONTEXT) ||
+    (page.place.kind === 'realm' && page.place.id === PAGE_GLOBAL_CONTEXT) ||
+    conversation.audienceId !== (page.board?.id ?? null) ||
+    (page.board && page.board.realmId !== (page.place.kind === 'realm' ? page.place.id : null)) ||
     (reader.authorization && reader.subject
       ? page.viewer.kind !== 'account' || page.viewer.id !== reader.subject
       : page.viewer.kind !== 'anonymous')

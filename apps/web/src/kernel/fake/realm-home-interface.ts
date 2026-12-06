@@ -80,6 +80,8 @@ const thread = {
   kind: 'discussion',
   licence: 'CC-BY-4.0',
   subjectIds: [],
+  placeId: interfaceRealmId,
+  audienceId: interfaceBoardId,
   boardId: interfaceBoardId,
   visibility: 'published',
   securityRevision: '1',
@@ -223,6 +225,7 @@ function fixtureThread(suffix: number, boardId: string, title: string, text: str
     id: id(suffix),
     title,
     boardId,
+    audienceId: boardId,
     createdAt,
     firstPost: {
       ...thread.firstPost,
@@ -240,9 +243,11 @@ function fixtureThread(suffix: number, boardId: string, title: string, text: str
 function recentThreads(...threads: ReadingPageResponse['thread'][]) {
   return {
     state: 'current' as const,
+    pinRevision: '0',
     complete: true,
     threads: threads.map((thread) => ({
       thread,
+      pinned: false,
       target: { kind: 'thread' as const, id: thread.id, boardId: thread.boardId! },
       comments: discussionComments(thread.id),
       ...discussionEngagement(thread.id, false),
@@ -546,7 +551,7 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/boards\/([^/]+)(\/page)?$/,
+    path: /^\/v1\/audiences\/([^/]+)(\/page)?$/,
     story: ({ match, request }) => {
       const board = boards.find((item) => item.id === match?.[1]);
       if (!board) return;

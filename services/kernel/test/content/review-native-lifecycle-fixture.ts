@@ -144,7 +144,7 @@ export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFix
       );
 
     const boardConceptId = await createSubject('skos:Concept', 'Native review lifecycle board concept');
-    const createdBoard = await checked('POST', '/v1/boards', {
+    const createdBoard = await checked('POST', '/v1/audiences', {
       bearer: author.bearer,
       body: {
         conceptId: boardConceptId,
@@ -168,7 +168,7 @@ export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFix
     };
     await grantBoard(author);
     await grantBoard(other);
-    const boardRead = await call('GET', `/v1/boards/${boardId}`);
+    const boardRead = await call('GET', `/v1/audiences/${boardId}`);
     if (
       boardRead.response.status !== 200 ||
       boardRead.value.board?.purpose !== 'reviews' ||

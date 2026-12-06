@@ -58,7 +58,7 @@ async function readingPage(fetchPaths: string[]): Promise<ThreadReadingPage> {
           ),
         );
       if (path.endsWith('/posts')) return Response.json(posts);
-      if (path.includes('/boards/')) return Response.json(board);
+      if (path.includes('/audiences/')) return Response.json(board);
       if (path.endsWith('/accounts')) return Response.json(accounts);
       return Response.json(thread);
     },

@@ -140,7 +140,7 @@ export async function createNativePrivateAttachmentFixture(
     stack,
     'bob',
     'POST',
-    `/v1/realms/${realm.realmId}/boards`,
+    `/v1/realms/${realm.realmId}/audiences`,
     {
       conceptId: concept.id,
       title: `Private attachment board ${suffix}`,

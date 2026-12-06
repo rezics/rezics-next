@@ -8,12 +8,13 @@ export type HostedImportDraft = Readonly<{ title: string; document: DocumentSnap
 export type HostedImportAddress = Readonly<{ catalogueId: string; expectedViewer: HostedOwnerViewer }>;
 export type HostedImportDestination = Readonly<{
   headRevisionId: string;
-  boardId: string;
+  placeId: string;
+  audienceId: string | null;
   licence: string;
   subjectIds: readonly string[];
 }>;
 export type HostedImportCreate = HostedImportAddress &
-  Pick<HostedImportDestination, 'boardId' | 'licence' | 'subjectIds'> &
+  Pick<HostedImportDestination, 'placeId' | 'audienceId' | 'licence' | 'subjectIds'> &
   HostedImportDraft &
   Readonly<{ createKey: string }>;
 export type HostedImportPlace = HostedImportAddress &
@@ -188,9 +189,9 @@ export class HostedImportVisit {
         const pending = (intent.pending ??= { createKey: key() });
         if (!pending.target) {
           this.update({ kind: 'creating', ...progress() });
-          const { boardId, licence, subjectIds } = intent.destination;
+          const { placeId, audienceId, licence, subjectIds } = intent.destination;
           const created = await transport.create(
-            { ...this.address, ...chapter, boardId, licence, subjectIds, createKey: pending.createKey },
+            { ...this.address, ...chapter, placeId, audienceId, licence, subjectIds, createKey: pending.createKey },
             signal,
             csrfToken,
           );

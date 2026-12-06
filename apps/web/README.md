@@ -1404,7 +1404,7 @@ request's abort signal. Session or native failures never retry anonymously or be
 anonymous FINAL disclosure owns the public Global result for every caller, including authenticated callers. The
 defensive client filter retains only available, published boards with native `realmId: null` and the requested
 purpose. Global `community: null` supplies no description or Realm membership. Navigation/review owners can link
-to `/boards?purpose=reviews` or `/boards?purpose=discussion`.
+to `/audiences?purpose=reviews` or `/audiences?purpose=discussion`.
 
 - **Touches/bound:** One page per load, retry or explicit continuation; zero per-board requests or automatic refill.
   Client work/storage O(limit), one predecessor. The producer owns the signed range/current disclosure neighborhood:
@@ -2202,7 +2202,7 @@ confirmation. This uses existing command responses and queue DTOs, without addit
 `Patterns/Appeal Resolution` documents pending, uncertain-response retry, confirmed outcomes, current-authority refusal,
 conflict and read-only states, with shared locale/theme/viewport globals and the same component used by the page.
 
-### Board moderation reports (`/boards/{id}/moderation`)
+### Board moderation reports (`/audiences/{id}/moderation`)
 
 - **Touches:** One page of at most 20 reports for the selected board, thread or known post, then one existing target read for each distinct target on that page. A post-specific report page uses `?post=<id>`; report APIs are target-scoped, so the page does not discover child reports by walking the board.
 - **Bound:** Reports use at most `1 + D` kernel reads for `D` distinct targets on the selected page. The appeals tab uses one page of at most 20 native appeals with the decision statement and target included in each row, then one existing target read per distinct post or thread; it makes no per-appeal decision reads. Each submitted moderator action issues one write.

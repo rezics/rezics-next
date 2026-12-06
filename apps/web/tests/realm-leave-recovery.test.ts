@@ -203,7 +203,7 @@ test('positive community journeys share the page and current Realm source withou
     const path = new URL(request.url).pathname;
     if (path === `/v1/spaces/${source.spaceId}`) return Response.json(space);
     if (path === '/v1/spaceAddresses/quiet-novel-club') return Response.json({ spaceId: source.spaceId });
-    if (path.endsWith('/boards') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+    if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
     if (path === `/v1/realms/${source.realmId}/participation`)
       return new Response(null, { status: participationStatus });
     return Response.json(problem(), { status: 403 });

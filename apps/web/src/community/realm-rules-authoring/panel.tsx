@@ -1,6 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import * as SharedSelect from '@rezics/ui/shadcn/select';
-import type { DocumentSnapshot } from '@rezics/document';
+import { fromPlainText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -9,7 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { DocumentBody } from '../../document-body';
 import { draftFetch, InlinePostEditor, PostComposer } from '../../threads/composer';
-import { revisePost, startThread } from '../../threads/actions';
+import { revisePost } from '../../threads/actions';
 import type { RealmAppearanceCallerLifetime } from '../realm-appearance-caller-lifetime';
 import type {
   RealmAppearanceAdapter,
@@ -17,10 +16,15 @@ import type {
   RealmAppearanceSnapshot,
   RealmAppearanceState,
 } from '../realm-presentation';
-import type { RulesAuthoringRead, RulesAuthoringResponse } from './contract';
+import {
+  isRulesDocument,
+  rulesLanguage,
+  rulesLicence,
+  type PublishedRulesRevision,
+  type RulesAuthoringRead,
+} from './contract';
 
-const nativeRuleLicence = 'LicenseRef-rezics-terms' as const;
-
+const emptyOpening = fromPlainText('', 'text');
 type Control = Readonly<{
   getSnapshot: () => RealmAppearanceState;
   choose: (slot: 'rules', selection: RealmAppearanceSelection) => void;
@@ -28,30 +32,10 @@ type Control = Readonly<{
   refresh: () => Promise<void>;
   reviewConflict: (options?: { resetDraft?: boolean }) => void;
 }>;
-type PublishedRulesRevision = Readonly<{
-  postId: string;
-  revisionId: string;
-  title: string | null;
-  authorId: string;
-  boardId: string;
-  boardTitle: string | null;
-  body: DocumentSnapshot;
-  language: string | null;
-  licence: string;
-  sha256: string;
-}>;
 type Mode = 'closed' | 'create' | 'edit' | 'review';
 
 function exactHref(postId: string, revisionId: string) {
   return localizeUrl(new URL(`/posts/${postId}/revisions/${revisionId}`, 'https://rezics.local')).pathname;
-}
-
-function primaryLanguage(body: DocumentSnapshot): string | null {
-  for (const node of body.doc.content ?? []) {
-    const value = node.attrs?.lang;
-    if (typeof value === 'string') return value;
-  }
-  return null;
 }
 
 function rulesReadLabel(read: RulesAuthoringRead): string {
@@ -113,8 +97,6 @@ function CurrentRules({
       <h4 className="font-medium">{current.title ?? m.realm_rules_authoring_title_unknown()}</h4>
       <ReferenceIds reference={current.reference} />
       <dl className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
-        <dt>{m.realm_rules_authoring_board()}</dt>
-        <dd className="break-words">{current.boardTitle ?? current.boardId}</dd>
         <dt>{m.realm_rules_authoring_author()}</dt>
         <dd className="break-all">{current.authorId}</dd>
         <dt>{m.thread_history_licence()}</dt>
@@ -161,12 +143,9 @@ export function RealmRulesAuthoringPanel({
 }) {
   const ids = useId();
   const [prepared, setPrepared] = useState<RulesAuthoringRead | null>(null);
-  const [cursor, setCursor] = useState<string | undefined>();
   const [reload, setReload] = useState(0);
   const [mode, setMode] = useState<Mode>('closed');
   const [createKey, setCreateKey] = useState(() => crypto.randomUUID());
-  const [boardId, setBoardId] = useState('');
-  const [licence, setLicence] = useState('');
   const [attribution, setAttribution] = useState(false);
   const [published, setPublished] = useState<PublishedRulesRevision | null>(null);
   const [candidateReadingOpen, setCandidateReadingOpen] = useState(false);
@@ -182,10 +161,6 @@ export function RealmRulesAuthoringPanel({
   const focusGeneration = useRef(0);
   const reviewFocusGeneration = useRef<number | null>(null);
   const current = prepared?.kind === 'ready' ? prepared.value.current : null;
-  const destinationPage = prepared?.kind === 'ready' ? prepared.value.destinations : null;
-  const destinations = destinationPage?.state === 'available' ? destinationPage.items : [];
-  const chosenDestination = destinations.find((item) => item.boardId === boardId);
-  const canCreate = chosenDestination?.create.state === 'allowed';
   const canAttach = prepared?.kind === 'ready' && prepared.value.actions.attach.state === 'allowed';
   const editAdvice = prepared?.kind === 'ready' ? prepared.value.actions.edit.state : 'unavailable';
   const attachedReference = state.read.kind === 'ready' ? state.read.snapshot.presentation.rules : null;
@@ -203,13 +178,13 @@ export function RealmRulesAuthoringPanel({
       attachOutcome === 'uncertain' ||
       attachOutcome === 'unavailable'),
   );
-  const createPermitted = Boolean(
-    prepared?.kind === 'ready' &&
-    prepared.value.actions.create.state === 'allowed' &&
-    destinationPage?.state === 'available' &&
-    destinations.some((item) => item.create.state === 'allowed'),
-  );
   const head = snapshot.head;
+  const createPermitted =
+    prepared?.kind === 'ready' &&
+    prepared.value.realm.realmId === realmId &&
+    prepared.value.realm.head === head &&
+    prepared.value.actions.create.state === 'allowed' &&
+    Boolean(adapter.publishRules);
   const previousHead = useRef(head);
 
   useEffect(() => {
@@ -219,7 +194,7 @@ export function RealmRulesAuthoringPanel({
     activeRead.current = controller;
     setPrepared(null);
     const read = adapter.prepareRules
-      ? adapter.prepareRules(realmId, cursor, controller.signal)
+      ? adapter.prepareRules(realmId, controller.signal)
       : Promise.resolve({ kind: 'unavailable' as const });
     void read.then((next) => {
       if (
@@ -229,20 +204,12 @@ export function RealmRulesAuthoringPanel({
       )
         return;
       setPrepared(next);
-      if (next.kind === 'ready' && next.value.destinations.state === 'available') {
-        setBoardId((selected) =>
-          next.value.destinations.state === 'available' &&
-          next.value.destinations.items.some((item) => item.boardId === selected)
-            ? selected
-            : '',
-        );
-      }
     });
     return () => {
       controller.abort();
       if (generation === readGeneration.current) readGeneration.current++;
     };
-  }, [adapter, cursor, head, lifetime, realmId, reload]);
+  }, [adapter, head, lifetime, realmId, reload]);
 
   useLayoutEffect(() => {
     if (mode !== 'review') return;
@@ -263,8 +230,6 @@ export function RealmRulesAuthoringPanel({
     if (mode === 'create' || mode === 'edit') {
       setMode('closed');
       setConfirmExit(false);
-      setBoardId('');
-      setLicence('');
       setAttribution(false);
       setCreateKey(crypto.randomUUID());
       setEditKey('');
@@ -277,8 +242,6 @@ export function RealmRulesAuthoringPanel({
     setPublished(null);
     setCandidateReadingOpen(false);
     setAttachOutcome('none');
-    setBoardId('');
-    setLicence('');
     setAttribution(false);
     setCreateKey(crypto.randomUUID());
     setMode('create');
@@ -370,11 +333,6 @@ export function RealmRulesAuthoringPanel({
   }
 
   if (!snapshot.canManage || (lifetime && !lifetime.current())) return null;
-  const noPostAdvice =
-    prepared?.kind === 'ready' &&
-    prepared.value.destinations.state === 'available' &&
-    prepared.value.destinations.items.length > 0 &&
-    prepared.value.destinations.items.every((item) => item.create.state === 'denied');
   const preparedReference =
     prepared?.kind === 'ready'
       ? prepared.value.current.state === 'none'
@@ -432,22 +390,6 @@ export function RealmRulesAuthoringPanel({
               {prepared.value.actions.create.state === 'stale' ? (
                 <p role="status">{m.realm_rules_authoring_stale()}</p>
               ) : null}
-              {noPostAdvice ? <p role="status">{m.thread_write_forbidden()}</p> : null}
-              {destinationPage?.state === 'available' && destinations.length === 0 ? (
-                <p role="status">{m.realm_rules_authoring_no_destinations()}</p>
-              ) : null}
-              {destinationPage?.state === 'denied' ? <p role="alert">{m.thread_write_forbidden()}</p> : null}
-              {destinationPage?.state === 'unavailable' ? <p role="status">{m.realm_boards_unavailable()}</p> : null}
-              {destinationPage?.state === 'available' && destinationPage.next ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={mode !== 'closed'}
-                  onClick={() => setCursor(destinationPage.next ?? undefined)}
-                >
-                  {m.realm_boards_more()}
-                </Button>
-              ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -483,76 +425,9 @@ export function RealmRulesAuthoringPanel({
               <h4 id={ids + '-create-title'} className="font-medium">
                 {m.board_start_thread()}
               </h4>
-              <Field className="space-y-2">
-                <FieldLabel htmlFor={ids + '-board'}>{m.realm_rules_authoring_destination()}</FieldLabel>
-                <SharedSelect.Select
-                  value={boardId || null}
-                  required
-                  disabled={!destinations.length || destinationPage?.state !== 'available'}
-                  items={[
-                    { value: null, label: m.realm_rules_authoring_choose_destination() },
-                    ...destinations.map((item) => ({
-                      value: item.boardId,
-                      label:
-                        (item.title ?? item.boardId) +
-                        (item.create.state === 'allowed' ? '' : ' (' + m.thread_write_forbidden() + ')'),
-                    })),
-                  ]}
-                  onValueChange={(value) => setBoardId(value ?? '')}
-                >
-                  <SharedSelect.SelectTrigger
-                    id={ids + '-board'}
-                    aria-describedby={ids + '-destination-help'}
-                    className="w-full min-w-0 break-all"
-                  >
-                    <SharedSelect.SelectValue />
-                  </SharedSelect.SelectTrigger>
-                  <SharedSelect.SelectContent>
-                    <SharedSelect.SelectGroup>
-                      <SharedSelect.SelectItem value={null}>
-                        {m.realm_rules_authoring_choose_destination()}
-                      </SharedSelect.SelectItem>
-                      {destinations.map((item) => (
-                        <SharedSelect.SelectItem key={item.boardId} value={item.boardId}>
-                          <span className="break-all">{item.title ?? item.boardId}</span>
-                          {item.create.state === 'allowed' ? '' : ' (' + m.thread_write_forbidden() + ')'}
-                        </SharedSelect.SelectItem>
-                      ))}
-                    </SharedSelect.SelectGroup>
-                  </SharedSelect.SelectContent>
-                </SharedSelect.Select>
-                <p id={ids + '-destination-help'} role={chosenDestination && !canCreate ? 'status' : undefined}>
-                  {chosenDestination && !canCreate ? m.thread_write_forbidden() : null}
-                </p>
-              </Field>
               <fieldset className="min-w-0 space-y-3" aria-describedby={ids + '-rules-help'}>
                 <legend className="px-1 font-medium">{m.thread_history_licence()}</legend>
-                <Field className="space-y-2">
-                  <FieldLabel htmlFor={ids + '-licence'}>{m.thread_history_licence()}</FieldLabel>
-                  <SharedSelect.Select
-                    value={licence || null}
-                    required
-                    items={[
-                      { value: null, label: m.realm_appearance_choose() },
-                      { value: nativeRuleLicence, label: nativeRuleLicence },
-                    ]}
-                    onValueChange={(value) => setLicence(value ?? '')}
-                  >
-                    <SharedSelect.SelectTrigger
-                      id={ids + '-licence'}
-                      aria-describedby={ids + '-rules-help'}
-                      className="w-full min-w-0 break-words"
-                    >
-                      <SharedSelect.SelectValue />
-                    </SharedSelect.SelectTrigger>
-                    <SharedSelect.SelectContent>
-                      <SharedSelect.SelectGroup>
-                        <SharedSelect.SelectItem value={null}>{m.realm_appearance_choose()}</SharedSelect.SelectItem>
-                        <SharedSelect.SelectItem value={nativeRuleLicence}>{nativeRuleLicence}</SharedSelect.SelectItem>
-                      </SharedSelect.SelectGroup>
-                    </SharedSelect.SelectContent>
-                  </SharedSelect.Select>
-                </Field>
+                <p>{rulesLicence}</p>
                 <Field className="flex flex-row items-start gap-3">
                   <Checkbox
                     id={ids + '-attribution'}
@@ -570,52 +445,31 @@ export function RealmRulesAuthoringPanel({
                   {m.realm_appearance_rules_help()}
                 </p>
               </fieldset>
-              <PostComposer<PublishedRulesRevision, { boardId: string; licence: typeof nativeRuleLicence }>
-                key={JSON.stringify([realmId, createKey, snapshot.head])}
+              <PostComposer<PublishedRulesRevision, { expectedHead: string }>
+                key={JSON.stringify([realmId, createKey, head])}
                 initialKey={createKey}
+                initialBody={emptyOpening}
                 titleRequired
                 localDraft={false}
-                canSubmit={Boolean(
-                  canCreate && boardId && licence === nativeRuleLicence && attribution && lifetime?.current(),
-                )}
-                boardId={boardId}
-                submissionContext={{ boardId, licence: nativeRuleLicence }}
-                onSubmit={async ({ title, body, idempotencyKey, mediaIds, submissionContext }) => {
+                canSubmit={Boolean(createPermitted && attribution && lifetime?.current())}
+                submissionContext={{ expectedHead: head }}
+                onSubmit={async ({ title, body, idempotencyKey, submissionContext }) => {
                   reviewFocusGeneration.current = focusGeneration.current;
-                  if (!lifetime?.current() || !lifetime.csrfToken || !submissionContext || !canCreate)
+                  if (
+                    !lifetime?.current() ||
+                    !lifetime.csrfToken ||
+                    !adapter.publishRules ||
+                    !submissionContext ||
+                    submissionContext.expectedHead !== head ||
+                    !createPermitted
+                  )
                     return { ok: false as const, reason: 'unavailable' as const };
-                  const result = await startThread({
-                    data: {
-                      kind: 'rules',
-                      boardId: submissionContext.boardId,
-                      title,
-                      body,
-                      licence: submissionContext.licence,
-                      idempotencyKey,
-                      ...(mediaIds.length ? { mediaIds } : {}),
-                    },
-                    headers: { 'X-CSRF-Token': lifetime.csrfToken },
-                    fetch: draftFetch(body),
-                  });
-                  if (!lifetime.current()) return { ok: false as const, reason: 'unavailable' as const };
-                  if (!result.ok) return result;
-                  const post = result.thread.firstPost;
-                  if (post.availability !== 'available' || !('revisionId' in post) || !post.body)
-                    return { ok: false as const, reason: 'unavailable' as const };
-                  if (result.thread.title === null) return { ok: false as const, reason: 'unavailable' as const };
-                  const exact: PublishedRulesRevision = {
-                    postId: post.id,
-                    revisionId: post.revisionId,
-                    title: result.thread.title,
-                    authorId: result.thread.authorId,
-                    boardId: result.thread.boardId,
-                    boardTitle: chosenDestination?.title ?? null,
-                    body: post.body,
-                    language: primaryLanguage(post.body),
-                    licence: result.thread.licence,
-                    sha256: post.sha256,
-                  };
-                  return { ok: true as const, value: exact };
+                  if (!isRulesDocument(body)) return { ok: false as const, reason: 'invalid' as const };
+                  const result = await adapter.publishRules(
+                    { realmId, expectedHead: submissionContext.expectedHead, title, body, idempotencyKey },
+                    lifetime.csrfToken,
+                  );
+                  return lifetime.current() ? result : { ok: false as const, reason: 'unavailable' as const };
                 }}
                 onSuccess={(revision) => {
                   if (!lifetime?.current()) return;
@@ -643,6 +497,7 @@ export function RealmRulesAuthoringPanel({
                   reviewFocusGeneration.current = focusGeneration.current;
                   if (!lifetime?.current() || !lifetime.csrfToken)
                     return { ok: false as const, reason: 'unavailable' as const };
+                  if (!isRulesDocument(input.body)) return { ok: false as const, reason: 'invalid' as const };
                   const result = await revisePost({
                     data: {
                       postId: current.reference.postId,
@@ -650,6 +505,7 @@ export function RealmRulesAuthoringPanel({
                       body: input.body,
                       idempotencyKey: input.idempotencyKey,
                       licence: current.licence,
+                      visibility: 'published',
                       ...(input.mediaIds.length ? { mediaIds: input.mediaIds } : {}),
                     },
                     headers: { 'X-CSRF-Token': lifetime.csrfToken },
@@ -677,10 +533,8 @@ export function RealmRulesAuthoringPanel({
                     revisionId: post.revisionId,
                     title: current.title,
                     authorId: current.authorId,
-                    boardId: current.boardId,
-                    boardTitle: current.boardTitle,
                     body: post.body,
-                    language: primaryLanguage(post.body),
+                    language: rulesLanguage(post.body),
                     licence: post.licence,
                     sha256: post.sha256,
                   });
@@ -924,8 +778,6 @@ export function RealmRulesAuthoringPanel({
                   {published.title ?? m.realm_rules_authoring_title_unknown()}
                 </h4>
                 <dl className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
-                  <dt>{m.realm_rules_authoring_board()}</dt>
-                  <dd className="break-words">{published.boardTitle ?? published.boardId}</dd>
                   <dt>{m.realm_rules_authoring_author()}</dt>
                   <dd className="break-all">{published.authorId}</dd>
                   <dt>{m.realm_rules_authoring_revision()}</dt>

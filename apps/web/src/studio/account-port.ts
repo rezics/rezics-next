@@ -230,7 +230,8 @@ export function createStudioAccountPort(
     if (
       thread.visibility !== 'draft' ||
       thread.authorId !== accountId ||
-      thread.boardId !== draft.boardId ||
+      thread.placeId !== draft.placeId ||
+      thread.audienceId !== (draft.audienceId ?? null) ||
       thread.title !== draft.title ||
       thread.licence !== draft.licence ||
       !sameList(thread.subjectIds, draft.subjectIds) ||

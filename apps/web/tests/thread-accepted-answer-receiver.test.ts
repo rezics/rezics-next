@@ -88,7 +88,7 @@ function fixture({
       expect(request.headers.get('authorization')).toBe(viewerId ? 'Bearer fixture-bearer' : null);
       if (path === `/v1/threads/${thread.id}/reading-page`)
         return Response.json({ ...page, acceptedAnswer: displayedAnswer });
-      if (path === `/v1/boards/${thread.boardId}`)
+      if (path === `/v1/audiences/${thread.boardId}`)
         return Response.json({ board: { id: thread.boardId, realmId: boardRealmId } });
       if (path === `/v1/realms/${realmId}`) return Response.json({});
       if (path === acceptedAnswerPath)

@@ -167,7 +167,7 @@ test('take down and dismiss send their established commands and return to read o
   });
   await dismissReport(fetcher, { reportId: id(3) });
   expect(calls).toEqual([
-    { path: `/v1/boards/${id(2)}:takeDown`, body: { reason: 'Policy reason' } },
+    { path: `/v1/audiences/${id(2)}:takeDown`, body: { reason: 'Policy reason' } },
     { path: `/v1/reports/${id(3)}:dismiss`, body: {} },
   ]);
   expect(() => reportDecisionReason('   ')).toThrow();
@@ -292,7 +292,7 @@ test('reported post documents are extracted from the block profile read shape', 
 });
 
 test('the reports route is signed-in, noindex, private, and conceals refused reads', async () => {
-  const route = await Bun.file(new URL('../src/routes/boards/$id_.moderation.tsx', import.meta.url)).text();
+  const route = await Bun.file(new URL('../src/routes/audiences/$id_.moderation.tsx', import.meta.url)).text();
   const read = await Bun.file(new URL('../src/moderation/reports-read.ts', import.meta.url)).text();
   expect(route).toContain('beforeLoad: requireSignedIn');
   expect(route).toContain("robots: 'noindex, nofollow'");
@@ -344,7 +344,7 @@ test('a Board action opens the localized workbench only when the exact scope is 
       const entries = BoardCommunityMenu({ boardId, canReviewReports }).props
         .entries as import('@rezics/ui/menu').MenuEntry[];
       const links = entries.filter((entry) => entry.type === 'link');
-      expect(links[0]?.href).toBe(`/fr/boards/${boardId}`);
+      expect(links[0]?.href).toBe(`/fr/audiences/${boardId}`);
       expect(links).toHaveLength(canReviewReports ? 2 : 1);
       if (canReviewReports) {
         const destination = new URL(links[1]!.href, 'https://site.test');
@@ -439,7 +439,7 @@ test('the report page retains board context and native continuation when its aut
     }),
   );
   expect(markup).toContain('Back to board');
-  expect(markup).toContain(`/boards/${id(1)}`);
+  expect(markup).toContain(`/audiences/${id(1)}`);
   expect(markup).toContain('Reports for this post');
   expect(markup).toContain(`?tab=appeals&amp;thread=${id(2)}&amp;post=${id(3)}`);
   expect(markup).toContain('There may be more reports on the next page.');
@@ -554,7 +554,7 @@ test('Default report review preserves authorized rich reported and current evide
         const request = new Request(input, init);
         calls.push(request);
         const url = new URL(request.url);
-        if (url.pathname === `/v1/boards/${selected.boardId}/reports`)
+        if (url.pathname === `/v1/audiences/${selected.boardId}/reports`)
           return Response.json({ reports, next: 'sealed+native/cursor==' });
         if (url.pathname === `/v1/posts/${selected.id}`) return Response.json({ post: head });
         if (url.pathname === `/v1/posts/${selected.id}/revisions/${selected.revisionId}`)
@@ -591,7 +591,7 @@ test('Default report review preserves authorized rich reported and current evide
             thread: { ...current.thread, id: context === 'foreign' ? id(999) : selected.threadId, firstPost: head },
           });
         }
-        if (url.pathname === `/v1/boards/${selected.boardId}`)
+        if (url.pathname === `/v1/audiences/${selected.boardId}`)
           return Response.json({
             board: { id: selected.boardId, availability: 'available', title: 'Current community board' },
           });
@@ -654,7 +654,7 @@ test('Default report review preserves authorized rich reported and current evide
     `/v1/posts/${selected.id}`,
     `/v1/posts/${selected.id}/revisions/${selected.revisionId}`,
     `/v1/threads/${selected.threadId}`,
-    `/v1/boards/${selected.boardId}`,
+    `/v1/audiences/${selected.boardId}`,
     '/v1/accounts',
     '/v1/media/presentations',
   ])
@@ -725,7 +725,7 @@ test('default report transport forwards every selection and exact scope with nat
         calls.push(request);
         const path = new URL(request.url).pathname;
         if (
-          ![`/v1/boards/${id(1)}/reports`, `/v1/threads/${id(2)}/reports`, `/v1/posts/${id(3)}/reports`].includes(path)
+          ![`/v1/audiences/${id(1)}/reports`, `/v1/threads/${id(2)}/reports`, `/v1/posts/${id(3)}/reports`].includes(path)
         )
           throw new Error(`Unexpected report request: ${path}`);
         return Response.json({ reports: [], next: 'native-sparse-next' });
@@ -768,7 +768,7 @@ test('default report transport forwards every selection and exact scope with nat
     expect(markup).not.toContain('native-sparse-next');
   }
   expect(calls.map((request) => new URL(request.url).pathname)).toEqual([
-    `/v1/boards/${id(1)}/reports`,
+    `/v1/audiences/${id(1)}/reports`,
     `/v1/threads/${id(2)}/reports`,
     `/v1/posts/${id(3)}/reports`,
   ]);
@@ -960,7 +960,7 @@ test('The default Reports queue dismisses only explicitly selected loaded pendin
   const { readModerationReportPage } = await import('../src/moderation/reports-read');
   const { sendModerationReportAction } = await import('../src/moderation/actions');
   const { m } = await import('../src/paraglide/messages.js');
-  const window = new Window({ url: 'https://site.test/en/boards/moderation' });
+  const window = new Window({ url: 'https://site.test/en/audiences/moderation' });
   const globals = {
     window,
     document: window.document,
@@ -1002,7 +1002,7 @@ test('The default Reports queue dismisses only explicitly selected loaded pendin
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;
-        if (request.method === 'GET' && path === `/v1/boards/${id(1)}/reports`)
+        if (request.method === 'GET' && path === `/v1/audiences/${id(1)}/reports`)
           return Response.json({ reports: rows, next: 'bounded-next' });
         if (request.method !== 'POST') return recorded(request);
         expect(path).toMatch(/^\/v1\/reports\/[0-9a-f-]+:dismiss$/u);

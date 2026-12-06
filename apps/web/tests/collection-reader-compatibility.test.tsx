@@ -48,7 +48,7 @@ type NativePause = {
 
 const sessionId = 'a'.repeat(43);
 let reader: ReaderState = { subject: 'reader-a', accessToken: 'access-a', csrfToken: 'csrf-a' };
-let activeRequest = new Request('https://site.test/en/boards/board-a', {
+let activeRequest = new Request('https://site.test/en/audiences/board-a', {
   headers: { cookie: `__Host-rezics_session=${sessionId}` },
 });
 let nativePause: NativePause | undefined;
@@ -114,7 +114,7 @@ mock.module('cloudflare:workers', () => ({ env: environment }));
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/boards/board-a' });
+const window = new Window({ url: 'https://site.test/en/audiences/board-a' });
 window.document.documentElement.lang = 'en';
 const globals = {
   window,
@@ -159,7 +159,7 @@ globalThis.fetch = (async (input, init) => {
     pending.entered.resolve();
     await pending.release.promise;
   }
-  if (url.pathname === `/v1/boards/${boardRecording.board.id}`) {
+  if (url.pathname === `/v1/audiences/${boardRecording.board.id}`) {
     if (!authorization && protectedBoard) return Response.json({ detail: 'Not found' }, { status: 404 });
     return Response.json({
       ...boardRecording,
@@ -171,7 +171,7 @@ globalThis.fetch = (async (input, init) => {
       },
     });
   }
-  if (url.pathname === `/v1/boards/${boardRecording.board.id}/threads`)
+  if (url.pathname === `/v1/audiences/${boardRecording.board.id}/threads`)
     return Response.json({
       threads: threadsRecording.threads.map((thread) => ({
         ...thread,
@@ -201,7 +201,7 @@ const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { Route: BoardRoute } = await import('../src/routes/boards/$id');
+const { Route: BoardRoute } = await import('../src/routes/audiences/$id');
 const { Route: MyRealmsRoute } = await import('../src/routes/realms/index');
 const { BoardPageCallerHost } = await import('../src/threads/board-page-caller');
 const { BoardCommunity } = await import('../src/threads/board-community');
@@ -370,7 +370,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   ).toBe(true);
   expect(
     nativeCalls
-      .filter((call) => call.path === `/v1/boards/${boardRecording.board.id}`)
+      .filter((call) => call.path === `/v1/audiences/${boardRecording.board.id}`)
       .every((call) => call.method === 'GET'),
   ).toBe(true);
   expect(JSON.stringify(boardResult)).not.toContain('access-a');
@@ -385,7 +385,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   const boardSurface = makeHost(
     browserBoardClient,
     'session',
-    `/en/boards/${boardRecording.board.id}?cursor=sparse&sort=new`,
+    `/en/audiences/${boardRecording.board.id}?cursor=sparse&sort=new`,
     () =>
       createElement(
         BoardPageCallerHost,
@@ -410,7 +410,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   const mismatchedBoardSurface = makeHost(
     mismatchedBoardClient,
     'session',
-    `/en/boards/${boardRecording.board.id}?cursor=sparse&sort=new`,
+    `/en/audiences/${boardRecording.board.id}?cursor=sparse&sort=new`,
     () =>
       createElement(
         BoardPageCallerHost,
@@ -437,7 +437,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   expect(anonymousBoard.caller.readerOrigin).toEqual({ kind: 'anonymous' });
   expect(anonymousBoard.board.visibility).toBe('public');
   expect(
-    nativeCalls.filter((call) => call.path === `/v1/boards/${boardRecording.board.id}`).at(-1)?.authorization,
+    nativeCalls.filter((call) => call.path === `/v1/audiences/${boardRecording.board.id}`).at(-1)?.authorization,
   ).toBeNull();
   requestFor('realms', { anonymous: true });
   const { readMyRealmsPage } = await import('../src/community/space-actions');
@@ -546,7 +546,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   const nullCsrfBoardClient = clientFor();
   const nullCsrfBoard = await loadBoard(nullCsrfBoardClient, 'session');
   expect(nullCsrfBoard.caller.readerOrigin.kind).toBe('session');
-  expect(nativeCalls.filter((call) => call.path.startsWith('/v1/boards/')).at(-1)?.csrfToken).toBeNull();
+  expect(nativeCalls.filter((call) => call.path.startsWith('/v1/audiences/')).at(-1)?.csrfToken).toBeNull();
   requestFor('realms');
   const nullCsrfRealmsClient = clientFor();
   const nullCsrfRealms = await loadMyRealms(nullCsrfRealmsClient);
@@ -770,7 +770,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   // rejected loader, and confirm that its stale result never appears in a query cache.
   const pendingClient = clientFor();
   requestFor('boards/board-a');
-  const pause = { path: `/v1/boards/${boardRecording.board.id}`, entered: deferred<void>(), release: deferred<void>() };
+  const pause = { path: `/v1/audiences/${boardRecording.board.id}`, entered: deferred<void>(), release: deferred<void>() };
   nativePause = pause;
   const pendingRead = loadBoard(pendingClient, 'session');
   await pause.entered.promise;
@@ -862,7 +862,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   const replacedBoardClient = clientFor();
   requestFor('boards/board-a');
   const replacedBoardPause = {
-    path: `/v1/boards/${boardRecording.board.id}`,
+    path: `/v1/audiences/${boardRecording.board.id}`,
     entered: deferred<void>(),
     release: deferred<void>(),
   };
@@ -1045,7 +1045,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   requestFor('boards/board-a');
   const replayBoard = await loadBoard(replayClient, 'session');
   const replayInput = inputForBoard('session');
-  const replayHost = makeHost(replayClient, 'session', `/en/boards/${replayInput.id}`, () =>
+  const replayHost = makeHost(replayClient, 'session', `/en/audiences/${replayInput.id}`, () =>
     createElement(BoardPageCallerHost, { result: replayBoard, input: replayInput }, (page) =>
       createElement(BoardCommunity, { page, sort: 'active' }),
     ),

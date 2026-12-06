@@ -32,7 +32,7 @@ for (const visibility of ['published', 'protected'] as const) {
         const path =
           sort === 'posts'
             ? `/v1/threads/${thread.id}/posts?limit=2`
-            : `/v1/boards/${board.id}/threads?sort=${sort}&limit=2`;
+            : `/v1/audiences/${board.id}/threads?sort=${sort}&limit=2`;
         const first = await page(path, actor);
         expect(first[field]).toHaveLength(2);
         expect(typeof first.next).toBe('string');

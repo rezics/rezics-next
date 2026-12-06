@@ -43,7 +43,7 @@ const routes = [
   ['POST', '/v1/posts/:id/revisions', 'post:revise', 200],
   ['GET', '/v1/posts/:id/revisions', 'post:read', 200],
   ['GET', '/v1/posts/:id/revisions/:revisionId', 'post:read', 200],
-  ['GET', '/v1/boards/:id', 'board:read', 200],
+  ['GET', '/v1/audiences/:id', 'board:read', 200],
 ] as const;
 
 test('content HTTP mounts thread post reply and revision operations once with generated typed contracts', () => {
@@ -221,7 +221,7 @@ describe('content HTTP with native database adapters', () => {
 
   test('native thread post reply and revisions retain exact stored metadata and body-only defaults', async () => {
     const thread = await create();
-    expect((await call('GET', `/v1/boards/${boardId}`, undefined, undefined, false)).body.board.id).toBe(boardId);
+    expect((await call('GET', `/v1/audiences/${boardId}`, undefined, undefined, false)).body.board.id).toBe(boardId);
     expect((await call('GET', `/v1/threads/${thread.id}`, undefined, undefined, false)).body.thread).toEqual({
       ...thread,
       reactions: {},
@@ -347,8 +347,9 @@ describe('content HTTP with native database adapters', () => {
           );
           await client.query(
             `INSERT INTO content.thread
-               (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id)
-             SELECT $1::integer, thread_id, $2::uuid, board_id, 'Distractor thread', 'published', 1, transaction_id
+               (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
+             SELECT $1::integer, thread_id, $2::uuid, board_id, 'Distractor thread', 'published', 1, transaction_id,
+               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = row.board_id), '00000000-0000-8000-8000-000000000000'::uuid), row.board_id
              FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS row(thread_id, board_id, transaction_id)`,
             [thread.route, actor.accountId, threadIds, boardIds, transactionIds],
           );

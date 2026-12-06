@@ -69,7 +69,7 @@ function leaves(response: HttpResponse, overview = false) {
   return { plan, reads: object(response.body.reads) };
 }
 async function board(conceptId: string, kind: Kind, visibility: 'published' | 'protected' = 'published') {
-  const result = await write('/v1/boards', {
+  const result = await write('/v1/audiences', {
     conceptId,
     title: `Native ${kind} board`,
     purpose: kind === 'review' ? 'reviews' : 'discussion',

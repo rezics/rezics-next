@@ -359,7 +359,7 @@ nativeTest(
     const page = journey.continueOnPage();
     const cases = [
       {
-        path: `/en/boards/${current.boardId}`,
+        path: `/en/audiences/${current.boardId}`,
         name: 'Board actions',
         label: 'Report this board',
         kind: 'board',
@@ -427,7 +427,7 @@ nativeTest(
         const actions = boardModerator
           .getByRole('button', { name: 'Board actions', exact: true })
           .and(boardModerator.locator(':enabled'));
-        await visitReportRoute(boardModerator, `${current.stack.web}/en/boards/${current.boardId}`, actions);
+        await visitReportRoute(boardModerator, `${current.stack.web}/en/audiences/${current.boardId}`, actions);
         await actions.click();
         const queuePath = '/en/moderation/workbench';
         const matchesBoard = (url: URL, key: 'board' | 'boardId') =>
@@ -799,7 +799,7 @@ nativeTest(
 
     const outsiderJourney = await current.auth.signIn('outsider');
     const outsiderPage = pageFor(outsiderJourney);
-    const servedReportsUrl = `${current.stack.web}/en/boards/${current.boardId}/moderation`;
+    const servedReportsUrl = `${current.stack.web}/en/audiences/${current.boardId}/moderation`;
     const servedPostReportsUrl = `${servedReportsUrl}?post=${current.postId}`;
     await visit(outsiderPage, servedPostReportsUrl);
     expect(await outsiderPage.getByText(reportEvidence, { exact: true }).count()).toBe(0);
@@ -961,7 +961,7 @@ nativeTest(
       );
     expect(duplicateAppealFailures.length).toBeGreaterThan(0);
 
-    const appealQueuePath = `/v1/boards/${current.boardId}/appeals?limit=20`;
+    const appealQueuePath = `/v1/audiences/${current.boardId}/appeals?limit=20`;
     const appealQueueResponse = await current.stack.kernel(appealQueuePath, {}, 'appeal-moderator');
     const appealQueueText = await appealQueueResponse.text();
     const appealQueue = appealQueueText ? JSON.parse(appealQueueText) : {};
@@ -1052,7 +1052,7 @@ nativeTest(
       await reload(appealModeratorPage);
       const requests = (await current.stack.sampleKernelRequests()).slice(before);
       const appealPageRequests = requests.filter(
-        (request) => request.method === 'GET' && request.url.startsWith(`/v1/boards/${current.boardId}/appeals?`),
+        (request) => request.method === 'GET' && request.url.startsWith(`/v1/audiences/${current.boardId}/appeals?`),
       ).length;
       const targetReads = requests.filter(
         (request) => request.method === 'GET' && request.url === `/v1/posts/${current.postId}`,
@@ -1126,7 +1126,7 @@ nativeTest(
     await restoredReaderPage.close();
 
     const finalAppealsResponse = await current.stack.kernel(
-      `/v1/boards/${current.boardId}/appeals?limit=20`,
+      `/v1/audiences/${current.boardId}/appeals?limit=20`,
       {},
       'appeal-moderator',
     );

@@ -325,11 +325,11 @@ export function realmAwareContentAccess(access: Access): Access {
                 realmOfItem(deadlineClient(connection, context.deadline), kind, resource.route, resource.id),
               ),
             );
-      if (scope && scope.realmId === undefined) scope.realmId = realmId;
-      const association: ContentReadAssociation = { realmId };
+      if (scope && scope.realmId === undefined && realmId !== undefined) scope.realmId = realmId;
+      const association: ContentReadAssociation = { realmId: realmId ?? null };
       let realmResource: Resource | undefined;
       let realmEvidence: unknown;
-      let valid = true;
+      let valid = realmId !== undefined;
       if (association.realmId !== null) {
         const realmRoute = routeOf(association.realmId);
         valid = realmRoute !== null;

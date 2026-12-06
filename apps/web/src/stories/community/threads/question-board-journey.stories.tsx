@@ -25,7 +25,7 @@ const meta = {
   component: PageStory,
   tags: ['interaction'],
   parameters: { layout: 'fullscreen' },
-  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: `/boards/${questionBoardId}?sort=hot` },
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: `/audiences/${questionBoardId}?sort=hot` },
 } satisfies Meta<typeof PageStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -89,7 +89,7 @@ async function openAnswerFromFilteredBoard({ canvas, userEvent }: Play) {
   await expect(origin).toBeTruthy();
   const boardWindow = new URL(origin!, question.ownerDocument.baseURI);
   const rowAnchor = boardRowAnchor(questionThread.id, { section: 'ordinary', index: 0 });
-  await expect(boardWindow.pathname).toBe(`/${getLocale()}/boards/${questionBoardId}`);
+  await expect(boardWindow.pathname).toBe(`/${getLocale()}/audiences/${questionBoardId}`);
   await expect(boardWindow.searchParams.get('sort')).toBe('hot');
   await expect(boardWindow.searchParams.get('questionStatus')).toBe('answered');
   await expect(boardWindow.searchParams.get('cursor')).toBe(questionBoardAnsweredCursor);

@@ -61,7 +61,7 @@ let counter = 0;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-type BoardResource = ReturnType<KernelClient['boards']>;
+type BoardResource = ReturnType<KernelClient['audiences']>;
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type Data<F extends (...args: never[]) => unknown> = NonNullable<
   Awaited<ReturnType<F>> extends { data: infer D } ? D : never
@@ -75,7 +75,7 @@ type PostCreated = Data<ThreadResource['posts']['post']>;
 type Problem = NonNullable<Awaited<ReturnType<ThreadResource['posts']['post']>>['error']>['value'];
 type Snapshot = NonNullable<Posts['posts'][number]['body']>;
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const boardPath = (locale = 'en') => `/${locale}/boards/${id(1)}`;
+const boardPath = (locale = 'en') => `/${locale}/audiences/${id(1)}`;
 const threadPath = (locale = 'en') => `/${locale}/threads/${id(2)}`;
 const licence = 'LicenseRef-rezics-terms';
 let initialRevisedAt: string | null = null;
@@ -464,8 +464,8 @@ const fake = Bun.serve({
       return mediaProblem(404, 'not_found');
     }
     if (request.method === 'GET') {
-      if (url.pathname === `/v1/boards/${id(1)}`) return json(board);
-      if (url.pathname === `/v1/boards/${id(1)}/threads`) {
+      if (url.pathname === `/v1/audiences/${id(1)}`) return json(board);
+      if (url.pathname === `/v1/audiences/${id(1)}/threads`) {
         const page: Threads = { threads: [current.thread], next: null };
         return json(page);
       }

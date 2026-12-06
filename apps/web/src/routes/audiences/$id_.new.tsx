@@ -3,6 +3,7 @@ import { realmReadingReturn } from '../../community/realm-reading-return';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import type { QueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
@@ -16,6 +17,8 @@ import { draftFetch, PostComposer } from '../../threads/composer';
 import { ReviewFields } from '../../threads/review-fields';
 import type { StartedThread, VoteCitation } from '../../threads/post-writes';
 import { readNewThreadPage } from '../../threads/reads';
+import type { SubjectPublicationPageResult, ThreadComposerDestination } from '../../threads/new-thread-read';
+import type { PublicationScope } from '../../threads/publication-scope';
 import { PageHeading } from '../../shell/page-heading';
 import { canSubmitThread } from '../../threads/review-policy';
 import { DiscussionSubjects } from '../../threads/discussion-subjects';
@@ -44,7 +47,7 @@ import {
   type ThreadCreationReaderAdmission,
 } from '../../threads/thread-creation-lifetime';
 
-export const Route = createFileRoute('/boards/$id_/new')({
+export const Route = createFileRoute('/audiences/$id_/new')({
   beforeLoad: requireSignedIn,
   loader: ({ params, context }) =>
     loadAdmittedNewThreadPage(context.queryClient, params.id, (expectedReaderSubject) =>
@@ -101,20 +104,22 @@ function NewThreadPage() {
 }
 
 type NewThreadCompositionProps = {
-  board: Awaited<ReturnType<typeof readNewThreadPage>>['board'];
+  board: ThreadComposerDestination;
   idempotencyKey: string;
   readerAdmission: ThreadCreationReaderAdmission;
   returnTo?: string;
   boardReturn?: string;
   presetSubject?: string;
   presetSubjectTitle?: string;
-  realmSubjectId?: string;
+  publication?: SubjectPublicationPageResult['publication'];
+  publicationLabel?: string;
   credentialMode?: 'anonymous' | 'session' | undefined;
 };
 
 export function NewThreadComposition(props: NewThreadCompositionProps) {
-  const subjectRoot = props.realmSubjectId;
-  const context = threadCreationEditorKey(props.board.id, props.presetSubject, subjectRoot);
+  const subjectRoot = props.publication?.subjectId;
+  const destination = props.publication ? JSON.stringify(props.publication) : props.board.id;
+  const context = threadCreationEditorKey(destination, props.presetSubject, subjectRoot);
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
     // Search navigation can reuse loader data. A replacement must never borrow the retired intent's key.
@@ -133,35 +138,41 @@ function NewThreadEditor({
   presetSubject,
   presetSubjectTitle,
   subjectRoot,
+  publication,
+  publicationLabel,
   credentialMode,
 }: NewThreadCompositionProps & { subjectRoot: string | undefined }) {
   // Loader refreshes and display-hint changes keep the original draft and immutable command key.
   const [origin] = useState(() => {
     const locale = getLocale();
-    const exactBoardReturn = boardReturn && boardReturnMatches(boardReturn, board.id, locale) ? boardReturn : undefined;
+    const exactBoardReturn =
+      !publication && boardReturn && boardReturnMatches(boardReturn, board.id, locale) ? boardReturn : undefined;
     const boardSearch = exactBoardReturn
       ? boardPreparedSearch({ href: exactBoardReturn }, locale)
       : returnTo
         ? { returnTo }
         : {};
     return {
-      board: { id: board.id, title: board.title, purpose: board.purpose },
+      label: publicationLabel ?? board.title,
       boardId: board.id,
-      realmId: board.realmId,
+      destination: publication ? JSON.stringify(publication) : board.id,
       purpose: board.purpose,
+      publication,
       idempotencyKey,
       presetSubject: presetSubject ?? null,
       presetSubjectTitle: presetSubjectTitle ?? null,
       subjectRoot,
-      returnTo: boardSearch.returnTo,
+      returnTo: publication ? returnTo : boardSearch.returnTo,
       boardSearch,
-      boardReturn: exactBoardReturn ?? (returnTo ? boardRequestHref(locale, board.id, boardSearch) : undefined),
+      boardReturn: publication
+        ? undefined
+        : (exactBoardReturn ?? (returnTo ? boardRequestHref(locale, board.id, boardSearch) : undefined)),
     };
   });
   const visit = useThreadCreationLifetime(
     {
-      boardId: board.id,
-      purpose: board.purpose,
+      boardId: origin.destination,
+      purpose: origin.purpose,
       initialKey: origin.idempotencyKey,
       ...(presetSubject ? { initialSubject: presetSubject } : {}),
     },
@@ -185,6 +196,7 @@ function NewThreadEditor({
   const [destinationReader] = useState(() => createCompositionDestinationReader());
   const destinationBinding = useRef<{ boardId: string; projection: CompositionDestinationProjection } | null>(null);
   const destination = current && bound && board.id === origin.boardId ? destinationReader.read(board) : undefined;
+  const visibleDestination = origin.publication && destination?.community.state === 'global' ? undefined : destination;
   destinationBinding.current = destination ? { boardId: board.id, projection: destination } : null;
   const destinationIsCurrent = useCallback(
     (expected: CompositionDestinationProjection) => {
@@ -249,12 +261,19 @@ function NewThreadEditor({
     },
     [lifetime, ticket],
   );
+  const publicationScope = origin.publication
+    ? {
+        placeId: origin.publication.placeId,
+        subjectId: origin.publication.subjectId,
+        ...(origin.publication.audienceId === undefined ? {} : { audienceId: origin.publication.audienceId }),
+      }
+    : { placeId: board.realmId ?? PAGE_GLOBAL_CONTEXT, audienceId: origin.boardId };
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? review
       ? {
-          boardId: origin.boardId,
+          ...publicationScope,
           kind: 'review',
-          subjectId: subjectId ?? '',
+          subjectId: origin.publication?.subjectId ?? subjectId ?? '',
           ...(voteCitations.length === 1
             ? { voteCitation: voteCitations[0]! }
             : voteCitations.length
@@ -262,9 +281,7 @@ function NewThreadEditor({
               : {}),
         }
       : {
-          ...(origin.subjectRoot && origin.realmId
-            ? { realmId: origin.realmId, subjectId: origin.subjectRoot }
-            : { boardId: origin.boardId }),
+          ...publicationScope,
           subjectIds: discussionSubjects.map(({ id }) => id),
           ...(poll === null ? {} : { poll }),
         }
@@ -275,12 +292,12 @@ function NewThreadEditor({
     : liveSubmissionContext;
 
   useLayoutEffect(() => {
-    const title = `${(bound ? origin.board.title : null) ?? m.thread_new_heading()} – REZICS`;
+    const title = `${(bound ? origin.label : null) ?? m.thread_new_heading()} – REZICS`;
     document.title = title;
     document.head
       .querySelectorAll<HTMLMetaElement>('meta[property="og:title"], meta[name="twitter:title"]')
       .forEach((meta) => meta.setAttribute('content', title));
-  }, [bound, origin.board.title]);
+  }, [bound, origin.label]);
 
   if (!initiallyAdmitted) return <p role="status">{m.thread_authoring_session_changed()}</p>;
 
@@ -302,23 +319,27 @@ function NewThreadEditor({
               </a>
             ) : null}
             {bound ? (
-              <p className="text-sm font-medium text-muted-foreground">{origin.board.title ?? m.threads_untitled()}</p>
+              <p className="text-sm font-medium text-muted-foreground">{origin.label ?? m.threads_untitled()}</p>
             ) : null}
-            <PageHeading>{m.thread_new_heading()}</PageHeading>
+            <PageHeading>{review && origin.publication ? m.thread_review_write() : m.thread_new_heading()}</PageHeading>
           </header>
-          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-            {destination ? (
+          <div
+            className={
+              visibleDestination ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]' : 'min-w-0'
+            }
+          >
+            {visibleDestination ? (
               <aside className="min-w-0 lg:col-start-2 lg:row-start-1">
                 <CompositionDestinationPanel
-                  key={compositionDestinationPanelKey(destination)}
-                  destination={destination}
+                  key={compositionDestinationPanelKey(visibleDestination)}
+                  destination={visibleDestination}
                   isCurrent={destinationIsCurrent}
-                  realmDiscussion={Boolean(origin.subjectRoot)}
+                  scopedPublication={Boolean(origin.publication)}
                 />
               </aside>
             ) : null}
             <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1" inert={!editable}>
-              {bound && origin.subjectRoot && (
+              {bound && origin.subjectRoot && !review && (
                 <dl data-slot="discussion-root-subject" className="min-w-0 text-sm [overflow-wrap:anywhere]">
                   <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
                   <dd className="font-semibold">{origin.presetSubjectTitle ?? m.subject_value_unlabelled()}</dd>
@@ -334,6 +355,7 @@ function NewThreadEditor({
                     onVoteCitationsChange={handleVoteCitationChange}
                     {...(board.realmId ? { realmId: board.realmId } : {})}
                     disabled={!editable}
+                    fixedSubject={Boolean(origin.publication)}
                     searchScope={searchScope}
                   />
                 ) : (
@@ -366,6 +388,7 @@ function NewThreadEditor({
                 titleRequired
                 allowEmptyBody={!review && poll !== null}
                 renderTitleSuggestions={
+                  !origin.publication &&
                   origin.purpose === 'discussion' &&
                   editable &&
                   board.purpose === 'discussion' &&
@@ -387,10 +410,11 @@ function NewThreadEditor({
                 canSubmit={
                   current && canSubmitThread(origin.purpose, subjectId) && (pollDraft === null || poll !== null)
                 }
-                boardId={origin.boardId}
+                openingScope={publicationScope}
+                openingImages={!review}
                 slowModeScopeKey={JSON.stringify([
                   'new-thread',
-                  origin.boardId,
+                  origin.destination,
                   origin.purpose,
                   subjectId,
                   getLocale(),
@@ -427,15 +451,24 @@ function NewThreadEditor({
                 onSuccess={(thread) => {
                   if (!lifetime.isCurrent(ticket)) return;
                   window.location.assign(
-                    threadLocation(getLocale(), thread, undefined, undefined, undefined, origin.boardReturn),
+                    threadLocation(
+                      getLocale(),
+                      thread,
+                      undefined,
+                      undefined,
+                      undefined,
+                      origin.boardReturn,
+                      undefined,
+                      origin.publication ? origin.returnTo : undefined,
+                    ),
                   );
                 }}
               />
             </div>
           </div>
-          {bound && !origin.subjectRoot ? (
+          {bound && !origin.publication ? (
             <Link
-              to="/boards/$id"
+              to="/audiences/$id"
               params={{ id: origin.boardId }}
               search={origin.boardSearch}
               className={buttonVariants({ variant: 'outline' })}
@@ -450,8 +483,14 @@ function NewThreadEditor({
 }
 
 type ThreadSubmissionContext =
-  | { boardId: string; kind: 'review'; subjectId: string; voteCitation?: VoteCitation; voteCitations?: VoteCitation[] }
-  | (({ boardId: string } | { realmId: string; subjectId: string }) & {
+  | (PublicationScope & {
+      kind: 'review';
+      subjectId: string;
+      voteCitation?: VoteCitation;
+      voteCitations?: VoteCitation[];
+    })
+  | (PublicationScope & {
+      subjectId?: string;
       subjectIds: string[];
       poll?: CommunityPollInput;
     });
@@ -467,9 +506,7 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
     };
   }
   return {
-    boardId: context.boardId,
-    kind: 'review',
-    subjectId: context.subjectId,
+    ...context,
     ...(context.voteCitations ? { voteCitations: context.voteCitations.map((vote) => ({ ...vote })) } : {}),
     ...(context.voteCitation ? { voteCitation: { ...context.voteCitation } } : {}),
   };

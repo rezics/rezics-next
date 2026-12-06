@@ -496,7 +496,7 @@ test('a confirmed original board stop preserves a refreshed revision and keeps r
       target,
     });
   const originalRow = boardAt(11, null);
-  const currentRow = boardAt(13, { title: 'Current board', href: '/boards/current' });
+  const currentRow = boardAt(13, { title: 'Current board', href: '/audiences/current' });
   let result: WatchRead = page([originalRow]);
   const commands: StopWatch[] = [];
   const { controller } = setup({

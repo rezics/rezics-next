@@ -134,7 +134,7 @@ export type Report = {
 };
 type ReportRecord = Omit<Report, 'target'> & { target: { kind: string; id: string } };
 export type ReportPage = { reports: Report[]; next: string | null };
-type NativeReportList = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['boards']>['reports']['get']>>['data']>;
+type NativeReportList = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['audiences']>['reports']['get']>>['data']>;
 type ReportSourcePage = { reports: readonly ReportRecord[]; next: string | null };
 export type ReportReadSource = {
   boardReports: (id: string, cursor?: string, selection?: ReportSelection) => Promise<ReportSourcePage>;
@@ -373,7 +373,7 @@ export async function readModerationReportPage(
     const page = await readModerationReports(
       {
         boardReports: async (id, cursor, selection) => {
-          const result = await client.boards({ id }).reports.get({
+          const result = await client.audiences({ id }).reports.get({
             ...headers,
             query: { ...selection, limit: MODERATION_REPORTS_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
           });
@@ -407,7 +407,7 @@ export async function readModerationReportPage(
         return result.error ? null : ((result.data as ReportTargetValue | null | undefined) ?? null);
       },
       board: async (id) => {
-        const result = await client.boards({ id }).get(headers);
+        const result = await client.audiences({ id }).get(headers);
         return result.error ? null : ((result.data as ReportTargetValue | null | undefined) ?? null);
       },
     });

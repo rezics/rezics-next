@@ -36,6 +36,12 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import readThreadTarget from './read-new-thread-target.sql';
 import readAccount from '../access/account-read.sql';
 import readRealmHead from '../community/realm-read.sql';
+import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
+import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
+import readGlobalContext from '../semantic/setup-read-global.sql';
+import { preparePublicationAudienceRead, publicationPolicyParameters } from './publication-policy.ts';
+import readPublicationPolicyRow from './read-publication-policy.sql';
+import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import reserveStatement from './reserve-media.sql';
 import completeStatement from './complete-media.sql';
 import readStatement from './read-media.sql';
@@ -125,7 +131,10 @@ export type MediaReservationInput = MediaReservationFields &
     | Readonly<{ containerId: ThreadId | PostId; newThread?: never }>
     | Readonly<{
         purpose: 'post-image';
-        newThread: Readonly<{ boardId: string; idempotencyKey: string }>;
+        newThread: Readonly<{ idempotencyKey: string } & (
+          | { boardId: string }
+          | { placeId: string; subjectId?: string; audienceId?: string }
+        )>;
         containerId?: never;
       }>
   );
@@ -164,6 +173,7 @@ type ClaimMediaBase = Readonly<{
   containerId: ThreadId | PostId;
   author: Actor;
   boardId?: string;
+  publication?: Readonly<{ placeId: string; subjectId?: string; audienceId?: string }>;
 }>;
 export type ClaimMediaInput = ClaimMediaBase &
   (
@@ -273,8 +283,13 @@ export async function reserveMedia(
   if (newThread) {
     if (!owner.scopes.includes('media:create')) throw new GrantDeniedError();
     requestKey(newThread.idempotencyKey);
-    if (newThreadTarget!.boardId !== newThread.boardId) throw new TypeError('Invalid new-thread board');
+    if ('boardId' in newThread && newThreadTarget!.boardId !== newThread.boardId)
+      throw new TypeError('Invalid new-thread policy');
   }
+  const publication = newThread && 'placeId' in newThread ? newThread : undefined;
+  const policy = publication ? publicationPolicyParameters({ ...publication, kind: 'discussion' }) : undefined;
+  if (publication && !policy) throw new GrantDeniedError();
+  const direct = publication !== undefined && publication.audienceId === undefined;
   const containerId = newThreadTarget?.thread.id ?? ('containerId' in input ? input.containerId : undefined);
   if (!containerId) throw new TypeError('Missing media container');
   const r = route(containerId);
@@ -296,7 +311,7 @@ export async function reserveMedia(
   if (input.sha256 !== undefined) digest(input.sha256);
   const body = newThread
     ? {
-        newThread: { boardId: newThread.boardId, idempotencyKey: newThread.idempotencyKey },
+        newThread,
         purpose: input.purpose,
         mediaType: input.mediaType,
         byteCount: input.byteCount,
@@ -317,14 +332,19 @@ export async function reserveMedia(
   let boardRealmId: string | null = null;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   let boardRead: AccessCheck | undefined;
+  let placeRead: AccessCheck | undefined;
+  let placeWrite: AccessCheck | undefined;
+  let audienceRead: Awaited<ReturnType<typeof preparePublicationAudienceRead>> | undefined;
+  let subjectCheck: Awaited<ReturnType<typeof prepareThreadSubjectReferences>> | undefined;
   let knowledgeUpdate: AccessCheck | undefined;
   const board = newThreadTarget ? { route: route(newThreadTarget.boardId), id: newThreadTarget.boardId } : undefined;
+  const place = publication ? { route: route(publication.placeId), id: publication.placeId } : undefined;
   const base = parentCreationAuthorization({
     access: dependencies.access,
     actor,
     action: zone ? 'zone:configure' : board ? 'thread:create' : realm ? 'realm:manage' : 'media:create',
     parent: {
-      resource: knowledge ? ownerResource : (board ?? { route: r, id: containerId }),
+      resource: knowledge ? ownerResource : ((direct ? place : board) ?? { route: r, id: containerId }),
       async validate(client, time) {
         if (zone) return dependencies.zoneImages!.writable(client, { route: r, id: containerId });
         if (knowledge)
@@ -346,9 +366,18 @@ export async function reserveMedia(
           if (!partition || partition.writeState === 'moved') return false;
           const current = await mediaParentBoard(client, board.id);
           if (current.purpose !== 'discussion') return false;
+          if (publication && (
+            (current.realm_id ?? GLOBAL_CONTEXT) !== publication.placeId ||
+            (await readPublicationPolicyRow.run(client, policy!))?.board_id !== board.id ||
+            (placeRead && !(await allowRealmRead(placeRead, client, time))) ||
+            (placeWrite && !(await placeWrite(client, time))) ||
+            (publication.placeId === GLOBAL_CONTEXT && !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT })))
+          )) return false;
           if (dependencies.realmParticipation && !realmParticipationMatches(participation.get(time), current.realm_id))
             throw new GrantDeniedError();
-          return current.visibility === 'published' || (await boardRead!(client, time));
+          if (publication?.audienceId)
+            return !!audienceRead && (await audienceRead(client, board.id, current.visibility === 'published'));
+          return current.visibility === 'published' || (!direct && (await boardRead!(client, time)));
         }
         const current = await mediaParentChain(client, containerId);
         if (current.length !== preparedChain.length) return false;
@@ -362,14 +391,14 @@ export async function reserveMedia(
             row.security_revision !== before.security_revision ||
             row.thread_id !== before.thread_id ||
             row.parent_id !== before.parent_id ||
-            row.board_id !== before.board_id
+            row.publication_place_id !== before.publication_place_id ||
+            row.publication_audience_id !== before.publication_audience_id
           )
             return false;
           const check = disclosure[i];
           if (check && !(await check(client, time))) return false;
         }
-        // The board lives on its own anchor and is read only in prepare; a parent
-        // checkout on the container's partition never reads it.
+        if (placeRead && !(await allowRealmRead(placeRead, client, time))) return false;
         if (dependencies.realmParticipation && !realmParticipationMatches(participation.get(time), boardRealmId))
           throw new GrantDeniedError();
         return true;
@@ -410,10 +439,25 @@ export async function reserveMedia(
       }
       if (avatar || realm || zone) return base.prepare!(attempt);
       if (board) {
-        boardRead = await accessCheck(dependencies.access, actor, 'board:read', board, {
-          pool: dependencies.pool,
-          deadline: context.deadline,
-        });
+        if (!direct)
+          boardRead = await accessCheck(dependencies.access, actor, 'board:read', board, {
+            pool: dependencies.pool,
+            deadline: context.deadline,
+          });
+        if (publication && place) {
+          const accessContext = commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt);
+          if (publication.placeId !== GLOBAL_CONTEXT)
+            placeRead = await accessCheck(dependencies.access, actor, 'realm:read',
+              { ...place, eligibility: realmReadEligibility(place) }, accessContext);
+          if (!direct)
+            placeWrite = await accessCheck(dependencies.access, actor, 'thread:create', place, accessContext);
+          if (publication.audienceId)
+            audienceRead = await preparePublicationAudienceRead(dependencies.access, actor, dependencies.pool, context.deadline);
+          if (publication.subjectId)
+            subjectCheck = await prepareThreadSubjectReferences(
+              dependencies, actor, [publication.subjectId], context.deadline, attempt,
+            );
+        }
         if (dependencies.realmParticipation) {
           const current = await mediaParentSnapshot(dependencies.pool, board.route, context.deadline, (client) =>
             mediaParentBoard(client, board.id),
@@ -450,22 +494,32 @@ export async function reserveMedia(
               ),
         );
       }
-      const boardId = preparedChain.at(-1)!.board_id!;
-      // Prepare independently, then read the board and apply the existing formula
-      // on its own native anchor. Public visibility needs no private read grant.
-      const containerBoardRead = await accessCheck(
-        dependencies.access,
-        actor,
-        'board:read',
-        { route: route(boardId), id: boardId },
-        { pool: dependencies.pool, deadline: context.deadline },
-      );
-      await mediaParentSnapshot(dependencies.pool, route(boardId), context.deadline, async (client) => {
-        const board = await mediaParentBoard(client, boardId);
-        boardRealmId = board.realm_id;
-        if (board.visibility !== 'published' && !(await containerBoardRead(client, attempt.time)))
-          throw new GrantDeniedError();
-      });
+      const thread = preparedChain.at(-1)!;
+      const placeId = thread.publication_place_id!;
+      boardRealmId = placeId === GLOBAL_CONTEXT ? null : placeId;
+      if (boardRealmId) {
+        const resource = { route: route(boardRealmId), id: boardRealmId };
+        placeRead = await accessCheck(
+          dependencies.access,
+          actor,
+          'realm:read',
+          { ...resource, eligibility: realmReadEligibility(resource) },
+          commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
+        );
+      }
+      const audienceId = thread.publication_audience_id;
+      if (audienceId) {
+        const resource = { route: route(audienceId), id: audienceId };
+        const containerAudienceRead = await accessCheck(
+          dependencies.access, actor, 'board:read', resource, { pool: dependencies.pool, deadline: context.deadline },
+        );
+        await mediaParentSnapshot(dependencies.pool, resource.route, context.deadline, async (client) => {
+          const audience = await mediaParentBoard(client, audienceId);
+          if (audience.realm_id !== boardRealmId ||
+            (audience.visibility !== 'published' && !(await containerAudienceRead(client, attempt.time))))
+            throw new GrantDeniedError();
+        });
+      }
       if (dependencies.realmParticipation) {
         const proof = await prepareRealmParticipation(
           dependencies.pool,
@@ -492,6 +546,7 @@ export async function reserveMedia(
       )
         throw new GrantDeniedError();
       if (newThreadTarget) {
+        if (publication?.subjectId && !(await subjectCheck?.(tx, attempt.time))) throw new GrantDeniedError();
         const target = await readThreadTarget.run(tx, { route: r, id: containerId });
         if (target) throw new NewThreadTargetExistsError();
       }
@@ -509,6 +564,8 @@ export async function reserveMedia(
         uploader_id: owner.accountId,
         reservation_request_id: context.idempotencyKey,
         reservation_board_id: board?.id ?? null,
+        reservation_place_id: publication?.placeId ?? null,
+        reservation_subject_id: publication?.subjectId ?? null,
         purpose: body.purpose,
         media_type: body.mediaType,
         byte_count: body.byteCount,
@@ -982,9 +1039,9 @@ export async function claimMedia(transaction: CommandTransaction, input: ClaimMe
       command.authorization.action !== 'post:revise') ||
     (command.authorization.action === 'thread:create' &&
       (input.boardId === undefined ||
-        command.authorization.resource.id !== input.boardId ||
-        routeOf(input.boardId) !== command.authorization.resource.route)) ||
-    (command.authorization.action !== 'thread:create' && input.boardId !== undefined) ||
+        command.authorization.resource.id !== (input.publication?.audienceId ?? input.publication?.placeId ?? input.boardId) ||
+        routeOf(command.authorization.resource.id) !== command.authorization.resource.route)) ||
+    (command.authorization.action !== 'thread:create' && (input.boardId !== undefined || input.publication !== undefined)) ||
     (command.authorization.action === 'post:revise' && command.authorization.resource.id !== input.itemId) ||
     routeOf(input.itemId) !== r ||
     routeOf(input.revisionId) !== r
@@ -994,7 +1051,7 @@ export async function claimMedia(transaction: CommandTransaction, input: ClaimMe
   if (ids.some((id) => routeOf(id) !== r)) throw new MediaUnavailableError();
   if (ids.length === 0) return;
   const newThread = command.authorization.action === 'thread:create';
-  const legacyIds = newThread
+  const legacyIds = newThread && !input.publication
     ? await legacyOpeningMedia(transaction, r, ids, input.containerId, owner.accountId, input.boardId!)
     : [];
   const rows = await claimStatement.run(transaction, {
@@ -1005,7 +1062,9 @@ export async function claimMedia(transaction: CommandTransaction, input: ClaimMe
     uploader_id: owner.accountId,
     item_id: input.itemId,
     revision_id: input.revisionId,
-    authorization_resource_id: newThread ? input.boardId! : command.authorization.resource.id,
+    authorization_resource_id: command.authorization.resource.id,
+    publication_place_id: input.publication?.placeId ?? null,
+    publication_subject_id: input.publication?.subjectId ?? null,
     new_thread: newThread,
     at: authoritativeTimeValue(command.time),
   });

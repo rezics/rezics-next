@@ -282,7 +282,7 @@ test('a board decision has no affected author or appeal deadline', async () => {
   await fixture.grant(target.boardId, ['moderation:takedown']);
   await fixture.command(
     'POST',
-    `/v1/boards/${target.boardId}:takeDown`,
+    `/v1/audiences/${target.boardId}:takeDown`,
     { reason: 'Board decision' },
     {
       bearer: fixture.moderator.bearer,

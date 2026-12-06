@@ -131,7 +131,7 @@ async function prepare(scenario: Scenario): Promise<Prepared> {
       current = await makeSelection({
         title: command.title,
         body: command.body,
-        native: { threadId, boardId: command.boardId, licence: command.licence, subjectIds: command.subjectIds },
+        native: { threadId, boardId: command.audienceId ?? command.placeId, licence: command.licence, subjectIds: command.subjectIds },
       });
       documents = [
         {

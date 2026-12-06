@@ -351,8 +351,9 @@ async function makeReactionKeys(): Promise<{
     );
     await content.query(
       `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id)
-       VALUES ($1,$2,$3,$4,'Reaction growth','published',1,$3,$5)`,
+         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
+       VALUES ($1,$2,$3,$4,'Reaction growth','published',1,$3,$5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [fixture.targetRoute, threadId, fixture.managerId, boardId, rootPostId],
     );
     await content.query(
@@ -739,8 +740,9 @@ async function makeTakedownTarget(kind: 'thread' | 'post'): Promise<{ kind: 'thr
   if (kind === 'thread') {
     await fixture.db.admin.query(
       `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5)`,
+         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+       VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [route, id, fixture.managerId, newId(boardRoute), transactionId],
     );
   } else {
@@ -751,8 +753,9 @@ async function makeTakedownTarget(kind: 'thread' | 'post'): Promise<{ kind: 'thr
       await client.query('BEGIN');
       await client.query(
         `INSERT INTO content.thread
-           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id)
-         VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5)`,
+           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+         VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
         [route, threadId, fixture.managerId, newId(boardRoute), transactionId],
       );
       await client.query(
@@ -1053,8 +1056,9 @@ async function prepareErasureWork(position: bigint, epoch: number): Promise<Work
     );
     await content.query(
       `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id)
-       VALUES ($1,$2,$3,$4,'Work erasure','published',1,$5,$6)`,
+         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
+       VALUES ($1,$2,$3,$4,'Work erasure','published',1,$5,$6,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
       [workRoute, threadId, fixture.accountId, boardId, transactionId, postIds[0]],
     );
     await content.query(

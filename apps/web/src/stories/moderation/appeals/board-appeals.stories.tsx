@@ -43,7 +43,7 @@ const meta = {
   component: ModerationAppealsView,
   parameters: { layout: 'fullscreen', viewport: { options: queueViewports } },
   render: (args) => (
-    <PatternStory visitor="Signed In" path="/boards/community/moderation?tab=appeals">
+    <PatternStory visitor="Signed In" path="/audiences/community/moderation?tab=appeals">
       <AppShell>
         <ModerationAppealsView {...args} />
       </AppShell>

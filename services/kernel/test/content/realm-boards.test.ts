@@ -475,7 +475,7 @@ test.serial('a Realm moderator creates one scheme Concept board and threads list
     visibility: 'published',
     realmId: publicRealm.realmId,
   });
-  const read = await call('GET', '/v1/boards/' + boardId);
+  const read = await call('GET', '/v1/audiences/' + boardId);
   expect(read.response.status).toBe(200);
   expect(read.value.board).toMatchObject({ id: boardId, realmId: publicRealm.realmId });
   const initialized = await db.admin.query(
@@ -499,7 +499,7 @@ test.serial('a Realm moderator creates one scheme Concept board and threads list
   });
   expect(threadCreated.response.status).toBe(201);
   const threadId = threadCreated.value.thread.id as string;
-  const threads = await call('GET', '/v1/boards/' + boardId + '/threads');
+  const threads = await call('GET', '/v1/audiences/' + boardId + '/threads');
   expect(threads.response.status).toBe(200);
   expect(threads.value.threads.map((thread: { id: string }) => thread.id)).toContain(threadId);
 
@@ -535,12 +535,12 @@ test.serial(
     expect(created.response.status).toBe(201);
     const board = created.value.board as Board;
     const missingRealm = '/v1/realms/' + newId(routeOf(protectedRealm.realmId)!) + '/boards';
-    const missingBoard = '/v1/boards/' + newId(board.route) + '/threads';
+    const missingBoard = '/v1/audiences/' + newId(board.route) + '/threads';
     for (const token of [undefined, nonmember.bearer]) {
       await expectHiddenAsMissing('/v1/realms/' + protectedRealm.realmId + '/boards', missingRealm, token);
-      await expectHiddenAsMissing('/v1/boards/' + board.id + '/threads', missingBoard, token);
-      await expectHiddenAsMissing('/v1/boards/' + board.id, '/v1/boards/' + newId(board.route), token);
-      const hiddenBoard = await call('GET', '/v1/boards/' + board.id, token === undefined ? {} : { bearer: token });
+      await expectHiddenAsMissing('/v1/audiences/' + board.id + '/threads', missingBoard, token);
+      await expectHiddenAsMissing('/v1/audiences/' + board.id, '/v1/audiences/' + newId(board.route), token);
+      const hiddenBoard = await call('GET', '/v1/audiences/' + board.id, token === undefined ? {} : { bearer: token });
       expect(hiddenBoard.response.status).toBe(404);
       expect(JSON.stringify(hiddenBoard.value)).not.toContain(protectedRealm.realmId);
     }
@@ -556,7 +556,7 @@ test.serial(
     expect(suspension.response.status).toBe(200);
     const suspendedConceptId = await createSubject('skos:Concept', schemeId);
     const beforeSuspended = await writeSnapshot();
-    const refusedSuspended = await call('POST', `/v1/realms/${publicRealm.realmId}/boards`, {
+    const refusedSuspended = await call('POST', `/v1/realms/${publicRealm.realmId}/audiences`, {
       bearer: suspended.bearer,
       key: crypto.randomUUID(),
       body: {
@@ -622,9 +622,9 @@ test.serial('a settled protected Realm member reads its boards, threads and post
   const postId = postCreated.value.post.id as string;
 
   const protectedPaths = [
-    [`/v1/realms/${protectedRealm.realmId}/boards`, `/v1/realms/${newId(routeOf(protectedRealm.realmId)!)}/boards`],
-    [`/v1/boards/${board.id}/threads`, `/v1/boards/${newId(board.route)}/threads`],
-    [`/v1/boards/${board.id}`, `/v1/boards/${newId(board.route)}`],
+    [`/v1/realms/${protectedRealm.realmId}/audiences`, `/v1/realms/${newId(routeOf(protectedRealm.realmId)!)}/audiences`],
+    [`/v1/audiences/${board.id}/threads`, `/v1/audiences/${newId(board.route)}/threads`],
+    [`/v1/audiences/${board.id}`, `/v1/audiences/${newId(board.route)}`],
     [`/v1/threads/${threadId}`, `/v1/threads/${newId(routeOf(threadId)!)}`],
     [`/v1/posts/${postId}`, `/v1/posts/${newId(routeOf(postId)!)}`],
   ] as const;
@@ -938,7 +938,7 @@ test.serial('board reads authorize with no planner method settings', async () =>
 
   // Retain raw plans only for the point read whose index names are asserted.
   // The page journeys retain all nested native costs without keeping full plan documents.
-  const boardRead = await capture(db, () => call('GET', `/v1/boards/${board.id}`, { bearer: member.bearer }));
+  const boardRead = await capture(db, () => call('GET', `/v1/audiences/${board.id}`, { bearer: member.bearer }));
   expect(boardRead.value.response.status).toBe(200);
   expect(boardRead.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
   const grantScans = relationPlanNodes(boardRead.capture.plans, 'resource_grant');
@@ -946,14 +946,14 @@ test.serial('board reads authorize with no planner method settings', async () =>
   expect(grantScans.map((node) => node['Index Name'])).toContain('resource_grant_pkey');
 
   const realmBoards = await captureWithFoldedCost(db, () =>
-    call('GET', `/v1/realms/${protectedRealm.realmId}/boards`, { bearer: member.bearer }),
+    call('GET', `/v1/realms/${protectedRealm.realmId}/audiences`, { bearer: member.bearer }),
   );
   expect(realmBoards.value.response.status).toBe(200);
   expect(realmBoards.value.value.items.map((item: Board) => item.id)).toContain(board.id);
   expect(realmBoards.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
 
   const boardThreads = await captureWithFoldedCost(db, () =>
-    call('GET', `/v1/boards/${board.id}/threads`, { bearer: member.bearer }),
+    call('GET', `/v1/audiences/${board.id}/threads`, { bearer: member.bearer }),
   );
   expect(boardThreads.value.response.status).toBe(200);
   expect(boardThreads.value.value.threads.map((thread: { id: string }) => thread.id)).toContain(

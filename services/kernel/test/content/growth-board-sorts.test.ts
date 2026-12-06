@@ -244,7 +244,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
       },
       operation: async () => {
         const response = await app.handle(
-          new Request(`http://kernel.test/v1/boards/${boardId}/threads?sort=${sort}&limit=${pageSize}`),
+          new Request(`http://kernel.test/v1/audiences/${boardId}/threads?sort=${sort}&limit=${pageSize}`),
         );
         const page = (await response.json()) as {
           threads: { id: string; boardId: string; visibility: string; firstPost: { body: unknown } }[];
@@ -432,7 +432,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
     },
     operation: async () => {
       const response = await app.handle(
-        new Request(`http://kernel.test/v1/boards/${boardId}/threads?sort=newest&limit=100&query=fixed`),
+        new Request(`http://kernel.test/v1/audiences/${boardId}/threads?sort=newest&limit=100&query=fixed`),
       );
       const page = (await response.json()) as {
         threads: { id: string; firstPost: { body: unknown } }[];
@@ -557,8 +557,9 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
     contentRoute.slice(0, 5),
   );
   await db.admin.query(
-    `INSERT INTO content.thread(route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, first_post_id, availability, created_at)
-       VALUES ($6, $7, $8, $2, 'Granted thread', 'published', 1, $5, $9, 'available', $10)`,
+    `INSERT INTO content.thread(route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, first_post_id, availability, created_at, publication_place_id, publication_audience_id)
+       VALUES ($6, $7, $8, $2, 'Granted thread', 'published', 1, $5, $9, 'available', $10,
+         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $2), '00000000-0000-8000-8000-000000000000'::uuid), $2)`,
     contentRoute,
   );
   await db.admin.query(
@@ -612,7 +613,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
       .sign(signing.privateKey);
   const grantedToken = await tokenFor(grantedReader);
   const bannedToken = await tokenFor(bannedReader);
-  const path = `http://kernel.test/v1/boards/${protectedBoardId}/threads?sort=newest&limit=1`;
+  const path = `http://kernel.test/v1/audiences/${protectedBoardId}/threads?sort=newest&limit=1`;
   const bannedResponse = await realmApp.handle(
     new Request(path, { headers: { authorization: `Bearer ${bannedToken}` } }),
   );

@@ -294,7 +294,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
       expect(indexed).toHaveLength(2);
       expect(indexed[0]).not.toHaveProperty('statement');
       expect(indexed[0]).not.toHaveProperty('decider_account_id');
-      const path = '/v1/boards/' + historyBoard + '/moderation-history?limit=1';
+      const path = '/v1/audiences/' + historyBoard + '/moderation-history?limit=1';
       const first = await call('GET', path, undefined, undefined, fixture.principal);
       expect(first.response.status).toBe(200);
       expect(first.response.headers.get('cache-control')).toBe('private, no-store');
@@ -302,7 +302,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
       expect(first.body.entries[0].id).toBe(indexed[0].decision_id);
       expect(first.body.entries[0]).not.toHaveProperty('deciderAccountId');
       expect(first.body.entries[0]).not.toHaveProperty('evidence');
-      expect(openApiDocument(app).paths?.['/v1/boards/{id}/moderation-history']?.get?.operationId).toBe(
+      expect(openApiDocument(app).paths?.['/v1/audiences/{id}/moderation-history']?.get?.operationId).toBe(
         'moderation_decision.list',
       );
       const exact = await call(

@@ -113,7 +113,7 @@ async function createProtectedThread(realm: Realm) {
   });
   expect(conceptResult.response.status).toBe(201);
   const conceptId = (conceptResult.value.subject as { id: string }).id;
-  const boardResult = await request('POST', `/v1/realms/${realm.realmId}/boards`, fixture.owner, {
+  const boardResult = await request('POST', `/v1/realms/${realm.realmId}/audiences`, fixture.owner, {
     key: key('protected-board'),
     body: { conceptId, title: 'Protected membership board', visibility: 'published' },
   });

@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { createKernelClient } from '@rezics/client';
@@ -85,7 +86,12 @@ async function examplePage(state: State): Promise<ThreadReadingPage> {
       async (input: RequestInfo | URL) => {
         const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
         if (path === `/v1/threads/${recordedThread.thread.id}/reading-page`) {
-          const thread = { ...recordedThread.thread, firstPost: post } as ReadingPage['thread'];
+          const thread = {
+            ...recordedThread.thread,
+            placeId: PAGE_GLOBAL_CONTEXT,
+            audienceId: recordedThread.thread.boardId,
+            firstPost: post,
+          } as ReadingPage['thread'];
           const authors = accounts.accounts
             .filter((author) => author.id === post.authorId && author.state === 'active')
             .map(({ id, displayName, handle }) => ({ id, displayName, handle, avatar: null }));
@@ -105,7 +111,7 @@ async function examplePage(state: State): Promise<ThreadReadingPage> {
               : [];
           return Response.json({ ...page, documentMedia: { state, documents } });
         }
-        if (path.includes('/boards/') || path.includes('/subjects/')) return new Response(null, { status: 404 });
+        if (path.includes('/audiences/') || path.includes('/subjects/')) return new Response(null, { status: 404 });
         throw new Error(`Unexpected thread media example read: ${path}`);
       },
       { preconnect() {} },

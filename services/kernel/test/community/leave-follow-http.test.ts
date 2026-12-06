@@ -121,7 +121,7 @@ async function protectedContent(target: Realm) {
       },
     },
   });
-  const board = await request('POST', `/v1/realms/${target.realmId}/boards`, fixture.owner, 201, {
+  const board = await request('POST', `/v1/realms/${target.realmId}/audiences`, fixture.owner, 201, {
     body: { conceptId: (concept.value.subject as { id: string }).id, title: target.title, visibility: 'published' },
   });
   const boardId = (board.value.board as { id: string }).id;
@@ -139,7 +139,7 @@ async function protectedContent(target: Realm) {
   const thread = created.value.thread as { id: string; firstPost: { id: string; sha256: string } };
   return {
     paths: [
-      [`/v1/boards/${boardId}`, `/v1/boards/${fixture.unknown.board}`],
+      [`/v1/audiences/${boardId}`, `/v1/audiences/${fixture.unknown.board}`],
       [`/v1/threads/${thread.id}`, `/v1/threads/${fixture.unknown.thread}`],
       [`/v1/posts/${thread.firstPost.id}`, `/v1/posts/${newId(routeOf(thread.id)!)}`],
     ],
@@ -241,7 +241,7 @@ test('departure revokes protected access before release and a ban clears only th
     const paths = [
       [`/v1/realms/${target.realmId}`, `/v1/realms/${fixture.unknown.realm}`],
       [`/v1/realms/${target.realmId}/members/me`, `/v1/realms/${fixture.unknown.realm}/members/me`],
-      [`/v1/realms/${target.realmId}/boards`, `/v1/realms/${fixture.unknown.realm}/boards`],
+      [`/v1/realms/${target.realmId}/audiences`, `/v1/realms/${fixture.unknown.realm}/audiences`],
       ...content.paths,
     ];
     const secrets = [target.realmId, target.title, ...content.secrets];

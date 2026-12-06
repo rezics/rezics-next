@@ -6,7 +6,7 @@ const threadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b2';
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: `/v1/boards/${boardId}/threads`,
+    path: `/v1/audiences/${boardId}/threads`,
     story: ({ recordings }) => {
       const recording = recordings['board-threads'];
       const threads = recording?.threads;

@@ -124,7 +124,7 @@ async function communityBoard() {
   const conceptId = await subject('skos:Concept', 'Discussion', {
     'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
   });
-  const { board } = await command<{ board: { id: string } }>(`/v1/realms/${target.realmId}/boards`, {
+  const { board } = await command<{ board: { id: string } }>(`/v1/realms/${target.realmId}/audiences`, {
     conceptId,
     title: 'Selected Board',
     visibility: 'published',
@@ -204,7 +204,7 @@ test('mounted Realm and Board agree after setting, switching and clearing a thre
     expect(counts.values).toEqual(values);
     expect(row?.interaction.viewer).toEqual({ state: 'current', reaction: kind });
 
-    const boardPage = await read(`/v1/boards/${board.id}/page`, people.owner);
+    const boardPage = await read(`/v1/audiences/${board.id}/page`, people.owner);
     const payload = (await boardPage.json()) as { threads: readonly BoardOpeningCard[] };
     expect(boardPage.status, JSON.stringify(payload)).toBe(200);
     expect(payload.threads.find(({ target }) => target.id === selected.id)?.interaction).toEqual(row?.interaction);
@@ -312,7 +312,7 @@ test('twenty boards and twelve summaries retain independent ordinary sparse cont
     const conceptId = await subject('skos:Concept', `Board ${index}`, {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
     });
-    await command(`/v1/realms/${target.realmId}/boards`, {
+    await command(`/v1/realms/${target.realmId}/audiences`, {
       conceptId,
       title: `Board ${index}`,
       visibility: 'published',
@@ -355,7 +355,7 @@ test('twenty boards and twelve summaries retain independent ordinary sparse cont
   } finally {
     await observedPublications.close();
   }
-  const raw = await (await read(`/v1/realms/${target.realmId}/boards?limit=20`)).json();
+  const raw = await (await read(`/v1/realms/${target.realmId}/audiences?limit=20`)).json();
   expect(raw.items.map((board: { id: string }) => board.id)).toEqual(initial.boards.items.map((board) => board.id));
   const continuation = await read(`/v1/realms/${target.realmId}/boardShelf?cursor=${encodeURIComponent(raw.next)}`);
   expect((await continuation.json()).items).toHaveLength(1);
