@@ -3,6 +3,16 @@
 This decision record reviews the shortcuts in the December audit against `a3e74024cf766`. The owner contracts
 and the [Performance Goal](../../goals/performance.md) govern acceptance. The mechanisms below are candidates.
 
+The first implementation pass grouped the extra Subject signals for multi-label edits, joined the Follow
+account and home point reads, admitted mixed Discovery pages once before signing, and dispatched prepared
+Discovery Book writes without waiting for the rest of their intake group. The remaining birth change concerns
+the first physical canonical-name update. The remaining Search and Home work concerns the independent owner
+proof and durable population cut.
+[Birth](transactions-and-web.md#create-long-shared-exclusive-sections) ·
+[Follow](../../../services/kernel/src/library/README.md#collection-comparison-context-and-private-follow-discovery) ·
+[Mixed Discovery](read-paths.md#published-population-reads-and-retained-continuations) ·
+[Publication](indexing-and-relays.md#close-ordinary-book-copies-under-the-current-index-allocation)
+
 ## Keep Book birth atomic and make its effects explicit
 
 **Start with a transaction-local registration pass.** In a newly created, account-authored Book, group only

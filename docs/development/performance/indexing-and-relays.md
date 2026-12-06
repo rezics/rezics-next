@@ -720,6 +720,15 @@ writes stayed one bulk. When the third became ready 10 ms later, the new policy 
 the first two about 10 ms earlier. This comparison prices scheduling rather than end-to-end publication.
 The approved native check passed the affected 89 cases across bulk visibility, refresh cohorts, dispatch,
 Book visibility and projection custody.
+
+A matched mounted pair with signed Books and a private PostgreSQL and OpenSearch deployment sent the same
+four bulk widths, 3, 2, 1 and 1. A malformed reply held all checkpoints. In the partial-refusal phase the
+two independently visible Books settled and the refused original stayed pending. Its singleton replay left
+all three Books visible in both indexes and the original durable Create replay matched. With the third
+writer withheld, the first bulk began at 166.35/58.35 ms from phase start and Discovery grant demand was
+542.14/202.53 grant-ms on the reference/candidate runs. In the ambiguous-reply phase grant demand instead
+rose from 362.91 to 389.42 grant-ms. The reference ran first on the same engine with independent homes;
+this comparison does not qualify sustained mixed throughput.
 [Ready dispatch](../../../services/kernel/src/search/discovery-book-dispatch.ts) ·
 [Held sibling regression](../../../services/kernel/test/search/discovery-book-dispatch.test.ts)
 
