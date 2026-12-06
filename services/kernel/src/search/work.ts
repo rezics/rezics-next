@@ -558,6 +558,9 @@ export function createSearchWorkModule(
               discovery: {
                 routeKey,
                 producers: discoveryProducers,
+                ...(searchConfig.homeOrderedView && {
+                  publishHomeView: (target, turn) => publicRuntime.publishDefaultHomeView(target, turn),
+                }),
                 ...(searchConfig.provisionBookRank && { provisionBookRank: true }),
               },
               publicPreparation: preparation,

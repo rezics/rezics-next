@@ -8,6 +8,7 @@ import {
   createDiscoveryProjection,
   registerRetiredErasure,
   copyLocator,
+  type DiscoveryTarget,
 } from './account-discovery.ts';
 import {
   advanceDiscovery,
@@ -155,6 +156,7 @@ export async function startSearchIndexing(options: {
     provisionBookRank?: true;
     requiredKinds?: readonly string[];
     producers: DiscoveryProducerEntry;
+    publishHomeView?: (target: DiscoveryTarget, context: SearchTurn) => Promise<void>;
     relayObservers?: DiscoveryRelayObservers;
   };
   publicPreparation?: PublicPreparation;
@@ -519,6 +521,7 @@ export function startDiscoveryIndexing(options: {
   publicPreparation?: PublicPreparation;
   discoveryShardCheckpoint?: true;
   relayObservers?: DiscoveryRelayObservers;
+  publishHomeView?: (target: DiscoveryTarget, context: SearchTurn) => Promise<void>;
 }) {
   const poolConcurrency = relayConcurrencyForPool(options.pool, REFRESH_VISIBLE_RELAY_HOMES);
   const configuredConcurrency = options.concurrency ?? poolConcurrency;
@@ -751,6 +754,14 @@ export function startDiscoveryIndexing(options: {
         });
     }
     const preparation = options.publicPreparation;
+    const publishedHomeTarget = generations.find(({ state }) => state === 'active');
+    const publishHomeView = options.publishHomeView;
+    if (publishedHomeTarget && publishHomeView)
+      work.push({
+        key: `home-ordered:${publishedHomeTarget.generation}:${publishedHomeTarget.uuid}`,
+        interval: 10_000,
+        run: () => publishHomeView(publishedHomeTarget, turn),
+      });
     if (preparation) {
       const homes = generations.some(({ state }) => state === 'active')
         ? [

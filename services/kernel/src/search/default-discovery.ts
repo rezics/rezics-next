@@ -60,10 +60,27 @@ import {
 } from './book-card-opening.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
-import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntimeConfig } from './public-runtime.ts';
+import { defaultHomeDiscoveryPlan } from './discovery-candidate-coverage.ts';
+import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from './discovery-filter.ts';
+import {
+  decodeHomeViewCursor,
+  encodeHomeViewCursor,
+  readHomeViewPage,
+  readPublishedHomeView,
+} from './home-ordered-view.ts';
+import {
+  createDefaultPublicFilterRuntime,
+  searchBeforeDeadline,
+  type DefaultPublicFilterRuntimeConfig,
+} from './public-runtime.ts';
 import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
 import { createPublicPreparationStore } from './public-preparation-store.ts';
-import { discoveryConsumer, DiscoveryProducerCoverageError, assertDiscoveryCapabilityBinding } from './generations.ts';
+import {
+  discoveryAliasMatches,
+  discoveryConsumer,
+  DiscoveryProducerCoverageError,
+  assertDiscoveryCapabilityBinding,
+} from './generations.ts';
 import { discoveryIndexName } from './indices.ts';
 import { createSearchDisclosureApplication } from './disclosure-application.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';
@@ -126,6 +143,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
   spaceEntryActions?: SpaceEntryActionRuntime;
   spaceEntryFollow?: SpaceEntryFollowProducer;
   bookCardPublications?: BookCardPublicationReader;
+  homeOrderedView?: true;
   readBookRankWindow?(
     input: Readonly<{
       plan: DiscoveryConsumerCaptureInput;
@@ -792,6 +810,70 @@ export function createDefaultDiscoverySearch(
         // checks the live producer capability after all presentation reads.
         asOf: (queried) => readCurrentAsOf(queried.consumer, !book),
         terminalAsOf: (physical) => readCurrentAsOf(physical, !book),
+        ...(config.homeOrderedView &&
+          accountContext === 'verified-agent' &&
+          principal === 'anonymous' &&
+          actor.kind === 'anonymous' &&
+          context.publishedHomeOrder &&
+          !enrollmentOnly &&
+          !book && {
+            async openHomeOrder(plan, cursor, binding, now) {
+              const home = defaultHomeDiscoveryPlan(registry);
+              if (
+                !home ||
+                plan.sort !== 'name' ||
+                plan.text ||
+                request.spaceId ||
+                request.kindPage ||
+                request.kindCountLeaf !== undefined ||
+                request.collectionDirectory ||
+                request.properties ||
+                request.descriptions ||
+                !isDeepStrictEqual(
+                  plan.filterDocument,
+                  compileDiscoveryCapture(home, registry, current.release).filterDocument,
+                )
+              )
+                return;
+              const scope = { target: activeGeneration, release: current };
+              const continuation = cursor && (await decodeHomeViewCursor(config.keys, binding, scope, cursor, now));
+              const view = await readPublishedHomeView(
+                config.pool,
+                scope,
+                deadline,
+                continuation ? continuation.id : undefined,
+              );
+              if (!view || (continuation && continuation.expiresAt !== view.expiresAt)) return;
+              const query = compileDiscoveryConsumerCapture(plan, current, registry).query;
+              return {
+                ...(continuation && { after: continuation.after }),
+                cutAt: view.cutAt,
+                read: (after, size) =>
+                  readHomeViewPage({
+                    pool: config.pool,
+                    search: config.search,
+                    registry,
+                    scope,
+                    view,
+                    query,
+                    size,
+                    deadline,
+                    ...(after && { after }),
+                  }),
+                cursor: (after) => encodeHomeViewCursor(config.keys, binding, scope, view, after, now),
+                async finish() {
+                  if (Date.now() >= view.expiresAt) throw new ProblemError('search_restart_required');
+                  await confirmCapability();
+                  const search = searchBeforeDeadline(config.search, { deadline: Math.min(view.expiresAt, deadline) });
+                  if (!(await discoveryAliasMatches(search, scope.target)))
+                    throw new ProblemError('search_restart_required');
+                  const retained = await readPublishedHomeView(config.pool, scope, deadline, view.id);
+                  if (!isDeepStrictEqual(retained, view) || Date.now() >= view.expiresAt)
+                    throw new ProblemError('search_restart_required');
+                },
+              };
+            },
+          }),
         ...(book &&
           bookSelection &&
           mountedBookDisclosure &&

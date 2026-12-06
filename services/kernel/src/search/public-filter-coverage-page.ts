@@ -94,6 +94,8 @@ type Opener = (
   capture?: Extract<PublicFilterConsumerCapture, { status: 'captured' }>,
 ) => PublicFilterCoveragePage;
 const openers = new WeakMap<PublicFilterConsumerOperations, Opener>();
+type HomeCustodyHandoff = (capture: Extract<PublicFilterConsumerCapture, { status: 'captured' }>) => boolean;
+const homeHandoffs = new WeakMap<PublicFilterConsumerOperations, HomeCustodyHandoff>();
 const starts = new WeakMap<PublicFilterConsumerContext, string>();
 
 /** Installed only by the real consumer factory, including its resource-owner wrapper. */
@@ -108,6 +110,21 @@ export function forwardPublicFilterCoveragePage(
 ): void {
   const open = openers.get(original);
   if (open) installPublicFilterCoveragePage(wrapper, open);
+  const handoff = homeHandoffs.get(original);
+  if (handoff) homeHandoffs.set(wrapper, handoff);
+}
+
+/** The worker can release local custody only of an actual independent native capture.
+ * Its durable serving PIT claim continues to own recovery and retirement. */
+export function installHomeCustodyHandoff(operations: PublicFilterConsumerOperations, handoff: HomeCustodyHandoff) {
+  homeHandoffs.set(operations, handoff);
+}
+
+export function handHomeCustodyToPublisher(
+  operations: PublicFilterConsumerOperations,
+  capture: Extract<PublicFilterConsumerCapture, { status: 'captured' }>,
+) {
+  return homeHandoffs.get(operations)?.(capture) === true;
 }
 
 export function openPublicFilterCoveragePage(

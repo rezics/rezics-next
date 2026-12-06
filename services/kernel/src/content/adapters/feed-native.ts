@@ -341,6 +341,7 @@ export function createNativeFeedPorts(
               access: deps.access,
               actor,
               deadline: input.deadline,
+              ...(input.publishedHomeOrder && { publishedHomeOrder: true as const }),
               ...(spacePopulation ? { spacePopulation } : {}),
             };
             const retained = deps.feedDiscovery ? await deps.feedDiscovery(principal, request, context) : undefined;

@@ -76,6 +76,7 @@ import {
 import { completePhysicalShards, type PhysicalPitStats } from './physical-pit.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
 import { assertRetainedPitDeletions } from './erasure-pit.ts';
+import { drainHomeOrderReads, homeOrderObservation, homeOrderTaskInventoryDrained } from './home-order-lock.ts';
 import type { PublicFilterConsumer, PublicFilterDependencyKey } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
@@ -451,7 +452,7 @@ async function engine<T>(
   method: Parameters<OpenSearch['request']>[0],
   path: string,
   body?: unknown,
-  options?: { onDispatch?: () => void; query?: Record<string, string> },
+  options?: { onDispatch?: () => void; query?: Record<string, string>; requireOk?: true },
 ) {
   check(context);
   meter.engineRequests++;
@@ -464,6 +465,7 @@ async function engine<T>(
     timeoutMs: Math.max(1, context.deadline - Date.now()),
   });
   meter.bytes += treeByteLength(response.body);
+  if (options?.requireOk && response.status !== 200) throw new SearchUnavailableError();
   if (path.endsWith('/_search'))
     meter.engineIteratorSteps += (response.body as { _shards: { total: number } })._shards.total;
   return response.body;
@@ -3501,6 +3503,17 @@ export function createPublicFilterCustody(
             consumerWork: barrier.consumer_work as string | null,
             cost: meter,
           };
+        let publishedHome = false;
+        if (
+          homeOrderObservation(input.snapshot.observation) &&
+          /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget)
+        ) {
+          const {
+            rows: [readers],
+          } = await sql(pool, meter, drainHomeOrderReads, [input.snapshot.observation]);
+          if (!readers?.drained) throw new Failure('deadline');
+          publishedHome = readers.published === true;
+        }
         const lastReferenceOrPits = `WITH last_ref AS MATERIALIZED (
           SELECT expires_at FROM search.public_filter_reference WHERE (partition_no,observation)=($1,$2)
           ORDER BY expires_at DESC LIMIT 1)
@@ -3597,6 +3610,8 @@ export function createPublicFilterCustody(
             context,
             meter,
           );
+        if (publishedHome && !(await homeOrderTasksDrained(input.snapshot.observation, search, context, meter)))
+          throw new Failure('deadline');
         check(context);
         const ids = owned.map((row) => row.id);
         // The delete receipts and the terminal state commit together. Excluding those exact IDs
@@ -3704,6 +3719,21 @@ async function deletePits(
 ) {
   const receipt = await engine(search, meter, context, 'DELETE', '/_search/point_in_time', { pit_id: pits });
   assertRetainedPitDeletions(pits, receipt);
+}
+
+/** Native admission is fenced and the PIT is gone. A reader that lost its local
+ * process or database session can still have a coordinating or shard task. */
+async function homeOrderTasksDrained(
+  observation: string,
+  search: OpenSearch,
+  context: PublicFilterConsumerContext,
+  meter: Meter,
+): Promise<boolean> {
+  const result = await engine(search, meter, context, 'GET', '/_tasks', undefined, {
+    query: { actions: 'indices:data/read/search*', group_by: 'none', detailed: 'true' },
+    requireOk: true,
+  });
+  return homeOrderTaskInventoryDrained(result, observation);
 }
 
 /** Serialize an abandoned opener with its retention before deciding who may close the PIT. */
@@ -4121,6 +4151,14 @@ export async function stepRetainedObservationErasure(
     });
     if (barrier === 'mismatch') return { state: 'pending', reason: 'binding-mismatch', cost: meter };
     if (barrier === 'absent') return { state: 'removed', cost: meter };
+    let publishedHome = false;
+    if (homeOrderObservation(copy.observation) && q && /discovery-g[1-9][0-9]*$/.test(q.consumer.physicalTarget)) {
+      const {
+        rows: [readers],
+      } = await sql(pool, meter, drainHomeOrderReads, [copy.observation]);
+      if (!readers?.drained) return { state: 'pending', reason: 'in-use', cost: meter };
+      publishedHome = readers.published === true;
+    }
     check(context);
     const live = await sql(
       pool,
@@ -4152,6 +4190,8 @@ export async function stepRetainedObservationErasure(
       if (pit.state === 'owned') {
         if (!search) return { state: 'pending', reason: 'configuration-unavailable', cost: meter };
         await deletePit(pit.locator, search, context, meter);
+        if (publishedHome && !(await homeOrderTasksDrained(copy.observation, search, context, meter)))
+          return { state: 'pending', reason: 'in-use', cost: meter };
         check(context);
       }
       await sql(pool, meter, 'DELETE FROM search.public_filter_pit WHERE (partition_no,observation,id)=($1,$2,$3)', [
@@ -4298,7 +4338,7 @@ export async function stepRetainedObservationErasure(
     const removed = await sql(
       pool,
       meter,
-      `DELETE FROM search.public_filter_observation WHERE (partition_no,observation)=($1,$2)
+      `WITH removed AS (DELETE FROM search.public_filter_observation WHERE (partition_no,observation)=($1,$2)
        AND state IN ('closing','closed')${
          bookPrefix !== undefined
            ? ` AND NOT EXISTS (
@@ -4306,7 +4346,17 @@ export async function stepRetainedObservationErasure(
            AND locator->>'key'=$4 AND locator->>'book'='true'
        )`
            : ''
-       }`,
+       } RETURNING partition_no,observation), published_home AS (
+         DELETE FROM search.public_filter_pit_claim c USING removed o
+         WHERE (c.partition_no,c.bootstrap)=(o.partition_no,CASE
+           WHEN o.observation ~ '^0:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+           THEN substring(o.observation from 3)::uuid END)
+           AND c.home_published_at IS NOT NULL RETURNING c.partition_no,c.bootstrap
+       ), retired AS (
+         UPDATE semantic.public_filter_bootstrap b SET state='aborted' FROM published_home c
+         WHERE (b.partition_no,b.bootstrap)=(c.partition_no,c.bootstrap)
+           AND b.queried=$2 AND b.state IN ('adopted','aborting') RETURNING b.bootstrap
+       ) SELECT observation FROM removed`,
       bookPrefix !== undefined ? [...keys, `close:${bookPrefix}`, digest(q)] : keys,
     );
     if (bookPrefix !== undefined && !removed.rowCount) return { state: 'pending', reason: 'in-use', cost: meter };

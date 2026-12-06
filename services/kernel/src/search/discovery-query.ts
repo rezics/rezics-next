@@ -15,6 +15,8 @@ import {
 } from './match-evidence.ts';
 
 export type DiscoveryOrder = 'id' | 'name' | 'relevance';
+const discoverySortTies = [{ id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
+export const discoveryNameSort = [{ name_sort: { order: 'asc', missing: '_last' } }, ...discoverySortTies];
 export type DiscoveryCandidate = {
   key: DiscoveryUnionKey;
   document: DiscoveryDocumentValue;
@@ -166,13 +168,12 @@ export async function queryDiscoveryCandidates(
   if (!Number.isInteger(plan.size) || plan.size < 1 || plan.size > 200 || !pit || !physicalTarget)
     throw new RangeError('Invalid bounded discovery query');
   if (plan.after && !tuple(plan.after, plan.sort)) throw new RangeError('Invalid discovery frontier');
-  const ties = [{ id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
   const sort =
     plan.sort === 'relevance'
-      ? [{ _score: 'desc' }, ...ties]
+      ? [{ _score: 'desc' }, ...discoverySortTies]
       : plan.sort === 'name'
-        ? [{ name_sort: { order: 'asc', missing: '_last' } }, ...ties]
-        : ties;
+        ? discoveryNameSort
+        : discoverySortTies;
   const response = await search.request(
     'POST',
     '/_search',

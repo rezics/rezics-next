@@ -462,6 +462,7 @@ export function startServer(config: ServerConfig): Promise<RunningServer> & Runn
               disclosure: defaults.searchDisclosure(openSearch),
               spaceEntryActions: viewerActions,
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
+              ...(searchConfig.homeOrderedView && { homeOrderedView: true }),
               ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),
               ...(config.observeDiscoveryServing ? { observeServing: config.observeDiscoveryServing } : {}),
               pool,
