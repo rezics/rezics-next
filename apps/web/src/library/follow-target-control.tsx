@@ -10,7 +10,7 @@ import {
   type HistoryOrigin,
 } from './history-current-origin';
 import { readCurrentFollowState, readFollowState, setFollow } from './follow-actions';
-import { FollowControl } from './follow-control';
+import { FollowControl, type FollowControlProps } from './follow-control';
 import type { FollowState } from './follow-records';
 import { createFollowIntent, type FollowIntentOwner } from './mine-following-intent';
 import { refreshFollowing } from './mine-following-refresh';
@@ -66,6 +66,7 @@ export function FollowTargetControl({
   following,
   idempotencyKey,
   menuTitle,
+  renderAction,
   onRemoved,
   onRemovalUnsettledChange,
   onReview,
@@ -77,6 +78,7 @@ export function FollowTargetControl({
   following?: boolean | null;
   idempotencyKey?: string;
   menuTitle?: string;
+  renderAction?: FollowControlProps['renderAction'];
   onRemoved?: () => void;
   /** Reports a current removal until success or the existing explicit recovery settles it. */
   onRemovalUnsettledChange?: (targetId: string, unsettled: boolean) => void;
@@ -136,7 +138,8 @@ export function FollowTargetControl({
     },
     queryClient,
   );
-  if (viewer === null || (!origin.retained[1] && !origin.retained[2])) return null;
+  if (viewer === null || (!origin.retained[1] && !origin.retained[2]) || (renderAction && !canFollow && !canRemove))
+    return renderAction?.({ following: false, entry: null }) ?? null;
   const initial: FollowState =
     following !== undefined
       ? following === null
@@ -144,7 +147,7 @@ export function FollowTargetControl({
         : { state: 'ready', following }
       : !canRead || !origin.allowed[0]
         ? { state: 'forbidden' }
-        : read.isPending || read.isFetching
+        : read.isPending || (!renderAction && read.isFetching)
           ? { state: 'pending' }
           : read.isError
             ? { state: 'unavailable' }
@@ -157,8 +160,9 @@ export function FollowTargetControl({
     queryClient.getQueryData(options.queryKey) === readLifetime.data;
   const isCurrent = (next: boolean) =>
     address.isCurrent() && origin.current(next ? 1 : 2) && (following !== undefined || !next || acceptedRead());
+  const Wrapper = renderAction ? 'div' : 'span';
   return (
-    <span hidden={!canFollow && !canRemove}>
+    <Wrapper hidden={!canFollow && !canRemove}>
       <FollowControl
         key={identity}
         targetId={targetId}
@@ -171,6 +175,7 @@ export function FollowTargetControl({
         {...(idempotencyKey ? { idempotencyKey } : {})}
         intentOwner={intentOwner}
         {...(menuTitle ? { menuTitle } : {})}
+        {...(renderAction ? { renderAction } : {})}
         {...(onRemovalUnsettledChange
           ? {
               onRemovalUnsettledChange: (unsettled: boolean) => {
@@ -238,6 +243,6 @@ export function FollowTargetControl({
           return reconcile;
         }}
       />
-    </span>
+    </Wrapper>
   );
 }

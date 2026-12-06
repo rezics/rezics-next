@@ -4,6 +4,7 @@ import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import type { CoverCard } from '@rezics/ui/cover-card';
 import type { PublicationPrepare } from '../realm-publication-preparation';
 import type { PublicationSend } from '../publication-subject-picker';
+import type { FollowControlProps } from '../../library/follow-control';
 import type { PublishedSubject, ShelfPage } from '../space';
 
 /** Presentation never supplies native admission. These are the existing browser producer's states. */
@@ -48,7 +49,7 @@ export type CommunityVisitApplication = {
   ) => string;
   readonly coverSrc: ComponentProps<typeof CoverCard>['cover']['src'];
   readonly Heading: ComponentType<{ className?: string; children: ReactNode }>;
-  readonly Follow: ComponentType<{ targetId: string }>;
+  readonly Follow: ComponentType<Pick<FollowControlProps, 'targetId' | 'renderAction'>>;
   readonly ResourceAccess: ComponentType<{ resourceId: string }>;
   readonly Departure: ComponentType<{ children: ReactNode }>;
 };

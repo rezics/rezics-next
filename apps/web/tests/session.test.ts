@@ -236,9 +236,12 @@ async function signIn(
   grant: Partial<Grant> = {},
   callback: (params: URLSearchParams, code: string) => string = (params, code) =>
     `code=${code}&state=${params.get('state')}`,
+  screen?: 'signup',
 ) {
   const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
+  const query = new URLSearchParams({ return_to: returnTo });
+  if (screen) query.set('screen', screen);
+  const start = await fetch(`${origin}/auth/sign-in?${query}`, { redirect: 'manual' });
   const location = new URL(start.headers.get('location')!);
   const params = location.searchParams;
   const code = `code-${randomUUID()}`;
@@ -319,6 +322,21 @@ test(
     expect(again.location.searchParams.get('state')).not.toBe(params.get('state'));
     expect(again.location.searchParams.get('nonce')).not.toBe(params.get('nonce'));
     expect(again.session).not.toBe(value);
+  },
+  timeout,
+);
+
+test(
+  'account creation starts the same authorization exchange and returns to the initiating page',
+  async () => {
+    const returnTo = '/ja/spaces/reading?view=about';
+    const { location, answer, session: value } = await signIn(returnTo, {}, undefined, 'signup');
+    expect(location.origin).toBe(fake.url.origin);
+    expect(location.pathname).toBe('/signup');
+    expect(location.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(location.searchParams.has('screen')).toBe(false);
+    expect(answer.headers.get('location')).toBe(returnTo);
+    expect(value).toBeDefined();
   },
   timeout,
 );

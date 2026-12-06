@@ -144,7 +144,7 @@ async function render(content: ReactNode) {
 }
 
 // Authored UNRUN. These actual-header observations do not establish browser layout or native acceptance.
-test('same-Realm headers have independent associations and supplied children across distinct, same and absent Space context', async () => {
+test('same-Realm headers have independent associations and supplied children', async () => {
   const { page, calls } = await load();
   if (!page.realm) throw new Error('The recorded Realm is missing');
   const before = [...calls];
@@ -152,7 +152,6 @@ test('same-Realm headers have independent associations and supplied children acr
     <>
       <RealmHomeHeader
         realm={page.realm}
-        space={page.space}
         participation={
           <details>
             <summary>First supplied participation</summary>
@@ -163,7 +162,6 @@ test('same-Realm headers have independent associations and supplied children acr
       <div dir="rtl">
         <RealmHomeHeader
           realm={page.realm}
-          space={{ title, summary: spaceSummary }}
           participation={
             <details>
               <summary>Second supplied participation</summary>
@@ -179,10 +177,10 @@ test('same-Realm headers have independent associations and supplied children acr
     const headers = Array.from(view.document.querySelectorAll<HTMLElement>('[data-slot="realm-home-presentation"]'));
     expect(headers).toHaveLength(3);
     const ids: string[] = [];
-    for (const [index, header] of headers.entries()) {
+    for (const header of headers) {
       const heading = header.querySelector('h1[id], h2[id]')!;
       const rules = header.querySelector('section')!;
-      const rulesHeading = rules.querySelector('h3')!;
+      const rulesHeading = rules.querySelector('h2')!;
       expect(header.getAttribute('aria-labelledby')).toBe(heading.id);
       expect(rules.getAttribute('aria-labelledby')).toBe(rulesHeading.id);
       for (const element of [heading, rulesHeading]) {
@@ -191,11 +189,11 @@ test('same-Realm headers have independent associations and supplied children acr
         ids.push(element.id);
       }
       expect(heading.textContent).toBe(title);
-      expect(heading.tagName).toBe(index === 0 ? 'H2' : 'H1');
+      expect(heading.tagName).toBe('H1');
       const participation = header.querySelector('[data-slot="realm-home-participation"]');
       if (participation) expect(heading.compareDocumentPosition(participation) & 4).toBe(4);
       expect(header.querySelectorAll('h1')).toHaveLength(1);
-      expect(header.querySelector('h1')?.textContent).toBe(index === 0 ? page.space.title : title);
+      expect(header.querySelector('h1')?.textContent).toBe(title);
       expect(rulesHeading.textContent).toBe(m.board_community_rules());
       expect(Array.from(header.querySelectorAll('p')).some((p) => p.textContent === description)).toBe(true);
       for (const paragraph of rulesText.split('\n')) expect(rules.textContent).toContain(paragraph);
@@ -218,9 +216,8 @@ test('same-Realm headers have independent associations and supplied children acr
       }
     }
     expect(new Set(ids).size).toBe(6);
-    expect(headers[0]!.textContent).toContain(spaceSummary);
-    const link = headers[0]!.querySelector('h2 a')!;
-    expect(link.getAttribute('href')).toBe(`/en/realms/${page.realm.id}`);
+    expect(headers[0]!.textContent).not.toContain(spaceSummary);
+    expect(headers[0]!.querySelector('h1 a')).toBeNull();
     expect(headers[1]!.querySelector('h1 a')).toBeNull();
     expect(headers[2]!.querySelector('h1 a')).toBeNull();
     expect(headers[0]!.textContent).toContain('First supplied participation');
@@ -254,9 +251,7 @@ test('hidden presentation emits no DOM, identities, Space context, images, rules
   function MustNotMount() {
     throw new Error('A hidden participation child mounted');
   }
-  expect(
-    renderToStaticMarkup(<RealmHomeHeader realm={page.realm} space={page.space} participation={<MustNotMount />} />),
-  ).toBe('');
+  expect(renderToStaticMarkup(<RealmHomeHeader realm={page.realm} participation={<MustNotMount />} />)).toBe('');
 });
 
 test('native absent images, unavailable optional fields and unavailable public source remain distinct and fully readable', async () => {
@@ -265,11 +260,11 @@ test('native absent images, unavailable optional fields and unavailable public s
     if (!page.realm) throw new Error('An optional source failure hid the public Realm');
     expect(page.realm.presentation?.state).toBe(state === 'source-unavailable' ? 'unavailable' : 'available');
     const before = [...calls];
-    const view = await render(<RealmHomeHeader realm={page.realm} space={page.space} />);
+    const view = await render(<RealmHomeHeader realm={page.realm} />);
     try {
       expect(view.document.querySelector('h2')?.textContent).toBe(title);
       expect(view.document.body.textContent).toContain(description);
-      expect(view.document.body.textContent).toContain(spaceSummary);
+      expect(view.document.body.textContent).not.toContain(spaceSummary);
       expect(view.html).toContain(m.board_community_members_unknown());
       expect(view.html).not.toContain(m.board_community_members({ count: 0 }));
       expect(view.html).toContain(
@@ -307,9 +302,7 @@ test('current denial, protected denial and removed sources disclose no header or
     else {
       expect(page.realm?.presentation).toEqual({ state: 'hidden', value: null });
       expect(
-        renderToStaticMarkup(
-          <RealmHomeHeader realm={page.realm!} space={page.space} participation={<p>Private participation</p>} />,
-        ),
+        renderToStaticMarkup(<RealmHomeHeader realm={page.realm!} participation={<p>Private participation</p>} />),
       ).toBe('');
     }
     expect(calls.filter((call) => call.endsWith('/presentation'))).toHaveLength(state === 'protected-denied' ? 0 : 1);
@@ -323,7 +316,7 @@ test('a readable orphan retains public content and no inferred join, management 
   expect(page.realm.continuity?.governanceReadOnly).toBe(true);
   expect(page.realm.presentation?.state).toBe('available');
   const before = [...calls];
-  const view = await render(<RealmHomeHeader realm={page.realm} space={page.space} />);
+  const view = await render(<RealmHomeHeader realm={page.realm} />);
   try {
     expect(view.document.body.textContent).toContain(description);
     expect(view.document.body.textContent).toContain(rulesText.split('\n').at(-1)!);

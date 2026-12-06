@@ -7,7 +7,6 @@ import {
   interfaceRealmId,
   interfaceRealmTitle,
   interfaceSpaceAddress,
-  interfaceSpaceTitle,
 } from '../kernel/fake/realm-home-interface';
 import { MyRealmsPageView } from '../community/my-realms-page';
 import type {
@@ -248,7 +247,7 @@ export const RoutedMemberEntry: Story = {
     const { router } = routedMemberContext;
     open.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { level: 1, name: interfaceSpaceTitle })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
     await expect(canvas.getByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
     await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${interfaceSpaceAddress}`);
 

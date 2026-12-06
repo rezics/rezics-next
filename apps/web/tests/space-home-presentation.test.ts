@@ -98,7 +98,8 @@ async function load(
       }
       if (path === `/v1/realms/${realm.realmId}/presentation`)
         return Response.json({ community: options.community ?? community }, { status: options.status ?? 200 });
-      if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+      if (path.endsWith('/audiences') || path.endsWith('/publications'))
+        return Response.json({ items: [], next: null });
       throw new Error(`Unexpected enrichment request: ${request.method} ${path}`);
     },
   });
@@ -137,8 +138,8 @@ test('Space home shows the adopted real Realm presentation and current count', a
   const { page, calls } = await load();
   expect(page.realm?.presentation).toEqual({ state: 'available', value: community });
   const html = await render(page);
-  expect(html).toMatch(new RegExp(`<h1[^>]*>${space.title}</h1>`));
-  expect(html).toContain(m.space_realm_heading());
+  expect(html).toMatch(new RegExp(`<h1[^>]*>${realm.title}</h1>`));
+  expect(html).not.toContain(space.title);
   expect(html).toContain(realm.title);
   expect(html).toContain(m.board_community_members({ count: 23 }));
   expect(html).toContain('Discuss the work, respect other readers, and mark spoilers.');
@@ -146,15 +147,13 @@ test('Space home shows the adopted real Realm presentation and current count', a
   expect(html).toContain(
     `/posts/${community.rules.state === 'available' ? community.rules.value.postId : ''}/revisions/`,
   );
-  const identity = html.match(/<header\b[^]*?<\/header>/u)?.[0];
   const carried = html.split('data-slot="realm-home-presentation"')[1];
-  expect(identity).not.toContain('/media/');
   expect(carried).toContain('data-slot="avatar"');
   expect(carried).toContain(available.presentation.bannerMediaId!);
-  expect(html).toContain('/auth/sign-in?return_to=');
+  expect(html).toContain(`>${m.realm_join()}</button>`);
   const member = await render(page, 'member');
   expect(member).toContain('data-member-state="member"');
-  expect(member).toContain(m.realm_leave());
+  expect(member).toContain(m.realm_joined());
   expect(member).not.toContain(`>${m.realm_join()}<`);
   const banned = await render(page, 'banned');
   expect(banned).toContain(m.realm_banned());
@@ -280,7 +279,8 @@ async function loadOrphaned(
       }
       if (path === `/v1/realms/${realm.realmId}/presentation`)
         return Response.json({ community: options.community ?? community }, { status: options.status ?? 200 });
-      if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
+      if (path.endsWith('/audiences') || path.endsWith('/publications'))
+        return Response.json({ items: [], next: null });
       throw new Error(`Unexpected orphan enrichment request: ${request.method} ${path}`);
     },
   });

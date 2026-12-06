@@ -1,4 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import type { FollowState } from '../library/follow-records';
+import { refreshFollowing } from '../library/mine-following-refresh';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
 import {
   beginRealmMembershipRead,
@@ -77,6 +79,28 @@ export type MembershipRefresh =
   | { kind: 'pending' | 'unavailable' | 'cancelled' };
 
 const refreshDelays = [0, 500, 1500, 3000] as const;
+
+/** Membership publication can be visible before its workflow finishes the carrying Space follow. */
+export async function refreshJoinedSpaceFollow(
+  client: QueryClient,
+  subject: string,
+  spaceId: string,
+  isCurrent: () => boolean,
+) {
+  const query = { queryKey: ['follow-state', subject, spaceId], type: 'active' } as const;
+  for (const delay of refreshDelays) {
+    if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+    if (!isCurrent()) return;
+    const edges = client.getQueriesData<FollowState>(query);
+    if (!edges.length || edges.every(([, edge]) => edge?.state === 'ready' && edge.following)) return;
+    await client.refetchQueries(query, { cancelRefetch: false });
+    if (!isCurrent()) return;
+    if (client.getQueriesData<FollowState>(query).some(([, edge]) => edge?.state === 'ready' && edge.following)) {
+      refreshFollowing(client, subject, false);
+      return;
+    }
+  }
+}
 
 /** Four current-standing reads per refresh, never a workflow-status request or a command retry. */
 export async function refreshRealmMembership(
