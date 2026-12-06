@@ -9,7 +9,11 @@ CREATE TABLE semantic.relation_publication (
   phase text NOT NULL DEFAULT 'queued'
     CHECK (phase IN ('queued', 'arming', 'armed', 'projected', 'settling', 'complete', 'retiring')),
   after_context uuid,
+  repair_page jsonb,
+  repair_exhausted boolean NOT NULL DEFAULT false,
   CHECK (after_context IS NULL OR phase IN ('projected', 'settling', 'complete')),
+  CHECK (repair_page IS NULL OR (phase = 'projected' AND NOT repair_exhausted)),
+  CHECK (NOT repair_exhausted OR phase IN ('projected', 'settling', 'complete')),
   PRIMARY KEY (partition_no, origin_epoch, origin_position)
 );
 

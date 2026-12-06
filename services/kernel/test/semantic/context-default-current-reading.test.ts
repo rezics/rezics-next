@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import type { Static } from 'typebox';
 import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { SubjectNotFoundError, SubjectProjectionPreparingError } from '../../src/semantic/contract/subject-errors.ts';
-import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS, SEMANTIC_EVENTS } from '../../src/semantic/events.ts';
+import { LINKS_CHANGED, RELATION_PUBLICATION_PROGRESS } from '../../src/semantic/events.ts';
 import {
-  applyRelationProjection,
+  contextRelationRepair,
   LINKS_CONSUMER,
   linkProjection,
   listSubjectLinks,
@@ -21,6 +20,7 @@ import {
   advanceRelationPublication,
   checkpointRelationPublication,
   deliverRelationPublicationPage,
+  planRelationRepairPage,
   prepareRelationPublication,
   readNextRelationPublication,
   readRelationPublication,
@@ -130,6 +130,20 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       reading: { decision: { verdict: 'accept' }, selected: rank !== null, rank },
     });
   }
+  async function suppressedMirrors(candidate: string) {
+    return (
+      await f.admin.query<{ side: string }>(
+        `SELECT 'out' AS side FROM semantic.outbound_link
+         WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property=$4 AND statement_id=$5 AND present AND suppressed
+         UNION ALL SELECT 'in' FROM semantic.inbound_link
+         WHERE route=$6 AND subject_id=$7 AND source_subject_id=$2 AND context_id=$3 AND property=$4
+           AND statement_id=$5 AND present AND suppressed ORDER BY side`,
+        [routeOf(subject), subject, suppressed.id, property, candidate, routeOf(target), target],
+      )
+    ).rows.map(({ side }) => side);
+  }
+  await f.caughtUp(subject);
+  expect(await suppressedMirrors(original)).toEqual(['in', 'out']);
   await reading(suppressed.id, null);
   await reading(inherited.id, 'normal');
   await reading(overridden.id, null);
@@ -387,15 +401,24 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await f.caughtUp(subject);
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'projected'))).toBe(true);
   expect(await sourceWrite((tx) => checkpointRelationPublication(tx, firstAttempt, null, suppressed.id))).toBe(false);
+  expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, suppressed.id))).toBe(false);
+  expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'settling'))).toBe(false);
+  const plan = { through: suppressed.id, contexts: [{ context: suppressed.id, membership: 'AP' }] };
+  expect(await sourceWrite((tx) => planRelationRepairPage(tx, secondAttempt, null, plan, 2))).toBe(true);
+  expect(await sourceWrite((tx) => planRelationRepairPage(tx, secondAttempt, null, null, 2))).toBe(false);
+  expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, late.id))).toBe(false);
   expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, suppressed.id))).toBe(true);
   expect(await sourceWrite((tx) => checkpointRelationPublication(tx, secondAttempt, null, late.id))).toBe(false);
   expect(await readRelationPublication(f.admin, origin)).toMatchObject({ after_context: suppressed.id });
+  expect(await sourceWrite((tx) => planRelationRepairPage(tx, secondAttempt, suppressed.id, null, 2))).toBe(true);
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'settling'))).toBe(true);
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'complete'))).toBe(false);
   for (let page = 0; page < homes; page++)
     expect(await deliverRelationPublicationPage(f.pool, secondAttempt, 'settle')).toBe('delivered');
   expect(await sourceWrite((tx) => advanceRelationPublication(tx, secondAttempt, 'complete'))).toBe(true);
 
+  await request('DELETE', `/v1/contexts/${suppressed.id}`);
+  expect((await f.call('GET', `/v1/contexts/${suppressed.id}`, 'owner')).status).toBe(404);
   await select(GLOBAL_CONTEXT, 'replace', original);
   const nextOrigin = await latestOrigin();
   await select(GLOBAL_CONTEXT, 'replace', replacement);
@@ -412,36 +435,37 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await relationPublicationIndex(f.pool, [minimized])).toBe(0);
 
   let releaseSparseRepair = false;
+  let interruptInbound = true;
   let repairEntries = 0;
-  const repair: RepairProjectedRelation = async (current, _source, attempt) => {
-    repairEntries++;
-    if (!releaseSparseRepair) return false;
-    await applyRelationProjection(
-      f.pool,
-      [
-        {
-          ...current,
-          events: current.events.flatMap((event) => {
-            if (event.type !== LINKS_CHANGED) return [];
-            const data = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
-            return [
-              {
-                ...event,
-                data: {
-                  ...data,
-                  changes: data.changes.filter(({ context_id }) => context_id && context_id !== GLOBAL_CONTEXT),
-                },
-              },
-            ];
-          }),
-        },
-      ],
-      attempt,
-    );
-    return true;
+  const pause = new Error('Interrupted before the inward repair committed');
+  const nativeRepair = contextRelationRepair(f.pool, f.routeKey);
+  const repair: RepairProjectedRelation = {
+    async plan(...args) {
+      repairEntries++;
+      return nativeRepair.plan(...args);
+    },
+    apply(...args) {
+      if (!releaseSparseRepair) return Promise.resolve(false);
+      const page = args[3];
+      if (interruptInbound && page.contexts.some(({ context }) => context === suppressed.id))
+        return withQueryAccounting(
+          {
+            connection: (dispatch) => dispatch(),
+            query(sql, _operands, dispatch) {
+              if (sql.includes('INSERT INTO semantic.inbound_link (')) {
+                interruptInbound = false;
+                throw pause;
+              }
+              return dispatch();
+            },
+          },
+          () => nativeRepair.apply(...args),
+        );
+      return nativeRepair.apply(...args);
+    },
   };
   async function advanceUntil(relay: ReturnType<typeof linkProjection>, expected: string, point = nextOrigin) {
-    for (let iteration = 0; iteration < 24; iteration++) {
+    for (let iteration = 0; iteration < 32; iteration++) {
       if ((await readRelationPublication(f.admin, point))?.phase === expected) return;
       await relay.run(partition);
     }
@@ -490,6 +514,31 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await readRelationPublication(f.admin, laterOrigin)).toMatchObject({ phase: 'queued' });
 
   releaseSparseRepair = true;
+  for (let iteration = 0; interruptInbound && iteration < 16; iteration++) {
+    try {
+      await restartedRelay.run(partition);
+    } catch (error) {
+      if (error !== pause) throw error;
+    }
+  }
+  expect(interruptInbound).toBe(false);
+  const interrupted = await readRelationPublication(f.admin, nextOrigin);
+  expect(interrupted).toMatchObject({ phase: 'projected' });
+  expect(interrupted!.repair_page).toBeDefined();
+  expect(await checkpoint()).toBe(nextOrigin.position - 1n);
+  expect(await suppressedMirrors(original)).toEqual(['out']);
+  const beforeRetryPlans = repairEntries;
+  const retried = linkProjection(f.pool, repair);
+  // A retained plan cannot deliver positive membership while the native Source is withheld.
+  await request('DELETE', `${candidatePath}/${original}`);
+  expect(await retried.run(partition)).toEqual({ status: 'busy' });
+  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ repair_page: interrupted!.repair_page });
+  expect(await suppressedMirrors(original)).toEqual(['out']);
+  await request('POST', `${candidatePath}/${original}:restoreDeleted`, {});
+  expect(await retried.run(partition)).toEqual({ status: 'busy' });
+  expect(repairEntries).toBe(beforeRetryPlans);
+  expect(await suppressedMirrors(original)).toEqual(['in', 'out']);
+  expect(await readRelationPublication(f.admin, nextOrigin)).toMatchObject({ repair_page: null });
   await advanceUntil(restartedRelay, 'complete');
   expect(await checkpoint()).toBe(nextOrigin.position);
   expect(await globalMembership()).toEqual([original]);
@@ -497,4 +546,13 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await advanceUntil(restartedRelay, 'complete', laterOrigin);
   expect(await globalMembership()).toEqual([replacement]);
   expect(await checkpoint()).toBe(laterOrigin.position);
+  await request('POST', `/v1/contexts/${suppressed.id}:restore`, {});
+  expect(await suppressedMirrors(replacement)).toEqual(['in', 'out']);
+  await f.caughtUp(subject);
+  await f.caughtUp(target);
+  const query = new URLSearchParams({ property, context: suppressed.id });
+  const restoredForward = await request('GET', `/v1/subjects/${subject}/relations?${query}`);
+  const restoredInverse = await request('GET', `/v1/subjects/${target}/links?${query}`);
+  expect(restoredForward.relations).toEqual([]);
+  expect(restoredInverse.links.filter((row: { subject: string }) => row.subject === subject)).toEqual([]);
 }, 60_000);

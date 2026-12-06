@@ -5,9 +5,13 @@ import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
-import { fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
+import { candidateSources, fencedIds, fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
 import { runSemanticCopyCommand } from './erasure-producer.ts';
-import { privateLinks, refreshStatementReaderAuthorization } from './statement-disclosure.ts';
+import {
+  privateLinks,
+  refreshStatementReaderAuthorization,
+  withPublicStatementReader,
+} from './statement-disclosure.ts';
 import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
 import { readWorkReleaseCards, workReleaseCardLimit, type WorkReleaseCards } from './work-release-cards.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
@@ -20,8 +24,8 @@ import { readRelated } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import { holderFacts, labelOrderKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
-import { contextLinkChanges, linkChanges } from './link-changes.ts';
-import { slotView } from './slots.ts';
+import { contextLinkChanges, contextRelationMembership, linkChanges } from './link-changes.ts';
+import { hiddenCandidateKeys, slotView } from './slots.ts';
 import { readContextDefaults, readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
 import {
   readSubjectSummaries,
@@ -35,6 +39,7 @@ import { withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { runCommand } from '../command/command.ts';
 import { partitionReadClients, withConnection } from '../database/pool.ts';
+import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { projectBatch, type Envelope } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
 import { readAuthorizedSubjectIdentity } from './eligibility.ts';
@@ -75,8 +80,11 @@ import {
   relationPublicationTargets,
   stepRelationPublication,
   type RelationPublicationSource,
+  type RelationRepairPage,
   type RepairProjectedRelation,
 } from './relation-publication.ts';
+import readRepairContexts from './read-relation-repair-contexts.sql';
+import readRepairCandidates from './read-relation-repair-candidates.sql';
 import { pendingMergeSources, waitForSubjectLinks } from './link-freshness.ts';
 export { waitForSubjectLinks } from './link-freshness.ts';
 import readVisibility from './read-visibility.sql';
@@ -877,6 +885,70 @@ export async function applyRelationProjection(
   await applyChanges(pool, newestChanges(envelopes), publication);
 }
 
+type RepairChange = RelationPublicationSource['changes'][number];
+
+function repairEnvelope(envelope: Envelope, changes: RepairChange[]): Envelope {
+  const event = envelope.events.find(isRelationPublicationEvent)!;
+  return { ...envelope, events: [{ ...event, data: { ...(event.data as LinksChanged), changes } }] };
+}
+
+/** Compare full mirror keys. A qualifying outward row keeps the original target address. */
+async function unappliedRelationChanges(
+  client: PoolClient,
+  source: RelationPublicationSource,
+  terminals: ReadonlyMap<string, string>,
+  changes: readonly RepairChange[],
+): Promise<RepairChange[]> {
+  const probes: { key: ReceiverMemberKey; change: RepairChange }[] = [];
+  for (const change of changes) {
+    const common = {
+      context: change.context_id ?? GLOBAL_CONTEXT,
+      property: change.property,
+      statement: change.statement,
+      filter: change.filter_value ?? NIL_UUID,
+    };
+    if (change.project_outbound)
+      probes.push({
+        key: {
+          ...common,
+          route: routeOf(source.subject)!,
+          subject: source.subject,
+          inbound: false,
+          slot: source.slot,
+          opposite: change.target ?? NIL_UUID,
+        },
+        change,
+      });
+    if (change.target) {
+      const terminal = terminals.get(change.target)!;
+      probes.push({
+        key: { ...common, route: routeOf(terminal)!, subject: terminal, inbound: true, opposite: source.subject },
+        change,
+      });
+    }
+  }
+  const unapplied = new Set<RepairChange>();
+  const securityRevision = BigInt(source.securityRevision);
+  for (let offset = 0; offset < probes.length; offset += 100) {
+    const page = probes.slice(offset, offset + 100);
+    const received = await relationReceiverMemberships(
+      client,
+      page.map(({ key }) => key),
+    );
+    for (const [index, { key, change }] of page.entries()) {
+      const member = received[index];
+      const matches = change.present
+        ? member !== undefined &&
+          member.suppressed === (change.suppressed ?? false) &&
+          (key.context !== GLOBAL_CONTEXT ||
+            (member.revision === source.revision && member.securityRevision === securityRevision))
+        : member === undefined;
+      if (!matches) unapplied.add(change);
+    }
+  }
+  return [...unapplied];
+}
+
 /** Apply one isolated Global cut and observe its actual membership on both receiving homes. */
 async function applyGlobalRelationCut(
   pool: Pool,
@@ -884,65 +956,117 @@ async function applyGlobalRelationCut(
   source: RelationPublicationSource,
   attempt: RelationPublication,
 ): Promise<boolean> {
-  const event = envelope.events.find(isRelationPublicationEvent)!;
-  await applyRelationProjection(
-    pool,
-    [{ ...envelope, events: [{ ...event, data: { ...(event.data as LinksChanged), changes: source.changes } }] }],
-    attempt,
-  );
+  await applyRelationProjection(pool, [repairEnvelope(envelope, source.changes)], attempt);
   return withReadTransaction(pool, async (client) => {
     const terminals = await relationPublicationTargets(client, source);
-    const probes: { key: ReceiverMemberKey; present: boolean }[] = [];
-    for (const edge of source.changes) {
-      const common = { property: edge.property, statement: edge.statement, filter: edge.filter_value ?? NIL_UUID };
-      if (edge.project_outbound)
-        probes.push({
-          key: {
-            ...common,
-            route: routeOf(source.subject)!,
-            subject: source.subject,
-            inbound: false,
-            slot: source.slot,
-            opposite: edge.target ?? NIL_UUID,
-          },
-          present: edge.present,
-        });
-      if (edge.target) {
-        const terminal = terminals.get(edge.target)!;
-        probes.push({
-          key: {
-            ...common,
-            route: routeOf(terminal)!,
-            subject: terminal,
-            inbound: true,
-            opposite: source.subject,
-          },
-          present: edge.present,
-        });
-      }
-    }
-    for (let offset = 0; offset < probes.length; offset += 100) {
-      const page = probes.slice(offset, offset + 100);
-      const received = await relationReceiverMemberships(
-        client,
-        GLOBAL_CONTEXT,
-        page.map(({ key }) => key),
-      );
-      for (const [index, { present }] of page.entries()) {
-        const member = received[index];
-        if (
-          present
-            ? !member ||
-              member.suppressed ||
-              member.revision !== source.revision ||
-              member.securityRevision !== BigInt(source.securityRevision)
-            : member !== undefined
-        )
-          return false;
-      }
-    }
-    return true;
+    return (await unappliedRelationChanges(client, source, terminals, source.changes)).length === 0;
   });
+}
+
+async function currentRelationRepairSources(
+  client: PoolClient,
+  routeKey: Uint8Array,
+  source: RelationPublicationSource,
+  candidates: readonly string[],
+) {
+  const route = routeOf(source.subject)!;
+  const { partition } = await partitionReadClientObservation(client, partitionOf(route));
+  if (partition.writeState !== 'active') return false;
+  for (let offset = 0; offset < candidates.length; offset += 100) {
+    const page = candidates.slice(offset, offset + 100);
+    const live = await readRepairCandidates.run(client, {
+      route,
+      subject_id: source.subject,
+      slot_id: source.slot,
+      candidates: page,
+    });
+    if (live.length !== page.length) return false;
+    const keys = page.map((candidate_id) => ({
+      route,
+      subject_id: source.subject,
+      slot_id: source.slot,
+      candidate_id,
+    }));
+    if ((await withPublicStatementReader(() => hiddenCandidateKeys(client, keys))).size) return false;
+    const sources = await candidateSources(client, keys);
+    if (keys.some(({ subject_id, candidate_id }) => !sources.has(`${subject_id}\n${candidate_id}`))) return false;
+    const proofs = page.map((id) => ({ id, source: sources.get(`${source.subject}\n${id}`) ?? null }));
+    if ((await fencedIds(client, routeKey, proofs, true)).size) return false;
+  }
+  return true;
+}
+
+/** Freeze choices from retained Context policy and reconcile both mirrors against the parked Global cut. */
+export function contextRelationRepair(pool: Pool, routeKey: Uint8Array): RepairProjectedRelation {
+  async function readUnapplied(source: RelationPublicationSource, page: RelationRepairPage) {
+    return withReadTransaction(pool, async (client) => {
+      const candidates = [...new Set(source.changes.map(({ statement }) => statement))];
+      if (!(await currentRelationRepairSources(client, routeKey, source, candidates))) return;
+      const terminals = await relationPublicationTargets(client, source);
+      const overlay = page.contexts.flatMap(({ context, membership }) =>
+        source.changes.map((change, index) => ({
+          ...change,
+          context_id: context,
+          present: membership[index] !== 'A',
+          suppressed: membership[index] === 'S',
+        })),
+      );
+      const unapplied = await unappliedRelationChanges(client, source, terminals, [...source.changes, ...overlay]);
+      if (unapplied.some(({ context_id }) => context_id === undefined || context_id === GLOBAL_CONTEXT)) return;
+      return unapplied;
+    });
+  }
+  return {
+    plan: (source, afterContext) =>
+      withReadTransaction(pool, async (client) => {
+        const route = routeOf(source.subject)!;
+        const candidates = [...new Set(source.changes.map(({ statement }) => statement))];
+        const { partition } = await partitionReadClientObservation(client, partitionOf(route));
+        if (partition.writeState !== 'active') return;
+        const contexts = await readRepairContexts.run(client, {
+          route,
+          subject_id: source.subject,
+          slot_id: source.slot,
+          property: source.changes[0]!.property,
+          after: afterContext ?? NIL_UUID,
+          candidates,
+          page_size: Math.max(1, Math.min(64, Math.floor(64 / source.changes.length))),
+        });
+        if (!contexts.length) return null;
+        const page: RelationRepairPage = { through: contexts.at(-1)!.context_id!, contexts: [] };
+        for (const row of contexts) {
+          if (row.state === 'unavailable') return;
+          if (row.state !== 'retained') continue;
+          const replacement = new Set(
+            ((row.selection ?? []) as { candidate: string; rank: string }[])
+              .filter(({ rank }) => rank === 'normal' || rank === 'preferred')
+              .map(({ candidate }) => candidate),
+          );
+          const rejected = new Set(row.rejected ?? []);
+          const suppressed = row.mode === 'suppress' || (row.mode === null && row.default_suppressed);
+          const context = row.context_id!;
+          const membership = source.changes
+            .map((change) => {
+              const selected =
+                row.mode === 'replace'
+                  ? replacement.has(change.statement)
+                  : change.present && !suppressed && !rejected.has(change.statement);
+              const desired = contextRelationMembership(change, context, change.present, selected);
+              return !desired.present ? 'A' : desired.suppressed ? 'S' : 'P';
+            })
+            .join('');
+          page.contexts.push({ context, membership });
+        }
+        return page;
+      }),
+    async apply(envelope, source, attempt, page) {
+      if (!page.contexts.length) return true;
+      const missing = await readUnapplied(source, page);
+      if (!missing || !missing.length) return missing !== undefined;
+      await applyRelationProjection(pool, [repairEnvelope(envelope, missing)], attempt);
+      return (await readUnapplied(source, page))?.length === 0;
+    },
+  };
 }
 
 async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {

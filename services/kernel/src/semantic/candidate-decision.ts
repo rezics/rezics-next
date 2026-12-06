@@ -131,13 +131,17 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
       const global = release
         ? (await slotView(tx, options.subject, candidate.property, GLOBAL_CONTEXT, {}, candidate.slot_id)).facts
         : [];
-      if (release && options.context !== GLOBAL_CONTEXT)
-        await registerRelationContext.run(tx, {
-          route,
-          subject_id: options.subject,
-          slot_id: candidate.slot_id,
-          context_id: options.context,
-        });
+      const registered =
+        release !== null &&
+        options.context !== GLOBAL_CONTEXT &&
+        Boolean(
+          await registerRelationContext.run(tx, {
+            route,
+            subject_id: options.subject,
+            slot_id: candidate.slot_id,
+            context_id: options.context,
+          }),
+        );
       await expandSlot(tx, options.subject, candidate.property, transactionId, candidate.slot_id, candidate.relation);
       if (options.decision === 'reject') {
         const adoption = await latestAdoption(
@@ -201,7 +205,15 @@ export async function decideCandidate(pool: Pool, options: CandidateDecisionOpti
           const changes =
             options.context === GLOBAL_CONTEXT
               ? linkChanges(before, after, dataTypes, metadata)
-              : contextLinkChanges(global, before, after, dataTypes, metadata, options.context);
+              : contextLinkChanges(
+                  registered ? [] : global,
+                  registered ? [] : before,
+                  after,
+                  dataTypes,
+                  metadata,
+                  options.context,
+                  global,
+                );
           linkEvents.push(...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes));
         }
         await sealSemanticRecordSourceSet(tx, sourceSet);

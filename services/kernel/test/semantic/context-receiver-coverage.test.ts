@@ -187,7 +187,12 @@ test('community ordered reads withhold armed ranges until the current receiver s
     { ...missingMirror, ...member, inbound: true, opposite: work },
   ] as const;
   const memberships = (field: string) =>
-    withReadTransaction(f.pool, (tx) => relationReceiverMemberships(tx, field, keys));
+    withReadTransaction(f.pool, (tx) =>
+      relationReceiverMemberships(
+        tx,
+        keys.map((key) => ({ ...key, context: field })),
+      ),
+    );
   const globalMember = {
     suppressed: false,
     revision: data.revision,

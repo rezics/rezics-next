@@ -19,6 +19,7 @@ export type RelationRange = {
 export type ReceiverRange = RelationRange & { property: string };
 export type RelationPublication = { id: string; generation: number };
 export type ReceiverMemberKey = Omit<ReceiverRange, 'inbound'> & {
+  context: string;
   statement: string;
   filter: string;
   opposite: string;
@@ -87,17 +88,13 @@ export async function requireCurrentRelationReceiver(
 }
 
 /** Read the exact memberships on both receiving homes within the caller's native snapshot. */
-export async function relationReceiverMemberships(
-  client: PoolClient,
-  context: string,
-  keys: readonly ReceiverMemberKey[],
-) {
+export async function relationReceiverMemberships(client: PoolClient, keys: readonly ReceiverMemberKey[]) {
   if (keys.length > 100) throw new RangeError('Relation membership reads require a bounded page');
   if (!keys.length) return [];
   await partitionReadClients(client, [...new Set(keys.map(({ route }) => partitionOf(route)))]);
   const rows = await readReceiverMembership.run(client, {
-    context_id: context,
     keys: keys.map((key) => ({
+      context_id: key.context,
       route: key.route,
       subject_id: key.subject,
       inbound: key.inbound,
@@ -127,13 +124,13 @@ export async function relationReceiverMemberships(
 }
 
 /** Use the same snapshot for coverage and the ordered seek. Null property means every property on this anchor. */
-export async function pendingRelationRanges(client: PoolClient, ranges: readonly RelationRange[]) {
+export async function pendingRelationRanges(client: Pick<PoolClient, 'query'>, ranges: readonly RelationRange[]) {
   if (!ranges.length) return [];
   return readPendingReceiver.run(client, { scopes: nativeRanges(ranges) });
 }
 
 export async function requireRelationRanges(
-  client: PoolClient,
+  client: Pick<PoolClient, 'query'>,
   ranges: readonly RelationRange[],
   identity: 'subject' | 'merged-member' = 'subject',
 ) {

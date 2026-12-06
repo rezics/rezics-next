@@ -587,6 +587,28 @@ choice preserved suppression on both. If Source is withdrawn after planning, ret
 outstanding delivery with the withdrawal receipts while the receivers remain held.
 [Overlapping membership version probe](../../../.temp/neon-performance-audit/side-effects-wave-3/context-relay/cut-versions.log)
 
+The worker now freezes the pending page on the originating publication. The page stores each
+Context's desired presence and suppression in dirty-key order. Both mirrors must match before
+the origin can clear that page and advance its cursor. Already-matching tuples need no upsert.
+One receiving lookup carries up to 100 exact probes across the Global cut and several Contexts.
+An empty authoritative registry page records exhaustion. A second planner cannot replace
+choices at the same cursor or settle the generation with a page outstanding.
+
+The worker reads active and restorable Context policy in its native snapshot, including a retained
+default when the Context has no local adoption. The probe distinguishes a moved home from a
+Context absent at its active home. It seeks 64 indexed registry entries with 4,097 registered
+keys. The first Context registration materializes its existing default and selected differences
+at the registering command's own revision. That also supplies the overlay for a registration
+that lands after an earlier repair passed its cursor.
+[Registry and repair cursor controls](../../../.temp/neon-performance-audit/side-effects-wave-3/context-page/native-sql.log)
+
+Mounted run `mxchjaka-53a8ae8a` passed 13 tests and 416 assertions. It interrupted repair
+after the outward commit, withheld the inward replay during a candidate deletion, and resumed
+the original fixed page after restoration. A deleted default-suppress Context also received
+the repair and had correct public pages after restoration. The foreground command still
+walked two registry pages at 74 registrations.
+[Mounted repair and restoration evidence](../../../.temp/neon-performance-audit/side-effects-wave-3/context-page/native-page-exact.log)
+
 The receiving read observes both homes in one native snapshot. It addresses the full mirror
 key, including the Context, statement and qualifier filter, and returns the live membership's
 own revision and suppression. The absence of a live row proves the observed membership is absent.

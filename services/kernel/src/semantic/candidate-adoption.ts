@@ -158,13 +158,17 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           ? beforeFacts
           : (await slotView(tx, options.subject, options.property, GLOBAL_CONTEXT, {}, slot)).facts;
       const identity = await holderFacts(tx, options.subject, options.release.release);
-      if (relation && options.context !== GLOBAL_CONTEXT)
-        await registerRelationContext.run(tx, {
-          route,
-          subject_id: options.subject,
-          slot_id: slot,
-          context_id: options.context,
-        });
+      const registered =
+        relation &&
+        options.context !== GLOBAL_CONTEXT &&
+        Boolean(
+          await registerRelationContext.run(tx, {
+            route,
+            subject_id: options.subject,
+            slot_id: slot,
+            context_id: options.context,
+          }),
+        );
       await expandSlot(tx, options.subject, options.property, transactionId, slot, relation);
       const revision = subject.revision + 1;
       const selection = options.selection as Adoption['selection'];
@@ -279,7 +283,15 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           const changes =
             options.context === GLOBAL_CONTEXT
               ? linkChanges(beforeFacts, afterFacts, dataTypes, metadata)
-              : contextLinkChanges(globalFacts, beforeFacts, afterFacts, dataTypes, metadata, options.context);
+              : contextLinkChanges(
+                  registered ? [] : globalFacts,
+                  registered ? [] : beforeFacts,
+                  afterFacts,
+                  dataTypes,
+                  metadata,
+                  options.context,
+                  globalFacts,
+                );
           let contextRepair: RelationRepairMarker | undefined;
           if (relation && options.context === GLOBAL_CONTEXT && state.expanded && changes.length) {
             const edges = changedGlobalRelationEdges(beforeFacts, afterFacts, dataTypes, metadata);

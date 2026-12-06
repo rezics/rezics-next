@@ -17,6 +17,7 @@ import {
 import ackDelivery from './ack-relation-publication-delivery.sql';
 import advancePublication from './advance-relation-publication.sql';
 import checkpointPublication from './checkpoint-relation-publication.sql';
+import planRepair from './plan-relation-publication-repair.sql';
 import planPublication from './plan-relation-publication.sql';
 import readDelivery from './read-relation-publication-delivery.sql';
 import readNextPublication from './read-next-relation-publication.sql';
@@ -29,12 +30,20 @@ export type RelationPublicationAttempt = Readonly<PublicationOrigin & { id: stri
 type PublicationTransition = 'armed' | 'projected' | 'settling' | 'retiring' | 'abandoned' | 'complete';
 type RelationSourceEvent = Static<(typeof SEMANTIC_EVENTS)[typeof LINKS_CHANGED]>;
 export type RelationPublicationSource = NonNullable<ReturnType<typeof relationPublicationSource>>;
-export type RepairProjectedRelation = (
-  envelope: Envelope,
-  source: RelationPublicationSource,
-  attempt: RelationPublicationAttempt,
-  afterContext: string | null,
-) => Promise<boolean>;
+export type RelationRepairPage = {
+  through: string;
+  /** One mode per ordered dirty key. A means absent, P positive and S suppressed. */
+  contexts: { context: string; membership: string }[];
+};
+export type RepairProjectedRelation = {
+  plan(source: RelationPublicationSource, afterContext: string | null): Promise<RelationRepairPage | null | undefined>;
+  apply(
+    envelope: Envelope,
+    source: RelationPublicationSource,
+    attempt: RelationPublicationAttempt,
+    page: RelationRepairPage,
+  ): Promise<boolean>;
+};
 
 export function isRelationPublicationEvent(event: Envelope['events'][number]): boolean {
   return event.type === LINKS_CHANGED && (event.data as RelationSourceEvent).context_repair !== undefined;
@@ -235,13 +244,14 @@ export async function stepRelationPublication(
     id: work.publication_id,
     generation: work.generation,
   };
-  const transition = async (action: PublicationTransition) =>
+  const commit = async (write: (tx: CommandTransaction) => Promise<boolean>) =>
     (
       await runCommand(pool, { partition: attempt.partition }, async (tx) => {
-        if (!(await advanceRelationPublication(tx, attempt, action))) return noEffect(false);
+        if (!(await write(tx))) return noEffect(false);
         return { value: true, events: [publicationProgress(attempt)] };
       })
     ).value;
+  const transition = (action: PublicationTransition) => commit((tx) => advanceRelationPublication(tx, attempt, action));
   // Finishing native deliveries only needs the exact receiving plan, even if History removed the original payload.
   if (work.phase === 'retiring' || work.phase === 'settling') {
     if ((await deliverRelationPublicationPage(pool, attempt, 'settle')) !== 'idle') return false;
@@ -262,9 +272,22 @@ export async function stepRelationPublication(
       case 'armed':
         if (await project(source, attempt)) await transition('projected');
         break;
-      case 'projected':
-        if (await repair(envelope, source, attempt, work.after_context)) await transition('settling');
+      case 'projected': {
+        if (work.repair_exhausted) {
+          await transition('settling');
+          break;
+        }
+        if (!work.repair_page) {
+          const page = await repair.plan(source, work.after_context);
+          if (page !== undefined)
+            await commit((tx) => planRelationRepairPage(tx, attempt, work.after_context, page, source.changes.length));
+          break;
+        }
+        const page = work.repair_page as RelationRepairPage;
+        if (await repair.apply(envelope, source, attempt, page))
+          await commit((tx) => checkpointRelationPublication(tx, attempt, work.after_context, page.through));
         break;
+      }
     }
   } catch (error) {
     if (!(error instanceof RelationReceiverStaleError)) throw error;
@@ -274,6 +297,27 @@ export async function stepRelationPublication(
     if (latest?.generation === work.generation && latest.phase === work.phase) throw error;
   }
   return false;
+}
+
+/** Freeze the chosen memberships before dispatch. A null plan proves the registry is exhausted. */
+export async function planRelationRepairPage(
+  tx: CommandTransaction,
+  attempt: RelationPublicationAttempt,
+  previous: string | null,
+  page: RelationRepairPage | null,
+  dirtyKeys: number,
+): Promise<boolean> {
+  requirePublicationHome(tx, attempt);
+  if (page) {
+    let last = previous ?? '';
+    if (page.contexts.length > 64) throw new RangeError('Relation repair pages accept at most 64 Contexts');
+    for (const { context, membership } of page.contexts) {
+      if (context <= last || context > page.through || membership.length !== dirtyKeys || !/^[APS]+$/.test(membership))
+        throw new TypeError('Invalid relation repair page');
+      last = context;
+    }
+  }
+  return (await planRepair.run(tx, { ...attemptInput(attempt), previous, page })).length > 0;
 }
 
 async function planRelationPublication(
@@ -332,10 +376,13 @@ export async function deliverRelationPublicationPage(
   const input = attemptInput(attempt);
   const delivery = await readDelivery.run(pool, { ...input, settle });
   if (!delivery) return 'idle';
+  const { page, receiver_partition: receiverPartition } = delivery;
+  if (page === null || receiverPartition === null || !Array.isArray(delivery.ranges))
+    throw new Error('Invalid relation publication delivery');
   const publication = { id: attempt.id, generation: attempt.generation };
   const progress = publicationProgress(attempt);
   const ranges = delivery.ranges as ReceiverRange[];
-  const received = await runCommand(pool, { partition: delivery.receiver_partition }, async (tx) => {
+  const received = await runCommand(pool, { partition: receiverPartition }, async (tx) => {
     if (settle) {
       if (!(await settleRelationReceiver(tx, publication, ranges))) {
         throw new Error('The receiving scope could not settle this publication generation');
@@ -356,7 +403,7 @@ export async function deliverRelationPublicationPage(
     const ack = await ackDelivery.run(tx, {
       ...input,
       settle,
-      page: delivery.page,
+      page,
       receiver_partition: received.partition,
       receipt,
     });
