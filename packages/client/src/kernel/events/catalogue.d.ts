@@ -959,6 +959,9 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.community.publication-subject-candidate.projected.v1': Type.TObject<{
         subjectId: Type.TString;
     }>;
+    readonly 'com.rezics.community.subject-realms.configured.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
     readonly 'com.rezics.community.publication-intent.opened.v1': Type.TObject<{
         intentId: Type.TString;
     }>;
@@ -1258,6 +1261,8 @@ export declare function EVENT_TYPES(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
@@ -1268,6 +1273,8 @@ export declare function EVENT_TYPES(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
@@ -1278,6 +1285,8 @@ export declare function EVENT_TYPES(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
@@ -1288,6 +1297,8 @@ export declare function EVENT_TYPES(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;

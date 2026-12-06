@@ -260,6 +260,9 @@ export declare function COMMUNITY_EVENTS(): {
     readonly 'com.rezics.community.publication-subject-candidate.projected.v1': Type.TObject<{
         subjectId: Type.TString;
     }>;
+    readonly 'com.rezics.community.subject-realms.configured.v1': Type.TObject<{
+        subjectId: Type.TString;
+    }>;
     readonly 'com.rezics.community.publication-intent.opened.v1': Type.TObject<{
         intentId: Type.TString;
     }>;

@@ -160,6 +160,8 @@ type Row = {
     sha256: Buffer | null;
     realm_id: string | null;
     publication_place_id?: string | null;
+    question?: boolean | null;
+    published_at?: string | null;
     deleted_at: Date | null;
     restorable: boolean;
     decision_id: string | null;

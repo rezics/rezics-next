@@ -33,6 +33,8 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
         kind: 'discussion' | 'review';
+        question?: true;
+        publishedAt?: string;
         title: string | null;
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
@@ -462,6 +464,8 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
             route: import("./model.ts").Route;
             authorId: import("./model.ts").ContentId;
             kind: 'discussion' | 'review';
+            question?: true;
+            publishedAt?: string;
             title: string | null;
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];

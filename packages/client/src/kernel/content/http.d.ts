@@ -13209,6 +13209,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                     body: {
                         placeId: string;
                         kind?: "discussion" | "review";
+                        question?: true;
                         subjectId?: string;
                         subjectIds?: string[];
                         title: string;
@@ -13250,6 +13251,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 route: import("./model.ts").Route;
                                 authorId: import("./model.ts").ContentId;
                                 kind: 'discussion' | 'review';
+                                question?: true;
+                                publishedAt?: string;
                                 title: string | null;
                                 placeId: import("./model.ts").ContentId;
                                 visibility: import("./model.ts").Visibility;
@@ -13268,6 +13271,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 route: import("./model.ts").Route;
                                 authorId: import("./model.ts").ContentId;
                                 kind: 'discussion' | 'review';
+                                question?: true;
+                                publishedAt?: string;
                                 title: string | null;
                                 licence: string;
                                 subjectIds: readonly import("./model.ts").ContentId[];
@@ -13447,6 +13452,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         route: import("./model.ts").Route;
                                         authorId: import("./model.ts").ContentId;
                                         kind: 'discussion' | 'review';
+                                        question?: true;
+                                        publishedAt?: string;
                                         title: string | null;
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
@@ -13466,6 +13473,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         route: import("./model.ts").Route;
                                         authorId: import("./model.ts").ContentId;
                                         kind: 'discussion' | 'review';
+                                        question?: true;
+                                        publishedAt?: string;
                                         title: string | null;
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
@@ -13652,6 +13661,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
                                     kind: 'discussion' | 'review';
+                                    question?: true;
+                                    publishedAt?: string;
                                     title: string | null;
                                     licence: string;
                                     subjectIds: readonly import("./model.ts").ContentId[];
@@ -14274,6 +14285,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         route: import("./model.ts").Route;
                                         authorId: import("./model.ts").ContentId;
                                         kind: 'discussion' | 'review';
+                                        question?: true;
+                                        publishedAt?: string;
                                         title: string | null;
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
@@ -15883,6 +15896,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         route: import("./model.ts").Route;
                                         authorId: import("./model.ts").ContentId;
                                         kind: 'discussion' | 'review';
+                                        question?: true;
+                                        publishedAt?: string;
                                         title: string | null;
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
@@ -15915,6 +15930,8 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         route: import("./model.ts").Route;
                                         authorId: import("./model.ts").ContentId;
                                         kind: 'discussion' | 'review';
+                                        question?: true;
+                                        publishedAt?: string;
                                         title: string | null;
                                         licence: string;
                                         subjectIds: readonly import("./model.ts").ContentId[];
@@ -16723,6 +16740,139 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                         };
                                         kind: "discussion" | "review";
                                     };
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: 'validation';
+                                    code: 'validation';
+                                    title: 'Validation Error';
+                                    status: 422;
+                                    detail?: string;
+                                    on: string;
+                                    found?: unknown;
+                                    property?: string;
+                                    expected?: unknown;
+                                    errors?: {
+                                        message?: string;
+                                        [key: string]: unknown;
+                                    }[];
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
+                    };
+                };
+            };
+        };
+    } & {
+        v1: {
+            subjects: {
+                ":id": {
+                    community: {
+                        get: {
+                            body: unknown;
+                            params: {
+                                id: string;
+                            };
+                            query: {
+                                kind?: "all" | "discussion" | "question" | "quotation" | "review";
+                                cursor?: string;
+                                limit?: string;
+                            };
+                            headers: unknown;
+                            response: {
+                                200: {
+                                    entries: ({
+                                        kind: "discussion" | "question" | "review";
+                                        publishedAt: string;
+                                        context: {
+                                            subject: {
+                                                id: string;
+                                                label: {
+                                                    value: string;
+                                                    language: string;
+                                                } | null;
+                                                source: {
+                                                    partition: number;
+                                                    epoch: number;
+                                                    position: string;
+                                                };
+                                            };
+                                            place: {
+                                                kind: "global";
+                                                id: string;
+                                            } | {
+                                                kind: "realm";
+                                                id: string;
+                                                title: string;
+                                                spaceId: string;
+                                                headRevisionId: string;
+                                            };
+                                            kind: "discussion" | "review";
+                                        };
+                                        thread: import("./subject-threads-cards.ts").SubjectThreadCardEntry;
+                                    } | {
+                                        kind: "quotation";
+                                        id: string;
+                                        label: string | null;
+                                        publishedAt: string;
+                                    })[];
+                                    entry: import("./subject-entry.ts").SubjectThreadEntry;
+                                    next: string | null;
                                 };
                                 400: Response | {
                                     type: unknown;

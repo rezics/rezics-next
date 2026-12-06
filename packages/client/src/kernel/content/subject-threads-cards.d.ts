@@ -1,5 +1,5 @@
 import type { FeedAuthor, FeedReactionCounts } from './feed-contract.ts';
-import type { AnchoredPosition, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
+import type { Anchored, AnchoredPosition, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
 import { type DocumentImagePresentation } from './media-presentation.ts';
 import type { MediaDependencies } from './media.ts';
 import { type ReadingPageDependencies, type SelectedReadingCardBatchResult } from './reading-page.ts';
@@ -91,5 +91,8 @@ export type SubjectThreadCardProjection = Readonly<{
     reactionsAsOf: ReactionCountFreshness | null;
 }>;
 /** Adds bounded card fields around Subject's selected native threads and retains every final source check. */
-export declare function projectSubjectThreadCards(dependencies: SubjectThreadCardDependencies, subjectId: string, placeId: string, selected: readonly ThreadView[], context: ReadContext, activitySnapshot: SubjectThreadConversationActivity, finalDisclosure: () => Promise<void>): Promise<SubjectThreadCardProjection>;
+export declare function projectSubjectThreadCards(dependencies: SubjectThreadCardDependencies, scope: Readonly<{
+    subjectId?: string;
+    observeThreads(ids: readonly string[], current: ReadContext): Promise<readonly Anchored<ThreadView | null>[]>;
+}>, selected: readonly ThreadView[], context: ReadContext, activitySnapshot: SubjectThreadConversationActivity, finalDisclosure: () => Promise<void>): Promise<SubjectThreadCardProjection>;
 export {};

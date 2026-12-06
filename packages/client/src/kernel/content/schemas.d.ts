@@ -198,6 +198,8 @@ export declare function ThreadViewSchema(): import("typebox").TUnsafe<Omit<Reado
     route: import("./model.ts").Route;
     authorId: import("./model.ts").ContentId;
     kind: 'discussion' | 'review';
+    question?: true;
+    publishedAt?: string;
     title: string | null;
     licence: string;
     subjectIds: readonly import("./model.ts").ContentId[];
@@ -239,6 +241,7 @@ export declare function BoardViewSchema(): import("typebox").TUnsafe<Readonly<{
 export declare function ThreadInputSchema(): import("typebox").TObject<{
     placeId: import("typebox").TString;
     kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>>;
+    question: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     subjectId: import("typebox").TOptional<import("typebox").TString>;
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     title: import("typebox").TString;
@@ -327,6 +330,8 @@ export declare function ThreadResponseSchema(): import("typebox").TObject<{
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
         kind: 'discussion' | 'review';
+        question?: true;
+        publishedAt?: string;
         title: string | null;
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
@@ -1937,6 +1942,8 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
         kind: 'discussion' | 'review';
+        question?: true;
+        publishedAt?: string;
         title: string | null;
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
@@ -1957,6 +1964,8 @@ export declare function BoardThreadsResponseSchema(): import("typebox").TObject<
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
         kind: 'discussion' | 'review';
+        question?: true;
+        publishedAt?: string;
         title: string | null;
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
@@ -1985,6 +1994,8 @@ export declare function BoardOpeningCardSchema(): import("typebox").TObject<{
         route: import("./model.ts").Route;
         authorId: import("./model.ts").ContentId;
         kind: 'discussion' | 'review';
+        question?: true;
+        publishedAt?: string;
         title: string | null;
         licence: string;
         subjectIds: readonly import("./model.ts").ContentId[];
@@ -2197,6 +2208,8 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             route: import("./model.ts").Route;
             authorId: import("./model.ts").ContentId;
             kind: 'discussion' | 'review';
+            question?: true;
+            publishedAt?: string;
             title: string | null;
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];
@@ -2390,6 +2403,8 @@ export declare function BoardPageResponseSchema(): import("typebox").TObject<{
             route: import("./model.ts").Route;
             authorId: import("./model.ts").ContentId;
             kind: 'discussion' | 'review';
+            question?: true;
+            publishedAt?: string;
             title: string | null;
             licence: string;
             subjectIds: readonly import("./model.ts").ContentId[];
@@ -2795,6 +2810,50 @@ export declare function SubjectThreadsResponseSchema(): import("typebox").TObjec
         }>]>;
         kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
     }>;
+}>;
+export declare const SubjectCommunityQuerySchema: import("typebox").TObject<{
+    kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">, import("typebox").TLiteral<"question">]>, import("typebox").TLiteral<"quotation">]>>;
+    cursor: import("typebox").TOptional<import("typebox").TString>;
+    limit: import("typebox").TOptional<import("typebox").TString>;
+}>;
+export declare function SubjectCommunityResponseSchema(): import("typebox").TObject<{
+    entries: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">, import("typebox").TLiteral<"question">]>;
+        publishedAt: import("typebox").TString;
+        context: import("typebox").TObject<{
+            subject: import("typebox").TObject<{
+                id: import("typebox").TString;
+                label: import("typebox").TUnion<[import("typebox").TObject<{
+                    value: import("typebox").TString;
+                    language: import("typebox").TString;
+                }>, import("typebox").TNull]>;
+                source: import("typebox").TObject<{
+                    partition: import("typebox").TInteger;
+                    epoch: import("typebox").TInteger;
+                    position: import("typebox").TString;
+                }>;
+            }>;
+            place: import("typebox").TUnion<[import("typebox").TObject<{
+                kind: import("typebox").TLiteral<"global">;
+                id: import("typebox").TString;
+            }>, import("typebox").TObject<{
+                kind: import("typebox").TLiteral<"realm">;
+                id: import("typebox").TString;
+                title: import("typebox").TString;
+                spaceId: import("typebox").TString;
+                headRevisionId: import("typebox").TString;
+            }>]>;
+            kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
+        }>;
+        thread: import("typebox").TUnsafe<SubjectThreadCardEntry>;
+    }>, import("typebox").TObject<{
+        kind: import("typebox").TLiteral<"quotation">;
+        id: import("typebox").TString;
+        label: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+        publishedAt: import("typebox").TString;
+    }>]>>;
+    entry: import("typebox").TUnsafe<SubjectThreadEntry>;
+    next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
 }>;
 export declare const AuthorPostsQuerySchema: import("typebox").TObject<{
     realmId: import("typebox").TOptional<import("typebox").TString>;

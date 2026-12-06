@@ -279,6 +279,8 @@ export declare function contentDeclaredEvents(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
@@ -289,6 +291,8 @@ export declare function contentDeclaredEvents(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
@@ -299,6 +303,8 @@ export declare function contentDeclaredEvents(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
@@ -309,6 +315,8 @@ export declare function contentDeclaredEvents(): Readonly<{
         kind: Type.TUnion<[Type.TLiteral<"discussion">, Type.TLiteral<"review">]>;
         subjectIds: Type.TArray<Type.TString>;
         activityAt: Type.TString;
+        threadPublishedAt: Type.TOptional<Type.TString>;
+        question: Type.TOptional<Type.TLiteral<true>>;
         threadId: Type.TString;
         itemId: Type.TString;
         revisionId: Type.TString;
