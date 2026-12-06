@@ -112,6 +112,18 @@ published view. Retained relevance, mutable filters and asynchronous prepared sc
 until they have an equivalent ordered cut. The current ordinary no-text name order can repeat or skip a row on
 rename. A bounded publication limited to the front of the feed must expose its actual navigation limit.
 
+The Semantic lane of anonymous unscoped Home without a rating question uses Book, Series and Edition in
+native name, ID, kind and identity order.
+On private OpenSearch 3.10.1 two reads against one shared Point in Time returned identical first windows and
+identical continuations, with the original position for a renamed row and a missing name sorted last. The engine
+returned the same Point in Time identifier. An insert and a rename were visible to a live query only. The Point
+in Time was still readable after its nominal six-second lease and returned 404 after explicit physical retirement.
+Use an absolute application cutoff and a worker-managed physical retirement receipt. Wire the qualified lane from
+the Content Feed application and reuse current owner closure after Content enrichment. Test real raw omissions,
+mid-flight withdrawal and zero PostgreSQL page writes before adopting the path.
+[Feed entry](../../../services/kernel/src/content/application/feed.ts) ·
+[Native Discovery feed adapter](../../../services/kernel/src/search/default-discovery.ts)
+
 An explicit product alternative is a separate live browsing mode that restarts when its ordered view changes.
 This trades continuation continuity for cheaper request handling. Bind the cursor to the live view epoch and
 return a restart before any mixed-view results. Price restart frequency and repeated work under actual churn.
