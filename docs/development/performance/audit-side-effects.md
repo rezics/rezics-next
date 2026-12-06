@@ -141,6 +141,19 @@ physical generation replacement. Require matching bodies or ranks, restart or re
 net saving including witness maintenance, fallback and retries. [Public-filter native controls](../../../services/kernel/src/search/public-filter-consumer-contract.md#native-feasibility-evidence-and-conditional-growth-measurement) ·
 [Current cache dependency analysis](subject-detail-invalidation.md#bounded-source-protocol)
 
+**Custody input ownership and Source cost.** Take a synchronous owned copy of canonical data before custody
+can await native work. Preserve data validation, bigint, undefined, canonical member order and isolation from
+caller mutation. The copy avoids intermediate serialization, while persisted records still use the same encoding.
+Source charges the exact tagged UTF-8 length without allocating the encoded SQL inputs and rows.
+
+Five paired Bun measurements put the median copy time at 7.02 → 1.38 µs for an observation and 250.12 → 63.39 µs
+for a 96-row execution. The median strict byte count for 96 synthetic native rows moved from 248.23 to 159.91 µs.
+These prices cover the local copy and byte-count operations. The five codec cases passed 114 assertions.
+Approved native run `mxc5rogd-cbf1cfd2` passed four custody and Source cases covering exact prepared
+continuations, native close and rollback, and mixed population controls.
+[Byte and ownership regression](../../../services/kernel/test/search/public-filter-state-bytes.test.ts) ·
+[Paired and native receipts](../../../.temp/neon-performance-audit/side-effects-wave-1/custody-snapshot)
+
 **Home and Search continuation.** Continue coalescing adjacent compatible durable transitions and preserve a paid
 dispatch before its external effect. Home already demonstrated 1,000 to 760 or 761 serving WAL syncs in matched
 runs by grouping plan with START, dispatch with its child and seal with FINAL. To remove per-page durable writes on
