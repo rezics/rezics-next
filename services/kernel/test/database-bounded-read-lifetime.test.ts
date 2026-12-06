@@ -608,6 +608,27 @@ test.each(['received', 'missing'])(
   },
 );
 
+test('a server error arriving after lease expiry cannot add a drain waiter', async () => {
+  const response = deferred<FakeQueryResult>();
+  const dispatched = deferred<void>();
+  const backend = Object.assign(
+    new EventEmitter(),
+    fakeClient(() => {
+      dispatched.resolve();
+      return response.promise;
+    }),
+    { readyForQuery: false, getTransactionStatus: (): TransactionStatus => 'I' },
+  );
+  const pool = fakePool(async () => backend);
+  const read = withBoundedReadConnection(pool, Date.now() + 80, (client) => client.query('SELECT broken'));
+  await dispatched.promise;
+  await expect(read).rejects.toBeInstanceOf(BoundedReadDeadlineError);
+  response.reject(Object.assign(new Error('division by zero'), { code: '22012', severity: 'ERROR' }));
+  await Bun.sleep(0);
+  expect(backend.listenerCount('drain')).toBe(0);
+  expect(backend.listenerCount('end')).toBe(0);
+});
+
 test('failed manual terminal commands retain unresolved custody until expiry', async () => {
   for (const terminal of ['COMMIT', 'ROLLBACK']) {
     const serverError = Object.assign(new Error('terminal command rejected'), { code: '40001', severity: 'ERROR' });

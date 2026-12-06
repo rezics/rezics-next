@@ -244,9 +244,9 @@ export function ownsActiveRelationReleaseObserver(pool: Pool, observe: object, d
 /** A Search observation retains its caller's deadline and uncertain-connection policy on both paths. */
 export async function boundedActiveRelease(pool: Pool, deadline: number, deadlineError: () => Error) {
   const options = { deadlineError, isUncertainSettledQueryError: () => true };
-  const active = await withBoundedReadConnection(pool, deadline, (db) => cachedActiveRelease(db), options);
+  const active = await withBoundedReadConnection(pool, deadline, (db) => cachedActiveRelease(db, 'native'), options);
   if (active !== undefined) return active;
-  return withBoundedReadOnlyTransaction(pool, deadline, activeRelease, options);
+  return withBoundedReadOnlyTransaction(pool, deadline, (db) => activeRelease(db, 'native'), options);
 }
 
 type Db = Pool | CommandTransaction;

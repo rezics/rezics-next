@@ -361,7 +361,7 @@ export function withBoundedReadLifetime<T>(
         async (error: unknown) => {
           // A native rejection alone does not prove that the server finished the query.
           nativeFailed = true;
-          if (dispatched && isPostgresServerError(error)) {
+          if (dispatched && !retired && isPostgresServerError(error)) {
             if (backend.readyForQuery === false) {
               const drain = (pendingDrain ??= waitForPostgresDrain(backend));
               settled = await drain.promise;
