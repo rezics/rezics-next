@@ -959,8 +959,13 @@ async function sharePublishedBookOccurrence() {
   );
   await browserExpect(reader.getByRole('heading', { name: book.label, level: 1, exact: true })).toBeVisible();
 
+  await owner.bringToFront();
   await owner.getByRole('link', { name: 'More', exact: true }).click();
   await browserExpect(owner).toHaveURL((url) => url.searchParams.has('cursor'));
+  await pageReady(owner);
+  await browserExpect(occurrenceRow(owner, shared.id)).toBeVisible();
+  // The public shell's More actions can render before the owner session is admitted.
+  await browserExpect(owner.getByRole('button', { name: 'Add items', exact: true })).toBeEnabled();
   await openCollectionEditor(owner);
   await moveToCollectionBoundary(owner, shared, 'start');
   const reordered = await nativeMembers(collectionId, 'anonymous', LIBRARY_PAGE_LIMIT);
@@ -969,6 +974,7 @@ async function sharePublishedBookOccurrence() {
     [first.id, firstNote],
   ]);
 
+  await reader.bringToFront();
   await reader
     .getByRole('link', { name: 'Return to the source page', exact: true })
     .and(reader.locator(`a[href=${JSON.stringify(returnAddress)}]`))
