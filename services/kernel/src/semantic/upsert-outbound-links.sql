@@ -45,7 +45,8 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), changes AS MAT
   SELECT subject_id, ctx, property, filter_value, target_subject_id, statement_id, outbound_order,
     CASE WHEN write_membership THEN slot_id ELSE (saved).slot_id END AS slot_id,
     CASE WHEN write_membership THEN relation ELSE (saved).relation END AS relation,
-    CASE WHEN use_target_keys THEN order_key ELSE (saved).order_key END AS order_key,
+    CASE WHEN use_target_keys OR (write_membership AND outbound_order = 'position')
+      THEN order_key ELSE (saved).order_key END AS order_key,
     CASE WHEN use_target_keys THEN target_revision ELSE (saved).target_revision END AS target_revision,
     CASE WHEN use_target_keys THEN target_type ELSE (saved).target_type END AS target_type,
     CASE WHEN use_source_keys THEN source_type ELSE (saved).source_type END AS source_type,

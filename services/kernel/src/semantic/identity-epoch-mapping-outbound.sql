@@ -32,7 +32,7 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
   FROM input
   WHERE old.route = input.route AND old.ctid = ANY(ARRAY(
     SELECT c.old_tid FROM checked c
-    WHERE c.was_present AND c.use_target_keys
+    WHERE c.was_present AND (c.use_target_keys OR c.outbound_order = 'position')
       AND (c.old_order_key, c.old_target_subject_id) IS DISTINCT FROM (c.order_key, c.target_subject_id)
   ))
   RETURNING old.subject_id
@@ -44,7 +44,7 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
     present, suppressed, recorded_transaction_id
   )
   SELECT input.route, subject_id, ctx, property, filter_value,
-    CASE WHEN use_target_keys THEN order_key ELSE old_order_key END, target_subject_id, statement_id, slot_id,
+    CASE WHEN use_target_keys OR outbound_order = 'position' THEN order_key ELSE old_order_key END, target_subject_id, statement_id, slot_id,
     relation, CASE WHEN use_source_keys THEN source_type ELSE old_source_type END,
     CASE WHEN use_source_keys THEN source_order_key ELSE old_source_order_key END, outbound_order,
     source_revision, source_security_revision, key_revision,

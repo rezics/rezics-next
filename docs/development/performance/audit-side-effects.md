@@ -520,11 +520,6 @@ updated zero overlay rows in both directions. It emitted the same WAL. The isola
 took about 0.08 ms more inward and 0.12 ms more outward.
 [Version and cost probes](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/independent-key-receipt.md)
 
-Receiving pages share a Source-role lookup by exact holder and candidate across their Global and
-Context rows. The receiving transaction still enrolls the roles of each physical copy. An isolated
-database comparison preserved the role sets for 100 recipient positions with one lookup.
-[Source-role comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/copy-role-sql.log)
-
 The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
 historical replay would have to preserve the triggering editorial and security revisions and seek the
 local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an

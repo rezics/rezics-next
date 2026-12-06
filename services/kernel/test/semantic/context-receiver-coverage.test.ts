@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Static } from 'typebox';
-import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { runCommand } from '../../src/command/command.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { SubjectProjectionPreparingError } from '../../src/semantic/contract/subject-errors.ts';
-import { LINKS_CHANGED, LINKS_PROJECTED, SEMANTIC_EVENTS } from '../../src/semantic/events.ts';
+import { LINK_KEYS_CHANGED, LINKS_CHANGED, LINKS_PROJECTED, SEMANTIC_EVENTS } from '../../src/semantic/events.ts';
 import { applyRelationProjection, listSubjectLinks } from '../../src/semantic/links.ts';
-import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import {
   armRelationReceiver,
   relationReceiverCurrent,
@@ -204,16 +203,22 @@ test('community ordered reads withhold armed ranges until the current receiver s
   expect((await read(contextual(inverse))).links).toEqual([]);
   expect((await read(forward)).relations).toHaveLength(1);
 
-  const rename = (subject: string, label: string) =>
-    updateSubjectIdentity(f.pool, {
-      subject,
-      labels: { en: label },
-      release: { digest: bundledDigest, release: bundledRelease },
-      authorize: async () => true,
-    });
-  await rename(work, 'First holder title');
-  const holder = await rename(work, 'Latest holder title');
-  const target = await rename(person, 'Updated author label');
+  async function refreshKeys(subject: string, direction: 'holder' | 'target', revision: number) {
+    await runCommand(f.admin, { partition: partitionOf(routeOf(subject)!) }, async () => ({
+      value: null,
+      events: [
+        {
+          type: LINK_KEYS_CHANGED,
+          subject,
+          data: { subject, direction, revision, security_revision: data.security_revision, cursor: [] },
+        },
+      ],
+    }));
+  }
+  const holderRevision = data.revision + 2;
+  const targetRevision = 2;
+  await refreshKeys(work, 'holder', holderRevision);
+  await refreshKeys(person, 'target', targetRevision);
   await drain();
 
   // A delayed membership change still owns the suppression after the relay refreshes both keys.
@@ -242,8 +247,8 @@ test('community ordered reads withhold armed ranges until the current receiver s
   );
   expect(outward).toEqual({
     source_revision: data.revision + 1,
-    source_key_revision: holder.value.revision,
-    target_revision: target.value.revision,
+    source_key_revision: holderRevision,
+    target_revision: targetRevision,
     present: false,
   });
   const {
@@ -255,7 +260,7 @@ test('community ordered reads withhold armed ranges until the current receiver s
   );
   expect(inward).toEqual({
     source_revision: data.revision + 1,
-    source_key_revision: holder.value.revision,
+    source_key_revision: holderRevision,
     present: false,
   });
   await receive(settleRelationReceiver, outbound, 5);
