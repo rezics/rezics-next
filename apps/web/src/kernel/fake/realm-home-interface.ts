@@ -247,6 +247,7 @@ function recentThreads(...threads: ReadingPageResponse['thread'][]) {
     complete: true,
     threads: threads.map((thread) => ({
       thread,
+      pinned: false,
       target: { kind: 'thread' as const, id: thread.id, boardId: thread.boardId! },
       comments: discussionComments(thread.id),
       ...discussionEngagement(thread.id, false),
