@@ -403,6 +403,8 @@ export function publishBookViewAtCheckpoint<Rank = never>(
           target,
           named,
           async () => {
+            // Bound planning of the ordered coverage joins before taking the publication admission lock.
+            await client.query('SET LOCAL join_collapse_limit = 1; SET LOCAL from_collapse_limit = 1');
             const targetMatches = await discoveryPhysicalTargetMatches(search, target);
             // Capture can overlap the checkpoint read without holding up ordinary publication.
             if (targetMatches && prepareRank)

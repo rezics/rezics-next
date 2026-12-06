@@ -265,6 +265,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const pool = {
     async connect() {
       const before = { stored, storedReceipt, storedLineage, storedRanges };
+      let coveragePlanBound = false;
       return {
         release() {},
         async query(query: string | QueryConfig, params?: unknown[]) {
@@ -275,6 +276,11 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
             return { command: commitTag, rows: [] };
           }
           if (sql === 'BEGIN' || sql === 'ROLLBACK') return { command: sql, rows: [] };
+          if (sql === 'SET LOCAL join_collapse_limit = 1; SET LOCAL from_collapse_limit = 1') {
+            coveragePlanBound = true;
+            return { command: 'SET', rows: [] };
+          }
+          if (sql.startsWith('WITH input AS NOT MATERIALIZED')) expect(coveragePlanBound).toBe(true);
           if (sql.endsWith(' book_rank_reservation')) {
             rankOrder.push(sql);
             return { command: sql.split(' ', 1)[0], rows: [] };
