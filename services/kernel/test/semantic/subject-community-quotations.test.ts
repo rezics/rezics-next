@@ -12,6 +12,16 @@ test('direct work and speaker quotations appear in the native feed and honor sou
     const statement = (property: string, content: unknown) => ({
       property: { id: property },
       value: { type: 'value', content },
+      references: [
+        {
+          parts: [
+            {
+              property: { id: 'schema:url' },
+              value: { type: 'value', content: 'https://example.org/source-edition' },
+            },
+          ],
+        },
+      ],
     });
     const { subject: quotation } = await world.checked('POST', '/v1/subjects', {
       type: 'schema:Quotation',

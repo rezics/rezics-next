@@ -7,7 +7,7 @@ import { realmBoardWorld } from './realm-board-create-support.ts';
 
 const openingEvent = 'com.rezics.content.thread.created.v1';
 
-async function projectOpening(pool: Pool, threadId: string) {
+async function projectOpening(pool: Pool, postId: string) {
   const result = await pool.query<{
     id: string;
     partition_no: number;
@@ -18,7 +18,7 @@ async function projectOpening(pool: Pool, threadId: string) {
   }>(
     `SELECT id, partition_no, epoch, position::text, recorded_at, data
      FROM core.outbox WHERE subject=$1 AND type=$2 ORDER BY position DESC LIMIT 1`,
-    [threadId, openingEvent],
+    [postId, openingEvent],
   );
   const event = result.rows[0];
   if (!event) throw new Error('Missing native opening event');
@@ -28,7 +28,7 @@ async function projectOpening(pool: Pool, threadId: string) {
     source: `urn:rezics:log:${event.partition_no}.${event.epoch}`,
     sequence: event.position.padStart(19, '0'),
     type: openingEvent,
-    subject: threadId,
+    subject: postId,
     time: event.recorded_at.toISOString(),
     datacontenttype: 'application/json',
     data: event.data,
@@ -77,7 +77,7 @@ test('Subject community combines direct and configured Realm openings once and p
       placeId: realmId,
     });
     for (const contribution of [discussion, review, question, inherited])
-      await projectOpening(world.db.pool, contribution.thread.id);
+      await projectOpening(world.db.pool, contribution.thread.firstPost.id);
 
     const expected = [inherited, question, review, discussion].map((item) => item.thread.id);
     const first = await world.checked('GET', `${feed}?limit=2`, undefined, 200);
