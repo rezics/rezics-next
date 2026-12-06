@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -769,8 +770,35 @@ test('native owner export streams independent persisted facts, preserves dates, 
   await sql`UPDATE library.collection_member SET note='edited' WHERE route=${route} AND collection_id=${collection}`;
   expect(await get(firstPath)).toMatchObject({ state: 'stale', records: [], manifest: null });
 });
-test('Bangumi expiry between its header and evidence pages stales the capture', async () => {
+test.each(['between pages', 'during the evidence page'])('Bangumi expiry %s stales the capture', async (when) => {
   const capturedAt = now;
+  const expiredAt = capturedAt + 13 * 60_000;
+  const observed = new Map<PoolClient, PoolClient['query']>();
+  let captureReads = 0;
+  let generationReads = 0;
+  let clockChecks = 0;
+  const observe = (client: PoolClient) => {
+    if (observed.has(client)) return;
+    const query = client.query;
+    observed.set(client, query);
+    client.query = new Proxy(query, {
+      apply(target, receiver, args) {
+        const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
+        if (text?.includes('FROM library.library_export WHERE')) captureReads++;
+        if (text?.includes('FROM library.native_source_fence')) generationReads++;
+        const result = Reflect.apply(target, receiver, args);
+        if (text?.includes('SELECT 1 WHERE EXISTS (SELECT 1 FROM library.list_import_mal')) {
+          clockChecks++;
+          if (clockChecks === 1 && when === 'during the evidence page')
+            return Promise.resolve(result).then((response) => {
+              now = expiredAt;
+              return response;
+            });
+        }
+        return result;
+      },
+    });
+  };
   try {
     await sql`UPDATE library.bangumi_upload SET expires_at=${new Date(capturedAt + 12 * 60_000).toISOString()}
       WHERE route=${route} AND account_id=${owner}`;
@@ -787,11 +815,19 @@ test('Bangumi expiry between its header and evidence pages stales the capture', 
     );
     expect(cursor).toBeString();
 
-    now = capturedAt + 13 * 60_000;
+    db.pool.on('acquire', observe);
+    if (when === 'between pages') now = expiredAt;
     expect(
       await get(`/v1/libraryExports/${original.exportId}/pages?cursor=${encodeURIComponent(cursor!)}`),
     ).toMatchObject({ state: 'stale', records: [], next: null, manifest: null });
+    expect({ captureReads, generationReads, clockChecks }).toEqual({
+      captureReads: 1,
+      generationReads: 1,
+      clockChecks: when === 'during the evidence page' ? 2 : 1,
+    });
   } finally {
+    db.pool.off('acquire', observe);
+    for (const [client, query] of observed) client.query = query;
     now = capturedAt;
   }
 });

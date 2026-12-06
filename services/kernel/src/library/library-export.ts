@@ -272,25 +272,34 @@ export function createLibraryExport(deps: LibraryExportDependencies) {
     ).rows[0];
     if (!capture) throw new ProblemError('not_found');
     const source = await generation(tx, route, accountId);
-    const expiredEvidence =
-      (
-        await tx.query(
-          `SELECT 1 WHERE EXISTS (SELECT 1 FROM library.list_import_mal WHERE route=$1 AND account_id=$2
+    return settleCapture(tx, route, accountId, capture, now, source !== capture.generation);
+  }
+  async function settleCapture(
+    tx: OperationalTransaction,
+    route: number,
+    accountId: string,
+    capture: Capture,
+    now: number,
+    sourceChanged: boolean,
+  ) {
+    let state = capture.state;
+    if (now >= Date.parse(capture.expires_at)) state = 'expired';
+    else if (state === 'collecting' || state === 'ready') {
+      const expiredEvidence =
+        sourceChanged ||
+        (
+          await tx.query(
+            `SELECT 1 WHERE EXISTS (SELECT 1 FROM library.list_import_mal WHERE route=$1 AND account_id=$2
         AND expires_at>$3::timestamptz AND expires_at<=$4::timestamptz)
         OR EXISTS (SELECT 1 FROM library.bangumi_upload WHERE route=$1 AND account_id=$2
           AND expires_at>$3::timestamptz AND expires_at<=$4::timestamptz)
         OR EXISTS (SELECT 1 FROM library.vndb_import WHERE route=$1 AND account_id=$2
           AND expires_at>$3::timestamptz AND expires_at<=$4::timestamptz)`,
-          [route, accountId, capture.created_at, new Date(now).toISOString()],
-        )
-      ).rowCount !== 0;
-    const state =
-      now >= Date.parse(capture.expires_at)
-        ? 'expired'
-        : (capture.state === 'collecting' || capture.state === 'ready') &&
-            (source !== capture.generation || expiredEvidence)
-          ? 'stale'
-          : capture.state;
+            [route, accountId, capture.created_at, new Date(now).toISOString()],
+          )
+        ).rowCount !== 0;
+      if (expiredEvidence) state = 'stale';
+    }
     if (state !== capture.state) {
       await tx.query(`UPDATE library.library_export SET state=$3 WHERE route=$1 AND account_id=$2`, [
         route,
@@ -368,9 +377,9 @@ export function createLibraryExport(deps: LibraryExportDependencies) {
           };
         const seek = seekOf(deps, accountId, capture, token, now);
         const page = await readExportSourcePage(tx, route, accountId, seek, capture.created_at);
-        // Expiry has no row write. Recheck after serialization as well as before reading,
-        // including replay of a completed download under the original request identity.
-        const final = await current(tx, route, accountId, id, Math.max(now, clock().getTime()));
+        // The control row and the matching native generation remain locked on this transaction.
+        // Evidence can still expire by the clock while the page is read.
+        const final = await settleCapture(tx, route, accountId, capture, Math.max(now, clock().getTime()), false);
         if (final.state !== 'collecting' && final.state !== 'ready')
           return { exportId: id, state: final.state, records: [], next: null, manifest: null };
         if (
