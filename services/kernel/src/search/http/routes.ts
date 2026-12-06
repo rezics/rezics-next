@@ -16,7 +16,7 @@ import { suggestResponse } from './suggest.ts';
 import { prepareQueryShare, unavailableQueryShare } from '../query-share.ts';
 import { QueryShareSchema } from './query-share-schemas.ts';
 import { createTrendingSearchesService } from '../trending-searches.ts';
-import { requiresAdvancedDiscoverySearch } from '../discovery-request.ts';
+import { isBookViewRequest, requiresAdvancedDiscoverySearch } from '../discovery-request.ts';
 import type { DiscoverySearch } from '../discovery-service.ts';
 import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts';
 import {
@@ -42,7 +42,7 @@ import { actionCatalogue, requiresNativeAdmission, type AdmissionYield } from '.
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
 import { globalReadEligibility } from '../../semantic/eligibility.ts';
-import { admitGroup } from '../../access/gates/admission.ts';
+import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, readExposureGroupsAt } from '../../access/gates/catalogue.ts';
 import { mintReadTime, releaseOperationalTime } from '../../command/command.ts';
 import { createSearchService, requiresAdvancedSearch } from '../service.ts';
@@ -86,6 +86,7 @@ const geoClusterSearchFields = new Set([
   'languages',
   'spoilerThreshold',
 ]);
+const bookSearchOpeningGroups = ['search', 'search_advanced'] as const;
 // Validate recursive operands and the aggregate work limits in shared Search admission.
 const searchTextSchema = t.Union([
   t.String(),
@@ -386,7 +387,18 @@ export function searchRoutes<App>(
                 ? 'release-groups'
                 : 'subjects',
         );
-        if (!publicBook) await admitSearch();
+        // Keep the individual Search gate ahead of validation for every other request.
+        const bookOpening =
+          !publicBook &&
+          actor.kind === 'anonymous' &&
+          body.representation === 'discovery-v1' &&
+          body.geo === undefined &&
+          geoClusters === undefined &&
+          body.population === undefined &&
+          !body.kindPage?.metadataOnly &&
+          isBookViewRequest({ ...body, representation: 'discovery-v1' });
+        if (bookOpening) await admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
+        else if (!publicBook) await admitSearch();
         if (
           body.kindPage?.metadataOnly &&
           (body.representation !== 'discovery-v1' ||
@@ -415,10 +427,11 @@ export function searchRoutes<App>(
         if (body.representation === 'discovery-v1' && body.population !== undefined)
           throw new ProblemError('unsupported_query', { errors: [{ pointer: '/population', code: 'unsupported' }] });
         const needsAdvanced =
-          !publicBook &&
-          (body.representation === 'discovery-v1'
-            ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
-            : requiresAdvancedSearch(body));
+          bookOpening ||
+          (!publicBook &&
+            (body.representation === 'discovery-v1'
+              ? requiresAdvancedDiscoverySearch({ ...body, representation: 'discovery-v1' })
+              : requiresAdvancedSearch(body)));
         const admitAdvanced = () =>
           admitGroup({
             pool,
@@ -429,7 +442,7 @@ export function searchRoutes<App>(
             deadline: job.deadline,
             clock,
           });
-        if (needsAdvanced) await admitAdvanced();
+        if (needsAdvanced && !bookOpening) await admitAdvanced();
         function prepare(permit: AdmissionYield): Promise<AccessCheck> {
           return authorize(
             {

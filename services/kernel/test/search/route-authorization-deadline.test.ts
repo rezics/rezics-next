@@ -122,7 +122,9 @@ test('the mounted anonymous Book result closes both gates and current subject ac
   const clock = () => new Date(at);
   const groups = ['search', 'search_advanced'];
   const trace: string[] = [];
+  const openingGateReads: string[] = [];
   const finalGateReads: string[] = [];
+  let openingClosed: string | undefined;
   let revoke: string | undefined;
   let completeNativeClose = true;
   let next: string | null = 'retained';
@@ -147,8 +149,17 @@ test('the mounted anonymous Book result closes both gates and current subject ac
     options: {},
     async connect() {
       return {
-        async query() {
-          return { rows: [{ open: true, at }] };
+        async query(input: string | { text: string }) {
+          const sql = typeof input === 'string' ? input : input.text;
+          if (sql.includes('unnest') && sql.includes('FROM access.exposure_opening')) {
+            openingGateReads.push('both');
+            return { rows: [[openingClosed === undefined ? 't' : 'f']] };
+          }
+          if (sql.includes('FROM access.exposure_opening')) {
+            openingGateReads.push('single');
+            return { rows: [{ open: openingClosed !== 'search', at }] };
+          }
+          throw new Error('Unexpected opening client query');
         },
         release() {},
       };
@@ -220,9 +231,11 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       completeNativeClose = changed !== 'shared';
       revoke = completeNativeClose ? changed : undefined;
       trace.length = 0;
+      openingGateReads.length = 0;
       finalGateReads.length = 0;
       const response = await request({ filter: form, ...(form !== filter && { cursor: 'retained' }) });
       const body = await response.json();
+      expect(openingGateReads).toEqual(['both']);
       expect(finalGateReads).toEqual(['partition and openings']);
       expect(trace).toEqual([
         'opening subject',
@@ -244,6 +257,35 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       }
     }
   }
+
+  for (const group of groups) {
+    openingClosed = group;
+    openingGateReads.length = 0;
+    trace.length = 0;
+    const response = await request({});
+    expect(response.status).toBe(403);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toMatchObject({ code: 'platform_closed' });
+    expect(openingGateReads).toEqual(['both']);
+    expect(trace).toEqual([]);
+  }
+
+  for (const [options, invalidStatus, invalidCode] of [
+    [{ filter: { and: [] } }, 400, 'invalid_request'],
+    [{ kindPage: { limit: 1, metadataOnly: true } }, 400, 'invalid_request'],
+    [{ population: { realm: '01a1a000-0000-7000-8000-000000000821' } }, 422, 'unsupported_query'],
+  ] as const) {
+    for (const group of groups) {
+      openingClosed = group;
+      openingGateReads.length = 0;
+      const response = await request(options);
+      expect(response.status).toBe(group === 'search' ? 403 : invalidStatus);
+      expect(await response.json()).toMatchObject({ code: group === 'search' ? 'platform_closed' : invalidCode });
+      expect(openingGateReads).toEqual(['single']);
+      expect(trace).toEqual([]);
+    }
+  }
+  openingClosed = undefined;
 
   next = null;
   completeNativeClose = true;

@@ -13,6 +13,7 @@ import { actionLabelOfMountedRoute, type MountedRoute } from '../../http/request
 import {
   GLOBAL_CONTEXT,
   KNOWLEDGE_COLLABORATION_GATE,
+  areExposureGroupsOpen,
   gateAuthorityActions,
   isGeoExposureGroup,
   readExplicitExposureGrant,
@@ -20,6 +21,10 @@ import {
   requiresExplicitExposureGrant,
 } from './catalogue.ts';
 import { parseExposure } from './declaration.ts';
+
+export async function admitAnonymousGroups(pool: Pool, groups: readonly string[], at: Date, deadline: number) {
+  if (!(await areExposureGroupsOpen(pool, groups, at, deadline))) throw new PlatformClosedError();
+}
 
 export function exposureClientScope(actor: Actor, group: string | undefined, action: string): boolean {
   if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
