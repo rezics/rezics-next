@@ -2342,13 +2342,21 @@ returns unavailable, including an unknown resource with no source roles. A known
 were all removed can return a ready empty page. Readiness is for the role directory only. Every page row is checked
 against its exact authoritative source interval at T; missing/mismatched source rows return unavailable.
 
-The native source remains `access.resource_role_grant`. A migration locks its writers, captures a finite erasure-key
-high water and installation time, and installs an AFTER INSERT/UPDATE/DELETE hook before releasing that cut. The
-same hook covers grant commands, initialization, direct-role writers and erasure in their own transaction. It
-serializes the resource frontier, increments its native version, installs just the interval valid at the processed
-time and queues its actual later start/end boundaries. The directory contains only current full-key/interval
-references; the temporal queue contains only resource/interval references. Neither stores policy or allowed flags.
-FK cascades remove derived principal keys and boundary work when their source interval is erased.
+Explicit intervals use `access.resource_role_grant`. Certified Subject initialization stores the initial
+`semantic.subject.classification_ballot_standing` interval with its exact resource, birth time and grant-order key.
+The original interval stays independent of erasable creator attribution. It only contributes the configured
+`classification_ballot:set` and `classification_ballot:read_own` role actions. The ordinary permission decision
+still checks account standing, client scope, principal authority and denials. Rating still verifies the current
+association at the operation boundary. Grant management lists the original interval in normal interval-key order.
+Changing or revoking that exact interval retires its initialization entry, and a later explicit grant has its own
+interval. Explicit intervals for the same standing key cannot overlap an active initial interval.
+
+The source installation captures a finite erasure-key high water and installation time before releasing its writer
+barrier. Native source hooks serialize the resource frontier, increment its version, install just the interval valid
+at the processed time and queue actual later start/end boundaries. The directory and temporal queue retain exact
+source interval keys. Explicit references use foreign-key cleanup, and the initial Subject interval retires its own
+current and due references in the same writer transaction. Each role mutation advances the home's publication
+authority in that transaction.
 
 Default Accounts work always registers `current-resource-roles-work.ts`. Each atomic maintenance call processes at
 most 100 source rows during finite installation, then at most 100 due boundaries through the due-time B-tree.

@@ -99,7 +99,12 @@ WITH input AS MATERIALIZED (
                  g.subject_role DESC, g.action DESC, g.valid DESC LIMIT 1
       ) candidate WHERE candidate.valid @> (SELECT at FROM authority)) > 0
     END AS action_granted,
-    (SELECT count(*) FROM unnest(i.grant_roles) role(grant_role)
+    ((CASE WHEN k.subject_kind = 'active_accounts' AND 'semantic.subject.classification_ballot_standing' = ANY(i.grant_roles)
+      THEN EXISTS (
+        SELECT FROM access.resource_initialization x
+        WHERE (x.route,x.resource_id)=(target.route,target.resource_id)
+          AND x.ballot_role_at <= (SELECT at FROM authority) AND NOT x.ballot_role_revoked
+      ) ELSE false END) OR (SELECT count(*) FROM unnest(i.grant_roles) role(grant_role)
       WHERE (SELECT count(*) FROM (
         SELECT g.valid FROM access.resource_role_grant g
         WHERE ROW(g.route, g.resource_id, g.subject_kind, g.subject_id, g.subject_role, g.grant_role,
@@ -116,7 +121,7 @@ WITH input AS MATERIALIZED (
                  g.subject_role DESC, g.grant_role DESC,
                  COALESCE(lower(g.valid), '-infinity'::timestamptz) DESC LIMIT 1
       ) candidate WHERE candidate.valid @> (SELECT at FROM authority)) > 0
-    ) > 0 AS resource_role_granted,
+    ) > 0) AS resource_role_granted,
     (k.subject_kind = 'identity' AND (SELECT count(*) FROM access.resource_denial d
       WHERE d.route = target.route AND d.resource_id = target.resource_id AND d.action = i.action
         AND d.subject_id = k.subject_id AND d.subject_role = k.subject_role AND d.valid @> (SELECT at FROM authority)

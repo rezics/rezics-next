@@ -107,7 +107,7 @@ export async function readResourceRoleCandidates(
      SELECT w.*,COALESCE((SELECT jsonb_agg(jsonb_build_object(
        'route',p.route,'resourceId',p.resource_id,'current',g.erasure_key IS NOT NULL) ORDER BY p.route,p.resource_id)
      FROM page p LEFT JOIN LATERAL (
-       SELECT * FROM access.resource_role_grant g
+       SELECT * FROM access.resource_role_intervals g
        WHERE g.erasure_key >= p.interval_key AND g.erasure_key <= p.interval_key
        ORDER BY g.erasure_key LIMIT 1
      ) g ON g.erasure_key=p.interval_key AND g.route=p.route AND g.resource_id=p.resource_id
