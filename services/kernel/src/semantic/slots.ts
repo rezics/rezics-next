@@ -317,10 +317,11 @@ export async function* contextSlotAdoptionViews(
     const overlays = new Map(rows.map((row) => [row.context_id, row]));
     const selections = new Map<string, Adoption['selection']>();
     const wanted = new Set<string>();
-    for (const row of rows) {
+    for (const context of page) {
+      const row = overlays.get(context)!;
       if (row.mode !== 'replace') continue;
       const selection = row.selection as Adoption['selection'];
-      selections.set(row.context_id, selection);
+      selections.set(context, selection);
       for (const entry of selection) wanted.add(entry.candidate);
     }
     const keys = [...wanted];
