@@ -704,7 +704,7 @@ export async function readQuotationPage(
       if (canReadDirect && (!input.cursor || usingCommunityCursor)) {
         const cursor = usingCommunityCursor ? input.cursor!.slice(communityQuotationCursor.length) : undefined;
         const page = await subject.community.get({
-          query: { kind: 'quotation', limit: QUOTATION_PAGE_CAP, ...(cursor ? { cursor } : {}) },
+          query: { kind: 'quotation', limit: String(QUOTATION_PAGE_CAP), ...(cursor ? { cursor } : {}) },
           headers,
         });
         if (page.status !== 200 || !page.data) return candidateFailure(page.status);

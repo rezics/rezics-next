@@ -307,7 +307,7 @@ function project(
   thread: unknown,
   expected: CommunityRequest,
   admitViewer: boolean,
-  requireSubject = true,
+  options: { requireSubject?: boolean; allowProtected?: boolean } = {},
 ): CommunityThread | null {
   if (
     !isRecord(thread) ||
@@ -321,8 +321,8 @@ function project(
     !Number.isFinite(Date.parse(thread.createdAt)) ||
     thread.kind !== expected.threadKind ||
     !Array.isArray(thread.subjectIds) ||
-    (requireSubject && !thread.subjectIds.includes(expected.id)) ||
-    thread.visibility !== 'published' ||
+    (options.requireSubject !== false && !thread.subjectIds.includes(expected.id)) ||
+    (thread.visibility !== 'published' && (!options.allowProtected || thread.visibility !== 'protected')) ||
     thread.availability !== 'available'
   )
     return null;
@@ -334,7 +334,7 @@ function project(
     post.threadId !== thread.id ||
     post.boardId !== thread.boardId ||
     post.availability !== 'available' ||
-    post.visibility !== 'published' ||
+    (post.visibility !== 'published' && (!options.allowProtected || post.visibility !== 'protected')) ||
     !checkDocument(post.body)
   )
     return null;
@@ -436,7 +436,10 @@ export function projectCommunityFeedThread(
     limit: 1,
   };
   const context = communityContext(source, request);
-  const thread = project(value, request, admitViewer, kind === 'question' || context?.place.kind !== 'realm');
+  const thread = project(value, request, admitViewer, {
+    requireSubject: kind === 'question' || context?.place.kind !== 'realm',
+    allowProtected: admitViewer,
+  });
   if (context && thread) return { thread, place: context.place };
 }
 

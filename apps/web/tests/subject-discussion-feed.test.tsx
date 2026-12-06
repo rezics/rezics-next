@@ -145,6 +145,26 @@ test('Questions asks only for directly related questions and preserves the selec
   ).toBeUndefined();
 });
 
+test('the mixed feed uses protected cards only for the admitted reader', async () => {
+  const protectedThread = {
+    ...direct,
+    visibility: 'protected',
+    firstPost: { ...direct.firstPost, visibility: 'protected' },
+  } as typeof direct;
+  const { client } = feedClient({
+    feed: { entries: [resultRow('discussion', protectedThread)], entry, next: null },
+    realms: { realms: [], next: null },
+  });
+  const visit = { id: subject.id, locale: 'en', view: 'discussion' } as const;
+  const anonymous = await readSubjectDiscussion(client, visit);
+  expect(anonymous.feed).toMatchObject({ state: 'ready', items: [] });
+  const admitted = await readSubjectDiscussion(client, visit, 'Bearer permitted-reader');
+  expect(admitted.feed).toMatchObject({
+    state: 'ready',
+    items: [{ kind: 'discussion', thread: { id: protectedThread.id } }],
+  });
+});
+
 test('restarting an expired feed preserves the open Realm directory window', async () => {
   const { client } = feedClient({
     feed: { code: 'invalid_cursor' },
