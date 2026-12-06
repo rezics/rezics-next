@@ -7,4 +7,4 @@ VALUES
    :publication_place_id::uuid, :kind::text,
    :review_subject_id::nullable(uuid), :discussion_subject_id::nullable(uuid), :title::text, :visibility::text, 1, :transaction_id::uuid,
    :first_post_id::uuid, :at::timestamptz, 'available', :question::boolean,
-   CASE WHEN :visibility::text <> 'draft' THEN :at::timestamptz END);
+   :published_at::nullable(timestamptz));

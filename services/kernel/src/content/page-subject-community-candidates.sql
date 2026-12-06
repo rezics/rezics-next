@@ -16,7 +16,7 @@ WITH input AS NOT MATERIALIZED (
       AND (direct.published_at, direct.thread_id) <= (input.after_at, input.after_id)
       AND (input.inclusive OR (direct.published_at, direct.thread_id) <> (input.after_at, input.after_id))
     ORDER BY direct.published_at DESC, direct.thread_id DESC
-    LIMIT :limit::integer
+    LIMIT input.page_limit
   ) AS item
   UNION ALL
   SELECT item.thread_id, source.realm_id AS place_id, item.published_at
@@ -31,7 +31,7 @@ WITH input AS NOT MATERIALIZED (
       AND (realm.published_at, realm.thread_id) <= (input.after_at, input.after_id)
       AND (input.inclusive OR (realm.published_at, realm.thread_id) <> (input.after_at, input.after_id))
     ORDER BY realm.published_at DESC, realm.thread_id DESC
-    LIMIT :limit::integer
+    LIMIT input.page_limit
   ) AS item
 )
 SELECT candidates.thread_id, candidates.place_id,

@@ -1047,6 +1047,7 @@ export async function createThread(
         transaction_id: command.transactionId,
         first_post_id: value.itemId,
         at,
+        published_at: body.visibility === 'draft' ? null : at,
       });
       await insertPost.run(tx, {
         route: target.route,
