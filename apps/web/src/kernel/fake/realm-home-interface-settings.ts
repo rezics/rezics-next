@@ -2,6 +2,7 @@ import type { AccessSnapshot } from '../../accounts/resource-access/data';
 import type { ReadingScheduleEntry } from '../../community/reading-schedule';
 import type { InstalledRealmBanPage } from '../../community/realm-bans';
 import type { NativeRealmHomePage } from '../../community/realm-home-native';
+import { boardPinAdviceInput } from '../../threads/board-pins/advice';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { interfaceRealmHome, interfaceRealmId, interfaceSpaceId } from './realm-home-interface';
@@ -17,6 +18,22 @@ function ownerRequest(request: Request): boolean {
 
 const realmPath = `/v1/realms/${interfaceRealmId}`;
 const spacePath = `/v1/spaces/${interfaceSpaceId}`;
+const publicationPath = `/v1/publication-places/${interfaceRealmId}`;
+const pinnedThreads = new Set<string>();
+let pinRevision = 0;
+
+export function prepareRealmModerationFixture() {
+  pinnedThreads.clear();
+  pinRevision = 0;
+  return () => {
+    pinnedThreads.clear();
+    pinRevision = 0;
+  };
+}
+
+function discussionRequest(request: Request) {
+  return ownerRequest(request) && new URL(request.url).searchParams.get('kind') === 'discussion';
+}
 const readingSchedule: ReadingScheduleEntry[] = [];
 const realmActions = [
   { action: 'realm:manage', operations: ['realm.update'] },
@@ -75,6 +92,14 @@ export const routes: FakeRoute[] = [
       const page: NativeRealmHomePage = {
         ...base,
         presentation,
+        discussions:
+          base.discussions.state === 'current'
+            ? {
+                ...base.discussions,
+                pinRevision: String(pinRevision),
+                threads: base.discussions.threads.map((row) => ({ ...row, pinned: pinnedThreads.has(row.thread.id) })),
+              }
+            : base.discussions,
         actions: {
           ...base.actions,
           manage: { state: 'available', method: 'GET', path: `${realmPath}/settings`, body: null, expectedStatus: 200 },
@@ -82,6 +107,64 @@ export const routes: FakeRoute[] = [
         },
       };
       return { status: 200, ...page };
+    },
+  },
+  {
+    method: 'POST',
+    path: `${publicationPath}/pin-advice`,
+    story: async ({ request }) => {
+      if (!discussionRequest(request) || home.discussions.state !== 'current') return;
+      const selection = boardPinAdviceInput(interfaceRealmId, await request.json());
+      if (!selection) return { status: 422 };
+      const rows = home.discussions.threads;
+      if (
+        (selection.pinRevision !== undefined && selection.pinRevision !== String(pinRevision)) ||
+        selection.selected.some(
+          ({ threadId, sourceRevisionId }) =>
+            !rows.some(
+              ({ thread }) =>
+                thread.id === threadId &&
+                thread.firstPost.availability === 'available' &&
+                thread.firstPost.revisionId === sourceRevisionId,
+            ),
+        )
+      )
+        return { status: 200, state: 'stale' };
+      return {
+        status: 200,
+        state: 'ready',
+        viewer: { kind: 'account', id: realmSettingsOwnerId },
+        management: 'allowed',
+        placeId: interfaceRealmId,
+        pinRevision: String(pinRevision),
+        threads: selection.selected.map(({ threadId }) => {
+          const pinned = pinnedThreads.has(threadId);
+          return { threadId, pinned, actions: [pinned ? 'unpin' : 'pin'] };
+        }),
+      };
+    },
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^${publicationPath}/pins/([^/]+)$`),
+    story: async ({ request, match }) => {
+      if (!discussionRequest(request) || home.discussions.state !== 'current') return;
+      const threadId = match?.[1];
+      if (!threadId || !home.discussions.threads.some(({ thread }) => thread.id === threadId)) return;
+      const body = (await request.json()) as { pinned?: boolean };
+      if (typeof body.pinned !== 'boolean') return { status: 422 };
+      if (body.pinned !== pinnedThreads.has(threadId)) {
+        if (body.pinned) pinnedThreads.add(threadId);
+        else pinnedThreads.delete(threadId);
+        pinRevision++;
+      }
+      return {
+        status: 200,
+        placeId: interfaceRealmId,
+        threadId,
+        pinned: body.pinned,
+        pinPosition: body.pinned ? 1 : null,
+      };
     },
   },
   {

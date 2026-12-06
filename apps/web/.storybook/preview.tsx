@@ -7,6 +7,7 @@ import { setFakeAdmitted } from '../src/kernel/fake';
 import { connectedStoryProviders } from '../src/stories/connected-story';
 import { pageRenderBinding } from '../src/features/catalogue/page-render-binding';
 import { installSemanticRenderPort } from '../src/features/pages/subject-page-application';
+import { setStoryReportPreview } from './cloudflare-workers';
 
 // Signup replaces its widget configuration only while its synthetic fixture is active.
 sb.mock(import('../../auth/src/turnstile.ts'), { spy: true });
@@ -51,6 +52,7 @@ const preview: Preview = {
   decorators: [
     ...connectedStoryProviders.decorators,
     (Story, context) => {
+      setStoryReportPreview(context.parameters.reportPreview === true);
       setFakeAdmitted(
         context.parameters.admitted ?? [
           'selling',

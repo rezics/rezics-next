@@ -187,6 +187,13 @@ Library slot (`?slot=collections`). `overflow` consumes the existing author and 
 edit, erasure and reporting, and its unavailable items cannot mutate local presentation. Continue keeps
 its exact progress destination.
 
+Place More actions at the card's upper trailing corner when the header has room. Cards with a date or
+other header metadata can pass the menu to the Reaction Bar, which aligns it at the trailing edge. Book
+reviews, Subject discussions, Home feed conversations and Realm Home discussions use the same thread card
+menu. It opens the installed favorites and watch controls for the selected target and starts private point
+reads on activation. Reporting uses the row's admitted target and the existing verification flow. A
+separately supplied moderation control appears at the same edge when native advice admits the viewer.
+
 ### Producer and board handoff
 
 Kernel source defines optional `reactionTarget`, `reactions` and `viewerReaction` on eligible Content thread/post

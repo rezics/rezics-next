@@ -8,6 +8,11 @@ import {
 } from './react-start';
 import { storyKernelOrigin as kernelOrigin } from './kernel-origin';
 const runtime = globalThis as typeof globalThis & { __rezicsStoryFetchInstalled?: boolean };
+let reportPreview = false;
+
+export function setStoryReportPreview(enabled: boolean) {
+  reportPreview = enabled;
+}
 
 /** Only the existing suggestions/trending BFF routes and recorded kernel belong to this browser bridge. */
 export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof fetch): typeof fetch {
@@ -70,6 +75,10 @@ export const env = {
   WEBSITE_CLIENT_ID: 'storybook',
   WEBSITE_CLIENT_KEY: '{}',
   COLLECTION_FILTERS: 'true',
+  get TURNSTILE_SITE_KEY() {
+    // Cloudflare's public test sitekey for the recorded report dialog.
+    return reportPreview ? '1x00000000000000000000AA' : undefined;
+  },
   get SITE_ORIGINS() {
     return storyServerOrigin();
   },

@@ -827,6 +827,7 @@ function SpaceHome({
                 signedIn: application.session.state === 'signed-in',
                 publicRealm: page.realm.visibility === 'public',
               }}
+              {...(verification ? { verification } : {})}
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <aside
@@ -835,6 +836,7 @@ function SpaceHome({
             >
               <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
               <RealmHomeDetails realm={page.realm} summary />
+              <CommunityQueueLinks targets={reportTargets.filter((target) => target.kind === 'realm')} />
               {onDiscussionPinsChanged && page.realm.nativeObservation ? (
                 <RealmDiscussionWatch
                   placeId={page.realm.id}

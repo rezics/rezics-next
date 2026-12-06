@@ -34,6 +34,7 @@ export type ContentActionsLabels = { readonly [K in keyof typeof contentActionsL
 
 interface ContentActionsCommonProps {
   onCopyLink: () => void | Promise<void>;
+  showCopyLink?: boolean;
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
   extraEntries?: MenuEntry[];
@@ -188,7 +189,9 @@ export function ContentActions(props: ContentActionsProps) {
           </Button>
         }
         entries={[
-          { type: 'item', label: `${labels.copyLink}`, onSelect: props.onCopyLink },
+          ...(props.showCopyLink === false
+            ? []
+            : [{ type: 'item' as const, label: labels.copyLink, onSelect: props.onCopyLink }]),
           ...(props.extraEntries?.length ? [...props.extraEntries, { type: 'separator' as const }] : []),
           ...(props.ownsContent
             ? [{ type: 'item' as const, label: labels.edit, onSelect: props.onEdit }]

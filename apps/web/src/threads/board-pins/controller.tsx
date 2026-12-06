@@ -1,6 +1,8 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
+import { Menu } from '@rezics/ui/menu';
+import { ShieldIcon } from 'lucide-react';
 import {
   createElement,
   useContext,
@@ -472,6 +474,7 @@ export function BoardPinBadge({ pinned }: { pinned: boolean }): ReactNode {
 
 export function BoardPinThreadControls({
   discussionTitle,
+  menu = false,
   row,
   management,
   sender,
@@ -481,6 +484,7 @@ export function BoardPinThreadControls({
   onRefresh,
 }: {
   discussionTitle: string;
+  menu?: boolean;
   row?: BoardPinThread;
   management: 'allowed' | 'denied' | null;
   sender: BoardPinSender | null;
@@ -528,30 +532,49 @@ export function BoardPinThreadControls({
               ? m.board_pin_unknown()
               : m.board_pin_action_unavailable()
     : null;
+  const label = m.board_pin_controls({ title: discussionTitle });
+  const actionLabel = action === 'pin' ? m.board_pin_pin() : m.board_pin_unpin();
   return createElement(
     'div',
     {
       className: 'flex min-w-0 max-w-full flex-wrap items-center gap-2',
       role: 'group',
-      'aria-label': m.board_pin_controls({ title: discussionTitle }),
+      'aria-label': label,
       'aria-busy': status?.state === 'submitting',
     },
-    actionable && !blocked && action
-      ? createElement(
-          Button,
-          {
-            ref: toggleRef,
-            type: 'button',
-            variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal',
-            ...{ 'data-board-pin-focus': 'toggle' },
-            'aria-expanded': pending === action,
-            'aria-controls': confirmationId,
-            onClick: () => setPending(pending === action ? null : action),
-          },
-          action === 'pin' ? m.board_pin_pin() : m.board_pin_unpin(),
-        )
-      : null,
+    actionable && !blocked && action && menu
+      ? createElement(Menu, {
+          title: label,
+          entries: [{ type: 'item', label: actionLabel, onSelect: () => setPending(action) }],
+          trigger: createElement(
+            Button,
+            {
+              ref: toggleRef,
+              type: 'button',
+              variant: 'ghost',
+              size: 'icon-sm',
+              'aria-label': label,
+              ...{ 'data-board-pin-focus': 'toggle' },
+            },
+            createElement(ShieldIcon, { 'aria-hidden': true }),
+          ),
+        })
+      : actionable && !blocked && action
+        ? createElement(
+            Button,
+            {
+              ref: toggleRef,
+              type: 'button',
+              variant: 'outline',
+              className: 'h-auto min-h-7 max-w-full whitespace-normal',
+              ...{ 'data-board-pin-focus': 'toggle' },
+              'aria-expanded': pending === action,
+              'aria-controls': confirmationId,
+              onClick: () => setPending(pending === action ? null : action),
+            },
+            actionLabel,
+          )
+        : null,
     pending && actionable && !blocked && row
       ? createElement(
           'div',

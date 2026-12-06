@@ -3,7 +3,9 @@ import { cn } from '@rezics/ui/utils';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
+import { ThreadCardMenu } from '../../features/feed/thread-card-menu';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
+import type { VerificationConfig } from '../../report/turnstile';
 import { boardOpeningReaction, type BoardOpeningReactionOrigin } from '../../threads/board-opening';
 import {
   BoardPinBadge,
@@ -27,6 +29,7 @@ export function realmDiscussionRow({
   origin,
   context,
   pinControl,
+  verification,
 }: {
   thread: RealmBoardRecentThread;
   locale: string;
@@ -35,6 +38,7 @@ export function realmDiscussionRow({
   origin: RealmDiscussionOrigin;
   context?: FeedItemPresentation['context'];
   pinControl?: ReactNode;
+  verification?: VerificationConfig;
 }) {
   const href = threadLocation(locale, thread, undefined, undefined, undefined, boardHref);
   const title = thread.title ?? m.threads_untitled();
@@ -58,22 +62,32 @@ export function realmDiscussionRow({
     preview:
       !compact && thread.preview ? <p className="line-clamp-3 text-muted-foreground">{thread.preview}</p> : undefined,
     actions: (
-      <>
-        <FeedActionBar
-          locale={locale}
-          title={title}
-          href={href}
-          signedIn={origin.signedIn}
-          origin={origin}
-          layout="engagement"
-          reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
-          reply={{ href: threadCommentsHref(href), public: true }}
-          replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
-          shareUnavailable={!shareAllowed}
-          {...(canonicalHref ? { publicShareHref: canonicalHref } : {})}
-        />
-        {pinControl}
-      </>
+      <FeedActionBar
+        locale={locale}
+        title={title}
+        href={href}
+        signedIn={origin.signedIn}
+        origin={origin}
+        layout="engagement"
+        reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
+        reply={{ href: threadCommentsHref(href), public: true }}
+        replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
+        shareUnavailable={!shareAllowed}
+        {...(canonicalHref ? { publicShareHref: canonicalHref } : {})}
+        allowGuestOverflow
+        overflow={
+          <ThreadCardMenu
+            threadId={thread.id}
+            title={title}
+            href={href}
+            origin={origin}
+            reader={origin.reader}
+            {...(canonicalHref ? { shareHref: canonicalHref } : {})}
+            {...(verification ? { verification } : {})}
+          />
+        }
+        moderation={pinControl}
+      />
     ),
   } satisfies FeedItemPresentation & { 'data-thread-id': string };
 }
@@ -84,12 +98,14 @@ export function RealmDiscussionFeed({
   path,
   origin,
   onPinsChanged,
+  verification,
 }: {
   realm: RealmHome;
   locale: string;
   path: string;
   origin: RealmDiscussionOrigin;
   onPinsChanged?: () => void;
+  verification?: VerificationConfig;
 }) {
   const instance = useId();
   const latest = useRef({ realm, generation: 0 });
@@ -133,8 +149,7 @@ export function RealmDiscussionFeed({
   function itemPresentation(thread: RealmBoardRecentThread) {
     const boardHref = home;
     const date = thread.createdAt && Date.parse(thread.createdAt);
-    const pinRow =
-      pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
+    const pinRow = pins.state.state === 'ready' ? pins.state.byThreadId.get(thread.id) : undefined;
     const pinStatus = pins.rowStatuses[thread.id];
     return realmDiscussionRow({
       thread,
@@ -142,9 +157,11 @@ export function RealmDiscussionFeed({
       boardHref,
       publicBoard: origin.publicRealm,
       origin: sourceOrigin,
+      ...(verification ? { verification } : {}),
       pinControl:
         pinStatus || (pinRow && pins.state.state === 'ready' && pins.state.management === 'allowed') ? (
           <BoardPinThreadControls
+            menu
             discussionTitle={thread.title ?? m.threads_untitled()}
             {...(pinRow ? { row: pinRow } : {})}
             {...(pinStatus ? { status: pinStatus } : {})}

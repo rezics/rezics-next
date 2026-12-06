@@ -21,6 +21,7 @@ const meta = {
   id: 'realms-readers-across-languages',
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     docs: {
       description: {
         component:

@@ -11,6 +11,7 @@ import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInsta
 import { HomePublicOwnerActions } from './home-public-owner/view';
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
+import { ThreadCardMenu } from './thread-card-menu';
 
 /** Consume only the generated feed contract. No invented reaction fields and no per-row point reads. */
 export function HomeFeedActions({
@@ -65,6 +66,7 @@ export function HomeFeedActions({
       : destination.kind === 'post'
         ? { kind: 'post' as const, id: destination.postId }
         : undefined;
+  const conversation = destination.kind === 'thread' || destination.kind === 'post' ? destination : null;
   return (
     <FeedActionBar
       locale={locale}
@@ -92,8 +94,21 @@ export function HomeFeedActions({
       onRetry={onRetry}
       pageBusy={busy}
       origin={origin}
+      allowGuestOverflow={conversation !== null}
       overflow={
-        target && verification && href ? (
+        conversation && href && origin ? (
+          <ThreadCardMenu
+            threadId={conversation.kind === 'thread' ? conversation.id : conversation.threadId}
+            {...(conversation.kind === 'post' ? { postId: conversation.postId } : {})}
+            title={homeFeedTitle(item, locale)}
+            href={href}
+            shareHref={href}
+            origin={origin}
+            reader={signedIn ? (origin.reader ?? null) : null}
+            extraEntries={feedFeedbackEntries(locale, signedIn, href)}
+            {...(verification ? { verification } : {})}
+          />
+        ) : target && verification && href ? (
           <PostActions
             target={target}
             verification={verification}

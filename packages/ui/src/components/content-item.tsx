@@ -230,7 +230,11 @@ export function ContentItem({
             {hasSlot(actions) && (
               <ListRowControl
                 data-content-item-slot="actions"
-                className={cn('flex min-w-0 flex-wrap items-center gap-2', independentControlsClassName)}
+                className={cn(
+                  'flex min-w-0 flex-wrap items-center gap-2',
+                  railPlacement === 'below' && 'flex-auto',
+                  independentControlsClassName,
+                )}
               >
                 {actions}
               </ListRowControl>

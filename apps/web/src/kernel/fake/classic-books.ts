@@ -26,7 +26,7 @@ import {
   classicSummary,
   isClassicBookSubject,
 } from '../fixtures/classic-books';
-import { communityAuthor, communityThread, communityThreadPage } from './subject-community';
+import { communityAuthor, communityThread, communityThreadPage, withShowcaseReviewReport } from './subject-community';
 import {
   bookFixtureReviewQuery,
   bookReviewReaderAuthor,
@@ -214,6 +214,7 @@ function threadPage(
   limit: number,
   cursor?: string,
   reviewQuery?: SubjectReviewQuery,
+  member = false,
 ) {
   const rows =
     place === PAGE_GLOBAL_CONTEXT
@@ -233,7 +234,7 @@ function threadPage(
     ...communityThreadPage(
       kind,
       { id, label: classicSummary(id).label.value },
-      rows.slice(offset, offset + limit),
+      rows.slice(offset, offset + limit).map((row) => withShowcaseReviewReport(row, member)),
       offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
       place,
     ),
@@ -260,7 +261,11 @@ type PageInput = {
   continuation?: PageContinuation;
 };
 
-export async function classicBookPage({ target, languages, continuation }: PageInput, locale = languages?.[0] ?? 'en') {
+export async function classicBookPage(
+  { target, languages, continuation }: PageInput,
+  locale = languages?.[0] ?? 'en',
+  member = false,
+) {
   const id = target.subject;
   if (!isClassicBookSubject(id)) return;
   const read = await pageSubjectRead(id, locale, target.realm);
@@ -318,6 +323,7 @@ export async function classicBookPage({ target, languages, continuation }: PageI
           descriptor.limit,
           descriptor.cursor,
           descriptor.reviewQuery,
+          member,
         ),
       };
     } else if (descriptor.kind === 'collections') {
@@ -353,6 +359,8 @@ function classicBookVisit() {
   return {
     libraryEntries: freshLibraryEntries(),
     votes: new Map<string, { units: number; revision: number }>(),
+    watches: new Set<string>(),
+    favorites: new Map<string, string>(),
   };
 }
 
@@ -489,7 +497,11 @@ export const routes: FakeRoute[] = [
     path: '/v1/pages:read',
     story: async ({ request }) => {
       const input = (await request.json()) as PageInput;
-      const page = await classicBookPage(input, input.languages?.[0] ?? language(request));
+      const page = await classicBookPage(
+        input,
+        input.languages?.[0] ?? language(request),
+        request.headers.has('authorization'),
+      );
       if (page && input.target.view === 'reviews' && heldReviewPage) {
         const held = heldReviewPage;
         held.started();
@@ -539,6 +551,7 @@ export const routes: FakeRoute[] = [
             Math.max(1, Math.min(24, Number(query.get('limit')) || 6)),
             query.get('cursor') ?? undefined,
             bookFixtureReviewQuery(query.get('kind') ?? 'discussion', query),
+            request.headers.has('authorization'),
           ),
         };
       const limit = Math.max(1, Math.min(24, Number(query.get('limit')) || 12));
@@ -555,6 +568,60 @@ export const routes: FakeRoute[] = [
       };
     },
   },
+  {
+    method: 'GET',
+    path: '/v1/contentFavorites/states',
+    story: ({ request }) => {
+      const threadId = new URL(request.url).searchParams.get('threadId');
+      if (!threadId || !openingThreads.some((row) => row.id === threadId)) return;
+      if (!request.headers.has('authorization')) return { status: 401 };
+      return {
+        status: 200,
+        available: true,
+        threadId,
+        threadFavoriteId: selectedVisit.favorites.get(`${storyAccountId()}:${threadId}`) ?? null,
+        posts: [],
+      };
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/v1/contentFavorites/target',
+    story: async ({ request }) => {
+      const { threadId, postId } = (await request.json()) as { threadId?: string; postId?: string };
+      if (!threadId || postId || !openingThreads.some((row) => row.id === threadId)) return;
+      if (!request.headers.has('authorization')) return { status: 401 };
+      const key = `${storyAccountId()}:${threadId}`;
+      const id = selectedVisit.favorites.get(key) ?? crypto.randomUUID();
+      selectedVisit.favorites.set(key, id);
+      return { status: 200, id };
+    },
+  },
+  {
+    method: 'DELETE',
+    path: /^\/v1\/contentFavorites\/([^/]+)$/,
+    story: ({ request, match }) => {
+      if (!request.headers.has('authorization')) return { status: 401 };
+      for (const [key, id] of selectedVisit.favorites) {
+        if (id !== match?.[1] || !key.startsWith(`${storyAccountId()}:`)) continue;
+        selectedVisit.favorites.delete(key);
+        return { status: 200 };
+      }
+    },
+  },
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/threads\/([^/]+)\/watch$/,
+    story: ({ request, match }) => {
+      if (!openingThreads.some((row) => row.id === match?.[1])) return;
+      if (!request.headers.has('authorization')) return { status: 401 };
+      const key = `${storyAccountId()}:${match?.[1]}`;
+      if (method === 'GET') return { status: 200, watching: selectedVisit.watches.has(key) };
+      if (method === 'PUT') selectedVisit.watches.add(key);
+      else selectedVisit.watches.delete(key);
+      return { status: 204 };
+    },
+  })),
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,

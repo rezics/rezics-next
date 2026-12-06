@@ -14,6 +14,7 @@ import { atView } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
 const openingTail = /The household looks different when the poems lead the way/;
+const reviewActions = ['content_favorite.states', 'content_favorite.save', 'content_favorite.remove'];
 
 const meta = {
   title: 'Book/Works/Dream of the Red Chamber',
@@ -31,7 +32,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
-  parameters: { __id: 'pages-library-books--rich-member' },
+  parameters: {
+    __id: 'pages-library-books--rich-member',
+    admitted: ['personal_library', 'collections', ...reviewActions],
+    reportPreview: true,
+  },
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);
@@ -53,10 +58,56 @@ export const Home: Story = {
     const first = within(articles[0]!);
     await expect(first.getByRole('link', { name: openingReview })).toBeVisible();
     await expect(first.getByText(m.disclosure_show_more(), { exact: true })).toBeVisible();
+    await expect(first.getByRole('button', { name: m.report_more() })).toBeVisible();
     const short = reviews.getByRole('link', { name: 'A slower second reading helped' }).closest('article')!;
     await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
     await expect(articles[9]!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+};
+
+export const ReviewActions: Story = {
+  name: 'Interaction · favorite, watch and report a review',
+  tags: ['interaction'],
+  parameters: { admitted: ['personal_library', 'collections', ...reviewActions], reportPreview: true },
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const view = within(context.canvasElement);
+    const portal = within(context.canvasElement.ownerDocument.body);
+    const review = (await view.findByRole('link', { name: openingReview })).closest('article')!;
+    const menu = within(review).getByRole('button', { name: m.report_more() });
+    const select = async (label: string) => {
+      await userEvent.click(menu);
+      await userEvent.click(await portal.findByText(label, { exact: true }));
+    };
+    const close = async (dialog: ReturnType<typeof within>) => {
+      await userEvent.click(dialog.getByRole('button', { name: m.report_copy_recovery_close() }));
+      await waitFor(() => expect(menu).toHaveFocus());
+    };
+    await select(m.favorites_heading());
+    const favorite = within(await portal.findByRole('dialog', { name: m.favorites_heading() }));
+    await userEvent.click(
+      await favorite.findByRole('button', {
+        name: m.favorites_save_target({ subject: m.favorites_discussion() }),
+      }),
+    );
+    await expect(
+      await favorite.findByRole('button', {
+        name: m.favorites_remove_target({ subject: m.favorites_discussion() }),
+      }),
+    ).toBeVisible();
+    await close(favorite);
+    await select(m.thread_watch_watch());
+    const watch = within(await portal.findByRole('dialog', { name: m.thread_watch_watch() }));
+    await userEvent.click(await watch.findByRole('button', { name: m.thread_watch_watch() }));
+    await expect(await watch.findByRole('button', { name: m.thread_watch_stop() })).toBeVisible();
+    await close(watch);
+    await select(m.report_action());
+    const report = await portal.findByRole('dialog', { name: m.report_title() });
+    await expect(report).toBeVisible();
+    await userEvent.click(within(report).getByRole('button', { name: m.report_cancel() }));
+    await waitFor(() => expect(menu).toHaveFocus());
   },
 };
 

@@ -241,6 +241,7 @@ export function PostActions({
   extraEntries,
   reportEntry,
   canonicalHref,
+  showCopyLink = true,
   commandLease,
   labels: actionLabels,
   sourceIsCurrent,
@@ -256,6 +257,7 @@ export function PostActions({
   reportEntry?: ReportEntry;
   /** The admitted share destination for this target. */
   canonicalHref?: string;
+  showCopyLink?: boolean;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
   labels?: { moreActions: string; report: string };
@@ -279,6 +281,7 @@ export function PostActions({
     profileVersion ?? null,
     reportEntry?.evidence ?? null,
     canonicalHref ?? null,
+    showCopyLink,
     verification.sitekey,
     verification.scriptUrl,
     reportLeaseId(commandLease),
@@ -312,6 +315,7 @@ export function PostActions({
       {...(revisionId !== undefined ? { revisionId } : {})}
       {...(profileVersion !== undefined ? { profileVersion } : {})}
       verification={verification}
+      showCopyLink={showCopyLink}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
       sourceIsCurrent={sourceIsCurrent}
@@ -337,6 +341,7 @@ function ReportActionsVisit({
   extraEntries,
   reportEntry,
   canonicalHref,
+  showCopyLink,
   commandLease,
   actionLabels,
   sourceIsCurrent,
@@ -356,6 +361,7 @@ function ReportActionsVisit({
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
   canonicalHref?: string;
+  showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
@@ -777,6 +783,7 @@ function ReportActionsVisit({
           ownsContent={false}
           {...(entries ? { extraEntries: entries } : {})}
           onCopyLink={copyLink}
+          showCopyLink={showCopyLink}
           triggerRef={copyTrigger}
           onReport={report}
           onReportOpenChange={changeReportOpen}
