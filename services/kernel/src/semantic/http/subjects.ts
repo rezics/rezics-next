@@ -27,6 +27,7 @@ import { admitMergeSubjects, observeSubjectIdentityOperation } from '../merges.t
 import { SubjectRedirectError } from '../contract/subject-errors.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 import { withHeaders } from '@elysia/openapi';
+import canonicalize from 'canonicalize';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -873,31 +874,26 @@ function subjectRoutes(
       async ({ body, headers, actor, authorizeCommand, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const account: AccountActor = actor;
-        const active = await effectiveRelease(pool, GLOBAL_CONTEXT, true);
-        if (!active) throw new ProblemError('semantic_not_ready');
-        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
-        const target = subjectTarget(routeKey, account.accountId, key);
-        const firstRevision = revisionResource(target.id, 1);
-        const manifest = createResourceCreationManifest([
-          nativeCreationEntry(target, 'semantic.subject', account.accountId, target.id, 1),
-          nativeCreationEntry(firstRevision, 'semantic.revision', account.accountId, target.id, 1),
-        ]);
-        const authorization = parentCreationAuthorization({
-          access: access(),
-          actor: account,
-          action: 'subject:create',
-          parent: globalContextAnchor,
-          context: {
-            pool,
-            deadline: job.deadline,
-            resource: target,
-            creation: nativeCreationEntry(target, 'semantic.subject', account.accountId, target.id, 1).creation,
-            manifest,
-          },
-        });
         try {
-          const result = await admission.run('normal', job, () =>
-            createSubject(pool, {
+          const result = await admission.run('normal', job, async () => {
+            const active = await effectiveRelease(pool, GLOBAL_CONTEXT, true, job.deadline);
+            if (!active) throw new ProblemError('semantic_not_ready');
+            const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+            const target = subjectTarget(routeKey, account.accountId, key);
+            const firstRevision = revisionResource(target.id, 1);
+            const creation = nativeCreationEntry(target, 'semantic.subject', account.accountId, target.id, 1);
+            const manifest = createResourceCreationManifest([
+              creation,
+              nativeCreationEntry(firstRevision, 'semantic.revision', account.accountId, target.id, 1),
+            ]);
+            const authorization = parentCreationAuthorization({
+              access: access(),
+              actor: account,
+              action: 'subject:create',
+              parent: globalContextAnchor,
+              context: { pool, deadline: job.deadline, resource: target, creation: creation.creation, manifest },
+            });
+            return createSubject(pool, {
               actor: account,
               target,
               idempotencyKey: key,
@@ -907,13 +903,15 @@ function subjectRoutes(
               authorization,
               deadline: job.deadline,
               clock,
-            }),
-          );
+            });
+          });
           session.record(result.component);
           set.status = 201;
           set.headers.location = `/v1/subjects/${result.subject.id}`;
           set.headers.etag = `"${result.subject.revision}"`;
-          return { subject: result.subject };
+          // A receipt stored as JSONB can reorder keys inside otherwise identical item values.
+          const subject = JSON.parse(canonicalize(result.subject)!) as typeof result.subject;
+          return { subject };
         } catch (error) {
           if (error instanceof HistoryReceiptTooLargeError)
             throw new ProblemError('invalid_request', {
