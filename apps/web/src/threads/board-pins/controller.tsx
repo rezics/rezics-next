@@ -361,13 +361,16 @@ export function useBoardPinPage(input: {
     setState({ state: 'preparing' });
     void (async () => {
       try {
-        const result = await inspectSelected({
-          boardId: input.boardId,
-          viewerId: sender.subject,
-          selected: selection.selected,
-          ...(selection.pinRevision === undefined ? {} : { pinRevision: selection.pinRevision }),
-          signal: controller.signal,
-        });
+        const result = await inspectSelected(
+          {
+            boardId: input.boardId,
+            viewerId: sender.subject,
+            selected: selection.selected,
+            ...(selection.pinRevision === undefined ? {} : { pinRevision: selection.pinRevision }),
+            signal: controller.signal,
+          },
+          sender,
+        );
         if (controller.signal.aborted || generation !== adviceGeneration.current || !isAdviceCurrent()) return;
         if (result.state === 'stale') {
           restartAfterCommand.current = true;

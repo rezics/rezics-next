@@ -20,6 +20,7 @@ const meta = {
   title: 'Book/Works/Dream of the Red Chamber',
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     docs: {
       description: {
         component:
@@ -35,7 +36,6 @@ export const Home: Story = {
   parameters: {
     __id: 'pages-library-books--rich-member',
     admitted: ['personal_library', 'collections', ...reviewActions],
-    reportPreview: true,
   },
   render: () => <ClassicBookStory />,
   play: async (context) => {
@@ -69,7 +69,7 @@ export const Home: Story = {
 export const ReviewActions: Story = {
   name: 'Interaction · favorite, watch and report a review',
   tags: ['interaction'],
-  parameters: { admitted: ['personal_library', 'collections', ...reviewActions], reportPreview: true },
+  parameters: { admitted: ['personal_library', 'collections', ...reviewActions] },
   render: () => <ClassicBookStory />,
   play: async (context) => {
     await classicBookReady()(context);

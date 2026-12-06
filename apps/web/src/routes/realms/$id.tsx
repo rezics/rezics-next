@@ -143,7 +143,11 @@ function RealmRoute() {
         locale={locale}
         credentialMode={current.request.credentialMode}
       >
-        <SpacePage page={current.page} realmTabs onDiscussionPinsChanged={() => void router.invalidate()} />
+        <SpacePage
+          page={current.page}
+          realmTabs
+          onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
+        />
       </SpacePageLifetimeHost>
     </>
   );

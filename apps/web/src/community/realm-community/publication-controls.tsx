@@ -101,7 +101,7 @@ type PinPolicy = { kind: 'discussion' | 'review' };
 
 function createPublicationPinProducer(policy: PinPolicy): BoardPinProducer {
   return {
-    async inspectSelected(input) {
+    async inspectSelected(input, sender) {
       const { realmPublicationControl } = await import('./publication-controls-server');
       if (input.signal.aborted) return { state: 'unavailable' };
       const result = await realmPublicationControl({
@@ -115,6 +115,7 @@ function createPublicationPinProducer(policy: PinPolicy): BoardPinProducer {
             ...(input.pinRevision === undefined ? {} : { pinRevision: input.pinRevision }),
           },
         },
+        headers: { 'X-CSRF-Token': sender.csrfToken },
         signal: input.signal,
       });
       return result.operation === 'pin-advice' ? result.value : { state: 'unavailable' };
@@ -157,10 +158,7 @@ export function ThreadPublicationPin({
   title: string;
   isCurrent?: () => boolean;
 }) {
-  const producer = useMemo(
-    () => createPublicationPinProducer({ kind }),
-    [kind],
-  );
+  const producer = useMemo(() => createPublicationPinProducer({ kind }), [kind]);
   const visit = useBoardPinVisit();
   const pins = useBoardPinPage({
     boardId: placeId,
