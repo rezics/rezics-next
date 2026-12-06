@@ -371,7 +371,12 @@ A static two-statement Simple Query calculated its timeout at dequeue and measur
 against two separate exchanges. Before adopting this exchange on the mounted Search path, prove shorter native
 timeouts, both statements' work admission, snapshot semantics, restored session settings, and safe handoff or
 discard on each error. The extended-protocol prototype corrupted prepared-statement name reuse after an error.
-[Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log)
+In a separate PostgreSQL 19.0 probe, a simple `SELECT 1; BEGIN` returned to the pool with transaction
+status `T` because the lease tracked only the leading SQL command. Before using multi-statement exchanges,
+track successful completion from PostgreSQL's ReadyForQuery status. A server error can reach the driver before
+ReadyForQuery, so an errored exchange still needs confirmed settlement or disposal before handoff.
+[Native cancellation and exchange probe](../../../.temp/neon-performance-audit/side-effects-wave-1/single-statement-deadline-probe.log) ·
+[Native checkout status probe](../../../.temp/neon-performance-audit/side-effects-wave-2/read-ready-state/probe.log)
 
 ## Keep Definition bodies bounded and observe committed lineage
 
