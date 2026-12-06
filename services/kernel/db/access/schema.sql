@@ -254,6 +254,8 @@ CREATE FUNCTION access.advance_current_resource_roles(p_at timestamp with time z
 DECLARE install access.current_resource_role_install; subjects access.current_resource_role_subject_install;
   source access.resource_role_grant; item access.current_resource_role_due;
   anchor timestamptz; touched integer := 0;
+  subject_routes integer[] := ARRAY[]::integer[];
+  subject_anchors timestamptz[] := ARRAY[]::timestamptz[];
 BEGIN
   LOCK TABLE access.resource_role_grant IN ACCESS SHARE MODE;
   SELECT * INTO STRICT install FROM access.current_resource_role_install WHERE singleton FOR UPDATE;
@@ -303,7 +305,8 @@ BEGIN
       AND due_at=item.due_at AND interval_key=item.interval_key;
     IF NOT FOUND THEN CONTINUE; END IF;
     anchor := greatest(anchor,item.due_at);
-    PERFORM access.touch_current_resource_role_subject(source.subject_id,anchor);
+    subject_routes := array_append(subject_routes,get_byte(uuid_send(source.subject_id),10)*256+get_byte(uuid_send(source.subject_id),11));
+    subject_anchors := array_append(subject_anchors,anchor);
     DELETE FROM access.current_resource_role_key WHERE route=item.route AND interval_key=item.interval_key;
     IF source.valid @> anchor THEN
       INSERT INTO access.current_resource_role_key VALUES
@@ -314,6 +317,18 @@ BEGIN
       WHERE route=item.route AND resource_id=item.resource_id;
     touched := touched+1;
   END LOOP;
+  -- The batch is atomic. Keep each boundary's version increment and the
+  -- strongest processed point, with one frontier write per subject route.
+  IF cardinality(subject_routes)>0 THEN
+    INSERT INTO access.current_resource_role_subject_frontier(subject_route,version,processed_at)
+    SELECT due.subject_route,count(*),greatest(subjects.initialized_at,max(due.anchor))
+    FROM unnest(subject_routes,subject_anchors) AS due(subject_route,anchor)
+    GROUP BY due.subject_route
+    ORDER BY due.subject_route
+    ON CONFLICT (subject_route) DO UPDATE SET
+      version=current_resource_role_subject_frontier.version+EXCLUDED.version,
+      processed_at=greatest(current_resource_role_subject_frontier.processed_at,EXCLUDED.processed_at);
+  END IF;
   RETURN touched;
 END; $$;
 

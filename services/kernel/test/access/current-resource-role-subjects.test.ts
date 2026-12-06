@@ -379,4 +379,17 @@ test('future standing grants use their due horizon until they become current', a
     items: [{ resourceId: first }, { resourceId: second }, { resourceId: startsFirst }],
     validUntil: scheduled.getTime(),
   });
+
+  const atLater = await mintReadTime(pool, () => later);
+  await advance(later.toISOString());
+  const complete = await readCurrentResourceRoleCandidates(pool, { ...selector, at: atLater, limit: 20 });
+  if (complete.status !== 'ready') throw new Error('Expected both remaining standing roles to become current');
+  expect(complete.items.map(({ resourceId }) => resourceId)).toEqual([
+    first,
+    second,
+    startsFirst,
+    startsNext,
+    startsLast,
+  ]);
+  expect(BigInt(complete.frontier.version) - BigInt(promoted.frontier.version)).toBe(2n);
 });

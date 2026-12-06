@@ -108,6 +108,13 @@ priced a specific lock. Mixed throughput and representative tail remain unmeasur
 [PostgreSQL lock context](../../../.temp/book-current-birth-home/source/.temp/book-retain-wait/birth-wait-db.log#L528) ·
 [Final overlap](../../../.temp/book-role-overlap-final/native.log#L6)
 
+The due worker now combines the subject frontier update within its existing atomic batch. Each successfully
+promoted boundary contributes its version increment, and each subject route keeps the latest processed time.
+The worker retains exact per-resource key writes and removes each tagged due boundary individually. In a
+matched stock, candidate and stock replay after six ordinary Book creates, 14 boundaries changed the same
+native keys, queue and frontier values. Subject frontier writes fell from 14 to 2. Foreground and mixed
+throughput were outside that comparison. [Native due-batch receipts](../../../.temp/book-role-promotion-final/native.log#L6)
+
 ### Book Create with and without the ordinary worker on A
 
 The four-listener ordinary Create cell also sets a lower bound on its successful tail. Across all four listeners the maximum elapsed time to return from one successful normal acquisition through drain was 666.931 ms. Subtracting it from the 1,366.25 ms successful p95 leaves **at least 699.319 ms**, even if every winning original could remove its entire first acquisition and all later work kept the same price. The cell's 100 ms diagnostic threshold therefore requires a change beyond that first wait or a materially different contention pattern. Under the existing route, 2,000 successful originals by cutoff require two normal grants and one bearer grant each. Even the enclosing counts leave at least **568 additional normal grants and 291 bearer grants** to complete. The source and cumulative counters cannot select a larger queue or establish a causal result from higher concurrency. [Original counts, percentiles and listener maxima](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/ordinary-wait-owner/cutoff-and-first-wait.md)
