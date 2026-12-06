@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { routeOf } from '../../src/route/route.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
@@ -116,7 +117,51 @@ test('persisted Context defaults agree across correction readings and rebuilt re
 
   const replacement = await propose('https://example.test/replacement');
   await accept(replacement, GLOBAL_CONTEXT);
-  await select(GLOBAL_CONTEXT, 'replace', replacement);
+  const route = routeOf(subject)!;
+  const {
+    rows: [address],
+  } = await f.admin.query<{ slot: string }>(
+    'SELECT slot_id::text AS slot FROM semantic.candidate WHERE route=$1 AND subject_id=$2 AND candidate_id=$3',
+    [route, subject, replacement],
+  );
+  // Retained registrations with no surviving Context are still part of the slot walk.
+  const retired = Array.from({ length: 70 }, () => `00000000-0001${newId(route).slice(13)}`);
+  await f.admin.query(
+    `INSERT INTO semantic.relation_context_slot(route,subject_id,slot_id,context_id)
+      SELECT $1,$2,$3,context_id FROM unnest($4::uuid[]) AS context_id`,
+    [route, subject, address!.slot, retired],
+  );
+  const late = await createContext();
+  await select(late.id, 'suppress');
+  expect([...retired, late.id].sort().indexOf(late.id)).toBeGreaterThanOrEqual(64);
+
+  const latestGlobal = await candidates(GLOBAL_CONTEXT);
+  const scopes: string[] = [];
+  await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        scopes.push(sql);
+        return dispatch();
+      },
+    },
+    () =>
+      request('POST', `/v1/subjects/${subject}:adopt`, {
+        context: GLOBAL_CONTEXT,
+        property,
+        target,
+        mode: 'replace',
+        expected_head: latestGlobal.adoption.head,
+        selection: [{ candidate: replacement, rank: 'normal' }],
+      }),
+  );
+  const registrations = scopes.filter((sql) => sql.includes('semantic.relation_context_slot'));
+  const overrides = scopes.filter((sql) => sql.includes('AS wanted(context_id, default_suppressed)'));
+  console.info(
+    `CONTEXT_GLOBAL_ADOPTION registered=${retired.length + 4} SQL=${scopes.length} defaults=${registrations.length} overlays=${overrides.length}`,
+  );
+  expect(registrations).toHaveLength(2);
+  expect(overrides).toHaveLength(2);
   await reading(suppressed.id, null);
   await reading(inherited.id, null);
   await reading(overridden.id, 'preferred');
@@ -129,7 +174,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
       `SELECT context_id AS context, statement_id AS candidate, suppressed
          FROM semantic.outbound_link
         WHERE route=$1 AND subject_id=$2 AND property=$3 AND context_id=ANY($4::uuid[]) AND present`,
-      [routeOf(subject), subject, property, [suppressed.id, inherited.id, overridden.id]],
+      [route, subject, property, [suppressed.id, inherited.id, overridden.id, late.id]],
     );
     expect(rows).toHaveLength(expected.length);
     expect(rows).toEqual(expect.arrayContaining(expected));
@@ -139,6 +184,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     local,
     { context: suppressed.id, candidate: replacement, suppressed: true },
     { context: overridden.id, candidate: replacement, suppressed: true },
+    { context: late.id, candidate: replacement, suppressed: true },
   ];
   await layer(selectedLayer);
   await request('DELETE', `${candidatePath}/${replacement}`);
@@ -155,6 +201,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   }
   for (const [context, expected] of [
     [suppressed.id, []],
+    [late.id, []],
     [inherited.id, [replacement]],
     [overridden.id, [original]],
   ] as [string, string[]][]) {

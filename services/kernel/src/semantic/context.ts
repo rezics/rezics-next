@@ -1,6 +1,7 @@
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readPartition } from '../partition/partition.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { itemFacts } from './item.ts';
@@ -11,6 +12,7 @@ import readContextStatement from './read-context.sql';
 import readGlobalContext from './context-read-global.sql';
 import readCommunityContext from './context-read-community.sql';
 import readContextCreator from './context-read-creator.sql';
+import readContextProjectionDefaults from './context-read-projection-defaults.sql';
 import { CONTEXT_GLOBAL_ID } from './context-literals.ts';
 import type { ResourceEligibility } from '../access/index.ts';
 import {
@@ -219,6 +221,29 @@ export async function readContext(
  */
 export async function readContextDefaults(client: ContextQueryClient, id: string): Promise<ContextRecord['defaults']> {
   return (await readContextDefaultsSnapshot(client, id)) ?? {};
+}
+
+/** Capture the registered Context defaults on the writer's snapshot before changing the Global slot. */
+export async function readRelationProjectionDefaults(
+  client: ContextQueryClient,
+  route: number,
+  subject: string,
+  slot: string,
+): Promise<Map<string, ContextRecord['defaults']>> {
+  const defaults = new Map<string, ContextRecord['defaults']>();
+  let after = '00000000-0000-0000-0000-000000000000';
+  for (;;) {
+    const rows = await nativeSourceQuery(
+      client,
+      readContextProjectionDefaults,
+      { route, subject_id: subject, slot_id: slot, after },
+      { name: 'semantic_context_projection_defaults_v1' },
+    );
+    for (const row of rows)
+      defaults.set(row.id, routeOf(row.id) !== null ? ((row.defaults as ContextRecord['defaults'] | null) ?? {}) : {});
+    if (rows.length < 64) return defaults;
+    after = rows.at(-1)!.id;
+  }
 }
 
 /** Read the Context defaults without collapsing an unavailable Context into an empty policy. */

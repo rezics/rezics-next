@@ -1,4 +1,5 @@
 import { jsonParameter } from '../database/json.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { collectSemanticRecordFacts } from './record-source-set.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { CommandTransaction } from '../command/command.ts';
@@ -14,6 +15,7 @@ import insertAdoptionHead from './slots-insert-adoption.sql';
 import insertCandidate from './slots-insert-candidate.sql';
 import insertExpandedAdoption from './slots-insert-expanded-adoption.sql';
 import readCurrentAcceptance from './slots-read-acceptance.sql';
+import readContextOverlays from './slots-read-context-overlays.sql';
 import readLatestAdoption from './slots-read-adoption.sql';
 import readCompactFacts from './slots-read-compact.sql';
 import readGlobalCandidates from './slots-read-global-candidates.sql';
@@ -149,18 +151,22 @@ export function candidateFact(
   };
 }
 
+async function selectedCandidates(tx: CommandTransaction, subject: string, selection: Adoption['selection']) {
+  if (!selection.length) return [];
+  return (await readSelectionFacts.run(tx, {
+    route: routeOf(subject)!,
+    subject_id: subject,
+    selection,
+  })) as (Candidate & { adopted_rank: Statement['rank'] })[];
+}
+
 async function selectionFacts(
   tx: CommandTransaction,
   subject: string,
   property: string,
   selection: Adoption['selection'],
 ): Promise<FactRow[]> {
-  if (!selection.length) return [];
-  const rows = (await readSelectionFacts.run(tx, {
-    route: routeOf(subject)!,
-    subject_id: subject,
-    selection,
-  })) as (Candidate & { adopted_rank: Statement['rank'] })[];
+  const rows = await selectedCandidates(tx, subject, selection);
   return rows.map((row) => candidateFact(property, row, row.adopted_rank));
 }
 
@@ -270,6 +276,94 @@ export async function slotView(
 ) {
   const head = await readSlotOperation.run(tx, { route: routeOf(subject)!, subject_id: subject, slot_id: slot });
   return disclosedSlotView(tx, subject, property, context, defaults, slot, head);
+}
+
+/** Global adoption changes only the Global heads. Resolve unchanged Context intent once
+ * against both disclosed Global views and collect each visible replacement Source.
+ */
+export async function* contextSlotAdoptionViews(
+  tx: CommandTransaction,
+  subject: string,
+  property: string,
+  slot: string,
+  before: { facts: readonly FactRow[]; expanded: boolean },
+  after: readonly FactRow[],
+  defaults: ReadonlyMap<string, Readonly<Record<string, 'inherit' | 'suppress'>>>,
+) {
+  const route = routeOf(subject)!;
+  const globalCandidates = [...new Set([...before.facts, ...after].map((fact) => fact.statement_id!))];
+  const contexts = defaults.keys();
+  for (;;) {
+    const page: string[] = [];
+    for (let index = 0; index < 64; index++) {
+      const next = contexts.next();
+      if (next.done) break;
+      page.push(next.value);
+    }
+    if (!page.length) return;
+    const rows = await nativeSourceQuery(
+      tx,
+      readContextOverlays,
+      {
+        route,
+        subject_id: subject,
+        slot_id: slot,
+        contexts: page,
+        default_suppressed: page.map((context) => defaults.get(context)![property] === 'suppress'),
+        global_candidates: globalCandidates,
+      },
+      { name: 'semantic_context_slot_overlays_v1' },
+    );
+    const overlays = new Map(rows.map((row) => [row.context_id, row]));
+    const selections = new Map<string, Adoption['selection']>();
+    const wanted = new Set<string>();
+    for (const row of rows) {
+      if (row.mode !== 'replace') continue;
+      const selection = row.selection as Adoption['selection'];
+      selections.set(row.context_id, selection);
+      for (const entry of selection) wanted.add(entry.candidate);
+    }
+    const keys = [...wanted];
+    const visible = new Map<string, Candidate>();
+    for (let offset = 0; offset < keys.length; offset += 256) {
+      const candidates = await selectedCandidates(
+        tx,
+        subject,
+        keys.slice(offset, offset + 256).map((candidate) => ({ candidate, rank: 'normal' })),
+      );
+      const hidden = await hiddenCandidateKeys(
+        tx,
+        candidates.map((row) => ({ route, subject_id: subject, candidate_id: row.candidate_id })),
+      );
+      const batch = candidates.filter((row) => !hidden.has(`${subject}\n${row.candidate_id}`));
+      for (const row of batch) visible.set(row.candidate_id, row);
+      await collectSemanticRecordFacts(
+        tx,
+        subject,
+        batch.map((row) => candidateFact(property, row)),
+      );
+    }
+    for (const context of page) {
+      const row = overlays.get(context)!;
+      const suppressedByDefault = defaults.get(context)![property] === 'suppress';
+      const selection = selections.get(context);
+      const local = selection
+        ? selection.flatMap(({ candidate, rank }) => {
+            const value = visible.get(candidate);
+            return value ? [candidateFact(property, value, rank)] : [];
+          })
+        : row.mode === 'suppress' || (row.mode === null && suppressedByDefault)
+          ? []
+          : undefined;
+      const rejected = new Set(row.rejected);
+      const inherited = (facts: readonly FactRow[]) => facts.filter((fact) => !rejected.has(fact.statement_id!));
+      yield {
+        context,
+        before: before.expanded ? (local ?? inherited(before.facts)) : suppressedByDefault ? [] : before.facts,
+        after: local ?? inherited(after),
+      };
+    }
+  }
 }
 
 /** All declared scalar slots share one indexed head read on the same subject snapshot. */
@@ -384,38 +478,91 @@ export async function readListPagePacket<T extends import('pg').QueryResultRow>(
   slots: readonly GlobalSlot[] | undefined,
   relations: readonly { route: number; id: string; property: string }[],
   limit: 3 | 4,
-): Promise<{ rows: T[]; prepared?: ListPageHeads; locators?: {
-  id: string; property: string; slot: string; candidate: string; order_key: string;
-  source_revision: number; source_security_revision: string;
-}[] }> {
+): Promise<{
+  rows: T[];
+  prepared?: ListPageHeads;
+  locators?: {
+    id: string;
+    property: string;
+    slot: string;
+    candidate: string;
+    order_key: string;
+    source_revision: number;
+    source_security_revision: string;
+  }[];
+}> {
   if ((slots?.length ?? 0) > 256 || relations.length > 512) return tx.query<T>(holderSql, values);
   const encoded = JSON.stringify(relations);
   if (Buffer.byteLength(encoded) > 65_536) return tx.query<T>(holderSql, values);
   const addresses = slots && globalSlotAddresses(slots, 0);
-  const result = await tx.query<T & { section: number; head_count: number | null; heads: GlobalHeadRows | null; locators: Array<{ id: string; property: string; slot: string; candidate: string; order_key: string; source_revision: number; source_security_revision: string }> | null }>(
-    listPublicPageSQL.sql, [...values, addresses === undefined ? null : JSON.stringify(addresses), GLOBAL_CONTEXT, encoded, limit],
-  );
-  const rows = result.rows.filter(row => row.section === 0 || row.section === 1);
-  const locatorRows = result.rows.filter(row => row.section === 3);
-  if (locatorRows.length === 1 && Array.isArray(locatorRows[0]!.locators) &&
-      locatorRows[0]!.locators.length <= relations.length * limit &&
-      locatorRows[0]!.locators.every(l => l && typeof l.id === 'string' && typeof l.slot === 'string' &&
-        typeof l.candidate === 'string' && typeof l.order_key === 'string' && typeof l.property === 'string' &&
-        Number.isSafeInteger(l.source_revision) && typeof l.source_security_revision === 'string'))
-    return { rows, locators: locatorRows[0]!.locators.map(l => ({
-      id: l.id, property: l.property, slot: l.slot, candidate: l.candidate, order_key: l.order_key,
-      source_revision: l.source_revision, source_security_revision: l.source_security_revision,
-    })) };
+  const result = await tx.query<
+    T & {
+      section: number;
+      head_count: number | null;
+      heads: GlobalHeadRows | null;
+      locators: Array<{
+        id: string;
+        property: string;
+        slot: string;
+        candidate: string;
+        order_key: string;
+        source_revision: number;
+        source_security_revision: string;
+      }> | null;
+    }
+  >(listPublicPageSQL.sql, [
+    ...values,
+    addresses === undefined ? null : JSON.stringify(addresses),
+    GLOBAL_CONTEXT,
+    encoded,
+    limit,
+  ]);
+  const rows = result.rows.filter((row) => row.section === 0 || row.section === 1);
+  const locatorRows = result.rows.filter((row) => row.section === 3);
+  if (
+    locatorRows.length === 1 &&
+    Array.isArray(locatorRows[0]!.locators) &&
+    locatorRows[0]!.locators.length <= relations.length * limit &&
+    locatorRows[0]!.locators.every(
+      (l) =>
+        l &&
+        typeof l.id === 'string' &&
+        typeof l.slot === 'string' &&
+        typeof l.candidate === 'string' &&
+        typeof l.order_key === 'string' &&
+        typeof l.property === 'string' &&
+        Number.isSafeInteger(l.source_revision) &&
+        typeof l.source_security_revision === 'string',
+    )
+  )
+    return {
+      rows,
+      locators: locatorRows[0]!.locators.map((l) => ({
+        id: l.id,
+        property: l.property,
+        slot: l.slot,
+        candidate: l.candidate,
+        order_key: l.order_key,
+        source_revision: l.source_revision,
+        source_security_revision: l.source_security_revision,
+      })),
+    };
   if (!slots || !addresses) return { rows };
-  const markers = result.rows.filter(row => row.section === 2);
+  const markers = result.rows.filter((row) => row.section === 2);
   const marker = markers[0];
   if (markers.length !== 1 || !marker || !Array.isArray(marker.heads) || marker.head_count !== marker.heads.length)
     return { rows };
   const seen = new Set<number>();
   for (const head of marker.heads) {
-    if (!head || !Object.hasOwn(head, 'adoption') ||
-        !['expand', 'assert', 'retract'].includes(head.operation) ||
-        !Number.isInteger(head.idx) || head.idx < 0 || head.idx >= addresses.length || seen.has(head.idx))
+    if (
+      !head ||
+      !Object.hasOwn(head, 'adoption') ||
+      !['expand', 'assert', 'retract'].includes(head.operation) ||
+      !Number.isInteger(head.idx) ||
+      head.idx < 0 ||
+      head.idx >= addresses.length ||
+      seen.has(head.idx)
+    )
       return { rows };
     seen.add(head.idx);
   }
@@ -423,18 +570,36 @@ export async function readListPagePacket<T extends import('pg').QueryResultRow>(
 }
 
 /** Resolve addressed Global selections and their disclosure on the caller's single read snapshot. */
-export async function effectiveGlobalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[], prepared?: ListPageHeads) {
+export async function effectiveGlobalSlotFactsBatch(
+  tx: CommandTransaction,
+  slots: readonly GlobalSlot[],
+  prepared?: ListPageHeads,
+) {
   return globalSlotFactsBatch(tx, slots, false, prepared);
 }
 
-async function globalSlotFactsBatch(tx: CommandTransaction, slots: readonly GlobalSlot[], includeRejected: boolean, prepared?: ListPageHeads) {
+async function globalSlotFactsBatch(
+  tx: CommandTransaction,
+  slots: readonly GlobalSlot[],
+  includeRejected: boolean,
+  prepared?: ListPageHeads,
+) {
   const views: GlobalSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
   for (let offset = 0; offset < slots.length; offset += 256) {
-    const same = offset === 0 && prepared?.client === tx && slots.length === prepared.slots.length &&
-      slots.every((s,i) => s.subject === prepared.slots[i]!.subject && s.property === prepared.slots[i]!.property &&
-        s.slot === prepared.slots[i]!.slot);
+    const same =
+      offset === 0 &&
+      prepared?.client === tx &&
+      slots.length === prepared.slots.length &&
+      slots.every(
+        (s, i) =>
+          s.subject === prepared.slots[i]!.subject &&
+          s.property === prepared.slots[i]!.property &&
+          s.slot === prepared.slots[i]!.slot,
+      );
     const addresses = same ? prepared!.addresses : globalSlotAddresses(slots.slice(offset, offset + 256), offset);
-    const heads = same ? prepared!.rows : await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
+    const heads = same
+      ? prepared!.rows
+      : await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
     const compact = [];
     const candidates = [];
     const expanded = [];

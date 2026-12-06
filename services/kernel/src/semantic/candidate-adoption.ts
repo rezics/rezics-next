@@ -15,9 +15,8 @@ import { recordPrivacyReduction } from './public-filter-source.ts';
 import { factDataTypes, isRelationProperty, SubjectInputError } from './item.ts';
 import { holderFacts } from './link-keys.ts';
 import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
-import { contextSnapshot, readContextDefaults, type ContextRecord } from './context.ts';
+import { contextSnapshot, readRelationProjectionDefaults } from './context.ts';
 import registerRelationContext from './relation-context-register.sql';
-import listRelationContexts from './relation-context-list.sql';
 import changeCurrentFacts from './change-current-facts.sql';
 import readAdoptionSubject from './candidates-read-adoption-subject.sql';
 import readHiddenIds from './candidates-read-hidden-ids.sql';
@@ -27,6 +26,7 @@ import {
   stagedFollowsReservationEnabled,
 } from './selected-follows-adoption-reservation.ts';
 import {
+  contextSlotAdoptionViews,
   currentAcceptance,
   expandSlot,
   insertAdoption,
@@ -80,6 +80,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
       if (!type || !type.properties.includes(options.property) || !definition)
         throw new SubjectInputError([{ pointer: '/property', code: 'unsupported' }]);
       const slot = options.slot ?? slotId(options.subject, options.property);
+      const relation = isRelationProperty(options.release.release, options.property);
 
       if (options.selection.length > 32) throw new SubjectInputError([{ pointer: '/selection', code: 'out_of_range' }]);
       const hiddenCandidates = new Set<string>();
@@ -150,44 +151,26 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
           ? beforeFacts
           : (await slotView(tx, options.subject, options.property, GLOBAL_CONTEXT, {}, slot)).facts;
       const identity = await holderFacts(tx, options.subject, options.release.release);
-      const contextViews = new Map<string, { defaults: ContextRecord['defaults']; before: typeof beforeFacts }>();
-      if (isRelationProperty(options.release.release, options.property)) {
-        if (options.context !== GLOBAL_CONTEXT)
-          await registerRelationContext.run(tx, {
-            route,
-            subject_id: options.subject,
-            slot_id: slot,
-            context_id: options.context,
-          });
-        else
-          for (const row of await listRelationContexts.run(tx, { route, subject_id: options.subject, slot_id: slot })) {
-            const defaults = await readContextDefaults(tx, row.context_id);
-            contextViews.set(row.context_id, {
-              defaults,
-              before: (await slotView(tx, options.subject, options.property, row.context_id, defaults, slot)).facts,
-            });
-          }
-      }
-      let oldGlobalCount = 0;
-      if (options.context === GLOBAL_CONTEXT) {
-        const global = await resolveSlot(tx, options.subject, options.property, GLOBAL_CONTEXT, slot);
-        oldGlobalCount = global.expanded
-          ? global.adoption?.mode === 'replace'
-            ? global.adoption.selection.length
-            : 0
-          : global.compact.length;
-      }
-      await expandSlot(
-        tx,
-        options.subject,
-        options.property,
-        transactionId,
-        slot,
-        isRelationProperty(options.release.release, options.property),
-      );
+      const contextDefaults =
+        relation && options.context === GLOBAL_CONTEXT
+          ? await readRelationProjectionDefaults(tx, route, options.subject, slot)
+          : null;
+      if (relation && options.context !== GLOBAL_CONTEXT)
+        await registerRelationContext.run(tx, {
+          route,
+          subject_id: options.subject,
+          slot_id: slot,
+          context_id: options.context,
+        });
+      await expandSlot(tx, options.subject, options.property, transactionId, slot, relation);
       const revision = subject.revision + 1;
       const selection = options.selection as Adoption['selection'];
-      if (options.context === GLOBAL_CONTEXT && !isRelationProperty(options.release.release, options.property)) {
+      if (options.context === GLOBAL_CONTEXT && !relation) {
+        const oldGlobalCount = state.expanded
+          ? state.adoption?.mode === 'replace'
+            ? state.adoption.selection.length
+            : 0
+          : state.compact.length;
         const newGlobalCount = options.mode === 'replace' ? selection.length : 0;
         const updated = await changeCurrentFacts.run(tx, {
           route,
@@ -294,21 +277,27 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
             options.context === GLOBAL_CONTEXT
               ? linkChanges(beforeFacts, afterFacts, dataTypes, metadata)
               : contextLinkChanges(globalFacts, beforeFacts, afterFacts, dataTypes, metadata, options.context);
-          for (const [context, view] of contextViews) {
-            const { before, defaults } = view;
-            const after = (await slotView(tx, options.subject, options.property, context, defaults, slot)).facts;
-            changes.push(
-              ...contextLinkChanges(
-                globalFacts,
-                before,
-                after,
-                factDataTypes(options.release.release, [...globalFacts, ...afterFacts, ...before, ...after]),
-                metadata,
-                context,
-                afterFacts,
-              ),
-            );
-          }
+          if (contextDefaults)
+            for await (const { context, before, after } of contextSlotAdoptionViews(
+              tx,
+              options.subject,
+              options.property,
+              slot,
+              { facts: beforeFacts, expanded: state.expanded },
+              afterFacts,
+              contextDefaults,
+            ))
+              changes.push(
+                ...contextLinkChanges(
+                  globalFacts,
+                  before,
+                  after,
+                  factDataTypes(options.release.release, [...globalFacts, ...afterFacts, ...before, ...after]),
+                  metadata,
+                  context,
+                  afterFacts,
+                ),
+              );
           events.push(...linkChangeEvents(options.subject, revision, Number(subject.security_revision), changes));
           if (options.context === GLOBAL_CONTEXT && options.property === 'schema:datePublished') {
             for (const direction of ['holder', 'target'] as const)
