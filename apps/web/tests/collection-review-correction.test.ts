@@ -10,7 +10,7 @@ import {
   runCollectionSaveSteps,
 } from '../src/library/collection-member-edit-plan';
 import { CollectionSaveReview, type CollectionSaveCurrentBasis } from '../src/library/collection-save-review/review';
-import { CollectionMemberList } from '../src/library/collection-editor';
+import { CollectionMemberList, CollectionMetadataEditor } from '../src/library/collection-editor';
 import { loadEditableCollectionPage } from '../src/library/collection-load';
 import type { SessionEnv } from '../src/session/client';
 import { m } from '../src/paraglide/messages.js';
@@ -31,6 +31,21 @@ const write = () =>
     method: 'POST',
     headers: { authorization: 'Bearer owner' },
   });
+
+test('an in-place Collection editor save declares POST instead of a GET departure', () => {
+  const editor = renderToStaticMarkup(
+    createElement(CollectionMetadataEditor, {
+      title: 'Saved title',
+      description: '',
+      disabled: false,
+      onTitleChange: () => undefined,
+      onDescriptionChange: () => undefined,
+      onSubmit: () => undefined,
+      children: null,
+    }),
+  );
+  expect(editor).toMatch(/<form[^>]*\bmethod="post"/);
+});
 
 test('captured review and execution plan keep duplicate occurrences distinct and in the same order', () => {
   const sample = memberRecording.members[0]!;

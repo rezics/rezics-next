@@ -793,9 +793,19 @@ async function openCollectionEditor(page: Page) {
 }
 
 async function saveCollectionDraft(page: Page) {
-  const save = page.getByRole('button', { name: 'Save collection', exact: true });
-  await clickServerAction(page, () => save.click());
-  await browserExpect(page.locator('[data-collection-save]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save collection', exact: true }).click();
+  try {
+    await browserExpect(page.locator('[data-collection-save]')).toHaveCount(0, { timeout: 30_000 });
+  } catch (cause) {
+    const outcomes = await page
+      .locator('[data-save-outcome]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-save-outcome')));
+    const departurePrompt = await page.getByRole('alertdialog').isVisible();
+    throw new Error(
+      `Collection editor did not close after Save. Outcomes: ${JSON.stringify(outcomes)}. Departure prompt: ${departurePrompt}`,
+      { cause },
+    );
+  }
 }
 
 async function moveToCollectionBoundary(page: Page, member: NativeMember, boundary: 'start' | 'end') {
