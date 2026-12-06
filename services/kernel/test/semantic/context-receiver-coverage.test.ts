@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Static } from 'typebox';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { runCommand } from '../../src/command/command.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { SubjectProjectionPreparingError } from '../../src/semantic/contract/subject-errors.ts';
 import { LINKS_CHANGED, LINKS_PROJECTED, SEMANTIC_EVENTS } from '../../src/semantic/events.ts';
 import { applyRelationProjection, listSubjectLinks } from '../../src/semantic/links.ts';
+import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import {
   armRelationReceiver,
   relationReceiverCurrent,
@@ -202,4 +203,64 @@ test('community ordered reads withhold armed ranges until the current receiver s
   expect((await read(contextual(forward))).relations).toEqual([]);
   expect((await read(contextual(inverse))).links).toEqual([]);
   expect((await read(forward)).relations).toHaveLength(1);
+
+  const rename = (subject: string, label: string) =>
+    updateSubjectIdentity(f.pool, {
+      subject,
+      labels: { en: label },
+      release: { digest: bundledDigest, release: bundledRelease },
+      authorize: async () => true,
+    });
+  await rename(work, 'First holder title');
+  const holder = await rename(work, 'Latest holder title');
+  const target = await rename(person, 'Updated author label');
+  await drain();
+
+  // A delayed membership change still owns the suppression after the relay refreshes both keys.
+  const withdrawal = {
+    ...repair,
+    events: [
+      {
+        ...event,
+        data: {
+          ...data,
+          revision: data.revision + 1,
+          changes: [{ ...edge, context_id: context, suppressed: true, present: false }],
+        },
+      },
+    ],
+  };
+  await receive(armRelationReceiver, outbound, 5);
+  await receive(armRelationReceiver, inbound, 5);
+  await applyRelationProjection(f.pool, [withdrawal], { id: rangeId, generation: 5 });
+  const {
+    rows: [outward],
+  } = await f.admin.query(
+    `SELECT source_revision, source_key_revision, target_revision, present FROM semantic.outbound_link
+     WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property=$4 AND statement_id=$5`,
+    [outbound.route, work, context, outbound.property, edge.statement],
+  );
+  expect(outward).toEqual({
+    source_revision: data.revision + 1,
+    source_key_revision: holder.value.revision,
+    target_revision: target.value.revision,
+    present: false,
+  });
+  const {
+    rows: [inward],
+  } = await f.admin.query(
+    `SELECT source_revision, source_key_revision, present FROM semantic.inbound_link
+     WHERE route=$1 AND subject_id=$2 AND context_id=$3 AND property=$4 AND statement_id=$5`,
+    [inbound.route, person, context, inbound.property, edge.statement],
+  );
+  expect(inward).toEqual({
+    source_revision: data.revision + 1,
+    source_key_revision: holder.value.revision,
+    present: false,
+  });
+  await receive(settleRelationReceiver, outbound, 5);
+  await receive(settleRelationReceiver, inbound, 5);
+  await drain();
+  expect((await read(contextual(forward))).relations).toHaveLength(1);
+  expect((await read(contextual(inverse))).links).toHaveLength(1);
 }, 60_000);

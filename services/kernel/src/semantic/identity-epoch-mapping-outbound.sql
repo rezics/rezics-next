@@ -4,25 +4,27 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
   FROM jsonb_to_recordset($3::jsonb) AS change(
     context_id uuid, suppressed boolean, subject_id uuid, property text, filter_value uuid, order_key text, target_subject_id uuid,
     statement_id uuid, slot_id uuid, relation boolean, source_type text, source_order_key text, outbound_order text,
-    source_revision integer, source_security_revision bigint, target_revision integer, target_type text,
+    source_revision integer, source_security_revision bigint, source_key_revision integer, target_revision integer, target_type text,
     external text, value text, present boolean
   )
 ), checked AS MATERIALIZED (
   SELECT c.*, old.ctid AS old_tid, old.order_key AS old_order_key, old.target_subject_id AS old_target_subject_id,
-         old.present AS was_present
+    old.present AS was_present, old.source_type AS old_source_type, old.source_order_key AS old_source_order_key,
+    old.target_revision AS old_target_revision, old.target_type AS old_target_type,
+    GREATEST(COALESCE(c.source_key_revision, c.source_revision), old.source_key_revision) AS key_revision,
+    COALESCE(c.source_key_revision, c.source_revision) >= COALESCE(old.source_key_revision, 0) AS use_source_keys,
+    (old.source_revision IS NULL OR c.target_subject_id <> old.target_subject_id OR
+      c.outbound_order IS DISTINCT FROM old.outbound_order OR c.target_revision >= old.target_revision) AS use_target_keys
   FROM changes c CROSS JOIN input
   LEFT JOIN LATERAL (
     SELECT old.*, old.ctid FROM semantic.outbound_link old
     WHERE old.route = input.route AND old.subject_id = c.subject_id AND old.context_id = c.ctx AND old.property = c.property
       AND old.filter_value = c.filter_value AND old.statement_id = c.statement_id
-    ORDER BY old.source_revision DESC, old.source_security_revision DESC, old.target_revision DESC
+    ORDER BY old.source_revision DESC, old.source_security_revision DESC, old.target_revision DESC, old.present DESC
     LIMIT 1
   ) old ON true
   WHERE old.source_revision IS NULL
-     OR c.source_revision > old.source_revision
-     OR (c.source_revision = old.source_revision AND c.source_security_revision > old.source_security_revision)
-     OR (c.source_revision = old.source_revision AND c.source_security_revision = old.source_security_revision
-       AND c.target_revision >= old.target_revision)
+    OR (c.source_revision, c.source_security_revision) >= (old.source_revision, old.source_security_revision)
 ), inactive AS (
   -- The stable-identity probe already found these exact tuples in this statement's snapshot.
   -- A tuple-id array keeps deactivation independent of the holder's display-key history.
@@ -30,26 +32,31 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
   FROM input
   WHERE old.route = input.route AND old.ctid = ANY(ARRAY(
     SELECT c.old_tid FROM checked c
-    WHERE c.was_present
+    WHERE c.was_present AND c.use_target_keys
       AND (c.old_order_key, c.old_target_subject_id) IS DISTINCT FROM (c.order_key, c.target_subject_id)
   ))
   RETURNING old.subject_id
 ), written AS (
   INSERT INTO semantic.outbound_link (
     route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id, slot_id,
-    relation, source_type, source_order_key, outbound_order, source_revision, source_security_revision,
+    relation, source_type, source_order_key, outbound_order, source_revision, source_security_revision, source_key_revision,
     target_revision, target_type, external, value,
     present, suppressed, recorded_transaction_id
   )
-  SELECT input.route, subject_id, ctx, property, filter_value, order_key, target_subject_id, statement_id, slot_id,
-    relation, source_type, source_order_key, outbound_order, source_revision, source_security_revision,
-    target_revision, target_type, external, value,
+  SELECT input.route, subject_id, ctx, property, filter_value,
+    CASE WHEN use_target_keys THEN order_key ELSE old_order_key END, target_subject_id, statement_id, slot_id,
+    relation, CASE WHEN use_source_keys THEN source_type ELSE old_source_type END,
+    CASE WHEN use_source_keys THEN source_order_key ELSE old_source_order_key END, outbound_order,
+    source_revision, source_security_revision, key_revision,
+    CASE WHEN use_target_keys THEN target_revision ELSE old_target_revision END,
+    CASE WHEN use_target_keys THEN target_type ELSE old_target_type END, external, value,
     present, suppression, transaction_id FROM checked CROSS JOIN input
   ON CONFLICT (route, subject_id, context_id, property, filter_value, order_key, target_subject_id, statement_id)
   DO UPDATE SET slot_id = EXCLUDED.slot_id, relation = EXCLUDED.relation, source_type = EXCLUDED.source_type,
     source_order_key = EXCLUDED.source_order_key, outbound_order = EXCLUDED.outbound_order,
     source_revision = EXCLUDED.source_revision,
-    source_security_revision = EXCLUDED.source_security_revision, target_revision = EXCLUDED.target_revision,
+    source_security_revision = EXCLUDED.source_security_revision, source_key_revision = EXCLUDED.source_key_revision,
+    target_revision = EXCLUDED.target_revision,
     target_type = EXCLUDED.target_type, external = EXCLUDED.external, value = EXCLUDED.value,
     present = EXCLUDED.present, suppressed = EXCLUDED.suppressed, recorded_transaction_id = EXCLUDED.recorded_transaction_id
   RETURNING subject_id

@@ -3,11 +3,13 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
   SELECT change.*, COALESCE(change.context_id, '00000000-0000-8000-8000-000000000000'::uuid) AS ctx, COALESCE(change.suppressed, false) AS suppression, $2::uuid AS transaction_id
   FROM jsonb_to_recordset($3::jsonb) AS change(
     context_id uuid, suppressed boolean, subject_id uuid, property text, source_subject_id uuid, statement_id uuid,
-    source_revision integer, source_security_revision bigint, present boolean,
+    source_revision integer, source_security_revision bigint, source_key_revision integer, present boolean,
     source_type text, order_key text, filter_value uuid
   )
 ), accepted AS MATERIALIZED (
-  SELECT c.*, COALESCE(old.present, false) AS was_present
+  SELECT c.*, COALESCE(old.present, false) AS was_present, old.source_type AS old_type, old.order_key AS old_order,
+    GREATEST(COALESCE(c.source_key_revision, c.source_revision), old.source_key_revision) AS key_revision,
+    COALESCE(c.source_key_revision, c.source_revision) >= COALESCE(old.source_key_revision, 0) AS use_keys
   FROM changes c CROSS JOIN input LEFT JOIN LATERAL (
     SELECT * FROM semantic.inbound_link old
     WHERE old.route = input.route AND old.subject_id = c.subject_id AND old.context_id = c.ctx AND old.property = c.property
@@ -20,13 +22,16 @@ WITH input AS NOT MATERIALIZED (SELECT $1::integer AS route), changes AS MATERIA
 ), written AS (
   INSERT INTO semantic.inbound_link (
     route, subject_id, context_id, property, source_subject_id, statement_id, source_revision,
-    source_security_revision, present, suppressed, recorded_transaction_id, source_type, order_key, filter_value
+    source_security_revision, source_key_revision, present, suppressed, recorded_transaction_id, source_type, order_key, filter_value
   )
   SELECT input.route, subject_id, ctx, property, source_subject_id, statement_id, source_revision,
-    source_security_revision, present, suppression, transaction_id, source_type, order_key, filter_value FROM accepted CROSS JOIN input
+    source_security_revision, key_revision, present, suppression, transaction_id,
+    CASE WHEN use_keys THEN source_type ELSE old_type END,
+    CASE WHEN use_keys THEN order_key ELSE old_order END, filter_value FROM accepted CROSS JOIN input
   ON CONFLICT (route, subject_id, context_id, property, source_subject_id, statement_id, filter_value)
   DO UPDATE SET source_revision = EXCLUDED.source_revision,
-    source_security_revision = EXCLUDED.source_security_revision, present = EXCLUDED.present, suppressed = EXCLUDED.suppressed,
+    source_security_revision = EXCLUDED.source_security_revision, source_key_revision = EXCLUDED.source_key_revision,
+    present = EXCLUDED.present, suppressed = EXCLUDED.suppressed,
     recorded_transaction_id = EXCLUDED.recorded_transaction_id,
     source_type = EXCLUDED.source_type, order_key = EXCLUDED.order_key
   RETURNING subject_id

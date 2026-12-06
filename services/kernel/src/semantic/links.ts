@@ -129,6 +129,8 @@ type StoredChange = {
   statementId: string;
   sourceRevision: number;
   sourceSecurityRevision: number;
+  sourceKeyRevision?: number;
+  refreshKeys?: boolean;
   present: boolean;
   position: bigint;
   sourceType: string;
@@ -156,6 +158,8 @@ type StoredOutboundChange = {
   sourceOrderKey: string;
   sourceRevision: number;
   sourceSecurityRevision: number;
+  sourceKeyRevision?: number;
+  refreshKeys?: 'holder' | 'target';
   present: boolean;
   position: bigint;
   filterValue: string;
@@ -365,6 +369,8 @@ async function applyChangesAtHome(
               statement_id: change.statementId,
               source_revision: change.sourceRevision,
               source_security_revision: change.sourceSecurityRevision,
+              source_key_revision: change.sourceKeyRevision,
+              refresh_keys: change.refreshKeys,
               present: change.present,
               source_type: change.sourceType,
               source_published_at: quotations.get(change.sourceSubjectId) ?? null,
@@ -476,6 +482,8 @@ async function applyOutboundChanges(
               outbound_order: change.outboundOrder,
               source_revision: change.sourceRevision,
               source_security_revision: change.sourceSecurityRevision,
+              source_key_revision: change.sourceKeyRevision,
+              refresh_keys: change.refreshKeys,
               target_revision: change.targetRevision ?? 0,
               target_type: change.targetType ?? namedTarget?.type ?? (target === null ? '' : (types.get(target) ?? '')),
               external,
@@ -517,6 +525,7 @@ type OutboundProjectionRow = {
   outbound_order: string | null;
   source_revision: number;
   source_security_revision: string;
+  source_key_revision?: number;
   target_revision: number;
   target_type: string;
   external: string | null;
@@ -545,6 +554,7 @@ function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange
     sourceOrderKey: String(row.source_order_key ?? ''),
     sourceRevision: Number(row.source_revision),
     sourceSecurityRevision: Number(row.source_security_revision ?? 0),
+    ...(row.source_key_revision === undefined ? {} : { sourceKeyRevision: row.source_key_revision }),
     targetRevision: Number(row.target_revision ?? 0),
     targetType: String(row.target_type ?? ''),
     targetOrderKey: String(row.order_key ?? ''),
@@ -584,6 +594,7 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
     row.sourceOrderKey = sourceOrder(row.outboundOrder, keys, row.sourceOrderKey);
     row.sourceRevision = data.revision;
     row.sourceSecurityRevision = data.security_revision;
+    row.refreshKeys = 'holder';
     return row;
   });
   await applyOutboundChanges(pool, outbound);
@@ -603,6 +614,7 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
               statementId: change.statementId,
               sourceRevision: data.revision,
               sourceSecurityRevision: data.security_revision,
+              refreshKeys: true,
               present: true,
               position: 0n,
               sourceType: keys.source_type,
@@ -675,6 +687,7 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   ).flat() as OutboundProjectionRow[];
   const outbound = found.map((raw) => {
     const row = outboundProjectionRow(raw);
+    row.refreshKeys = 'target';
     row.targetType = targetType;
     row.targetRevision = data.revision;
     row.targetOrderKey =
@@ -817,6 +830,7 @@ async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Pr
               sourceRevision: data.revision,
               sourceSecurityRevision: data.security_revision,
               present: change.present,
+              ...(change.sourceKeyRevision === undefined ? {} : { sourceKeyRevision: change.sourceKeyRevision }),
               position: 0n,
               sourceType: change.sourceType,
               orderKey: change.sourceOrderKey,

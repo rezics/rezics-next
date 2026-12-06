@@ -11556,9 +11556,11 @@ CREATE TABLE semantic.inbound_link (
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
     erasure_roles jsonb DEFAULT '[]'::jsonb NOT NULL,
     source_published_at timestamp with time zone,
+    source_key_revision integer DEFAULT 0 NOT NULL,
     CONSTRAINT inbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT inbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT inbound_link_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT inbound_link_source_key_revision_check CHECK ((source_key_revision >= 0)),
     CONSTRAINT inbound_link_source_revision_check CHECK ((source_revision >= 1)),
     CONSTRAINT inbound_link_source_security_revision_check CHECK ((source_security_revision >= 0))
 );
@@ -11699,9 +11701,11 @@ CREATE TABLE semantic.outbound_link (
     suppressed boolean DEFAULT false NOT NULL,
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
     erasure_roles jsonb DEFAULT '[]'::jsonb NOT NULL,
+    source_key_revision integer DEFAULT 0 NOT NULL,
     CONSTRAINT outbound_link_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT outbound_link_property_check CHECK ((char_length(property) >= 1)),
     CONSTRAINT outbound_link_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT outbound_link_source_key_revision_check CHECK ((source_key_revision >= 0)),
     CONSTRAINT outbound_link_source_revision_check CHECK ((source_revision >= 1)),
     CONSTRAINT outbound_link_source_security_revision_check CHECK ((source_security_revision >= 0)),
     CONSTRAINT outbound_link_target_revision_check CHECK ((target_revision >= 0)),

@@ -1,7 +1,7 @@
 SELECT context_id::text, suppressed, property, statement_id::text AS statement, slot_id::text AS slot,
        NULLIF(target_subject_id, '00000000-0000-0000-0000-000000000000'::uuid)::text AS target,
        filter_value::text, order_key, relation, source_type, source_order_key,
-       outbound_order, source_revision, source_security_revision::text, target_revision,
+       outbound_order, source_revision, source_security_revision::text, source_key_revision, target_revision,
        target_type, external, value
 FROM semantic.outbound_link
 WHERE route = :route::integer AND subject_id = :subject_id::uuid AND present

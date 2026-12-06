@@ -41,6 +41,7 @@ type Link = {
   statement_id: string;
   source_revision: number;
   source_security_revision: number;
+  source_key_revision: number;
   present: boolean;
   source_type: string;
   order_key: string;
@@ -61,6 +62,7 @@ type Outbound = {
   outbound_order: 'position' | 'date' | 'name' | null;
   source_revision: number;
   source_security_revision: number;
+  source_key_revision: number;
   target_revision: number;
   target_type: string;
   external: string | null;
@@ -286,6 +288,7 @@ export async function moveMergePage(
           outbound_order: link.outbound_order,
           source_revision: revision,
           source_security_revision: securityRevision,
+          source_key_revision: link.source_key_revision,
           target_revision: link.target_revision,
           target_type: link.target_type,
           external: link.external,
@@ -326,6 +329,7 @@ export async function moveMergePage(
               statement_id: link.statement,
               source_revision: revision,
               source_security_revision: securityRevision,
+              source_key_revision: link.source_key_revision,
               present: false,
               source_type: link.source_type,
               order_key: link.source_order_key,

@@ -510,6 +510,21 @@ authorizes the attempted write. The membership result needs independent version 
 the worker can settle the claim.
 [Membership and order precedence control](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/membership-precedence-sql.log)
 
+Holder key refresh now records its own revision on each live mirror. Target key refresh preserves
+membership and its revision while changing the outbound order. A later membership write retains the
+newer applicable display keys. Metadata replay cannot recreate a removed row or cross a newer
+source security revision. Native identity writes preserve the separate holder revision when they
+move or withdraw a link. The exact receiver SQL passed the delayed tombstone, metadata replay and
+identity withdrawal controls. With 4,096 unrelated overlays, Global withdrawal still scanned and
+updated zero overlay rows in both directions. It emitted the same WAL. The isolated write sample
+took about 0.08 ms more inward and 0.12 ms more outward.
+[Version and cost probes](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/independent-key-receipt.md)
+
+Receiving pages share a Source-role lookup by exact holder and candidate across their Global and
+Context rows. The receiving transaction still enrolls the roles of each physical copy. An isolated
+database comparison preserved the role sets for 100 recipient positions with one lookup.
+[Source-role comparison](../../../.temp/neon-performance-audit/side-effects-wave-3/context-receiver/copy-role-sql.log)
+
 The command's delta reducer uses one unchanged Context intent for both Global inputs. Ordered
 historical replay would have to preserve the triggering editorial and security revisions and seek the
 local heads at that revision. A newer key refresh or a security-only edit can otherwise outrank an

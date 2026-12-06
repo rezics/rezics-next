@@ -239,7 +239,7 @@ async function checkDirection(direction: 'holder' | 'target') {
             SELECT * FROM semantic.inbound_link
             WHERE route=$1 AND subject_id=$2 AND source_subject_id=$3 AND present
             ORDER BY statement_id, filter_value LIMIT $6
-          ) page WHERE source_revision=$4 AND order_key=$5 AND source_type='schema:Book'`,
+          ) page WHERE source_revision=1 AND source_key_revision=$4 AND order_key=$5 AND source_type='schema:Book'`,
             [targetRoute, target, holder, revision, key, expected],
           )
         : await db.admin.query(

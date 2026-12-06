@@ -3,11 +3,26 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), changes AS MAT
   SELECT change.*, COALESCE(change.context_id, '00000000-0000-8000-8000-000000000000'::uuid) AS ctx, COALESCE(change.suppressed, false) AS suppression, :transaction_id::uuid AS transaction_id
   FROM jsonb_to_recordset(:changes::jsonb) AS change(
     erasure_roles jsonb, context_id uuid, suppressed boolean, subject_id uuid, property text, source_subject_id uuid, statement_id uuid,
-    source_revision integer, source_security_revision bigint, present boolean,
+    source_revision integer, source_security_revision bigint, source_key_revision integer, refresh_keys boolean, present boolean,
     source_type text, source_published_at timestamptz, order_key text, filter_value uuid
   )
+), refreshed AS (
+  -- A scan captures keys outside this write. It has no authority to recreate membership.
+  UPDATE semantic.inbound_link AS link
+  SET source_key_revision = COALESCE(c.source_key_revision, c.source_revision),
+      source_type = c.source_type, order_key = c.order_key,
+      source_published_at = COALESCE(link.source_published_at, c.source_published_at),
+      recorded_transaction_id = c.transaction_id, erasure_roles = c.erasure_roles
+  FROM changes AS c CROSS JOIN input
+  WHERE c.refresh_keys AND link.present
+    AND (link.route, link.subject_id, link.context_id, link.property, link.source_subject_id, link.statement_id, link.filter_value) =
+        (input.route, c.subject_id, c.ctx, c.property, c.source_subject_id, c.statement_id, c.filter_value)
+    AND link.source_security_revision = c.source_security_revision
+    AND COALESCE(c.source_key_revision, c.source_revision) > link.source_key_revision
 ), accepted AS MATERIALIZED (
-  SELECT c.*, COALESCE(old.present, false) AS was_present
+  SELECT c.*, COALESCE(old.present, false) AS was_present, old.source_type AS old_type, old.order_key AS old_order,
+    GREATEST(COALESCE(c.source_key_revision, c.source_revision), old.source_key_revision) AS key_revision,
+    COALESCE(c.source_key_revision, c.source_revision) >= COALESCE(old.source_key_revision, 0) AS use_keys
   FROM changes c CROSS JOIN input LEFT JOIN LATERAL (
     SELECT * FROM semantic.inbound_link old
     WHERE old.route = input.route AND old.subject_id = c.subject_id AND old.context_id = c.ctx AND old.property = c.property
@@ -15,18 +30,21 @@ WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route), changes AS MAT
       AND old.filter_value = c.filter_value
     LIMIT 1
   ) old ON true
-  WHERE old.source_revision IS NULL OR old.source_revision < c.source_revision
-     OR (old.source_revision = c.source_revision AND old.source_security_revision < c.source_security_revision)
+  WHERE NOT COALESCE(c.refresh_keys, false)
+    AND (old.source_revision IS NULL OR (c.source_revision, c.source_security_revision) > (old.source_revision, old.source_security_revision))
 ), written AS (
   INSERT INTO semantic.inbound_link (
     route, subject_id, context_id, property, source_subject_id, statement_id, source_revision,
-    source_security_revision, present, suppressed, recorded_transaction_id, erasure_roles, source_type, source_published_at, order_key, filter_value
+    source_security_revision, source_key_revision, present, suppressed, recorded_transaction_id, erasure_roles, source_type, source_published_at, order_key, filter_value
   )
   SELECT input.route, subject_id, ctx, property, source_subject_id, statement_id, source_revision,
-    source_security_revision, present, suppression, transaction_id, erasure_roles, source_type, source_published_at, order_key, filter_value FROM accepted CROSS JOIN input
+    source_security_revision, key_revision, present, suppression, transaction_id, erasure_roles,
+    CASE WHEN use_keys THEN source_type ELSE old_type END,
+    source_published_at, CASE WHEN use_keys THEN order_key ELSE old_order END, filter_value FROM accepted CROSS JOIN input
   ON CONFLICT (route, subject_id, context_id, property, source_subject_id, statement_id, filter_value)
   DO UPDATE SET source_revision = EXCLUDED.source_revision,
-    source_security_revision = EXCLUDED.source_security_revision, present = EXCLUDED.present, suppressed = EXCLUDED.suppressed,
+    source_security_revision = EXCLUDED.source_security_revision, source_key_revision = EXCLUDED.source_key_revision,
+    present = EXCLUDED.present, suppressed = EXCLUDED.suppressed,
     recorded_transaction_id = EXCLUDED.recorded_transaction_id, erasure_roles = EXCLUDED.erasure_roles,
     source_type = EXCLUDED.source_type,
     source_published_at = COALESCE(semantic.inbound_link.source_published_at, EXCLUDED.source_published_at),

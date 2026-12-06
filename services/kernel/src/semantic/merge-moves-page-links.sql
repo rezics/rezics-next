@@ -4,7 +4,7 @@ WITH input AS NOT MATERIALIZED (
          :after_statement::uuid AS after_statement, :after_filter::uuid AS after_filter, :after_context::uuid AS after_context
 )
 SELECT link.context_id::text, link.suppressed, link.property, link.source_subject_id::text, link.statement_id::text, link.source_revision,
-       link.source_security_revision::text, link.present, link.source_type, link.order_key,
+       link.source_security_revision::text, link.source_key_revision, link.present, link.source_type, link.order_key,
        link.filter_value::text
 FROM input
 JOIN semantic.inbound_link AS link ON link.route = input.route AND link.subject_id = input.subject_id
