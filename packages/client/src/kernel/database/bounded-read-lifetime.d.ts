@@ -31,6 +31,8 @@ export type BoundedReadLifetimeOptions = Readonly<{
 }>;
 type Checkout = <T>(work: (client: PoolClient) => Promise<T>) => Promise<T>;
 type Discard = (client: PoolClient, error: Error) => void;
+/** Only the lease's own query transport can supply an existing deadline. */
+export declare function boundedReadCoversDeadline(client: Pick<PoolClient, 'query'>, deadline: number): boolean;
 /** A nested owner can request disposal without taking over physical release. */
 export declare function discardBoundedReadLease(client: PoolClient, error: Error): boolean;
 export declare function isPostgresServerError(error: unknown): error is {
