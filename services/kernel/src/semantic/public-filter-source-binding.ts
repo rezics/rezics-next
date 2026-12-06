@@ -24,6 +24,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import { hasVerifiedReleaseDigest, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { withReadTransaction } from './read.ts';
+import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { freeze } from './core/freeze.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
@@ -1323,7 +1324,7 @@ async function measureSourceQuery<T>(
   const writes = native !== null && /^\s*(?:\/\*[\s\S]*?\*\/\s*)*(?:INSERT|UPDATE|DELETE)\b/.test(text);
   cost.statements++;
   cost.inputKeys += native ? Number(native[2]) : parameters.length;
-  cost.bytes += Buffer.byteLength(text) + Buffer.byteLength(encode(parameters));
+  cost.bytes += Buffer.byteLength(text) + taggedDataBytes(parameters, 'value', true);
   if (native) {
     cost.rows += Number(native[1]);
     cost.dependencyPoints += Number(native[1]);
@@ -1335,7 +1336,7 @@ async function measureSourceQuery<T>(
     cost.rows += rowCount ?? 0;
     cost.dependencyPoints += rowCount ?? 0;
   }
-  cost.bytes += Buffer.byteLength(encode(rows));
+  cost.bytes += taggedDataBytes(rows, 'value', true);
   if (!native && /\b(INSERT|UPDATE|DELETE)\b/.test(text)) cost.resultWrites += rowCount ?? 0;
   return result;
 }

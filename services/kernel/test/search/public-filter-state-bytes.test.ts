@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import {
+  copyCustodyInput,
   decode,
+  encode,
   encodePageWork,
   encodeRetainedWindow,
   tree,
@@ -26,15 +28,21 @@ test('metered bytes equal the persisted tagged UTF-8 encoding', () => {
   for (const tag of ['scalar', 'value'] as const) {
     for (const value of values)
       expect(treeByteLength(value, tag)).toBe(Buffer.byteLength(JSON.stringify(tree(value, tag))));
+    for (const value of values)
+      expect(treeByteLength(value, tag, true)).toBe(Buffer.byteLength(JSON.stringify(tree(value, tag))));
   }
   for (const value of [NaN, Infinity, Symbol('key'), () => undefined]) {
     expect(() => treeByteLength(value)).toThrow(TypeError);
+    expect(() => treeByteLength(value, 'value', true)).toThrow(TypeError);
     expect(treeByteLength(value, 'value')).toBe(Buffer.byteLength(JSON.stringify(['value', value])));
   }
 });
 
 test('retained windows preserve native values, owner keys and order across both storage encodings', () => {
-  const key = Object.fromEntries([['__proto__', 'owner'], ['constructor', '書']]);
+  const key = Object.fromEntries([
+    ['__proto__', 'owner'],
+    ['constructor', '書'],
+  ]);
   const hit = { id: 'a', key, sort: [null, 1, 'é'], evidence: ['undefined', ['bigint', '42']] };
   const raw = [hit, { ...hit, id: 'b' }];
   const window = { raw, before: undefined, position: 2n ** 61n, nested: [undefined, 0n, key] };
@@ -86,4 +94,35 @@ test('coverage counters preserve the same values with a smaller native work oper
   expect(JSON.parse(compact)).toEqual(['value', work]);
   expect(decode(compact)).toEqual(decode(legacy));
   expect(Buffer.byteLength(legacy) - Buffer.byteLength(compact)).toBe(157);
+});
+
+test('custody owns the same canonical data without a persisted round trip', () => {
+  let reads = 0;
+  const row = { id: '東京', after: [undefined, null, -0, 9n] };
+  const input = {
+    z: row,
+    get a() {
+      reads++;
+      return row;
+    },
+    ownKey: Object.fromEntries([
+      ['__proto__', 'owner'],
+      ['constructor', '\ud800'],
+    ]),
+  };
+  const expected = decode(encode(input));
+  const copy = copyCustodyInput(input);
+  expect(reads).toBe(2);
+  row.id = 'changed';
+  row.after[0] = 18n;
+  expect(copy).toStrictEqual(expected);
+  expect(Object.keys(copy)).toEqual(['a', 'ownKey', 'z']);
+  expect(Object.is(copy.a.after[2], 0)).toBe(true);
+  expect(copy.a).not.toBe(copy.z);
+  expect(copy.ownKey.__proto__).toBe('owner');
+
+  for (const invalid of [[0, , null], { weight: Infinity }, { action: () => {} }, { value: Symbol('owner') }]) {
+    expect(() => decode(encode(invalid))).toThrow(TypeError);
+    expect(() => copyCustodyInput(invalid)).toThrow(TypeError);
+  }
 });
