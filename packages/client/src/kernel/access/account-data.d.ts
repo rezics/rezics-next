@@ -22,6 +22,14 @@ export type AccountCommandState = Readonly<{
 export type OrganizationRole = NonNullable<Awaited<ReturnType<typeof organizationRoleRead.run>>>['role'];
 /** Minimal native Account projection for command and private-read authorization. */
 export declare function readAccountCommandState(client: Queryable, route: number, accountId: string, work?: AccessWorkAccounting): Promise<AccountCommandState | null>;
+/** Observe the owning home and current private-read authority together on the caller's snapshot. */
+export declare function readAccountHomeAuthority(client: Queryable, accountId: string, authnEpoch: number): Promise<{
+    epoch: number;
+    node: string;
+    writeState: "active" | "fenced" | "moved";
+    movedTo: string | null;
+    allowed: boolean;
+} | null>;
 /** One current public identity plus the native facts needed to reobserve its avatar disclosure. */
 export type PublicIdentityObservation = DeletedPublicIdentity | (PublicIdentityFields & {
     avatarMediaId: string | null;

@@ -1,5 +1,5 @@
 import type { deadlineClient as NativeDeadlineClient, within as NativeWithin } from '../access/authenticate.ts';
-import type { readAccount as NativeReadAccount, readAccountCommandState as NativeReadAccountCommandState } from '../access/account-data.ts';
+import type { readAccount as NativeReadAccount, readAccountCommandState as NativeReadAccountCommandState, readAccountHomeAuthority as NativeReadAccountHomeAuthority } from '../access/account-data.ts';
 import type { actingCommandAccount as NativeActingCommandAccount, commandAccessContext as NativeCommandAccessContext, requireCommandAdmission as NativeRequireCommandAdmission } from '../access/command-admission.ts';
 import type { admitGroup as NativeAdmitGroup } from '../access/gates/admission.ts';
 import type { captureDurableInitiator as NativeCaptureDurableInitiator, durableInitiatorCommitment as NativeDurableInitiatorCommitment } from '../access/durable-initiator-capture.ts';
@@ -27,6 +27,7 @@ export type LibraryAccessPorts = Readonly<{
     within: typeof NativeWithin;
     readAccount: typeof NativeReadAccount;
     readAccountCommandState: typeof NativeReadAccountCommandState;
+    readAccountHomeAuthority: typeof NativeReadAccountHomeAuthority;
     actingCommandAccount: typeof NativeActingCommandAccount;
     commandAccessContext: typeof NativeCommandAccessContext;
     requireCommandAdmission: typeof NativeRequireCommandAdmission;
@@ -77,6 +78,7 @@ export declare const deadlineClient: LibraryAccessPorts['deadlineClient'];
 export declare const within: LibraryAccessPorts['within'];
 export declare const readAccount: LibraryAccessPorts['readAccount'];
 export declare const readAccountCommandState: LibraryAccessPorts['readAccountCommandState'];
+export declare const readAccountHomeAuthority: LibraryAccessPorts['readAccountHomeAuthority'];
 export declare const actingCommandAccount: LibraryAccessPorts['actingCommandAccount'];
 export declare const commandAccessContext: LibraryAccessPorts['commandAccessContext'];
 export declare const requireCommandAdmission: LibraryAccessPorts['requireCommandAdmission'];
