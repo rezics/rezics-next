@@ -16,10 +16,10 @@ function requireEvidence(condition, message) {
 // Accept k6 --log-format raw or json. Never return unrelated lines or credential material.
 export function readMixedAcks(log, report) {
   requireEvidence(
-    report.profile === 'capacity' &&
+    (report.profile === 'capacity' || report.profile === 'book-journey') &&
       typeof report.createAckCapture === 'string' &&
       captureId.test(report.createAckCapture),
-    'Missing capacity ACK capture',
+    'Missing mixed Book ACK capture',
   );
   const start = report.windowStartMs;
   const end = start + report.durationSeconds * 1000;

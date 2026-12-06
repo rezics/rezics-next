@@ -186,6 +186,8 @@ const bookSteps = bookJourney
       ]),
     )
   : undefined;
+const bookFirstPageBudgetMs = 200;
+const bookFirstPageWithinBudget = bookJourney ? new Counter('book_journey_first_exact_within_budget') : undefined;
 const bookReceiptReplay = bookJourney ? new Rate('book_journey_create_replay_exact') : undefined;
 const replayFailures = bookJourney
   ? Object.fromEntries(
@@ -442,8 +444,10 @@ function readBookJourney(row) {
       response.status === 200 &&
       matchesBookJourneyPage(body, expected, step === 'second') &&
       body.hits.every((hit) => sha256(bookJourneyEvidenceText(hit), 'hex') === row.evidenceSha256[hit.key.id]);
+    const elapsed = Date.now() - start;
     bookSteps[step].valid.add(found);
-    bookSteps[step].latency.add(Date.now() - start);
+    bookSteps[step].latency.add(elapsed);
+    if (step === 'first') bookFirstPageWithinBudget.add(found && elapsed <= bookFirstPageBudgetMs ? 1 : 0);
     return { response, found, body };
   };
   const first = page('first', row.first);
@@ -768,6 +772,11 @@ export function handleSummary({ metrics }) {
         queryCases: bookCases.length,
         scoredUnit: 'complete-original-action',
         detailAcceptLanguage: 'zh-Hant,en',
+        firstPageHttpArrivalBudget: arrivalBudget(
+          offered.search,
+          values('book_journey_first_exact_within_budget').count ?? 0,
+          bookFirstPageBudgetMs,
+        ),
         searchSteps: Object.fromEntries(
           Object.keys(bookSteps).map((step) => [
             step,

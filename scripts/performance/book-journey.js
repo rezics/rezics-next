@@ -9,7 +9,7 @@ const sha256Hex = /^[0-9a-f]{64}$/;
 export function validateBookJourneyCases(fixture) {
   if (!Array.isArray(fixture?.cases) || fixture.cases.length === 0) throw new Error('Book journey requires cases');
   for (const row of fixture.cases) {
-    const { tag, minimumWordCount, text, first, second } = row ?? {};
+    const { tag, minimumWordCount, text, first, second, detailEnglishTitle } = row ?? {};
     if (typeof tag !== 'string' || !uuid.test(tag) || !Number.isSafeInteger(minimumWordCount) || minimumWordCount < 0)
       throw new Error('Book journey cases require a tag and a minimum word count');
     if (
@@ -26,6 +26,8 @@ export function validateBookJourneyCases(fixture) {
     const ids = [...first, ...second];
     if (ids.some((id) => typeof id !== 'string' || !uuid.test(id)) || new Set(ids).size !== ids.length)
       throw new Error('Book journey pages require distinct expected Book IDs');
+    if (detailEnglishTitle !== undefined && (typeof detailEnglishTitle !== 'string' || !detailEnglishTitle.trim()))
+      throw new Error('Expected English Detail title must be nonempty');
   }
   return fixture.cases;
 }

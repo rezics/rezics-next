@@ -100,7 +100,18 @@ test('Book publication can retry only an opaque rank restart', () => {
   assert(!isBookPublicationRestart(409, null));
 });
 
-const expected = { cases: [{ tag, minimumWordCount: 100_000, text: bookCase.text, first: [first], second: [second] }] };
+const expected = {
+  cases: [
+    {
+      tag,
+      minimumWordCount: 100_000,
+      text: bookCase.text,
+      first: [first],
+      second: [second],
+      detailEnglishTitle: 'A readable book',
+    },
+  ],
+};
 
 test('reference capture follows the exact cursor and freezes presentation bytes against expected IDs', async () => {
   const requests = [];
@@ -148,6 +159,19 @@ test('reference capture cannot bless a different order or a partial Detail repre
     Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
     Response.json({ subject: { id: second, type: 'schema:Book', labels: { en: 'A readable book' } } }),
   ];
+  await assert.rejects(
+    () => captureBookJourneyFixture('http://reference.test', expected, async () => replies.shift()),
+    /failed the readable representation check/,
+  );
+  replies.push(
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'exact-next' }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
+    Response.json({
+      subject: { id: second, type: 'schema:Book', labels: { en: 'Stable but incorrect title' } },
+      summary: null,
+      related: {},
+    }),
+  );
   await assert.rejects(
     () => captureBookJourneyFixture('http://reference.test', expected, async () => replies.shift()),
     /failed the readable representation check/,

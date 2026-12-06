@@ -260,6 +260,8 @@ The fixture contains a `cases` array. Each entry has the following fields:
   Smaller first pages can force an exact continuation in a controlled fixture. The reference
   must have exactly two pages at that size. Include known wrong-tag and out-of-range Books when
   preparing the reference so a dropped predicate changes the expected order or membership.
+  In the expected cases supplied to the reference capture, optionally pin `detailEnglishTitle`
+  independently of the Search text.
 - `evidenceSha256` maps every expected Book ID to the SHA-256 of its exact Search reasons.
   Use the compact JSON from `bookJourneyEvidenceText`, which preserves the order of fields,
   languages, text and highlight spans while excluding observational positions.
@@ -289,6 +291,8 @@ arrivals. A Search journey counts once after both ranked pages pass native Book 
 exact order and current match evidence, and the visitor can open the expected complete Detail.
 The report includes step latencies and failures and counts only complete actions before cutoff
 in `successfulRps`. Compare that field across runs of the same profile and fixture.
+The HTTP first-page budget counts exact pages returned within 200 ms against all offered Search
+arrivals, including failed and undispatched work. Browser timing still needs a browser observation.
 
 Signed Creates rotate through the same case tags and word counts. The existing visibility probe
 records acknowledgement to exact public results and checks exact receipt replay after observing

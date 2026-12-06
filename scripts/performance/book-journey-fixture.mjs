@@ -28,7 +28,7 @@ export async function captureBookJourneyFixture(origin, expected, request = fetc
     return response;
   };
   const frozen = [];
-  for (const [ordinal, { tag, minimumWordCount, text, first, second }] of cases.entries()) {
+  for (const [ordinal, { tag, minimumWordCount, text, first, second, detailEnglishTitle }] of cases.entries()) {
     const query = { tag, minimumWordCount };
     const page = async (ids, cursor) => {
       const response = await read('/v1/subjects:search', {
@@ -55,6 +55,7 @@ export async function captureBookJourneyFixture(origin, expected, request = fetc
       body?.subject?.id !== detailId ||
       body.subject.type !== 'schema:Book' ||
       !Object.values(body.subject.labels ?? {}).some((label) => typeof label === 'string' && label.trim()) ||
+      (detailEnglishTitle !== undefined && body.subject.labels?.en !== detailEnglishTitle) ||
       !Object.hasOwn(body, 'summary') ||
       (body.summary !== null && body.summary?.id !== detailId) ||
       !body.related ||
