@@ -187,6 +187,14 @@ const bookSteps = bookJourney
     )
   : undefined;
 const bookReceiptReplay = bookJourney ? new Rate('book_journey_create_replay_exact') : undefined;
+const replayFailures = bookJourney
+  ? Object.fromEntries(
+      ['overloaded', 'unavailable', 'transport', 'different_acknowledgement', 'other'].map((outcome) => [
+        outcome,
+        new Counter(`book_journey_create_replay_${outcome}`),
+      ]),
+    )
+  : undefined;
 const probeOk = new Rate('index_probe_visible');
 const probeCreates = new Rate('index_probe_created');
 const probeMs = new Trend('index_probe_ms', true);
@@ -654,14 +662,22 @@ export async function indexVisibility({ run }) {
   const filterCase = bookJourney?.cases[i % bookJourney.cases.length];
   const { id, acknowledgedAt, response } = create(account, key, filterCase);
   probeCreates.add(id !== null);
-  let sample = id
+  const sample = id
     ? (await observeIndex(account, { id, text: key, kind: 'schema:Book', filterCase }, acknowledgedAt, true)).ms
     : null;
-  if (bookReceiptReplay && id) {
+  if (bookReceiptReplay && replayFailures && id) {
     const replay = create(account, key, filterCase);
     const exact = replay.id === id && replay.response.body === response.body;
     bookReceiptReplay.add(exact);
-    if (!exact) sample = null;
+    if (!exact) {
+      const status = replay.response.status;
+      if (status === 201) replayFailures.different_acknowledgement.add(1);
+      else if (status === 503) {
+        const outcome = value(replay.response)?.code === 'overloaded' ? 'overloaded' : 'unavailable';
+        replayFailures[outcome].add(1);
+      } else if (status === 0) replayFailures.transport.add(1);
+      else replayFailures.other.add(1);
+    }
   }
   probeOk.add(sample !== null);
   visible.add(sample === null ? 0 : 1);
@@ -758,7 +774,15 @@ export function handleSummary({ metrics }) {
             { valid: values(`book_journey_${step}_valid`), latencyMs: values(`book_journey_${step}_ms`) },
           ]),
         ),
-        publicationProbeReplay: values('book_journey_create_replay_exact'),
+        publicationProbeReplay: {
+          ...values('book_journey_create_replay_exact'),
+          failures: Object.fromEntries(
+            Object.keys(replayFailures).map((outcome) => [
+              outcome,
+              values(`book_journey_create_replay_${outcome}`).count ?? 0,
+            ]),
+          ),
+        },
       },
     }),
     ...(typeLabels && {
